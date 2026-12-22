@@ -7,7 +7,7 @@ const pool = new Pool({ connectionString: config.dbUrl });
 const admin = () => makeAdmin(pool, { stepup: true, role: 'sysadmin' });
 const user = () => makeUser(pool, { stepup: true });
 
-describe('L4-4 state kinds and colours (migrations 10021/10022)', () => {
+describe('L4-4 state kinds and colours (migrations 99995/99996)', () => {
   it('defaults: eight kinds null, ten PMO kinds with their named colours', async () => {
     const a = await admin();
     await superDb(async (q) => {
@@ -65,7 +65,7 @@ describe('L4-4 state kinds and colours (migrations 10021/10022)', () => {
   it('the kind column: backfill keeps lock as lock, wait becomes waiting, rejected is re-inferred', async () => {
     const a = await admin();
     await superDb(async (q) => {
-      // The 10021 backfill ran at migration time; here we check the column exists, the CHECK holds,
+      // The 99995 backfill ran at migration time; here we check the column exists, the CHECK holds,
       // and admin_save_list_value stores a kind on create and on update.
       const cols = await q`SELECT column_name FROM information_schema.columns WHERE table_name = 'list_values' AND column_name = 'kind'`;
       expect(cols.rows).toHaveLength(1);

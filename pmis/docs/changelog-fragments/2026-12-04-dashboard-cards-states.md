@@ -1,0 +1,1 @@
+Dashboard cards: the activity calendar and the pinned-views card no longer show their empty note when the read fails (they show the error with a retry), and the warehouse-stock card's error gains a retry button.

@@ -1,6 +1,6 @@
 # pmis: the application
 
-This folder holds the whole application. The product overview is in the root [`README.md`](../README.md) and the system map in [`ARCHITECTURE.md`](../ARCHITECTURE.md). The Arabic note [`README_AR.md`](README_AR.md) gives a short project note in Arabic.
+This folder holds the whole application: one Enterprise Project Management (EPM) telecom product whose portfolio (PMO) governance layer sits over its project execution (PMIS) layer, sharing identity, data, settings, and services. The product overview is in the root [`README.md`](../README.md) and the system map in [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 
 ## Folders
 
@@ -25,7 +25,7 @@ This folder holds the whole application. The product overview is in the root [`R
 
 ## Run it
 
-Requirements: Node.js 24 (the CI version; the API accepts Node 22 or newer) and PostgreSQL 16. The commands for the API tests and the web app (typecheck, lint, tests, build, end-to-end) are in the root README and in [`infra/README.md`](infra/README.md). Scripted server install: [`tools/install/README.md`](tools/install/README.md).
+Requirements: Node.js 24 (the one version CI, the installer, the Docker images and `engines` all pin; see `.nvmrc`) and PostgreSQL 16. The commands for the API tests and the web app (typecheck, lint, tests, build, end-to-end) are in the root README and in [`infra/README.md`](infra/README.md). Scripted server install: [`tools/install/README.md`](tools/install/README.md).
 
 ## API documentation
 

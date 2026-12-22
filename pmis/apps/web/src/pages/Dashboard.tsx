@@ -1,14 +1,14 @@
+import { makeSetParams } from "@/lib/searchParams";
 import { DashboardFlowPanel } from './dashboardFlow';
 import { useFlowSettings } from '@/api/dashboardFlow';
 import { CardToolsHost } from "@/components/CardTools";
-import { NoAccess } from "@/components/NoAccess";
 import { OnAirBoardCard } from "@/components/OnAirBoardCard";
 import { ChangeChip, PeriodCompareSelect } from "./dashboardPeriod";
 import { changeOf, compareRefDate, parseCompare } from "@/lib/periodCompare";
+import { RAG_TONE } from "@/lib/rag";
 import { Sparkline } from "./dashboardSpark";
 import { ActivityCalendarCard } from "./dashboardActivity";
-import { PipelineFunnelBody, SitesTreemapBody } from "./dashboardCharts";
-import { PIPE_STYLES, PipelineFlow, PipelineList, effectivePipeStyle, isPhoneWidth, type PipeStyle } from "./dashboardPipelineStyles";
+import { PIPE_STYLES, effectivePipeStyle, isPhoneWidth, type PipeStyle } from "./dashboardPipelineStyles";
 import { Check, ChevronDown, Download, Link2, MonitorPlay, PencilLine, Printer, RotateCcw, Share2 } from "lucide-react";
 import { loadPref, savePref } from "@/lib/localPref";
 import { DASH_DENSITIES, useDashPrefs, type DashDensity } from "@/lib/dashPrefs";
@@ -24,32 +24,15 @@ import { useDashDefaultFilterSettings } from "@/api/dashDefaultFilter";
 import { useDashEmptyStateSettings } from "@/api/dashEmptyState";
 import { useDashNumberFormatSettings } from "@/api/dashNumberFormat";
 import { setDashFormat, na } from "@/lib/dashFormat";
-import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode, Fragment } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { TFunction } from "i18next";
 import { fmtDate } from "@/lib/time";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useMe } from "@/api/hooks";
-import {
-  downloadDashboard,
-  useDashboard,
-  useDashboardExtras,
-  useDashboardOps,
-  useSparklines,
-  useProjectStatusByPhase,
-  useIssuesTrend,
-  useProjectStatusSnapshots,
-  type Dashboard as Dash,
-  type DashboardExtras,
-  type DashboardQuery,
-  type ExportFormat,
-} from "@/api/dashboard";
+import { downloadDashboard, useDashboard, useDashboardExtras, useDashboardOps, useSparklines, useProjectStatusByPhase, useIssuesTrend, useProjectStatusSnapshots, type DashboardQuery, type ExportFormat } from "@/api/dashboard";
 import type { PipelineNode } from "@/api/types";
-import { useRegions } from "@/api/sites";
-import { useRegionHealth } from "@/api/x";
 import { EChart, type Palette } from "@/components/EChart";
 import { errText } from "@/components/FormDialog";
-import { Pipeline } from "@/components/Pipeline";
 import { SiteMap } from "@/components/SiteMap";
 import { CustomWidgetCard } from "./dashboardCustomWidget";
 import { ScreenSettingsLink } from "@/components/ScreenSettingsLink";
@@ -59,7 +42,7 @@ import { EmptyState } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { streamName } from "@/lib/streams";
 import { tripoliToday } from "@/lib/today";
-import { cellClass, effectiveLayout, orderedVisible, type TabLayout } from "./dashboardLayout";
+import { effectiveLayout } from "./dashboardLayout";
 import { DashboardWidgets } from "./dashboardWidgets";
 import { useMyDashboardLayouts } from "@/api/dashboardWidgets";
 import {
@@ -75,20 +58,23 @@ import {
 import { OpsProcurementCard } from "./dashboardOps";
 import { PsDetailTable } from "./dashboardPsTable";
 import { WarehouseStockCard } from "./dashboardStock";
+import { SiteHealthCard } from "./dashboardSiteHealth";
 import { OpsPhaseCard } from "./dashboardPhase";
 import { pareto, paretoOption, PARETO_MARKER, trendOption } from "./dashboardPareto";
 import { PinnedViewsCard } from "./dashboardPins";
 import { CardPinToggle, PinnedCardsCard } from "./dashboardCardPins";
 import { OpsScurveCard } from "./dashboardScurve";
 import { OpsPermitsCard } from "./dashboardPermits";
+import { EhsPtwCard } from "./dashboardEhsPtw";
 import { OpsReadinessCard } from "./dashboardReadiness";
 import { KpiDisciplinesCard } from "./dashboardKpis";
 import { OpsScorecardCard } from "./dashboardScorecard";
 import { OpsQualityCard } from "./dashboardQuality";
 import { OpsApprovalsCard } from "./dashboardApprovals";
 import { OpsChangesCard } from "./dashboardChanges";
-import { OpsInvoicesCard, OpsStaleCard, OpsWarehouseCard } from "./dashboardL4";
+import { OpsInvoicesCard, OpsStaleCard, OpsWarehouseCard, type OpsCompare } from "./dashboardL4";
 import { HubCardsCard } from "./dashboardHubCards";
+import { AttendanceCard } from "./dashboardAttendance";
 import { OpsFinanceCard } from "./dashboardFinance";
 import { OpsCompareCard } from "./dashboardCompare";
 import { QuickSiteFilters } from "./dashboardQuickFilters";
@@ -112,474 +98,8 @@ import {
 import { DateInput } from '@/components/DateInput';
 import { ShareDashboardButton } from "@/components/DashboardShare";
 import { LoadingSkeleton } from '@/components/States';
+import { BAND_TONE, collapsedKey, CountersPanel, delayName, F13Panel, FONT, orderBlocks, PipelineByStyle, RegionHealthCard, STATUSES, STATUS_TONE, type DashMilestone, type DashStream, type DelayItem } from "./dashboardPanels";
 
-type DashMilestone = Dash["pipeline"]["nodes"][number];
-const STATUSES = [
-  "not_started",
-  "in_progress",
-  "on_hold",
-  "completed",
-  "cancelled",
-] as const;
-const STATUS_TONE: Record<string, string> = {
-  completed: "bg-doneBg text-doneInk",
-  in_progress: "bg-openBg text-openInk",
-  on_hold: "bg-waitBg text-waitInk",
-  not_started: "bg-lockBg text-lockInk",
-  cancelled: "bg-lateBg text-lateInk",
-};
-const BAND_TONE: Record<string, string> = {
-  green: "bg-doneBg text-doneInk",
-  amber: "bg-waitBg text-waitInk",
-  red: "bg-lateBg text-lateInk",
-};
-const FONT = "Cairo, system-ui, sans-serif";
-
-
-const BAND_CELL: Record<string, string> = {
-  low: "bg-doneBg text-doneInk",
-  medium: "bg-waitBg text-waitInk",
-  high: "bg-lateBg text-lateInk",
-  critical: "bg-lateBg text-lateInk font-bold",
-};
-
-/** F13 (owner decisions 2026-11-15): the sections added to the dashboard. Read only; each figure links to the grid it counts. */
-/** F20 (contract 0.15.24): the counters, coloured by the saved KPI thresholds (dashboard settings). */
-const COUNTER_TONE: Record<string, string> = {
-  green: "bg-doneBg text-doneInk",
-  amber: "bg-waitBg text-waitInk",
-  red: "bg-lateBg text-lateInk",
-  none: "text-mute",
-};
-
-function CountersPanel({ ex }: { ex: DashboardExtras | undefined }) {
-  const { t, i18n } = useTranslation();
-  if (!ex)
-    return (
-      <LoadingSkeleton rows={3} testid="dash-counters-loading" height={206} />
-    );
-  const c = ex.counters;
-  if (!c.available) {
-    return (
-      <Card
-        title={t("dash.counters.title")}
-        testid="dash-counters"
-        className="print:break-inside-avoid"
-      >
-        <NoAccess />
-      </Card>
-    );
-  }
-  const kpis = c.kpis ?? [];
-  const stages = c.sla_by_stage ?? [];
-  const totals = c.sla_totals;
-  const stageName = (s: { stage_name: string; stage_name_ar: string }) =>
-    i18n.language.startsWith("ar") ? s.stage_name_ar : s.stage_name;
-  const unitText = (k: { unit: string; value: number | null }) =>
-    k.value === null
-      ? t("dash.counters.pending")
-      : k.unit === "pct"
-        ? `${k.value}%`
-        : k.unit === "days"
-          ? `${k.value} ${t("dash.counters.days")}`
-          : `${k.value}`;
-  return (
-    <Card
-      title={t("dash.counters.title")}
-      testid="dash-counters"
-      className="xl:col-span-2 print:break-inside-avoid"
-    >
-      <p className="mb-3 text-sm text-mute">{t("dash.counters.hint")}</p>
-      <ul className="grid gap-2 md:grid-cols-3" data-testid="dash-counter-kpis">
-        {kpis.map((k) => (
-          <li
-            key={k.code}
-            className={`rounded p-2 ${COUNTER_TONE[k.colour] ?? COUNTER_TONE.none}`}
-            data-testid={`dash-counter-${k.code}`}
-            data-colour={k.colour}
-          >
-            <div className="text-xs">{t(`dash.counters.kpi.${k.code}`)}</div>
-            <div className="text-xl font-bold">{unitText(k)}</div>
-            <div className="text-xs">
-              {t("dash.counters.thresholds", {
-                green: k.green,
-                amber: k.amber,
-                colour: t(`dash.counters.colour.${k.colour}`),
-              })}
-            </div>
-          </li>
-        ))}
-      </ul>
-      {totals && (
-        <p className="mt-3 text-sm" data-testid="dash-counters-totals">
-          {t("dash.counters.totals", {
-            open: totals.open_tasks,
-            breach: totals.breach,
-            at_risk: totals.at_risk,
-          })}
-        </p>
-      )}
-      {stages.length > 0 && (
-        <div className="mt-3 overflow-x-auto">
-          <table className="w-full text-sm" data-testid="dash-counters-stages">
-            <caption className="sr-only">
-              {t("dash.counters.stage_caption")}
-            </caption>
-            <thead>
-              <tr className="text-mute">
-                <th scope="col" className="text-start font-normal">
-                  {t("dash.counters.stage")}
-                </th>
-                <th scope="col" className="font-normal">
-                  {t("dash.counters.open")}
-                </th>
-                <th scope="col" className="font-normal">
-                  {t("dash.counters.breach")}
-                </th>
-                <th scope="col" className="font-normal">
-                  {t("dash.counters.at_risk")}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {stages.map((s) => (
-                <tr
-                  key={s.stage_code}
-                  data-testid={`dash-counter-stage-${s.stage_code}`}
-                >
-                  <th scope="row" className="text-start font-normal">
-                    {stageName(s)}
-                  </th>
-                  <td className="text-center">{s.open_tasks}</td>
-                  <td
-                    className={`text-center ${s.breach > 0 ? COUNTER_TONE.red : ""}`}
-                  >
-                    {s.breach}
-                  </td>
-                  <td className="text-center">{s.at_risk}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {c.pending_kpis && c.pending_kpis.length > 0 && (
-        <p
-          className="mt-3 text-xs text-mute"
-          data-testid="dash-counters-pending"
-        >
-          {t("dash.counters.pending_note", { n: c.pending_kpis.length })}
-        </p>
-      )}
-    </Card>
-  );
-}
-
-function F13Panel({
-  ex,
-  sitesLink,
-}: {
-  ex: DashboardExtras | undefined;
-  sitesLink: (extra?: Record<string, string>) => string;
-}) {
-  const { t } = useTranslation();
-  if (!ex)
-    return (
-      <LoadingSkeleton rows={3} testid="dash-f13-loading" height={683} />
-    );
-  const rm = ex.risk_matrix;
-  const dq = ex.data_quality;
-  const sw = ex.swap_relocation;
-  const dec = ex.decisions;
-  return (
-    <div
-      className="grid grid-cols-1 gap-3 print:gap-2 md:grid-cols-2 xl:grid-cols-4"
-      data-testid="dash-f13"
-    >
-      <Card
-        title={t("dash.f13.risk_title")}
-        testid="dash-risk-matrix"
-        className="min-w-0 xl:col-span-2 print:break-inside-avoid"
-        aside={
-          rm.available && (
-            <Link
-              to="/registers/risks"
-              className="text-sm text-accent underline"
-            >
-              {t("dash.f13.open_risks_link")}
-            </Link>
-          )
-        }
-      >
-        {!rm.available ? (
-          <NoAccess testid="dash-f13-risk-no-access" reason={t("dash.f13.risk_unavailable")} />
-        ) : (
-          <>
-            <p className="mb-2 text-xs text-mute">{t("dash.f13.risk_hint")}</p>
-            <div className="overflow-x-auto">
-            <table
-              className="w-full min-w-[18rem] table-fixed text-center text-sm"
-              data-testid="dash-risk-grid"
-            >
-              <thead>
-                <tr>
-                  <th className="p-1 text-start text-xs text-mute">
-                    {t("dash.f13.probability")} / {t("dash.f13.impact")}
-                  </th>
-                  {[1, 2, 3, 4, 5].map((i) => (
-                    <th key={i} className="p-1 text-xs text-mute">
-                      {i}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {[5, 4, 3, 2, 1].map((p) => (
-                  <tr key={p}>
-                    <th className="p-1 text-start text-xs text-mute">{p}</th>
-                    {[1, 2, 3, 4, 5].map((i) => {
-                      const c = (rm.cells ?? []).find(
-                        (x) => x.probability === p && x.impact === i,
-                      );
-                      return (
-                        <td
-                          key={i}
-                          className={`h-9 rounded-sm tnum ${BAND_CELL[c?.band ?? "low"]}`}
-                          data-testid={`dash-risk-cell-${p}-${i}`}
-                          data-band={c?.band}
-                          title={`${p} x ${i} = ${p * i}`}
-                        >
-                          {c?.count ?? 0}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            </div>
-            <div className="mt-2 flex flex-wrap gap-2 text-xs">
-              {(rm.bands ?? []).map((b) => (
-                <span key={b.band} className={`chip ${BAND_CELL[b.band]}`}>
-                  {t(`dash.f13.band.${b.band}`)}: {b.count}
-                </span>
-              ))}
-            </div>
-            <p className="mt-2 text-sm" data-testid="dash-risk-open">
-              {t("dash.f13.open_total", { n: rm.open_total ?? 0 })}
-              {(rm.invalid_total ?? 0) > 0 && (
-                <> · {t("dash.f13.invalid", { n: rm.invalid_total })}</>
-              )}
-            </p>
-            <h3 className="mt-3 mb-1 text-sm font-semibold">
-              {t("dash.f13.top_risks")}
-            </h3>
-            {(rm.top_open_risks ?? []).length === 0 ? (
-              <p className="text-sm text-mute">{t("dash.f13.no_risks")}</p>
-            ) : (
-              <ol className="space-y-1 text-sm" data-testid="dash-risk-top">
-                {(rm.top_open_risks ?? []).map((r) => (
-                  <li
-                    key={r.risk_code}
-                    className="flex flex-wrap items-center gap-2"
-                    data-testid="dash-risk-item"
-                  >
-                    <span className="font-mono text-xs">{r.risk_code}</span>
-                    <span className="flex-1">{r.statement}</span>
-                    <span className={`chip ${BAND_CELL[r.band]}`}>
-                      {t(`dash.f13.band.${r.band}`)} {r.score}
-                    </span>
-                    {r.risk_owner && (
-                      <span className="text-xs text-mute">
-                        {t("dash.f13.owner", { owner: r.risk_owner })}
-                      </span>
-                    )}
-                  </li>
-                ))}
-              </ol>
-            )}
-          </>
-        )}
-      </Card>
-
-      <Card
-        title={t("dash.f13.dq_title")}
-        testid="dash-data-quality"
-        className="print:break-inside-avoid"
-      >
-        {!dq.available ? (
-          <NoAccess testid="dash-f13-dq-no-access" reason={t("dash.f13.dq_unavailable")} />
-        ) : (
-          <>
-            <dl className="grid grid-cols-3 gap-2 text-center">
-              <div>
-                <dt className="text-xs text-mute">
-                  {t("dash.f13.dq_checked")}
-                </dt>
-                <dd className="text-2xl font-bold tnum">
-                  <Link to={sitesLink()}>{dq.sites_checked}</Link>
-                </dd>
-              </div>
-              <div>
-                <dt className="text-xs text-mute">
-                  {t("dash.f13.dq_with_gaps")}
-                </dt>
-                <dd
-                  className="text-2xl font-bold tnum"
-                  data-testid="dash-dq-with-gaps"
-                >
-                  {dq.sites_with_gaps}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-xs text-mute">{t("dash.f13.dq_gaps")}</dt>
-                <dd
-                  className="text-2xl font-bold tnum"
-                  data-testid="dash-dq-gaps"
-                >
-                  {dq.gaps_total}
-                </dd>
-              </div>
-            </dl>
-            {(dq.by_kind ?? []).length === 0 ? (
-              <p className="mt-2 text-sm text-mute">{t("dash.f13.dq_none")}</p>
-            ) : (
-              <ul className="mt-2 space-y-1 text-sm">
-                {(dq.by_kind ?? []).map((k) => (
-                  <li
-                    key={`${k.kind}|${k.field ?? ""}`}
-                    className="flex justify-between gap-2"
-                  >
-                    <span>
-                      {k.kind === "missing_field"
-                        ? t("dash.f13.dq_missing_field", {
-                            field: k.field ?? "",
-                          })
-                        : t("dash.f13.dq_missing_date")}
-                    </span>
-                    <b className="tnum">{k.count}</b>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </>
-        )}
-      </Card>
-
-      <Card
-        title={t("dash.f13.decisions_title")}
-        testid="dash-decisions"
-        className="print:break-inside-avoid"
-      >
-        {!dec.available ? (
-          <NoAccess testid="dash-f13-decisions-no-access" reason={t("dash.f13.decisions_unavailable")} />
-        ) : (
-          <>
-            {(dec.items ?? []).length === 0 ? (
-              <p className="text-sm text-mute">{t("dash.f13.no_decisions")}</p>
-            ) : (
-              <ul
-                className="space-y-2 text-sm"
-                data-testid="dash-decision-list"
-              >
-                {(dec.items ?? []).map((d) => (
-                  <li
-                    key={d.risk_code}
-                    className="flex flex-wrap items-start gap-2"
-                    data-testid="dash-decision-item"
-                    data-tag={d.tag}
-                  >
-                    <span
-                      className={`chip ${d.tag === "act_now" ? "bg-lateBg text-lateInk" : "bg-waitBg text-waitInk"}`}
-                    >
-                      {t(`dash.f13.${d.tag}`)}
-                    </span>
-                    <span className="flex-1">{d.statement}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <p className="mt-2 text-xs text-mute">
-              {t("dash.f13.decisions_note")}
-            </p>
-          </>
-        )}
-      </Card>
-
-      <Card
-        title={t("dash.f13.sw_title")}
-        testid="dash-swap"
-        className="min-w-0 xl:col-span-2 print:break-inside-avoid"
-      >
-        {!sw.available ? (
-          <NoAccess testid="dash-f13-sw-no-access" reason={t("dash.f13.sw_unavailable")} />
-        ) : (
-          <>
-            <div className="overflow-x-auto" tabIndex={0} role="group" aria-label={t("dash.f13.sw_title")}>
-            <table className="w-full text-sm" data-testid="dash-swap-table">
-              <thead>
-                <tr className="text-start text-mute">
-                  <th className="text-start">{t("dash.f13.sw_scenario")}</th>
-                  <th className="text-end">{t("dash.f13.sw_total")}</th>
-                  <th className="text-end">
-                    {t("dash.f13.overall.in_progress")}
-                  </th>
-                  <th className="text-end">
-                    {t("dash.f13.overall.completed")}
-                  </th>
-                  <th className="text-end">{t("dash.f13.overall.on_hold")}</th>
-                  <th className="text-end">
-                    {t("dash.f13.overall.cancelled")}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {(sw.rows ?? []).map((r) => (
-                  <tr
-                    key={r.scenario}
-                    className="border-t border-line"
-                    data-testid="dash-swap-row"
-                    data-scenario={r.scenario}
-                  >
-                    <td>{t(`dash.f13.scen.${r.scenario}`)}</td>
-                    <td className="text-end tnum">
-                      <Link
-                        to={sitesLink({ scenario: r.scenario })}
-                        className="underline"
-                      >
-                        {r.sites_total}
-                      </Link>
-                    </td>
-                    <td className="text-end tnum">
-                      {r.by_overall_status.in_progress}
-                    </td>
-                    <td className="text-end tnum">
-                      {r.by_overall_status.completed}
-                    </td>
-                    <td className="text-end tnum">
-                      {r.by_overall_status.on_hold}
-                    </td>
-                    <td className="text-end tnum">
-                      {r.by_overall_status.cancelled}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            </div>
-            {(sw.unscenarioed ?? 0) > 0 && (
-              <p className="mt-2 text-xs text-waitInk">
-                {t("dash.f13.sw_unscenarioed", { n: sw.unscenarioed })}
-              </p>
-            )}
-          </>
-        )}
-      </Card>
-    </div>
-  );
-}
-
-/** What a saved view of the dashboard keeps (0.15.49): the quick parameters; the filter tree is the key `advanced`. */
 const DASH_VIEW_EMPTY = { region_id: "", cluster_code: "", scenario: "", project_phase: "", stream: "", view: "" };
 
 export function Dashboard() {
@@ -671,6 +191,12 @@ export function Dashboard() {
   const prevStream = (code: string) => pd?.streams.items.find((x) => x.code === code);
   const extras = useDashboardExtras(q, !!d);
   const ops = useDashboardOps(q, !!d);
+  // DB-P10b: the finance and operations cards read the same ops endpoint for the earlier day, only while a period is chosen and the option all_cards is on
+  const opsCmpOn = !!cmp && cmpAll.all_cards;
+  const opsPrev = useDashboardOps(q, opsCmpOn && !!d, opsCmpOn && cmp ? compareRefDate(refDate, cmp) : "");
+  const opsCompare: OpsCompare | undefined = opsCmpOn
+    ? { prev: opsPrev.data, chip: (testid, cur, prev, goodUp) => cmpChip(testid, cur, prev, "", goodUp) }
+    : undefined;
   const issuesTrend = useIssuesTrend(12, !!d && issuesBy === "trend");
   const sparks = useSparklines(!!d);
   const snaps = useProjectStatusSnapshots(!!d);
@@ -715,18 +241,7 @@ export function Dashboard() {
         (g) =>
           g.module_key === "dashboard" && (g.action as string) === "export",
       ));
-  const setParam = (kv: Record<string, string>) =>
-    setSp(
-      (p) => {
-        const n = new URLSearchParams(p);
-        for (const [k, v] of Object.entries(kv)) {
-          if (v) n.set(k, v);
-          else n.delete(k);
-        }
-        return n;
-      },
-      { replace: true },
-    );
+  const setParam = makeSetParams(setSp);
   // DB-P9: the default filter of this user (this browser), applied when the page opens without a filter
   const defFilter = useDashDefaultFilterSettings();
   const [, bump] = useState(0);
@@ -736,7 +251,7 @@ export function Dashboard() {
     if (!cmpAll.remember || !userId || sp.get("cmp")) return;
     const v = parseCompare(loadPref<string>(cmpKey, ""));
     if (v) setParam({ cmp: v });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one-shot restore of the remembered compare parameter; sp/setParam must not retrigger it
   }, [cmpAll.remember, userId]);
   useApplyDefaultFilter({ on: defFilter.enabled, user: userId, sp, apply: (f) => setParam({ ...f }) });
   const selectTab = (next: DashTab) => {
@@ -1133,6 +648,18 @@ export function Dashboard() {
           m ? (
             <>
               {t("dash.pipeline.done_of", { done: m.done, app: m.applicable })}
+              {(m as { weight_value?: number | null }).weight_value != null && (
+                <>
+                  {" "}
+                  ·{" "}
+                  <span data-testid={`dash-kpi-${key}-weight`}>
+                    {t("dash.pipeline.milestone_weight", {
+                      value: (m as { weight_value?: number | null }).weight_value,
+                      sum: (m as { task_weight_sum?: number | null }).task_weight_sum ?? "—",
+                    })}
+                  </span>
+                </>
+              )}
               {cmpChip(`dash-kpi-${key}-change`, m.done_pct, pd?.headline.milestones.find((x) => x.code === code)?.done_pct, " pt", true)}
               {(m.plan ?? 0) > 0 && (
                 <>
@@ -1199,6 +726,7 @@ export function Dashboard() {
       {/* F6: the three sections, as tabs (the tab sets the view filter) */}
       <div
         role="tablist"
+        tabIndex={-1}
         aria-label={t("dash.tabs.label")}
         className="flex flex-wrap gap-2 print:hidden"
         data-testid="dash-tabs"
@@ -1415,7 +943,7 @@ export function Dashboard() {
               role="group"
               aria-label={t("dash.share_menu")}
               data-testid="dash-share-panel"
-              className={`${shareOpen ? "flex" : "hidden"} absolute end-0 top-full z-30 mt-1 min-w-56 flex-col gap-1 rounded-lg border border-line bg-surface p-2 shadow-lg`}
+              className={`${shareOpen ? "flex" : "hidden"} absolute end-0 top-full z-30 mt-1 min-w-56 flex-col gap-1 rounded-lg border border-line bg-surface p-2 pop`}
             >
               <ShareDashboardButton sp={sp} inMenu />
               <Link className="btn justify-start" data-testid="dash-tv" to={`/dashboard?${new URLSearchParams([...sp.entries(), ["tv", "1"]]).toString()}`}>
@@ -1665,6 +1193,13 @@ export function Dashboard() {
                 </>
               ),
 
+              ehs_ptw: (
+                <>
+                  {/* 0.15.4136 (ISDP-06): live Permit to Work, certificates and PPE figures in the caller's scope */}
+                  <EhsPtwCard />
+                </>
+              ),
+
               ops_gecol_hlc: (
                 <>
                   {/* 0.15.201 (owner approval 2026-11-26, item 4): GECOL/HLC readiness, the waiting sites by age, civilly ready but not electrified */}
@@ -1696,7 +1231,7 @@ export function Dashboard() {
               ops_finance: (
                 <>
                   {/* 0.15.206 (owner approval 2026-11-26, item 9): restricted financial summary; renders nothing unless the caller is a configured reader */}
-                  <OpsFinanceCard ops={ops.data} listed={savedCodes.has("ops_finance")} />
+                  <OpsFinanceCard ops={ops.data} listed={savedCodes.has("ops_finance")} compare={opsCompare} />
                 </>
               ),
 
@@ -1708,6 +1243,7 @@ export function Dashboard() {
                 </>
               ),
               hub_cards: <HubCardsCard ops={ops.data} />,
+              attendance: <AttendanceCard />,
 
               kpi_disciplines: (
                 <>
@@ -1727,6 +1263,13 @@ export function Dashboard() {
                 </>
               ),
 
+              site_health: (
+                <>
+                  {/* 0.15.9999: one health colour per site, from the shared thresholds store */}
+                  <SiteHealthCard regionId={q.region_id} />
+                </>
+              ),
+
               ops_phase: (
                 <>
                   {/* 0.15.367: sites per project phase with progress; targets derived from the scope */}
@@ -1734,14 +1277,14 @@ export function Dashboard() {
                 </>
               ),
 
-              ops_invoices: <OpsInvoicesCard ops={ops.data} />,
-              ops_warehouse: <OpsWarehouseCard ops={ops.data} />,
-              ops_stale: <OpsStaleCard ops={ops.data} />,
+              ops_invoices: <OpsInvoicesCard ops={ops.data} compare={opsCompare} />,
+              ops_warehouse: <OpsWarehouseCard ops={ops.data} compare={opsCompare} />,
+              ops_stale: <OpsStaleCard ops={ops.data} compare={opsCompare} />,
 
               ops_changes: (
                 <>
                   {/* 0.15.205 (owner approval 2026-11-26, item 8): pending change requests and overdue meeting actions */}
-                  <OpsChangesCard ops={ops.data} />
+                  <OpsChangesCard ops={ops.data} compare={opsCompare} />
                 </>
               ),
 
@@ -1863,6 +1406,7 @@ export function Dashboard() {
                         <div className="w-32 shrink-0" title={t("dash.card_tools.drill")}>
                           <EChart
                             build={statusRing}
+                            kind="pie"
                             height={128}
                             label={t("dash.kpi.status_chart", {
                               list: STATUSES.filter((s) => s !== "cancelled")
@@ -2050,7 +1594,7 @@ export function Dashboard() {
                       </span>
                     }
                   >
-                    <div className="mb-3 flex gap-1" role="tablist" aria-label={t("dash.pipeline.title")} onKeyDown={(e) => { if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) { e.preventDefault(); const tabs = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')); const next = e.key === "Home" ? tabs[0] : e.key === "End" ? tabs[tabs.length - 1] : tabs.find((x) => x !== document.activeElement); next?.focus(); next?.click(); } }}>
+                    <div className="mb-3 flex gap-1" role="tablist" tabIndex={-1} aria-label={t("dash.pipeline.title")} onKeyDown={(e) => { if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) { e.preventDefault(); const tabs = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')); const next = e.key === "Home" ? tabs[0] : e.key === "End" ? tabs[tabs.length - 1] : tabs.find((x) => x !== document.activeElement); next?.focus(); next?.click(); } }}>
                       <button type="button" className="btn" role="tab" id="pipeline-view-tab" aria-controls="pipeline-card-body" tabIndex={pipelineTab === "pipeline" || !flowSettings.data?.enabled ? 0 : -1} aria-selected={pipelineTab === "pipeline" || !flowSettings.data?.enabled} onClick={() => setPipelineTab("pipeline")}>{t("dash.pipeline.title")}</button>
                       {flowSettings.data?.enabled && <button type="button" className="btn" data-testid="dash-flow-tab" role="tab" id="pipeline-flow-tab" aria-controls="pipeline-card-body" tabIndex={pipelineTab === "flow" ? 0 : -1} aria-selected={pipelineTab === "flow"} onClick={() => setPipelineTab("flow")}>{t("dash.flow.tab")}</button>}
                     </div>
@@ -2085,6 +1629,17 @@ export function Dashboard() {
                           if (!n) return null;
                           return (
                             <span data-testid={`dash-node-${m.code}`}>
+                              {/* ENG-19 (0.15.4918): the milestone colour from the milestone_late_days context (null while off) */}
+                              {n.rag && (
+                                <span
+                                  className={`chip ${RAG_TONE[n.rag]}`}
+                                  data-testid={`dash-node-rag-${m.code}`}
+                                  data-colour={n.rag}
+                                  title={t("dash.pipeline.rag_title")}
+                                >
+                                  {t("dash.pipeline.rag", { days: n.late_days })}
+                                </span>
+                              )}{" "}
                               <span className="mono">
                                 {n.completed}/{n.sites_total}
                               </span>
@@ -2154,6 +1709,7 @@ export function Dashboard() {
                         <div className="text-center">
                           <EChart
                             build={gauge}
+                            kind="pie"
                             height={150}
                             label={t("dash.health.chart", {
                               score: d.health.score ?? na(),
@@ -2323,6 +1879,7 @@ export function Dashboard() {
                         className="mt-2 w-full text-sm"
                         data-testid="dash-streams-table"
                       >
+                        <caption className="sr-only">{t('dash.streams.title')}</caption>
                         <thead>
                           <tr className="text-start text-mute">
                             <th className="py-1 text-start">
@@ -2391,6 +1948,7 @@ export function Dashboard() {
                         </summary>
                         <div className="overflow-x-auto">
                           <table className="mt-1 w-full text-sm">
+                        <caption className="sr-only">{t('dash.streams.by_region')}</caption>
                             <thead>
                               <tr className="text-mute">
                                 <th className="py-1 text-start">
@@ -2912,6 +2470,7 @@ export function Dashboard() {
                   <Card title={t("dash.regions.title")} testid="dash-regions">
                     <div className="overflow-x-auto">
                       <table className="w-full min-w-[640px] text-sm">
+                        <caption className="sr-only">{t('dash.regions.title')}</caption>
                         <thead>
                           <tr className="text-mute">
                             <th className="py-1 text-start">
@@ -2947,6 +2506,17 @@ export function Dashboard() {
                               data-testid={`dash-region-${r.region_id}`}
                             >
                               <td className="py-1">
+                                {/* ENG-19 (0.15.4918): the worst site health of the region (null while every site-health context is off) */}
+                                {r.site_health && r.site_health !== "null" && (
+                                  <span
+                                    className={`chip me-1 ${RAG_TONE[r.site_health]}`}
+                                    data-testid={`dash-region-site-health-${r.region_id}`}
+                                    data-colour={r.site_health}
+                                    title={t("dash.regions.site_health_hint")}
+                                  >
+                                    {t("dash.regions.site_health")}
+                                  </span>
+                                )}
                                 <Link
                                   className="font-semibold hover:underline"
                                   to={`/sites?region_id=${r.region_id}`}
@@ -3041,165 +2611,3 @@ export function Dashboard() {
   );
 }
 
-const REGION_HEALTH_TONE: Record<string, string> = { on_track: "bg-openBg text-openInk", at_risk: "bg-waitBg text-waitInk", off_track: "bg-lateBg text-lateInk" };
-
-/** Item 12 (0.15.241): the region health card — the current-week Weekly-status health of every visible region, with the missing-update flag. */
-function RegionHealthCard({ d }: { d: Dash }) {
-  const { t, i18n } = useTranslation();
-  // DB-M: the treemap of sites by region and status is a style of this card
-  const [style, setStyle] = useState<"list" | "treemap">("list");
-  const q = useRegionHealth();
-  const regions = useRegions();
-  const name = (id: number) => { const r = regions.data?.find((x) => x.id === id); return (i18n.language === "ar" && r?.name_ar) || r?.name_en || String(id); };
-  return (
-    <Card
-      title={t("dash.region_health.title")}
-      testid="dash-region-health"
-      aside={
-        <span role="radiogroup" aria-label={t("dash.region_health.style")} className="inline-flex overflow-hidden rounded-md border border-line" data-testid="dash-region-health-style">
-          {(["list", "treemap"] as const).map((v) => (
-            <button
-              key={v}
-              type="button"
-              role="radio"
-              aria-checked={style === v}
-              data-testid={`dash-region-health-style-${v}`}
-              className={`px-2 py-1 text-xs ${style === v ? "bg-accentSoft text-accentText font-semibold" : "bg-card text-ink"}`}
-              onClick={() => setStyle(v)}
-            >
-              {t(`dash.region_health.style_${v}`)}
-            </button>
-          ))}
-        </span>
-      }
-    >
-      {style === "treemap" ? (
-        <div data-testid="dash-treemap">
-          <SitesTreemapBody d={d} />
-        </div>
-      ) : !q.data ? (
-        <LoadingSkeleton rows={3} testid="dash-region-health-loading" height={144} />
-      ) : (
-        <>
-          <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {q.data.items.map((r) => (
-              <li
-                key={r.region_id}
-                className="flex items-center gap-2 rounded-lg border border-line px-2 py-1"
-                data-testid={`dash-region-health-${r.region_id}`}
-                data-health={r.health ?? "missing"}
-              >
-                <span className="font-semibold">{name(r.region_id)}</span>
-                {r.health ? (
-                  <span className={`chip ${REGION_HEALTH_TONE[r.health]}`} data-testid={`dash-region-health-chip-${r.region_id}`}>
-                    {t(`weekly.health_${r.health}`)}
-                  </span>
-                ) : (
-                  <span className="chip bg-waitBg text-waitInk" data-testid={`dash-region-health-chip-${r.region_id}`}>
-                    {t("weekly.missing_update")}
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
-          <p className="mt-2 text-sm">
-            <Link className="hover:underline" to="/status-updates" data-testid="dash-region-health-link">
-              {t("dash.region_health.open")}
-            </Link>
-            <span className="text-mute"> · {t("dash.region_health.week", { date: q.data.week_start })}</span>
-          </p>
-        </>
-      )}
-    </Card>
-  );
-}
-
-/** F20: the dashboard blocks of one tab in the order and visibility of the saved settings (a block the layout hides is not rendered). */
-function orderBlocks(
-  layout: TabLayout | undefined,
-  blocks: Record<string, ReactNode>,
-  wrap?: (code: string, node: ReactNode) => ReactNode,
-  pinFor?: (code: string) => ReactNode,
-): ReactNode[] {
-  const codes = orderedVisible(layout, Object.keys(blocks));
-  const half = new Set(layout?.half ?? []);
-  const sections = layout?.sections ?? {};
-  const renderBlock = (code: string) => (wrap ? wrap(code, blocks[code]) : blocks[code]);
-  // DB-R: without half-width cards or section headings the blocks render exactly as before; with them, two columns, a full-width card or a heading spans both
-  if (!codes.some((c) => half.has(c) || sections[c]))
-    return codes.map((code) =>
-      pinFor ? (
-        <div key={code} className="relative">
-          {pinFor(code)}
-          {renderBlock(code)}
-        </div>
-      ) : (
-        <Fragment key={code}>{renderBlock(code)}</Fragment>
-      ),
-    );
-  return [
-    <div key="half-grid" className="grid gap-4 md:grid-cols-2" data-testid="dash-half-grid">
-      {codes.map((code) => (
-        <Fragment key={code}>
-          {sections[code] && (
-            <h2 className="mt-2 text-lg font-semibold md:col-span-2" data-testid={`dash-section-${code}`}>
-              {sections[code]}
-            </h2>
-          )}
-          <div className={`${cellClass(half.has(code))} relative`} data-testid={`dash-cell-${code}`} data-width={half.has(code) ? "half" : "full"}>
-            {pinFor?.(code)}
-            {renderBlock(code)}
-          </div>
-        </Fragment>
-      ))}
-    </div>,
-  ];
-}
-
-/** Decision 36 item 5: the collapsed blocks of one user, remembered in this browser per user (view preference only). */
-const collapsedKey = (userId: string | undefined) => `dash.collapsed.${userId ?? "anon"}`;
-
-type DashStream = NonNullable<Dash["streams"]["items"][number]["counts"]>;
-type DelayItem = Dash["delay"]["items"][number];
-
-/** A delay row in words: the period's party (or its named external party); unattributed days with their suggested party (Q7) or a data gap (Q181). */
-function delayName(t: TFunction, r: DelayItem): string {
-  if (r.kind === "unattributed") {
-    if (r.data_gap) return t("dash.delay.data_gap");
-    const sug = r.suggested_party;
-    if (!sug) return t("dash.delay.unattributed");
-    const name =
-      sug.kind === "default_type"
-        ? t(`dash.delay.type.${sug.name}`, { defaultValue: sug.name })
-        : sug.name;
-    return `${t("dash.delay.unattributed")} (${t("dash.delay.suggested", { name })})`;
-  }
-  if (r.kind === "unassigned") return t("dash.delay.unassigned");
-  if (r.kind === "default_type")
-    return t(`dash.delay.type.${r.party}`, { defaultValue: r.party });
-  if (r.kind === "period" && !r.external_party_id && r.period_party)
-    return t(`dash.delay.period.${r.period_party}`, { defaultValue: r.party });
-  return r.party;
-}
-
-/** DB-M: the body of the Pipeline card in the chosen style. Rings and Track are the Pipeline component; the others are in dashboardPipelineStyles. */
-function PipelineByStyle({
-  style,
-  d,
-  nodes,
-  label,
-  onSelect,
-  stats,
-}: {
-  style: PipeStyle;
-  d: Dash;
-  nodes: ComponentProps<typeof Pipeline>["nodes"];
-  label: (m: ComponentProps<typeof Pipeline>["nodes"][number]) => string;
-  onSelect: (code: string) => void;
-  stats: (m: ComponentProps<typeof Pipeline>["nodes"][number]) => ReactNode;
-}) {
-  if (style === "funnel") return <PipelineFunnelBody d={d} />;
-  if (style === "list") return <PipelineList nodes={nodes} label={label} onSelect={onSelect} stats={stats} />;
-  if (style === "flow") return <PipelineFlow nodes={nodes} label={label} onSelect={onSelect} stats={stats} lateShare={(m) => { const n = d.pipeline.nodes.find((x) => x.code === m.code); return n && n.sites_total > 0 && n.overdue_open != null ? n.overdue_open / n.sites_total : null; }} />;
-  return <Pipeline nodes={nodes} variant={style} label={label} onSelect={onSelect} stats={stats} />;
-}

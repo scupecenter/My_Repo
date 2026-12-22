@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { fieldAria } from '@/lib/fields';
 import { useTranslation } from "react-i18next";
 import { useWeatherConfig, useSetWeatherConfig, type WeatherConfigInput } from "@/api/weather";
 import { errText, FormDialog } from "@/components/FormDialog";
@@ -45,7 +46,7 @@ export function WeatherSettings() {
         </label>
         <label className="block text-sm">
           <span className="font-semibold">{t("weatherSettings.provider")}</span>
-          <select className="input mt-1 w-full max-w-xl" data-testid="weather-provider" value={v.provider} onChange={(e) => setDraft({ ...v, provider: e.target.value as WeatherConfigInput["provider"] })}>
+          <select className="input mt-1 w-full max-w-xl" data-testid="weather-provider" value={v.provider} onChange={(e) => setDraft({ ...v, provider: e.target.value as WeatherConfigInput["provider"] })} {...fieldAria(errs, '/provider')}>
             <option value="open_meteo">{t("weatherSettings.p_open_meteo")}</option>
             <option value="met_no">{t("weatherSettings.p_met_no")}</option>
           </select>
@@ -57,8 +58,8 @@ export function WeatherSettings() {
           {NUM.map((n) => (
             <label key={n.key} className="block text-sm">
               <span className="font-semibold">{t(`weatherSettings.${n.key}`)}</span>
-              <input type="number" dir="ltr" className="input mt-1 w-28" min={n.min} max={n.max} step={n.step} aria-invalid={v[n.key] < n.min || v[n.key] > n.max || undefined} data-testid={`weather-${n.key}`} value={Number.isFinite(v[n.key]) ? v[n.key] : ""}
-                onChange={(e) => setDraft({ ...v, [n.key]: e.target.value === "" ? NaN : Number(e.target.value) })} />
+              <input type="number" dir="ltr" className="input mt-1 w-28" min={n.min} max={n.max} step={n.step} data-testid={`weather-${n.key}`} value={Number.isFinite(v[n.key]) ? v[n.key] : ""}
+                onChange={(e) => setDraft({ ...v, [n.key]: e.target.value === "" ? Number.NaN : Number(e.target.value) })}  {...fieldAria(errs, `/${n.key}`)}/>
               <span className="block text-xs text-mute">{t(`weatherSettings.${n.key}_hint`, { min: n.min, max: n.max })}</span>
               <FieldErr errs={errs} path={`/${n.key}`} />
             </label>

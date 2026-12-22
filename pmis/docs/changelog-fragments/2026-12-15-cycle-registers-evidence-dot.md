@@ -1,0 +1,1 @@
+Break the registers -> site-master -> sites -> registers dependency cycle by moving the pure evidenceDot helper and its EvidenceDot type into a leaf module (site-master/evidence-dot.ts); the site-master service re-exports them unchanged and the registers service imports the leaf directly. No behaviour change.

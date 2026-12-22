@@ -34,7 +34,7 @@ export const stateKindColoursSchema = z.object({
   version: z.number().int().nonnegative(),
 });
 
-/** State-kind colour overrides (L4-4, m-12, m-13, P4-4): the state_kinds.colours setting (10022).
+/** State-kind colour overrides (L4-4, m-12, m-13, P4-4): the state_kinds.colours setting (99996).
  * Read: any signed-in user (state chips are drawn on every screen). Save: System Admin (the SQL
  * function enforces it) through the admin.settings edit right, with reason + step-up + If-Match. */
 @Injectable()

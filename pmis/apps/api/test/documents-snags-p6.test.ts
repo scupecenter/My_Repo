@@ -23,6 +23,7 @@ let admin: Api;
 const R = 7;
 const U = randomBytes(3).toString('hex').toUpperCase();
 const DL: [string, string] = ['sites.documents', 'download_documents'];
+const linkage = (uid: string) => ({ project_ref: 'P1', plan_item_ref: 'PLAN-1', pmo_request_ref: 'REQ-1', responsible_user: uid, due_date: '2027-01-01' }); // 12611 mandatory PMO linkage
 
 beforeAll(async () => {
   app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_LOGS as string });
@@ -273,7 +274,7 @@ describe('Q232: the EXIF tolerance setting and pending evidence', () => {
 // --------------------------------------------------------------------------------------------------------------------------------- Q234
 describe('Q234 / Q103: the Quality snag record and the QC snag are one work item', () => {
   const newRec = async (who: Actor, siteId: string, data: Record<string, unknown>) => {
-    const r = await who.api.call('post', recPath('quality'), { site_id: siteId, record_type: 'snag', data: { record_code: `SN-${U}-${randomBytes(2).toString('hex')}`, description: 'Grout missing at base', severity: 'Major', ...data } });
+    const r = await who.api.call('post', recPath('quality'), { site_id: siteId, record_type: 'snag', data: { record_code: `SN-${U}-${randomBytes(2).toString('hex')}`, description: 'Grout missing at base', severity: 'Major', ...linkage(who.user.id), ...data } });
     expect(r.status).toBe(201);
     return r.body as { id: string; entity_id: string; version: number };
   };
@@ -396,7 +397,7 @@ describe('documents: one requirement per purpose, global records, new versions, 
     const { e, a, site } = await team();
     const eDel = await actor(app, db, { level: 'entry', regions: [R], grants: [...G('quality', 'view', 'create', 'edit', 'delete'), DL] });
     await regCell(db, 'quality', R, 'entry', { user: [e.user.id, eDel.user.id] });
-    const rec = await e.api.call('post', recPath('quality'), { site_id: site.id, record_type: 'itp', data: { record_code: `ITP-${U}` } });
+    const rec = await e.api.call('post', recPath('quality'), { site_id: site.id, record_type: 'itp', data: { record_code: `ITP-${U}`, ...linkage(e.user.id) } });
     const slotId = (await e.api.call('get', recPath('quality', rec.body.id, '/slots'))).body.items[0].id as string;
     const f1 = await e.api.call('post', recPath('quality', rec.body.id, `/slots/${slotId}/files`)).attach('file', PDF, { filename: 'itp.pdf', contentType: 'application/pdf' });
     const sub = await post(e.api, 'quality', rec.body.id, 'submit', (await e.api.call('get', recPath('quality', rec.body.id))).body.version);
@@ -433,7 +434,7 @@ describe('documents: one requirement per purpose, global records, new versions, 
     const code = `QZ${U}`;
     await libDoc(code, [{ target: 'register', ref: 'quality', record_type: 'qc' }], { max_files: 2 });
     const { e, site } = await team();
-    const rec = await e.api.call('post', recPath('quality'), { site_id: site.id, record_type: 'qc', data: { record_code: `QZ-${U}` } });
+    const rec = await e.api.call('post', recPath('quality'), { site_id: site.id, record_type: 'qc', data: { record_code: `QZ-${U}`, ...linkage(e.user.id) } });
     const slotId = (await e.api.call('get', recPath('quality', rec.body.id, '/slots'))).body.items[0].id as string;
     const clean = await e.api.call('post', recPath('quality', rec.body.id, `/slots/${slotId}/files`)).attach('file', PDF, { filename: 'clean.pdf', contentType: 'application/pdf' });
     const held = await e.api.call('post', recPath('quality', rec.body.id, `/slots/${slotId}/files`)).attach('file', PNG, { filename: 'held.png', contentType: 'image/png' });
@@ -498,7 +499,7 @@ describe('Q260: the Quality register Severity list mirrors the snag severities',
 
     // a record typed with a name or in lower case is stored as the code; an unknown text is refused
     const { e, site } = await team();
-    const mk = (severity: string) => e.api.call('post', recPath('quality'), { site_id: site.id, record_type: 'snag', data: { record_code: `SV-${U}-${randomBytes(2).toString('hex')}`, description: 'Loose cover', severity, stage: 'CW QC' } });
+    const mk = (severity: string) => e.api.call('post', recPath('quality'), { site_id: site.id, record_type: 'snag', data: { record_code: `SV-${U}-${randomBytes(2).toString('hex')}`, description: 'Loose cover', severity, stage: 'CW QC', ...linkage(e.user.id) } });
     const typed = await mk('critical');
     expect(typed.status).toBe(201);
     expect(typed.body.data.severity).toBe('CRITICAL');
@@ -516,7 +517,7 @@ describe('Q260: the Quality register Severity list mirrors the snag severities',
     expect((cat.body.values as { code: string; is_active: boolean }[]).find((v) => v.code === `COSM${U}`)).toMatchObject({ is_active: false });
     const { e, site } = await team();
     // a draft can still be saved with it, but it cannot be submitted with a deactivated value
-    const draft = await e.api.call('post', recPath('quality'), { site_id: site.id, record_type: 'snag', data: { record_code: `SV2-${U}`, description: 'x', severity: `COSM${U}`, stage: 'CW QC' } });
+    const draft = await e.api.call('post', recPath('quality'), { site_id: site.id, record_type: 'snag', data: { record_code: `SV2-${U}`, description: 'x', severity: `COSM${U}`, stage: 'CW QC', ...linkage(e.user.id) } });
     expect(draft.status).toBe(201);
     const refused = await post(e.api, 'quality', draft.body.id, 'submit', draft.body.version);
     expect(refused.status).toBe(422);
@@ -572,7 +573,7 @@ describe('Q265: accepting pending evidence needs step-up, rejecting does not', (
 
 describe('Q267: a System Admin cancels an approved Quality snag record entered by mistake', () => {
   const newRec = async (who: Actor, siteId: string, data: Record<string, unknown> = {}) => {
-    const r = await who.api.call('post', recPath('quality'), { site_id: siteId, record_type: 'snag', data: { record_code: `CX-${U}-${randomBytes(2).toString('hex')}`, description: 'Entered by mistake', severity: 'MAJOR', stage: 'CW QC', ...data } });
+    const r = await who.api.call('post', recPath('quality'), { site_id: siteId, record_type: 'snag', data: { record_code: `CX-${U}-${randomBytes(2).toString('hex')}`, description: 'Entered by mistake', severity: 'MAJOR', stage: 'CW QC', ...linkage(who.user.id), ...data } });
     expect(r.status).toBe(201);
     return r.body as { id: string; entity_id: string; version: number };
   };

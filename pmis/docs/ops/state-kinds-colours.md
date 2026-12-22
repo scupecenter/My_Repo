@@ -1,6 +1,6 @@
 # State kinds and colours — L4-4 (v2 wave 0)
 
-Base item #1505. Migrations 10021 (kind column) + 10022 (colour overrides). Contract 0.15.10021 / 0.15.10022.
+Base item #1505. Migrations 99995 (kind column) + 99996 (colour overrides). Contract 0.15.99995 / 0.15.99996.
 
 ## The reconciliation (decision 23, م-11)
 
@@ -24,14 +24,14 @@ The stored kind is the **closed eight**:
 `lock` stays as an eighth kind: dropping it would erase the frozen-state signal and its colour;
 dropping the seven would keep the rejected/late colour conflation (main inferred both as `late`).
 
-Migration 10021 backfills `list_values.kind` from the names with the same precedence as
+Migration 99995 backfills `list_values.kind` from the names with the same precedence as
 `suggestKind()` (rejected → done → late → lock → waiting → progress → open, else neutral).
 In particular `wait` → `waiting`, values main inferred as `lock` stay `lock`, and the rejected
 words (rejected/void/cancelled/failed) are re-inferred as `rejected` instead of `late`.
 
 ## Where the kind lives
 
-- `list_values.kind` (10021, CHECK over the eight, default `neutral`). `admin_save_list_value`
+- `list_values.kind` (99995, CHECK over the eight, default `neutral`). `admin_save_list_value`
   accepts `kind`, validates it, stores it on create and update, and audits it via `list_value_json`.
   The TPL-LISTVALUES template columns gain the kind column, so the kind round-trips through import.
 - Web: `apps/web/src/lib/stateKind.ts` — `STATE_KINDS`, `KIND_TONE`, `PMO_KIND_TONE`,
@@ -43,7 +43,7 @@ words (rejected/void/cancelled/failed) are re-inferred as `rejected` instead of 
 
 ## Colour overrides (م-12, م-13)
 
-Setting `state_kinds.colours` (10022, guarded key). One object keyed by kind, each value a colour
+Setting `state_kinds.colours` (99996, guarded key). One object keyed by kind, each value a colour
 `#rrggbb` or `null` (null = the shared default tone). The eight base kinds default to `null`;
 the ten PMO kinds default to their named colours (P4-4, below).
 

@@ -1,0 +1,2 @@
+- "Enforcement" cannot be activated on a record link (or "same site" with it) while existing records violate it; the request is refused with the counts. A "Check" button in Settings > Record links shows the counts before activation. No new table, and deactivation is unaffected.
+- A "Check all links" button (system admin only) in Settings > Record links checks all links in one batch and shows each link's counts in the "Current data" column; read only and changes nothing.

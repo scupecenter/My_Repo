@@ -1,2 +1,2 @@
-## تعديل
-- علامة الحقل الإلزامي (*) في نماذج المستخدمين والأدوار وأصناف المستودع وتعيين الأدوار، دون تغيير في السلوك.
+## Changed
+- The required-field mark (*) in the users, roles, warehouse items and role-assignment forms, with no behaviour change.

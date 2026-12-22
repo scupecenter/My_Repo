@@ -1,39 +1,50 @@
-# وثائق العميل | Customer Documents
+# Customer Documents
 
-> النظام مبني: التطبيق (واجهة وخادم وقاعدة بيانات) موجود في المستودع، وسجل ما بُني هو `CHANGELOG.md` و`HANDOVER.md`. بعض الصور في الوثائق الأقدم مأخوذة من النموذج الأولي ببيانات تجريبية مصطنعة.
+The product is an Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery.
+
 > The application (web, API and database) is built. `CHANGELOG.md` and `HANDOVER.md` are the record of what exists. Some screens in the older documents come from the prototype with synthetic data.
 
-## المتاح الآن | Available now
+## Available now
 
-| الملف | الوصف | Description |
-|---|---|---|
-| [01-system-overview.md](01-system-overview.md) | وثيقة وصف النظام | System overview: scope, roles, workflow, visibility, registers, documents, sign-in, configuration, NFRs, rollout |
-| [02-change-log-for-customer.md](02-change-log-for-customer.md) | سجل التعديلات للعميل (منذ 2026-10-24) | Customer change log grouped by topic, with decision codes |
-| [05-training-ar.md](05-training-ar.md) | مادة التدريب | Arabic training material per role |
-| [06-admin-guide-ar.md](06-admin-guide-ar.md) | دليل مدير النظام | Arabic administrator guide |
-| [03-architecture-and-data.md](03-architecture-and-data.md) | البنية ومخطط البيانات | Architecture, authentication, authorization/RLS, data entities, audit, backups, integrations, IT needs |
-| [05-field-mode.md](05-field-mode.md) | وضع الميدان (دون اتصال)، المرحلة 1 | Field mode (offline), phase 1: what is stored, the queue, sync and conflict rules |
-| [09-handover-open-items-warning.md](09-handover-open-items-warning.md) | تحذير البنود المفتوحة عند تسليم الجاهزية | Readiness handover: open items warning |
-| [07-reorder-limits-and-supplier-returns.md](07-reorder-limits-and-supplier-returns.md) | حدود إعادة الطلب ومرتجعات الموردين | Reorder limits and supplier returns (tracking only, no stock effect) |
-| [06-site-map-tiles.md](06-site-map-tiles.md) | خريطة المواقع على بلاطات من خادمك | Site map on map tiles served from your own server (off by default) |
-| [08-workflow-studio-lists.md](08-workflow-studio-lists.md) | استوديو مسار العمل: القوائم والتعديل داخل الجدول | Workflow Studio: lists and editing in the table |
-| [display-extras.md](display-extras.md) | مفاتيح الميزات الصغيرة لكل جهاز | Small display features (copy link, chart download, last updated, due dates in words, totals row, private notes) and where to switch them |
-| [04-export-all-registers.md](04-export-all-registers.md) | تنزيل كل السجلات | Downloading every register (EN / AR) |
-| [05-upload-policy.md](05-upload-policy.md) | سياسة الرفع لاستيراد الماستر | Upload policy for the Master import (EN / AR) |
-| [compare-sites.md](compare-sites.md) | مقارنة موقعين | Compare two sites |
-| [file-limits.md](file-limits.md) | حدود الملفات والتصدير | Files and exports limits |
-| [schedules.md](schedules.md) | الجداول الزمنية | Schedules |
-| [stage-times.md](stage-times.md) | الوقت في المرحلة | Time in stage |
+| File | Description |
+|---|---|
+| [01-system-overview.md](01-system-overview.md) | System overview: scope, roles, workflow, visibility, registers, documents, sign-in, configuration, NFRs, rollout |
+| [02-change-log-for-customer.md](02-change-log-for-customer.md) | Customer change log grouped by topic, with decision codes |
+| [05-training-ar.md](05-training-ar.md) | Arabic training material per role |
+| [06-admin-guide-ar.md](06-admin-guide-ar.md) | Arabic administrator guide |
+| [03-architecture-and-data.md](03-architecture-and-data.md) | Architecture, authentication, authorization/RLS, data entities, audit, backups, integrations, IT needs |
+| [05-field-mode.md](05-field-mode.md) | Field mode (offline), phase 1: what is stored, the queue, sync and conflict rules |
+| [09-handover-open-items-warning.md](09-handover-open-items-warning.md) | Readiness handover: open items warning |
+| [07-reorder-limits-and-supplier-returns.md](07-reorder-limits-and-supplier-returns.md) | Reorder limits and supplier returns (tracking only, no stock effect) |
+| [06-site-map-tiles.md](06-site-map-tiles.md) | Site map on map tiles served from your own server (off by default) |
+| [08-workflow-studio-lists.md](08-workflow-studio-lists.md) | Workflow Studio: lists and editing in the table |
+| [display-extras.md](display-extras.md) | Small display features (copy link, chart download, last updated, due dates in words, totals row, private notes) and where to switch them |
+| [04-export-all-registers.md](04-export-all-registers.md) | Downloading every register |
+| [05-upload-policy.md](05-upload-policy.md) | Upload policy for the Master import |
+| [compare-sites.md](compare-sites.md) | Compare two sites |
+| [file-limits.md](file-limits.md) | Files and exports limits |
+| [schedules.md](schedules.md) | Schedules |
+| [stage-times.md](stage-times.md) | Time in stage |
+| [10-installation-and-setup.md](10-installation-and-setup.md) | Installation and setup (on-prem) |
+| [11-backup-restore-and-audit.md](11-backup-restore-and-audit.md) | Backup, restore and audit |
+| [12-support-sla-and-training.md](12-support-sla-and-training.md) | Support, SLA and training |
 
-## وثائق مخططة لاحقاً | Planned later
+## Planned later
 
-| الوثيقة | التوقيت | Document | When |
-|---|---|---|---|
-| دليل المستخدم لكل دور | بعد P2 | User manual per role | after P2 |
-| مرجع الشيفرة للمطوّرين (يُولَّد من الشيفرة) | من P1 | Developer code reference (generated from code) | from P1 |
-| دليل التشغيل (Runbook) | P3 | Operations runbook | P3 |
+| Document | When |
+|---|---|
+| User manual per role | after P2 |
+| Developer code reference (generated from code) | from P1 |
+| Operations runbook | P3 |
 
 المصادر: `owner-answers-2026-11-04.md`، `CHANGELOG.md`، `docs/adr/`، `docs/spec/`، `db/erd.md`، `contracts/openapi.yaml`، `HANDOVER.md`. الإضافات المقترحة غير المؤكدة مكتوبة فيها «يُؤكَّد لاحقاً».
+## أدلة الميزات | Feature guides
+
+الدليل بلا رابط غير موجود في هذه النسخة بعد؛ يبقى اسمه ووصفه حتى لا يضيع الموضوع، ويُربط عند وصوله. A guide without a link is not in this copy yet; its name and description stay so the topic is not lost, and it is linked when it lands.
+
+| الدليل \| Guide | الوصف \| Description |
+|---|---|
+Sources: `owner-answers-2026-11-04.md`, `CHANGELOG.md`, `docs/adr/`, `docs/spec/`, `db/erd.md`, `contracts/openapi.yaml`, `HANDOVER.md`. Unconfirmed proposed additions are marked "to be confirmed later" in them.
 | [link-triggers.md](link-triggers.md) | A register change proposes a new version of a linked record, applied by its holder |
 | [approver-standin-prompt.md](approver-standin-prompt.md) | A note on Approvals asking to name a stand-in when approvals are waiting |
 | [acquisition-site-location.md](acquisition-site-location.md) | Proposing a site location from the selected acquisition candidate |
@@ -65,51 +76,51 @@
 | [my-work-bulk.md](my-work-bulk.md) | Change several tasks at once on My Work |
 | [dash_screen.md](dash_screen.md) | Dashboard screen settings, preview and reset |
 | [phone-layout.md](phone-layout.md) | Bottom tab bar, pull to refresh and one-hand shortcuts on a phone |
-| [pinned-rows.md](pinned-rows.md) | Pinned tasks and sites on My Work and the Daily Plan |
-| [company-ranking-by-trade.md](company-ranking-by-trade.md) | Company ranking by trade |
-| [table-paste-limit.md](table-paste-limit.md) | Paste limit for tables |
+| `pinned-rows.md` | Pinned tasks and sites on My Work and the Daily Plan |
+| `company-ranking-by-trade.md` | Company ranking by trade |
+| `table-paste-limit.md` | Paste limit for tables |
 | [dash-compare-finance-ops.md](dash-compare-finance-ops.md) | Dashboard "Compare with" on the finance and operations cards |
-| [dash-compare-map-since.md](dash-compare-map-since.md) | Dashboard map: sites that reached a milestone since the earlier date |
-| [report-center.md](report-center.md) | Report Center |
+| `dash-compare-map-since.md` | Dashboard map: sites that reached a milestone since the earlier date |
+| `report-center.md` | Report Center |
 | [record-links.md](record-links.md) | Links between records |
-| [settings-bundle-and-registry.md](settings-bundle-and-registry.md) | Settings bundle and Settings registry |
+| `settings-bundle-and-registry.md` | Settings bundle and Settings registry |
 | [bi-feed.md](bi-feed.md) | Report feed for business intelligence tools |
-| [settings-redesign.md](settings-redesign.md) | Settings screens, the new look |
+| `settings-redesign.md` | Settings screens, the new look |
 | [assistant.md](assistant.md) | Assistant |
-| [files-panel.md](files-panel.md) | Files panel |
-| [dash-cards-and-tabs.md](dash-cards-and-tabs.md) | Dashboard cards and tabs |
-| [company-status-history.md](company-status-history.md) | Company status line |
-| [calendar-drag-reschedule.md](calendar-drag-reschedule.md) | Drag to reschedule on the calendars |
-| [site-tasks-range-edit.md](site-tasks-range-edit.md) | Spreadsheet editing on the Site Tasks grid |
-| [shell-and-menus.md](shell-and-menus.md) | Navigation menu, saved views and Site Hub |
-| [finance-hub.md](finance-hub.md) | Finance Hub |
-| [warehouse.md](warehouse.md) | Warehouse |
-| [field-mode-offline-queue.md](field-mode-offline-queue.md) | Field mode offline queue |
-| [dashboard-views.md](dashboard-views.md) | Dashboard views and display |
-| [security-options.md](security-options.md) | Security options |
-| [server-preferences.md](server-preferences.md) | Your preferences follow you to any device |
-| [tables-and-lists.md](tables-and-lists.md) | Tables and lists |
+| `files-panel.md` | Files panel |
+| `dash-cards-and-tabs.md` | Dashboard cards and tabs |
+| `company-status-history.md` | Company status line |
+| `calendar-drag-reschedule.md` | Drag to reschedule on the calendars |
+| `site-tasks-range-edit.md` | Spreadsheet editing on the Site Tasks grid |
+| `shell-and-menus.md` | Navigation menu, saved views and Site Hub |
+| `finance-hub.md` | Finance Hub |
+| `warehouse.md` | Warehouse |
+| `field-mode-offline-queue.md` | Field mode offline queue |
+| `dashboard-views.md` | Dashboard views and display |
+| `security-options.md` | Security options |
+| `server-preferences.md` | Your preferences follow you to any device |
+| `tables-and-lists.md` | Tables and lists |
 | [alerts-and-notices.md](alerts-and-notices.md) | Alerts and notices settings |
-| [gantt-timeline-plan.md](gantt-timeline-plan.md) | Gantt, timeline and the daily plan |
-| [library-and-documents.md](library-and-documents.md) | Library and documents |
-| [link-extras.md](link-extras.md) | Record links, more |
-| [imports.md](imports.md) | Imports |
-| [registers.md](registers.md) | Registers |
-| [copy-site-repeatable-tasks.md](copy-site-repeatable-tasks.md) | Copy to sites and repeatable tasks |
-| [site-cancellation.md](site-cancellation.md) | Site cancellation |
+| `gantt-timeline-plan.md` | Gantt, timeline and the daily plan |
+| `library-and-documents.md` | Library and documents |
+| `link-extras.md` | Record links, more |
+| `imports.md` | Imports |
+| `registers.md` | Registers |
+| `copy-site-repeatable-tasks.md` | Copy to sites and repeatable tasks |
+| `site-cancellation.md` | Site cancellation |
 | [time-tracking.md](time-tracking.md) | Time tracking |
-| [search-and-comments.md](search-and-comments.md) | Search and comments |
-| [calendar-feed-and-sync.md](calendar-feed-and-sync.md) | Calendar feed and sync |
-| [company-page.md](company-page.md) | One page per company |
-| [due-reminders-and-follow.md](due-reminders-and-follow.md) | Due date reminders and following items |
-| [live-updates.md](live-updates.md) | Live updates in lists and records |
-| [money-format.md](money-format.md) | One money format on screen (LYD) |
-| [personal-labels-more.md](personal-labels-more.md) | Personal labels on snags, companies and warehouse items |
-| [public-report-link.md](public-report-link.md) | Report Center: expiring read only public link |
-| [recently-removed.md](recently-removed.md) | Recently removed index in the recycle bin |
-| [record-checklists.md](record-checklists.md) | Checklists inside records, with progress |
-| [recurring-records-due-notice.md](recurring-records-due-notice.md) | Recurring records: automatic due notice |
-| [register-counters.md](register-counters.md) | New since your last visit: register counters |
-| [sla-clocks-warnings.md](sla-clocks-warnings.md) | SLA clocks per register, warnings and escalation |
-| [status-update-teams.md](status-update-teams.md) | Status update teams as a Settings list |
+| `search-and-comments.md` | Search and comments |
+| `calendar-feed-and-sync.md` | Calendar feed and sync |
+| `company-page.md` | One page per company |
+| `due-reminders-and-follow.md` | Due date reminders and following items |
+| `live-updates.md` | Live updates in lists and records |
+| `money-format.md` | One money format on screen (LYD) |
+| `personal-labels-more.md` | Personal labels on snags, companies and warehouse items |
+| `public-report-link.md` | Report Center: expiring read only public link |
+| `recently-removed.md` | Recently removed index in the recycle bin |
+| `record-checklists.md` | Checklists inside records, with progress |
+| `recurring-records-due-notice.md` | Recurring records: automatic due notice |
+| `register-counters.md` | New since your last visit: register counters |
+| `sla-clocks-warnings.md` | SLA clocks per register, warnings and escalation |
+| `status-update-teams.md` | Status update teams as a Settings list |
 | [company-doc-expiry-rule.md](company-doc-expiry-rule.md) | An alert when a company document is about to expire or has expired |

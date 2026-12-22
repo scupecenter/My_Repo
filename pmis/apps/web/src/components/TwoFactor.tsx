@@ -22,17 +22,17 @@ export function codeErrorText(e: unknown, t: (k: string) => string): string {
 }
 
 /** Six digits typed or pasted, with the space people put in the middle. */
-export function CodeField({ id, value, onChange, label, hint, error, autoFocus }: {
-  id: string; value: string; onChange: (v: string) => void; label?: string; hint?: string; error?: string; autoFocus?: boolean;
+export function CodeField({ id, value, onChange, label, hint, error, errorTestId, autoFocus }: {
+  id: string; value: string; onChange: (v: string) => void; label?: string; hint?: string; error?: string; errorTestId?: string; autoFocus?: boolean;
 }) {
   const { t } = useTranslation();
   return (
     <div>
       <label className="block text-sm font-semibold" htmlFor={id}>{label ?? t('twoFactor.code_label')}</label>
-      <input id={id} data-testid={id} className="input mono mt-1 tracking-widest" dir="ltr" inputMode="numeric" autoComplete="one-time-code" maxLength={7} autoFocus={autoFocus}
-        placeholder="123 456" value={value} onChange={(e) => onChange(e.target.value.replace(/[^0-9 ]/g, ''))} aria-invalid={!!error} />
-      <p className="mt-1 text-xs text-mute">{hint ?? t('twoFactor.code_hint')}</p>
-      {error && <p role="alert" data-testid={`${id}-error`} className="mt-1 text-sm text-lateInk">{error}</p>}
+      <input id={id} data-testid={id} className="input mono mt-1 tracking-widest" dir="ltr" inputMode="numeric" autoComplete="one-time-code" maxLength={7} ref={(el) => { if (autoFocus && el && !el.dataset.focused) { el.dataset.focused = '1'; el.focus(); } }}
+        placeholder="123 456" value={value} onChange={(e) => onChange(e.target.value.replace(/[^0-9 ]/g, ''))} aria-invalid={!!error} aria-describedby={`${id}-hint${error ? ` ${id}-error` : ''}`} />
+      <p id={`${id}-hint`} className="mt-1 text-xs text-mute">{hint ?? t('twoFactor.code_hint')}</p>
+      {error && <p role="alert" id={`${id}-error`} data-testid={errorTestId ?? `${id}-error`} className="mt-1 text-sm text-lateInk">{error}</p>}
     </div>
   );
 }
@@ -69,11 +69,11 @@ export function CodeStep({ onDone, onBack, onExpired }: { onDone: () => void; on
       {recovery
         ? <div>
             <label className="block text-sm font-semibold" htmlFor="two-factor-recovery">{t('twoFactor.recovery_label')}</label>
-            <input id="two-factor-recovery" data-testid="two-factor-recovery" className="input mono mt-1" dir="ltr" autoComplete="off" spellCheck={false} autoFocus placeholder="XXXXX-XXXXX" value={rc} onChange={(e) => setRc(e.target.value)} />
-            <p className="mt-1 text-xs text-mute">{t('twoFactor.recovery_hint')}</p>
+            <input id="two-factor-recovery" data-testid="two-factor-recovery" className="input mono mt-1" dir="ltr" autoComplete="off" spellCheck={false} ref={(el) => { if (el && !el.dataset.focused) { el.dataset.focused = '1'; el.focus(); } }} placeholder="XXXXX-XXXXX" value={rc} onChange={(e) => setRc(e.target.value)} aria-invalid={!!err} aria-describedby={`two-factor-recovery-hint${err ? ' two-factor-error' : ''}`} />
+            <p id="two-factor-recovery-hint" className="mt-1 text-xs text-mute">{t('twoFactor.recovery_hint')}</p>
           </div>
-        : <CodeField id="two-factor-code" value={code} onChange={setCode} autoFocus />}
-      {err && <p role="alert" data-testid="two-factor-error" className="text-lateInk">{err}</p>}
+        : <CodeField id="two-factor-code" value={code} onChange={setCode} autoFocus error={err || undefined} errorTestId="two-factor-error" />}
+      {err && recovery && <p role="alert" id="two-factor-error" data-testid="two-factor-error" className="text-lateInk">{err}</p>}
       <button className="btn btn-accent w-full" type="submit" data-testid="two-factor-submit" disabled={verify.isPending || !ready}>{t('twoFactor.login_submit')}</button>
       <PasskeyButton onDone={onDone} onExpired={onExpired} />
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
@@ -108,8 +108,7 @@ export function DeviceCodeStep({ onDone, onBack, onExpired }: { onDone: () => vo
     <form onSubmit={submit} className="card w-[min(440px,100%)] space-y-4 p-6" data-testid="device-code-form">
       <div className="flex items-center gap-2 text-lg font-bold"><span className="grid h-8 w-8 place-items-center rounded-md bg-accent text-accentInk"><ShieldCheck size={18} /></span>{t('devicecode.title')}</div>
       <p className="text-mute">{t('devicecode.body')}</p>
-      <CodeField id="device-code" value={code} onChange={setCode} label={t('devicecode.label')} hint={t('devicecode.hint')} autoFocus />
-      {err && <p role="alert" data-testid="device-code-error" className="text-lateInk">{err}</p>}
+      <CodeField id="device-code" value={code} onChange={setCode} label={t('devicecode.label')} hint={t('devicecode.hint')} autoFocus error={err || undefined} />
       <button className="btn btn-accent w-full" type="submit" data-testid="device-code-submit" disabled={verify.isPending || !ready}>{t('twoFactor.login_submit')}</button>
       <div className="text-sm"><button type="button" className="text-mute underline" data-testid="device-code-back" onClick={onBack}>{t('twoFactor.login_back')}</button></div>
     </form>
@@ -177,11 +176,11 @@ export function RecoveryCodesView({ codes, onDone, doneLabel }: { codes: string[
 }
 
 /** The enrolment code as people type it: upper case, letters and digits only, the dash after the fourth character (XXXX-XXXX). */
-export const formatEnrolCode = (v: string) => {
+const formatEnrolCode = (v: string) => {
   const c = v.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
   return c.length > 4 ? `${c.slice(0, 4)}-${c.slice(4)}` : c;
 };
-export const enrolCodeComplete = (v: string) => /^[A-Z0-9]{8}$/.test(v.replace('-', ''));
+const enrolCodeComplete = (v: string) => /^[A-Z0-9]{8}$/.test(v.replace('-', ''));
 
 /**
  * Forced enrolment (a user whose two-factor is on and not set up yet). Contract 0.6.0: the one-time code from the administrator comes first;
@@ -234,10 +233,10 @@ export function EnrolFlow({ onDone, onExpired }: { onDone: () => void; onExpired
         <p className="text-sm">{t('twoFactor.enrol_code_body')}</p>
         <div>
           <label className="block text-sm font-semibold" htmlFor="enrol-admin-code">{t('twoFactor.enrol_code_label')}</label>
-          <input id="enrol-admin-code" data-testid="enrol-admin-code" className="input mono mt-1 text-center text-xl tracking-widest" dir="ltr" autoComplete="off" spellCheck={false} autoCapitalize="characters" autoFocus
-            placeholder="XXXX-XXXX" maxLength={9} value={enrolCode} onChange={(x) => setEnrolCode(formatEnrolCode(x.target.value))} aria-invalid={!!err} />
-          <p className="mt-1 text-xs text-mute">{t('twoFactor.enrol_code_hint')}</p>
-          {err && <p role="alert" data-testid="enrol-admin-code-error" className="mt-1 text-sm text-lateInk">{err}</p>}
+          <input id="enrol-admin-code" data-testid="enrol-admin-code" className="input mono mt-1 text-center text-xl tracking-widest" dir="ltr" autoComplete="off" spellCheck={false} autoCapitalize="characters" ref={(el) => { if (el && !el.dataset.focused) { el.dataset.focused = '1'; el.focus(); } }}
+            placeholder="XXXX-XXXX" maxLength={9} value={enrolCode} onChange={(x) => setEnrolCode(formatEnrolCode(x.target.value))} aria-invalid={!!err} aria-describedby={`enrol-admin-code-hint${err ? ' enrol-admin-code-error' : ''}`} />
+          <p id="enrol-admin-code-hint" className="mt-1 text-xs text-mute">{t('twoFactor.enrol_code_hint')}</p>
+          {err && <p role="alert" id="enrol-admin-code-error" data-testid="enrol-admin-code-error" className="mt-1 text-sm text-lateInk">{err}</p>}
         </div>
         <button className="btn btn-accent w-full" type="submit" data-testid="enrol-admin-code-submit" disabled={start.isPending || !enrolCodeComplete(enrolCode)}>{t('twoFactor.enrol_code_submit')}</button>
       </form>

@@ -2,12 +2,12 @@ import { Lock, LockOpen } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useFreeze, useLiftFreeze, useSetFreeze } from '@/api/settings';
-import { fieldErrors } from '@/lib/fields';
+import { fieldErrors, fieldAria, fieldErrorId } from '@/lib/fields';
 import { errText, FormDialog } from './FormDialog';
 import { useToast } from './Toast';
 import { DateInput } from '@/components/DateInput';
 
-export const FREEZE_CONFIRM = 'structural-freeze';
+const FREEZE_CONFIRM = 'structural-freeze';
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 /** Whether the structural freeze is on: the editor disables its structural actions and says why (decision B9, contract 0.15.16). */
@@ -50,8 +50,8 @@ export function FreezeCard({ compact, canLock = true }: { compact?: boolean; can
         <FormDialog open onClose={() => setDlg(null)} testid="freeze-dialog" title={t('rules.lift')} disabled={typed !== FREEZE_CONFIRM} busy={lift.isPending} error={lift.isError && !liftErrs['/confirm_text'] ? errText(lift.error, t) : null}
           onSubmit={(reason) => lift.mutate({ version: f.version, reason, confirm_text: typed }, { onSuccess: () => { toast(t('settings.audited')); setDlg(null); } })}>
           <label className="block text-sm font-semibold">{t('rules.type_to_confirm', { text: FREEZE_CONFIRM })}
-            <input className="input mono mt-1 font-normal" dir="ltr" data-testid="freeze-confirm" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} /></label>
-          {liftErrs['/confirm_text'] && <p role="alert" className="text-sm text-lateInk">{t('errors.confirmation_mismatch')}</p>}
+            <input className="input mono mt-1 font-normal" dir="ltr" data-testid="freeze-confirm" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)}  {...fieldAria(liftErrs, '/confirm_text')}/></label>
+          {liftErrs['/confirm_text'] && <p role="alert" id={fieldErrorId('/confirm_text')} className="text-sm text-lateInk">{t('errors.confirmation_mismatch')}</p>}
         </FormDialog>
       )}
       {dlg === 'lock' && f && (
@@ -60,9 +60,9 @@ export function FreezeCard({ compact, canLock = true }: { compact?: boolean; can
           <p className="text-sm text-mute">{t('wfe.lock.lock_hint')}</p>
           <div className="flex flex-wrap gap-3">
             <label className="text-sm font-semibold">{t('wfe.lock.from')}<DateInput className="input mt-1 font-normal" dir="ltr" data-testid="freeze-from" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
-            <label className="text-sm font-semibold">{t('wfe.lock.to')}<DateInput className="input mt-1 font-normal" dir="ltr" data-testid="freeze-to" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+            <label className="text-sm font-semibold">{t('wfe.lock.to')}<DateInput className="input mt-1 font-normal" dir="ltr" data-testid="freeze-to" value={to} onChange={(e) => setTo(e.target.value)}  {...fieldAria(lockErrs, '/ends_on')}/></label>
           </div>
-          {lockErrs['/ends_on'] && <p role="alert" className="text-sm text-lateInk">{t('wfe.lock.window_invalid')}</p>}
+          {lockErrs['/ends_on'] && <p role="alert" id={fieldErrorId('/ends_on')} className="text-sm text-lateInk">{t('wfe.lock.window_invalid')}</p>}
         </FormDialog>
       )}
     </section>

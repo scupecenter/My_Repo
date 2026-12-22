@@ -1,12 +1,12 @@
 // State kinds (L4-4, v2 wave 0, decision 23 / m-11, m-12, m-13, P4-4). The stored kind is the closed
-// eight: open, progress, waiting, done, late, rejected, neutral, lock — migration 10021 adds the kind
+// eight: open, progress, waiting, done, late, rejected, neutral, lock — migration 99995 adds the kind
 // column to list_values and backfills it from the names (wait -> waiting; progress and rejected are
 // re-inferred; lock stays lock with its distinct colour). The old web set knew five kinds only
 // (open/wait/done/late/lock); 'wait' is gone — any saved 'wait' is read as 'waiting'.
 //
 // A kind is NEVER colour alone (m-13): every chip carries an icon and a text label, and the tones keep
 // at least 3:1 against the land in both themes (the --state-*-bg/fg pairs in tokens.css). Overrides
-// (migration 10022, setting state_kinds.colours) apply at runtime through resolveKindTone(); an override
+// (migration 99996, setting state_kinds.colours) apply at runtime through resolveKindTone(); an override
 // is a single #rrggbb background, and textOn() picks the readable ink for it.
 
 /** The kind of a state decides its colour everywhere (one place, so a chip never differs between lists). */
@@ -119,12 +119,12 @@ export const KIND_ICON: Record<AnyStateKind, string> = {
 
 export function normalizeKind(kind: string | null | undefined): AnyStateKind {
   if (!kind) return 'neutral';
-  if (kind === 'wait') return 'waiting'; // pre-10021 inference; the column stores 'waiting'
+  if (kind === 'wait') return 'waiting'; // pre-99995 inference; the column stores 'waiting'
   if (isStateKind(kind) || isPmoKind(kind)) return kind;
   return 'neutral';
 }
 
-// The same precedence as the 10021 backfill: rejected first, then done, late, lock, waiting,
+// The same precedence as the 99995 backfill: rejected first, then done, late, lock, waiting,
 // progress, open. 'in progress' and 'started' are progress now (they were open before); the rejected
 // words are rejected now (they were late before).
 const HINTS: Array<[RegExp, StateKind]> = [

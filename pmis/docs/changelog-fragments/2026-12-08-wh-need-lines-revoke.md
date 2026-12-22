@@ -1,0 +1,3 @@
+## 2026-12-08: Restoring the security boundaries of the need-lines function (P7-12)
+**Security**
+- Application roles can no longer execute the internal `wh_site_need_lines(uuid)` function directly (migration 8932 with its mirror `db/sql/8932_wh_need_lines_revoke.sql`), so the P7-12 security test returns to its intent: a direct call is rejected. Migration 8851 had granted execution because the warehouse "need" request was being rejected, and now the request reads the same lines through the batch door `wh_site_need_lines_batch(uuid[])` (migration 8079) with the per-site region check inside the function as before, and `wh_site_dispatch` remains callable as before. A permission tightening only: no new route, permission key, role or table.

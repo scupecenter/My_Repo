@@ -1,0 +1,2 @@
+## 2026-12-13 (PMO-01): Saving the exceptions-first settings on the server, and the owner, team and launch date
+**Added.** The exceptions-first settings (`dashboard.portfolio_exceptions`) are now stored on the server (migration 11614) with all their fields, off by default, and are enabled only by the admin with a reason, version (If-Match) and audit. The portfolio summary now carries the personal owner, delivery team and launch date for each project whenever the admin sets them, and they stay empty without invention if not set.
