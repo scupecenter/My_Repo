@@ -66,6 +66,7 @@ export function JobRuns() {
       <JobRegistryPanel />
       {q.isLoading ? <LoadingSkeleton /> : (
         <div className="card overflow-x-auto"><DataTable
+          caption={t('nav.logs.job_runs')}
           bodyTestId="jobs-list"
           headClass="border-b border-line bg-card2 text-mute"
           rowClass="border-b border-line"
@@ -96,6 +97,7 @@ export function Deployments() {
       <PageHeader title={t('nav.logs.deployments')} subtitle={t('logs.deps_subtitle')} settings="job_runs" />
       {q.isLoading ? <LoadingSkeleton /> : (
         <div className="card overflow-x-auto"><DataTable
+          caption={t('nav.logs.deployments')}
           bodyTestId="deployments-list"
           headClass="border-b border-line bg-card2 text-mute"
           rowClass="border-b border-line align-top"

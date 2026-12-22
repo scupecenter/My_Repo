@@ -17,10 +17,11 @@ export type DataCol<T> = {
  * It renders the same markup a hand-written table had (the class props carry each screen's look), so a screen that moves to it looks and behaves as before.
  * Search, export and column prefs are the job of StandardTable and the wide tables; this has none, on purpose.
  */
-export function DataTable<T>({ cols, rows, rowKey, testid, bodyTestId, className = 'w-full text-sm', headClass, headRowClass, thClass = 'p-2 text-start', tdClass = 'p-2', rowClass, rowTestId, rowAttrs }: {
+export function DataTable<T>({ cols, rows, rowKey, caption, testid, bodyTestId, className = 'w-full text-sm', headClass, headRowClass, thClass = 'p-2 text-start', tdClass = 'p-2', rowClass, rowTestId, rowAttrs }: {
   cols: DataCol<T>[];
   rows: T[];
   rowKey: (r: T) => string;
+  caption?: ReactNode;
   testid?: string;
   bodyTestId?: string;
   className?: string;
@@ -35,6 +36,7 @@ export function DataTable<T>({ cols, rows, rowKey, testid, bodyTestId, className
   const j = (...p: (string | undefined)[]) => p.filter(Boolean).join(' ') || undefined;
   return (
     <table className={className} data-testid={testid}>
+      {caption && <caption className="sr-only">{caption}</caption>}
       <thead className={headClass}>
         <tr className={headRowClass}>{cols.map((c) => <th key={c.id} className={j(thClass, c.th)}>{c.head}</th>)}</tr>
       </thead>
