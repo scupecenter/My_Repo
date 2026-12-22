@@ -11501,6 +11501,21 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/calls-config/test:
+    post:
+      tags: [settings]
+      operationId: testCallsConfig
+      summary: Test the call server connection (real LiveKit RoomService/ListRooms)
+      description: 'Admin-only. Signs an admin token and calls the LiveKit Twirp RoomService/ListRooms endpoint of the custom or embedded server; a wrong key answers ok false with error unauthorized. The secret is never returned.'
+      x-db-path: calls_config_for_token
+      responses:
+        '200':
+          description: The test result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CallsConfigTest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /announcements:
     get:
       tags: [announcements]
@@ -75505,6 +75520,18 @@ components:
         updated_at: { type: [string, 'null'], format: date-time }
         updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
         version: { type: integer }
+        mode: { type: string, enum: [embedded, custom, none], description: 'embedded: the LiveKit server shipped with the deployment (installer-generated keys, activation only); custom: a screen-saved LiveKit Cloud/custom server; none: neither.' }
+        embedded_available: { type: boolean }
+    CallsConfigTest:
+      type: object
+      additionalProperties: false
+      required: [ok, mode]
+      properties:
+        ok: { type: boolean }
+        mode: { type: string, enum: [embedded, custom, none] }
+        latency_ms: { type: integer }
+        rooms: { type: integer }
+        error: { type: string }
     MeetingFeatures:
       type: object
       description: '0.15.2120 (M3). The guarded setting `meetings.features` (Settings > Connect > Meetings). Off by default: while off, no meeting can be created or changed.'

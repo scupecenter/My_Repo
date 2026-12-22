@@ -258,7 +258,7 @@ describe('hybrid mode list', () => {
       'GET /meetings/presence', 'GET /meetings/site/:id/minutes', 'GET /messages/attachments/:id/download', 'GET /messages/channels/features',
       'GET /messages/features', 'GET /messages/search', 'GET /messages/threads/:id/attachments/:sub', 'GET /settings/channels-features',
       'GET /settings/meetings-features', 'GET /settings/messaging-features', 'PATCH /meetings/:id', 'PATCH /messages/:id',
-      'PATCH /messages/threads/:id', 'POST /calls', 'POST /calls/:id/end', 'POST /calls/:id/token', 'POST /meetings', 'POST /meetings/:id/cancel', 'POST /meetings/:id/decisions', 'POST /meetings/:id/respond',
+      'PATCH /messages/threads/:id', 'POST /calls', 'POST /calls/:id/end', 'POST /calls/:id/token', 'POST /settings/calls-config/test', 'POST /meetings', 'POST /meetings/:id/cancel', 'POST /meetings/:id/decisions', 'POST /meetings/:id/respond',
       'POST /meetings/decisions/:id/task', 'POST /messages/attachments',
       'POST /messages/channels', 'POST /messages/threads/:id/archive', 'POST /messages/threads/:id/attachments', 'POST /messages/threads/:id/leave',
       'POST /messages/threads/:id/members', 'POST /messages/uploads', 'PUT /me/presence', 'PUT /meetings/:id/minutes',

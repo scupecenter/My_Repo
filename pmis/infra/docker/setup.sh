@@ -38,6 +38,14 @@ SMTP_USER=
 SMTP_PASS=
 SMTP_FROM=
 MALWARE_SCAN=clamd
+# Embedded LiveKit + TURN for Connect calls: generated here, enabling calls in Settings is the only step.
+LIVEKIT_PUBLIC_URL=wss://$SERVER_NAME:7880
+LIVEKIT_PORT=7880
+LIVEKIT_API_KEY=lk$(openssl rand -hex 8)
+LIVEKIT_API_SECRET=$(openssl rand -hex 32)
+TURN_USER=livekit
+TURN_PASSWORD=$(openssl rand -hex 16)
+TURN_SECRET=$(openssl rand -hex 32)
 CLAMD_HOST=clamav
 CLAMD_PORT=3310
 SCAN_FAILURE=fail_closed

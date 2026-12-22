@@ -4932,7 +4932,12 @@
     "secret": "API secret",
     "secret_keep": "Leave empty to keep the stored secret",
     "clear_secret": "Remove the stored secret",
-    "confirm": "Save the calls switches? The change is audited with your reason."
+    "confirm": "Save the calls switches? The change is audited with your reason.",
+    "mode_embedded": "Embedded call server (shipped with the system): enabling calls is the only step. Saving a custom server below overrides it.",
+    "mode_custom": "Custom / LiveKit Cloud server saved from this screen.",
+    "test": "Test connection",
+    "test_ok": "Connection works ({{mode}}, {{ms}} ms, {{rooms}} live rooms).",
+    "test_fail": "Connection failed: {{error}}"
   },
   "metset": {
     "title": "Meetings",

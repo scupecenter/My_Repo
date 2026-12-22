@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Put } from '@nestjs/common';
+import { Body, Controller, Get, Headers, Post, Put } from '@nestjs/common';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { CallsService } from '../calls/calls.service';
@@ -35,5 +35,10 @@ export class CallsSettingsController {
     @Body() body: unknown,
   ): Promise<Record<string, unknown>> {
     return this.calls.setConfig(auth, ifMatch, body);
+  }
+
+  @Post('settings/calls-config/test')
+  testConfig(): Promise<Record<string, unknown>> {
+    return this.calls.testConfig();
   }
 }

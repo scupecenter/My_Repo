@@ -746,6 +746,11 @@ export const orgHandlers = [
     O().callsConfigUpdated = { by: meId(), at: now() }; save();
     return HttpResponse.json(callsConfigState());
   }),
+  http.post(`${B}/settings/calls-config/test`, () => {
+    const g = needAdmin(); if (g) return g;
+    const c = callsConfigState();
+    return HttpResponse.json(c.configured ? { ok: true, mode: 'custom', latency_ms: 1, rooms: 0 } : { ok: false, mode: 'none', error: 'not_configured' });
+  }),
   http.get(`${B}/calls/live`, ({ request }) => {
     const g = guard(); if (g) return g;
     const u = new URL(request.url);

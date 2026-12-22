@@ -151,6 +151,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/calls'],
   ['post', '/calls/:id/end'],
   ['post', '/calls/:id/token'],
+  ['post', '/settings/calls-config/test'],
   ['post', '/meetings'],
   ['post', '/meetings/:id/cancel'],
   ['post', '/meetings/:id/decisions'],

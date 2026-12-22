@@ -2,7 +2,7 @@ import { Phone } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CallsFeatures } from '@/api/types';
-import { useCallsConfig, useCallsSettings, useSetCallsConfig, useSetCallsSettings } from '@/api/calls';
+import { useCallsConfig, useCallsSettings, useSetCallsConfig, useSetCallsSettings, useTestCallsConfig } from '@/api/calls';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -18,7 +18,7 @@ export function CallsSettings() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const q = useCallsSettings(), set = useSetCallsSettings();
-  const cfg = useCallsConfig(), setCfg = useSetCallsConfig();
+  const cfg = useCallsConfig(), setCfg = useSetCallsConfig(), testCfg = useTestCallsConfig();
   const [draft, setDraft] = useState<CallsFeatures | null>(null);
   const [open, setOpen] = useState(false);
   const [cfgOpen, setCfgOpen] = useState(false);
@@ -59,6 +59,11 @@ export function CallsSettings() {
             : t('callset.config_missing')}
           {cfg.data.has_secret && <span className="ms-1 text-xs text-mute">{t('callset.has_secret')}</span>}
         </p>
+        <p className="mt-1 text-xs text-mute" data-testid="callset-mode">{t(cfg.data.mode === 'custom' ? 'callset.mode_custom' : 'callset.mode_embedded')}</p>
+        {!ro && <button type="button" className="btn mt-2 ms-2" data-testid="callset-test" disabled={testCfg.isPending} onClick={() => testCfg.mutate()}>{t('callset.test')}</button>}
+        {testCfg.data && <p className="mt-2 text-sm" data-testid="callset-test-result">{testCfg.data.ok
+          ? t('callset.test_ok', { mode: testCfg.data.mode, ms: testCfg.data.latency_ms ?? 0, rooms: testCfg.data.rooms ?? 0 })
+          : t('callset.test_fail', { error: testCfg.data.error ?? 'unknown' })}</p>}
         {!ro && <button type="button" className="btn mt-2" data-testid="callset-config-open" onClick={openCfg}>{t('callset.config_edit')}</button>}
       </div>
       <p className="text-xs text-mute" data-testid="callset-updated">

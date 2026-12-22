@@ -52,3 +52,9 @@ export function useSetCallsConfig() {
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['calls-config'] }); },
   });
 }
+
+export type CallsConfigTest = { ok: boolean; mode: string; latency_ms?: number; rooms?: number; error?: string };
+
+export function useTestCallsConfig() {
+  return useMutation<CallsConfigTest, ApiError, void>({ mutationFn: () => api.post<CallsConfigTest>('/settings/calls-config/test') });
+}
