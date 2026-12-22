@@ -69,11 +69,9 @@ const valueFields = {
     .regex(/^#[0-9A-Fa-f]{6}$/)
     .nullable()
     .optional(),
+  kind: z.enum(['open', 'progress', 'waiting', 'done', 'late', 'rejected', 'neutral', 'lock']).optional(),
   is_default: z.boolean().optional(),
   parent_code: z.string().min(1).max(80).nullable().optional(),
-  kind: z
-    .enum(['open', 'progress', 'waiting', 'done', 'late', 'rejected', 'neutral'])
-    .optional(),
   reason,
 };
 const valueCreate = z
@@ -113,11 +111,11 @@ interface ValueRow {
   is_active: boolean;
   version: number;
   colour: string | null;
+  kind: string;
   is_default: boolean;
   parent_code: string | null;
   deactivate_reason: string | null;
   deactivated_at: Date | null;
-  kind: string;
 }
 
 /**
@@ -182,11 +180,11 @@ export class ListCataloguesService {
           is_active: v.is_active,
           version: v.version,
           colour: v.colour,
+          kind: v.kind,
           is_default: v.is_default,
           parent_code: v.parent_code,
           deactivate_reason: v.deactivate_reason,
           deactivated_at: v.deactivated_at,
-          kind: v.kind,
         })),
       dependent_lists: deps
         .filter((d) => d.parent === c.code)
