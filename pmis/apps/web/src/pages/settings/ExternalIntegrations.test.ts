@@ -6,7 +6,7 @@ describe('External integrations settings fields', () => {
   const keys = (kind: string) => KIND_FIELDS[kind].map((f) => f.key);
 
   it('covers every kind the server knows', () => {
-    expect(Object.keys(KIND_FIELDS).sort()).toEqual(['erp', 'esign', 'google_meet', 'jira', 'release', 'scim', 'teams']);
+    expect(Object.keys(KIND_FIELDS).sort()).toEqual(['erp', 'esign', 'google_meet', 'jira', 'release', 'scim', 'slack', 'teams', 'zoom']);
   });
 
   it('exposes the fields the server requires to enable each kind', () => {
@@ -20,6 +20,8 @@ describe('External integrations settings fields', () => {
       'apply_transcript_as_minutes', 'post_decisions', 'post_minutes', 'record_automatically',
       'allow_transcription', 'lobby_bypass', 'notify_on', 'message_format']));
     expect(keys('google_meet')).toEqual(expect.arrayContaining(['client_id', 'calendar_id', 'organizer_email', 'timezone', 'send_updates']));
+    expect(keys('slack')).toContain('channel');
+    expect(keys('zoom')).toEqual(expect.arrayContaining(['auth_mode', 'account_id', 'client_id']));
   });
 
   it('exposes provider and sync options exactly as the server schema allows', () => {
@@ -49,3 +51,4 @@ describe('External integrations settings fields', () => {
       .toEqual({ project_key: 'OPS', sync_interval_minutes: 30, notify_on: [] });
   });
 });
+
