@@ -74,6 +74,7 @@ migrations are documented exceptions below, not renames.
 | 9620 | task_due_reminder | #3885 (keeper) |
 | 9623 | notification_matrix_all_channels | #3889 |
 | 9624 | prefill_from_last_seed | main |
+| 9625 | external_integrations_jira_sync | #3908 |
 | 9626 | outbound_test_whatsapp_template | #2819 |
 | 9627 | custom_channel_dispatch | #2819 |
 | 9628 | benefits_realization | #3864 (keeper) |
@@ -433,3 +434,4 @@ historical exceptions so the gate can run on any tree.
 | 12622 | identity_rls_real | #4079 (ARCH46-22: fail-closed party-scoped read policies on the eleven identity/delegation tables, replacing the nominal USING (true) SELECT policy from 12315; group_members.ends_on ensured idempotently because 4731 sorts after 12622 in lexicographic order) |
 | 4298 | automation_event_bus_order | #4068 (architecture audit item 17: ordered event bus over the 4297 outbox — seq + subject_key head-of-line drain, dead-letter visibility/replay, seeded-OFF hourly automation_event_bus tick; sorts after 4297, number free on main and in this registry 2026-12-21) |
 | 12612 | client_branding_font_theme | white-label completion: client font_family + default_theme inside client.branding (extends 10860; replays after 10860_client_setup, before the 99xx sweeps) |
+| 99995 | jira_erp_registry_guard | #3908/#3334 union (registry declarations for the jira/erp system-values keys added by 7230, which replays before the settings registry 9639; defines no function, table or policy) |

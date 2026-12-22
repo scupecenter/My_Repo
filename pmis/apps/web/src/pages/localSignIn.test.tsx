@@ -811,6 +811,7 @@ describe('hybrid mode list', () => {
       'POST /settings/integrations/connections/:key/disable', 'POST /settings/integrations/connections/:key/delete',
       'POST /settings/integrations/connections/:key/oauth/start',
       'POST /settings/integrations/connections/:key/oauth/refresh', 'POST /integrations/oauth/callback', 'GET /integrations/oauth/callback', 'POST /integrations/teams/webhook',
+      'POST /settings/integrations/external/jira/sync', 'GET /settings/integrations/external/jira/sync/runs', 'POST /settings/integrations/external/jira/test', 'DELETE /settings/integrations/external/jira/connection', 'GET /settings/integrations/external/jira/import-template', 'POST /settings/integrations/external/jira/import',
       'POST /scim/v2/Users', 'PUT /scim/v2/Users/:id', 'PATCH /scim/v2/Users/:id',
       'GET /scim/v2/Users/:id', 'GET /scim/v2/Users', 'DELETE /scim/v2/Users/:id',
       'GET /scim/v2/Groups', 'POST /integrations/esign/envelopes', 'GET /integrations/esign/envelopes',
@@ -1082,6 +1083,7 @@ describe('hybrid mode list', () => {
       'GET /pmo/dashboards/defaults', 'PUT /pmo/dashboards/defaults', 'GET /pmo/dashboards/cross-filter',
       'PUT /pmo/dashboards/cross-filter', 'GET /pmo/dashboards/prefs', 'PUT /pmo/dashboards/prefs',
       'GET /pmo/dashboards/:key',
+      'GET /integrations/jira/status', 'GET /integrations/jira/issues', 'POST /integrations/jira/run',
     ]);
     expect(realApiHandlers(false)).toHaveLength(0);
     expect(realApiHandlers(true)).toHaveLength(REAL_API_AUTH_USERS.length);

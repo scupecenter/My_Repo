@@ -3,6 +3,7 @@ import { Prisma } from '../generated/prisma/client';
 import type { AuthContext } from '../common/auth.types';
 import { mapDbError } from '../common/db-errors';
 import { ProblemException } from '../common/problem';
+import { applyContext, jobContext } from '../common/context';
 import { DbService } from './db.service';
 import type { Tx } from './tx';
 
@@ -19,6 +20,15 @@ export class DbCallService {
   /** Row-returning read through the same door, for definer functions that return a set of rows instead of one result value. */
   async rows<T>(sql: Prisma.Sql): Promise<T[]> {
     return this.db.tx.$queryRaw<T[]>(sql);
+  }
+
+  /** One definer-function call in its own transaction under the signed job context, for job-only doors (for example jira_mirror_upsert). Returns the first column of the first row. */
+  async jobCall<T>(jobName: string, sql: Prisma.Sql): Promise<T> {
+    return this.db.client.$transaction(async (tx) => {
+      await applyContext(tx, jobContext(jobName));
+      const rows = await tx.$queryRaw<Record<string, T>[]>(sql);
+      return Object.values(rows[0] ?? {})[0] as T;
+    });
   }
 
   async call<T>(auth: AuthContext, sql: Prisma.Sql, claimedRef?: (id: string) => Promise<unknown>): Promise<T> {
