@@ -1,9 +1,10 @@
 import type { z, ZodTypeAny } from "zod";
+import { Prisma } from "../generated/prisma/client";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
 import { parseIfMatch } from "../common/etag";
 import { parse } from "../common/zod";
-import { DbService } from "../db/db.service";
+import { DbCallService } from "../db/db-call.service";
 
 /**
  * One owner for the versioned dashboard/settings services (jscpd
@@ -23,8 +24,8 @@ export interface VersionedSettingConfig<J extends VersionedSettingJson, S extend
   /** Module whose view right the read needs; omit for any signed-in reader. */
   viewModule?: string;
   schema: S;
-  read: (db: DbService) => Promise<J>;
-  save: (db: DbService, body: z.infer<S>, version: number | null) => Promise<J>;
+  read: (db: DbCallService) => Promise<J>;
+  save: (db: DbCallService, body: z.infer<S>, version: number | null) => Promise<J>;
   pick: (j: J) => Record<string, unknown>;
   /** Goals DTO carries no employee_id; every other setting does. */
   includeEmployeeId?: boolean;
@@ -32,16 +33,14 @@ export interface VersionedSettingConfig<J extends VersionedSettingJson, S extend
 
 export abstract class VersionedSettingService<J extends VersionedSettingJson, S extends ZodTypeAny> {
   protected constructor(
-    protected readonly db: DbService,
+    protected readonly db: DbCallService,
     protected readonly access: AccessService,
     private readonly cfg: VersionedSettingConfig<J, S>,
   ) {}
 
   protected async resolveUpdatedBy(j: VersionedSettingJson) {
     if (!j.updated_by) return null;
-    const u = await this.db.tx.$queryRaw<
-      { display_name: string; employee_id: string | null }[]
-    >`SELECT display_name, employee_id FROM users WHERE id = ${j.updated_by}::uuid`;
+    const u = await this.db.rows<{ display_name: string; employee_id: string | null }[]>(Prisma.sql`SELECT display_name, employee_id FROM users WHERE id = ${j.updated_by}::uuid`);
     const base = { id: j.updated_by, display_name: u[0]?.display_name ?? "" };
     return this.cfg.includeEmployeeId === false
       ? base
@@ -61,7 +60,7 @@ export abstract class VersionedSettingService<J extends VersionedSettingJson, S 
   protected async readSetting<K extends VersionedSettingJson>(
     auth: AuthContext,
     viewModule: string | undefined,
-    read: (db: DbService) => Promise<K>,
+    read: (db: DbCallService) => Promise<K>,
     pick: (j: K) => Record<string, unknown>,
   ) {
     if (viewModule) await this.access.requireModuleView(auth, viewModule);
@@ -79,7 +78,7 @@ export abstract class VersionedSettingService<J extends VersionedSettingJson, S 
     ifMatch: string | undefined,
     raw: unknown,
     schema: T,
-    save: (db: DbService, body: z.infer<T>, version: number | null) => Promise<K>,
+    save: (db: DbCallService, body: z.infer<T>, version: number | null) => Promise<K>,
   ): Promise<K> {
     await this.access.requireAdmin("admin.settings", "edit");
     const version = parseIfMatch(ifMatch);
@@ -92,7 +91,7 @@ export abstract class VersionedSettingService<J extends VersionedSettingJson, S 
     ifMatch: string | undefined,
     raw: unknown,
     schema: T,
-    save: (db: DbService, body: z.infer<T>, version: number | null) => Promise<K>,
+    save: (db: DbCallService, body: z.infer<T>, version: number | null) => Promise<K>,
     pick: (j: K) => Record<string, unknown>,
   ) {
     const j = await this.writeSettingJson(ifMatch, raw, schema, save);
@@ -121,13 +120,13 @@ export abstract class VersionedSettingService<J extends VersionedSettingJson, S 
  */
 export abstract class StepUpSettingService<D extends { version: number }, S extends ZodTypeAny> {
   protected constructor(
-    protected readonly db: DbService,
+    protected readonly db: DbCallService,
     private readonly access: AccessService,
     private readonly stepUp: { require(auth: AuthContext): Promise<void> },
     private readonly cfg: {
       schema: S;
-      read: (db: DbService) => Promise<D>;
-      save: (db: DbService, body: z.infer<S>, etag: number | null) => Promise<D>;
+      read: (db: DbCallService) => Promise<D>;
+      save: (db: DbCallService, body: z.infer<S>, etag: number | null) => Promise<D>;
     },
   ) {}
 

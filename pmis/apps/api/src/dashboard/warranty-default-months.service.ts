@@ -3,7 +3,7 @@ import { Prisma } from "../generated/prisma/client";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
 import { parse } from "../common/zod";
-import { DbService } from "../db/db.service";
+import { DbCallService } from "../db/db-call.service";
 import {
   warrantyDefaultMonthsLookupSchema,
   warrantyDefaultMonthsPutSchema,
@@ -24,13 +24,13 @@ interface MonthsJson {
  */
 @Injectable()
 export class WarrantyDefaultMonthsService extends VersionedSettingService<MonthsJson, typeof warrantyDefaultMonthsPutSchema> {
-  constructor(db: DbService, access: AccessService) {
+  constructor(db: DbCallService, access: AccessService) {
     super(db, access, {
       viewModule: "warranty_dlp",
       schema: warrantyDefaultMonthsPutSchema,
-      read: async (db) => (await db.tx.$queryRaw<{ j: MonthsJson }[]>`SELECT warranty_default_months_json() AS j`)[0]!.j,
-      save: async (db, b, version) => (await db.tx.$queryRaw<{ j: MonthsJson }[]>(Prisma.sql`
-        SELECT admin_save_warranty_default_months(${JSON.stringify(b.rows)}::jsonb, ${b.reason}::text, ${version}::int) AS j`))[0]!.j,
+      read: async (db) => await db.json<MonthsJson>(Prisma.sql`SELECT warranty_default_months_json() AS j`),
+      save: async (db, b, version) => await db.json<MonthsJson>(Prisma.sql`
+        SELECT admin_save_warranty_default_months(${JSON.stringify(b.rows)}::jsonb, ${b.reason}::text, ${version}::int) AS j`),
       pick: (j) => ({ rows: j.rows }),
     });
   }
@@ -39,11 +39,7 @@ export class WarrantyDefaultMonthsService extends VersionedSettingService<Months
   async lookup(auth: AuthContext, raw: unknown) {
     await this.access.requireModuleView(auth, "warranty_dlp");
     const q = parse(warrantyDefaultMonthsLookupSchema, raw);
-    const r = await this.db.tx.$queryRaw<
-      { j: { months: number | null; source: string | null } }[]
-    >(
-      Prisma.sql`SELECT warranty_default_months_for(${q.site_id}::uuid, ${q.contractor ?? null}::text) AS j`,
-    );
+    const r = await this.db.rows<{ j: { months: number | null; source: string | null } }[]>(Prisma.sql`SELECT warranty_default_months_for(${q.site_id}::uuid, ${q.contractor ?? null}::text) AS j`);
     return r[0]!.j;
   }
 }

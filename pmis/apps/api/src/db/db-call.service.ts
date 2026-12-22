@@ -21,6 +21,24 @@ export class DbCallService {
     return this.db.tx.$queryRaw<T[]>(sql);
   }
 
+  /** One door statement answering json in its `j` column (the versioned-setting and catalogue doors). */
+  async json<T>(sql: Prisma.Sql): Promise<T> {
+    const rows = await this.rows<{ j: T }>(sql);
+    return rows[0]!.j;
+  }
+
+  /** The json door with a fallback when the door answers no row (catalogue lists). */
+  async jsonOr<T>(sql: Prisma.Sql, fallback: T): Promise<T> {
+    const rows = await this.rows<{ j: T }>(sql);
+    return rows[0]?.j ?? fallback;
+  }
+
+  /** One door statement answering its value in its `r` column (the step-up setting doors). */
+  async result<T>(sql: Prisma.Sql): Promise<T> {
+    const rows = await this.rows<{ r: T }>(sql);
+    return rows[0]!.r;
+  }
+
   async call<T>(auth: AuthContext, sql: Prisma.Sql, claimedRef?: (id: string) => Promise<unknown>): Promise<T> {
     // In deferred mode (@ExternalCall: no request transaction is open) the
     // savepoint, the call and its release/rollback must still run in ONE

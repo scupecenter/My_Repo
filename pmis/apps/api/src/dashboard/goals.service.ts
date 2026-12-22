@@ -2,7 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
-import { DbService } from "../db/db.service";
+import { DbCallService } from "../db/db-call.service";
 import { goalsPutSchema } from "./goals.schema";
 import { VersionedSettingService } from "./versioned-setting.service";
 
@@ -20,13 +20,13 @@ interface GoalsJson {
  */
 @Injectable()
 export class GoalsService extends VersionedSettingService<GoalsJson, typeof goalsPutSchema> {
-  constructor(db: DbService, access: AccessService) {
+  constructor(db: DbCallService, access: AccessService) {
     super(db, access, {
       viewModule: "dashboard",
       schema: goalsPutSchema,
-      read: async (db) => (await db.tx.$queryRaw<{ j: GoalsJson }[]>`SELECT goals_json() AS j`)[0]!.j,
-      save: async (db, b, version) => (await db.tx.$queryRaw<{ j: GoalsJson }[]>(Prisma.sql`
-        SELECT admin_save_goals(${JSON.stringify({ goals: b.goals })}::jsonb, ${b.reason}::text, ${version}::int) AS j`))[0]!.j,
+      read: async (db) => await db.json<GoalsJson>(Prisma.sql`SELECT goals_json() AS j`),
+      save: async (db, b, version) => await db.json<GoalsJson>(Prisma.sql`
+        SELECT admin_save_goals(${JSON.stringify({ goals: b.goals })}::jsonb, ${b.reason}::text, ${version}::int) AS j`),
       pick: (j) => ({ goals: j.goals, catalogue: j.catalogue }),
       includeEmployeeId: false,
     });
@@ -35,9 +35,7 @@ export class GoalsService extends VersionedSettingService<GoalsJson, typeof goal
   /** GET /goals/progress */
   async progress(auth: AuthContext) {
     await this.access.requireModuleView(auth, "dashboard");
-    const r = await this.db.tx.$queryRaw<
-      { j: unknown[] }[]
-    >`SELECT goals_progress() AS j`;
+    const r = await this.db.rows<{ j: unknown[] }[]>(Prisma.sql`SELECT goals_progress() AS j`);
     return { goals: r[0]!.j };
   }
 }
