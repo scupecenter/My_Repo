@@ -13,7 +13,7 @@ const PRIORITY: Record<ButtonPriority, string> = {
 };
 const SIZE: Record<ButtonSize, string> = { xs: 'min-h-6 px-3 text-xs', sm: 'min-h-8 px-4 text-xs', md: 'min-h-10 px-4', lg: 'min-h-12 px-4' };
 
-interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   priority?: ButtonPriority;
   size?: ButtonSize;
 }
