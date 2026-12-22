@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: Telecom Site Delivery Workspace EPM API
-  version: 0.15.12417
+  version: 0.15.99994
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.99994 (2026-12-21, architecture audit item 45, migration 99994, mirror `db/sql/99994_integration_circuit_deadletter.sql`, carrier #4068): circuit breaker per integration (ERP link, outbound destination, messenger channel, Connect connection) with per-integration failure-threshold/open-seconds/half-open-probe/success-threshold settings, fail-fast deferral without burning delivery attempts, audited and alerted open/close transitions; `GET /integration/circuits` and `POST /integration/circuits/{key}/reset`. Automated dead-letter requeue with audit and alert: automation event bus (`outbox_dead_letter_auto` off by default, delay and max-replay settings on OrchestrationSettings), ERP deliveries (link dlq policy measured from dead_at) and outbound deliveries (`integrations.global.dead_letter`). OAuth refresh-token status/expiry/failure recorded, audited, alerted and returned on the Connect connection list — never silent; Connect config gains `circuit_breaker`, link policies gain `circuit`.
     - 0.15.12312 (2026-12-19, migration 12312, mirror `db/sql/12312_assignment_project_scope.sql`): assignment project scope. `Assignment.project_ids` is required: `all` (explicit delegated portfolio authority: exactly the projects of the portfolios the person is an explicit member of, refused without that delegation and never inferred from a role name), a list of project ids (one project or several named projects), or an empty list (no project, fail closed). `AssignmentPatch.project_ids` and `BulkAssignRequest.defaults.project_ids` accept `all` or a non-empty list of 1 to 500 project ids; an empty list is refused. Rights are independent per project: the same position on project A and project B are separate rows whose rights never union.
     - 0.15.12417 (2026-12-20, Site Hub structure review queue, migration 9911, mirror `db/sql/9911_site_hub_excel_seed_retirement.sql`, carrier #1156): the non-matching Master columns (added at any order, inactive, unknown section) and the unproven orphan template assignments that 9911 queues in `site_hub_structure_review` are read and decided from the system screens (Settings > Registers > Columns). `GET /site-master/structure-review` (`listSiteHubStructureReview`) lists the pending rows and `POST /site-master/structure-review/{id}/decision` (`decideSiteHubStructureReview`, step-up, a mandatory note) decides one: `accept_system` returns the column to `structure_origin` `system` (every pending reason of the column together), `keep_review` leaves it `review`; both are documented on the queue row and in one audit row, and neither deletes a value or an assignment nor regenerates anything from a file. Only a proven TPL-MASTER orphan part is deleted by the migration; a template task field row is never deleted. No new permission key: `admin.settings` edit reads and decides, checked in the database doors `site_hub_structure_review_json` and `site_hub_structure_review_decide`, granted to `sham_app` and `pmis_app`. The same contract also carries the slice 3 gap fixes (migration 12415, same carrier): the generation blockers include `automation_disabled` and `flow_disabled` in the database guard and the plan door, a direct insert of an `applied` plan is judged by the same guard, the source-event door accepts no event type from the caller (sending one is a 422; the type is derived server-side from the saved record) under one deterministic dedupe key without the event type, and a failed emit is recorded as a pending outbox row for one retry instead of being swallowed.
     - 0.15.12416 (2026-12-20, Site Hub project pin, migration 12416, mirror `db/sql/12416_site_hub_project_pin.sql`, carrier #1156): approval of a PLC project copy stores its pinned Site Hub definition. `POST /pmo/plc/project-copy/approve` takes the preview body plus `reason`; the Site Hub lists are never in the body, the server reads the live `ui.features` `site_hub.names` with its version, pins them into the frozen copy and stores the pin (definition, version, fingerprint) in `plc_project_site_hub_pins` through the definer door `plc_site_hub_pin_approve`, which reads the definition again server-side and refuses a stale pin, a list whose `stage_code` is not a stage of the approved copy, and anyone without `admin.settings` edit; the creator/submitter cannot approve and approval is not activation. `GET /site-master/{menu}/rows` in the project perspective now fills `site_hub_pin` from that stored pin (with its fingerprint; definition version 0 is the seeded definition), so the Hub reads the project's own lists and publishing a newer definition changes the live lists only. No new permission key: `admin.settings` edit approves, the existing project scope reads.
@@ -21678,6 +21679,39 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
 
+  /settings/automation-flows/event-bus:
+    get:
+      tags: [settings]
+      operationId: getAutomationEventBus
+      summary: Automation event bus health and dead letters (0.15.4298)
+      description: |
+        0.15.4298 (migration 4298, architecture item 17): System Admin. The one ordered event bus over the 4297 outbox: seq order head-of-line per subject, canonical dedupe, retry/dead-letter from the orchestration settings. Returns counts, blocked-by-order, oldest pending and the bounded dead-letter list (ids and errors only). Writes nothing.
+      x-db-path: automation_event_bus_json
+      responses:
+        '200': {description: The event bus state., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationEventBus'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/automation-flows/event-bus/{seq}/replay:
+    post:
+      tags: [settings]
+      operationId: replayAutomationEvent
+      summary: Replay one dead automation event (0.15.4298)
+      description: |
+        0.15.4298 (migration 4298): System Admin, a reason, audited. Dead -> pending with the same seq and dedupe key; idempotent (not_dead/not_found/off are reported, nothing duplicated). Refused while the bus is switched off.
+      x-db-path: admin_automation_event_replay
+      parameters:
+        - { name: seq, in: path, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200': {description: The replay outcome., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationEventReplay'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+
   /settings/automation-flows/{id}/preview:
     get:
       tags: [settings]
@@ -38571,6 +38605,80 @@ paths:
                     type: array
                     items: {$ref: '#/components/schemas/RegisterDefinition'}
         '401': {$ref: '#/components/responses/Unauthorized'}
+  /registers/perspectives:
+    get:
+      tags: [registers]
+      operationId: listRegisterPerspectives
+      summary: One register, two perspectives; every register classified once
+      description: 'Procurement, warehouse, contracts, companies, contractors, tenders and tools, each with its one source register (companies and contractors share the contractors register) and both perspective routes. A domain appears only when the caller already holds view on its module. The response also classifies every active register exactly once from its single definition (pmo-central, project-site or global-master, with bilingual names) and names the shared dashboard/report scope; classification is descriptive only and creates no collective ownership, second register or second source, and a register is named only when its module may be viewed. The PMO perspective (?perspective=pmo on the existing doors) is read only on the server: every write sent with it on a classified register door or a dashboard/report door is refused 403, an unknown perspective value on those doors is refused 422, PMO reads offer no write action, and a perspective read returns site-scoped records only for projects the caller is a member of. Dashboard and Report summarise that same scope: PMO reads the authorized projects, PMIS the one project.'
+      responses:
+        '200':
+          description: The domains the caller may view, with both perspectives each, the classification of every viewable register, and the shared dashboard/report scope.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, classification, dashboard_report_scope]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        domain: {type: string}
+                        name_en: {type: string}
+                        name_ar: {type: string}
+                        register_key: {type: [string, 'null']}
+                        source: {type: string, enum: [register, bespoke]}
+                        module_key: {type: string}
+                        record_types: {type: array, items: {type: string}}
+                        perspectives:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              perspective: {type: string, enum: [pmo, pmis]}
+                              scope: {type: string, enum: [portfolio, project-site]}
+                              writes: {type: boolean}
+                              route: {type: string}
+                  classification:
+                    type: array
+                    items:
+                      type: object
+                      required: [register_key, module_key, name_en, name_ar, class, class_name_en, class_name_ar, perspectives, project_filtered]
+                      properties:
+                        register_key: {type: string}
+                        module_key: {type: string}
+                        name_en: {type: [string, 'null']}
+                        name_ar: {type: [string, 'null']}
+                        class: {type: string, enum: [pmo-central, project-site, global-master]}
+                        class_name_en: {type: string}
+                        class_name_ar: {type: string}
+                        perspectives:
+                          type: array
+                          items:
+                            type: object
+                            required: [perspective, scope, writes, route]
+                            properties:
+                              perspective: {type: string, enum: [pmo, pmis]}
+                              scope: {type: string, enum: [portfolio, project-site]}
+                              writes: {type: boolean}
+                              route: {type: string}
+                        project_filtered: {type: boolean}
+                  dashboard_report_scope:
+                    type: array
+                    items:
+                      type: object
+                      required: [surface, perspective, scope, name_en, name_ar, writes, project_id]
+                      properties:
+                        surface: {type: array, items: {type: string, enum: [dashboard, reports]}}
+                        perspective: {type: string, enum: [pmo, pmis]}
+                        scope: {type: string, enum: [authorized-projects, one-project]}
+                        name_en: {type: string}
+                        name_ar: {type: string}
+                        writes: {type: boolean}
+                        project_id: {type: [string, 'null']}
+        '401': {$ref: '#/components/responses/Unauthorized'}
   /registers/{register_key}/fields:
     parameters:
       - $ref: '#/components/parameters/RegisterKeyAny'
@@ -39534,6 +39642,8 @@ paths:
         description: Default false = the latest version of each logical record.
         schema: {type: boolean}
       - $ref: '#/components/parameters/SiteSearch'
+      - $ref: '#/components/parameters/RegisterPerspective'
+      - $ref: '#/components/parameters/RegisterProject'
       - {$ref: '#/components/parameters/Limit'}
       - {$ref: '#/components/parameters/Cursor'}
       responses:
@@ -52580,6 +52690,30 @@ paths:
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /integration/circuits:
+    get:
+      tags: [integration]
+      operationId: integrationCircuits
+      summary: The circuit-breaker board (0.15.99994)
+      description: 0.15.99994. `admin.integrations` view. One row per integration key with state, consecutive failures, opened/last failure/last success, last error and total openings.
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /integration/circuits/{key}/reset:
+    post:
+      tags: [integration]
+      operationId: integrationCircuitReset
+      summary: Reset one circuit breaker (0.15.99994)
+      description: 0.15.99994. `admin.integrations` edit, reason, audited `integration_circuit_reset`. Closes the breaker at once.
+      parameters:
+        - { name: key, in: path, required: true, schema: { type: string } }
+      requestBody: { required: true, content: { application/json: { schema: {type: object, additionalProperties: true} } } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {description: Unknown circuit key.}
   /integration/dead-letter:
     get:
       tags: [integration]
@@ -66097,6 +66231,18 @@ components:
       required: false
       description: '0.15.368: keep only the sites of these project phases (values of `sites.project_phase`, from `filters.phases` of `GET /dashboard`), comma-separated, 1 to 24 distinct values of 1 to 60 characters (422 `validation_failed` otherwise). It only narrows, like the filter tree: the caller''s regions, row security and every other filter still apply, and a section row that belongs to no site counts only when no phase filter is given.'
       schema: {type: string, maxLength: 1500}
+    RegisterPerspective:
+      name: perspective
+      in: query
+      required: false
+      description: 'PMO register unification (procurement group). pmo = read-only portfolio rollup over the projects the caller is a member of; the server refuses every write sent with perspective=pmo on those domains. pmis = the project/site door of the same register, scoped to the caller''s authorized projects. Absent = the existing region door, unchanged.'
+      schema: { type: string, enum: [pmo, pmis] }
+    RegisterProject:
+      name: project_id
+      in: query
+      required: false
+      description: 'The one project of the PMIS perspective: a site-scoped record is returned only when its site belongs to this project, in the list, the counts, the search and the direct link alike; global master records belong to no project and stay visible by module grant. Combined with a perspective, naming a project the caller is not a member of returns no site-scoped record. A non-uuid value is refused 422, never ignored.'
+      schema: { type: string, format: uuid }
     Limit:
       name: limit
       in: query
@@ -78581,9 +78727,48 @@ components:
       properties:
         id: { type: string, format: uuid }
         version: { type: integer }
+    AutomationEventBus:
+      type: object
+      required: [ordering, enabled, outbox, counts, blocked, oldest_pending_at, dead_letters]
+      properties:
+        ordering: { type: string }
+        enabled: { type: boolean }
+        outbox: { type: boolean }
+        counts:
+          type: object
+          required: [pending, done, dead]
+          properties:
+            pending: { type: integer }
+            done: { type: integer }
+            dead: { type: integer }
+        blocked: { type: integer }
+        oldest_pending_at: { type: [string, 'null'], format: date-time }
+        dead_letters:
+          type: array
+          items:
+            type: object
+            required: [seq, source, event, subject_key, attempts, last_error, created_at, processed_at]
+            properties:
+              seq: { type: integer, format: int64 }
+              source: { type: string }
+              event: { type: string }
+              subject_key: { type: string }
+              attempts: { type: integer }
+              last_error: { type: [string, 'null'] }
+              created_at: { type: string, format: date-time }
+              processed_at: { type: [string, 'null'], format: date-time }
+    AutomationEventReplay:
+      type: object
+      required: [status, seq]
+      properties:
+        status: { type: string, enum: [replayed, not_dead, not_found, off] }
+        seq: { type: integer, format: int64 }
+        source: { type: string }
+        event: { type: string }
+        current_status: { type: string }
     AutomationFlowsResponse:
       type: object
-      required: [rules, alert_rules, link_triggers, catalogue, orchestration, governance]
+      required: [rules, alert_rules, link_triggers, catalogue, orchestration, governance, event_bus]
       properties:
         rules:
           type: array
@@ -78600,6 +78785,8 @@ components:
           $ref: '#/components/schemas/OrchestrationSettings'
         governance:
           $ref: '#/components/schemas/GovernanceAutomationSettings'
+        event_bus:
+          $ref: '#/components/schemas/AutomationEventBus'
         catalogue:
           type: object
           required: [triggers, pmo_events, record_events, engine_sources, states, record_states, audiences, action_types, registers, date_fields, fields, users, groups, roles, schedules, modules]
@@ -78703,6 +78890,9 @@ components:
         outbox_max_attempts: { type: integer, minimum: 1, maximum: 20 }
         outbox_retry_minutes: { type: integer, minimum: 1, maximum: 1440 }
         outbox_batch: { type: integer, minimum: 1, maximum: 500 }
+        outbox_dead_letter_auto: { type: boolean, description: 'Automated dead-letter replay (OFF by default).' }
+        outbox_dead_letter_delay_minutes: { type: integer, minimum: 1, maximum: 10080 }
+        outbox_dead_letter_max_replays: { type: integer, minimum: 0, maximum: 10 }
         version: { type: integer }
     GovernanceAutomationSettings:
       type: object
