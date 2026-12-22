@@ -87,6 +87,7 @@
     "openapi-typescript": {
       "typescript": "$typescript"
     },
-    "tar": "8.1.8"
+    "tar": "8.1.8",
+    "plist": "5.2.2"
   }
 }
