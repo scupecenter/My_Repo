@@ -168,7 +168,7 @@ export function useTableEngine<T>(opts: TableEngineOptions<T>) {
         ? (row: Row<T>) => (opts.enableRowSelection as (r: T) => boolean)(row.original)
         : opts.enableRowSelection ?? false,
     enableMultiSort: true,
-    isMultiSortEvent: (e) => e.shiftKey,
+    isMultiSortEvent: (e: unknown) => !!(e as { shiftKey?: boolean } | null)?.shiftKey,
     globalFilterFn: (row: Row<T>, _id: string, filterValue: unknown) => {
       const needle = normalizeSearchText(String(filterValue ?? ''));
       return !needle || cols.some((c) => !c.action && normalizeSearchText(c.text(row.original)).includes(needle));
