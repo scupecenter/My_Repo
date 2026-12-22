@@ -31,6 +31,17 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/steering-committee/submissions/:id/connect-meeting/minutes-capture'],
   ['post', '/steering-committee/submissions/:id/effects/retry'],
   ['post', '/steering-committee/tick'],
+  // Committee policy link report + multi-project layer (migration 10602, #3980 over #4050).
+  ['get', '/reports/committee-policy'],
+  ['patch', '/reports/committee-policy/:key'],
+  ['get', '/projects/:projectId/register-links'],
+  ['post', '/projects/:projectId/register-links'],
+  ['delete', '/projects/:projectId/register-links/:linkId'],
+  ['get', '/registers/:key/records/:id/projects'],
+  ['get', '/settings/committee-policy-links'],
+  ['put', '/settings/committee-policy-links'],
+  ['get', '/settings/project-register-links'],
+  ['put', '/settings/project-register-links'],
   ['get', '/settings/engines-hub/surface'], // ENG-27 engines hub (12085)
   ['get', '/settings/engines-hub/settings'], // ENG-27 engines hub (12085)
   ['put', '/settings/engines-hub/settings'], // ENG-27 engines hub (12085)
@@ -324,6 +335,7 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/recycle-bin/retention'],
   ['post', '/recycle-bin/:id/restore'],
   ['get', '/registers'],
+  ['get', '/registers/perspectives'], // PMO register unification: one register, two perspectives (procurement/warehouse/contracts/companies/contractors/tenders/tools)
   ['get', '/registers/:key/duplicate-check'],
   ['get', '/registers/:key/records'],
   ['post', '/registers/:key/records'],
@@ -577,6 +589,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/automation-flows/governance-settings'],
   ['get', '/settings/automation-flows/governance-preview'],
   ['put', '/settings/automation-flows/orchestration-settings'],
+  ['get', '/settings/automation-flows/event-bus'],
+  ['post', '/settings/automation-flows/event-bus/:id/replay'],
   ['post', '/settings/link-triggers'],
   ['put', '/settings/link-triggers/:id'],
   ['post', '/settings/link-triggers/:id/preview'],
@@ -1905,6 +1919,8 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/integrations/outbound/channels/custom'],
   ['post', '/settings/integrations/outbound/destinations/:id/test'],
   ['post', '/settings/integrations/outbound/deliveries/:id/requeue'],
+  ['get', '/integration/circuits'],
+  ['post', '/integration/circuits/:key/reset'],
   ['get', '/settings/integrations/inbound'],
   ['put', '/settings/integrations/inbound/sources/:id'],
   ['post', '/settings/integrations/inbound/sources'],

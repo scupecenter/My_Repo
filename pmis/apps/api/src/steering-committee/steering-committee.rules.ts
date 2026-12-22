@@ -444,14 +444,14 @@ export function sha256Text(text: string): string {
 }
 export function evidencePackFingerprint(items: EvidenceItem[]): string {
   const lines = items.filter((i) => (i.status ?? "current") === "current")
-    .map((i) => `${i.kind}|${i.ref}|${i.version_label}|${i.sha256.toLowerCase()}`).sort();
+    .map((i) => `${i.kind}|${i.ref}|${i.version_label}|${i.sha256.toLowerCase()}`).sort((a, b) => a.localeCompare(b));
   return createHash("sha256").update(lines.join("\n")).digest("hex");
 }
 export function verifyEvidencePack(items: EvidenceItem[], expectedPackSha256: string): boolean {
   return SHA256_RE.test(expectedPackSha256) && evidencePackFingerprint(items) === expectedPackSha256.toLowerCase();
 }
 export function decisionFingerprint(input: { submission_id: string; outcome: DecisionOutcome; rationale: string; pack_sha256: string; votes: CastVote[] }): string {
-  const votes = input.votes.map((v) => `${v.seat_user_id}:${v.voter_id}:${v.choice}`).sort().join(",");
+  const votes = input.votes.map((v) => `${v.seat_user_id}:${v.voter_id}:${v.choice}`).sort((a, b) => a.localeCompare(b)).join(",");
   return createHash("sha256").update([input.submission_id, input.outcome, input.rationale.trim(), input.pack_sha256, votes].join("\n")).digest("hex");
 }
 export function minutesFingerprint(decisionSha256: string, minutesText: string): string {
@@ -544,7 +544,7 @@ export function votingBlockedError(
  * provider, or an out-of-range duration/retry window. */
 export function connectBridgeErrors(b: Record<string, unknown>): string[] {
   const errors: string[] = [];
-  if (b.meeting_required === true) errors.push("meeting_must_stay_optional");
+  if ((b as Record<string, unknown>).meeting_required === true) errors.push("meeting_must_stay_optional");
   if (b.alert_payload !== undefined && b.alert_payload !== "alert_link_only") errors.push("alert_payload_must_be_alert_link_only");
   if (b.default_provider !== undefined && !["none", "zoom", "google_meet", "teams", "other"].includes(String(b.default_provider)))
     errors.push("unknown_meeting_provider");

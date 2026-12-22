@@ -154,7 +154,7 @@ export class RolesService {
     const responsibilities = [...byModule.entries()]
       .map(([key, actions]) => {
         const mod = MODULES.find((m) => m.key === key) ?? custom.find((m) => m.key === key);
-        return { module_key: key, module_name_en: mod?.name_en ?? key, actions: [...actions].sort(), screens: mod?.screens ?? [], owner_role: owner };
+        return { module_key: key, module_name_en: mod?.name_en ?? key, actions: [...actions].sort((a, b) => a.localeCompare(b)), screens: mod?.screens ?? [], owner_role: owner };
       })
       .sort((a, b) => a.module_key.localeCompare(b.module_key));
     return {

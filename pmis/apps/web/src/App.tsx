@@ -44,6 +44,8 @@ const MockM365 = lazy(() => import('@/pages/MockM365').then((m) => ({ default: m
 const MockStepUp = lazy(() => import('@/pages/MockM365').then((m) => ({ default: m.MockStepUp })));
 const StepUpDone = lazy(() => import('@/pages/MockM365').then((m) => ({ default: m.StepUpDone })));
 const AiDesign48Domain = lazy(() => import('@/pages/AiDesign48Domain').then((m) => ({ default: m.AiDesign48Domain })));
+const CommitteePolicyReport = lazy(() => import('@/pages/CommitteePolicyReport').then((m) => ({ default: m.CommitteePolicyReport })));
+const ProjectLinksPage = lazy(() => import('@/pages/ProjectLinks').then((m) => ({ default: m.ProjectLinksPage })));
 const Pmo14Page = lazy(() => import('@/pages/Pmo14Page').then((m) => ({ default: m.Pmo14Page })));
 const PmoInitiation = lazy(() => import('@/pages/PmoInitiation').then((m) => ({ default: m.PmoInitiation })));
 const PlcSurfaces15 = lazy(() => import('@/pages/PlcSurfaces15').then((m) => ({ default: m.PlcSurfaces15 })));
@@ -347,6 +349,8 @@ function staffRoutes() {
         <Route path="registers/:key/batches/:batchId" element={<RegisterBatch />} />
         <Route path="data-hub" element={<DataHubPage />} />
         <Route path="reports" element={<ReportBuilderPage />} />
+        <Route path="reports/committee-policy" element={<CommitteePolicyReport />} />
+        <Route path="projects/:id" element={<ProjectLinksPage />} />
         <Route path="reports/center" element={<ReportCenter />} />
         <Route path="reports/ai-report22" element={<AiDesign48Report22 />} />
         <Route path="reports/settings-insights" element={<ReportSettingsInsightsPage />} />

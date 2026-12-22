@@ -214,7 +214,7 @@ export function toAssignmentDto(a: AssignmentRow, now: Date, memberProjectIds: s
     region_ids: a.all_regions ? 'all' : a.regions.map((r) => r.region_id).sort((x, y) => x - y),
     module_keys: a.all_modules ? 'all' : a.modules.map((m) => m.module_key).sort(),
     project_ids: a.all_projects ? 'all' : a.projects.map((x) => x.project_id).sort(),
-    member_project_ids: [...memberProjectIds].sort(),
+    member_project_ids: [...memberProjectIds].sort((a, b) => a.localeCompare(b)),
     profile_ids: a.UserRoleAssignmentProfile.map((p) => p.profile_id).sort(),
     is_primary: a.is_primary,
     valid_from: a.valid_from,
