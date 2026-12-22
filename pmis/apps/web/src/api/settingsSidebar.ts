@@ -13,7 +13,7 @@ export interface SettingsSidebarPrefs {
   mobile_collapsed?: boolean;
 }
 
-export interface SettingsSidebarState { settings_sidebar: SettingsSidebarPrefs; version: number }
+interface SettingsSidebarState { settings_sidebar: SettingsSidebarPrefs; version: number }
 
 const KEY = ['settings-ui-prefs'] as const;
 

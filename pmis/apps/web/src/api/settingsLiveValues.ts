@@ -19,8 +19,8 @@ export type GroupValue =
   | { kind: 'workflow_versions'; count: number }
   | { kind: 'document_types'; total: number; needs_review: number };
 
-export interface GroupCardValue { source: string; derives: string; kind: string; value: GroupValue | null }
-export interface SettingImpactRow {
+interface GroupCardValue { source: string; derives: string; kind: string; value: GroupValue | null }
+interface SettingImpactRow {
   key: string;
   en: string;
   ar: string;
@@ -30,7 +30,7 @@ export interface SettingImpactRow {
   effective_ar: string;
   section: string;
 }
-export interface GroupValuesResponse { tabs: Record<string, GroupCardValue>; impacts: SettingImpactRow[] }
+interface GroupValuesResponse { tabs: Record<string, GroupCardValue>; impacts: SettingImpactRow[] }
 
 export const useGroupValues = (tabs?: string[]) =>
   useQuery({
@@ -39,8 +39,8 @@ export const useGroupValues = (tabs?: string[]) =>
     queryFn: () => api.get<GroupValuesResponse>('/settings/group-values', { query: tabs?.length ? { tabs: tabs.join(',') } : {} }),
   });
 
-export interface WhereUsedProject { project: string; value: unknown; scope: string | null; overridden: boolean; to: string }
-export interface WhereUsedResponse {
+interface WhereUsedProject { project: string; value: unknown; scope: string | null; overridden: boolean; to: string }
+interface WhereUsedResponse {
   key: string;
   scope: string;
   effective: { value: unknown; scope: string | null } | null;

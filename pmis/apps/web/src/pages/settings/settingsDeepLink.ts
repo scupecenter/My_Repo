@@ -15,13 +15,13 @@
  */
 
 /** The hash prefix of a deep link to one setting. */
-export const SETTING_HASH_PREFIX = 'setting:';
+const SETTING_HASH_PREFIX = 'setting:';
 
 /** A setting key: lowercase, starts with a letter, letters/digits/dot/dash/underscore. */
 const KEY_RE = /^[a-z][a-z0-9._-]{0,119}$/;
 
 /** The namespace of PMO setting keys. */
-export const PMO_KEY_PREFIX = 'pmo.';
+const PMO_KEY_PREFIX = 'pmo.';
 
 export function isSettingKey(key: string): boolean {
   return KEY_RE.test(key);
