@@ -23,12 +23,12 @@ flowchart TB
     nreport_center["Report Center drill-down and layouts<br/>merged"]
   end
   subgraph L1["PMO governance"]
-    nregisters["Central registers in PMO, two perspectives, one source<br/>open #4068"]
+    nregisters["Central registers in PMO, two perspectives, one source<br/>merged #4068"]
     nassignment["Assignment scope and seeded roles<br/>merged"]
     nbenefits["Benefits and PMO templates<br/>open #4011"]
     nautomation["Automation path and intake channels<br/>merged"]
-    nevent_bus["Single event bus, order, dedupe, retry, dead-letter<br/>open #4068"]
-    nmodule_boundaries["Declared module boundaries and dependency checks<br/>open #4068"]
+    nevent_bus["Single event bus, order, dedupe, retry, dead-letter<br/>merged #4068"]
+    nmodule_boundaries["Declared module boundaries and dependency checks<br/>merged #4068"]
   end
   L0 --> L1
   subgraph L2["Project execution (PMIS)"]
@@ -91,12 +91,12 @@ flowchart TB
 | Steering and intelligence | Task and register approvals | open | #2119 |
 | Steering and intelligence | Dashboard and PMO templates | merged | #3977 |
 | Steering and intelligence | Report Center drill-down and layouts | merged | #3990 |
-| PMO governance | Central registers in PMO, two perspectives, one source | open | #4068 |
+| PMO governance | Central registers in PMO, two perspectives, one source | merged | #4068 |
 | PMO governance | Assignment scope and seeded roles | merged | #1257 |
 | PMO governance | Benefits and PMO templates | open | #4011 |
 | PMO governance | Automation path and intake channels | merged | #3916 |
-| PMO governance | Single event bus, order, dedupe, retry, dead-letter | open | #4068 |
-| PMO governance | Declared module boundaries and dependency checks | open | #4068 |
+| PMO governance | Single event bus, order, dedupe, retry, dead-letter | merged | #4068 |
+| PMO governance | Declared module boundaries and dependency checks | merged | #4068 |
 | Project execution (PMIS) | Plan cycle and specialist closure | merged | #1399 |
 | Project execution (PMIS) | Site Hub lists and dismantle | merged | #1156 |
 | Project execution (PMIS) | Projects, tasks and site workflow | merged | - |
