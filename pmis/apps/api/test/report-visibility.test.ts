@@ -3,7 +3,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Api, beginAs, makeAdmin, startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
-import { actor, type Actor } from './wf-helpers';
+import { actor } from './wf-helpers';
 
 /**
  * Role visibility + PMO-type depth + single-engine reconciliation (R1-8, P1-13/P1-17/P1-14; contract
