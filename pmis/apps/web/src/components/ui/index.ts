@@ -1,5 +1,5 @@
-export { Button } from './Button';
-export { StatusChip } from './StatusChip';
+export { Button, type ButtonProps, type ButtonPriority, type ButtonSize } from './Button';
+export { StatusChip, type StatusTone } from './StatusChip';
 export { Toolbar } from './Toolbar';
 export { Switch } from './Switch';
 export { Input } from './Input';
