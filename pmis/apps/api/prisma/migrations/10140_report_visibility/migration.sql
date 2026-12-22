@@ -78,9 +78,11 @@ DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
     DROP POLICY IF EXISTS rls_definer ON report_role_depth;
-    CREATE POLICY rls_definer ON report_role_depth FOR ALL TO pmis_definer, pmis_identity_owner, pmis_reset_owner USING (true) WITH CHECK (true);
+    EXECUTE format('CREATE POLICY rls_definer ON report_role_depth FOR ALL TO %s USING (true) WITH CHECK (true)',
+      (SELECT string_agg(quote_ident(rolname), ', ') FROM pg_roles WHERE rolname IN ('pmis_definer', 'pmis_identity_owner', 'pmis_reset_owner')));
     DROP POLICY IF EXISTS rls_definer_recon ON report_engine_reconciliation;
-    CREATE POLICY rls_definer_recon ON report_engine_reconciliation FOR ALL TO pmis_definer, pmis_identity_owner, pmis_reset_owner USING (true) WITH CHECK (true);
+    EXECUTE format('CREATE POLICY rls_definer_recon ON report_engine_reconciliation FOR ALL TO %s USING (true) WITH CHECK (true)',
+      (SELECT string_agg(quote_ident(rolname), ', ') FROM pg_roles WHERE rolname IN ('pmis_definer', 'pmis_identity_owner', 'pmis_reset_owner')));
     GRANT SELECT, INSERT, UPDATE, DELETE ON report_role_depth, report_engine_reconciliation TO pmis_definer;
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app')) THEN
