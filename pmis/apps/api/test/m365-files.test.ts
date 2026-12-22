@@ -90,7 +90,8 @@ describe('SharePoint / OneDrive wiring (migration 99985)', () => {
   const migration = read('apps/api/prisma/migrations/99985_m365_files_sharepoint_onedrive/migration.sql');
   const mirror = read('db/sql/99985_m365_files_sharepoint_onedrive.sql');
   const service = read('apps/api/src/integrations/m365-files.service.ts');
-  const controller = read('apps/api/src/integrations/external-integrations.controller.ts');
+  const controller = read('apps/api/src/settings/m365-files-settings.controller.ts');
+  const settingsProviders = read('apps/api/src/settings/settings-controllers.providers.ts');
   const appModule = read('apps/api/src/app.module.ts');
   const settingsUi = read('apps/web/src/pages/settings/ExternalIntegrations.tsx');
 
@@ -111,7 +112,8 @@ describe('SharePoint / OneDrive wiring (migration 99985)', () => {
       expect(service).toContain(needle);
     }
     expect(controller).toContain('M365FilesController');
-    expect(appModule).toContain('M365FilesController');
+    expect(settingsProviders).toContain('M365FilesController');
+    expect(appModule).toContain('SETTINGS_CONTROLLERS');
     expect(appModule).toContain('M365FilesService');
     expect(settingsUi).toContain('sharepoint:');
     expect(settingsUi).toContain('onedrive:');
