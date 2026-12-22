@@ -190,7 +190,7 @@ export function IntegrationFramework() {
     onSuccess: async () => { toast(t('settings.audited')); set('secret', ''); await invalidate(); },
   });
   const act = useMutation({
-    mutationFn: async ({ key, action }: { key: string; action: 'test' | 'smoke-test' | 'enable' | 'webhook/renew' | 'rotate-secret' | 'clear-secret' | 'disable' | 'delete' | 'oauth/start' | 'oauth/refresh' }) => {
+    mutationFn: async ({ key, action }: { key: string; action: 'test' | 'smoke-test' | 'activation' | 'webhook/renew' | 'rotate-secret' | 'clear-secret' | 'disable' | 'delete' | 'oauth/start' | 'oauth/refresh' }) => {
       const r = await api.post<Record<string, unknown>>(`/settings/integrations/connections/${key}/${action}`, { body: { reason: form.reason || 'settings action' } });
       if (action === 'oauth/start' && typeof r.authorize_url === 'string') window.location.assign(r.authorize_url);
       return r;
@@ -260,7 +260,7 @@ export function IntegrationFramework() {
             <span className="ms-auto flex gap-2">
               <button className="btn" disabled={act.isPending} onClick={() => act.mutate({ key: c.key, action: 'test' })}>{t('intfw.test')}</button>
               <button className="btn" data-testid={`intfw-smoke-${c.key}`} disabled={act.isPending} onClick={() => act.mutate({ key: c.key, action: 'smoke-test' })}>{t('intfw.smoke')}</button>
-              <button className="btn" data-testid={`intfw-enable-${c.key}`} disabled={act.isPending || c.enabled} onClick={() => act.mutate({ key: c.key, action: 'enable' })}>{t('intfw.enable')}</button>
+              <button className="btn" data-testid={`intfw-enable-${c.key}`} disabled={act.isPending || c.enabled} onClick={() => act.mutate({ key: c.key, action: 'activation' })}>{t('intfw.enable')}</button>
               {c.activation?.webhook.configured && (
                 <button className="btn" data-testid={`intfw-webhook-renew-${c.key}`} disabled={act.isPending} onClick={() => act.mutate({ key: c.key, action: 'webhook/renew' })}>{t('intfw.webhook_renew')}</button>
               )}

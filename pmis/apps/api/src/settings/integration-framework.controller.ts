@@ -46,7 +46,7 @@ export class IntegrationFrameworkController {
   }
 
   /** Enable immediately, only when the Smoke Test Gate passes. */
-  @Post(':key/enable')
+  @Post(':key/activation')
   @HttpCode(200)
   enable(@Param('key') key: string, @Body() body: unknown) {
     return this.svc.enable(key, body);

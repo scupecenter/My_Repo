@@ -780,7 +780,7 @@ describe('integration framework doors (9991, database)', () => {
     expect(smoke.status).toBe(200);
     expect(smoke.body.passed).toBe(true);
     expect(smoke.body.test.status).toBe('ok');
-    const enabled = await api.call('post', `/settings/integrations/connections/${akey}/enable`, { reason });
+    const enabled = await api.call('post', `/settings/integrations/connections/${akey}/activation`, { reason });
     expect(enabled.status).toBe(200);
     expect(enabled.body).toMatchObject({ key: akey, enabled: true, effective: 'immediate' });
     expect(enabled.body.connection.enabled).toBe(true);
@@ -806,7 +806,7 @@ describe('integration framework doors (9991, database)', () => {
     // Webhook renewal without a callback/provider support is a plain refusal.
     expect((await api.call('post', `/settings/integrations/connections/${akey}/webhook/renew`, { reason })).status).toBe(422);
     expect((await v.call('get', `/settings/integrations/connections/${akey}/health`)).status).toBe(403);
-    expect((await v.call('post', `/settings/integrations/connections/${akey}/enable`, { reason })).status).toBe(403);
+    expect((await v.call('post', `/settings/integrations/connections/${akey}/activation`, { reason })).status).toBe(403);
     expect((await api.call('get', '/settings/integrations/connections/no-such-key/health')).status).toBe(404);
   });
 });
