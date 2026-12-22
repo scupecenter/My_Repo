@@ -8183,6 +8183,174 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start or return the live call of a conversation
+         * @description 0.15.8064. The caller must be a member of the conversation (a direct thread or channel participant, or a meeting organizer or participant), calls.features must be on with the per-surface switch, and the call server must be configured. One live call per conversation: starting again returns the live one. Audited call_start.
+         */
+        post: operations["startCall"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/calls/features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The calls switch and its options
+         * @description 0.15.8064. Any signed-in user reads it. Declared before /calls/{call_id} so features is not read as an id.
+         */
+        get: operations["getCallsFeatures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/calls/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The live call of one conversation, or null
+         * @description 0.15.8064. Declared before /calls/{call_id} so live is not read as an id.
+         */
+        get: operations["getLiveCall"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/calls/{call_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One call
+         * @description 0.15.8064. Members of the conversation only; an outsider reads not_found, never a marker.
+         */
+        get: operations["getCall"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/calls/{call_id}/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mint the room token for the caller
+         * @description 0.15.8064. The membership proof is the call_join door in the caller context (audited call_join); the service then reads the server configuration through the signed job calls_token, decrypts the secret in memory and mints the LiveKit access token (HS256 JWT, video grant roomJoin, 15 minutes). The secret never appears in any answer. 409 invalid_transition while the server is not configured.
+         */
+        post: operations["getCallToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/calls/{call_id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End the call
+         * @description 0.15.8064. The starter may end the call; on a meeting the organizer may too. Audited call_end. Already ended is a no-op.
+         */
+        post: operations["endCall"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/calls-features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The calls switches (Settings > Connect > Calls)
+         * @description 0.15.8064. Any signed-in user reads it; can_edit marks a System Admin or an all-regions delegate of admin.settings. ETag carries the version.
+         */
+        get: operations["getCallsFeaturesSettings"];
+        /**
+         * Change the calls switches
+         * @description 0.15.8064. System Admin or an all-regions delegate of admin.settings; a reason, If-Match and step-up are required; audited calls_features_update. The PUT merges the sent keys into the shape in force.
+         */
+        put: operations["setCallsFeaturesSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/calls-config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The call server configuration (Settings > Connect > Calls)
+         * @description 0.15.8064. System Admin or an all-regions delegate of admin.settings only. The secret is never returned; has_secret says one is stored. ETag carries the version.
+         */
+        get: operations["getCallsConfig"];
+        /**
+         * Change the call server configuration
+         * @description 0.15.8064. System Admin or an all-regions delegate of admin.settings; a reason, If-Match and step-up are required; audited calls_config_update. Empty fields keep their current value; the secret is encrypted server-side (the envelope of 4296) and clear_secret removes it.
+         */
+        put: operations["setCallsConfig"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/announcements": {
         parameters: {
             query?: never;
@@ -56792,6 +56960,72 @@ export interface components {
             version: number;
             can_edit: boolean;
         };
+        /** @description 0.15.8064. One call: the ledger row of call_state. */
+        CallState: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "direct" | "channel" | "meeting";
+            /**
+             * Format: uuid
+             * @description The thread id (direct), channel id or meeting id.
+             */
+            ref_id: string;
+            /** @description The LiveKit room name, derived from the call id. */
+            room: string;
+            started_by: components["schemas"]["UserRef"];
+            /** Format: date-time */
+            started_at: string;
+            ended_by: components["schemas"]["UserRef"] | null;
+            /** Format: date-time */
+            ended_at: string | null;
+            live: boolean;
+        };
+        CallStartInput: {
+            /** @enum {string} */
+            kind: "direct" | "channel" | "meeting";
+            /** Format: uuid */
+            ref_id: string;
+        };
+        /** @description 0.15.8064. The LiveKit access token (HS256 JWT, video grant roomJoin) for one call, with the server url. Good for ttl_seconds. */
+        CallToken: {
+            token: string;
+            /** Format: uri */
+            url: string;
+            room: string;
+            ttl_seconds: number;
+        };
+        /** @description 0.15.8064. The guarded setting calls.features (Settings > Connect > Calls). Off by default: while off, no call can be started or joined. */
+        CallsFeatures: {
+            enabled?: boolean;
+            /** @description Video calls; when off, calls are voice only. */
+            video?: boolean;
+            /** @description Calls in a 1:1 thread. */
+            direct?: boolean;
+            /** @description Group calls in a channel. */
+            channels?: boolean;
+            /** @description Calls on a meeting. */
+            meetings?: boolean;
+        };
+        CallsFeaturesState: components["schemas"]["CallsFeatures"] & {
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            version?: number;
+            /** @description The caller may change the switch (System Admin or an all-regions delegate of admin.settings). */
+            can_edit?: boolean;
+        };
+        /** @description 0.15.8064. The call server configuration. Admin-only; the secret is never returned. */
+        CallsConfig: {
+            configured: boolean;
+            url: string | null;
+            api_key: string | null;
+            has_secret: boolean;
+            /** Format: date-time */
+            updated_at: string | null;
+            updated_by: components["schemas"]["UserRef"] | null;
+            version: number;
+        };
         /** @description 0.15.2120 (M3). The guarded setting `meetings.features` (Settings > Connect > Meetings). Off by default: while off, no meeting can be created or changed. */
         MeetingFeatures: {
             enabled?: boolean;
@@ -91652,6 +91886,272 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MeetingFeaturesState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    startCall: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CallStartInput"];
+            };
+        };
+        responses: {
+            /** @description The live call of the conversation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getCallsFeatures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The options in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallsFeatures"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getLiveCall: {
+        parameters: {
+            query: {
+                kind: "direct" | "channel" | "meeting";
+                ref_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The live call id, or null when no call is live on the conversation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getCall: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                call_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The call. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getCallToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                call_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The room token and the server url. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallToken"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    endCall: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                call_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ended (or already ended). */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getCallsFeaturesSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The calls switches in force, with version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallsFeaturesState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setCallsFeaturesSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    value: components["schemas"]["CallsFeatures"];
+                };
+            };
+        };
+        responses: {
+            /** @description The calls switches in force after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallsFeaturesState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getCallsConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The configuration in force, with version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallsConfig"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setCallsConfig: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    /** Format: uri */
+                    url?: string;
+                    api_key?: string;
+                    /** @description Write-only. */
+                    secret?: string;
+                    clear_secret?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The configuration in force after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallsConfig"];
                 };
             };
             401: components["responses"]["Unauthorized"];

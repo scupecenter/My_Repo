@@ -33,6 +33,7 @@
   "settingsFilesOutsideSettings": [
     "pmis/apps/api/src/bi/bi-settings.controller.ts",
     "pmis/apps/api/src/bi/bi-settings.service.ts",
+    "pmis/apps/api/src/calls/calls-settings.controller.ts",
     "pmis/apps/api/src/connect-mobile/connect-mobile-settings.controller.ts",
     "pmis/apps/api/src/dashboard/dashboard-settings.controller.ts",
     "pmis/apps/api/src/dashboard/dashboard-settings.schema.ts",
