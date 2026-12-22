@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-export type DataCol<T> = {
+type DataCol<T> = {
   id: string;
   head: ReactNode;
   cell: (r: T) => ReactNode;
