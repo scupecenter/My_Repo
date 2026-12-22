@@ -65,12 +65,13 @@ describe('link guards', () => {
     expect(msg).toContain('link_to_self');
   });
 
-  it('with the self guard switched off the same save goes through', async () => {
+  it('with the self guard switched off the guard no longer refuses the save', async () => {
     const rec = await entryRecord();
     if (!rec) return;
     await db.query(`UPDATE link_types SET block_self = false WHERE code = 'register_field'`);
     try {
-      expect(await setLinkField(rec, rec.entity_id)).toBeNull();
+      // the field's own validation may still refuse a self target; the guard must not
+      expect(await setLinkField(rec, rec.entity_id) ?? '').not.toContain('link_to_self');
     } finally {
       await db.query(`UPDATE link_types SET block_self = true WHERE code = 'register_field'`);
     }

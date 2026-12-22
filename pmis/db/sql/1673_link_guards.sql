@@ -105,8 +105,8 @@ BEGIN
   IF jsonb_array_length(errs) > 0 THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs)); END IF;
   RETURN NEW;
 END $$;
-DROP TRIGGER IF EXISTS a_register_links_guard ON register_records;
-CREATE TRIGGER a_register_links_guard BEFORE INSERT OR UPDATE OF data, state ON register_records
+DROP TRIGGER IF EXISTS a0_register_links_guard ON register_records;
+CREATE TRIGGER a0_register_links_guard BEFORE INSERT OR UPDATE OF data, state ON register_records
   FOR EACH ROW EXECUTE FUNCTION register_link_guard();
 
 DO $$
