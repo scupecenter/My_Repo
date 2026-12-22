@@ -1,8 +1,6 @@
-import { Body, Controller, Get, Headers, Put, Res } from '@nestjs/common';
-import type { Response } from 'express';
+import { Controller, Get } from '@nestjs/common';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
-import { etagHeader } from '../common/etag';
 import { ContractorPerformanceService } from './contractor-performance.service';
 import { ContractorsService } from './contractors.service';
 
@@ -26,50 +24,9 @@ export class ContractorsController {
     return this.perf.report(auth);
   }
 
-  @Get('settings/contractor-performance')
-  async perfThresholds(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
-    const r = await this.perf.getThresholds(auth);
-    res.setHeader('ETag', etagHeader(r.version));
-    return r;
-  }
-
-  @Put('settings/contractor-performance')
-  async setPerfThresholds(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
-    const r = await this.perf.putThresholds(ifMatch, body);
-    res.setHeader('ETag', etagHeader(r.version));
-    return r;
-  }
-
   @Get('reports/gecol-hlc-counts')
   gecolHlcCounts() {
     return this.svc.gecolHlcCounts();
   }
 
-  @Get('settings/party-type-map')
-  async partyTypeMap(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
-    const r = (await this.svc.partyTypeMap(auth)) as { version?: number };
-    res.setHeader('ETag', etagHeader(r.version ?? 0));
-    return r;
-  }
-
-  @Put('settings/party-type-map')
-  async setPartyTypeMap(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
-    const r = (await this.svc.setPartyTypeMap(ifMatch, body)) as { version?: number };
-    res.setHeader('ETag', etagHeader(r.version ?? 0));
-    return r;
-  }
-
-  @Get('settings/contractor-rules')
-  async rules(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
-    const r = await this.svc.rules(auth);
-    res.setHeader('ETag', etagHeader(r.version));
-    return r;
-  }
-
-  @Put('settings/contractor-rules')
-  async setRules(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
-    const r = await this.svc.setRules(ifMatch, body);
-    res.setHeader('ETag', etagHeader(r.version));
-    return r;
-  }
 }

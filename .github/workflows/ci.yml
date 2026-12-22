@@ -266,11 +266,16 @@ jobs:
 
       # Every route a controller serves is in the contract, and every contract
       # operation is served or documented contract-only (shrink-only baseline).
-      - name: Served routes match the OpenAPI contract
+      # The generated web client must also carry exactly the contract paths
+      # and operations (parity), so a contract edit without gen:api fails
+      # here in the required checks, not only in nightly quality-tools.
+      - name: Served routes and generated client match the OpenAPI contract
         working-directory: pmis
         run: |
           node tools/checks/check-openapi-routes.mjs
           node --test tools/checks/check-openapi-routes.test.mjs
+          node tools/checks/check-openapi-schema-parity.mjs
+          node --test tools/checks/check-openapi-schema-parity.test.mjs
 
   rls-coverage:
     name: RLS coverage
@@ -316,6 +321,12 @@ jobs:
         run: |
           node pmis/tools/checks/check-verb-segments.mjs
           node --test pmis/tools/checks/check-verb-segments.test.mjs
+      # Every settings controller lives under src/settings (routes and
+      # permissions unchanged); a settings route outside it fails here.
+      - name: Settings controllers confined inside settings
+        run: |
+          node pmis/tools/checks/check-settings-controllers.mjs
+          node --test pmis/tools/checks/check-settings-controllers.test.mjs
       # Every icon-only button carries an accessible name (ui/IconButton
       # forces aria-label by type; this covers the raw <button> majority).
       - name: Icon-only buttons (accessible name on every one)

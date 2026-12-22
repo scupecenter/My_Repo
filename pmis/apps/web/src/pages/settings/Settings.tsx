@@ -190,6 +190,8 @@ import { BiFeed } from './BiFeed';
 import { MaskedFields } from './MaskedFields';
 import { ChangePreviewSwitch } from '@/components/ChangePreview';
 import { SettingsSearch, WhereUsed } from './SettingsSearch';
+import { CopySettingLinkButton, SettingNoAccess, useSettingDeepLink } from './SettingDeepLink';
+import { buildSettingDeepLink, parseSettingHash, sectionSettingKey } from './settingsDeepLink';
 import { SettingsBundle } from './SettingsBundle';
 import { ApprovalEngineSettings } from './ApprovalEngineSettings';
 import { ClientSetupMigrationImport } from './ClientSetupMigrationImport';
@@ -284,6 +286,7 @@ function useSettingsMode() {
 
 function Layout() {
   const { t } = useTranslation();
+  useSettingDeepLink();
   // Client identity (Settings > Identity, ui.product_name) captions the shell; the value itself is never changed here.
   const productName = useProductNameText();
   const secVisible = useSecurityVisible();
@@ -350,7 +353,7 @@ function StarSection({ id }: { id: string }) {
   const [stars, toggle] = useSettingsStars();
   const on = stars.includes(id);
   return (
-    <button type="button" className="btn mb-3 px-2 py-1 text-xs" aria-pressed={on} data-testid="settings-star" onClick={() => toggle(id)}>
+    <button type="button" className="btn px-2 py-1 text-xs" aria-pressed={on} data-testid="settings-star" onClick={() => toggle(id)}>
       <Star size={12} aria-hidden className={`me-1 inline ${on ? 'fill-current' : ''}`} />{t(on ? 'settings.unstar' : 'settings.star')}
     </button>
   );
@@ -365,14 +368,22 @@ function TabFrame({ tab }: { tab: string }) {
   const def = SETTINGS_TABS.find((x) => x.key === tab);
   const sections = (def?.sections ?? []).filter((s) => !s.adminOnly || me.data?.is_system_admin);
   const section = useLocation().pathname.split('/')[4] ?? '';
-  if (tab === 'security' && !secVisible) return <p className="card p-4 text-mute" data-testid="security-blocked">{t('settings.security_blocked')}</p>;
+  const deepKey = parseSettingHash(useLocation().hash);
+  if (tab === 'security' && !secVisible) {
+    // A deep link into a tab this role may not open shows the no-access notice and never the setting or its value.
+    if (deepKey) return <SettingNoAccess />;
+    return <p className="card p-4 text-mute" data-testid="security-blocked">{t('settings.security_blocked')}</p>;
+  }
+  // A deep link to a setting of a section this role may not open shows the no-access notice and never the setting or its value.
+  const sectionDef = def?.sections.find((s) => s.key === section);
+  if (deepKey && sectionDef?.adminOnly && me.data && !me.data.is_system_admin) return <SettingNoAccess />;
   return (
     // The Security tab keeps its own controls exactly as they are: the redesign (switch look, banners, countdown) does not touch security settings.
-    <div data-sui-skip={tab === 'security' ? '' : undefined} data-testid={`settings-frame-${tab}`}>
+    <div data-sui-skip={tab === 'security' ? '' : undefined} data-testid={`settings-frame-${tab}`} data-settings-section={section ? `${tab}/${section}` : tab} data-setting-key={sectionSettingKey(tab, section || null)}>
       <nav className="mb-3 flex gap-1 overflow-x-auto border-b border-line" aria-label={t(`settings.tab_${tab}`)} data-testid={`settings-tabs-${tab}`}>
         {sections.map((s) => <NavLink key={s.key} to={`/admin/settings/${tab}/${s.key}`} data-testid={`settings-section-${tab}-${s.key}`} className="sui-tab-link">{t(`settings.section_${tab}_${s.key}`)}{changedSections.has(`${tab}/${s.key}`) && <span aria-label={t('settings.changed')} title={t('settings.changed')} data-testid={`settings-section-changed-${tab}-${s.key}`} className="ms-1 inline-block h-2 w-2 rounded-full bg-accent" />}{tab === 'screens' && s.key === 'interface' && <NewBadge feature="interface-settings" />}</NavLink>)}
       </nav>
-      {section && <StarSection id={`${tab}/${section}`} />}
+      {section && <span className="mb-3 flex flex-wrap items-start gap-2"><StarSection id={`${tab}/${section}`} /><CopySettingLinkButton group={tab} section={section} /></span>}
       <WhereUsed id={`${tab}/${section}`} />
       {/* R3-6: a draft of what is typed on a Settings page, except the security tab (nothing of it is kept in the browser) */}
       {tab === 'security' ? <Outlet /> : <DraftRegion id={`settings.${tab}.${section}`} scope="settings"><Outlet /></DraftRegion>}
@@ -401,11 +412,11 @@ function SettingsIndex() {
         const sections = tab.sections.filter((s) => !s.adminOnly || me.data?.is_system_admin);
         return (
           <div key={tab.key} className="card space-y-2 p-4" data-testid={`settings-index-${tab.key}`}>
-            <h2 className="font-bold"><NavLink to={`/admin/settings/${tab.key}`} className="hover:underline">{t(`settings.tab_${tab.key}`)}</NavLink></h2>
+            <h2 className="font-bold"><NavLink to={buildSettingDeepLink(tab.key, null)} className="hover:underline">{t(`settings.tab_${tab.key}`)}</NavLink></h2>
             <p className="text-xs text-mute">{t(`settings.index_${tab.key}`)}</p>
             {sections.length > 0 && (
               <ul className="flex flex-wrap gap-1">
-                {sections.map((s) => <li key={s.key}><NavLink to={`/admin/settings/${tab.key}/${s.key}`} data-testid={`settings-index-${tab.key}-${s.key}`} className="btn px-2 py-1 text-xs">{t(`settings.section_${tab.key}_${s.key}`)}{changedSections.has(`${tab.key}/${s.key}`) && <span aria-label={t('settings.changed')} title={t('settings.changed')} data-testid={`settings-index-changed-${tab.key}-${s.key}`} className="ms-1 inline-block h-2 w-2 rounded-full bg-accent" />}</NavLink></li>)}
+                {sections.map((s) => <li key={s.key}><NavLink to={buildSettingDeepLink(tab.key, s.key)} data-testid={`settings-index-${tab.key}-${s.key}`} className="btn px-2 py-1 text-xs">{t(`settings.section_${tab.key}_${s.key}`)}{changedSections.has(`${tab.key}/${s.key}`) && <span aria-label={t('settings.changed')} title={t('settings.changed')} data-testid={`settings-index-changed-${tab.key}-${s.key}`} className="ms-1 inline-block h-2 w-2 rounded-full bg-accent" />}</NavLink></li>)}
               </ul>
             )}
           </div>
@@ -420,7 +431,8 @@ function AccessHub() {
   const { t } = useTranslation();
   const me = useMe(true);
   return (
-    <>
+    <div data-settings-section="access" data-setting-key="access">
+      <span className="mb-3 block"><CopySettingLinkButton group="access" section={null} /></span>
       <WhereUsed id="access" />
     <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="settings-access">
       {PEOPLE_TABS.filter((p) => !p.grant).map((p) => {
@@ -435,7 +447,7 @@ function AccessHub() {
         );
       })}
     </section>
-    </>
+    </div>
   );
 }
 
@@ -470,7 +482,7 @@ export function SettingsRoutes() {
           <Route path="calls" element={<CallsSettings />} />
           <Route path="mobile" element={<ConnectMobileSettings />} />
         </Route>
-        <Route path="identity" element={<><WhereUsed id="identity" /><Identity /></>} />
+        <Route path="identity" element={<div data-settings-section="identity" data-setting-key="identity"><span className="mb-3 block"><CopySettingLinkButton group="identity" section={null} /></span><WhereUsed id="identity" /><Identity /></div>} />
         <Route path="client-setup" element={<TabFrame tab="client-setup" />}>
           <Route index element={<Navigate to="branding" replace />} />
           <Route path="branding" element={<ClientBrandingSettings />} />

@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { useMe } from "@/api/hooks";
 import { WHERE_USED } from "./settingsWhereUsed";
 import { SETTINGS_TABS } from "./settingsTabs";
+import { buildSettingDeepLink } from "./settingsDeepLink";
 
 export interface SettingsHit { tab: string; section: string | null; to: string; haystack: string }
 
@@ -23,10 +24,10 @@ function settingsIndex(t: (k: string) => string, lang: string, isAdmin: boolean)
   const out: SettingsHit[] = [];
   for (const tab of SETTINGS_TABS) {
     const tabName = t(`settings.tab_${tab.key}`);
-    out.push({ tab: tab.key, section: null, to: `/admin/settings/${tab.key}`, haystack: `${tabName} ${t(`settings.index_${tab.key}`)} ${tab.sections.length ? "" : whereUsed(tab.key)}` });
+    out.push({ tab: tab.key, section: null, to: buildSettingDeepLink(tab.key, null), haystack: `${tabName} ${t(`settings.index_${tab.key}`)} ${tab.sections.length ? "" : whereUsed(tab.key)}` });
     for (const s of tab.sections) {
       if (s.adminOnly && !isAdmin) continue;
-      out.push({ tab: tab.key, section: s.key, to: `/admin/settings/${tab.key}/${s.key}`, haystack: `${tabName} ${t(`settings.section_${tab.key}_${s.key}`)} ${whereUsed(`${tab.key}/${s.key}`)}` });
+      out.push({ tab: tab.key, section: s.key, to: buildSettingDeepLink(tab.key, s.key), haystack: `${tabName} ${t(`settings.section_${tab.key}_${s.key}`)} ${whereUsed(`${tab.key}/${s.key}`)}` });
     }
   }
   return out;
