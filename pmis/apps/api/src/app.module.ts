@@ -371,6 +371,8 @@ import { EntityRelatedController } from './relations/entity-related.controller';
 import { EntityRelatedService } from './relations/entity-related.service';
 import { EntityKindsController } from './relations/entity-kinds.controller';
 import { EntityKindsService } from './relations/entity-kinds.service';
+import { EntityPageController } from './relations/entity-page.controller';
+import { EntityPageService } from './relations/entity-page.service';
 import { LinkTypesController } from './relations/link-types.controller';
 import { LinkTypesService } from './relations/link-types.service';
 import { FileSourcesController } from './relations/file-sources.controller';
@@ -659,6 +661,7 @@ GuestAccessController,
       FinanceHubController, // 0.15.361 (0406): Finance hub landing page
       FinanceBudgetController, // 0.15.673 (0673): budget and cost tracking
       EntityKindsController,
+      EntityPageController,
       LinkTypesController,
       FileSourcesController,
       ContractLifecycleController, // PMO-12 (9636): contract lifecycle
@@ -793,6 +796,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       { provide: APP_INTERCEPTOR, useClass: ExportLockInterceptor }, // 0.15.190 (0290): after TxInterceptor, so the lock is read inside the request transaction
       { provide: APP_FILTER, useClass: ProblemFilter },
       EntityKindsService,
+      EntityPageService,
       LinkTypesService,
       FileSourcesService,
       ApprovalLimitsService,
