@@ -1,7 +1,8 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
+import { applyContext, jobContext } from '../common/context';
 import { gated } from '../jobs/job-gate';
 import { TickingJobService } from '../platform/ticking-job.service';
 import {
@@ -23,11 +24,20 @@ const TICK_MS = 60_000;
  * twice for one interval. The payload is status/version/uptime only: no
  * secrets, no record data, no settings values, and the URL is never logged.
  * Redirects are not followed, the request times out on the configured bound,
- * and a failed send is retried on the next due tick, never in a tight loop.
+ * and a failed send is retried at the configured interval, never in a tight
+ * loop. The send is circuit-gated through the one breaker engine (99994, key
+ * external-monitor, settings integrations.global.circuit; the signed
+ * external_monitor job is admitted by 99995): an open circuit defers the
+ * heartbeat without touching the monitor, every outcome is recorded
+ * (audited/alerted transitions), and a failed heartbeat is parked as a
+ * visible dead letter in the log — a heartbeat is state, not a message, so
+ * the replay is the next due heartbeat carrying fresh status/version/uptime,
+ * never a stale payload.
  */
 @Injectable()
 export class ExternalMonitorService extends TickingJobService {
-  private lastSentAtMs: number | null = null;
+  private readonly log = new Logger('external-monitor');
+  private lastAttemptAtMs: number | null = null;
 
   constructor(db: DbService, @Inject(APP_CONFIG) config: AppConfig) {
     super(db, 'external-monitor', config, TICK_MS);
@@ -35,6 +45,42 @@ export class ExternalMonitorService extends TickingJobService {
 
   protected tick(): void {
     void gated(this.db, 'external_monitor', () => this.heartbeat()).catch(() => undefined);
+  }
+
+  /** Circuit settings: integrations.global.circuit, the same settings outbound destinations use (99994). */
+  private async circuitCfg(): Promise<Record<string, unknown>> {
+    try {
+      const rows = await this.db.client.$queryRaw<{ v: Record<string, unknown> | null }[]>(
+        Prisma.sql`SELECT value -> 'circuit' AS v FROM settings WHERE key = 'integrations.global'`);
+      return rows[0]?.v ?? {};
+    } catch {
+      return {};
+    }
+  }
+
+  /** Fail fast while the monitor circuit is open; a database error never blocks the heartbeat (fail open, like outbound). */
+  private async circuitGate(cfg: Record<string, unknown>): Promise<{ allowed: boolean; retryAfter: number }> {
+    try {
+      const rows = await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext('external_monitor'));
+        return tx.$queryRaw<{ j: { allowed?: boolean; retry_after_seconds?: number } }[]>(
+          Prisma.sql`SELECT integration_circuit_allow('external-monitor'::text, ${JSON.stringify(cfg)}::jsonb) AS j`);
+      });
+      const j = rows[0]?.j ?? {};
+      return { allowed: j.allowed === true, retryAfter: Number(j.retry_after_seconds ?? 60) };
+    } catch {
+      return { allowed: true, retryAfter: 0 };
+    }
+  }
+
+  private async circuitRecord(cfg: Record<string, unknown>, ok: boolean, error: string | null): Promise<void> {
+    await this.db.client
+      .$transaction(async (tx) => {
+        await applyContext(tx, jobContext('external_monitor'));
+        await tx.$queryRaw(
+          Prisma.sql`SELECT integration_circuit_record('external-monitor'::text, ${JSON.stringify(cfg)}::jsonb, ${ok}::boolean, ${error}::text) AS j`);
+      })
+      .catch((e) => this.log.warn(`circuit record failed: ${e instanceof Error ? e.message.split('\n')[0] : 'unknown'}`));
   }
 
   /** One heartbeat when due. Returns true only when a heartbeat was actually sent and accepted. */
@@ -50,7 +96,15 @@ export class ExternalMonitorService extends TickingJobService {
       return false;
     }
     const config = parseExternalMonitorConfig(row?.cfg);
-    if (!heartbeatDue(config, this.lastSentAtMs, nowMs)) return false;
+    if (!heartbeatDue(config, this.lastAttemptAtMs, nowMs)) return false;
+    const circuitCfg = await this.circuitCfg();
+    const gate = await this.circuitGate(circuitCfg);
+    if (!gate.allowed) {
+      // Open circuit: defer to the next interval, do not hammer a dead monitor every minute.
+      this.lastAttemptAtMs = nowMs;
+      this.log.warn(`dead_letter external_monitor_heartbeat deferred: circuit open, retry after ${gate.retryAfter}s`);
+      return false;
+    }
     const payload = externalMonitorPayload({
       status: 'ok',
       version: row?.version ?? 'unknown',
@@ -64,11 +118,20 @@ export class ExternalMonitorService extends TickingJobService {
         headers: { 'content-type': 'application/json', accept: 'application/json' },
         body: JSON.stringify(payload),
       });
-      if (!res.ok) return false;
+      if (!res.ok) {
+        await this.circuitRecord(circuitCfg, false, `heartbeat HTTP ${res.status}`);
+        this.lastAttemptAtMs = nowMs;
+        this.log.warn('dead_letter external_monitor_heartbeat parked: monitor refused the heartbeat; next due heartbeat replays fresh state');
+        return false;
+      }
     } catch {
+      await this.circuitRecord(circuitCfg, false, 'heartbeat send failed');
+      this.lastAttemptAtMs = nowMs;
+      this.log.warn('dead_letter external_monitor_heartbeat parked: monitor unreachable; next due heartbeat replays fresh state');
       return false;
     }
-    this.lastSentAtMs = nowMs;
+    await this.circuitRecord(circuitCfg, true, null);
+    this.lastAttemptAtMs = nowMs;
     return true;
   }
 }

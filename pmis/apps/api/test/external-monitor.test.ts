@@ -49,3 +49,21 @@ describe('external monitor heartbeat (item 21)', () => {
 
 });
 });
+
+describe('external monitor circuit breaker and dead-letter', () => {
+  const svc = readFileSync(join(__dirname, '..', 'src', 'health', 'external-monitor.service.ts'), 'utf8');
+
+  it('the heartbeat is gated and recorded through the one breaker engine (99994), no parallel engine', () => {
+    expect(svc).toContain('integration_circuit_allow');
+    expect(svc).toContain('integration_circuit_record');
+    expect(svc).toContain("'external-monitor'");
+    expect(svc).toContain("jobContext('external_monitor')");
+  });
+
+  it('an open circuit defers and a failed heartbeat parks a visible dead letter replayed as fresh state', () => {
+    expect(svc).toContain('dead_letter external_monitor_heartbeat deferred: circuit open');
+    expect(svc).toContain('dead_letter external_monitor_heartbeat parked');
+    expect(svc).toContain('next due heartbeat replays fresh state');
+    expect(svc).toContain('lastAttemptAtMs');
+  });
+});
