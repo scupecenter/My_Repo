@@ -4105,6 +4105,74 @@ paths:
                       type: string
                       minLength: 1
                       maxLength: 200
+                    template:
+                      type: string
+                      pattern: ^[a-z][a-z0-9-]{1,60}$
+                    hosting_mode:
+                      type: string
+                      enum: [embedded, self_hosted, cloud]
+                    smoke_gate:
+                      type: string
+                      enum: [enforce, off]
+                    smoke_max_age_hours:
+                      type: integer
+                      minimum: 1
+                      maximum: 720
+                    expiry_alert_days:
+                      type: integer
+                      minimum: 0
+                      maximum: 365
+                    secret_expires_at:
+                      type: string
+                      maxLength: 40
+                    subscription_expires_at:
+                      type: string
+                      maxLength: 40
+                    granted_scopes:
+                      type: array
+                      maxItems: 60
+                      items: {type: string, minLength: 1, maxLength: 200}
+                    tenant_id:
+                      type: string
+                      minLength: 1
+                      maxLength: 200
+                    account_id:
+                      type: string
+                      minLength: 1
+                      maxLength: 200
+                    cloud_type:
+                      type: string
+                      enum: [global, us_gov, china]
+                    model:
+                      type: string
+                      minLength: 1
+                      maxLength: 200
+                    from_address:
+                      type: string
+                      minLength: 3
+                      maxLength: 320
+                    webhook:
+                      type: object
+                      additionalProperties: false
+                      properties:
+                        callback_url: *id001
+                        events:
+                          type: array
+                          maxItems: 40
+                          items: {type: string, minLength: 1, maxLength: 120}
+                        subscription_id:
+                          type: string
+                          minLength: 1
+                          maxLength: 300
+                        expires_at:
+                          type: string
+                          maxLength: 40
+                        renew_before_hours:
+                          type: integer
+                          minimum: 1
+                          maximum: 720
+                        auto_renew:
+                          type: boolean
                     channel:
                       type: string
                       minLength: 1
@@ -4128,6 +4196,142 @@ paths:
       responses:
         '200':
           description: Saved.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/connections/templates:
+    get:
+      tags: [settings]
+      operationId: listIntegrationConnectorTemplates
+      summary: Ready-made connection templates for the fourteen connectors
+      description: |
+        Unified activation framework (points 11-12). System Admin. Each template declares hosting modes (embedded, self-hosted, cloud), the provider Test Connection probe, required scopes and fields, secret fields sealed in the Secret Vault, and the webhook subscription that registers and renews automatically. `Cache-Control: no-store`.
+      responses:
+        '200':
+          description: The templates.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/connections/{key}/health:
+    get:
+      tags: [settings]
+      operationId: getIntegrationConnectionHealth
+      summary: Connector health, last successful sync, errors, expiry alerts and audit trail
+      description: |
+        Unified activation framework (points 11-12). System Admin. 404 `not_found` for an unknown key. Secrets and tokens are never returned. `Cache-Control: no-store`.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/connections/{key}/smoke-test:
+    post:
+      tags: [settings]
+      operationId: smokeTestIntegrationConnection
+      summary: Run the Smoke Test Gate (real test, scopes, expiry, webhook) without enabling
+      description: |
+        Unified activation framework (points 11-12). System Admin. Runs Test Connection with the provider protocol plus automatic scope/permission, expiry and webhook-subscription checks; a due subscription renews automatically when auto-renew is on. `reason` 3 to 1000 characters.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/connections/{key}/enable:
+    post:
+      tags: [settings]
+      operationId: enableIntegrationConnection
+      summary: Enable immediately when the Smoke Test Gate passes
+      description: |
+        Unified activation framework (points 11-12). System Admin. Runs the Smoke Test Gate and, only on a pass, enables at once from the database: no restart, no .env edit, no code change. A failed gate is 422 naming every failed check. `reason` 3 to 1000 characters.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/connections/{key}/webhook/renew:
+    post:
+      tags: [settings]
+      operationId: renewIntegrationConnectionWebhook
+      summary: Register or renew the webhook subscription with the provider
+      description: |
+        Unified activation framework (points 11-12). System Admin. One pinned https call to the provider subscription endpoint with the vault-sealed credential; the subscription id and expiry are stored in the audited config. `force` renews even when not due. A provider refusal is 422 and saves nothing. `reason` 3 to 1000 characters.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+                force:
+                  type: boolean
+                  default: false
+              additionalProperties: false
+      responses:
+        '200':
+          description: The result.
           content:
             application/json:
               schema: {type: object, additionalProperties: true}

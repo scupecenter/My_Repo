@@ -21,6 +21,21 @@ interface Connection {
   oauth_refresh_failed_at?: string | null; oauth_refresh_error?: string | null;
   circuit?: { state: string; consecutive_failures: number; last_error: string | null } | null;
   last_test_status: string | null; last_test_at: string | null; last_test_detail: string | null;
+  activation?: {
+    template: string | null; hosting_mode: string; smoke_gate: string;
+    smoke: { passed: boolean; checks: { id: string; status: string; detail: string }[] };
+    scopes: { required: string[]; granted: string[]; missing: string[] };
+    expiry_alerts: { field: string; expires_at: string; days_left: number; level: string }[];
+    webhook: { configured: boolean; subscription_id: string | null; expires_at: string | null; renewal_due: boolean };
+    health: { status: string; last_error: string | null };
+  };
+}
+
+interface ConnectorTemplate {
+  id: string; provider: string; displayName: string; authType: string;
+  hostingModes: string[]; defaultHostingMode: string;
+  baseUrl: string | null; testPath: string; requiredScopes: string[];
+  requiredFields: string[]; secretFields: string[];
 }
 
 interface FieldMapEntry { source: string; target: string; required?: boolean }
@@ -126,10 +141,12 @@ export function IntegrationFramework() {
   const qc = useQueryClient();
   const list = useQuery({
     queryKey: ['integration-connections'], retry: false,
-    queryFn: () => api.get<{ items: Connection[] }>('/settings/integrations/connections'),
+    queryFn: () => api.get<{ items: Connection[]; templates?: ConnectorTemplate[] }>('/settings/integrations/connections'),
   });
   const [form, setForm] = useState({
     key: '', provider: '', display_name: '', auth_type: 'api_key', base_url: '', test_path: '/', auth_header: '',
+    template: '', hosting_mode: '', tenant_id: '', account_id: '', cloud_type: '', model: '', from_address: '',
+    webhook_callback_url: '', secret_expires_at: '',
     client_id: '', authorize_url: '', token_url: '', redirect_uri: '', scopes: '', secret: '', enabled: false, reason: '', field_map: '', preview_rows: '',
     circuit_threshold: '5', circuit_open_seconds: '60', circuit_half_open_probes: '1', circuit_success_threshold: '1',
   });
@@ -140,6 +157,15 @@ export function IntegrationFramework() {
       key: form.key, provider: form.provider, display_name: form.display_name, enabled: form.enabled,
       auth_type: form.auth_type,
       config: {
+        ...(form.template ? { template: form.template } : {}),
+        ...(form.hosting_mode ? { hosting_mode: form.hosting_mode } : {}),
+        ...(form.tenant_id ? { tenant_id: form.tenant_id } : {}),
+        ...(form.account_id ? { account_id: form.account_id } : {}),
+        ...(form.cloud_type ? { cloud_type: form.cloud_type } : {}),
+        ...(form.model ? { model: form.model } : {}),
+        ...(form.from_address ? { from_address: form.from_address } : {}),
+        ...(form.secret_expires_at ? { secret_expires_at: form.secret_expires_at } : {}),
+        ...(form.webhook_callback_url ? { webhook: { callback_url: form.webhook_callback_url, auto_renew: true } } : {}),
         ...(form.base_url ? { base_url: form.base_url } : {}),
         ...(form.test_path ? { test_path: form.test_path } : {}),
         ...(form.field_map.trim() ? { field_map: parseFieldMap(form.field_map) } : {}),
@@ -164,7 +190,7 @@ export function IntegrationFramework() {
     onSuccess: async () => { toast(t('settings.audited')); set('secret', ''); await invalidate(); },
   });
   const act = useMutation({
-    mutationFn: async ({ key, action }: { key: string; action: 'test' | 'rotate-secret' | 'clear-secret' | 'disable' | 'delete' | 'oauth/start' | 'oauth/refresh' }) => {
+    mutationFn: async ({ key, action }: { key: string; action: 'test' | 'smoke-test' | 'enable' | 'webhook/renew' | 'rotate-secret' | 'clear-secret' | 'disable' | 'delete' | 'oauth/start' | 'oauth/refresh' }) => {
       const r = await api.post<Record<string, unknown>>(`/settings/integrations/connections/${key}/${action}`, { body: { reason: form.reason || 'settings action' } });
       if (action === 'oauth/start' && typeof r.authorize_url === 'string') window.location.assign(r.authorize_url);
       return r;
@@ -214,10 +240,30 @@ export function IntegrationFramework() {
                 {t('intfw.circuit_state')}: {c.circuit.state} ({c.circuit.consecutive_failures})
               </span>
             )}
-            {c.last_test_status && <span className="text-mute">{t('intfw.last_test')}: {c.last_test_status}</span>}
+            {c.last_test_status && <span className="text-mute">{t('intfw.last_test')}: {c.last_test_status}{c.last_test_at ? ` · ${c.last_test_at}` : ''}</span>}
+            {c.activation && (
+              <span className={c.activation.health.status === 'healthy' ? 'text-mute' : 'text-danger'}
+                data-testid={`intfw-health-${c.key}`}>
+                {t('intfw.health')}: {c.activation.health.status}
+                {c.activation.template ? ` · ${c.activation.template}` : ''} · {c.activation.hosting_mode}
+                {c.activation.smoke.passed ? '' : ` · ${t('intfw.smoke_failed')}`}
+                {c.activation.scopes.missing.length > 0 ? ` · ${t('intfw.missing_scopes')}: ${c.activation.scopes.missing.join(', ')}` : ''}
+                {c.activation.webhook.renewal_due ? ` · ${t('intfw.webhook_due')}` : ''}
+              </span>
+            )}
+            {c.activation?.expiry_alerts.map((a) => (
+              <span key={a.field} className="text-danger" data-testid={`intfw-expiry-${c.key}-${a.field}`}>
+                {t('intfw.expiry_alert', { field: a.field, days: a.days_left })}
+              </span>
+            ))}
             {fieldMapText(c) && <span className="text-mute" data-testid={`intfw-field-map-${c.key}`}>{t('intfw.field_map')}: {fieldMapText(c).split('\n').join(' · ')}</span>}
             <span className="ms-auto flex gap-2">
               <button className="btn" disabled={act.isPending} onClick={() => act.mutate({ key: c.key, action: 'test' })}>{t('intfw.test')}</button>
+              <button className="btn" data-testid={`intfw-smoke-${c.key}`} disabled={act.isPending} onClick={() => act.mutate({ key: c.key, action: 'smoke-test' })}>{t('intfw.smoke')}</button>
+              <button className="btn" data-testid={`intfw-enable-${c.key}`} disabled={act.isPending || c.enabled} onClick={() => act.mutate({ key: c.key, action: 'enable' })}>{t('intfw.enable')}</button>
+              {c.activation?.webhook.configured && (
+                <button className="btn" data-testid={`intfw-webhook-renew-${c.key}`} disabled={act.isPending} onClick={() => act.mutate({ key: c.key, action: 'webhook/renew' })}>{t('intfw.webhook_renew')}</button>
+              )}
               <button className="btn" data-testid={`intfw-preview-${c.key}`} disabled={preview.isPending || !fieldMapText(c) || !form.preview_rows.trim()} onClick={() => preview.mutate(c.key)}>{t('intfw.preview')}</button>
               <button className="btn" disabled={act.isPending} onClick={() => act.mutate({ key: c.key, action: 'rotate-secret' })}>{t('intfw.rotate')}</button>
               <button className="btn" data-testid={`intfw-clear-secret-${c.key}`} disabled={act.isPending || (!c.has_secret && !c.oauth_connected)} onClick={() => act.mutate({ key: c.key, action: 'clear-secret' })}>{t('intfw.clear_secret')}</button>
@@ -234,7 +280,41 @@ export function IntegrationFramework() {
         ))}
       </div>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('intfw.template')}</span>
+          <select className="input w-full" data-testid="intfw-template" value={form.template}
+            onChange={(e) => {
+              const tpl = (list.data.templates ?? []).find((x) => x.id === e.target.value);
+              set('template', e.target.value);
+              if (tpl) {
+                set('provider', tpl.provider); set('display_name', tpl.displayName);
+                set('auth_type', tpl.authType); set('hosting_mode', tpl.defaultHostingMode);
+                if (tpl.baseUrl) set('base_url', tpl.baseUrl);
+                set('test_path', tpl.testPath);
+                if (tpl.requiredScopes.length > 0) set('scopes', tpl.requiredScopes.join(' '));
+                if (!form.key) set('key', tpl.id);
+              }
+            }}>
+            <option value="">{t('intfw.template_none')}</option>
+            {(list.data.templates ?? []).map((tpl) => (
+              <option key={tpl.id} value={tpl.id}>{tpl.displayName}</option>
+            ))}
+          </select>
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('intfw.hosting_mode')}</span>
+          <select className="input w-full" value={form.hosting_mode} onChange={(e) => set('hosting_mode', e.target.value)}>
+            <option value="">{t('intfw.template_none')}</option>
+            <option value="embedded">embedded</option>
+            <option value="self_hosted">self_hosted</option>
+            <option value="cloud">cloud</option>
+          </select>
+        </label>
         {field(t('intfw.key'), 'key')}{field(t('intfw.provider'), 'provider')}{field(t('intfw.name'), 'display_name')}
+        {field(t('intfw.tenant_id'), 'tenant_id')}{field(t('intfw.account_id'), 'account_id')}
+        {field(t('intfw.model'), 'model')}{field(t('intfw.from_address'), 'from_address')}
+        {field(t('intfw.webhook_callback'), 'webhook_callback_url')}
+        {field(t('intfw.secret_expires'), 'secret_expires_at')}
         <label className="block text-sm">
           <span className="mb-1 block font-medium">{t('intfw.auth')}</span>
           <select className="input w-full" value={form.auth_type} onChange={(e) => set('auth_type', e.target.value)}>

@@ -10,6 +10,13 @@ import { applyContext, jobContext } from '../../common/context';
 import { makeVault, Vault } from './secret-vault';
 import { authorizeUrl, exchangeCode, hashState, newPkce, newState, OAuthError, refreshTokens, tokenExpired, OAuthProviderConfig } from './oauth';
 import { runConnectionTest } from './connection-test';
+import { requestPinnedHttpsBody, resolveWebhookUrl } from '../outbound.service';
+import {
+  applyTemplateDefaults, evaluateActivation, templateById, templateCatalogue,
+  templateForProvider, webhookRenewalDue,
+} from './activation';
+import { StepUpService } from '../../auth/step-up.service';
+import type { AuthContext } from '../../common/auth.types';
 import { circuitSettings, circuitSettingsSchema } from './circuit-breaker';
 
 type Json = Record<string, unknown>;
@@ -108,6 +115,29 @@ const configSchema = z.object({
   redirect_uri: httpsUrl.optional(),
   scopes: z.array(z.string().trim().min(1).max(120)).max(40).optional(),
   tenant: z.string().trim().min(1).max(200).optional(),
+  // Unified activation contract (points 11-12): template, hosting mode,
+  // smoke gate, expiry alerts and the auto-renewed webhook subscription.
+  template: z.string().trim().regex(/^[a-z][a-z0-9-]{1,60}$/).optional(),
+  hosting_mode: z.enum(['embedded', 'self_hosted', 'cloud']).optional(),
+  smoke_gate: z.enum(['enforce', 'off']).optional(),
+  smoke_max_age_hours: z.number().int().min(1).max(720).optional(),
+  expiry_alert_days: z.number().int().min(0).max(365).optional(),
+  secret_expires_at: z.string().trim().max(40).optional(),
+  subscription_expires_at: z.string().trim().max(40).optional(),
+  granted_scopes: z.array(z.string().trim().min(1).max(200)).max(60).optional(),
+  tenant_id: z.string().trim().min(1).max(200).optional(),
+  account_id: z.string().trim().min(1).max(200).optional(),
+  cloud_type: z.enum(['global', 'us_gov', 'china']).optional(),
+  model: z.string().trim().min(1).max(200).optional(),
+  from_address: z.string().trim().min(3).max(320).optional(),
+  webhook: z.object({
+    callback_url: httpsUrl.optional(),
+    events: z.array(z.string().trim().min(1).max(120)).max(40).optional(),
+    subscription_id: z.string().trim().min(1).max(300).optional(),
+    expires_at: z.string().trim().max(40).optional(),
+    renew_before_hours: z.number().int().min(1).max(720).optional(),
+    auto_renew: z.boolean().optional(),
+  }).strict().optional(),
   circuit_breaker: circuitSettingsSchema.partial().strict().optional(),
   channel: z.string().trim().min(1).max(200).optional(),
   team_name: z.string().trim().min(1).max(200).optional(),
@@ -125,6 +155,7 @@ const saveBody = z.object({
   reason,
 }).strict();
 const reasonBody = z.object({ reason }).strict();
+const webhookRenewBody = z.object({ reason, force: z.boolean().default(false) }).strict();
 const previewBody = z.object({
   rows: z.array(z.record(z.string(), z.unknown())).min(1).max(500),
   reason,
@@ -147,6 +178,7 @@ export class IntegrationFrameworkService {
   constructor(
     private readonly doorSvc: DbDoorService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly stepUp: StepUpService,
   ) {}
 
   private vault(): Vault {
@@ -176,8 +208,57 @@ export class IntegrationFrameworkService {
     )) ?? {};
   }
 
-  list() {
-    return this.door(Prisma.sql`SELECT intfw_connections_json() AS j`);
+  /** Every connection with its unified health verdict, plus the template catalogue. */
+  async list(): Promise<Json> {
+    const data = await this.door(Prisma.sql`SELECT intfw_connections_json() AS j`);
+    const items = Array.isArray(data.items) ? (data.items as Json[]) : [];
+    return {
+      ...data,
+      items: items.map((c) => ({ ...c, activation: evaluateActivation(c) })),
+      templates: templateCatalogue(),
+    };
+  }
+
+  /** Ready-made connection templates for the fourteen connectors (points 11-12). */
+  templates(): Json {
+    return { items: templateCatalogue() };
+  }
+
+  private async listedConnection(key: string): Promise<Json> {
+    const data = await this.list();
+    const items = Array.isArray(data.items) ? (data.items as Json[]) : [];
+    const found = items.find((c) => c.key === key);
+    if (!found) throw problems.notFound();
+    return found;
+  }
+
+  /**
+   * Connector health screen data (point 11): status, last successful sync,
+   * recent errors, expiry alerts, smoke-gate verdict and the audit trail,
+   * in one read. Secrets and tokens are never part of it.
+   */
+  async health(rawKey: string): Promise<Json> {
+    const key = parse(keySchema, rawKey);
+    const connection = await this.listedConnection(key);
+    const eventsData = await this.events(key);
+    const events = Array.isArray(eventsData.items) ? (eventsData.items as Json[]) : [];
+    const lastSuccess = events.find((e) => e.status === 'ok'
+      || (typeof e.event_type === 'string' && /sync.*(ok|success)|connection_tested/.test(e.event_type) && e.status !== 'failed'));
+    const errors = events.filter((e) => e.status === 'failed').slice(0, 10);
+    const activation = evaluateActivation(connection);
+    return {
+      key,
+      provider: connection.provider ?? null,
+      display_name: connection.display_name ?? key,
+      enabled: connection.enabled === true,
+      status: activation.health.status,
+      activation,
+      last_successful_sync_at: typeof lastSuccess?.created_at === 'string' ? lastSuccess.created_at : null,
+      last_test_status: connection.last_test_status ?? null,
+      last_test_at: connection.last_test_at ?? null,
+      errors,
+      audit_trail: events.slice(0, 50),
+    };
   }
 
   events(rawKey: string) {
@@ -187,13 +268,42 @@ export class IntegrationFrameworkService {
 
   async save(raw: unknown): Promise<Json> {
     const b = parse(saveBody, raw);
-    if (b.enabled && b.auth_type !== 'none' && !b.config.base_url) {
+    const config = applyTemplateDefaults(b.config as Json) as typeof b.config;
+    const embedded = (config as Json).hosting_mode === 'embedded';
+    if (b.enabled && b.auth_type !== 'none' && !embedded && !config.base_url) {
       throw problems.validation([{ path: '/config/base_url', code: 'invalid', message: 'A base URL is required to enable this connection.' }]);
     }
     if (b.config.field_map) previewFieldMap(b.config.field_map, []);
+    // Smoke Test Gate (point 12): a template/enforced connection may only be
+    // saved enabled when the stored connection already passes the gate with
+    // this exact configuration and credential. A new connection, a changed
+    // config or a new secret must be saved, tested, then enabled (the enable
+    // door runs the smoke test and activates immediately on a pass).
+    if (b.enabled && (config as Json).smoke_gate === 'enforce') {
+      const existing = await this.door(Prisma.sql`SELECT intfw_connection_for(${b.key}::text) AS j`);
+      const listed = existing.found === true
+        ? (await this.list().then((d) => (d.items as Json[]).find((c) => c.key === b.key)).catch(() => undefined))
+        : undefined;
+      const canonical = (v: unknown): string => (Array.isArray(v)
+        ? `[${v.map(canonical).join(',')}]`
+        : v && typeof v === 'object'
+          ? `{${Object.keys(v as Json).sort().map((k) => `${JSON.stringify(k)}:${canonical((v as Json)[k])}`).join(',')}}`
+          : JSON.stringify(v) ?? 'null');
+      const unchanged = listed !== undefined && !b.secret && !b.clear_secret
+        && canonical(listed.config ?? {}) === canonical(config);
+      const verdict = listed ? evaluateActivation(listed) : null;
+      if (!unchanged || !verdict?.smoke.passed) {
+        const failed = verdict?.smoke.checks.filter((c) => c.status === 'fail').map((c) => c.detail) ?? [];
+        throw problems.validation([{
+          path: '/enabled', code: 'smoke_gate',
+          message: 'Smoke Test Gate: save the settings, run Test Connection, then Enable. '
+            + (failed.length > 0 ? failed.join(' ') : 'The connection has not passed the smoke test yet.'),
+        }]);
+      }
+    }
     const vault = this.vault();
     const enc = b.secret ? vault.encrypt(b.key, b.secret) : null;
-    const pub = { key: b.key, provider: b.provider, display_name: b.display_name, enabled: b.enabled, auth_type: b.auth_type, config: b.config };
+    const pub = { key: b.key, provider: b.provider, display_name: b.display_name, enabled: b.enabled, auth_type: b.auth_type, config };
     return this.door(Prisma.sql`SELECT intfw_connection_save(${JSON.stringify(pub)}::jsonb, ${enc}::text,
       ${enc ? vault.activeKeyId : null}::text, ${b.clear_secret}::boolean, ${b.reason}::text) AS j`);
   }
@@ -269,9 +379,13 @@ export class IntegrationFrameworkService {
   }
 
   /** Rewrap the stored secret + OAuth tokens under the active vault key (rotation without re-entry). */
-  async rotate(rawKey: string, raw: unknown): Promise<Json> {
+  async rotate(rawKey: string, raw: unknown, auth?: AuthContext): Promise<Json> {
     const key = parse(keySchema, rawKey);
     const b = parse(reasonBody, raw);
+    // Admin-settings edit is enforced by this read (viewer: 403) before the
+    // step-up check, so step-up never masks a permission refusal.
+    await this.door(Prisma.sql`SELECT intfw_connection_for(${key}::text) AS j`);
+    if (auth) await this.stepUp.require(auth);
     const ext = await this.extSetting(key);
     if (ext && typeof ext.secret_enc === 'string' && ext.secret_enc) {
       // Rotate the connector's own stored secret in place through the vault.
@@ -302,10 +416,10 @@ export class IntegrationFrameworkService {
    * the connection in the same audited write. Adopted main connectors are
    * cleared in their own store too, so no copy of the secret survives.
    */
-  async clearSecret(rawKey: string, raw: unknown): Promise<Json> {
+  async clearSecret(rawKey: string, raw: unknown, auth?: AuthContext): Promise<Json> {
     const key = parse(keySchema, rawKey);
     const b = parse(reasonBody, raw);
-    return this.stopOrClear(key, b.reason, true);
+    return this.stopOrClear(key, b.reason, true, auth);
   }
 
   /**
@@ -316,12 +430,14 @@ export class IntegrationFrameworkService {
    * store first, so no copy survives and nothing can revive it; deleting an
    * already deleted connection is a plain 404.
    */
-  async deleteConnection(rawKey: string, raw: unknown): Promise<Json> {
+  async deleteConnection(rawKey: string, raw: unknown, auth?: AuthContext): Promise<Json> {
     const key = parse(keySchema, rawKey);
     const b = parse(reasonBody, raw);
     const ext = await this.extSetting(key);
     const found = await this.door(Prisma.sql`SELECT intfw_connection_for(${key}::text) AS j`);
     if (found.found !== true && !this.extConfigured(ext)) throw problems.notFound();
+    // Destructive: step-up where it is needed (point 11), after permission.
+    if (auth) await this.stepUp.require(auth);
     if (ext && this.extConfigured(ext)) {
       await this.door(Prisma.sql`SELECT ext_setting_save(${key}::text, ${false}::boolean,
         ${JSON.stringify({})}::jsonb, ${null}::text, ${true}::boolean, ${b.reason}::text) AS j`);
@@ -337,10 +453,12 @@ export class IntegrationFrameworkService {
     return this.stopOrClear(key, b.reason, false);
   }
 
-  private async stopOrClear(key: string, reasonText: string, clear: boolean): Promise<Json> {
+  private async stopOrClear(key: string, reasonText: string, clear: boolean, auth?: AuthContext): Promise<Json> {
     const ext = await this.extSetting(key);
     const found = await this.door(Prisma.sql`SELECT intfw_connection_for(${key}::text) AS j`);
     if (found.found !== true && !this.extConfigured(ext)) throw problems.notFound();
+    // Clearing the sealed secret is destructive: step-up (point 11).
+    if (clear && auth) await this.stepUp.require(auth);
     if (ext && this.extConfigured(ext)) {
       await this.door(Prisma.sql`SELECT ext_setting_save(${key}::text, ${false}::boolean,
         ${JSON.stringify(ext.config ?? {})}::jsonb, ${null}::text, ${clear}::boolean, ${reasonText}::text) AS j`);
@@ -520,6 +638,16 @@ export class IntegrationFrameworkService {
     }
     const cfg = (c.config as Json) ?? {};
     const authType = (typeof c.auth_type === 'string' ? c.auth_type : 'api_key') as 'api_key' | 'oauth2' | 'webhook' | 'none';
+    const template = templateById(cfg.template) ?? templateForProvider(c.provider);
+    // Embedded / credential-free connectors test internally: ready means the
+    // settings are stored; there is no external endpoint to probe.
+    if (cfg.hosting_mode === 'embedded' || (authType === 'none' && !cfg.base_url)) {
+      const saved = await this.door(Prisma.sql`SELECT intfw_test_record(${key}::text, 'ok'::text,
+        ${'Embedded connector is configured and ready.'}::text, ${b.reason}::text) AS j`);
+      return { status: 'ok', httpStatus: null, latencyMs: 0,
+        detail: 'Embedded connector is configured and ready.',
+        checkedAt: new Date().toISOString(), connection: saved };
+    }
     const expiresAt = typeof c.oauth_expires_at === 'string' ? new Date(c.oauth_expires_at) : null;
     const credential = authType === 'oauth2' ? this.decrypt(key, c.oauth_access_enc) : this.decrypt(key, c.secret_enc);
     const circuitCfg = circuitSettings(cfg.circuit_breaker);
@@ -532,12 +660,15 @@ export class IntegrationFrameworkService {
         detail: 'Circuit breaker open; retry after ' + String(gate.retry_after_seconds ?? 60) + 's.',
         checkedAt: new Date().toISOString(), circuit: gate, connection: saved };
     }
+    // Test Connection speaks the provider's own protocol: the template's
+    // identity probe (path, method, auth header) unless the admin overrode it.
     const result = await runConnectionTest({
-      baseUrl: typeof cfg.base_url === 'string' ? cfg.base_url : '',
-      testPath: typeof cfg.test_path === 'string' ? cfg.test_path : '/',
+      baseUrl: typeof cfg.base_url === 'string' && cfg.base_url ? cfg.base_url : (template?.baseUrl ?? ''),
+      testPath: typeof cfg.test_path === 'string' && cfg.test_path !== '/' ? cfg.test_path : (template?.testPath ?? '/'),
       authType,
       credential,
-      authHeader: typeof cfg.auth_header === 'string' ? cfg.auth_header : undefined,
+      authHeader: typeof cfg.auth_header === 'string' ? cfg.auth_header : (template?.authHeader ?? undefined),
+      method: template?.testMethod ?? 'GET',
       credentialExpiresAt: authType === 'oauth2' && tokenExpired(expiresAt, new Date(), 0) ? expiresAt : null,
     });
     await this.door(Prisma.sql`SELECT integration_circuit_record(${'intfw:' + key}::text,
@@ -546,5 +677,172 @@ export class IntegrationFrameworkService {
     const saved = await this.door(Prisma.sql`SELECT intfw_test_record(${key}::text, ${result.status}::text,
       ${result.detail}::text, ${b.reason}::text) AS j`);
     return { ...result, connection: saved };
+  }
+
+  /**
+   * Smoke Test Gate run (point 12): a real Test Connection plus automatic
+   * scope/permission, expiry and webhook-subscription checks. A due webhook
+   * subscription is registered/renewed automatically when auto-renew is on.
+   * Returns the gate verdict; nothing is enabled here.
+   */
+  async smokeTest(rawKey: string, raw: unknown): Promise<Json> {
+    const key = parse(keySchema, rawKey);
+    const b = parse(reasonBody, raw);
+    const before = await this.listedConnection(key);
+    const cfg = (before.config as Json | null) ?? {};
+    const oauthPending = before.auth_type === 'oauth2' && before.oauth_connected !== true;
+    let test: Json | null = null;
+    if (!oauthPending) {
+      test = await this.test(key, { reason: b.reason });
+    }
+    let webhook: Json | null = null;
+    const template = templateById(cfg.template) ?? templateForProvider(before.provider);
+    if (webhookRenewalDue(cfg, template, new Date())
+      && (cfg.webhook as Json | undefined)?.auto_renew !== false
+      && template?.webhook?.registerPath) {
+      webhook = await this.webhookRenew(key, { reason: b.reason, force: false })
+        .catch((e: unknown) => ({ renewed: false, detail: e instanceof Error ? e.message : 'Webhook renewal failed.' }));
+    }
+    const connection = await this.listedConnection(key);
+    const activation = evaluateActivation(connection);
+    return {
+      key, passed: activation.smoke.passed, smoke: activation.smoke,
+      scopes: activation.scopes, expiry_alerts: activation.expiry_alerts,
+      webhook: webhook ?? activation.webhook, health: activation.health,
+      test, connection,
+    };
+  }
+
+  /**
+   * Enable door (points 11-12): runs the Smoke Test Gate and, only on a
+   * pass, enables immediately from the database — no restart, no .env edit,
+   * no code change. A failed gate is a plain 422 naming every failed check.
+   */
+  async enable(rawKey: string, raw: unknown): Promise<Json> {
+    const key = parse(keySchema, rawKey);
+    const b = parse(reasonBody, raw);
+    const smoke = await this.smokeTest(key, { reason: b.reason });
+    if (smoke.passed !== true) {
+      const checks = (smoke.smoke as Json).checks as { status: string; detail: string }[];
+      throw problems.validation([{
+        path: '/enabled', code: 'smoke_gate',
+        message: 'Smoke Test Gate failed: '
+          + checks.filter((c) => c.status === 'fail').map((c) => c.detail).join(' '),
+      }]);
+    }
+    const connection = await this.listedConnection(key);
+    const ext = await this.extSetting(key);
+    if (ext && this.extConfigured(ext)) {
+      await this.door(Prisma.sql`SELECT ext_setting_save(${key}::text, ${true}::boolean,
+        ${JSON.stringify(ext.config ?? {})}::jsonb, ${null}::text, ${false}::boolean, ${b.reason}::text) AS j`);
+    }
+    const saved = await this.door(Prisma.sql`SELECT intfw_connection_save(
+      ${JSON.stringify({
+        key, provider: connection.provider, display_name: connection.display_name ?? key,
+        enabled: true, auth_type: connection.auth_type, config: connection.config ?? {},
+      })}::jsonb,
+      ${null}::text, ${null}::text, ${false}::boolean, ${b.reason}::text) AS j`);
+    const health = await this.health(key);
+    return { key, enabled: true, effective: 'immediate', connection: saved, health };
+  }
+
+  /**
+   * Webhook subscription registration/renewal (point 12): one pinned https
+   * call to the provider's own subscription endpoint with the vault-sealed
+   * credential; the returned subscription id and expiry are stored in the
+   * audited config. A provider refusal saves nothing.
+   */
+  async webhookRenew(rawKey: string, raw: unknown): Promise<Json> {
+    const key = parse(keySchema, rawKey);
+    const b = parse(webhookRenewBody, raw);
+    const c = await this.connectionFor(key);
+    const cfg = (c.config as Json | null) ?? {};
+    const template = templateById(cfg.template) ?? templateForProvider(c.provider);
+    const webhookCfg = (cfg.webhook as Json | undefined) ?? {};
+    const callbackUrl = typeof webhookCfg.callback_url === 'string' ? webhookCfg.callback_url : '';
+    const registerPath = template?.webhook?.registerPath ?? null;
+    if (!callbackUrl || !registerPath) {
+      throw problems.validation([{
+        path: '/config/webhook', code: 'invalid',
+        message: 'Set the webhook callback URL on a connector whose provider supports subscription registration.',
+      }]);
+    }
+    if (!b.force && !webhookRenewalDue(cfg, template, new Date())) {
+      return { key, renewed: false, detail: 'Webhook subscription is current; renewal is not due yet.' };
+    }
+    const baseUrl = typeof cfg.base_url === 'string' && cfg.base_url ? cfg.base_url : (template?.baseUrl ?? '');
+    const credential = c.auth_type === 'oauth2'
+      ? this.decrypt(key, c.oauth_access_enc) : this.decrypt(key, c.secret_enc);
+    if (!baseUrl || !credential) {
+      throw problems.validation([{
+        path: '/config/webhook', code: 'invalid',
+        message: 'A base URL and a stored credential are required to register the webhook subscription.',
+      }]);
+    }
+    const subscriptionId = typeof webhookCfg.subscription_id === 'string' ? webhookCfg.subscription_id : '';
+    const renewing = Boolean(subscriptionId) && template?.webhook?.renewMethod === 'PATCH';
+    const url = new URL(renewing ? `${registerPath}/${subscriptionId}` : registerPath,
+      baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`).toString();
+    const resolved = await resolveWebhookUrl(url);
+    if ('error' in resolved) {
+      throw problems.validation([{
+        path: '/config/webhook', code: 'invalid',
+        message: 'The provider address is not a public https address.',
+      }]);
+    }
+    const expiration = new Date(Date.now() + 48 * 3_600_000).toISOString();
+    const events = Array.isArray(webhookCfg.events) && webhookCfg.events.length > 0
+      ? webhookCfg.events : (template?.webhook?.events ?? []);
+    const body = JSON.stringify({
+      changeType: events.join(','),
+      notificationUrl: callbackUrl,
+      callback_url: callbackUrl,
+      events,
+      expirationDateTime: expiration,
+      expires_at: expiration,
+    });
+    let status: number;
+    let responseBody = '';
+    try {
+      const r = await requestPinnedHttpsBody(resolved.target, {
+        method: renewing ? 'PATCH' : 'POST',
+        headers: { Authorization: `Bearer ${credential}`, 'Content-Type': 'application/json', Accept: 'application/json' },
+        body, timeoutMs: 10_000, maxResponseBytes: 65_536,
+      });
+      status = r.status;
+      responseBody = r.body.toString('utf8');
+    } catch {
+      throw problems.validation([{
+        path: '/config/webhook', code: 'invalid',
+        message: 'The provider could not be reached to register the webhook subscription.',
+      }]);
+    }
+    if (status < 200 || status >= 300) {
+      throw problems.validation([{
+        path: '/config/webhook', code: 'invalid',
+        message: `The provider refused the webhook subscription (HTTP ${status}); nothing was saved.`,
+      }]);
+    }
+    let parsed: Json = {};
+    try { parsed = JSON.parse(responseBody) as Json; } catch { /* empty provider body: keep requested expiry */ }
+    const newId = typeof parsed.id === 'string' ? parsed.id
+      : (typeof parsed.subscription_id === 'string' ? parsed.subscription_id : subscriptionId);
+    const newExpiry = typeof parsed.expirationDateTime === 'string' ? parsed.expirationDateTime
+      : (typeof parsed.expires_at === 'string' ? parsed.expires_at : expiration);
+    const listed = await this.listedConnection(key);
+    const nextConfig = {
+      ...cfg,
+      webhook: { ...webhookCfg, callback_url: callbackUrl, events, subscription_id: newId, expires_at: newExpiry },
+    };
+    const saved = await this.door(Prisma.sql`SELECT intfw_connection_save(
+      ${JSON.stringify({
+        key, provider: listed.provider, display_name: listed.display_name ?? key,
+        enabled: listed.enabled === true, auth_type: listed.auth_type, config: nextConfig,
+      })}::jsonb,
+      ${null}::text, ${null}::text, ${false}::boolean, ${b.reason}::text) AS j`);
+    return {
+      key, renewed: true, subscription_id: newId || null, expires_at: newExpiry,
+      connection: saved,
+    };
   }
 }
