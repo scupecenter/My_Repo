@@ -1,8 +1,6 @@
-import { Body, Controller, Get, Headers, Put, Query, Res } from '@nestjs/common';
-import type { Response } from 'express';
+import { Controller, Get, Query } from '@nestjs/common';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
-import { etagHeader } from '../common/etag';
 import { KanbanService } from './kanban.service';
 
 /**
@@ -23,17 +21,4 @@ export class KanbanController {
     return this.svc.tasksBoard(auth, q);
   }
 
-  @Get('settings/kanban-wip')
-  async getWip(@Res({ passthrough: true }) res: Response) {
-    const r = await this.svc.getWip();
-    res.setHeader('ETag', etagHeader(r.version));
-    return r;
-  }
-
-  @Put('settings/kanban-wip')
-  async putWip(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
-    const r = await this.svc.putWip(ifMatch, body);
-    res.setHeader('ETag', etagHeader(r.version));
-    return r;
-  }
 }

@@ -1,11 +1,10 @@
 import { ExportAction } from '../security/export-lock';
-import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Query, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Param, Post, Query, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
-import { etagHeader } from '../common/etag';
 import { downloadHeaders } from '../documents/naming';
 import { ZipService } from '../documents/zip.service';
 import { LibraryMenuService } from './library.service';
@@ -104,27 +103,4 @@ export class LibraryMenuController {
     return this.lib.retireTemplate(auth, id, body);
   }
 
-  @Get('settings/document-marks')
-  marks() {
-    return this.lib.marksSetting();
-  }
-
-  @Put('settings/document-marks/:code')
-  setMarks(@Auth() auth: AuthContext, @Param('code') code: string, @Body() body: unknown) {
-    return this.lib.setMarks(auth, code, body);
-  }
-
-  @Get('settings/library-archive')
-  async setting(@Res({ passthrough: true }) res: Response) {
-    const r = await this.lib.archiveSetting();
-    res.setHeader('ETag', etagHeader(r.version));
-    return r;
-  }
-
-  @Put('settings/library-archive')
-  async setSetting(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
-    const r = await this.lib.setArchiveSetting(ifMatch, body);
-    res.setHeader('ETag', etagHeader(r.version));
-    return r;
-  }
 }
