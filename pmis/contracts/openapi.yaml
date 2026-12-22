@@ -4,6 +4,7 @@ info:
   version: 0.15.99994
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.12612 (2026-12-22, migration 12612, mirror `db/sql/12612_client_branding_font_theme.sql`): client branding (white-label, Settings > Client Setup > Branding) gains `font_family` (`default`|`arabic_first`|`system`|`serif`, curated stacks shipped with the product, no external font fetched) and `default_theme` (`user`|`light`|`dark`|`system`, the theme a person with no choice of their own starts in; an explicit personal choice wins) inside the existing guarded `client.branding` setting. Both are optional on `PUT /settings/client-setup/branding` input (old clients keep saving; the database stores the defaults) and always present on the branding read and on the public `GET /ui/public/client-branding` fingerprint while it is served. Same door as 10860: System Admin or an all-regions delegate of `settings` edit, reason, step-up and If-Match, one `client_branding_update` audit row; reset to the built-in look is the same audited save with the defaults. No new table, key, permission or route. Additive, off by default.
     - 0.15.99994 (2026-12-21, architecture audit item 45, migration 99994, mirror `db/sql/99994_integration_circuit_deadletter.sql`, carrier #4068): circuit breaker per integration (ERP link, outbound destination, messenger channel, Connect connection) with per-integration failure-threshold/open-seconds/half-open-probe/success-threshold settings, fail-fast deferral without burning delivery attempts, audited and alerted open/close transitions; `GET /integration/circuits` and `POST /integration/circuits/{key}/reset`. Automated dead-letter requeue with audit and alert: automation event bus (`outbox_dead_letter_auto` off by default, delay and max-replay settings on OrchestrationSettings), ERP deliveries (link dlq policy measured from dead_at) and outbound deliveries (`integrations.global.dead_letter`). OAuth refresh-token status/expiry/failure recorded, audited, alerted and returned on the Connect connection list — never silent; Connect config gains `circuit_breaker`, link policies gain `circuit`.
     - 0.15.12312 (2026-12-19, migration 12312, mirror `db/sql/12312_assignment_project_scope.sql`): assignment project scope. `Assignment.project_ids` is required: `all` (explicit delegated portfolio authority: exactly the projects of the portfolios the person is an explicit member of, refused without that delegation and never inferred from a role name), a list of project ids (one project or several named projects), or an empty list (no project, fail closed). `AssignmentPatch.project_ids` and `BulkAssignRequest.defaults.project_ids` accept `all` or a non-empty list of 1 to 500 project ids; an empty list is refused. Rights are independent per project: the same position on project A and project B are separate rows whose rights never union.
     - 0.15.12417 (2026-12-20, Site Hub structure review queue, migration 9911, mirror `db/sql/9911_site_hub_excel_seed_retirement.sql`, carrier #1156): the non-matching Master columns (added at any order, inactive, unknown section) and the unproven orphan template assignments that 9911 queues in `site_hub_structure_review` are read and decided from the system screens (Settings > Registers > Columns). `GET /site-master/structure-review` (`listSiteHubStructureReview`) lists the pending rows and `POST /site-master/structure-review/{id}/decision` (`decideSiteHubStructureReview`, step-up, a mandatory note) decides one: `accept_system` returns the column to `structure_origin` `system` (every pending reason of the column together), `keep_review` leaves it `review`; both are documented on the queue row and in one audit row, and neither deletes a value or an assignment nor regenerates anything from a file. Only a proven TPL-MASTER orphan part is deleted by the migration; a template task field row is never deleted. No new permission key: `admin.settings` edit reads and decides, checked in the database doors `site_hub_structure_review_json` and `site_hub_structure_review_decide`, granted to `sham_app` and `pmis_app`. The same contract also carries the slice 3 gap fixes (migration 12415, same carrier): the generation blockers include `automation_disabled` and `flow_disabled` in the database guard and the plan door, a direct insert of an `applied` plan is judged by the same guard, the source-event door accepts no event type from the caller (sending one is a 422; the type is derived server-side from the saved record) under one deterministic dedupe key without the event type, and a failed emit is recorded as a pending outbox row for one retry instead of being swallowed.
@@ -81158,13 +81159,15 @@ components:
         aliases: { type: integer }
     ClientBranding:
       type: object
-      required: [enabled, client_name, short_name, primary_color, accent_color, show_on_login, show_in_app, show_in_reports, show_in_emails, footer_text, support_email, website, logo, updated_at, updated_by, version]
+      required: [enabled, client_name, short_name, primary_color, accent_color, font_family, default_theme, show_on_login, show_in_app, show_in_reports, show_in_emails, footer_text, support_email, website, logo, updated_at, updated_by, version]
       properties:
         enabled: {type: boolean}
         client_name: {type: string, maxLength: 60}
         short_name: {type: string, maxLength: 24}
         primary_color: {type: string, pattern: '^(#[0-9a-fA-F]{6})?$'}
         accent_color: {type: string, pattern: '^(#[0-9a-fA-F]{6})?$'}
+        font_family: {type: string, enum: [default, arabic_first, system, serif], description: '0.15.12612. The client font (curated stacks shipped with the product; no external font is fetched). Optional on input, defaulting to default.'}
+        default_theme: {type: string, enum: [user, light, dark, system], description: '0.15.12612. The client default theme for a person with no choice of their own; an explicit personal choice wins. Optional on input, defaulting to user.'}
         show_on_login: {type: boolean}
         show_in_app: {type: boolean}
         show_in_reports: {type: boolean}
@@ -81186,6 +81189,8 @@ components:
         short_name: {type: string, maxLength: 24}
         primary_color: {type: string, pattern: '^(#[0-9a-fA-F]{6})?$'}
         accent_color: {type: string, pattern: '^(#[0-9a-fA-F]{6})?$'}
+        font_family: {type: string, enum: [default, arabic_first, system, serif], description: '0.15.12612. The client font (curated stacks shipped with the product; no external font is fetched). Optional on input, defaulting to default.'}
+        default_theme: {type: string, enum: [user, light, dark, system], description: '0.15.12612. The client default theme for a person with no choice of their own; an explicit personal choice wins. Optional on input, defaulting to user.'}
         show_on_login: {type: boolean}
         show_in_app: {type: boolean}
         show_in_reports: {type: boolean}
@@ -81531,6 +81536,8 @@ components:
         short_name: {type: string}
         primary_color: {type: string}
         accent_color: {type: string}
+        font_family: {type: string, enum: [default, arabic_first, system, serif]}
+        default_theme: {type: string, enum: [user, light, dark, system]}
         show_on_login: {type: boolean}
         show_in_app: {type: boolean}
         show_in_reports: {type: boolean}

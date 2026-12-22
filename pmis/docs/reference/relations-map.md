@@ -199,7 +199,7 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 ## 5. Appendix: every foreign key (parent, then children)
 
 <!-- generated:fk-appendix:start -->
-Generated from the 1033 migration folders under `pmis/apps/api/prisma/migrations` on main
+Generated from the 1035 migration folders under `pmis/apps/api/prisma/migrations` on main
 (723 tables, 1124 foreign keys) by
 `pmis/tools/quality/architecture/generate-diagrams.mjs`; CI regenerates it on
 every push to main and fails on drift. The part in brackets is the
@@ -386,8 +386,8 @@ referencing column(s). Do not hand-edit between the markers.
 - **workflow_streams**: `stage_definitions` (workflow_id,stream_code)
 - **workflow_views**: `workflow_view_members` (workflow_id,view_code)
 - **zoom_meetings**: `zoom_artifacts` (zoom_meeting_id), `zoom_attendance` (zoom_meeting_id), `zoom_decision_links` (zoom_meeting_id), `zoom_invites` (zoom_meeting_id)
-
 <!-- generated:fk-appendix:end -->
+
 ```sql
 SELECT cl.relname AS child, cf.relname AS parent, string_agg(a.attname, ',') AS columns
 FROM pg_constraint k JOIN pg_class cl ON cl.oid = k.conrelid JOIN pg_class cf ON cf.oid = k.confrelid
