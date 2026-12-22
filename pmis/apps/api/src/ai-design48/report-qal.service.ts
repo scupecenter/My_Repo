@@ -19,6 +19,7 @@ const REPORTQAL_OUT_OF_SCOPE = ["an ambiguous request is clarified, never applie
 export class Design48ReportQalService extends Design48SurfaceService {
   constructor(db: DbService, access: AccessService) {
     super(db, access, {
+      governanceLayer: true,
       group: 'report-qal', route: 'ai/design48/report-qal', items: REPORTQAL_ITEMS,
       settingsKey: REPORTQAL_SETTINGS_KEY, defaults: REPORTQAL_DEFAULTS,
       operations: REPORT_QAL_OPS, outOfScope: REPORTQAL_OUT_OF_SCOPE, run: runReportQal,

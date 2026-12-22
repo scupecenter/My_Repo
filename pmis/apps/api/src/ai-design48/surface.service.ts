@@ -6,6 +6,7 @@ import { ProblemException, type ErrorCode } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { Ai48Store, backgroundJobsAllowed, claimBackgroundTick, rejectForgedScope, releaseBackgroundTick, type PersistedStoreConfig } from './persisted';
+import { AI_GOVERNANCE_LAYER } from './governance-layer';
 import type { Ai48Ctx, Ai48Op } from './persisted';
 
 /**
@@ -48,6 +49,11 @@ export interface Design48SurfaceConfig {
   onTickError?: (error: unknown) => void;
   /** Extra surface payload beside the shared shape (plc22 initiation). */
   surfaceExtra?: (settings: Record<string, unknown>) => Record<string, unknown>;
+  /** True when this surface is part of the deterministic governance-rules layer
+   * (ai-design48/ai-governance52/ai-qal22, item 32): its surface payload then
+   * carries the AI_GOVERNANCE_LAYER declaration — no model decided here, and
+   * any model access goes through AiService only. */
+  governanceLayer?: true;
   /** Guard on settings save with the parsed body (plc22 initiation policy). */
   settingsSaveGuard?: (ctx: Ai48Ctx, body: { scope: string; value: Record<string, unknown> }) => void;
 }
@@ -120,6 +126,7 @@ export abstract class Design48SurfaceService implements OnModuleInit, OnModuleDe
       grants: ctx.grants, settings, settingsLayers: resolved.layers ?? [],
       settingsScopes: ['global', 'tenant', 'project', 'role', 'user'],
       operations: this.cfg.operations, outOfScope: this.cfg.outOfScope,
+      ...(this.cfg.governanceLayer ? { decisionLayer: AI_GOVERNANCE_LAYER } : {}),
       ...(this.cfg.surfaceExtra ? this.cfg.surfaceExtra(settings) : {}),
     };
   }

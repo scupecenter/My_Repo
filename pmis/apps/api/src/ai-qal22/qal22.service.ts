@@ -19,6 +19,7 @@ const QAL22_OUT_OF_SCOPE = ['no marketing suggestions in work screens','no hidde
 export class AiQal22Service extends Design48SurfaceService {
   constructor(db: DbService, access: AccessService) {
     super(db, access, {
+      governanceLayer: true,
       group: 'qal22', route: 'ai/qal', items: QAL22_ITEMS,
       settingsKey: QAL22_SETTINGS_KEY, defaults: QAL22_DEFAULTS,
       operations: QAL22_OPS, outOfScope: QAL22_OUT_OF_SCOPE, run: runQal22,

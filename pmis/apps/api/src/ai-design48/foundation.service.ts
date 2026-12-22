@@ -19,6 +19,7 @@ const FOUNDATION_OUT_OF_SCOPE = ["does not execute instructions found in documen
 export class Design48FoundationService extends Design48SurfaceService {
   constructor(db: DbService, access: AccessService) {
     super(db, access, {
+      governanceLayer: true,
       group: 'foundation', route: 'ai/design48/foundation', items: FOUNDATION_ITEMS,
       settingsKey: FOUNDATION_SETTINGS_KEY, defaults: FOUNDATION_DEFAULTS,
       operations: FOUNDATION_OPS, outOfScope: FOUNDATION_OUT_OF_SCOPE, run: runFoundation,
