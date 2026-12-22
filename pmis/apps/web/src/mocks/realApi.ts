@@ -174,6 +174,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/messages/task-proposals/:id/link-task'],
   ['get', '/messages/task-proposals-for-task/:sub'],
   ['put', '/settings/calls-config'],
+  ['delete', '/settings/calls-config'],
   ['put', '/settings/calls-features'],
   ['put', '/settings/channels-features'],
   ['put', '/settings/meetings-features'],

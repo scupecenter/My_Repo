@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Post, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, Post, Put } from '@nestjs/common';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { CallsService } from '../calls/calls.service';
@@ -37,8 +37,22 @@ export class CallsSettingsController {
     return this.calls.setConfig(auth, ifMatch, body);
   }
 
+  /** Live test against the configured LiveKit server (99996); records connector health, audited. */
   @Post('settings/calls-config/test')
-  testConfig(): Promise<Record<string, unknown>> {
-    return this.calls.testConfig();
+  testConfig(
+    @Auth() auth: AuthContext,
+    @Body() body: unknown,
+  ): Promise<Record<string, unknown>> {
+    return this.calls.testConfig(auth, body);
+  }
+
+  /** Delete the typed configuration; embedded mode with installer keys takes over again (99996). */
+  @Delete('settings/calls-config')
+  clearConfig(
+    @Auth() auth: AuthContext,
+    @Headers('if-match') ifMatch: string | undefined,
+    @Body() body: unknown,
+  ): Promise<Record<string, unknown>> {
+    return this.calls.clearConfig(auth, ifMatch, body);
   }
 }

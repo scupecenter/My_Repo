@@ -2,7 +2,7 @@
 // a channel or a meeting, behind calls.features (off by default). The server mints the room token; the web joins with livekit-client.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './client';
-import type { CallState, CallToken, CallsConfig, CallsFeatures, CallsFeaturesState } from './types';
+import type { CallState, CallToken, CallsConfig, CallsConfigTest, CallsFeatures, CallsFeaturesState } from './types';
 
 export type CallKind = 'direct' | 'channel' | 'meeting';
 
@@ -47,14 +47,26 @@ export const useCallsConfig = (enabled = true) => useQuery({ queryKey: ['calls-c
 
 export function useSetCallsConfig() {
   const qc = useQueryClient();
-  return useMutation<CallsConfig, ApiError, { version?: number; reason: string; url?: string; api_key?: string; secret?: string; clear_secret?: boolean }>({
+  return useMutation<CallsConfig, ApiError, { version?: number; reason: string; mode?: 'embedded' | 'cloud'; url?: string; api_key?: string; secret?: string; clear_secret?: boolean }>({
     mutationFn: ({ version, ...body }) => api.put('/settings/calls-config', { version, body }),
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['calls-config'] }); },
   });
 }
 
-export type CallsConfigTest = { ok: boolean; mode: string; latency_ms?: number; rooms?: number; error?: string };
-
+/** Live test against the configured call server (99996); the outcome is recorded as connector health. */
 export function useTestCallsConfig() {
-  return useMutation<CallsConfigTest, ApiError, void>({ mutationFn: () => api.post<CallsConfigTest>('/settings/calls-config/test') });
+  const qc = useQueryClient();
+  return useMutation<CallsConfigTest, ApiError, { reason: string }>({
+    mutationFn: (b) => api.post('/settings/calls-config/test', { body: b }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['calls-config'] }); },
+  });
+}
+
+/** Delete the typed configuration; embedded mode takes over again (99996). */
+export function useClearCallsConfig() {
+  const qc = useQueryClient();
+  return useMutation<CallsConfig, ApiError, { version?: number; reason: string }>({
+    mutationFn: ({ version, reason }) => api.del('/settings/calls-config', { version, body: { reason } }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['calls-config'] }); },
+  });
 }

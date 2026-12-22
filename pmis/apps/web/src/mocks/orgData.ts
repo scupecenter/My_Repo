@@ -102,7 +102,7 @@ export function initOrg() {
     meetingsFeaturesUpdated: undefined as { by: string; at: string } | undefined,
     callsFeatures: undefined as Record<string, unknown> | undefined, callsFeaturesVersion: undefined as number | undefined,
     callsFeaturesUpdated: undefined as { by: string; at: string } | undefined,
-    callsConfig: undefined as { url: string | null; api_key: string | null; has_secret: boolean } | undefined, callsConfigVersion: undefined as number | undefined,
+    callsConfig: undefined as { mode?: 'embedded' | 'cloud'; url: string | null; api_key: string | null; has_secret: boolean; health?: { status: string; last_test_at: string | null; last_test_ok: boolean | null; detail: string | null } } | undefined, callsConfigVersion: undefined as number | undefined,
     callsConfigUpdated: undefined as { by: string; at: string } | undefined,
     calls: [] as { id: string; kind: string; ref_id: string; room: string; started_by: string; started_at: string; ended_at: string | null }[],
     meetings: [] as MockMeetingRow[], taskProposals: [] as MockTaskProposal[], presence: {} as Record<string, { status: string; message: string | null; until: string | null; last_active?: string }>,

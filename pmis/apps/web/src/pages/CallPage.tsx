@@ -50,7 +50,7 @@ export function CallPage() {
       try {
         const tok = await getCallToken(callId);
         if (cancelled) return;
-        await room.connect(tok.url, tok.token);
+        await room.connect(tok.url, tok.token, tok.ice_servers.length ? { rtcConfig: { iceServers: tok.ice_servers } } : undefined);
         await room.localParticipant.setMicrophoneEnabled(true);
         if (cancelled) { room.disconnect(); return; }
         setState('live');

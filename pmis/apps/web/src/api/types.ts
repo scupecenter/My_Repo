@@ -315,6 +315,7 @@ export type CallToken = S['CallToken'];
 export type CallsFeatures = S['CallsFeatures'];
 export type CallsFeaturesState = S['CallsFeaturesState'];
 export type CallsConfig = S['CallsConfig'];
+export type CallsConfigTest = S['CallsConfigTest'];
 export type MeetingFeaturesState = S['MeetingFeaturesState'];
 export type PresenceEntry = S['PresenceEntry'];
 export type AnnouncementAudience = S['AnnouncementAudience'];

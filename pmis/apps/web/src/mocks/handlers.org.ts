@@ -143,7 +143,7 @@ const meetingsFeaturesDefault: Record<string, unknown> = { enabled: false, allow
 /** 8064: calls are OFF until a System Admin turns them on; tests enable them with server.use. */
 const callsFeaturesDefault: Record<string, unknown> = { enabled: false, video: true, direct: true, channels: true, meetings: true };
 const callsFeaturesState = (): Record<string, unknown> => ({ ...callsFeaturesDefault, ...(O().callsFeatures ?? {}), version: O().callsFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().callsFeaturesUpdated?.at ?? null, updated_by: O().callsFeaturesUpdated ? refOf(O().callsFeaturesUpdated!.by) : null });
-const callsConfigState = () => { const c = O().callsConfig ?? { url: null, api_key: null, has_secret: false }; return { configured: !!(c.url && c.api_key && c.has_secret), url: c.url ?? null, api_key: c.api_key ?? null, has_secret: !!c.has_secret, version: O().callsConfigVersion ?? 1, updated_at: O().callsConfigUpdated?.at ?? null, updated_by: O().callsConfigUpdated ? refOf(O().callsConfigUpdated!.by) : null }; };
+const callsConfigState = () => { const c = O().callsConfig ?? { url: null, api_key: null, has_secret: false }; const mode = c.mode ?? 'embedded'; return { mode, configured: mode === 'embedded' || !!(c.url && c.api_key && c.has_secret), embedded_available: true, turn_available: true, health: c.health ?? { status: 'unknown', last_test_at: null, last_test_ok: null, detail: null }, url: c.url ?? null, api_key: c.api_key ?? null, has_secret: !!c.has_secret, version: O().callsConfigVersion ?? 1, updated_at: O().callsConfigUpdated?.at ?? null, updated_by: O().callsConfigUpdated ? refOf(O().callsConfigUpdated!.by) : null }; };
 const callState = (c: { id: string; kind: string; ref_id: string; room: string; started_by: string; started_at: string; ended_at: string | null }) => ({ id: c.id, kind: c.kind, ref_id: c.ref_id, room: c.room, started_by: refOf(c.started_by), started_at: c.started_at, ended_by: c.ended_at ? refOf(c.started_by) : null, ended_at: c.ended_at, live: !c.ended_at });
 const meetingsFeaturesState = () => ({ ...meetingsFeaturesDefault, ...(O().meetingsFeatures ?? {}), version: O().meetingsFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().meetingsFeaturesUpdated?.at ?? null, updated_by: O().meetingsFeaturesUpdated ? refOf(O().meetingsFeaturesUpdated!.by) : null }) as { enabled: boolean; allow_join_links: boolean; allow_maybe: boolean; minutes_edit: string; version: number; can_edit: boolean; updated_at: string | null; updated_by: ReturnType<typeof refOf> | null };
 const siteCodeOf = (id: string | null) => { if (!id) return null; const st = ((A() as unknown as { sites?: { id: string; site_code?: string; code?: string }[] }).sites)?.find((x) => x.id === id); return st?.site_code ?? st?.code ?? null; };
@@ -736,20 +736,38 @@ export const orgHandlers = [
   http.put(`${B}/settings/calls-config`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!stepUpValid()) return stepUp();
-    const b = (await request.json()) as { reason?: string; url?: string; api_key?: string; secret?: string; clear_secret?: boolean };
+    const b = (await request.json()) as { reason?: string; mode?: 'embedded' | 'cloud'; url?: string; api_key?: string; secret?: string; clear_secret?: boolean };
     if ((b.reason ?? '').trim().length < 3) return bad('/reason', 'required', 'A reason is required');
     const want = Number((request.headers.get('if-match') ?? '').replace(/"/g, ''));
     if (want !== (O().callsConfigVersion ?? 1)) return problem(412, 'version_conflict', 'The settings changed since you opened them');
     const c = O().callsConfig ?? { url: null, api_key: null, has_secret: false };
-    O().callsConfig = { url: b.url ?? c.url ?? null, api_key: b.api_key ?? c.api_key ?? null, has_secret: b.clear_secret ? false : (b.secret ? true : (c.has_secret ?? false)) };
+    O().callsConfig = { ...c, mode: b.mode ?? c.mode ?? 'embedded', url: b.url ?? c.url ?? null, api_key: b.api_key ?? c.api_key ?? null, has_secret: b.clear_secret ? false : (b.secret ? true : (c.has_secret ?? false)) };
     O().callsConfigVersion = (O().callsConfigVersion ?? 1) + 1;
     O().callsConfigUpdated = { by: meId(), at: now() }; save();
     return HttpResponse.json(callsConfigState());
   }),
-  http.post(`${B}/settings/calls-config/test`, () => {
+  http.post(`${B}/settings/calls-config/test`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
-    const c = callsConfigState();
-    return HttpResponse.json(c.configured ? { ok: true, mode: 'custom', latency_ms: 1, rooms: 0 } : { ok: false, mode: 'none', error: 'not_configured' });
+    if (!stepUpValid()) return stepUp();
+    const b = (await request.json()) as { reason?: string };
+    if ((b.reason ?? '').trim().length < 3) return bad('/reason', 'required', 'A reason is required');
+    const c = O().callsConfig ?? { url: null, api_key: null, has_secret: false };
+    const ok = (c.mode ?? 'embedded') === 'embedded' || !!(c.url && c.api_key && c.has_secret);
+    O().callsConfig = { ...c, health: { status: ok ? 'healthy' : 'failing', last_test_at: now(), last_test_ok: ok, detail: ok ? 'mock: server answered' : 'mock: not configured' } };
+    save();
+    return HttpResponse.json({ ok, detail: ok ? 'mock: server answered' : 'mock: not configured', latency_ms: 1, config: callsConfigState() });
+  }),
+  http.delete(`${B}/settings/calls-config`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const b = (await request.json()) as { reason?: string };
+    if ((b.reason ?? '').trim().length < 3) return bad('/reason', 'required', 'A reason is required');
+    const want = Number((request.headers.get('if-match') ?? '').replace(/"/g, ''));
+    if (want !== (O().callsConfigVersion ?? 1)) return problem(412, 'version_conflict', 'The settings changed since you opened them');
+    O().callsConfig = { mode: 'embedded', url: null, api_key: null, has_secret: false };
+    O().callsConfigVersion = (O().callsConfigVersion ?? 1) + 1;
+    O().callsConfigUpdated = { by: meId(), at: now() }; save();
+    return HttpResponse.json(callsConfigState());
   }),
   http.get(`${B}/calls/live`, ({ request }) => {
     const g = guard(); if (g) return g;
@@ -783,7 +801,7 @@ export const orgHandlers = [
     if (!c) return problem(404, 'not_found', 'Unknown call');
     const cfg = callsConfigState();
     if (!cfg.configured) return problem(409, 'invalid_transition', 'The call server is not configured');
-    return HttpResponse.json({ token: 'mock-room-token', url: cfg.url, room: c.room, ttl_seconds: 900 });
+    return HttpResponse.json({ token: 'mock-room-token', url: cfg.url ?? 'wss://mock.invalid/livekit', room: c.room, ttl_seconds: 900, ice_servers: [] });
   }),
   http.post(`${B}/calls/:id/end`, ({ params }) => {
     const g = guard(); if (g) return g;

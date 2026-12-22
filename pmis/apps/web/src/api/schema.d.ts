@@ -8631,7 +8631,11 @@ export interface paths {
          */
         put: operations["setCallsConfig"];
         post?: never;
-        delete?: never;
+        /**
+         * Delete the typed call server configuration (back to embedded)
+         * @description 99996. System Admin or an all-regions delegate of admin.settings; a reason, If-Match and step-up are required; audited calls_config_delete. Clears URL, API key and sealed secret and returns to embedded mode.
+         */
+        delete: operations["clearCallsConfig"];
         options?: never;
         head?: never;
         patch?: never;
@@ -8646,6 +8650,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Test the call server connection live (LiveKit RoomService)
+         * @description 99996. System Admin or an all-regions delegate of admin.settings; a reason and step-up are required. Calls LiveKit RoomService/ListRooms with an admin token on the configured server (embedded internal address or cloud URL); a wrong key/secret is refused by LiveKit and reported. The outcome is recorded as connector health and audited calls_config_test.
+         */
         post: operations["testCallsConfig"];
         delete?: never;
         options?: never;
@@ -57296,6 +57304,12 @@ export interface components {
             url: string;
             room: string;
             ttl_seconds: number;
+            /** @description 99996. Time-limited coturn TURN credentials in embedded mode; empty in cloud mode. */
+            ice_servers: {
+                urls: string;
+                username: string;
+                credential: string;
+            }[];
         };
         /** @description 0.15.8064. The guarded setting calls.features (Settings > Connect > Calls). Off by default: while off, no call can be started or joined. */
         CallsFeatures: {
@@ -57319,7 +57333,21 @@ export interface components {
         };
         /** @description 0.15.8064. The call server configuration. Admin-only; the secret is never returned. */
         CallsConfig: {
+            /** @enum {string} */
+            mode: "embedded" | "cloud";
             configured: boolean;
+            /** @description This deployment ships the embedded LiveKit server with installer keys. */
+            embedded_available: boolean;
+            /** @description The coturn TURN relay is part of this deployment. */
+            turn_available: boolean;
+            health: {
+                /** @enum {string} */
+                status: "unknown" | "healthy" | "failing";
+                /** Format: date-time */
+                last_test_at: string | null;
+                last_test_ok: boolean | null;
+                detail: string | null;
+            };
             url: string | null;
             api_key: string | null;
             has_secret: boolean;
@@ -57327,15 +57355,13 @@ export interface components {
             updated_at: string | null;
             updated_by: components["schemas"]["UserRef"] | null;
             version: number;
-            mode?: "embedded" | "custom" | "none";
-            embedded_available?: boolean;
         };
+        /** @description 99996. One live LiveKit connection-test outcome; config carries the recorded health. */
         CallsConfigTest: {
             ok: boolean;
-            mode: "embedded" | "custom" | "none";
-            latency_ms?: number;
-            rooms?: number;
-            error?: string;
+            detail: string;
+            latency_ms: number;
+            config: components["schemas"]["CallsConfig"];
         };
         /** @description 0.15.2120 (M3). The guarded setting `meetings.features` (Settings > Connect > Meetings). Off by default: while off, no meeting can be created or changed. */
         MeetingFeatures: {
@@ -92975,6 +93001,11 @@ export interface operations {
             content: {
                 "application/json": {
                     reason: string;
+                    /**
+                     * @description 99996. embedded: the shipped LiveKit + coturn with installer keys, activation only. cloud: the typed URL/key/secret (LiveKit Cloud or external).
+                     * @enum {string}
+                     */
+                    mode?: "embedded" | "cloud";
                     /** Format: uri */
                     url?: string;
                     api_key?: string;
@@ -93000,6 +93031,39 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    clearCallsConfig: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The embedded configuration in force after the delete. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallsConfig"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     testCallsConfig: {
         parameters: {
             query?: never;
@@ -93007,8 +93071,15 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
         responses: {
+            /** @description The test outcome with the recorded health. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -93019,6 +93090,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     listAnnouncements: {

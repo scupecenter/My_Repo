@@ -157,5 +157,6 @@ server {
     @@CSP_DIRECTIVE@@
   }
 @@TILES_LOCATION@@
+@@LIVEKIT_LOCATION@@
   location / { try_files $uri /index.html; }
 }

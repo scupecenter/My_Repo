@@ -29,11 +29,13 @@ const featuresBody = z.object({
 }).strict();
 const configBody = z.object({
   reason: z.string().trim().min(3).max(500),
+  mode: z.enum(['embedded', 'cloud']).optional(),
   url: z.url().max(500).optional(),
   api_key: z.string().trim().min(1).max(200).optional(),
   secret: z.string().min(1).max(500).optional(),
   clear_secret: z.boolean().optional(),
 }).strict();
+const reasonBody = z.object({ reason: z.string().trim().min(3).max(500) }).strict();
 
 /** Seconds a room token stays good. */
 const TOKEN_TTL = 900;
@@ -54,6 +56,30 @@ export function mintCallToken(apiKey: string, secret: string, room: string, iden
   }));
   const sig = createHmac('sha256', secret).update(`${header}.${payload}`).digest('base64url');
   return `${header}.${payload}.${sig}`;
+}
+
+/** The LiveKit server-API token (roomList grant) the connection test presents to RoomService/ListRooms. */
+export function mintCallAdminToken(apiKey: string, secret: string, ttlSeconds = 300): string {
+  const now = Math.floor(Date.now() / 1000);
+  const header = b64url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
+  const payload = b64url(JSON.stringify({
+    iss: apiKey, sub: 'calls-connection-test', nbf: now - 10, exp: now + ttlSeconds,
+    video: { roomList: true },
+  }));
+  const sig = createHmac('sha256', secret).update(`${header}.${payload}`).digest('base64url');
+  return `${header}.${payload}.${sig}`;
+}
+
+/** coturn REST-API credential (use-auth-secret): username is the expiry, credential its HMAC-SHA1. */
+export function turnCredential(turnSecret: string, identity: string, ttlSeconds = TOKEN_TTL): { username: string; credential: string } {
+  const username = `${Math.floor(Date.now() / 1000) + ttlSeconds}:${identity}`;
+  const credential = createHmac('sha1', turnSecret).update(username).digest('base64');
+  return { username, credential };
+}
+
+/** The http(s) base of a ws(s) LiveKit address, for the server API. */
+export function livekitHttpBase(url: string): string {
+  return url.replace(/^ws:/i, 'http:').replace(/^wss:/i, 'https:').replace(/\/+$/, '');
 }
 
 @Injectable()
@@ -95,59 +121,20 @@ export class CallsService {
     }
   }
 
-  /** Embedded LiveKit shipped with the deployment: the installer generates the key pair and injects it;
-   *  enabling calls in Settings is then the only step. A screen-saved cloud/custom server overrides it. */
-  private embedded(): { url: string; api_key: string; secret: string } | null {
-    const url = process.env.LIVEKIT_PUBLIC_URL, api_key = process.env.LIVEKIT_API_KEY, secret = process.env.LIVEKIT_API_SECRET;
-    return url && api_key && secret ? { url, api_key, secret } : null;
-  }
-
   async configState(): Promise<Record<string, unknown>> {
     try {
-      const cfg = await this.door.rawDoorR<Record<string, unknown>>(Prisma.sql`SELECT calls_config_json() AS r`);
-      const embedded = this.embedded();
-      const custom = Boolean(cfg.configured);
-      return { ...cfg, mode: custom ? 'custom' : embedded ? 'embedded' : 'none', embedded_available: Boolean(embedded),
-        configured: custom || Boolean(embedded), url: custom ? cfg.url : embedded?.url ?? cfg.url,
-        api_key: custom ? cfg.api_key : embedded?.api_key ?? cfg.api_key, has_secret: Boolean(cfg.has_secret) || Boolean(embedded) };
+      const state = await this.door.rawDoorR<Record<string, unknown>>(Prisma.sql`SELECT calls_config_json() AS r`);
+      return { ...state, embedded_available: this.embedded() !== null, turn_available: !!this.config.livekitEmbedded?.turnUrl };
     } catch (e) {
       throw mapDbError(e) ?? e;
     }
   }
 
-  /** Real LiveKit protocol test: RoomService/ListRooms (Twirp) signed with an admin token. A wrong key is
-   *  reported plainly; the secret never leaves the server. */
-  async testConfig(): Promise<Record<string, unknown>> {
-    const cfg = await this.door.ownTransactionDoorR<{ url: string; api_key: string; secret_enc: string | null } | null>(
-      async (tx) => { await applyContext(tx, jobContext('calls_token')); },
-      Prisma.sql`SELECT calls_config_for_token() AS r`).catch(() => null);
-    let url = cfg?.url, apiKey = cfg?.api_key, secret: string | null = null, mode = 'custom';
-    if (cfg?.secret_enc) { try { secret = decryptSecret(this.encKey(), 'calls:server', cfg.secret_enc).toString('utf8'); } catch { secret = null; } }
-    if (!url || !apiKey || !secret) {
-      const embedded = this.embedded();
-      if (!embedded) return { ok: false, mode: 'none', error: 'not_configured' };
-      ({ url, api_key: apiKey, secret } = embedded); mode = 'embedded';
-    }
-    const base = (mode === 'embedded' && process.env.LIVEKIT_INTERNAL_URL ? process.env.LIVEKIT_INTERNAL_URL : url)
-      .replace(/^wss:/, 'https:').replace(/^ws:/, 'http:').replace(/\/$/, '');
-    if (!/^https?:\/\//.test(base)) return { ok: false, mode, error: 'invalid_url' };
-    const now = Math.floor(Date.now() / 1000);
-    const header = b64url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
-    const payload = b64url(JSON.stringify({ iss: apiKey, sub: 'settings-test', nbf: now - 10, exp: now + 60, video: { roomList: true, roomAdmin: true } }));
-    const token = `${header}.${payload}.${createHmac('sha256', secret).update(`${header}.${payload}`).digest('base64url')}`;
-    const started = Date.now();
-    try {
-      const res = await fetch(`${base}/twirp/livekit.RoomService/ListRooms`, {
-        method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-        body: '{}', signal: AbortSignal.timeout(5000), redirect: 'error',
-      });
-      const body = await res.json().catch(() => ({})) as { rooms?: unknown[] };
-      return res.ok
-        ? { ok: true, mode, latency_ms: Date.now() - started, rooms: Array.isArray(body.rooms) ? body.rooms.length : 0 }
-        : { ok: false, mode, latency_ms: Date.now() - started, error: res.status === 401 || res.status === 403 ? 'unauthorized' : `http_${res.status}` };
-    } catch {
-      return { ok: false, mode, latency_ms: Date.now() - started, error: 'unreachable' };
-    }
+  /** The installer-generated embedded server, or null when this deployment ships none. */
+  private embedded(): { url: string; internalUrl: string; apiKey: string; apiSecret: string } | null {
+    const e = this.config.livekitEmbedded;
+    if (!e || !e.url || !e.apiKey || !e.apiSecret) return null;
+    return { url: e.url, internalUrl: e.internalUrl || livekitHttpBase(e.url), apiKey: e.apiKey, apiSecret: e.apiSecret };
   }
 
   async setConfig(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
@@ -156,11 +143,97 @@ export class CallsService {
     await this.stepUp.require(auth);
     const enc = b.secret ? encryptSecret(this.encKey(), 'calls:server', Buffer.from(b.secret, 'utf8')) : null;
     try {
-      return await this.door.rawDoorR<Record<string, unknown>>(
+      let state = await this.door.rawDoorR<Record<string, unknown>>(
         Prisma.sql`SELECT admin_set_calls_config(${b.url ?? null}::text, ${b.api_key ?? null}::text, ${enc}::text, ${b.clear_secret ?? false}::boolean, ${b.reason}::text, ${etag}::int) AS r`);
+      if (b.mode && b.mode !== state.mode) {
+        state = await this.door.rawDoorR<Record<string, unknown>>(
+          Prisma.sql`SELECT admin_set_calls_mode(${b.mode}::text, ${b.reason}::text, ${Number(state.version)}::int) AS r`);
+      }
+      return { ...state, embedded_available: this.embedded() !== null, turn_available: !!this.config.livekitEmbedded?.turnUrl };
     } catch (e) {
       throw mapDbError(e) ?? e;
     }
+  }
+
+  /** Delete the typed configuration and return to the embedded server (99996). Audited, step-up. */
+  async clearConfig(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(reasonBody, raw);
+    const etag = parseIfMatch(ifMatch);
+    await this.stepUp.require(auth);
+    try {
+      const state = await this.door.rawDoorR<Record<string, unknown>>(
+        Prisma.sql`SELECT admin_clear_calls_config(${b.reason}::text, ${etag}::int) AS r`);
+      return { ...state, embedded_available: this.embedded() !== null, turn_available: !!this.config.livekitEmbedded?.turnUrl };
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  /**
+   * Live connection test against the configured LiveKit server itself (RoomService/ListRooms with an admin
+   * token): a wrong key/secret is refused by LiveKit and reported as such, a right one lists rooms. The
+   * outcome is recorded as connector health and audited (admin_record_calls_test). Embedded mode tests the
+   * internal address; cloud mode tests the typed wss:// address over https.
+   */
+  async testConfig(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
+    parse(reasonBody, raw);
+    await this.stepUp.require(auth);
+    const cfg = await this.door.ownTransactionDoorR<{ mode: string; url: string; api_key: string; secret_enc: string | null } | null>(
+      async (tx) => { await applyContext(tx, jobContext('calls_token')); },
+      Prisma.sql`SELECT calls_config_for_token() AS r`);
+    const started = Date.now();
+    let ok = false;
+    let detail: string;
+    try {
+      const target = this.resolveServer(cfg);
+      const res = await fetch(`${target.httpBase}/twirp/livekit.RoomService/ListRooms`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${mintCallAdminToken(target.apiKey, target.secret)}` },
+        body: '{}',
+        signal: AbortSignal.timeout(8000),
+      });
+      const text = await res.text();
+      if (res.ok) {
+        let rooms = 0;
+        try { rooms = ((JSON.parse(text) as { rooms?: unknown[] }).rooms ?? []).length; } catch { rooms = 0; }
+        ok = true;
+        detail = `LiveKit answered ListRooms in ${Date.now() - started} ms (${rooms} live room${rooms === 1 ? '' : 's'}).`;
+      } else if (res.status === 401 || res.status === 403) {
+        detail = `LiveKit refused the API key/secret (HTTP ${res.status}): check the key pair in Settings > Connect > Calls.`;
+      } else {
+        detail = `LiveKit answered HTTP ${res.status} to ListRooms.`;
+      }
+    } catch (e) {
+      detail = e instanceof ProblemException ? String((e as { detail?: string }).detail ?? e.message)
+        : `The LiveKit server could not be reached: ${e instanceof Error ? e.message : 'network error'}`;
+    }
+    const state = await this.door.rawDoorR<Record<string, unknown>>(
+      Prisma.sql`SELECT admin_record_calls_test(${ok}::boolean, ${detail}::text) AS r`);
+    return { ok, detail, latency_ms: Date.now() - started, config: { ...state, embedded_available: this.embedded() !== null, turn_available: !!this.config.livekitEmbedded?.turnUrl } };
+  }
+
+  /** The effective server for the stored mode: embedded keys from the installer, or the typed cloud pair. */
+  private resolveServer(cfg: { mode: string; url: string; api_key: string; secret_enc: string | null } | null):
+    { url: string; httpBase: string; apiKey: string; secret: string; embedded: boolean } {
+    if (!cfg || cfg.mode === 'embedded') {
+      const e = this.embedded();
+      if (!e) {
+        throw new ProblemException(409, 'invalid_transition', {
+          detail: 'The embedded call server is not part of this deployment; choose cloud mode and enter the LiveKit URL, API key and secret (Settings > Connect > Calls).',
+        });
+      }
+      return { url: e.url, httpBase: livekitHttpBase(e.internalUrl), apiKey: e.apiKey, secret: e.apiSecret, embedded: true };
+    }
+    if (!cfg.url || !cfg.api_key || !cfg.secret_enc) {
+      throw new ProblemException(409, 'invalid_transition', { detail: 'The call server is not configured yet (Settings > Connect > Calls).' });
+    }
+    let secret: string;
+    try {
+      secret = decryptSecret(this.encKey(), 'calls:server', cfg.secret_enc).toString('utf8');
+    } catch {
+      throw new ProblemException(500, 'internal_error', { detail: 'The stored call secret cannot be read.' });
+    }
+    return { url: cfg.url, httpBase: livekitHttpBase(cfg.url), apiKey: cfg.api_key, secret, embedded: false };
   }
 
   /** Start or return the live call of a conversation. */
@@ -205,7 +278,7 @@ export class CallsService {
    * the configuration (with the encrypted secret) is read in a transaction of its own with the signed job context
    * calls_token, the only proof calls_config_for_token accepts without a signed-in admin.
    */
-  async token(auth: AuthContext, id: string): Promise<{ token: string; url: string; room: string; ttl_seconds: number }> {
+  async token(auth: AuthContext, id: string): Promise<{ token: string; url: string; room: string; ttl_seconds: number; ice_servers: { urls: string; username: string; credential: string }[] }> {
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
     let room: string;
     try {
@@ -213,21 +286,15 @@ export class CallsService {
     } catch (e) {
       throw mapDbError(e) ?? e;
     }
-    const cfg = await this.door.ownTransactionDoorR<{ url: string; api_key: string; secret_enc: string | null } | null>(
+    const cfg = await this.door.ownTransactionDoorR<{ mode: string; url: string; api_key: string; secret_enc: string | null } | null>(
       async (tx) => { await applyContext(tx, jobContext('calls_token')); },
       Prisma.sql`SELECT calls_config_for_token() AS r`);
+    const server = this.resolveServer(cfg);
     const name = auth.user.displayName ?? auth.user.id;
-    if (!cfg || !cfg.url || !cfg.api_key || !cfg.secret_enc) {
-      const embedded = this.embedded();
-      if (!embedded) throw new ProblemException(409, 'invalid_transition', { detail: 'The call server is not configured yet (Settings > Connect > Calls).' });
-      return { token: mintCallToken(embedded.api_key, embedded.secret, room, auth.user.id, name), url: embedded.url, room, ttl_seconds: TOKEN_TTL };
-    }
-    let secret: string;
-    try {
-      secret = decryptSecret(this.encKey(), 'calls:server', cfg.secret_enc).toString('utf8');
-    } catch {
-      throw new ProblemException(500, 'internal_error', { detail: 'The stored call secret cannot be read.' });
-    }
-    return { token: mintCallToken(cfg.api_key, secret, room, auth.user.id, name), url: cfg.url, room, ttl_seconds: TOKEN_TTL };
+    const turn = this.config.livekitEmbedded;
+    const ice_servers = server.embedded && turn?.turnUrl && turn.turnSecret
+      ? [{ urls: turn.turnUrl, ...turnCredential(turn.turnSecret, auth.user.id) }]
+      : [];
+    return { token: mintCallToken(server.apiKey, server.secret, room, auth.user.id, name), url: server.url, room, ttl_seconds: TOKEN_TTL, ice_servers };
   }
 }

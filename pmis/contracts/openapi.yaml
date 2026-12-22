@@ -11487,6 +11487,7 @@ paths:
               required: [reason]
               properties:
                 reason: { type: string, minLength: 3, maxLength: 500 }
+                mode: { type: string, enum: [embedded, cloud], description: '99996. embedded: the shipped LiveKit + coturn with installer keys, activation only. cloud: the typed URL/key/secret (LiveKit Cloud or external).' }
                 url: { type: string, format: uri, maxLength: 500 }
                 api_key: { type: string, minLength: 1, maxLength: 200 }
                 secret: { type: string, minLength: 1, maxLength: 500, description: 'Write-only.' }
@@ -11501,21 +11502,60 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+    delete:
+      tags: [settings]
+      operationId: clearCallsConfig
+      summary: Delete the typed call server configuration (back to embedded)
+      description: '99996. System Admin or an all-regions delegate of admin.settings; a reason, If-Match and step-up are required; audited calls_config_delete. Clears URL, API key and sealed secret and returns to embedded mode.'
+      x-db-path: admin_clear_calls_config
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 500 }
+      responses:
+        '200':
+          description: The embedded configuration in force after the delete.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CallsConfig' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /settings/calls-config/test:
     post:
       tags: [settings]
       operationId: testCallsConfig
-      summary: Test the call server connection (real LiveKit RoomService/ListRooms)
-      description: 'Admin-only. Signs an admin token and calls the LiveKit Twirp RoomService/ListRooms endpoint of the custom or embedded server; a wrong key answers ok false with error unauthorized. The secret is never returned.'
-      x-db-path: calls_config_for_token
+      summary: Test the call server connection live (LiveKit RoomService)
+      description: '99996. System Admin or an all-regions delegate of admin.settings; a reason and step-up are required. Calls LiveKit RoomService/ListRooms with an admin token on the configured server (embedded internal address or cloud URL); a wrong key/secret is refused by LiveKit and reported. The outcome is recorded as connector health and audited calls_config_test.'
+      x-db-path: admin_record_calls_test
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 500 }
       responses:
         '200':
-          description: The test result.
+          description: The test outcome with the recorded health.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/CallsConfigTest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /announcements:
     get:
       tags: [announcements]
@@ -75483,12 +75523,23 @@ components:
       type: object
       additionalProperties: false
       description: '0.15.8064. The LiveKit access token (HS256 JWT, video grant roomJoin) for one call, with the server url. Good for ttl_seconds.'
-      required: [token, url, room, ttl_seconds]
+      required: [token, url, room, ttl_seconds, ice_servers]
       properties:
         token: { type: string }
         url: { type: string, format: uri }
         room: { type: string }
         ttl_seconds: { type: integer }
+        ice_servers:
+          type: array
+          description: '99996. Time-limited coturn TURN credentials in embedded mode; empty in cloud mode.'
+          items:
+            type: object
+            additionalProperties: false
+            required: [urls, username, credential]
+            properties:
+              urls: { type: string }
+              username: { type: string }
+              credential: { type: string }
     CallsFeatures:
       type: object
       description: '0.15.8064. The guarded setting calls.features (Settings > Connect > Calls). Off by default: while off, no call can be started or joined.'
@@ -75511,27 +75562,37 @@ components:
       type: object
       additionalProperties: false
       description: '0.15.8064. The call server configuration. Admin-only; the secret is never returned.'
-      required: [configured, url, api_key, has_secret, updated_at, updated_by, version]
+      required: [mode, configured, embedded_available, turn_available, health, url, api_key, has_secret, updated_at, updated_by, version]
       properties:
+        mode: { type: string, enum: [embedded, cloud] }
         configured: { type: boolean }
+        embedded_available: { type: boolean, description: 'This deployment ships the embedded LiveKit server with installer keys.' }
+        turn_available: { type: boolean, description: 'The coturn TURN relay is part of this deployment.' }
+        health:
+          type: object
+          additionalProperties: false
+          required: [status, last_test_at, last_test_ok, detail]
+          properties:
+            status: { type: string, enum: [unknown, healthy, failing] }
+            last_test_at: { type: [string, 'null'], format: date-time }
+            last_test_ok: { type: [boolean, 'null'] }
+            detail: { type: [string, 'null'] }
         url: { type: [string, 'null'] }
         api_key: { type: [string, 'null'] }
         has_secret: { type: boolean }
         updated_at: { type: [string, 'null'], format: date-time }
         updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
         version: { type: integer }
-        mode: { type: string, enum: [embedded, custom, none], description: 'embedded: the LiveKit server shipped with the deployment (installer-generated keys, activation only); custom: a screen-saved LiveKit Cloud/custom server; none: neither.' }
-        embedded_available: { type: boolean }
     CallsConfigTest:
       type: object
       additionalProperties: false
-      required: [ok, mode]
+      description: '99996. One live LiveKit connection-test outcome; config carries the recorded health.'
+      required: [ok, detail, latency_ms, config]
       properties:
         ok: { type: boolean }
-        mode: { type: string, enum: [embedded, custom, none] }
+        detail: { type: string }
         latency_ms: { type: integer }
-        rooms: { type: integer }
-        error: { type: string }
+        config: { $ref: '#/components/schemas/CallsConfig' }
     MeetingFeatures:
       type: object
       description: '0.15.2120 (M3). The guarded setting `meetings.features` (Settings > Connect > Meetings). Off by default: while off, no meeting can be created or changed.'

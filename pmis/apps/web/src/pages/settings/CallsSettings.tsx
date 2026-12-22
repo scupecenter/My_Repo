@@ -2,7 +2,7 @@ import { Phone } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CallsFeatures } from '@/api/types';
-import { useCallsConfig, useCallsSettings, useSetCallsConfig, useSetCallsSettings, useTestCallsConfig } from '@/api/calls';
+import { useCallsConfig, useCallsSettings, useClearCallsConfig, useSetCallsConfig, useSetCallsSettings, useTestCallsConfig } from '@/api/calls';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -18,7 +18,7 @@ export function CallsSettings() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const q = useCallsSettings(), set = useSetCallsSettings();
-  const cfg = useCallsConfig(), setCfg = useSetCallsConfig(), testCfg = useTestCallsConfig();
+  const cfg = useCallsConfig(), setCfg = useSetCallsConfig(), testCfg = useTestCallsConfig(), clearCfg = useClearCallsConfig();
   const [draft, setDraft] = useState<CallsFeatures | null>(null);
   const [open, setOpen] = useState(false);
   const [cfgOpen, setCfgOpen] = useState(false);
@@ -26,6 +26,9 @@ export function CallsSettings() {
   const [apiKey, setApiKey] = useState('');
   const [secret, setSecret] = useState('');
   const [clearSecret, setClearSecret] = useState(false);
+  const [mode, setMode] = useState<'embedded' | 'cloud'>('embedded');
+  const [testOpen, setTestOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   if (!q.data || !cfg.data) return <QueryFallback queries={[q, cfg]} testid="callset-loading" />;
   const cur = q.data;
   const base: CallsFeatures = { enabled: cur.enabled, video: cur.video, direct: cur.direct, channels: cur.channels, meetings: cur.meetings };
@@ -39,7 +42,7 @@ export function CallsSettings() {
       <span><span className="font-semibold">{t(label)}</span>{note && <span className="block text-xs text-mute">{t(note)}</span>}</span>
     </label>
   );
-  const openCfg = () => { setUrl(cfg.data?.url ?? ''); setApiKey(cfg.data?.api_key ?? ''); setSecret(''); setClearSecret(false); setCfgOpen(true); };
+  const openCfg = () => { setMode(cfg.data?.mode ?? 'embedded'); setUrl(cfg.data?.url ?? ''); setApiKey(cfg.data?.api_key ?? ''); setSecret(''); setClearSecret(false); setCfgOpen(true); };
   return (
     <section className="card space-y-4 p-4" data-testid="page-calls-settings">
       <div>
@@ -59,12 +62,20 @@ export function CallsSettings() {
             : t('callset.config_missing')}
           {cfg.data.has_secret && <span className="ms-1 text-xs text-mute">{t('callset.has_secret')}</span>}
         </p>
-        <p className="mt-1 text-xs text-mute" data-testid="callset-mode">{t(cfg.data.mode === 'custom' ? 'callset.mode_custom' : 'callset.mode_embedded')}</p>
-        {!ro && <button type="button" className="btn mt-2 ms-2" data-testid="callset-test" disabled={testCfg.isPending} onClick={() => testCfg.mutate()}>{t('callset.test')}</button>}
-        {testCfg.data && <p className="mt-2 text-sm" data-testid="callset-test-result">{testCfg.data.ok
-          ? t('callset.test_ok', { mode: testCfg.data.mode, ms: testCfg.data.latency_ms ?? 0, rooms: testCfg.data.rooms ?? 0 })
-          : t('callset.test_fail', { error: testCfg.data.error ?? 'unknown' })}</p>}
-        {!ro && <button type="button" className="btn mt-2" data-testid="callset-config-open" onClick={openCfg}>{t('callset.config_edit')}</button>}
+        <p className="mt-1 text-sm" data-testid="callset-mode-state">{t(cfg.data.mode === 'embedded' ? 'callset.mode_embedded' : 'callset.mode_cloud')}</p>
+        {cfg.data.mode === 'embedded' && <p className="mt-1 text-sm text-mute" data-testid="callset-embedded-state">{t(cfg.data.embedded_available ? 'callset.embedded_ready' : 'callset.embedded_missing')}</p>}
+        <p className="mt-1 text-sm" data-testid="callset-health">
+          {t('callset.health')}: {t(`callset.health_${cfg.data.health.status}`)}
+          {cfg.data.health.last_test_at && <span className="ms-1 text-xs text-mute">{fmtDateTime(cfg.data.health.last_test_at, i18n.language === 'ar' ? 'ar' : 'en')}</span>}
+          {cfg.data.health.detail && <span className="block text-xs text-mute">{cfg.data.health.detail}</span>}
+        </p>
+        {!ro && (
+          <span className="mt-2 flex flex-wrap gap-2">
+            <button type="button" className="btn" data-testid="callset-config-open" onClick={openCfg}>{t('callset.config_edit')}</button>
+            <button type="button" className="btn" data-testid="callset-test-open" onClick={() => setTestOpen(true)}>{t('callset.test')}</button>
+            <button type="button" className="btn" data-testid="callset-delete-open" onClick={() => setDeleteOpen(true)}>{t('callset.delete_config')}</button>
+          </span>
+        )}
       </div>
       <p className="text-xs text-mute" data-testid="callset-updated">
         {cur.updated_by && cur.updated_at ? t('threads.updated', { name: cur.updated_by.display_name, when: fmtDateTime(cur.updated_at, i18n.language === 'ar' ? 'ar' : 'en') }) : t('threads.never')}
@@ -83,10 +94,16 @@ export function CallsSettings() {
       {cfgOpen && (
         <FormDialog open onClose={() => setCfgOpen(false)} testid="callset-config-dialog" title={t('callset.config')} busy={setCfg.isPending} error={setCfg.isError ? errText(setCfg.error, t) : null}
           onSubmit={(reason) => setCfg.mutate({
-            version: cfg.data?.version, reason,
+            version: cfg.data?.version, reason, mode,
             url: url.trim() || undefined, api_key: apiKey.trim() || undefined,
             secret: secret || undefined, clear_secret: clearSecret || undefined,
           }, { onSuccess: () => { toast(t('settings.audited')); setCfgOpen(false); } })}>
+          <label className="block text-sm font-semibold">{t('callset.mode')}
+            <select className="input mt-1 font-normal" data-testid="callset-mode" value={mode} onChange={(e) => setMode(e.target.value as 'embedded' | 'cloud')}>
+              <option value="embedded">{t('callset.mode_embedded')}</option>
+              <option value="cloud">{t('callset.mode_cloud')}</option>
+            </select></label>
+          {mode === 'embedded' && <p className="text-sm text-mute" data-testid="callset-embedded-note">{t(cfg.data?.embedded_available ? 'callset.embedded_ready' : 'callset.embedded_missing')}</p>}
           <label className="block text-sm font-semibold">{t('callset.url')}
             <input className="input mt-1 font-normal" dir="ltr" data-testid="callset-url" maxLength={500} placeholder="wss://" value={url} onChange={(e) => setUrl(e.target.value)} /></label>
           <label className="block text-sm font-semibold">{t('callset.api_key')}
@@ -98,6 +115,18 @@ export function CallsSettings() {
               <input type="checkbox" data-testid="callset-clear-secret" checked={clearSecret} onChange={(e) => setClearSecret(e.target.checked)} />{t('callset.clear_secret')}
             </label>
           )}
+        </FormDialog>
+      )}
+      {testOpen && (
+        <FormDialog open onClose={() => setTestOpen(false)} testid="callset-test-dialog" title={t('callset.test')} busy={testCfg.isPending} error={testCfg.isError ? errText(testCfg.error, t) : null}
+          onSubmit={(reason) => testCfg.mutate({ reason }, { onSuccess: (r) => { toast(t(r.ok ? 'callset.test_ok' : 'callset.test_failed')); setTestOpen(false); } })}>
+          <p className="text-sm text-mute">{t('callset.health')}: {t(`callset.health_${cfg.data.health.status}`)}</p>
+        </FormDialog>
+      )}
+      {deleteOpen && (
+        <FormDialog open onClose={() => setDeleteOpen(false)} testid="callset-delete-dialog" title={t('callset.delete_config')} busy={clearCfg.isPending} error={clearCfg.isError ? errText(clearCfg.error, t) : null}
+          onSubmit={(reason) => clearCfg.mutate({ version: cfg.data?.version, reason }, { onSuccess: () => { toast(t('settings.audited')); setDeleteOpen(false); } })}>
+          <p className="text-sm text-mute">{t('callset.delete_note')}</p>
         </FormDialog>
       )}
     </section>

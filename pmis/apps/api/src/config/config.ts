@@ -73,6 +73,16 @@ const schema = z.object({
   SMTP_ALLOW_PLAIN_AUTH: z.enum(['true', 'false']).optional(),
   SMTP_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).optional(),
   SMTP_HELO_NAME: z.string().optional(),
+  // Embedded LiveKit + coturn TURN (99996): the deployment ships both services and the installer generates
+  // these keys, so Connect calls work in embedded mode with no typed URL/key/secret. LIVEKIT_EMBEDDED_URL is
+  // the browser-reachable wss:// address, LIVEKIT_EMBEDDED_INTERNAL_URL the API-to-server http:// address used
+  // by the connection test. Absent: embedded mode reports itself unavailable and cloud mode still works.
+  LIVEKIT_EMBEDDED_URL: z.string().optional(),
+  LIVEKIT_EMBEDDED_INTERNAL_URL: z.string().optional(),
+  LIVEKIT_EMBEDDED_API_KEY: z.string().optional(),
+  LIVEKIT_EMBEDDED_API_SECRET: z.string().optional(),
+  TURN_URL: z.string().optional(),
+  TURN_SECRET: z.string().optional(),
   // Base of the links in mails, for example https://pmis.sham.local (no trailing slash). Empty: the links stay relative.
   APP_BASE_URL: z.string().optional(),
   APP_URL: z.string().optional(),
@@ -163,6 +173,8 @@ export interface AppConfig {
   appBaseUrl?: string;
   /** Directory of the external anchor files of the integrity check. */
   anchorDir?: string;
+  /** Embedded LiveKit/coturn keys written by the installer (99996). Optional: test literals may omit it. */
+  livekitEmbedded?: { url: string; internalUrl: string; apiKey: string; apiSecret: string; turnUrl: string; turnSecret: string };
 }
 
 const ADDR_RE = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
@@ -277,6 +289,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     mobilePush: { apnsPrivateKey: (v.APNS_PRIVATE_KEY ?? '').trim(), fcmServiceAccountJson: (v.FCM_SERVICE_ACCOUNT_JSON ?? '').trim() },
     appBaseUrl: (() => { const u = (v.APP_BASE_URL ?? '').trim() || (v.APP_URL ?? '').trim(); return u ? u.replace(/([^/])\/+$/, '$1') : undefined; })(),
     anchorDir: v.LOG_ANCHOR_DIR && v.LOG_ANCHOR_DIR.trim() !== '' ? v.LOG_ANCHOR_DIR.trim() : undefined,
+    livekitEmbedded: {
+      url: (v.LIVEKIT_EMBEDDED_URL ?? '').trim(),
+      internalUrl: (v.LIVEKIT_EMBEDDED_INTERNAL_URL ?? '').trim(),
+      apiKey: (v.LIVEKIT_EMBEDDED_API_KEY ?? '').trim(),
+      apiSecret: (v.LIVEKIT_EMBEDDED_API_SECRET ?? '').trim(),
+      turnUrl: (v.TURN_URL ?? '').trim(),
+      turnSecret: (v.TURN_SECRET ?? '').trim(),
+    },
   };
 }
 

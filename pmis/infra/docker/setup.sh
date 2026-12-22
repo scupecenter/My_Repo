@@ -5,7 +5,16 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ENV_FILE="$HERE/.env"
-[[ ! -e $ENV_FILE ]] || { echo "$ENV_FILE exists and was kept (keys in use never change)."; exit 0; }
+if [[ -e $ENV_FILE ]]; then
+  # Keys in use never change; only the embedded-call keys (99996) are appended when an older .env lacks them.
+  added=0
+  grep -q '^LIVEKIT_API_KEY=' "$ENV_FILE" || { echo "LIVEKIT_API_KEY=sham-$(openssl rand -hex 6)" >> "$ENV_FILE"; added=1; }
+  grep -q '^LIVEKIT_API_SECRET=' "$ENV_FILE" || { echo "LIVEKIT_API_SECRET=$(openssl rand -hex 32)" >> "$ENV_FILE"; added=1; }
+  grep -q '^TURN_SECRET=' "$ENV_FILE" || { echo "TURN_SECRET=$(openssl rand -hex 32)" >> "$ENV_FILE"; added=1; }
+  [[ $added == 1 ]] && echo "Appended the embedded LiveKit/TURN keys to $ENV_FILE (existing keys kept)."
+  echo "$ENV_FILE exists and was kept (keys in use never change)."
+  exit 0
+fi
 SERVER_NAME=${SERVER_NAME:-localhost}
 HTTPS_PORT=${HTTPS_PORT:-443}
 HTTP_PORT=${HTTP_PORT:-80}
@@ -37,15 +46,11 @@ SMTP_TLS=starttls
 SMTP_USER=
 SMTP_PASS=
 SMTP_FROM=
-MALWARE_SCAN=clamd
-# Embedded LiveKit + TURN for Connect calls: generated here, enabling calls in Settings is the only step.
-LIVEKIT_PUBLIC_URL=wss://$SERVER_NAME:7880
-LIVEKIT_PORT=7880
-LIVEKIT_API_KEY=lk$(openssl rand -hex 8)
+# Embedded Connect calls (99996): LiveKit + coturn keys, generated once; enabling calls in Settings is enough.
+LIVEKIT_API_KEY=sham-$(openssl rand -hex 6)
 LIVEKIT_API_SECRET=$(openssl rand -hex 32)
-TURN_USER=livekit
-TURN_PASSWORD=$(openssl rand -hex 16)
 TURN_SECRET=$(openssl rand -hex 32)
+MALWARE_SCAN=clamd
 CLAMD_HOST=clamav
 CLAMD_PORT=3310
 SCAN_FAILURE=fail_closed

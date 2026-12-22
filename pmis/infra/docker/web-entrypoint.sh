@@ -30,9 +30,21 @@ limit_req_zone $binary_remote_addr zone=sham_api:10m rate=30r/s;
 limit_req_zone $binary_remote_addr zone=sham_auth:10m rate=10r/m;
 limit_conn_zone $binary_remote_addr zone=sham_conn:10m;
 ZONES
+# Embedded LiveKit signaling (99996): browsers reach wss://<server>/livekit, proxied to the livekit service.
+LIVEKIT_LOCATION='  location /livekit/ {
+    proxy_pass http://livekit:7880/;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_read_timeout 3600s;
+    client_max_body_size 1m;
+  }'
 render_template /opt/sham/templates/nginx-site.conf.tpl /etc/nginx/conf.d/default.conf \
   HTTP_PORT=8080 HTTPS_PORT=8443 SERVER_NAME="$SERVER_NAME" ACME_ROOT=/var/www/acme REDIRECT_HOST="$REDIRECT_HOST" \
   CERT_PATH="$CERT_DIR/fullchain.pem" KEY_PATH="$CERT_DIR/privkey.pem" WEB_ROOT=/var/www/sham API_HOST="${API_HOST:-api}" API_PORT="${API_PORT:-3000}" \
-  CSP_DIRECTIVE="$CSP_DIRECTIVE" HSTS_VALUE="$HSTS_VALUE" STAPLING="$STAPLING" TILES_LOCATION= SYSTEM_NGINX_SSL_CACHE=SHAMSSL SYSTEM_NGINX_API_ZONE=sham_api SYSTEM_NGINX_AUTH_ZONE=sham_auth SYSTEM_NGINX_CONN_ZONE=sham_conn
+  CSP_DIRECTIVE="$CSP_DIRECTIVE" HSTS_VALUE="$HSTS_VALUE" STAPLING="$STAPLING" TILES_LOCATION= LIVEKIT_LOCATION="$LIVEKIT_LOCATION" SYSTEM_NGINX_SSL_CACHE=SHAMSSL SYSTEM_NGINX_API_ZONE=sham_api SYSTEM_NGINX_AUTH_ZONE=sham_auth SYSTEM_NGINX_CONN_ZONE=sham_conn
 nginx -t
 exec "$@"
