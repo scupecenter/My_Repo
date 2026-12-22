@@ -23,12 +23,12 @@ flowchart TB
     nreport_center["Report Center drill-down and layouts<br/>merged"]
   end
   subgraph L1["PMO governance"]
-    nregisters["Central registers in PMO, two perspectives, one source<br/>open #4068"]
+    nregisters["Central registers in PMO, two perspectives, one source<br/>merged"]
     nassignment["Assignment scope and seeded roles<br/>merged"]
     nbenefits["Benefits and PMO templates<br/>open #4011"]
     nautomation["Automation path and intake channels<br/>merged"]
-    nevent_bus["Single event bus, order, dedupe, retry, dead-letter<br/>open #4068"]
-    nmodule_boundaries["Declared module boundaries and dependency checks<br/>open #4068"]
+    nevent_bus["Single event bus, order, dedupe, retry, dead-letter<br/>merged"]
+    nmodule_boundaries["Declared module boundaries and dependency checks<br/>merged"]
   end
   L0 --> L1
   subgraph L2["Project execution (PMIS)"]
@@ -41,7 +41,7 @@ flowchart TB
     nconnect_framework["Connect integration framework<br/>merged"]
     nteams["Connect: Teams<br/>merged"]
     nslack["Connect: Slack<br/>open #3883"]
-    nzoom["Connect: Zoom<br/>open #4052"]
+    nzoom["Connect: Zoom<br/>merged"]
     ncalendar["Connect: Calendar sync<br/>open #3884"]
     nsharepoint["Connect: SharePoint and OneDrive<br/>open #4053"]
     njira["Jira sync and template import<br/>open #3908"]
@@ -91,19 +91,19 @@ flowchart TB
 | Steering and intelligence | Task and register approvals | open | #2119 |
 | Steering and intelligence | Dashboard and PMO templates | merged | #3977 |
 | Steering and intelligence | Report Center drill-down and layouts | merged | #3990 |
-| PMO governance | Central registers in PMO, two perspectives, one source | open | #4068 |
+| PMO governance | Central registers in PMO, two perspectives, one source | merged | #4068 |
 | PMO governance | Assignment scope and seeded roles | merged | #1257 |
 | PMO governance | Benefits and PMO templates | open | #4011 |
 | PMO governance | Automation path and intake channels | merged | #3916 |
-| PMO governance | Single event bus, order, dedupe, retry, dead-letter | open | #4068 |
-| PMO governance | Declared module boundaries and dependency checks | open | #4068 |
+| PMO governance | Single event bus, order, dedupe, retry, dead-letter | merged | #4068 |
+| PMO governance | Declared module boundaries and dependency checks | merged | #4068 |
 | Project execution (PMIS) | Plan cycle and specialist closure | merged | #1399 |
 | Project execution (PMIS) | Site Hub lists and dismantle | merged | #1156 |
 | Project execution (PMIS) | Projects, tasks and site workflow | merged | - |
 | Connect, notifications, AI, settings | Connect integration framework | merged | #4054 |
 | Connect, notifications, AI, settings | Connect: Teams | merged | #4055 |
 | Connect, notifications, AI, settings | Connect: Slack | open | #3883 |
-| Connect, notifications, AI, settings | Connect: Zoom | open | #4052 |
+| Connect, notifications, AI, settings | Connect: Zoom | merged | #4052 |
 | Connect, notifications, AI, settings | Connect: Calendar sync | open | #3884 |
 | Connect, notifications, AI, settings | Connect: SharePoint and OneDrive | open | #4053 |
 | Connect, notifications, AI, settings | Jira sync and template import | open | #3908 |
@@ -139,4 +139,4 @@ flowchart TB
 | Platform and data | Behaviour tests, coverage, dead-code and giant-file gates | open | #3744 |
 | Platform and data | Unified packages, lockfiles and Dependabot coverage | open | #849 |
 
-Components: 53 (20 merged, 33 open).
+Components: 53 (24 merged, 29 open).
