@@ -206,3 +206,232 @@ export function calendarListUrl(provider: CalendarProvider, calendarId: string, 
   const base = `https://graph.microsoft.com/v1.0/me/calendars/${encodeURIComponent(calendarId)}/events/delta`;
   return cursor && cursor.startsWith('https://graph.microsoft.com/') ? cursor : base;
 }
+
+/** Integration kinds for the two calendar providers (migration 99996). */
+export type CalendarKind = 'google_calendar' | 'outlook_calendar';
+export const CALENDAR_KINDS: readonly CalendarKind[] = ['google_calendar', 'outlook_calendar'];
+export const calendarProviderOf = (kind: CalendarKind): CalendarProvider =>
+  (kind === 'google_calendar' ? 'google' : 'outlook');
+
+export interface CalendarSyncConfig {
+  client_id?: string;
+  tenant_id?: string;
+  account_email?: string;
+  /** Calendars the admin picked from the provider list; sync runs per selected calendar. */
+  calendar_ids?: string[];
+  direction?: SyncDirection;
+  sync_enabled?: boolean;
+  sync_interval_minutes?: number;
+  sync_window_past_days?: number;
+  sync_window_future_days?: number;
+  sync_max_events?: number;
+  timezone?: string;
+  oauth_redirect_uri?: string;
+  send_updates?: 'all' | 'externalOnly' | 'none';
+}
+
+const calStr = (v: unknown): string | undefined =>
+  (typeof v === 'string' && v.trim() ? v.trim() : undefined);
+const calNum = (v: unknown, min: number, max: number, fallback: number): number =>
+  (typeof v === 'number' && v >= min && v <= max ? Math.trunc(v) : fallback);
+
+export function calendarSyncConfig(raw: Record<string, unknown>): CalendarSyncConfig {
+  return {
+    client_id: calStr(raw.client_id),
+    tenant_id: calStr(raw.tenant_id),
+    account_email: calStr(raw.account_email),
+    calendar_ids: Array.isArray(raw.calendar_ids)
+      ? [...new Set(raw.calendar_ids.filter((x): x is string => typeof x === 'string' && x.trim().length > 0)
+        .map((x) => x.trim()))].slice(0, 50)
+      : undefined,
+    direction: (['two_way', 'to_external', 'from_external'].includes(String(raw.direction))
+      ? raw.direction
+      : raw.direction === 'inbound' ? 'from_external'
+        : raw.direction === 'outbound' ? 'to_external' : 'two_way') as SyncDirection,
+    sync_enabled: raw.sync_enabled === true,
+    sync_interval_minutes: calNum(raw.sync_interval_minutes, 5, 1440, 60),
+    sync_window_past_days: calNum(raw.sync_window_past_days, 0, 365, 30),
+    sync_window_future_days: calNum(raw.sync_window_future_days, 1, 730, 180),
+    sync_max_events: calNum(raw.sync_max_events, 1, 2500, 500),
+    timezone: calStr(raw.timezone) ?? 'UTC',
+    oauth_redirect_uri: calStr(raw.oauth_redirect_uri),
+    send_updates: (['all', 'externalOnly', 'none'].includes(String(raw.send_updates))
+      ? raw.send_updates : 'all') as CalendarSyncConfig['send_updates'],
+  };
+}
+
+export interface CalendarSecretEnvelope {
+  client_secret?: string;
+  refresh_token?: string;
+}
+
+/** The sealed secret is one JSON envelope {client_secret, refresh_token}; a bare string is the client secret. */
+export function parseCalendarSecret(raw: string | null): CalendarSecretEnvelope {
+  if (!raw) return {};
+  const trimmed = raw.trim();
+  if (trimmed.startsWith('[')) return {};
+  if (!trimmed.startsWith('{')) return { client_secret: trimmed };
+  try {
+    const parsed: unknown = JSON.parse(trimmed);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const o = parsed as Record<string, unknown>;
+    return {
+      client_secret: typeof o.client_secret === 'string' && o.client_secret ? o.client_secret : undefined,
+      refresh_token: typeof o.refresh_token === 'string' && o.refresh_token ? o.refresh_token : undefined,
+    };
+  } catch {
+    return {};
+  }
+}
+
+/** Every value an admin must enter before the kind can be enabled; empty means ready to activate. */
+export function calendarMissingConfig(
+  kind: CalendarKind, cfg: CalendarSyncConfig, secret: CalendarSecretEnvelope,
+): string[] {
+  const missing: string[] = [];
+  if (!cfg.client_id) missing.push('client_id');
+  if (!secret.client_secret) missing.push('secret.client_secret');
+  if (!secret.refresh_token) missing.push('secret.refresh_token');
+  if (!cfg.calendar_ids || cfg.calendar_ids.length === 0) missing.push('calendar_ids');
+  if (kind === 'outlook_calendar' && !cfg.tenant_id) missing.push('tenant_id');
+  return missing;
+}
+
+export function calendarScopes(provider: CalendarProvider): string {
+  return provider === 'google'
+    ? 'https://www.googleapis.com/auth/calendar offline_access openid email'
+    : 'https://graph.microsoft.com/Calendars.ReadWrite offline_access openid profile email';
+}
+
+/** Interactive account linking: the authorize URL an admin opens once from the settings screen. */
+export function calendarAuthorizeUrl(
+  provider: CalendarProvider, cfg: CalendarSyncConfig, state: string,
+): string {
+  if (provider === 'google') {
+    const params = new URLSearchParams({
+      client_id: cfg.client_id ?? '',
+      response_type: 'code',
+      redirect_uri: cfg.oauth_redirect_uri ?? '',
+      scope: calendarScopes(provider),
+      access_type: 'offline',
+      prompt: 'consent',
+      state,
+      ...(cfg.account_email ? { login_hint: cfg.account_email } : {}),
+    });
+    return `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
+  }
+  const params = new URLSearchParams({
+    client_id: cfg.client_id ?? '',
+    response_type: 'code',
+    redirect_uri: cfg.oauth_redirect_uri ?? '',
+    response_mode: 'query',
+    scope: calendarScopes(provider),
+    state,
+    ...(cfg.account_email ? { login_hint: cfg.account_email } : {}),
+  });
+  return `https://login.microsoftonline.com/${encodeURIComponent(cfg.tenant_id || 'common')}/oauth2/v2.0/authorize?${params.toString()}`;
+}
+
+/** Authorization-code exchange request for the OAuth callback (refresh token sealed afterwards). */
+export function calendarCodeExchangeRequest(
+  provider: CalendarProvider, cfg: CalendarSyncConfig, secret: CalendarSecretEnvelope, code: string,
+): { url: string; headers: Record<string, string>; body: string } {
+  const form = new URLSearchParams({
+    grant_type: 'authorization_code',
+    client_id: cfg.client_id ?? '',
+    client_secret: secret.client_secret ?? '',
+    code,
+    redirect_uri: cfg.oauth_redirect_uri ?? '',
+  });
+  if (provider === 'outlook') form.set('scope', calendarScopes(provider));
+  return {
+    url: provider === 'google'
+      ? 'https://oauth2.googleapis.com/token'
+      : `https://login.microsoftonline.com/${encodeURIComponent(cfg.tenant_id || 'common')}/oauth2/v2.0/token`,
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: form.toString(),
+  };
+}
+
+/** Provider calendar list endpoint, for the admin to pick calendars from the screen. */
+export function calendarListCalendarsUrl(provider: CalendarProvider): string {
+  return provider === 'google'
+    ? 'https://www.googleapis.com/calendar/v3/users/me/calendarList?maxResults=250'
+    : 'https://graph.microsoft.com/v1.0/me/calendars?$top=100&$select=id,name,isDefaultCalendar,canEdit,owner';
+}
+
+export interface ProviderCalendar {
+  id: string;
+  name: string;
+  primary: boolean;
+  can_edit: boolean;
+  selected: boolean;
+}
+
+export function mapProviderCalendar(
+  provider: CalendarProvider, raw: Record<string, unknown>, selected: string[] | undefined,
+): ProviderCalendar {
+  const id = String(raw.id ?? '');
+  return {
+    id,
+    name: String(provider === 'google' ? (raw.summary ?? '') : (raw.name ?? '')),
+    primary: provider === 'google' ? raw.primary === true : raw.isDefaultCalendar === true,
+    can_edit: provider === 'google'
+      ? ['owner', 'writer'].includes(String(raw.accessRole ?? ''))
+      : raw.canEdit !== false,
+    selected: (selected ?? []).includes(id),
+  };
+}
+
+/** Windowed full list for one calendar: the sync pass reads the configured past/future window. */
+export function calendarWindowListUrl(
+  provider: CalendarProvider, calendarId: string, fromIso: string, toIso: string, pageToken?: string,
+): string {
+  if (provider === 'google') {
+    const params = new URLSearchParams({
+      timeMin: fromIso, timeMax: toIso, singleEvents: 'true', showDeleted: 'true',
+      maxResults: '250', orderBy: 'startTime',
+      ...(pageToken ? { pageToken } : {}),
+    });
+    return `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events?${params.toString()}`;
+  }
+  if (pageToken && pageToken.startsWith('https://graph.microsoft.com/')) return pageToken;
+  const params = new URLSearchParams({
+    startDateTime: fromIso, endDateTime: toIso, $top: '100',
+    $select: 'id,subject,body,location,start,end,isAllDay,attendees,lastModifiedDateTime,isCancelled,transactionId',
+  });
+  return `https://graph.microsoft.com/v1.0/me/calendars/${encodeURIComponent(calendarId)}/calendarView?${params.toString()}`;
+}
+
+/** One event endpoint for create (no id) or update/delete (with id). */
+export function calendarEventUrl(
+  provider: CalendarProvider, calendarId: string, externalId?: string, sendUpdates?: string,
+): string {
+  if (provider === 'google') {
+    const base = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events`;
+    const suffix = externalId ? `/${encodeURIComponent(externalId)}` : '';
+    return `${base}${suffix}?sendUpdates=${encodeURIComponent(sendUpdates ?? 'all')}`;
+  }
+  const base = `https://graph.microsoft.com/v1.0/me/calendars/${encodeURIComponent(calendarId)}/events`;
+  return externalId ? `${base}/${encodeURIComponent(externalId)}` : base;
+}
+
+/**
+ * Loop prevention: when the internal meeting has not changed since the last
+ * sync and the external stamp is the one already recorded, the internal copy
+ * carries the external stamp, so the plan is a noop instead of pushing the
+ * just-applied external edit straight back.
+ */
+export function effectiveInternalStamp(input: {
+  meeting_updated_at: string;
+  link_synced_at: string | null;
+  link_external_updated_at: string | null;
+  external_updated_at: string;
+}): string {
+  if (input.link_synced_at && input.link_external_updated_at
+    && input.link_external_updated_at === input.external_updated_at
+    && ms(input.meeting_updated_at) <= ms(input.link_synced_at) + 1000) {
+    return input.external_updated_at;
+  }
+  return input.meeting_updated_at;
+}

@@ -2740,6 +2740,166 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/integrations/external/{kind}/calendar/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Calendar sync status, linked events and last run
+         * @description 0.15.99996. System Admin. Kind is google_calendar or outlook_calendar; the connector is off until the account is linked, calendars are picked and it is enabled in Settings.
+         */
+        get: operations["calendarSyncStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/{kind}/calendar/connection-test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test the linked calendar account in the provider protocol and record it (reason, audited)
+         * @description 0.15.99996. System Admin. Kind is google_calendar or outlook_calendar; the connector is off until the account is linked, calendars are picked and it is enabled in Settings.
+         */
+        post: operations["calendarSyncConnectionTest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/{kind}/calendar/calendars": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Calendars of the linked account for selection
+         * @description 0.15.99996. System Admin. Kind is google_calendar or outlook_calendar; the connector is off until the account is linked, calendars are picked and it is enabled in Settings.
+         */
+        get: operations["calendarSyncCalendars"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/{kind}/calendar/oauth/authorization": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start linking the Google/Microsoft account from Settings (reason, audited)
+         * @description 0.15.99996. System Admin. Kind is google_calendar or outlook_calendar; the connector is off until the account is linked, calendars are picked and it is enabled in Settings.
+         */
+        post: operations["calendarSyncOAuthAuthorization"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/{kind}/calendar/oauth/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Complete account linking with the returned code and state (reason, audited)
+         * @description 0.15.99996. System Admin. Kind is google_calendar or outlook_calendar; the connector is off until the account is linked, calendars are picked and it is enabled in Settings.
+         */
+        post: operations["calendarSyncOAuthCallback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/{kind}/calendar/synchronization": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run or preview two-way calendar synchronization (reason, audited)
+         * @description 0.15.99996. System Admin. Kind is google_calendar or outlook_calendar; the connector is off until the account is linked, calendars are picked and it is enabled in Settings.
+         */
+        post: operations["calendarSyncSynchronization"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/{kind}/calendar/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Linked meeting/event pairs
+         * @description 0.15.99996. System Admin. Kind is google_calendar or outlook_calendar; the connector is off until the account is linked, calendars are picked and it is enabled in Settings.
+         */
+        get: operations["calendarSyncLinks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/{kind}/calendar/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recent synchronization and connection-test runs
+         * @description 0.15.99996. System Admin. Kind is google_calendar or outlook_calendar; the connector is off until the account is linked, calendars are picked and it is enabled in Settings.
+         */
+        get: operations["calendarSyncRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/integrations/external/google-meet/meetings/{id}/create": {
         parameters: {
             query?: never;
@@ -83249,6 +83409,250 @@ export interface operations {
         };
         responses: {
             /** @description The recorded test result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    calendarSyncStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "google_calendar" | "outlook_calendar";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Calendar sync result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    calendarSyncConnectionTest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "google_calendar" | "outlook_calendar";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Calendar sync result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    calendarSyncCalendars: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "google_calendar" | "outlook_calendar";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Calendar sync result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    calendarSyncOAuthAuthorization: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "google_calendar" | "outlook_calendar";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Calendar sync result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    calendarSyncOAuthCallback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "google_calendar" | "outlook_calendar";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    code: string;
+                    state: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Calendar sync result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    calendarSyncSynchronization: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "google_calendar" | "outlook_calendar";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @default false */
+                    dry_run?: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Calendar sync result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    calendarSyncLinks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "google_calendar" | "outlook_calendar";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Calendar sync result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    calendarSyncRuns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "google_calendar" | "outlook_calendar";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Calendar sync result. */
             200: {
                 headers: {
                     [name: string]: unknown;

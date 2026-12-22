@@ -29,8 +29,19 @@ activation is immediate; nothing needs a server environment edit or code.
   (two-way / to-external / from-external), conflict rules (newer stamp wins,
   delete tombstone wins over an older edit, equal stamps keep internal),
   delta/sync-token list URLs and OAuth refresh-token exchange for automatic
-  renewal. Account linking, calendar choice and direction are settings data;
-  tokens stay sealed in the secret vault.
+  renewal.
+- Completed (migration 99996): kinds `google_calendar` and
+  `outlook_calendar` on the external-integrations framework, off by default.
+  A System Admin links the Google/Microsoft account from Settings (OAuth
+  authorization-code flow, single-use hashed state, refresh token sealed in
+  the secret envelope and renewed automatically), picks calendars from the
+  provider list, sets direction, interval, sync window and event cap, tests
+  the connection in the provider protocol and enables it. The wired service
+  (`src/calendar/calendar-sync.service.ts`) runs the same two-way pass
+  manually (with dry-run preview) and on the scheduled `calendar_sync` job
+  between Connect meetings and every selected calendar; links, runs and
+  OAuth states are guarded, forced-RLS, data-reset KEEP. No server setup and
+  no extra code after activation.
 
 ## 26 Background jobs / automation
 - Existing carriers: durable SKIP LOCKED engine (#4282), four-loop activation

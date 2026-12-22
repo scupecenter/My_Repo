@@ -1981,6 +1981,15 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/integrations/external/google-meet/meetings/:id/update'],
   ['post', '/settings/integrations/external/google-meet/meetings/:id/cancel'],
   ['get', '/settings/integrations/external/google-meet/meetings/:id'],
+  // Google/Outlook calendar sync (migration 99996).
+  ['get', '/settings/integrations/external/:kind/calendar/status'],
+  ['post', '/settings/integrations/external/:kind/calendar/connection-test'],
+  ['get', '/settings/integrations/external/:kind/calendar/calendars'],
+  ['post', '/settings/integrations/external/:kind/calendar/oauth/authorization'],
+  ['post', '/settings/integrations/external/:kind/calendar/oauth/callback'],
+  ['post', '/settings/integrations/external/:kind/calendar/synchronization'],
+  ['get', '/settings/integrations/external/:kind/calendar/links'],
+  ['get', '/settings/integrations/external/:kind/calendar/runs'],
   // Generic Connect framework (migration 9991).
   ['get', '/settings/integrations/connections'],
   ['put', '/settings/integrations/connections'],

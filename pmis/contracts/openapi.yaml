@@ -4,6 +4,7 @@ info:
   version: 0.15.99994
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.99996 (2026-12-22, migration 99996, mirror `db/sql/99996_calendar_sync_google_outlook.sql`): Google Calendar and Outlook calendar two-way sync (point 25). Additive, off by default. Kinds `google_calendar` and `outlook_calendar` join GET/PUT /settings/integrations/external (config client_id, tenant_id, account_email, oauth_redirect_uri, calendar_ids, direction two_way/inbound/outbound, sync_enabled, sync_interval_minutes, sync_window_past_days, sync_window_future_days, sync_max_events, timezone, send_updates; sealed secret envelope {client_secret, refresh_token}, never returned; enabling names every missing field). The admin links the account from Settings (POST .../{kind}/calendar/oauth/authorization then .../oauth/callback, single-use hashed state), picks calendars from GET .../calendar/calendars, tests with POST .../calendar/connection-test (recorded) and runs POST .../calendar/synchronization (dry_run previews); GET .../calendar/status|links|runs read the state. The scheduled calendar_sync job runs the same pass between Connect meetings and every selected calendar. Tables calendar_sync_links, calendar_sync_runs, calendar_oauth_states; guarded, forced RLS, data-reset KEEP.
     - 0.15.12612 (2026-12-22, migration 12612, mirror `db/sql/12612_client_branding_font_theme.sql`): client branding (white-label, Settings > Client Setup > Branding) gains `font_family` (`default`|`arabic_first`|`system`|`serif`, curated stacks shipped with the product, no external font fetched) and `default_theme` (`user`|`light`|`dark`|`system`, the theme a person with no choice of their own starts in; an explicit personal choice wins) inside the existing guarded `client.branding` setting. Both are optional on `PUT /settings/client-setup/branding` input (old clients keep saving; the database stores the defaults) and always present on the branding read and on the public `GET /ui/public/client-branding` fingerprint while it is served. Same door as 10860: System Admin or an all-regions delegate of `settings` edit, reason, step-up and If-Match, one `client_branding_update` audit row; reset to the built-in look is the same audited save with the defaults. No new table, key, permission or route. Additive, off by default.
     - 0.15.99994 (2026-12-21, architecture audit item 45, migration 99994, mirror `db/sql/99994_integration_circuit_deadletter.sql`, carrier #4068): circuit breaker per integration (ERP link, outbound destination, messenger channel, Connect connection) with per-integration failure-threshold/open-seconds/half-open-probe/success-threshold settings, fail-fast deferral without burning delivery attempts, audited and alerted open/close transitions; `GET /integration/circuits` and `POST /integration/circuits/{key}/reset`. Automated dead-letter requeue with audit and alert: automation event bus (`outbox_dead_letter_auto` off by default, delay and max-replay settings on OrchestrationSettings), ERP deliveries (link dlq policy measured from dead_at) and outbound deliveries (`integrations.global.dead_letter`). OAuth refresh-token status/expiry/failure recorded, audited, alerted and returned on the Connect connection list — never silent; Connect config gains `circuit_breaker`, link policies gain `circuit`.
     - 0.15.12312 (2026-12-19, migration 12312, mirror `db/sql/12312_assignment_project_scope.sql`): assignment project scope. `Assignment.project_ids` is required: `all` (explicit delegated portfolio authority: exactly the projects of the portfolios the person is an explicit member of, refused without that delegation and never inferred from a role name), a list of project ids (one project or several named projects), or an empty list (no project, fail closed). `AssignmentPatch.project_ids` and `BulkAssignRequest.defaults.project_ids` accept `all` or a non-empty list of 1 to 500 project ids; an empty list is refused. Rights are independent per project: the same position on project A and project B are separate rows whose rights never union.
@@ -3884,6 +3885,193 @@ paths:
       responses:
         '200':
           description: The recorded test result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/{kind}/calendar/status:
+    get:
+      tags: [settings]
+      operationId: calendarSyncStatus
+      summary: Calendar sync status, linked events and last run
+      description: |
+        0.15.99996. System Admin. Kind is google_calendar or outlook_calendar; the connector is off until the account is linked, calendars are picked and it is enabled in Settings.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [google_calendar, outlook_calendar]}}
+      responses:
+        '200':
+          description: Calendar sync result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/{kind}/calendar/connection-test:
+    post:
+      tags: [settings]
+      operationId: calendarSyncConnectionTest
+      summary: Test the linked calendar account in the provider protocol and record it (reason, audited)
+      description: |
+        0.15.99996. System Admin. Kind is google_calendar or outlook_calendar; the connector is off until the account is linked, calendars are picked and it is enabled in Settings.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [google_calendar, outlook_calendar]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Calendar sync result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/{kind}/calendar/calendars:
+    get:
+      tags: [settings]
+      operationId: calendarSyncCalendars
+      summary: Calendars of the linked account for selection
+      description: |
+        0.15.99996. System Admin. Kind is google_calendar or outlook_calendar; the connector is off until the account is linked, calendars are picked and it is enabled in Settings.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [google_calendar, outlook_calendar]}}
+      responses:
+        '200':
+          description: Calendar sync result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/{kind}/calendar/oauth/authorization:
+    post:
+      tags: [settings]
+      operationId: calendarSyncOAuthAuthorization
+      summary: Start linking the Google/Microsoft account from Settings (reason, audited)
+      description: |
+        0.15.99996. System Admin. Kind is google_calendar or outlook_calendar; the connector is off until the account is linked, calendars are picked and it is enabled in Settings.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [google_calendar, outlook_calendar]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Calendar sync result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/{kind}/calendar/oauth/callback:
+    post:
+      tags: [settings]
+      operationId: calendarSyncOAuthCallback
+      summary: Complete account linking with the returned code and state (reason, audited)
+      description: |
+        0.15.99996. System Admin. Kind is google_calendar or outlook_calendar; the connector is off until the account is linked, calendars are picked and it is enabled in Settings.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [google_calendar, outlook_calendar]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, state, reason]
+              properties:
+                code: {type: string, minLength: 1, maxLength: 4000}
+                state: {type: string, minLength: 16, maxLength: 200}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Calendar sync result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/{kind}/calendar/synchronization:
+    post:
+      tags: [settings]
+      operationId: calendarSyncSynchronization
+      summary: Run or preview two-way calendar synchronization (reason, audited)
+      description: |
+        0.15.99996. System Admin. Kind is google_calendar or outlook_calendar; the connector is off until the account is linked, calendars are picked and it is enabled in Settings.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [google_calendar, outlook_calendar]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                dry_run: {type: boolean, default: false}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Calendar sync result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/{kind}/calendar/links:
+    get:
+      tags: [settings]
+      operationId: calendarSyncLinks
+      summary: Linked meeting/event pairs
+      description: |
+        0.15.99996. System Admin. Kind is google_calendar or outlook_calendar; the connector is off until the account is linked, calendars are picked and it is enabled in Settings.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [google_calendar, outlook_calendar]}}
+      responses:
+        '200':
+          description: Calendar sync result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/{kind}/calendar/runs:
+    get:
+      tags: [settings]
+      operationId: calendarSyncRuns
+      summary: Recent synchronization and connection-test runs
+      description: |
+        0.15.99996. System Admin. Kind is google_calendar or outlook_calendar; the connector is off until the account is linked, calendars are picked and it is enabled in Settings.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [google_calendar, outlook_calendar]}}
+      responses:
+        '200':
+          description: Calendar sync result.
           content:
             application/json:
               schema: {type: object, additionalProperties: true}
