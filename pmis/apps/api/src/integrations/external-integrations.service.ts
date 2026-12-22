@@ -1692,7 +1692,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       local_id: b.local_id, event_type: b.event_type, title: b.title, text: b.text,
       dedup_key: randomUUID(), payload: {},
     })}::jsonb, ${b.reason}::text) AS r`);
-    let error: string | null = null;
+    let error: string | null;
     let externalId: string | null = null;
     if (botToken) {
       const r = await this.slackBotPost(s, botToken, '/chat.postMessage',
@@ -1743,7 +1743,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       event_type: 'connection_test', title: 'Connection test',
       text: 'Connection test from Settings.', dedup_key: randomUUID(), payload: { mode },
     })}::jsonb, ${b.reason}::text) AS r`);
-    let error: string | null = null;
+    let error: string | null;
     let externalId: string | null = null;
     let team: string | null = null;
     if (botToken) {
