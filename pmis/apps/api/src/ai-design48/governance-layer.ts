@@ -21,4 +21,3 @@ export const AI_GOVERNANCE_LAYER = {
   officialEffect: 'proposal or blocked/allowed gate only; never an automatic official write',
 } as const;
 
-export type AiGovernanceLayer = typeof AI_GOVERNANCE_LAYER;
