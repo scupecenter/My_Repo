@@ -45,9 +45,9 @@ const configSchema = z.object({
   // fields (provider, project_key, direction, conflict_policy, sync_interval_minutes, push_path)
   // come from adoptedConfigShape below, the one shared shape.
   issue_type_map: z.record(z.enum(['task', 'record', 'site', 'contractor', 'invoice', 'document']),
-    z.string().trim().min(1).max(100)).max(6).optional(),
+    z.string().trim().min(1).max(100)).refine((m) => Object.keys(m).length <= 6).optional(),
   status_map: z.record(z.string().trim().min(1).max(100),
-    z.string().trim().min(1).max(100)).max(50).optional(),
+    z.string().trim().min(1).max(100)).refine((m) => Object.keys(m).length <= 50).optional(),
   channel: z.string().trim().min(1).max(200).optional(),
   // Google Meet (99989): ids are data, client_secret/refresh_token live in the sealed envelope.
   client_id: z.string().trim().min(1).max(300).optional(),
@@ -2644,7 +2644,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     } catch (e) {
       error = e instanceof Error ? (e.message.split('\n')[0] ?? 'sync failed') : 'sync failed';
     }
-    const note = error ?? (counts.conflicts > 0
+    const note = error ?? ((counts.conflicts ?? 0) > 0
       ? `${counts.conflicts} conflict(s) need a manual decision (conflict_policy ${policy})`
       : 'Sync pass finished.');
     const marked = await this.jiraSyncDoor(

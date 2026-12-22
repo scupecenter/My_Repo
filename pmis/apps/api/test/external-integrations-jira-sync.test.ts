@@ -52,7 +52,7 @@ async function seedJiraProof(config: Record<string, unknown>, secret: string = S
   }
 }
 
-async function putJira(api: { call: (method: string, path: string, body?: unknown) => Promise<{ status: number; body: Record<string, unknown> }> },
+async function putJira(api: Api,
   config: Record<string, unknown>) {
   await seedJiraProof(config);
   const r = await api.call('put', '/settings/integrations/external/jira',
@@ -131,8 +131,8 @@ describe('jira sync (9625)', () => {
     expect(runs.body.conflict_policy).toBe('manual');
     const items = runs.body.runs as Record<string, unknown>[];
     expect(items.length).toBeGreaterThan(0);
-    expect(items[0].status).toBe('ok');
-    expect(items[0].trigger).toBe('manual');
+    expect(items[0]?.status).toBe('ok');
+    expect(items[0]?.trigger).toBe('manual');
   });
 
   it('direction inbound pushes nothing', async () => {
@@ -438,7 +438,7 @@ describe('jira sync (9625)', () => {
     const u = await makeUser(db, { assigned: false });
     await grantProfile(db, u.id, [['sites', 'view']]);
     await db.query("UPDATE users SET status = 'active' WHERE id = $1", [u.id]);
-    const v = loggedIn(app, u);
+    const v = await loggedIn(app, u);
     expect((await v.call('post', '/settings/integrations/external/jira/sync', { reason })).status).toBe(403);
     expect((await v.call('get', '/settings/integrations/external/jira/sync/runs')).status).toBe(403);
     expect((await v.call('post', '/settings/integrations/external/jira/test', { reason })).status).toBe(403);
