@@ -10,6 +10,7 @@ import { applyContext, jobContext } from '../../common/context';
 import { makeVault, Vault } from './secret-vault';
 import { authorizeUrl, exchangeCode, hashState, newPkce, newState, OAuthError, refreshTokens, tokenExpired, OAuthProviderConfig } from './oauth';
 import { runConnectionTest } from './connection-test';
+import { circuitSettings, circuitSettingsSchema } from './circuit-breaker';
 
 type Json = Record<string, unknown>;
 const reason = z.string().trim().min(3).max(1000);
@@ -107,6 +108,7 @@ const configSchema = z.object({
   redirect_uri: httpsUrl.optional(),
   scopes: z.array(z.string().trim().min(1).max(120)).max(40).optional(),
   tenant: z.string().trim().min(1).max(200).optional(),
+  circuit_breaker: circuitSettingsSchema.partial().strict().optional(),
   channel: z.string().trim().min(1).max(200).optional(),
   team_name: z.string().trim().min(1).max(200).optional(),
   ...adoptedConfigShape,
@@ -160,6 +162,15 @@ export class IntegrationFrameworkService {
     if (this.doorSvc.underlyingDb().inRequestTx) {
       throw new ProblemException(500, 'internal_error', { detail: 'A public integration door was called inside a request transaction.' });
     }
+    return (await this.doorSvc.doorJInOwnTransaction<Json>(
+      (tx) => applyContext(tx, jobContext('ext_verify')), sql,
+    )) ?? {};
+  }
+
+  /** Visible failure record in its OWN transaction (99994): the refresh
+   * error still throws 422 and rolls the request transaction back, so the
+   * expired/failed stamp, audit and alert must commit independently. */
+  private async doorOwn(sql: Prisma.Sql): Promise<Json> {
     return (await this.doorSvc.doorJInOwnTransaction<Json>(
       (tx) => applyContext(tx, jobContext('ext_verify')), sql,
     )) ?? {};
@@ -423,7 +434,8 @@ export class IntegrationFrameworkService {
     return this.doorJob(Prisma.sql`SELECT intfw_oauth_tokens_save(${key}::text,
       ${vault.encrypt(key, tokens.accessToken)}::text,
       ${tokens.refreshToken ? vault.encrypt(key, tokens.refreshToken) : null}::text,
-      ${tokens.expiresAt}::timestamptz, ${tokens.scope}::text, ${'oauth connect'}::text) AS j`);
+      ${tokens.expiresAt}::timestamptz, ${tokens.scope}::text, ${'oauth connect'}::text,
+      ${tokens.refreshExpiresAt}::timestamptz) AS j`);
   }
 
   /**
@@ -448,21 +460,35 @@ export class IntegrationFrameworkService {
     const { key, reason, c, cfg } = await this.oauthConnection(rawKey, raw);
     const clientSecret = this.decrypt(key, c.secret_enc);
     const refresh = this.decrypt(key, c.oauth_refresh_enc);
+    const circuitCfg = circuitSettings(((c.config as Json | null) ?? {}).circuit_breaker);
     if (!clientSecret || !refresh) {
+      // Visible, never silent (99994): recorded + audited + alerted.
+      await this.doorOwn(Prisma.sql`SELECT intfw_oauth_refresh_failed(${key}::text, 'expired'::text,
+        ${'No refresh token is stored; reconnect this connection.'}::text, ${reason}::text) AS j`).catch(() => undefined);
       throw problems.validation([{ path: '/oauth', code: 'invalid', message: 'No refresh token is stored; reconnect this connection.' }]);
     }
     let tokens;
     try {
       tokens = await refreshTokens(cfg, clientSecret, refresh);
     } catch (e) {
-      if (e instanceof OAuthError) throw problems.validation([{ path: '/oauth', code: 'invalid', message: e.message }]);
+      if (e instanceof OAuthError) {
+        const status = e.failure === 'invalid_grant' ? 'expired' : 'failed';
+        await this.doorOwn(Prisma.sql`SELECT intfw_oauth_refresh_failed(${key}::text, ${status}::text,
+          ${e.message}::text, ${reason}::text) AS j`).catch(() => undefined);
+        await this.doorOwn(Prisma.sql`SELECT integration_circuit_record(${'intfw:' + key}::text,
+          ${JSON.stringify(circuitCfg)}::jsonb, ${false}::boolean, ${e.message}::text) AS j`).catch(() => undefined);
+        throw problems.validation([{ path: '/oauth', code: 'invalid', message: e.message }]);
+      }
       throw e;
     }
+    await this.door(Prisma.sql`SELECT integration_circuit_record(${'intfw:' + key}::text,
+      ${JSON.stringify(circuitCfg)}::jsonb, ${true}::boolean, ${null}::text) AS j`).catch(() => undefined);
     const vault = this.vault();
     return this.door(Prisma.sql`SELECT intfw_oauth_tokens_save(${key}::text,
       ${vault.encrypt(key, tokens.accessToken)}::text,
       ${tokens.refreshToken ? vault.encrypt(key, tokens.refreshToken) : null}::text,
-      ${tokens.expiresAt}::timestamptz, ${tokens.scope}::text, ${reason}::text) AS j`);
+      ${tokens.expiresAt}::timestamptz, ${tokens.scope}::text, ${reason}::text,
+      ${tokens.refreshExpiresAt}::timestamptz) AS j`);
   }
 
   /** Generic connection test: probes the configured endpoint with the stored credential and records the outcome. */
@@ -496,6 +522,16 @@ export class IntegrationFrameworkService {
     const authType = (typeof c.auth_type === 'string' ? c.auth_type : 'api_key') as 'api_key' | 'oauth2' | 'webhook' | 'none';
     const expiresAt = typeof c.oauth_expires_at === 'string' ? new Date(c.oauth_expires_at) : null;
     const credential = authType === 'oauth2' ? this.decrypt(key, c.oauth_access_enc) : this.decrypt(key, c.secret_enc);
+    const circuitCfg = circuitSettings(cfg.circuit_breaker);
+    const gate = await this.door(Prisma.sql`SELECT integration_circuit_allow(${'intfw:' + key}::text,
+      ${JSON.stringify(circuitCfg)}::jsonb) AS j`).catch(() => ({ allowed: true } as Json));
+    if (gate.allowed !== true) {
+      const saved = await this.door(Prisma.sql`SELECT intfw_test_record(${key}::text, 'unreachable'::text,
+        ${'Circuit breaker open; retry after ' + String(gate.retry_after_seconds ?? 60) + 's.'}::text, ${b.reason}::text) AS j`);
+      return { status: 'unreachable', httpStatus: null, latencyMs: 0,
+        detail: 'Circuit breaker open; retry after ' + String(gate.retry_after_seconds ?? 60) + 's.',
+        checkedAt: new Date().toISOString(), circuit: gate, connection: saved };
+    }
     const result = await runConnectionTest({
       baseUrl: typeof cfg.base_url === 'string' ? cfg.base_url : '',
       testPath: typeof cfg.test_path === 'string' ? cfg.test_path : '/',
@@ -504,6 +540,9 @@ export class IntegrationFrameworkService {
       authHeader: typeof cfg.auth_header === 'string' ? cfg.auth_header : undefined,
       credentialExpiresAt: authType === 'oauth2' && tokenExpired(expiresAt, new Date(), 0) ? expiresAt : null,
     });
+    await this.door(Prisma.sql`SELECT integration_circuit_record(${'intfw:' + key}::text,
+      ${JSON.stringify(circuitCfg)}::jsonb, ${result.status === 'ok'}::boolean,
+      ${result.status === 'ok' ? null : result.detail}::text) AS j`).catch(() => undefined);
     const saved = await this.door(Prisma.sql`SELECT intfw_test_record(${key}::text, ${result.status}::text,
       ${result.detail}::text, ${b.reason}::text) AS j`);
     return { ...result, connection: saved };
