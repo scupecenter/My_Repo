@@ -47,7 +47,12 @@ interface ErpApplyResult {
  * follows activation. No environment variable and no restart. The doors need
  * admin.settings; the job_runs row `erp_sync` is the run record. The connection is pinned to the
  * validated public addresses (resolveWebhookUrl + requestPinnedHttpsBody), https only, redirects
- * never followed; a failure leaves the old mirror in place.
+ * never followed; a failure leaves the old mirror in place. The run is circuit-gated through the
+ * one breaker engine (99994, key erp-sync:<provider>, settings integrations.global.circuit): an
+ * open circuit fails fast without touching the ERP, every outcome is recorded (audited/alerted
+ * transitions), and a failed fetch or push is parked as a visible dead letter in the job_runs
+ * detail — nothing is lost, because the mirror persists and the next successful run replays the
+ * full state (fetch re-reads the item master, push re-sends the whole mirror).
  */
 @Injectable()
 export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
@@ -219,6 +224,38 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     }
   }
 
+  /** Circuit settings: integrations.global.circuit, the same settings outbound destinations use (99994). */
+  private async circuitCfg(): Promise<Record<string, unknown>> {
+    try {
+      const j = await this.door.jobDoorJ<Record<string, unknown> | null>(
+        "erp_sync",
+        Prisma.sql`SELECT coalesce(value -> 'circuit', '{}'::jsonb) AS j FROM settings WHERE key = 'integrations.global'`,
+      );
+      return j ?? {};
+    } catch {
+      return {};
+    }
+  }
+
+  /** Fail fast while the ERP circuit is open; a database error never blocks the sync (fail open, like outbound). */
+  private async circuitGate(key: string, cfg: Record<string, unknown>): Promise<{ allowed: boolean; retryAfter: number }> {
+    try {
+      const j = await this.door.jobDoorJ<{ allowed?: boolean; retry_after_seconds?: number }>(
+        "erp_sync",
+        Prisma.sql`SELECT integration_circuit_allow(${key}::text, ${JSON.stringify(cfg)}::jsonb) AS j`,
+      );
+      return { allowed: j.allowed === true, retryAfter: Number(j.retry_after_seconds ?? 60) };
+    } catch {
+      return { allowed: true, retryAfter: 0 };
+    }
+  }
+
+  private async circuitRecord(key: string, cfg: Record<string, unknown>, ok: boolean, error: string | null): Promise<void> {
+    await this.door
+      .jobDoorJ("erp_sync", Prisma.sql`SELECT integration_circuit_record(${key}::text, ${JSON.stringify(cfg)}::jsonb, ${ok}::boolean, ${error}::text) AS j`)
+      .catch((e) => this.log.warn(`circuit record failed: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`));
+  }
+
   /** The job: apply the saved direction and conflict policy. One job_runs row (`erp_sync`) per run. Never throws. */
   sync(job = false): Promise<ErpRunResult> {
     if (this.busy) return this.busy;
@@ -241,12 +278,31 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
       await this.runs.finish(run, "failed", 0, cfg && !cfg.enabled ? "ERP integration is off" : "ERP not configured or not reachable", { ...out });
       return out;
     }
+    const circuitKey = `erp-sync:${cfg.provider}`;
+    const circuitCfg = await this.circuitCfg();
+    const gate = await this.circuitGate(circuitKey, circuitCfg);
+    if (!gate.allowed) {
+      // Open circuit: fail fast, touch nothing, and do not retry on the next minute tick.
+      this.lastRunAt = Date.now();
+      await this.runs.finish(run, "failed", 0, `ERP circuit open; retry after ${gate.retryAfter}s`, {
+        ...out,
+        circuit: "open",
+        retry_after_seconds: gate.retryAfter,
+        dead_letter: { kind: "erp_sync_deferred", replay: "next successful sync replays the full mirror state" },
+      });
+      return out;
+    }
     let snapshot!: ErpItem[];
     try {
       if (erpAllowsInbound(cfg.direction)) {
         const items = await this.fetchItems(job, cfg);
         if (!items) {
-          await this.runs.finish(run, "failed", 0, "ERP not configured or not reachable", { ...out });
+          await this.circuitRecord(circuitKey, circuitCfg, false, "ERP fetch failed");
+          this.lastRunAt = Date.now();
+          await this.runs.finish(run, "failed", 0, "ERP not configured or not reachable", {
+            ...out,
+            dead_letter: { kind: "erp_sync_fetch", replay: "mirror unchanged; next successful sync re-reads the item master" },
+          });
           return out;
         }
         out.fetched = items.length;
@@ -267,7 +323,13 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
         snapshot = applied.items;
       }
     } catch (e) {
-      await this.runs.finish(run, "failed", 0, e instanceof Error ? e.message.split("\n")[0]! : "unknown", { ...out });
+      const msg = e instanceof Error ? e.message.split("\n")[0]! : "unknown";
+      await this.circuitRecord(circuitKey, circuitCfg, false, msg);
+      this.lastRunAt = Date.now();
+      await this.runs.finish(run, "failed", 0, msg, {
+        ...out,
+        dead_letter: { kind: "erp_sync_apply", replay: "next successful sync replays the full mirror state" },
+      });
       return out;
     }
     if (erpAllowsOutbound(cfg.direction)) {
@@ -275,10 +337,20 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
       out.push_status = sent ? "sent" : "failed";
       out.pushed = sent ? snapshot.length : 0;
       if (!sent) {
-        await this.runs.finish(run, "failed", out.stored, "ERP push failed", { ...out });
+        await this.circuitRecord(circuitKey, circuitCfg, false, "ERP push failed");
+        this.lastRunAt = Date.now();
+        await this.runs.finish(run, "failed", out.stored, "ERP push failed", {
+          ...out,
+          dead_letter: {
+            kind: "erp_sync_push",
+            items: snapshot.length,
+            replay: "mirror persists; next successful sync re-pushes the full mirror",
+          },
+        });
         return out;
       }
     }
+    await this.circuitRecord(circuitKey, circuitCfg, true, null);
     this.lastRunAt = Date.now();
     await this.runs.finish(run, "ok", out.stored + out.pushed, null, { ...out });
     return out;

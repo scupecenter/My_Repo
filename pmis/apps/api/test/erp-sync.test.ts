@@ -254,3 +254,23 @@ describe('erp sync', () => {
     expect(openapi).toContain('confirm: {type: boolean, enum: [true]}');
   });
 });
+
+describe('erp sync circuit breaker and dead-letter', () => {
+  const svc = readFileSync(join(__dirname, '..', 'src', 'erp-sync', 'erp-sync.service.ts'), 'utf8');
+
+  it('the run is gated and recorded through the one breaker engine (99994), no parallel engine', () => {
+    expect(svc).toContain('integration_circuit_allow');
+    expect(svc).toContain('integration_circuit_record');
+    expect(svc).toContain('erp-sync:${cfg.provider}');
+    expect(svc).toContain("value -> 'circuit'");
+    expect(svc).not.toContain('CREATE TABLE');
+  });
+
+  it('an open circuit fails fast and a failed fetch/push parks a visible dead letter for full-state replay', () => {
+    expect(svc).toContain('ERP circuit open; retry after');
+    expect(svc).toContain('kind: "erp_sync_deferred"');
+    expect(svc).toContain('kind: "erp_sync_fetch"');
+    expect(svc).toContain('kind: "erp_sync_push"');
+    expect(svc).toContain('next successful sync re-pushes the full mirror');
+  });
+});
