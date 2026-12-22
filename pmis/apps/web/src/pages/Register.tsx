@@ -26,7 +26,7 @@ import { RegisterRiskMatrix } from "@/components/RegisterRiskMatrix";
 import { InitiationDraftsPanel } from "@/components/InitiationDraftsPanel";
 import { useRagThresholds } from "@/api/ragThresholds";
 import { ragContext } from "@/lib/rag";
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Link,
@@ -450,34 +450,60 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   // tree stay server-side (the rows here are already only what the caller may see, fields only what the catalogue
   // lists for them), column order/visibility/width/density stay in the TableKit prefs the engine mirrors, and
   // server paging (load more / select-all-matching) is unchanged.
-  const engineCols: EngineCol<RegisterRecord>[] = defs.map((d) => {
-    const fc = d.id.startsWith("f:") ? fieldCols.find((x) => `f:${x.code}` === d.id) : undefined;
-    const raw = (r: RegisterRecord): EngineValue => {
-      if (fc) {
-        const v = r.data[fc.code];
-        return typeof v === "number" || typeof v === "boolean" || typeof v === "string" ? v : v === null || v === undefined ? null : showValue(fc, v, i18n.language, t);
-      }
-      switch (d.id) {
-        case "site": return r.site_code ?? null;
-        case "region": return rname(r.region_id as number | null);
-        case "type": return r.record_type ?? null;
-        case "state": return t(`regState.${r.state}`);
-        default: return null;
-      }
+  // Stable column definitions (keyed by the register definition, language
+  // and regions only) so the engine row models do not recompute on every
+  // render of this heavy screen.
+  const engineCols: EngineCol<RegisterRecord>[] = useMemo(() => {
+    const fields = def.fields.filter((x) => x.in_list);
+    const ids = ["rowno", "site", "region", "type", ...fields.map((c) => `f:${c.code}`), "state", "ball"];
+    const regionNameOf = (id?: number | null) => {
+      const r = regions.data?.find((x) => x.id === id);
+      return (i18n.language === "ar" && r?.name_ar) || r?.name_en || "-";
     };
-    return {
-      id: d.id,
-      label: label(d.id),
-      value: raw,
-      text: (r) => {
-        const v = raw(r);
-        return v === null || v === undefined ? "" : String(v);
-      },
-      numeric: fc?.type === "number",
-      sortable: d.id !== "rowno" && d.id !== "ball",
-      filterable: false, // filtering is the server filter tree above, never a second client filter over one page
+    const labelOf = (id: string) => {
+      const fc = fields.find((c) => `f:${c.code}` === id);
+      return fc
+        ? fieldLabel(fc, i18n.language)
+        : t(
+            {
+              rowno: "tstd.rowno",
+              site: "sites.code",
+              region: "sites.region",
+              type: "registers.record_type",
+              state: "registers.state",
+              ball: "grid.ball",
+            }[id] ?? id,
+          );
     };
-  });
+    return ids.map((id) => {
+      const fc = id.startsWith("f:") ? fields.find((x) => `f:${x.code}` === id) : undefined;
+      const raw = (r: RegisterRecord): EngineValue => {
+        if (fc) {
+          const v = r.data[fc.code];
+          return typeof v === "number" || typeof v === "boolean" || typeof v === "string" ? v : v === null || v === undefined ? null : showValue(fc, v, i18n.language, t);
+        }
+        switch (id) {
+          case "site": return r.site_code ?? null;
+          case "region": return regionNameOf(r.region_id as number | null);
+          case "type": return r.record_type ?? null;
+          case "state": return t(`regState.${r.state}`);
+          default: return null;
+        }
+      };
+      return {
+        id,
+        label: labelOf(id),
+        value: raw,
+        text: (r) => {
+          const v = raw(r);
+          return v === null || v === undefined ? "" : String(v);
+        },
+        numeric: fc?.type === "number",
+        sortable: id !== "rowno" && id !== "ball",
+        filterable: false, // filtering is the server filter tree above, never a second client filter over one page
+      };
+    });
+  }, [def, i18n.language, regions.data, t]);
   const engine = useTableEngine<RegisterRecord>({
     rows: items,
     cols: engineCols,
