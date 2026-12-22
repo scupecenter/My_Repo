@@ -3,7 +3,7 @@
 -- prisma/migrations/99985_m365_files_sharepoint_onedrive/migration.sql).
 --
 -- WHAT THIS CHANGES. SharePoint and OneDrive join the external integrations (migration 4296) as kinds
--- 'sharepoint' (display order 7) and 'onedrive' (display order 8), beside Teams (9619).
+-- 'sharepoint' (display order 22) and 'onedrive' (display order 23), after Teams (9619), Slack (9986), Zoom (99988) and Google Meet (99989).
 --   * Settings: a System Admin enables each kind in Settings > Integrations with its full config
 --     (tenant_id, client_id, auth_mode client_credentials|delegated_refresh, cloud
 --     global|gcc|gcc_high|dod|china, site_hostname + site_path for SharePoint, drive_id or
@@ -65,9 +65,9 @@ BEGIN
   d := pg_get_functiondef('public.ext_settings_json()'::regprocedure);
   IF position('''sharepoint''' IN d) = 0 THEN
     IF position('(''teams'', 6)' IN d) > 0 THEN
-      EXECUTE replace(d, '(''teams'', 6)', '(''teams'', 6), (''sharepoint'', 7), (''onedrive'', 8)');
+      EXECUTE replace(d, '(''teams'', 6)', '(''teams'', 6), (''sharepoint'', 22), (''onedrive'', 23)');
     ELSIF position('(''release'', 5)' IN d) > 0 THEN
-      EXECUTE replace(d, '(''release'', 5)', '(''release'', 5), (''sharepoint'', 7), (''onedrive'', 8)');
+      EXECUTE replace(d, '(''release'', 5)', '(''release'', 5), (''sharepoint'', 22), (''onedrive'', 23)');
     ELSE
       RAISE EXCEPTION 'ext_settings_json: no known kind entry to patch';
     END IF;
