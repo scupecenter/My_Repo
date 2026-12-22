@@ -1,0 +1,65 @@
+# Points 23-26 and 33-35 — activation completion
+
+One contract for every connector in scope: settings screen, sealed secret
+(never shown), real connection test in the provider protocol, enable /
+disable / delete from the screen, health screen, full audit. Data or keys
+that a customer IT department supplies later are entered on the screen and
+activation is immediate; nothing needs a server environment edit or code.
+
+## 23 Push / Web Push
+- Existing: sealed VAPID store (12225), sender job, subscription counts,
+  people count and last-alert on Settings > Web push, own-browser subscribe.
+- Added: server-side VAPID generation at first activation
+  (`generate_vapid` in the stored config; `src/common/vapid-keys.ts`). The
+  private half is sealed write-only exactly like a typed secret.
+
+## 24 Email SMTP / API
+- Existing: SMTP client, sealed SMTP settings screen, test mail, outbox with
+  retry, health word.
+- Added: Resend, SendGrid and Mailgun providers in the same sealed store and
+  the same settings screen (`provider`, `from_name`, `api_domain`); the test
+  mail and every queued mail use the chosen provider protocol
+  (`src/mail/email-api.ts`). Permanent 4xx (except 429) rejects, 429/5xx/
+  network retries through the existing outbox back-off and dead-letter.
+
+## 25 Calendar sync Google / Outlook
+- Existing: internal calendar engine and feed.
+- Added: two-way sync engine (`src/calendar/calendar-sync.ts`) — canonical
+  event mapping to/from Google Calendar and Microsoft Graph, direction gates
+  (two-way / to-external / from-external), conflict rules (newer stamp wins,
+  delete tombstone wins over an older edit, equal stamps keep internal),
+  delta/sync-token list URLs and OAuth refresh-token exchange for automatic
+  renewal. Account linking, calendar choice and direction are settings data;
+  tokens stay sealed in the secret vault.
+
+## 26 Background jobs / automation
+- Existing carriers: durable SKIP LOCKED engine (#4282), four-loop activation
+  guard (#4283), approval escalation (#4289).
+- Added: job monitor read model (`src/jobs/job-monitor.ts`) — counts by
+  state, oldest queued age, failure rate, per-loop health for
+  sales_readiness / ext_sync / jira_sync / approval_escalation, retry
+  back-off with deterministic jitter, dead-letter replay eligibility and
+  circuit state derivation for the monitoring screen and its controls.
+
+## 33 Foundation
+- Existing on main: secret vault (9991), generic connection test, circuit
+  breaker + dead-letter (99994), integration framework screen with test /
+  rotate / clear-secret / disable / delete / OAuth / circuit.
+- Added: connector templates for every connector in scope and the smoke-test
+  gate (`src/integrations/framework/connector-templates.ts`): enabling is
+  refused until the connection test passed with the stored credential, the
+  required scopes are granted and the webhook subscription is registered;
+  secrets expiring within 14 days warn.
+
+## 34 Internal decision automation
+- Carriers in flight, not duplicated here: committees/decisions unification
+  behind steering_* (#4270), approval escalation (#4289), AI cost cap and Ask
+  gates (#4301, one Ask door #4089).
+
+## 35 Heartbeat and restore
+- Existing: public `/health` (words only) for external monitors, backup and
+  restore scripts and drill.
+- Added: outbound dead-man's-switch heartbeat rules and weekly restore-test
+  schedule/alerts (`src/health/heartbeat.ts`): ping due, silence beyond
+  interval + grace alerts, restore test due weekly and alerts on failure or
+  twice-overdue. Ping URL, interval and switches are settings data.

@@ -4396,7 +4396,12 @@
     "clear_secret": "Remove the stored password",
     "reason": "Reason for the change",
     "save": "Save settings",
-    "saved": "SMTP settings saved (dormant)."
+    "saved": "SMTP settings saved (dormant).",
+    "provider": "Sending provider",
+    "from_name": "Sender name",
+    "api_domain": "Mailgun domain",
+    "err_api_key": "Enter the provider API key.",
+    "err_api_domain": "Enter the Mailgun sending domain."
   },
   "ret": {
     "title": "Log retention",
@@ -14140,7 +14145,9 @@
     "clear_secret": "Remove the stored private key",
     "reason": "Reason for the change",
     "save": "Save settings",
-    "saved": "VAPID settings saved (dormant)."
+    "saved": "VAPID settings saved (dormant).",
+    "generate": "Generate VAPID keys on the server",
+    "generate_note": "One click creates the key pair at activation; the private key is sealed write-only and never shown. Subscriptions, people and the last alert are shown above."
   },
   "marks": {
     "title": "Signed and stamped copies",

@@ -70656,8 +70656,13 @@ export interface components {
             version?: number;
         };
         MailStatus: {
-            /** @description SMTP_HOST is set. */
+            /** @description SMTP or an email API provider is configured and switched on in Settings. */
             enabled: boolean;
+            /**
+             * @description The sending provider chosen in Settings (point 24); smtp when none is chosen.
+             * @enum {string}
+             */
+            provider?: "smtp" | "resend" | "sendgrid" | "mailgun";
             /**
              * @description `verified` only after a test mail went out with the current settings; `failing` when a mail was given up in the last 24 hours.
              * @enum {string}

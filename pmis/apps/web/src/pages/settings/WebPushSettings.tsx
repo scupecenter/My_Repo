@@ -26,6 +26,7 @@ export function WebPushSettings() {
   const [enabled, setEnabled] = useState(false);
   const [reason, setReason] = useState('');
   const [clearSecret, setClearSecret] = useState(false);
+  const [generate, setGenerate] = useState(false);
   const [seeded, setSeeded] = useState(false);
   // Seed the form once from the stored values: adjusting state during render is the
   // React-recommended alternative to an effect for this.
@@ -38,9 +39,9 @@ export function WebPushSettings() {
   if (!q.data) return <QueryFallback queries={[q]} />;
   const d = q.data;
   const errs: Record<string, string> = {};
-  if (!/^[A-Za-z0-9_-]{80,100}$/.test(publicKey.trim())) errs.publicKey = 'wps.err_public_key';
+  if (!generate && !/^[A-Za-z0-9_-]{80,100}$/.test(publicKey.trim())) errs.publicKey = 'wps.err_public_key';
   if (privateKey.trim() && !/^[A-Za-z0-9_-]{40,50}$/.test(privateKey.trim())) errs.privateKey = 'wps.err_private_key';
-  if (!privateKey.trim() && !stored.data?.has_secret) errs.privateKey = 'wps.err_private_key';
+  if (!generate && !privateKey.trim() && !stored.data?.has_secret) errs.privateKey = 'wps.err_private_key';
   if (!/^(mailto:[^\s@]+@[^\s@]+|https:\/\/[^\s]+)$/.test(subject.trim())) errs.subject = 'wps.err_subject';
   const bad = Object.keys(errs).length > 0;
   return (
@@ -69,6 +70,11 @@ export function WebPushSettings() {
           {errs.subject && <span className="text-xs text-danger">{t(errs.subject)}</span>}
         </label>
         <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" data-testid="wps-generate" checked={generate} onChange={(e) => setGenerate(e.target.checked)} />
+          {t('wps.generate')}
+        </label>
+        <p className="text-xs text-mute">{t('wps.generate_note')}</p>
+        <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" data-testid="wps-enabled" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
           {t('wps.enabled')}
         </label>
@@ -84,8 +90,10 @@ export function WebPushSettings() {
         <button className="btn" data-testid="wps-check" disabled={bad || reason.trim().length < 3 || saveStored.isPending}
           onClick={() => saveStored.mutate(
             { enabled, reason: reason.trim(), version: stored.data?.version, clear_secret: clearSecret,
-              ...(privateKey.trim() ? { secret: privateKey.trim() } : {}),
-              config: { public_key: publicKey.trim(), subject: subject.trim() } },
+              ...(!generate && privateKey.trim() ? { secret: privateKey.trim() } : {}),
+              config: generate
+                ? { subject: subject.trim(), generate_vapid: true }
+                : { public_key: publicKey.trim(), subject: subject.trim() } },
             { onSuccess: () => { setChecked(true); setPrivateKey(''); toast(t('wps.saved')); },
               onError: (err) => toast(errText(err, t)) })}>{t('wps.save')}</button>
         {saveStored.isError && <p className="text-xs text-danger" data-testid="wps-save-error">{errText(saveStored.error, t)}</p>}
