@@ -28,6 +28,7 @@ const MOBILE_OUT_OF_SCOPE = ["mobile writes are diffs that need approval", "no d
 export class Design48MobileService extends Design48SurfaceService {
   constructor(db: DbService, access: AccessService) {
     super(db, access, {
+      governanceLayer: true,
       group: 'mobile', route: 'ai/design48/mobile', items: MOBILE_ITEMS,
       settingsKey: MOBILE_SETTINGS_KEY, defaults: MOBILE_DEFAULTS,
       operations: MOBILE_OPS, outOfScope: MOBILE_OUT_OF_SCOPE, run: runMobile,
