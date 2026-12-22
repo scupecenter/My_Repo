@@ -199,8 +199,8 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 ## 5. Appendix: every foreign key (parent, then children)
 
 <!-- generated:fk-appendix:start -->
-Generated from the 1028 migration folders under `pmis/apps/api/prisma/migrations` on main
-(712 tables, 1117 foreign keys) by
+Generated from the 1033 migration folders under `pmis/apps/api/prisma/migrations` on main
+(724 tables, 1125 foreign keys) by
 `pmis/tools/quality/architecture/generate-diagrams.mjs`; CI regenerates it on
 every push to main and fails on drift. The part in brackets is the
 referencing column(s). Do not hand-edit between the markers.
@@ -229,7 +229,7 @@ referencing column(s). Do not hand-edit between the markers.
 - **company_document_types**: `company_documents` (type_code)
 - **company_onboarding_items**: `company_onboarding` (item_code)
 - **connect_meeting_artifacts**: `connect_meeting_action_items` (artifact_id)
-- **connect_meetings**: `connect_meeting_action_items` (meeting_id), `connect_meeting_artifacts` (meeting_id), `connect_meeting_decisions` (meeting_id), `connect_meeting_participants` (meeting_id), `connect_thread_contexts` (meeting_id), `google_meet_meeting_links` (meeting_id), `steering_meeting_links` (meeting_id), `teams_meeting_links` (meeting_id)
+- **connect_meetings**: `connect_meeting_action_items` (meeting_id), `connect_meeting_artifacts` (meeting_id), `connect_meeting_decisions` (meeting_id), `connect_meeting_participants` (meeting_id), `connect_thread_contexts` (meeting_id), `google_meet_meeting_links` (meeting_id), `steering_meeting_links` (meeting_id), `teams_meeting_links` (meeting_id), `zoom_decision_links` (connect_meeting_id), `zoom_meetings` (connect_meeting_id), `zoom_sync_queue` (connect_meeting_id)
 - **contract_schemas**: `contract_schema_versions` (key)
 - **daily_plan_row_needs**: `pmo_requests` (need_id)
 - **daily_plan_rows**: `daily_plan_row_needs` (plan_row_id), `document_slots` (daily_plan_row_id)
@@ -273,7 +273,7 @@ referencing column(s). Do not hand-edit between the markers.
 - **mail_accounts**: `mail_account_secrets` (account_id), `mail_messages` (account_id), `mail_sync_log` (account_id)
 - **mail_messages**: `mail_message_attachments` (message_id)
 - **mail_shared_inboxes**: `mail_shared_items` (inbox_id), `mail_shared_members` (inbox_id)
-- **marketplace_releases**: `marketplace_requests` (release_id)
+- **marketplace_releases**: `connect_mobile_build_files` (release_id), `marketplace_requests` (release_id)
 - **master_columns**: `master_header_aliases` (letter), `template_task_fields` (master_col)
 - **master_reconciliation_runs**: `hrf_stage_marks` (run_id), `import_uploads` (run_id), `master_reconciliation_diffs` (run_id), `master_reconciliation_rows` (run_id), `mi_apply_jobs` (run_id)
 - **matrix_cells**: `matrix_cell_assignees` (cell_id)
@@ -385,6 +385,7 @@ referencing column(s). Do not hand-edit between the markers.
 - **workflow_definitions**: `phase_gate_rules` (workflow_id), `scenario_task_rules` (workflow_id), `site_workflow_migrations` (from_version_id), `site_workflow_migrations` (to_version_id), `sites` (workflow_version_id), `stage_definitions` (workflow_id), `task_definitions` (workflow_id), `workflow_streams` (workflow_id), `workflow_views` (workflow_id)
 - **workflow_streams**: `stage_definitions` (workflow_id,stream_code)
 - **workflow_views**: `workflow_view_members` (workflow_id,view_code)
+- **zoom_meetings**: `zoom_artifacts` (zoom_meeting_id), `zoom_attendance` (zoom_meeting_id), `zoom_decision_links` (zoom_meeting_id), `zoom_invites` (zoom_meeting_id)
 <!-- generated:fk-appendix:end -->
 
 ```sql

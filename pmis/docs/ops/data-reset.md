@@ -38,7 +38,7 @@ register, the documents, the imports, the Daily Plan and the KPI snapshots with 
 | `notifications` | Notifications, inbox and follows | none | notifications, watches. (`mail_outbox` is a log: KEEP.) |
 | `daily_plan` | Daily Plan | sites | daily_plans, daily_plan_rows. |
 | `kpi` | Project Status and KPI snapshots | sites | progress_snapshots, dash_snapshot_runs, ps_manual_values, ps_manual_plans. |
-| `procurement` | Procurement (PR / PO / WO, assignments) | sites | its register records (procurement, procurement_hlc) with their steps, holders, locks and scope checks, procurement_records, assignment_readiness, Optical Fiber links to its orders, its documents, comments and drafts. |
+| `procurement` | Procurement (PR / PO / WO, assignments) | sites | its register records (procurement, procurement_hlc) with their steps, holders, locks and scope checks, procurement_records, assignment_readiness, HLC links to its orders, its documents, comments and drafts. |
 | `gecol`, `hlc`, `permits`, `warehouse`, `quality`, `issues`, `risks`, `change_control`, `readiness`, `as_built`, `meetings`, `rf_design`, `acquisition`, `dismantle`, `deliverables` | One register each | sites | the register records of that register (permits: all four Permits & HSE registers; quality: Quality and Quality TE) with their steps, holders, locks, documents, comments and drafts, and its typed tables: gecol_records; hlc_records, hlc_legacy_migrations, hlc_pr_links; permit_records; wh_movements, wh_movement_lines, wh_movement_lots, warehouse_serials, warehouse_site_qty; quality_inspections, snags, snag_photos, snag_level_voters; issues; risks; change_requests, site_scope_exceptions; readiness_handover; as_built_records; meetings, meeting_actions; rf_design_records; acquisition_candidates. |
 | `car_dispatcher` | Car Dispatcher bookings (the vehicles stay) | sites, procurement | booking records, vehicle_reservations. |
 | `financial_advances` | Financial Advances | sites, procurement | advance, expense and settlement records. |
@@ -312,6 +312,7 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 | sync_events | KEEP | External-system sync events (migration 4296): the deduplicated inbound/outbound event log. Integration audit history. |
 | releases | KEEP | Releases (migration 4296): version labels, status and target dates. Organisation records. |
 | release_items | KEEP | Release items (migration 4296): the work grouped into each release. Organisation records. |
+| slack_messages | KEEP | Channel chat messages (migration 9986): inbound and outbound channel messages, delivery state and dedup keys. Integration history. |
 | teams_messages | KEEP | Team chat messages (migration 9619): inbound and outbound channel messages, delivery state and dedup keys. Integration history. |
 | teams_meeting_links | KEEP | Teams Graph link per Connect meeting (migration 99986): status, Graph event/meeting ids, join link, recording/transcript/attendance, error. Organisation record, never deleted by a reset. |
 | teams_connection_tests | KEEP | Recorded Teams connection tests (migration 99986): ok flag and per-check detail. Evidence, never deleted by a reset. |
@@ -677,7 +678,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 
 | Table | Kept rows | Reason |
 |---|---|---|
-| register_records | kept records (Contractors register; Car Dispatcher `vehicle`) | Companies, teams, contracts and vehicles are master data; every other record (procurement, Grid Power, Optical Fiber, permits, warehouse, quality, issues, risks, change control, readiness, as-built, meetings, deliverables, dismantle, bookings, financial advances, RF and acquisition) is project data. |
+| register_records | kept records (Contractors register; Car Dispatcher `vehicle`) | Companies, teams, contracts and vehicles are master data; every other record (procurement, GECOL, HLC, permits, warehouse, quality, issues, risks, change control, readiness, as-built, meetings, deliverables, dismantle, bookings, financial advances, RF and acquisition) is project data. |
 | register_steps | of kept records | Approval history of the kept records. |
 | register_level_actors | of kept records | Same. |
 | register_level_voters | of kept records | Same. |
@@ -842,10 +843,10 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | rf_design_records | RF & Design register. |
 | acquisition_candidates | Acquisition register. |
 | procurement_records | Procurement register (assignments included). |
-| gecol_records | Grid Power register. |
+| gecol_records | GECOL register. |
 | hlc_records | fiber register. |
-| hlc_pr_links | Optical Fiber PR links. |
-| hlc_legacy_migrations | Optical Fiber legacy moves. |
+| hlc_pr_links | HLC PR links. |
+| hlc_legacy_migrations | HLC legacy moves. |
 | permit_records | Permits & HSE register. |
 | quality_inspections | Quality register. |
 | issues | Issue Log. |
