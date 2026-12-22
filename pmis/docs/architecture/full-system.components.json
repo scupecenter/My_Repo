@@ -129,7 +129,7 @@
         {
           "id": "zoom",
           "name": "Connect: Zoom",
-          "state": "open",
+          "state": "merged",
           "pr": 4052
         },
         {

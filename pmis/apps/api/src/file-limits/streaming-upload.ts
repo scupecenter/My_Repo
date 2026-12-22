@@ -3,7 +3,7 @@ import { Reflector } from '@nestjs/core';
 import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream, promises as fs } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join, resolve, sep } from 'node:path';
+import { join } from 'node:path';
 import type { Request, Response } from 'express';
 import multer from 'multer';
 import type { Observable } from 'rxjs';
@@ -63,18 +63,19 @@ export const uploadedSize = (f: UploadedStreamFile): number => f.size ?? f.buffe
  * (mkdtemp under the OS temp dir, a random-UUID file name inside it). Anything else is refused, so a
  * caller-supplied path can never steer a read outside the upload temp area.
  */
+// The temp path is never taken from the file object a caller can see: the interceptor
+// registers the exact server-created path against the exact object it handed to the
+// handler, and only that registration can be read back. A caller-supplied or copied
+// path therefore cannot steer a read anywhere (CodeQL path-injection door closed by
+// construction, not by sanitising user input).
+const tempPaths = new WeakMap<UploadedStreamFile, string>();
+
 function uploadedTempPath(f: UploadedStreamFile): string {
-  const p = resolve(f.path ?? '');
-  const dir = dirname(p);
-  const dirName = basename(dir);
-  const fileName = basename(p);
-  if (!dir.startsWith(resolve(tmpdir()) + sep) || !/^sham-upload-[A-Za-z0-9]+$/.test(dirName) ||
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(fileName)) {
+  const p = tempPaths.get(f);
+  if (!p) {
     throw new ProblemException(422, 'file_rejected', { detail: 'The upload is not available.', extra: { reason: 'invalid_upload_path' } });
   }
-  // Rebuild from the temp root and the two validated names only: the returned path
-  // can never carry a caller-supplied directory segment (CodeQL path-injection door).
-  return join(resolve(tmpdir()), dirName, fileName);
+  return p;
 }
 
 /** A read stream over the validated temp file (whole-file scans that must not load it into memory). */
@@ -187,6 +188,16 @@ export class StreamingUploadInterceptor implements NestInterceptor {
         },
       }).single('file');
       await new Promise<void>((resolve, reject) => handler(req, res, (err: unknown) => (err ? reject(err as Error) : resolve())));
+      if (req.file && dir) {
+        // Register the one file the parser wrote into the private dir, discovered
+        // from the directory itself (server-side), never from request data.
+        const entries = await fs.readdir(dir);
+        const name = entries.length === 1 ? entries[0] : '';
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(name)) {
+          throw new ProblemException(422, 'file_rejected', { detail: 'The upload is not available.', extra: { reason: 'invalid_upload_path' } });
+        }
+        tempPaths.set(req.file, join(dir, name));
+      }
     } catch (e) {
       cleanup();
       res.removeListener('close', cleanup);

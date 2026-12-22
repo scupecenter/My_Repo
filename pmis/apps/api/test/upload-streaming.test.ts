@@ -5,7 +5,8 @@ import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { afterEach, describe, expect, it } from 'vitest';
 import { declaredOverCap, effectiveCapBytes, InflightGate } from '../src/common/upload-gate';
-import { StreamingUploadInterceptor } from '../src/file-limits/streaming-upload';
+import { StreamingUploadInterceptor, uploadedHead, uploadedSha256, type UploadedStreamFile } from '../src/file-limits/streaming-upload';
+import { createHash } from 'node:crypto';
 import { applyFileLimits, resetFileLimits } from '../src/file-limits/file-limits';
 import { sniffFile, SNIFF_IN_MEMORY_BYTES } from '../src/documents/sniff';
 
@@ -101,6 +102,22 @@ describe('streaming upload interceptor (ARCH46-24)', () => {
     expect(await fs.readFile(file.path!, 'utf8')).toBe('hello streamed world');
     f.res.emit('close');
     await expect.poll(async () => fs.access(file.path!).then(() => 'present', () => 'gone'), { timeout: 5000 }).toBe('gone');
+  });
+
+  it('streams a large file to disk and reads it back by head and hash, never as a buffer', async () => {
+    const big = Buffer.alloc(8 * 1024 * 1024, 0x62);
+    const { body, contentType } = multipart(big, 'big.bin');
+    const f = fakeContext({ routeCapBytes: null }, body, contentType);
+    await f.interceptor.intercept(f.context as never, f.next as never);
+    const file = f.req.file as UploadedStreamFile;
+    expect(file.buffer).toBeUndefined();
+    expect(file.size).toBe(big.length);
+    expect(await uploadedSha256(file)).toBe(createHash('sha256').update(big).digest('hex'));
+    expect((await uploadedHead(file, 1024)).length).toBe(1024);
+    // A copied/forged file object carrying the same path is refused: only the exact
+    // object the interceptor registered can be read.
+    await expect(uploadedSha256({ ...file })).rejects.toMatchObject({ code: 'file_rejected' });
+    f.res.emit('close');
   });
 
   it('refuses a declared oversize with a clear 413 before reading, audited and alerted', async () => {
