@@ -33,6 +33,10 @@ export interface InboundSource {
   mode: "create_draft" | "propose_change";
   match_field: string | null;
   pending_proposals: number;
+  link_id?: string | null;
+  match_mode?: "create" | "match" | "upsert";
+  match_key?: string | null;
+  ops_enabled?: boolean;
   rev: number;
   keys: InboundKey[];
   today: { accepted: number; dry_run: number; rejected: number; retry: number };
