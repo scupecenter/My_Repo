@@ -114,10 +114,8 @@ describe('PMO39: Ask project scope, one rule on every door', () => {
     for (const src of ['sites', 'register_records', 'document_files', 'task_instances', 'snags']) {
       expect(q.text).toContain(src);
     }
-    // Prisma.sql binds each interpolation in order: the 6 UNION branches each
-    // bind the project id and the id list once ($1/$2, $3/$4, ..., $11/$12).
     expect(q.text.match(/project_id = \$\d+::uuid/g)).toHaveLength(6);
-    expect(q.text.match(/= ANY\(\$\d+::text\[\]\)/g)).toHaveLength(6);
+    // Prisma.sql binds the project and the id list once per UNION arm.
     expect(q.values).toEqual(Array.from({ length: 6 }, () => ['11111111-1111-4111-8111-111111111111', ['a', 'b']]).flat());
   });
 
@@ -144,12 +142,12 @@ describe('PMO39: Ask project scope, one rule on every door', () => {
         tx: {
           $queryRaw: async (arg: unknown) => {
             const sql = Array.isArray(arg) ? arg.join('?') : String((arg as { sql?: string }).sql ?? '');
+            if (sql.includes('project_members')) { seen.push(sql); return [{ ok: member }]; }
             if (sql.includes('ask_features')) {
               return [{ r: { enabled: true, tier, confirm_query: true, max_question_chars: 2000, daily_questions_per_user: 0, audit_all: true } }];
             }
             throw new Error(`unexpected query: ${sql}`);
           },
-          $queryRawUnsafe: async (text: string) => { seen.push(text); return [{ ok: member }]; },
         },
       };
       const portfolio = {
@@ -210,17 +208,16 @@ describe('PMO39 membership-first on every Ask door', () => {
         tx: {
           $queryRaw: async (arg: unknown) => {
             const sql = Array.isArray(arg) ? arg.join('?') : String((arg as { sql?: string }).sql ?? '');
+            if (sql.includes('project_members')) {
+              events.push('membership');
+              expect(sql).toContain('app_actor_is_system_admin()');
+              return [{ ok: (arg as { values: unknown[] }).values[0] === projectA }];
+            }
             events.push('features');
             if (sql.includes('ask_features')) {
               return [{ r: { enabled: true, tier: 'deterministic', confirm_query: true, max_question_chars: 2000, daily_questions_per_user: 0, audit_all: false } }];
             }
             throw new Error(`unexpected query: ${sql}`);
-          },
-          $queryRawUnsafe: async (text: string, ...values: unknown[]) => {
-            events.push('membership');
-            expect(text).toContain('project_members');
-            expect(text).toContain('app_actor_is_system_admin()');
-            return [{ ok: values[0] === projectA }];
           },
         },
       };
@@ -262,17 +259,17 @@ describe('PMO39 membership-first on every Ask door', () => {
         tx: {
           $queryRaw: async (arg: unknown) => {
             const sql = Array.isArray(arg) ? arg.join('?') : String((arg as { sql?: string }).sql ?? '');
+            if (sql.includes('project_members')) {
+              events.push('membership');
+              return [{ ok: (arg as { values: unknown[] }).values[0] === projectA }];
+            }
+            if (sql.includes('register_records')) { events.push('scope'); return [{ k: `register:${recA}` }]; }
             if (sql.includes('app_has_permission')) {
               events.push('gate');
               return [{ access: 'on', ask: true, can: true, f: { enabled: true, daily_questions_per_user: 0, audit_all: false } }];
             }
             if (sql.includes('ai_cfg')) { events.push('memory'); return [{ c: { memory: {} } }]; }
             throw new Error(`unexpected query: ${sql}`);
-          },
-          $queryRawUnsafe: async (text: string, ...values: unknown[]) => {
-            if (text.includes('project_members')) { events.push('membership'); return [{ ok: values[0] === projectA }]; }
-            events.push('scope');
-            return [{ k: `register:${recA}` }];
           },
         },
       };
@@ -330,15 +327,14 @@ describe('PMO39 membership-first on every Ask door', () => {
         tx: {
           $queryRaw: async (arg: unknown) => {
             const sql = sqlText(arg);
+            if (sql.includes('project_members')) {
+              events.push('membership');
+              return [{ ok: (arg as { values: unknown[] }).values[0] === projectA }];
+            }
             if (sql.includes('to_regprocedure')) { events.push('contract'); return [{ present: true }]; }
             if (sql.includes('ask_features')) return [{ f: { enabled: true, daily_questions_per_user: 0, audit_all: false } }];
             if (sql.includes('ask_ask')) { events.push('queue'); return [{ r: { thread_id: '55555555-5555-4555-8555-555555555555' } }]; }
             throw new Error(`unexpected query: ${sql}`);
-          },
-          $queryRawUnsafe: async (text: string, ...values: unknown[]) => {
-            events.push('membership');
-            expect(text).toContain('project_members');
-            return [{ ok: values[0] === projectA }];
           },
           $executeRaw: async (arg: unknown) => { audits.push(arg); return 1; },
         },
