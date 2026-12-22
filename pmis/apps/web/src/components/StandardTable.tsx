@@ -41,6 +41,8 @@ export type StdCol<T> = {
   action?: boolean;
   /** the cell holds several lines (chips, details): it is not cut to one line */
   multi?: boolean;
+  /** TA-9: the cell is an edit control (input, select, checkbox): not cut to one line, and `text` is its current value for search and export */
+  edit?: boolean;
 };
 
 export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId, rowAttrs, views, filter, rowExpand, headTestId, noun = 'items', loading, error, onRetry, empty, onOpen, activeId, extra, primary, more, exportName, query, onQuery, searchTestId, hasMore, onMore, loadingMore, total, sort, caption, children, selectable, selected, onSelectedChange, totals, pageSize, columnFilters }: {
@@ -200,7 +202,7 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
                 )}
                 {tbl.cols.map((c) => {
                   const p = pin(c, sel, tbl.cols);
-                  return <div key={c.id} role="cell" data-col={c.id} className={`min-w-0 px-2 ${byId.get(c.id)?.multi ? 'py-1' : 'truncate'} ${p.className}`} style={p.style}>{byId.get(c.id)?.cell(r)}</div>;
+                  return <div key={c.id} role="cell" data-col={c.id} className={`min-w-0 px-2 ${(byId.get(c.id)?.multi || byId.get(c.id)?.edit) ? 'py-1' : 'truncate'} ${p.className}`} style={p.style}>{byId.get(c.id)?.cell(r)}</div>;
                 })}
               </div>
               {rowExpand?.(r)}
