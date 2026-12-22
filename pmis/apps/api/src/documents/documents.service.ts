@@ -17,7 +17,7 @@ import { readExifDate } from './exif';
 import { attachmentHeader, cleanOriginalName, displayName, NameParts } from './naming';
 import { evalRule } from './rules';
 import { formatAllowed, sniff, sniffFile } from './sniff';
-import { storeUploaded, uploadedBytes, uploadedHead, uploadedSha256, uploadedSize, type UploadedStreamFile } from '../common/streaming-upload';
+import { storeUploaded, uploadedBytes, uploadedHead, uploadedSha256, uploadedSize, type UploadedStreamFile } from '../file-limits/streaming-upload';
 import { StorageService, newObjectKey } from './storage.service';
 import { thumbKeysOf } from '../common/thumbs';
 import { suggestSlots } from './suggest';

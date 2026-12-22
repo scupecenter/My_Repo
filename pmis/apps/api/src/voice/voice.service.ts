@@ -7,7 +7,7 @@ import { DbService } from '../db/db.service';
 import { DoorService } from '../platform/db-door';
 import { StorageService, newObjectKey } from '../documents/storage.service';
 import { sniffAudio } from './voice-sniff';
-import { storeUploaded, uploadedHead, uploadedSha256, uploadedSize, type UploadedStreamFile } from '../common/streaming-upload';
+import { storeUploaded, uploadedHead, uploadedSha256, uploadedSize, type UploadedStreamFile } from '../file-limits/streaming-upload';
 import { APPROVED_VOICES, clampSpeechRate, generatedSpeechLabel, voiceUseGate } from './approved-voices';
 
 type Json = Record<string, unknown>;

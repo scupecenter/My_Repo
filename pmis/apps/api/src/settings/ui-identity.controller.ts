@@ -5,7 +5,7 @@ import { Auth, Public } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { manifestOf, UI_LOGO_MAX_BYTES, UiAssetDto, UiIdentityDto, UiIdentityService, UiProductNameDto, UiPublicIdentityDto } from './ui-identity.service';
 import { downloadHeaders } from '../documents/naming';
-import { StreamingUpload, StreamingUploadInterceptor, uploadedBytes, type UploadedStreamFile } from '../common/streaming-upload';
+import { StreamingUpload, StreamingUploadInterceptor, uploadedBytes, type UploadedStreamFile } from '../file-limits/streaming-upload';
 
 /** Contract `settings` (0.15.41, migration 0130): GET and PUT /settings/identity, the organization default UI design. */
 @Controller('settings/identity')

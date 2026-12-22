@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { uploadedBytes, type UploadedStreamFile } from '../common/streaming-upload';
+import { uploadedBytes, type UploadedStreamFile } from '../file-limits/streaming-upload';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';

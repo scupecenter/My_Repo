@@ -201,6 +201,14 @@ export const SNIFF_IN_MEMORY_BYTES = 16 * 1024 * 1024;
 
 export async function sniffFile(path: string, size: number, fileName = ''): Promise<SniffResult> {
   const { createReadStream, promises: fs } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { resolve, sep } = await import('node:path');
+  // Only a file inside the OS temp area (the streaming-upload temp file) is ever sniffed from disk;
+  // a path anywhere else is refused, never read.
+  path = resolve(path);
+  if (!path.startsWith(resolve(tmpdir()) + sep)) return no('unknown_type', 'The file type is not recognised.');
+  if (!Number.isFinite(size) || size < 0) return no('unknown_type', 'The file type is not recognised.');
+  size = Math.floor(size);
   if (size <= SNIFF_IN_MEMORY_BYTES) return sniff(await fs.readFile(path), fileName);
   const fh = await fs.open(path, 'r');
   let head: Buffer;
@@ -282,7 +290,8 @@ export async function sniffFile(path: string, size: number, fileName = ''): Prom
 async function sniffZipFile(path: string, size: number, fs: typeof import('node:fs').promises): Promise<SniffResult> {
   const fh = await fs.open(path, 'r');
   try {
-    const tailLen = Math.min(size, 22 + 65535);
+    if (!Number.isFinite(size) || size < 22) return no('archive', 'Archives are not accepted.');
+    const tailLen = size < 22 + 65535 ? Math.floor(size) : 22 + 65535;
     const tail = Buffer.alloc(tailLen);
     await fh.read(tail, 0, tailLen, size - tailLen);
     let eocd = -1;

@@ -4,7 +4,7 @@ The product is one Enterprise Project Management (EPM) system for telecom projec
 
 The living C4 model is [`pmis/docs/architecture/c4/workspace.dsl`](pmis/docs/architecture/c4/workspace.dsl) (Structurizr), checked continuously in CI against `pmis/tools/quality/structurizr/inventory.json`; see [`pmis/docs/architecture/c4/README.md`](pmis/docs/architecture/c4/README.md). Where this page and the measured inventory disagree, the inventory and the code win and this page is corrected in the same carrier.
 
-Two diagrams, never mixed: [`pmis/docs/architecture/merged-system.md`](pmis/docs/architecture/merged-system.md) is the official diagram of the merged system on `main` only, generated from the C4 export; [`pmis/docs/architecture/full-system.md`](pmis/docs/architecture/full-system.md) shows the whole system merged + unmerged with every component tagged merged or open with its carrier PR. Both, and the foreign-key appendix of [`pmis/docs/reference/relations-map.md`](pmis/docs/reference/relations-map.md) generated from the current migrations, are regenerated and checked by CI on every push to `main` (every merge) and fail on drift (`architecture-diagrams` workflow, generator `pmis/tools/quality/architecture/generate-diagrams.mjs`).
+Two diagrams, never mixed: [`pmis/docs/architecture/merged-system.md`](pmis/docs/architecture/merged-system.md) is the official diagram of the merged system on `main` only, generated from the C4 export; [`pmis/docs/architecture/full-system.md`](pmis/docs/architecture/full-system.md) shows the whole system merged + unmerged with every component tagged merged or open with its carrier PR. Both, and the foreign-key appendix of [`pmis/docs/reference/relations-map.md`](pmis/docs/reference/relations-map.md) generated from the current migrations, are regenerated automatically by CI on every push to `main` (every merge), which refreshes the merged/open tags and uploads the regenerated files as the `architecture-regenerated` artifact for committing back; pull requests touching architecture inputs fail on drift (`architecture-diagrams` workflow, generator `pmis/tools/quality/architecture/generate-diagrams.mjs`).
 
 ## 1. The system in one picture
 
@@ -59,7 +59,7 @@ Rights are not coded in the API. They come from the responsibility matrix (modul
 
 ## 4. Modules of the API
 
-The API modules under `pmis/apps/api/src` are grouped below by area; the table lists every one of the 130 tracked module folders.
+The API modules under `pmis/apps/api/src` are grouped below by area; the table lists every one of the 131 tracked module folders.
 
 | Group | Modules |
 |---|---|
@@ -70,7 +70,7 @@ The API modules under `pmis/apps/api/src` are grouped below by area; the table l
 | Work and collaboration | `daily-plan`, `follow`, `status-updates`, `messages`, `announcements`, `notifications`, `push`, `mail` |
 | Dashboards and insight | `dashboard`, `insights`, `me` |
 | Platform | `settings`, `logs`, `jobs`, `ops`, `config`, `db`, `common` |
-| PMO and governance | `pmo`, `pmo-allocation`, `pmo-baseline`, `pmo-benefits`, `pmo-demand`, `pmo-exports`, `pmo-features`, `pmo-foundation`, `pmo-governance`, `pmo-integration`, `pmo-path`, `pmo-predictive`, `pmo-reports`, `pmo-risk`, `pmo-wbs`, `pmo-wbs21`, `pmo14`, `approvals`, `approvals-engine`, `portfolio-insight`, `portfolios`, `steering-committee` |
+| PMO and governance | `pmo`, `pmo-allocation`, `pmo-baseline`, `pmo-benefits`, `pmo-demand`, `pmo-exports`, `pmo-features`, `pmo-foundation`, `pmo-governance`, `pmo-integration`, `pmo-path`, `pmo-predictive`, `pmo-reports`, `pmo-risk`, `pmo-wbs`, `pmo-wbs21`, `pmo14`, `approvals`, `approvals-engine`, `portfolio-insight`, `portfolios`, `projects`, `steering-committee` |
 | Engines and shared surfaces | `engines`, `engines-hub`, `template-engine`, `entity-locks`, `excel`, `pdf`, `gis`, `maps`, `weather`, `health` |
 | AI, Ask and Connect | `ai`, `ai-design48`, `ai-governance52`, `ai-qal22`, `ask`, `connect-advanced`, `connect-ask`, `connect-mobile`, `integrations`, `imports` |
 | Operations and insight | `acceptance`, `advanced-ops`, `attendance`, `automation-ops`, `bi`, `board-pack`, `capacity`, `comments`, `contract-lifecycle`, `field-forms`, `file-limits`, `intake`, `knowledge`, `knowledge-base`, `labels`, `mailbox`, `meeting-carry`, `meetings`, `perf`, `platform`, `record-templates`, `relations`, `reports`, `rollout-plan`, `sales-readiness`, `schedules`, `time`, `voice`, `wiki` |
@@ -123,16 +123,16 @@ The checks GitHub requires for `main` are listed in [Contributing](CONTRIBUTING.
 
 ## 8. Numbers and how to recount them
 
-<!-- architecture-snapshot: {"migrations": 1024, "mirrors": 1024, "models": 238, "enums": 35, "paths": 2182, "operations": 2733, "apiDirs": 130, "webPages": 456, "apiTests": 835, "webTests": 702} -->
-| Fact | Value on 2026-12-20 | Recount |
+<!-- architecture-snapshot: {"migrations": 1030, "mirrors": 1030, "models": 238, "enums": 35, "paths": 2194, "operations": 2748, "apiDirs": 131, "webPages": 458, "apiTests": 841, "webTests": 702} -->
+| Fact | Value on 2026-12-22 | Recount |
 |---|---|---|
-| Prisma migrations | 1024 folders, highest `99992` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
-| SQL mirrors | 1024 files, highest `99992` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
+| Prisma migrations | 1030 folders, highest `99995` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
+| SQL mirrors | 1030 files, highest `99995` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
 | Prisma models and enums | 238 and 35 | `grep -c '^model ' pmis/apps/api/prisma/schema.prisma` |
-| API paths and operations | 2182 and 2733 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
-| API module folders | 130 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
-| Web pages | 456 entries in `pmis/apps/web/src/pages` | `ls pmis/apps/web/src/pages \| wc -l` |
-| API test files | 835 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
+| API paths and operations | 2194 and 2748 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
+| API module folders | 131 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
+| Web pages | 458 entries in `pmis/apps/web/src/pages` | `ls pmis/apps/web/src/pages \| wc -l` |
+| API test files | 841 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
 | Web test files | 702 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
 
 These numbers are recounted by the architecture gate
@@ -142,20 +142,21 @@ the same pull request, or the gate fails.
 
 The contract version is the `version:` line (line 4) of `pmis/contracts/openapi.yaml`. Each change adds a line to the Versions list inside it; the highest number in that list is the current contract.
 
-## 9. Latest audit state (2026-12-21)
+## 9. Latest audit state (2026-12-22)
 
-Rebuilt from the Master (decision 490) and live GitHub state. The 54-item
-security and architecture-audit scope is **53 executed and pushed plus 1
-remaining**: ARCH46-11, the `pmis/` to `sham/` rename (#3497), which merges
-absolutely last after every carrier still editing inside `pmis/`. Executed
-and pushed is not merged and not operationally accepted; checking and
-merging continue separately, by priority, on exact heads.
+Refreshed from live GitHub state on 2026-12-22 (main `43d31161ba63`). The 68 SonarQube issues that failed the ratchet gate on `main` were fixed and merged in #4083 with the gate green on its exact head, and register two-perspectives #4068 merged. The 54-item security and
+architecture-audit scope is **54 executed and pushed plus 0 remaining**.
+ARCH46-11, the `pmis/` to `sham/` rename (#3497), is coded and pushed and
+merges absolutely last after every carrier still editing inside `pmis/`
+(rebuilt over the final `main` if `main` moves first). Executed and pushed
+is not merged and not operationally accepted; checking and merging continue
+separately, by priority, on exact heads.
 
 What the audit changed in the picture: Steering Committee is merged on
-`main` above PMO (#4050), with committee decision links reading it (#3980);
+`main` above PMO (#4050), with committee decision links reading it (#3980 merged);
 central registers live in the PMO layer as the single source of truth and
 appear inside each project filtered to that project's data and permissions
-(#4068), Site Hub and Dismantle being perspectives on the same source,
+(#4068 merged), Site Hub and Dismantle being perspectives on the same source,
 never a second register (#1156 merged); one engine per concern behind
 declared module boundaries, one settings gateway, and one event bus with
 order, dedupe, retry and dead-letter handling (#4068); a single SSO stack

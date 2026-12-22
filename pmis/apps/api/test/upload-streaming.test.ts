@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { afterEach, describe, expect, it } from 'vitest';
 import { declaredOverCap, effectiveCapBytes, InflightGate } from '../src/common/upload-gate';
-import { StreamingUploadInterceptor } from '../src/common/streaming-upload';
+import { StreamingUploadInterceptor } from '../src/file-limits/streaming-upload';
 import { applyFileLimits, resetFileLimits } from '../src/file-limits/file-limits';
 import { sniffFile, SNIFF_IN_MEMORY_BYTES } from '../src/documents/sniff';
 
@@ -78,10 +78,9 @@ function fakeContext(opts: unknown, body: Buffer, contentType: string, contentLe
   };
   const reflector = { getAllAndOverride: () => opts };
   const logs: unknown[] = [];
-  const syslog = { write: async (...a: unknown[]) => { logs.push(a); } };
   const alerts: unknown[] = [];
-  const db = { tx: { $executeRaw: async (...a: unknown[]) => { alerts.push(a); return 1; } } };
-  const interceptor = new StreamingUploadInterceptor(reflector as never, syslog as never, db as never);
+  const syslog = { write: async (...a: unknown[]) => { logs.push(a); }, securityAlert: async (...a: unknown[]) => { alerts.push(a); } };
+  const interceptor = new StreamingUploadInterceptor(reflector as never, syslog as never);
   let handled = false;
   const next = { handle: () => { handled = true; return 'handled'; } };
   return { req, res, context, interceptor, next, logs, alerts, handled: () => handled };

@@ -5,7 +5,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { DocumentsService } from './documents.service';
-import { StreamingUpload, StreamingUploadInterceptor, type UploadedStreamFile } from '../common/streaming-upload';
+import { StreamingUpload, StreamingUploadInterceptor, type UploadedStreamFile } from '../file-limits/streaming-upload';
 import { LibraryService } from './library.service';
 import { ZipService } from './zip.service';
 

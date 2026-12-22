@@ -7,7 +7,7 @@ import { problems } from '../common/problem';
 import { ExportAction } from '../security/export-lock';
 import { CHAT_MAX_FILE_BYTES, MessageAttachmentDto, MessageContactsDto, MessageTaskProposalDto, MessageThreadDto, MessageThreadSummaryDto, MessagesService } from './messages.service';
 import type { Query as QueryParams } from '../common/query';
-import { StreamingUpload, StreamingUploadInterceptor, type UploadedStreamFile } from '../common/streaming-upload';
+import { StreamingUpload, StreamingUploadInterceptor, type UploadedStreamFile } from '../file-limits/streaming-upload';
 
 // ARCH46-24 (12624): streamed to disk under the admin's upload limits; the chat caps still apply in the service.
 const attachmentUpload = () => StreamingUpload({ routeCapBytes: 100 * 1024 * 1024, fields: 2, parts: 4 });

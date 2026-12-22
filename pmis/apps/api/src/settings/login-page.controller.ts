@@ -5,7 +5,7 @@ import { Auth, Public } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { LoginPageDto, LoginPagePublicDto, LoginPageService } from './login-page.service';
 import { downloadHeaders } from '../documents/naming';
-import { StreamingUpload, StreamingUploadInterceptor, uploadedBytes, type UploadedStreamFile } from '../common/streaming-upload';
+import { StreamingUpload, StreamingUploadInterceptor, uploadedBytes, type UploadedStreamFile } from '../file-limits/streaming-upload';
 
 /**
  * Contract `settings` (0.15.97, migration 0197): GET and PUT /settings/login-page, the sign-in page settings, and

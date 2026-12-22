@@ -5,7 +5,7 @@ import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { CompanyRecordsService, COMPANY_FILE_MAX_BYTES } from './company-records.service';
 import { ExportAction } from '../security/export-lock';
-import { StreamingUpload, StreamingUploadInterceptor, type UploadedStreamFile } from '../common/streaming-upload';
+import { StreamingUpload, StreamingUploadInterceptor, type UploadedStreamFile } from '../file-limits/streaming-upload';
 
 // ARCH46-24 (12624): streamed to disk; the company_file_max_mb setting still applies in the service.
 const upload = () => StreamingUpload({ routeCapBytes: COMPANY_FILE_MAX_BYTES, fields: 12, parts: 14 });

@@ -12,7 +12,7 @@ import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { attachmentHeader, cleanOriginalName } from '../documents/naming';
 import { sniff, sniffFile } from '../documents/sniff';
-import { storeUploaded, uploadedSha256, uploadedSize, type UploadedStreamFile } from '../common/streaming-upload';
+import { storeUploaded, uploadedSha256, uploadedSize, type UploadedStreamFile } from '../file-limits/streaming-upload';
 import { StorageService, newObjectKey } from '../documents/storage.service';
 
 type Json = Record<string, unknown>;

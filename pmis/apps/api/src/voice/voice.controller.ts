@@ -7,7 +7,7 @@ import { IdempotencyService } from '../db/idempotency.service';
 import { VoiceService } from './voice.service';
 import { downloadHeaders } from '../documents/naming';
 import { parseRange } from './voice-sniff';
-import { StreamingUpload, StreamingUploadInterceptor, uploadedSha256, type UploadedStreamFile } from '../common/streaming-upload';
+import { StreamingUpload, StreamingUploadInterceptor, uploadedSha256, type UploadedStreamFile } from '../file-limits/streaming-upload';
 
 type Json = Record<string, unknown>;
 // ARCH46-24 (12624): streamed to disk; the voice max_mb setting still applies in the service.

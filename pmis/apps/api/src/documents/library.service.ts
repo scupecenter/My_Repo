@@ -14,7 +14,7 @@ import { DbService } from '../db/db.service';
 import { TaskViewService } from './task-view.service';
 import { cleanOriginalName } from './naming';
 import { sniff, sniffFile } from './sniff';
-import { storeUploaded, uploadedSha256, uploadedSize, type UploadedStreamFile } from '../common/streaming-upload';
+import { storeUploaded, uploadedSha256, uploadedSize, type UploadedStreamFile } from '../file-limits/streaming-upload';
 import { StorageService, newObjectKey } from './storage.service';
 
 const reason = z.string().trim().min(3).max(1000);

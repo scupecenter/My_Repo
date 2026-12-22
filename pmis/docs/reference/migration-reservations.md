@@ -7,10 +7,20 @@ registry/tree mismatches all fail).
 
 ## How to reserve
 
-1. Before writing a migration, pick a number that is not in the table below,
-   not contested, and not present on `main`.
+1. Before writing a migration, allocate its number automatically:
+   `node pmis/tools/checks/merge-gates.mjs allocate-migration --live`
+   (add `--guard` for a late-bound guard migration in the 99900 range). The
+   allocator returns one above the highest number used, reserved or
+   contested on `main` and in this tree - never a low gap, because
+   migrations apply in lexicographic name order and a gap number would
+   replay before the objects it builds on.
 2. Add your row to this table **in the same pull request** as the migration.
-   The row is the reservation; the first merged row wins the number.
+   The row is the reservation; the first merged row wins the number. The
+   merge-gate workflow checks every carrier's claims against live `main`
+   and this registry (`merge-gates.mjs collisions-live`) and blocks a
+   carrier whose number is already held for a different migration, and
+   strict branch protection means the losing claimant must update with
+   `main` - and renumber - before it can merge.
 3. If your number is contested (table at the end), renumber before merge:
    the pull request that keeps the number is the one named as keeper, every
    other claimant moves to a free number and updates its mirror, spec,
@@ -199,6 +209,7 @@ migrations are documented exceptions below, not renames.
 | 10521 | data_quality_trends | main |
 | 10522 | data_quality_anomaly | main |
 | 10570 | milestone_weight_suggestion | #4018 (after #3931, migration 10030) |
+| 10602 | committee_policy_project_links | #3980 (over #4050 steering committee 12340; decision_ref reader, sorts before 12340) |
 | 10800 | password_reset_min_timing | main |
 | 10860 | client_setup | #4024 (before #4025) |
 | 10870 | client_setup_onboarding | #4025 (after #4024, same Client Setup tab) |
@@ -396,6 +407,8 @@ historical exceptions so the gate can run on any tree.
 | 99975 | report_export_pdf_activation | #3990 (DIRECT-ACT-48: PDF engine activation in the pmo_exports setting — enabled, admin-entered Chromium path, sandbox switch, test and clear from Settings > PMO export; pdf_engine_cfg() is the no-session central reader for the PMO export, the weekly pack and the health check; no server environment; sorts after 9630/9959 and before 9998) |
 | 12340 | steering_committee | #4050 |
 | 99991 | steering_connect_bridge_guard | #4050 (Connect-bridge FK/triggers for 12340; 12340 replays before 2120_meetings in lexicographic order so connect_meetings does not exist yet; guard also declares steering.committee in the settings registry, registers the steering_committee job and grants the reset role on the steering tables; it defines no function or table and no policy applies to PUBLIC, so the 9997 policy sweep and 9998 definer patch stay final) |
+| 99993 | committee_policy_links_guard | #3980 (late binding for 10602: project_register_links projects FK and settings-registry declarations for committee.policy_links and projects.register_links; 10602 replays before 9643 projects and 9639 settings registry in lexicographic order; defines no function or table and no policy applies to PUBLIC, so the 9997 policy sweep and 9998 definer patch stay final) |
+| 99994 | integration_circuit_deadletter | #4068 (architecture audit item 45: circuit breaker per integration with threshold/open/half-open settings, automated dead-letter requeue with audit + alert on the event bus, ERP and outbound queues, visible OAuth refresh-token expiry; sorts after 9991/9576/4298 so every table it touches exists) |
 
 | 9997 | rls_policy_roles | #4065 (Strix 2026-12-18: no RLS policy applies to PUBLIC; 9997 sorts after every migration open at triage time except 9998 definer doors and 9999 catalogue-only, neither of which creates a policy, so the ALTER POLICY sweep is final in lexicographic order and app_grants.sql re-runs it at every deploy) |
 | 10285 | pmo_dashboard_templates | #3977 (PMO dashboard templates) |
@@ -414,3 +427,6 @@ historical exceptions so the gate can run on any tree.
 | 12315 | identity_rls | #4065 (TEST2-20261218-55: the ten identity/assignment tables enable and force RLS with named-role policies; renumbered 2026-12-19 from 12312, trust_core keeper in #1536, after 12313 daily_plan_photo_read_doors here and 12314 esign_envelope_lifecycle in #3901; still sorts before the 8853 role rename whose OID-preserving rename carries the policies to the sham_* spellings) |
 | 12416 | site_hub_project_pin | #1156 (Site Hub storage door: the Site Hub definition pinned into a PLC project copy at approval is stored server-side from the live ui.features site_hub names with its version and fingerprint in plc_project_site_hub_pins; rows fill site_hub_pin in the project perspective, publishing a newer definition never rewrites a pinned project; 12414 is slice 1, 12415 is slice 3, 12424 is #4067) |
 | 9994 | site_hub_automation_late_binding | #1156 (Site Hub slice 3, decision 450, item 9662: late binding for 12415, renumbered from 9995 on the union with main 2d88e29cdd28 because 9995 is deviation_alerts in #3990 on main; which replays in lexicographic order before 9643 projects, 9799 rollout_plans and register_records exist and before 4297 defines automation_settings_changed_trg; installs the guarded generation/line/identity/source-event triggers, the definer grant and the narrowed settings trigger function once the tables exist; guarded and idempotent, no new table, role or default) |
+| 4298 | automation_event_bus_order | #4068 (architecture audit item 17: ordered event bus over the 4297 outbox — seq + subject_key head-of-line drain, dead-letter visibility/replay, seeded-OFF hourly automation_event_bus tick; sorts after 4297, number free on main and in this registry 2026-12-21) |
+| 12624 | upload_ai_streaming_limits | #4080 (ARCH46-24: uploads stream to a private temp file under admin-controlled files.limits caps/concurrency/in-flight budget, AI JSON bodies bounded the same way; 0 removes a limit without switching its feature off; lexicographic order replays 12624 before 2771_file_limits, so the eleven-key doors are re-applied final by guard 99995) |
+| 99995 | upload_ai_streaming_limits_guard | #4080 (late binding for 12624: identical file_limits_json/admin_save_file_limits text re-applied after 2771/9639/9642 and before the 9997 policy sweep and 9998 definer-door patch, so a fresh database keeps the ARCH46-24 limits; defines no table or policy) |

@@ -3,17 +3,15 @@ import { Reflector } from '@nestjs/core';
 import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream, promises as fs } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, dirname, join, resolve, sep } from 'node:path';
 import type { Request, Response } from 'express';
 import multer from 'multer';
 import type { Observable } from 'rxjs';
-import { Prisma } from '../generated/prisma/client';
 import type { AuthContext } from '../auth/auth.types';
 import { SyslogService } from '../auth/syslog.service';
-import { DbService } from '../db/db.service';
-import { fileLimit } from '../file-limits/file-limits';
-import { ProblemException } from './problem';
-import { declaredOverCap, effectiveCapBytes, uploadGate } from './upload-gate';
+import { fileLimit } from './file-limits';
+import { ProblemException } from '../common/problem';
+import { declaredOverCap, effectiveCapBytes, uploadGate } from '../common/upload-gate';
 
 /**
  * ARCH46-24 (12624): the one streaming upload door. Every file-upload route used to buffer the whole file in
@@ -30,6 +28,10 @@ import { declaredOverCap, effectiveCapBytes, uploadGate } from './upload-gate';
  * per user, route and hour) so an admin sees repeated abuse without being flooded. The temp file is removed when
  * the response closes, whatever the handler did; services store the bytes through the encrypted, virus-scanned
  * object store (putUploadFile streams from the temp path) before answering.
+ *
+ * It lives in file-limits (the platform owner of files.limits), not common: common imports no
+ * feature folder, and an edge common -> auth merged common and six more modules into the largest
+ * import cycle on the union with main.
  *
  * The session guard has already run when an interceptor runs, so permissions are unchanged: only a signed-in
  * caller who may use the route reaches the parser, exactly as with the old memory interceptor.
@@ -56,12 +58,36 @@ export const StreamingUpload = (opts: StreamingUploadOptions) => SetMetadata(STR
 
 export const uploadedSize = (f: UploadedStreamFile): number => f.size ?? f.buffer?.length ?? 0;
 
+/**
+ * The one path an uploaded file may be read from: the private temp file this interceptor created
+ * (mkdtemp under the OS temp dir, a random-UUID file name inside it). Anything else is refused, so a
+ * caller-supplied path can never steer a read outside the upload temp area.
+ */
+function uploadedTempPath(f: UploadedStreamFile): string {
+  const p = resolve(f.path ?? '');
+  const dir = dirname(p);
+  if (!dir.startsWith(resolve(tmpdir()) + sep) || !basename(dir).startsWith('sham-upload-') ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(basename(p))) {
+    throw new ProblemException(422, 'file_rejected', { detail: 'The upload is not available.', extra: { reason: 'invalid_upload_path' } });
+  }
+  return p;
+}
+
+/** A read stream over the validated temp file (whole-file scans that must not load it into memory). */
+export function uploadedStream(f: UploadedStreamFile) {
+  return createReadStream(uploadedTempPath(f));
+}
+
 /** The first `n` bytes (type sniffing, EXIF): read from disk, never the whole file. */
+const MAX_HEAD_BYTES = 1024 * 1024; // every caller asks for at most this (EXIF/geo head, sniff head)
+
 export async function uploadedHead(f: UploadedStreamFile, n: number): Promise<Buffer> {
-  if (f.buffer) return f.buffer.subarray(0, n);
-  const fh = await fs.open(f.path!, 'r');
+  const want = Number.isFinite(n) && n > 0 ? Math.min(Math.floor(n), MAX_HEAD_BYTES) : 0;
+  if (f.buffer) return f.buffer.subarray(0, want);
+  const fh = await fs.open(uploadedTempPath(f), 'r');
   try {
-    const buf = Buffer.alloc(Math.min(n, uploadedSize(f)));
+    const size = uploadedSize(f);
+    const buf = Buffer.alloc(size > 0 && size < want ? Math.floor(size) : want);
     const { bytesRead } = await fh.read(buf, 0, buf.length, 0);
     return buf.subarray(0, bytesRead);
   } finally {
@@ -71,14 +97,14 @@ export async function uploadedHead(f: UploadedStreamFile, n: number): Promise<Bu
 
 /** The whole file in memory. Only for callers whose own cap is small (a logo, a template) or a bounded transform. */
 export async function uploadedBytes(f: UploadedStreamFile): Promise<Buffer> {
-  return f.buffer ?? fs.readFile(f.path!);
+  return f.buffer ?? fs.readFile(uploadedTempPath(f));
 }
 
 /** SHA-256 by streaming the temp file; the bytes never sit in memory whole. */
 export async function uploadedSha256(f: UploadedStreamFile): Promise<string> {
   if (f.buffer) return createHash('sha256').update(f.buffer).digest('hex');
   const hash = createHash('sha256');
-  for await (const chunk of createReadStream(f.path!)) hash.update(chunk as Buffer);
+  for await (const chunk of uploadedStream(f)) hash.update(chunk as Buffer);
   return hash.digest('hex');
 }
 
@@ -90,7 +116,7 @@ export interface UploadStore {
 
 /** Stores an uploaded file through the encrypted, virus-scanned store, streaming from disk when it arrived on disk. */
 export async function storeUploaded(store: UploadStore, key: string, f: UploadedStreamFile): Promise<void> {
-  if (f.path) await store.putUploadFile(key, f.path, uploadedSize(f));
+  if (f.path) await store.putUploadFile(key, uploadedTempPath(f), uploadedSize(f));
   else await store.put(key, f.buffer!);
 }
 
@@ -99,7 +125,6 @@ export class StreamingUploadInterceptor implements NestInterceptor {
   constructor(
     private readonly reflector: Reflector,
     private readonly syslog: SyslogService,
-    private readonly db: DbService,
   ) {}
 
   async intercept(context: ExecutionContext, next: CallHandler): Promise<Observable<unknown>> {
@@ -115,9 +140,9 @@ export class StreamingUploadInterceptor implements NestInterceptor {
       await this.syslog.write('warn', `upload refused before buffering: ${reason}`,
         { route, reason, declared_bytes: declared, cap_bytes: cap, in_flight: uploadGate.inFlight }, req.auth?.user.id, req.id, 'upload-gate');
       const hour = new Date().toISOString().slice(0, 13);
-      await this.db.tx.$executeRaw(Prisma.sql`SELECT sec_alert_raise('upload_gate', 'warn', 'An upload was refused by the upload limits',
-        ${JSON.stringify({ route, reason, declared_bytes: declared, cap_bytes: cap })}::jsonb,
-        ${`upload_gate:${req.auth?.user.id ?? 'anon'}:${route}:${hour}`}::text, ${req.auth?.user.id ?? null}::uuid, ${req.ip ?? null}::text)`).catch(() => undefined);
+      await this.syslog.securityAlert('upload_gate', 'warn', 'An upload was refused by the upload limits',
+        { route, reason, declared_bytes: declared, cap_bytes: cap },
+        `upload_gate:${req.auth?.user.id ?? 'anon'}:${route}:${hour}`, req.auth?.user.id, req.ip ?? undefined);
       throw new ProblemException(status, code, { detail, extra: { reason, cap_bytes: cap }, commit: true });
     };
     // Declared oversize: refused unread, before the gate and before the parser.

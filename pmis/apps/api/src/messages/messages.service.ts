@@ -21,7 +21,7 @@ import { extractUrls, fetchPreview } from './link-previews';
 import { applyContext, jobContext } from '../common/context';
 import { attachmentHeader, cleanOriginalName } from '../documents/naming';
 import { sniff, sniffFile } from '../documents/sniff';
-import { storeUploaded, uploadedHead, uploadedSha256, uploadedSize, type UploadedStreamFile } from '../common/streaming-upload';
+import { storeUploaded, uploadedHead, uploadedSha256, uploadedSize, uploadedStream, type UploadedStreamFile } from '../file-limits/streaming-upload';
 import { StorageService, newObjectKey } from '../documents/storage.service';
 import { MailService } from '../mail/mail.service';
 import { PasswordService } from '../auth/password.service';
@@ -43,8 +43,7 @@ async function sniffMessageFile(file: UploadedStreamFile): Promise<ReturnType<ty
     const dec = new TextDecoder('utf-8', { fatal: true });
     if (file.buffer) dec.decode(file.buffer);
     else {
-      const { createReadStream } = await import('node:fs');
-      for await (const chunk of createReadStream(file.path!)) dec.decode(chunk as Buffer, { stream: true });
+      for await (const chunk of uploadedStream(file)) dec.decode(chunk as Buffer, { stream: true });
       dec.decode();
     }
     return { ok: true, ext: 'txt', mime: 'text/plain', image: false, video: false };

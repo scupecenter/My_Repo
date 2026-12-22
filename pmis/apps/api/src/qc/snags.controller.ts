@@ -5,7 +5,7 @@ import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { IdempotencyService } from '../db/idempotency.service';
 import { SnagsService } from './snags.service';
-import { StreamingUpload, StreamingUploadInterceptor, uploadedSha256, type UploadedStreamFile } from '../common/streaming-upload';
+import { StreamingUpload, StreamingUploadInterceptor, uploadedSha256, type UploadedStreamFile } from '../file-limits/streaming-upload';
 
 // ARCH46-24 (12624): streamed to disk under the admin's upload limits; the snag type's photo rules still apply in the service.
 const photoUpload = () => StreamingUpload({ routeCapBytes: null, fields: 10, parts: 12 });
