@@ -33,7 +33,7 @@ export const BASELINE = {
   assess: 5,
   assign: 1,
   bypass: 1,
-  cancel: 5,
+  cancel: 6,
   check: 1,
   claim: 5,
   close: 1,
@@ -79,7 +79,7 @@ export const BASELINE = {
   logout: 3,
   merge: 3,
   move: 1,
-  notify: 1,
+  notify: 2,
   open: 2,
   pin: 3,
   preview: 10,
@@ -116,14 +116,14 @@ export const BASELINE = {
   share: 1,
   simulate: 3,
   snooze: 2,
-  start: 6,
+  start: 7,
   stop: 2,
   submit: 8,
   subscribe: 1,
   suggest: 4,
   sweep: 1,
   sync: 7,
-  test: 5,
+  test: 6,
   tick: 23,
   touch: 1,
   transfer: 3,
@@ -281,3 +281,4 @@ function main() {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) main();
+

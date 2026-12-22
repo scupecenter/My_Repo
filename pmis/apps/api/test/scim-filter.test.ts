@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { scimFilterUserName } from '../src/sso/scim';
+import { scimFilterUserName } from '../src/common/scim-filter';
 
 /**
  * SCIM list filter parsing (architecture item 23): RFC 7644 grammar through
