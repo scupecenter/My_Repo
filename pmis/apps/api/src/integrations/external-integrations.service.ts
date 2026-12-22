@@ -961,7 +961,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     }
     const ev = await this.door(Prisma.sql`SELECT sync_event_outbound(${linkId}::uuid, ${randomUUID()}::text,
       ${JSON.stringify(storedPayload)}::jsonb, ${b.reason}::text) AS r`);
-    let error: string | null = null;
+    let error: string | null;
     if (!s.secret || typeof s.config.base_url !== 'string') {
       error = 'integration is not fully configured';
     } else {

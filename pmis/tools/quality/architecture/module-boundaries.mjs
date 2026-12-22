@@ -169,7 +169,7 @@ export function validateModuleBoundaries(modules, edges, ceilings) {
   return { failures, warnings, sccs };
 }
 
-const CONTRACT_METHODS = ['get', 'post', 'put', 'patch', 'delete'];
+const CONTRACT_METHODS = ['get', 'post', 'put', 'patch', 'delete', 'head', 'options'];
 
 /** OpenAPI operations as "METHOD /path" (paths section only). */
 function openApiOperations(openapiText) {
@@ -182,7 +182,7 @@ function openApiOperations(openapiText) {
     if (!inPaths) continue;
     const path = line.match(/^ {2}(\/\S+):/);
     if (path) { current = path[1]; continue; }
-    const method = line.match(/^ {4}(get|post|put|patch|delete):/);
+    const method = line.match(/^ {4}(get|post|put|patch|delete|head|options):/);
     if (method && current) ops.add(`${method[1].toUpperCase()} ${current}`);
   }
   return ops;
@@ -195,7 +195,7 @@ function schemaDtsOperations(schemaDtsText) {
   for (const line of schemaDtsText.split('\n')) {
     const path = line.match(/^ {4}"(\/[^"]+)": \{/);
     if (path) { current = path[1]; continue; }
-    const method = line.match(/^ {8}(get|post|put|patch|delete): operations\[/);
+    const method = line.match(/^ {8}(get|post|put|patch|delete|head|options): operations\[/);
     if (method && current) ops.add(`${method[1].toUpperCase()} ${current}`);
   }
   return ops;

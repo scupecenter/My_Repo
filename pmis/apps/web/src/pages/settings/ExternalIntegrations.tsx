@@ -217,8 +217,7 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
   useEffect(() => {
     if (!testProof) return undefined;
     const ms = testProof.expiresAt - Date.now();
-    if (ms <= 0) { setTestProof(null); return undefined; }
-    const id = setTimeout(() => setTestProof(null), ms);
+    const id = setTimeout(() => setTestProof(null), Math.max(0, ms));
     return () => clearTimeout(id);
   }, [testProof]);
   const jiraTestFresh = testProof !== null && testProof.snapshot === jiraSnapshot;
