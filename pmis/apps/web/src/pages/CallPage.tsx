@@ -65,8 +65,7 @@ export function CallPage() {
       room.removeAllListeners(RoomEvent.Disconnected);
       room.disconnect();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [callId]);
+  }, [callId, room]);
 
   const toggleMic = async () => { const next = !micOn; await room.localParticipant.setMicrophoneEnabled(next); setMicOn(next); };
   const toggleCam = async () => { const next = !camOn; await room.localParticipant.setCameraEnabled(next); setCamOn(next); };

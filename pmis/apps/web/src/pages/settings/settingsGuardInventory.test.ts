@@ -57,6 +57,7 @@ const REGISTERED_WITH_ONSAVE: readonly string[] = [
   'ConnectPresenceSettings.tsx',
   'ConnectSearchSettings.tsx',
   'MeetingsSettings.tsx',
+  'CallsSettings.tsx',
   'MessagingSettings.tsx',
   'ReactionsSettings.tsx',
   'AskSettings.tsx',

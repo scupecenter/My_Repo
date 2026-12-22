@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Route, Routes } from 'react-router-dom';
+import { Route, Routes, useLocation } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { api } from '@/api/client';
 import { renderApp, signIn } from '@/test/utils';
@@ -30,11 +30,12 @@ const callsOn = async (over: Record<string, unknown> = {}) => {
     body: { reason: 'The test turns calls on', value: { enabled: true, ...over } }, version: 1,
   });
 };
+const Where = () => { const l = useLocation(); return <output data-testid="where">{l.pathname}</output>; };
 const at = (route: string) => renderApp(
-  <Routes>
+  <><Where /><Routes>
     <Route path="/connect/chat/:threadId" element={<Messages />} />
     <Route path="/connect/calls/:callId" element={<CallPage />} />
-  </Routes>, { route });
+  </Routes></>, { route });
 const settingsAt = () => renderApp(<Routes><Route path="/admin/settings/connect/calls" element={<CallsSettings />} /></Routes>, { route: '/admin/settings/connect/calls' });
 
 describe('connect calls (8064)', () => {
@@ -76,7 +77,8 @@ describe('connect calls (8064)', () => {
     const u = userEvent.setup();
     await u.click(btn);
     // lands on the live call, not a new one
-    expect((await screen.findByTestId('page-call')).ownerDocument.location.pathname).toContain(started.id);
+    await screen.findByTestId('page-call');
+    expect(screen.getByTestId('where').textContent).toBe(`/connect/calls/${started.id}`);
   });
 
   it('the settings page shows the switches, saves them with a reason and edits the server', async () => {
@@ -89,6 +91,7 @@ describe('connect calls (8064)', () => {
     await u.click(within(page).getByTestId('callset-enabled'));
     await u.click(within(page).getByTestId('callset-save'));
     const dialog = await screen.findByTestId('callset-dialog');
+    await api.post('/__mock/step-up'); // the settings door asks for a recent step-up
     await u.type(within(dialog).getByTestId('callset-dialog-reason'), 'The test switches calls on');
     await u.click(within(dialog).getByTestId('callset-dialog-submit'));
     expect(await within(page).findByTestId('callset-enabled')).toBeChecked();

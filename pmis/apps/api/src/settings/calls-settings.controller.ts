@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Headers, Put } from '@nestjs/common';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
-import { CallsService } from './calls.service';
+import { CallsService } from '../calls/calls.service';
 
 // Calls settings (8064): the calls.features module switch (any Connect admin) and the call server
 // configuration (admin.settings only; the secret is write-only and is never returned).

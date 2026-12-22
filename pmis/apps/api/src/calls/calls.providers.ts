@@ -1,5 +1,5 @@
 import { CallsController } from './calls.controller';
-import { CallsSettingsController } from './calls-settings.controller';
+import { CallsSettingsController } from '../settings/calls-settings.controller';
 import { CallsService } from './calls.service';
 
 /**
