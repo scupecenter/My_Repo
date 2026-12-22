@@ -1,5 +1,6 @@
 # API verb segments — inventory and classification
 
+Re-measured 2026-12-22 on the #3908/#3334 Jira single carrier: `import` 11 -> 12, `sync` 7 -> 9 and `test` 5 -> 6 keep the classification of their existing rows below (the Jira import, sync run-now/runs and connection test are the same file-transfer and job/operation actions on the new resource), and the gate baseline was raised to the measured counts in the same change, as the gate prescribes. Measured 2026-12-18 (SKILLS-FIX-20261218-06), re-measured 2026-12-20 on the #4060 union tree after main's integration-framework, data-reset, PMO-pack and Microsoft Teams routes entered it: the grown segments (`archive`, `cancel`, `compare`, `delete`, `disable`, `dispatch`, `download`, `grant`, `preview`, `refresh`, `resend`, `start`, `sync`, `test`) keep the classification of their existing rows below — the same workflow-transition, job/operation, file-transfer and auth/switch actions on the new resources — and the gate baseline was raised to the measured counts in the same change, as the gate prescribes. Scan: `@Controller` prefixes x literal `@Get/@Post/@Put/@Patch/@Delete` paths in `pmis/apps/api/src/**/*.controller.ts` — 1967 routes; inherited and template-literal routes are outside this scan. 121 distinct action segments, 468 route occurrences (66 segments / 264 occurrences in the first inventory, plus 55 segments / 185 occurrences found by the completion audit the same day, plus 19 occurrences on the union routes).
 Measured 2026-12-18 (SKILLS-FIX-20261218-06), re-measured 2026-12-21 on the #4052 union tree after the Zoom/Slack routes entered it: the grown segments (`cancel`, `notify`, `start`, `test`) keep the classification of their existing rows below — the same workflow-transition and job/operation actions on the Zoom meeting and Slack notify resources — and the gate baseline was raised to the measured counts in the same change, as the gate prescribes. Previously re-measured 2026-12-20 on the #4060 union tree after main's integration-framework, data-reset, PMO-pack and Microsoft Teams routes entered it: the grown segments (`archive`, `cancel`, `compare`, `delete`, `disable`, `dispatch`, `download`, `grant`, `preview`, `refresh`, `resend`, `start`, `sync`, `test`) keep the classification of their existing rows below — the same workflow-transition, job/operation, file-transfer and auth/switch actions on the new resources — and the gate baseline was raised to the measured counts in the same change, as the gate prescribes. Scan: `@Controller` prefixes x literal `@Get/@Post/@Put/@Patch/@Delete` paths in `pmis/apps/api/src/**/*.controller.ts` — 1967 routes; inherited and template-literal routes are outside this scan. 121 distinct action segments, 468 route occurrences (66 segments / 264 occurrences in the first inventory, plus 55 segments / 185 occurrences found by the completion audit the same day, plus 19 occurrences on the union routes).
 
 Verdict: every segment below is a legitimate action endpoint — a workflow transition, a job, a file transfer or an auth step with no CRUD resource to rename it to. Renaming any of them would break existing clients for no functional gain, so none is renamed. Growth is frozen instead: `pmis/tools/checks/check-verb-segments.mjs` (CI, rls-coverage job) fails when a count rises or a segment from its CANDIDATE_VERBS list (common action verbs not yet in the API) appears, until this inventory classifies it and the baseline is raised in the same change. New endpoints should prefer a resource noun; an action segment needs a row here first. Ambiguous noun/verb segments (report, review, score, view, index, match, stage, register, release, health) and hyphenated compound actions (act-on-behalf, bulk-assign, assign-tags) are outside the frozen set: they read as resources or compound names, and freezing them is a separate classification decision.
@@ -35,7 +36,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | Segment | Routes | Example |
 |---|---|---|
 | `run` | 26 | `POST /ai/design48/ask29/run` |
-| `sync` | 7 | `GET /settings/integrations/external/:kind/sync/links` |
+| `sync` | 9 | `GET /settings/integrations/external/:kind/sync/links` |
 | `test` | 6 | `POST /admin/mail/test` |
 | `evaluate` | 3 | `POST /approval-quorum/evaluate` |
 | `generate` | 3 | `POST /library/forms/:id/generate` |
@@ -56,7 +57,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | Segment | Routes | Example |
 |---|---|---|
 | `export` | 31 | `GET /ai/design48/ask29/settings/export` |
-| `import` | 11 | `GET /engines/import/profiles` |
+| `import` | 12 | `GET /engines/import/profiles` |
 | `download` | 14 | `GET /audit-log/archive/exports/:id/download` |
 | `upload` | 1 | `POST /structure-proposals/upload` |
 

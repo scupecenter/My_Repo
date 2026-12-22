@@ -74,6 +74,7 @@ migrations are documented exceptions below, not renames.
 | 9620 | task_due_reminder | #3885 (keeper) |
 | 9623 | notification_matrix_all_channels | #3889 |
 | 9624 | prefill_from_last_seed | main |
+| 9625 | external_integrations_jira_sync | #3908 |
 | 9626 | outbound_test_whatsapp_template | #2819 |
 | 9627 | custom_channel_dispatch | #2819 |
 | 9628 | benefits_realization | #3864 (keeper) |
@@ -431,3 +432,4 @@ historical exceptions so the gate can run on any tree.
 | 12416 | site_hub_project_pin | #1156 (Site Hub storage door: the Site Hub definition pinned into a PLC project copy at approval is stored server-side from the live ui.features site_hub names with its version and fingerprint in plc_project_site_hub_pins; rows fill site_hub_pin in the project perspective, publishing a newer definition never rewrites a pinned project; 12414 is slice 1, 12415 is slice 3, 12424 is #4067) |
 | 9994 | site_hub_automation_late_binding | #1156 (Site Hub slice 3, decision 450, item 9662: late binding for 12415, renumbered from 9995 on the union with main 2d88e29cdd28 because 9995 is deviation_alerts in #3990 on main; which replays in lexicographic order before 9643 projects, 9799 rollout_plans and register_records exist and before 4297 defines automation_settings_changed_trg; installs the guarded generation/line/identity/source-event triggers, the definer grant and the narrowed settings trigger function once the tables exist; guarded and idempotent, no new table, role or default) |
 | 4298 | automation_event_bus_order | #4068 (architecture audit item 17: ordered event bus over the 4297 outbox — seq + subject_key head-of-line drain, dead-letter visibility/replay, seeded-OFF hourly automation_event_bus tick; sorts after 4297, number free on main and in this registry 2026-12-21) |
+| 99995 | jira_erp_registry_guard | #3908/#3334 union (registry declarations for the jira/erp system-values keys added by 7230, which replays before the settings registry 9639; defines no function, table or policy) |
