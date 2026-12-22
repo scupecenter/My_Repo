@@ -12,16 +12,8 @@ name: Architecture diagrams
 on:
   push:
     branches: [main]
-  pull_request:
-    paths:
-      - 'pmis/docs/architecture/**'
-      - 'pmis/docs/reference/relations-map.md'
-      - 'pmis/apps/api/prisma/migrations/**'
-      - 'pmis/db/sql/**'
-      - 'pmis/tools/quality/architecture/**'
-      - 'pmis/tools/quality/structurizr/inventory.json'
-      - 'ARCHITECTURE.md'
-      - '.github/workflows/architecture-diagrams.yml'
+  schedule:
+    - cron: '47 2 * * *'
   workflow_dispatch:
 
 permissions:
