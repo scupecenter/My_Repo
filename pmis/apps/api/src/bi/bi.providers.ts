@@ -2,7 +2,7 @@ import { BiFeedController } from './bi-feed.controller';
 import { BiFeedService } from './bi-feed.service';
 import { BiODataController } from './bi-odata.controller';
 import { BiODataService } from './bi-odata.service';
-import { BiSettingsController } from './bi-settings.controller';
+import { BiSettingsController } from '../settings/bi-settings.controller';
 import { BiSettingsService } from './bi-settings.service';
 import { BI_DATASET_SOURCE, CompositeBiDatasetSource, type BiDatasetSource } from './bi-dataset-source';
 import { PmoBiSource } from './pmo-bi.source';
