@@ -13,6 +13,11 @@ export const SETTINGS_GROUPS: readonly SettingsGroup[] = [
   { key: 'pmo', tabs: ['pmo'] },
 ];
 
+/** The functional hub a settings tab belongs to, or null for a tab outside the catalogue. Every tab sits in exactly one hub (settingsGroups.test.ts). */
+export function hubOfTab(tab: string): SettingsGroup | null {
+  return SETTINGS_GROUPS.find((g) => g.tabs.includes(tab)) ?? null;
+}
+
 /** "What do you want to change?" (variant C): a goal in the person's words and the sections that serve it. Every setting stays reachable under All settings. */
 export interface SettingsGoal { key: string; targets: readonly string[] }
 export const SETTINGS_GOALS: readonly SettingsGoal[] = [

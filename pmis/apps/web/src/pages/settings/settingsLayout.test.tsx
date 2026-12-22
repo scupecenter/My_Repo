@@ -68,7 +68,8 @@ describe('Settings layout (grouped sidebar, start page, cards, goals)', () => {
     expect(await screen.findByTestId('settings-pmo-page')).toBeInTheDocument();
     for (const a of PMO_SETTINGS_AREAS) expect(screen.getByTestId(`settings-pmo-area-${a.key}`)).toBeInTheDocument();
     for (const x of SETTINGS_TABS.find((t) => t.key === 'pmo')!.sections) {
-      expect(screen.getByTestId(`settings-card-pmo-${x.key}`)).toHaveAttribute('href', `/admin/settings/pmo/${x.key}#setting:pmo.${x.key}`);
+      // findByTestId, not getByTestId: the admin-only cycle card appears once the signed-in person loads.
+      expect(await screen.findByTestId(`settings-card-pmo-${x.key}`)).toHaveAttribute('href', `/admin/settings/pmo/${x.key}#setting:pmo.${x.key}`);
     }
   });
   it('the start page shows the large search, the goals strip and the sidebar groups', async () => {
