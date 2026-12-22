@@ -58,7 +58,7 @@ export interface EngineCol<T> {
 export function normalizeSearchText(v: string): string {
   return v
     .normalize('NFKD')
-    .replace(/[\u064b-\u0652\u0670\u0640]/g, '')
+    .replace(/[\u064b-\u065f\u0670\u0640]/g, '')
     .replace(/[إأآ]/g, 'ا')
     .replace(/ى/g, 'ي')
     .replace(/ة/g, 'ه')
@@ -117,12 +117,17 @@ export function useTableEngine<T>(opts: TableEngineOptions<T>) {
     () =>
       cols.map((c) => ({
         id: c.id,
-        accessorFn: (row: T) => c.value?.(row) ?? c.text(row),
+        // blanks are undefined so sortUndefined keeps them last in both directions and the comparator never sees them
+        accessorFn: (row: T) => {
+          const v = c.value?.(row) ?? c.text(row);
+          return v === null || v === '' ? undefined : v;
+        },
         header: c.label,
         enableSorting: !c.action && c.sortable !== false,
         enableColumnFilter: !c.action && c.filterable !== false,
         enableGlobalFilter: !c.action,
         sortUndefined: 'last' as const,
+        sortDescFirst: false,
         sortingFn: (a: Row<T>, b: Row<T>) =>
           compareEngineValues(a.getValue(c.id) as EngineValue, b.getValue(c.id) as EngineValue, lang),
         filterFn: (row: Row<T>, _id: string, filterValue: unknown) =>
@@ -243,7 +248,7 @@ export function useTableEngine<T>(opts: TableEngineOptions<T>) {
 }
 
 /** Estimated row height per density, matching TableKit rowPad (py-1/py-2/py-3 on text-sm). */
-export const densityRowHeight = (d: Density | undefined): number => (d === 'compact' ? 33 : d === 'normal' ? 41 : 49);
+export const densityRowHeight = (d: Density | undefined): number => (d === 'compact' ? 32 : d === 'normal' ? 40 : 48);
 
 /**
  * Virtual scrolling for long tables: only the rows near the viewport render.
@@ -266,6 +271,8 @@ export function useEngineVirtualizer(opts: {
     count: opts.count,
     getScrollElement: () => opts.scrollRef.current,
     estimateSize: () => rowH,
+    // a first window before the scroller is measured (and in jsdom, where it never is)
+    initialRect: { width: 0, height: 720 },
     overscan: 8,
     enabled: on,
   });
