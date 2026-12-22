@@ -6,7 +6,9 @@ exactly this list in GitHub (Settings → Branches → `main`) and this document
 what was asked for and what is already applied.
 
 Measured live on 2026-12-18 (GitHub API, `branches/main/protection`), after the changes below:
-9 required checks, `strict=false`, required approving reviews 0, code-owner reviews not
+8 required checks (owner decision 2026-12-22: pull requests run only the
+8 required checks; every other check runs on push to `main` and nightly, never on a pull
+request), `strict=false`, required approving reviews 0, code-owner reviews not
 required, dismiss stale approvals on (preparatory while the count is 0), `enforce_admins=true`
 (applied 2026-12-18 once the nine required contexts were measured green on `main` itself and
 the last ten merges were all green on them), required signatures off, conversation resolution
@@ -14,7 +16,7 @@ required, force-push and branch deletion forbidden, no rulesets.
 
 ## Required status checks (exact names)
 
-Applied and required now (items 1–9). Every one reports on every pull request to `main`:
+Applied and required now (items 1–8). Every one reports on every pull request to `main`:
 no `paths:` filter can starve it, and each was measured reporting on a merged carrier
 (#3939 head, all success, 2026-12-18) before it was required.
 
@@ -25,15 +27,14 @@ no `paths:` filter can starve it, and each was measured reporting on a merged ca
 5. `SAST (semgrep)`
 6. `Dependencies (grype)`
 7. `Secrets (gitleaks)`
-8. `IaC (checkov, report only)` — the historical name is kept for now so the required context
-   never goes missing; `--soft-fail` was removed (TEST2-40), so it is a real gate despite the
-   name. Renaming job and required context together is a later owner action, in one step.
-9. `RLS coverage` — required on 2026-12-18 (TEST2-12). The job runs the RLS table gate and
+8. `RLS coverage` — required on 2026-12-18 (TEST2-12). The job runs the RLS table gate and
    the database-grants gate (`check-rls.mjs`, `check-db-grants.mjs` and its test) in one
    context, so requiring it makes grants and RLS mandatory together. It lives in `ci.yml`
    with no paths filter and no job condition, so it reports on every pull request to `main`.
 
-Not yet required, each with its exact blocker. Adding any of these today would hang pull
+Not required on pull requests by owner decision 2026-12-22: items 10–16 and IaC
+(checkov), SonarQube, OWASP Dependency-Check, Merge gate and Performance budgets run on
+push to `main` and nightly in their own workflows. Historical blockers recorded below. Adding any of these today would hang pull
 requests whose branch cannot report it (a required check that never reports blocks forever),
 which is worse than the gate being advisory for one more merge cycle:
 
@@ -94,8 +95,8 @@ which is worse than the gate being advisory for one more merge cycle:
 
 ## Deliberately not per-pull-request required
 
-- SonarQube and OWASP Dependency-Check run weekly, on every push to `main`, on manual dispatch
-  and on labelled pull requests. They are post-merge/scheduled gates by design: Sonar re-runs
+- SonarQube and OWASP Dependency-Check run nightly, on every push to `main` and on manual
+  dispatch (owner decision 2026-12-22; no longer on labelled pull requests). They are post-merge/scheduled gates by design: Sonar re-runs
   both full test suites for coverage and OWASP downloads the NVD feed; requiring either on
   every pull request would duplicate the API/Web jobs and couple merging to an external feed.
   A red run on `main` is a repair item, exactly like a red required check.
