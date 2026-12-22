@@ -4,10 +4,7 @@ import { Link } from "react-router-dom";
 import { setSwipe, swipeOn } from "@/lib/swipe";
 import { celebrateOn, onAirBoardOn, setCelebrate, setOnAirBoard } from "@/lib/celebrate";
 import { applyMotion, currentMotion, type MotionPref } from "@/lib/motion";
-import { SettingRow } from "@/components/ChangedBadge";
-import { Toggle } from "@/components/Toggle";
 import { SaveModelNote } from "@/components/SaveModelNote";
-import { useToast } from "@/components/Toast";
 import { Switch } from '@/components/ui';
 
 const CHOICES: MotionPref[] = ["auto", "reduced"];
@@ -18,7 +15,6 @@ const CHOICES: MotionPref[] = ["auto", "reduced"];
  */
 export function MotionSettings() {
   const { t } = useTranslation();
-  const toast = useToast();
   const [pref, setPref] = useState<MotionPref>(currentMotion);
   const [replay, setReplay] = useState(0);
   const [swipe, setSw] = useState(swipeOn);
@@ -28,10 +24,6 @@ export function MotionSettings() {
     applyMotion(p);
     setPref(p);
     setReplay((n) => n + 1);
-  };
-  const flip = (which: "swipe" | "celebrate", on: boolean) => {
-    if (which === "swipe") { setSwipe(on); setSw(on); } else { setCelebrate(on); setCel(on); }
-    toast(t(on ? "sui.enabled" : "sui.disabled", { name: t(which === "swipe" ? "motion.swipe_label" : "motion.celebrate_label") }), "ok");
   };
   return (
     <section className="card space-y-4 p-4" data-testid="page-motion-settings">
