@@ -196,6 +196,7 @@ export function UserDetailPage() {
         </div>
         {u.status === 'pending_assignment' && <p className="mb-2 rounded-md bg-waitBg p-2 text-sm text-waitInk" data-testid="user-pending-note">{t('users.pending_note')}</p>}
         <div className="overflow-x-auto"><table className="w-full text-sm">
+  <caption className="sr-only">{t('users.assignments')}</caption>
           <thead className="text-mute"><tr><th className="w-8" /><th className="p-2 text-start">{t('users.role')}</th><th className="p-2 text-start">{t('assign.level')}</th><th className="p-2 text-start">{t('assign.team')}</th><th className="p-2 text-start">{t('assign.regions')}</th><th className="p-2 text-start">{t('assign.modules')}</th><th className="p-2 text-start">{t('assign.validity')}</th><th className="p-2 text-start">{t('assign.profile')}</th></tr></thead>
           <tbody data-testid="assignment-list">
             {rows.map((a) => (

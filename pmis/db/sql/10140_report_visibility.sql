@@ -70,15 +70,22 @@ CREATE TABLE report_engine_reconciliation (
 CREATE INDEX report_engine_reconciliation_metric ON report_engine_reconciliation (metric_key);
 
 ALTER TABLE report_role_depth ENABLE ROW LEVEL SECURITY;
+ALTER TABLE report_role_depth FORCE ROW LEVEL SECURITY;
 ALTER TABLE report_engine_reconciliation ENABLE ROW LEVEL SECURITY;
+ALTER TABLE report_engine_reconciliation FORCE ROW LEVEL SECURITY;
 
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
     DROP POLICY IF EXISTS rls_definer ON report_role_depth;
-    CREATE POLICY rls_definer ON report_role_depth FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
+    CREATE POLICY rls_definer ON report_role_depth FOR ALL TO pmis_definer, pmis_identity_owner, pmis_reset_owner USING (true) WITH CHECK (true);
     DROP POLICY IF EXISTS rls_definer_recon ON report_engine_reconciliation;
-    CREATE POLICY rls_definer_recon ON report_engine_reconciliation FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
+    CREATE POLICY rls_definer_recon ON report_engine_reconciliation FOR ALL TO pmis_definer, pmis_identity_owner, pmis_reset_owner USING (true) WITH CHECK (true);
+    GRANT SELECT, INSERT, UPDATE, DELETE ON report_role_depth, report_engine_reconciliation TO pmis_definer;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app')) THEN
+    EXECUTE format('REVOKE ALL ON report_role_depth, report_engine_reconciliation FROM %s',
+      (SELECT string_agg(quote_ident(rolname), ', ') FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app')));
   END IF;
 END $$;
 
@@ -93,7 +100,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
             FROM (SELECT value AS v FROM public.settings WHERE key = 'pmo.type') s) q), 'controlling')
 $$;
 REVOKE ALL ON FUNCTION report_pmo_type() FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION report_pmo_type() TO pmis_app;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('sham_app','pmis_app')) THEN EXECUTE format('GRANT EXECUTE ON FUNCTION report_pmo_type() TO %s', (SELECT string_agg(quote_ident(rolname), ', ') FROM pg_roles WHERE rolname IN ('sham_app','pmis_app'))); END IF; END $$;
 
 -- The depth profile of the live PMO type (P1-17). Depth only: no type hides a feature or a setting.
 -- Controlling shows the deeper controls (variances, audit); Supportive is lighter; Directive manages directly;
@@ -108,7 +115,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   END
 $$;
 REVOKE ALL ON FUNCTION report_depth_for_type() FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION report_depth_for_type() TO pmis_app;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('sham_app','pmis_app')) THEN EXECUTE format('GRANT EXECUTE ON FUNCTION report_depth_for_type() TO %s', (SELECT string_agg(quote_ident(rolname), ', ') FROM pg_roles WHERE rolname IN ('sham_app','pmis_app'))); END IF; END $$;
 
 -- The caller's visibility (P1-13): memberships from the ONE portfolio model
 -- of #3913 (pmo_portfolios + pmo_portfolio_projects + pmo_portfolio_members);
@@ -145,7 +152,7 @@ BEGIN
       FROM public.report_role_depth));
 END $$;
 REVOKE ALL ON FUNCTION report_visibility_for() FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION report_visibility_for() TO pmis_app;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('sham_app','pmis_app')) THEN EXECUTE format('GRANT EXECUTE ON FUNCTION report_visibility_for() TO %s', (SELECT string_agg(quote_ident(rolname), ', ') FROM pg_roles WHERE rolname IN ('sham_app','pmis_app'))); END IF; END $$;
 
 -- The single-engine reconciliation (P1-14). Compares the registry with the PMO-09 dictionary (pmo_metrics_json):
 -- a registry row whose metric is gone is missing_metric; a live dictionary metric no report uses is
@@ -196,7 +203,7 @@ BEGIN
     'checked_at', now(), 'missing_metric', missing, 'unregistered_metric', coalesce(unreg, ARRAY[]::text[]), 'stale', stale_n);
 END $$;
 REVOKE ALL ON FUNCTION report_engine_reconcile() FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION report_engine_reconcile() TO pmis_app;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('sham_app','pmis_app')) THEN EXECUTE format('GRANT EXECUTE ON FUNCTION report_engine_reconcile() TO %s', (SELECT string_agg(quote_ident(rolname), ', ') FROM pg_roles WHERE rolname IN ('sham_app','pmis_app'))); END IF; END $$;
 
 -- Registers one Center report against exactly one dictionary metric (System Admin or full settings delegate).
 CREATE OR REPLACE FUNCTION report_engine_register(p_report_view_id uuid, p_metric_key text, p_reason text) RETURNS jsonb
@@ -220,7 +227,7 @@ BEGIN
   RETURN jsonb_build_object('report_view_id', p_report_view_id, 'metric_key', btrim(p_metric_key), 'status', 'unchecked');
 END $$;
 REVOKE ALL ON FUNCTION report_engine_register(uuid, text, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION report_engine_register(uuid, text, text) TO pmis_app;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('sham_app','pmis_app')) THEN EXECUTE format('GRANT EXECUTE ON FUNCTION report_engine_register(uuid, text, text) TO %s', (SELECT string_agg(quote_ident(rolname), ', ') FROM pg_roles WHERE rolname IN ('sham_app','pmis_app'))); END IF; END $$;
 
 -- The registry as a list, with the report name, for the reconciliation page.
 CREATE OR REPLACE FUNCTION report_engine_registry_json() RETURNS jsonb
@@ -231,7 +238,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
            ORDER BY r.metric_key) q
 $$;
 REVOKE ALL ON FUNCTION report_engine_registry_json() FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION report_engine_registry_json() TO pmis_app;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('sham_app','pmis_app')) THEN EXECUTE format('GRANT EXECUTE ON FUNCTION report_engine_registry_json() TO %s', (SELECT string_agg(quote_ident(rolname), ', ') FROM pg_roles WHERE rolname IN ('sham_app','pmis_app'))); END IF; END $$;
 
 -- Sets the depth of one role level (System Admin or full settings delegate + reason + audit).
 CREATE OR REPLACE FUNCTION admin_set_report_role_depth(p_role_level text, p_body jsonb, p_reason text) RETURNS jsonb
@@ -263,7 +270,7 @@ BEGIN
   RETURN (SELECT to_jsonb(r) FROM public.report_role_depth r WHERE role_level = p_role_level);
 END $$;
 REVOKE ALL ON FUNCTION admin_set_report_role_depth(text, jsonb, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION admin_set_report_role_depth(text, jsonb, text) TO pmis_app;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('sham_app','pmis_app')) THEN EXECUTE format('GRANT EXECUTE ON FUNCTION admin_set_report_role_depth(text, jsonb, text) TO %s', (SELECT string_agg(quote_ident(rolname), ', ') FROM pg_roles WHERE rolname IN ('sham_app','pmis_app'))); END IF; END $$;
 
 -- Seeds or replaces one portfolio membership in the ONE model of #3913:
 -- the portfolio and project are resolved (created by code when absent) and
@@ -314,7 +321,17 @@ BEGIN
     'portfolio_id', pf, 'project_id', pr, 'user_id', p_user_id, 'role_level', p_role_level);
 END $$;
 REVOKE ALL ON FUNCTION report_portfolio_member_set(text, text, uuid, text, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION report_portfolio_member_set(text, text, uuid, text, text) TO pmis_app;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('sham_app','pmis_app')) THEN EXECUTE format('GRANT EXECUTE ON FUNCTION report_portfolio_member_set(text, text, uuid, text, text) TO %s', (SELECT string_agg(quote_ident(rolname), ', ') FROM pg_roles WHERE rolname IN ('sham_app','pmis_app'))); END IF; END $$;
+
+DO $$
+DECLARE f text;
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
+    FOREACH f IN ARRAY ARRAY['report_pmo_type()','report_depth_for_type()','report_visibility_for()','report_engine_reconcile()','report_engine_register(uuid, text, text)','report_engine_registry_json()','admin_set_report_role_depth(text, jsonb, text)','report_portfolio_member_set(text, text, uuid, text, text)'] LOOP
+      EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+    END LOOP;
+  END IF;
+END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('report_visibility_applied', 'workflow', NULL,

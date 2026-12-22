@@ -1,4 +1,5 @@
 import { Plus, Trash2 } from "lucide-react";
+import { fieldAria } from '@/lib/fields';
 import { SlaE2eBounds } from "./SlaE2eBounds";
 import { SlaTasksPanel } from "./SlaTasksPanel";
 import { useEffect, useState } from "react";
@@ -23,13 +24,16 @@ import type {
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
 import { fieldErrors } from "@/lib/fields";
+import { useNestedRowIds } from "@/lib/rowIds";
 import { tripoliToday } from "@/lib/today";
 import { FieldErr } from "./Calendar";
 import { SlaBulkAdmin } from "./SlaRuleAdmin";
 import { QueryFallback } from "@/components/States";
 import { DateInput } from '@/components/DateInput';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { Switch } from '@/components/ui';
 import { LoadingSkeleton } from '@/components/States';
+import { RuleVersionsTable } from "./RuleVersionsTable";
 
 const SCENARIOS: DeliveryScenario[] = [
   "new_build",
@@ -78,7 +82,7 @@ function PreviewDialog({ id, onClose }: { id: string; onClose: () => void }) {
           data-testid="sla-preview-date"
           value={date}
           onChange={(e) => setDate(e.target.value)}
-        />
+         {...fieldAria(errs, '/effective_date')}/>
       </label>
       <FieldErr errs={errs} path="/effective_date" />
       {prev.isPending && (
@@ -175,19 +179,11 @@ function PublishDialog({
           data-testid="sla-publish-date"
           value={date}
           onChange={(e) => setDate(e.target.value)}
-        />
+         {...fieldAria(errs, '/effective_date')}/>
       </label>
       <span className="text-xs text-mute">{t("slaSet.tz_note")}</span>
       <FieldErr errs={errs} path="/effective_date" />
-      <label className="flex items-center gap-2 text-sm font-semibold">
-        <input
-          type="checkbox"
-          data-testid="sla-publish-apply"
-          checked={apply}
-          onChange={(e) => setApply(e.target.checked)}
-        />
-        {t("slaSet.apply")}
-      </label>
+      <Switch label={t("slaSet.apply")} data-testid="sla-publish-apply" checked={apply} onChange={(e) => setApply(e.target.checked)} />
       <p
         className="rounded-md bg-waitBg p-2 text-xs text-waitInk"
         data-testid="sla-publish-warning"
@@ -197,6 +193,7 @@ function PublishDialog({
       {others.length > 0 && (
         <ul
           role="alert"
+          id="sla-publish-errors"
           className="text-xs text-lateInk"
           data-testid="sla-publish-errors"
         >
@@ -223,6 +220,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
   const [edits, setEdits] = useState<Record<string, SlaTaskRule>>({});
   const [dlg, setDlg] = useState<null | "save" | "preview" | "publish">(null);
   const [sent, setSent] = useState<string[]>([]);
+  const overrideIds = useNestedRowIds();
   const set = q.data?.data,
     etag = q.data?.etag ?? 0;
   if (!set)
@@ -296,7 +294,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
           <>
             <button
               className="btn"
-              data-testid="sla-save"
+              data-testid="sla-save" data-sui-save=""
               disabled={!dirty || localBad || save.isPending}
               onClick={() => setDlg("save")}
             >
@@ -328,8 +326,9 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
           {t("slaSet.save_first")}
         </p>
       )}
-      <div className="overflow-x-auto" tabIndex={0}>
+      <div className="overflow-x-auto" role="region" tabIndex={0} aria-label={t("slaSet.title")}>
         <table className="w-full text-sm">
+          <caption className="sr-only">{t('slaSet.title')}</caption>
           <thead className="text-mute">
             <tr>
               {["task", "min", "max", "start", "calendar", "end", "pending"].map((k) => (
@@ -359,7 +358,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                       min={0}
                       max={365}
                       className="input w-20"
-                      aria-invalid={rowBad}
+                      aria-invalid={rowBad} aria-describedby={rowBad ? `sla-err-${r.task_code}` : undefined}
                       aria-label={`${r.task_code} ${t("slaSet.col_min")}`}
                       data-testid={`sla-min-${r.task_code}`}
                       disabled={!draft}
@@ -375,7 +374,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                       min={0}
                       max={365}
                       className="input w-20"
-                      aria-invalid={rowBad}
+                      aria-invalid={rowBad} aria-describedby={rowBad ? `sla-err-${r.task_code}` : undefined}
                       aria-label={`${r.task_code} ${t("slaSet.col_max")}`}
                       data-testid={`sla-max-${r.task_code}`}
                       disabled={!draft}
@@ -388,6 +387,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                       <p
                         role="alert"
                         className="mt-1 text-xs text-lateInk"
+                        id={`sla-err-${r.task_code}`}
                         data-testid={`sla-err-${r.task_code}`}
                       >
                         {t("fieldError.min_exceeds_max")}
@@ -398,7 +398,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                     <select
                       className="input w-56"
                       aria-label={`${r.task_code} ${t("slaSet.col_start")}`}
-                      data-testid={`sla-start-${r.task_code}`}
+                      data-testid={`sla-start-${r.task_code}`} aria-invalid={!!startErr || undefined} aria-describedby={startErr ? `sla-err-start-${r.task_code}` : undefined}
                       disabled={!draft}
                       value={r.start_event}
                       onChange={(e) => upd(r, { start_event: e.target.value })}
@@ -420,6 +420,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                       <p
                         role="alert"
                         className="mt-1 text-xs text-lateInk"
+                        id={`sla-err-start-${r.task_code}`}
                         data-testid={`sla-err-start-${r.task_code}`}
                       >
                         {t(`fieldError.${startErr}`, {
@@ -459,17 +460,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                     </select>
                   </td>
                   <td className="p-2">
-                    <label className="flex items-center gap-1 text-xs">
-                      <input
-                        type="checkbox"
-                        data-testid={`sla-pending-${r.task_code}`}
-                        aria-label={`${r.task_code} ${t("sla.pending_confirmation")}`}
-                        disabled={!draft}
-                        checked={!!r.pending_confirmation}
-                        onChange={(e) => upd(r, { pending_confirmation: e.target.checked })}
-                      />
-                      {r.pending_confirmation && <span className="chip bg-waitBg text-waitInk" data-testid={`sla-pending-badge-${r.task_code}`}>{t("sla.pending_confirmation")}</span>}
-                    </label>
+                    <Switch label={<>{r.pending_confirmation && <span className="chip bg-waitBg text-waitInk" data-testid={`sla-pending-badge-${r.task_code}`}>{t("sla.pending_confirmation")}</span>}</>} data-testid={`sla-pending-${r.task_code}`} disabled={!draft} checked={!!r.pending_confirmation} onChange={(e) => upd(r, { pending_confirmation: e.target.checked })} />
                   </td>
                 </tr>,
                 (draft || (r.overrides ?? []).length > 0) && (
@@ -488,7 +479,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                             dup = serverFor(r.task_code, j, "scenario");
                           return (
                             <li
-                              key={j}
+                              key={overrideIds.idsFor(r.task_code, (r.overrides ?? []).length)[j]}
                               className="flex flex-wrap items-center gap-2"
                               data-testid={`sla-ovr-${r.task_code}-${j}`}
                             >
@@ -544,7 +535,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                                 max={365}
                                 className="input w-20"
                                 aria-label={t("slaSet.col_min")}
-                                data-testid={`sla-ovr-min-${r.task_code}-${j}`}
+                                data-testid={`sla-ovr-min-${r.task_code}-${j}`} aria-invalid={oBad || undefined} aria-describedby={oBad ? `sla-err-${r.task_code}-o${j}` : dup ? `sla-err-dup-${r.task_code}-o${j}` : undefined}
                                 disabled={!draft}
                                 value={o.min_working_days}
                                 onChange={(e) =>
@@ -559,8 +550,8 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                                 max={365}
                                 className="input w-20"
                                 aria-label={t("slaSet.col_max")}
-                                aria-invalid={oBad}
-                                data-testid={`sla-ovr-max-${r.task_code}-${j}`}
+                                aria-invalid={oBad} aria-describedby={oBad ? `sla-err-${r.task_code}-o${j}` : dup ? `sla-err-dup-${r.task_code}-o${j}` : undefined}
+                                 data-testid={`sla-ovr-max-${r.task_code}-${j}`}
                                 disabled={!draft}
                                 value={o.max_working_days}
                                 onChange={(e) =>
@@ -574,13 +565,14 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                                   className="btn"
                                   aria-label={t("common.remove")}
                                   data-testid={`sla-ovr-remove-${r.task_code}-${j}`}
-                                  onClick={() =>
+                                  onClick={() => {
+                                    overrideIds.removeAt(r.task_code, j);
                                     upd(r, {
                                       overrides: (r.overrides ?? []).filter(
                                         (_, k) => k !== j,
                                       ),
-                                    })
-                                  }
+                                    });
+                                  }}
                                 >
                                   <Trash2 size={14} />
                                 </button>
@@ -589,6 +581,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                                 <span
                                   role="alert"
                                   className="text-xs text-lateInk"
+                                  id={`sla-err-${r.task_code}-o${j}`}
                                   data-testid={`sla-err-${r.task_code}-o${j}`}
                                 >
                                   {t("fieldError.min_exceeds_max")}
@@ -597,6 +590,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                               {dup && (
                                 <span
                                   role="alert"
+                                  id={`sla-err-dup-${r.task_code}-o${j}`}
                                   className="text-xs text-lateInk"
                                 >
                                   {t(`fieldError.${dup}`, {
@@ -719,70 +713,29 @@ export function SlaRules() {
         <p className="text-sm text-mute">{t("slaSet.note")}</p>
       </section>
       {id && <Editor key={id} id={id} pin={() => setSel(id)} />}
-      <section className="card overflow-x-auto p-4" tabIndex={0} aria-label={t("rules.versions")}>
-        <h2 className="mb-2 font-bold">{t("rules.versions")}</h2>
-        <table className="w-full text-sm">
-          <thead className="text-mute">
-            <tr>
-              {["version", "effective", "who", "when", "why", "applied"].map(
-                (k) => (
-                  <th key={k} className="p-2 text-start">
-                    {t(`slaSet.vcol_${k}`)}
-                  </th>
-                ),
-              )}
-              <th />
-            </tr>
-          </thead>
-          <tbody data-testid="sla-versions">
-            {sets.map((s) => (
-              <tr
-                key={s.id}
-                className="border-t border-line"
-                data-testid={`sla-version-${s.version}`}
-              >
-                <td className="p-2">
-                  v{s.version}{" "}
-                  <span
-                    className={`chip ms-1 ${s.status === "published" ? "bg-doneBg text-doneInk" : "bg-waitBg text-waitInk"}`}
-                  >
-                    {t(`rules.status_${s.status}`)}
-                  </span>
-                  {s.is_active && (
-                    <span className="chip ms-1 bg-doneBg text-doneInk">
-                      {t("rules.current")}
-                    </span>
-                  )}
-                </td>
-                <td className="mono p-2 text-xs">{s.effective_from ?? "-"}</td>
-                <td className="p-2">{who(s)}</td>
-                <td className="mono p-2 text-xs">
-                  {(s.published_at ?? s.created_at).slice(0, 10)}
-                </td>
-                <td className="p-2 text-mute">{s.reason}</td>
-                <td className="p-2">
-                  {s.apply_to_open_tasks === null
-                    ? "-"
-                    : s.apply_to_open_tasks
-                      ? t("slaSet.applied", {
-                          count: s.affected_open_tasks ?? 0,
-                        })
-                      : t("slaSet.not_applied")}
-                </td>
-                <td className="p-2 text-end">
-                  <button
-                    className="btn"
-                    data-testid={`sla-view-${s.version}`}
-                    onClick={() => setSel(s.id)}
-                  >
-                    {t("slaSet.view")}
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
+      <RuleVersionsTable
+        prefix="sla"
+        columns={["version", "effective", "who", "when", "why", "applied"]}
+        rows={sets.map((s) => ({
+          id: s.id,
+          version: s.version,
+          status: s.status,
+          is_active: s.is_active,
+          effective: s.effective_from ?? "-",
+          who: who(s),
+          when: (s.published_at ?? s.created_at).slice(0, 10),
+          reason: s.reason,
+          applied:
+            s.apply_to_open_tasks === null
+              ? "-"
+              : s.apply_to_open_tasks
+                ? t("slaSet.applied", { count: s.affected_open_tasks ?? 0 })
+                : t("slaSet.not_applied"),
+          rowTestid: `sla-version-${s.version}`,
+          viewTestid: `sla-view-${s.version}`,
+          onView: () => setSel(s.id),
+        }))}
+      />
       {open && (
         <FormDialog inline
           open

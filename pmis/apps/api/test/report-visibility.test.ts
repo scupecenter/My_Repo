@@ -44,8 +44,13 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await setPmoType(null).catch(() => undefined);
-  await db.query(`DELETE FROM report_engine_reconciliation`).catch(() => undefined);
-  await db.query(`DELETE FROM pmo_portfolio_members`).catch(() => undefined);
+  await db.query(
+    `DELETE FROM report_engine_reconciliation WHERE report_view_id IN
+       (SELECT id FROM saved_views WHERE screen_key = 'register-issues' AND name LIKE 'Visibility test%')`,
+  ).catch(() => undefined);
+  await db.query(
+    `DELETE FROM pmo_portfolio_members WHERE portfolio_id IN (SELECT id FROM pmo_portfolios WHERE code = 'PORT-VIS-A')`,
+  ).catch(() => undefined);
   await db.query(`DELETE FROM saved_views WHERE screen_key = 'register-issues' AND name LIKE 'Visibility test%'`).catch(() => undefined);
   await db.end();
   await app.close();
@@ -74,12 +79,12 @@ describe('report visibility (10140)', () => {
     const other = await actor(app, db, { level: 'view', grants: G('reports', 'view'), regions: [5], modules: null });
     await db.query('BEGIN');
     await beginAs(db, adminId);
-    await db.query(`SELECT report_portfolio_member_set('PORT-A', 'PROJ-1', $1::uuid, 'delivery', 'test seed')`, [member.user.id]);
+    await db.query(`SELECT report_portfolio_member_set('PORT-VIS-A', 'PROJ-VIS-1', $1::uuid, 'delivery', 'test seed')`, [member.user.id]);
     await db.query('COMMIT');
     const res = await member.api.call('get', '/reports/visibility');
     expect(res.status).toBe(200);
     expect(res.body.memberships).toHaveLength(1);
-    expect(res.body.memberships[0]).toMatchObject({ portfolio_key: 'PORT-A', project_key: 'PROJ-1', role_level: 'delivery' });
+    expect(res.body.memberships[0]).toMatchObject({ portfolio_key: 'PORT-VIS-A', project_key: 'PROJ-VIS-1', role_level: 'delivery' });
     expect(res.body.memberships[0].depth.allow_record_drill).toBe(true);
     expect(res.body.memberships[0].depth.show_audit).toBe(false);
     const resOther = await other.api.call('get', '/reports/visibility');

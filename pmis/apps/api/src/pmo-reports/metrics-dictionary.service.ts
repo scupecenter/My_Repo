@@ -18,25 +18,36 @@ const metricBody = z.object({
   title_ar: z.string().trim().min(1).max(120),
   definition_en: z.string().trim().min(1).max(1000),
   definition_ar: z.string().trim().min(1).max(1000),
-  kind: z.enum(['direct', 'weighted']),
+  kind: z.enum(['direct', 'weighted', 'derived']),
   formula: z.string().trim().min(1).max(500),
   inputs: z.array(z.object({ name: z.string().max(60), source: z.string().max(60) }).strict()).max(20),
   source: z.enum(['sites', 'dash_project_status', 'dictionary']),
   drill: z.enum(['sites', 'values', 'none']),
-  unit: z.string().trim().min(1).max(20),
+  unit: z.enum(['count', 'percent', 'ratio', 'days', 'sites', 'currency', 'score']),
   active: z.boolean(),
   reason: z.string().trim().min(3).max(1000),
 }).strict();
 
 const settingsBody = z.object({
+  enabled: z.boolean().optional(),
+  odata_enabled: z.boolean().optional(),
+  scheduled_enabled: z.boolean().optional(),
   unattended: z.boolean(),
   default_window_days: z.number().int().min(1).max(90),
   max_rows: z.number().int().min(10).max(500),
+  drill_limit: z.number().int().min(1).max(500).optional(),
+  max_schedules_per_owner: z.number().int().min(1).max(100).optional(),
+  run_retention_days: z.number().int().min(30).max(3650).optional(),
+  notify_on_run: z.boolean().optional(),
+  notify_on_failure: z.boolean().optional(),
   reason: z.string().trim().min(3).max(1000),
 }).strict();
 
 export interface PmoDictionary {
   items: Record<string, unknown>[];
+  stored_items?: Record<string, unknown>[];
+  source?: string;
+  value_door?: string;
   updated_at: string | null;
   updated_by: Record<string, unknown> | null;
   version: number;
@@ -67,7 +78,7 @@ export class MetricsDictionaryService {
   /** GET /pmo-reports/metrics/:key: one definition, or 404. */
   async metric(key: string): Promise<Record<string, unknown>> {
     const d = await this.dictionary();
-    const item = d.items.find((i) => i.key === key);
+    const item = d.items.find((i) => i.key === key) ?? (d.stored_items ?? []).find((i) => i.key === key);
     if (!item) throw new ProblemException(404, 'not_found', { detail: 'There is no metric with this key.' });
     return item;
   }
@@ -98,7 +109,7 @@ export class MetricsDictionaryService {
     await this.access.requireRegions('dashboard', 'view');
     const s = parsePmoScope(rawQuery);
     return this.dash.withSiteSet(rawQuery, () =>
-      this.one<Record<string, unknown>>(Prisma.sql`SELECT pmo_metric_value(${key}::text, ${s.regionId ?? null}::int, ${s.asOf}::date) AS r`),
+      this.one<Record<string, unknown>>(Prisma.sql`SELECT pmo_metric_value_unified(${key}::text, ${s.regionId ?? null}::int, ${s.asOf}::date) AS r`),
     );
   }
 
@@ -106,7 +117,7 @@ export class MetricsDictionaryService {
   async drill(key: string, rawQuery: Query): Promise<Record<string, unknown>> {
     await this.access.requireRegions('dashboard', 'view');
     const s = parsePmoScope(rawQuery);
-    const limit = parse(z.object({ limit: z.coerce.number().int().min(1).max(500).optional() }), rawQuery).limit ?? 100;
+    const limit = parse(z.object({ limit: z.coerce.number().int().min(1).max(500).optional() }), rawQuery).limit ?? null;
     return this.dash.withSiteSet(rawQuery, () =>
       this.one<Record<string, unknown>>(Prisma.sql`SELECT pmo_metric_drill(${key}::text, ${s.regionId ?? null}::int, ${s.asOf}::date, ${limit}::int) AS r`),
     );
@@ -117,7 +128,7 @@ export class MetricsDictionaryService {
     await this.access.requireRegions('dashboard', 'view');
     const s = parsePmoScope(rawQuery);
     return this.dash.withSiteSet(rawQuery, () =>
-      this.one<Record<string, unknown>>(Prisma.sql`SELECT pmo_portfolio_json(${s.regionId ?? null}::int, ${s.asOf}::date) AS r`),
+      this.one<Record<string, unknown>>(Prisma.sql`SELECT pmo_reports_portfolio_json(${s.regionId ?? null}::int, ${s.asOf}::date) AS r`),
     );
   }
 
@@ -132,8 +143,20 @@ export class MetricsDictionaryService {
     const version = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
     const { reason, ...body } = b;
+    const cur = await this.settings();
+    const merged = {
+      enabled: body.enabled ?? cur.enabled ?? true,
+      odata_enabled: body.odata_enabled ?? cur.odata_enabled ?? true,
+      scheduled_enabled: body.scheduled_enabled ?? cur.scheduled_enabled ?? true,
+      drill_limit: body.drill_limit ?? cur.drill_limit ?? 100,
+      max_schedules_per_owner: body.max_schedules_per_owner ?? cur.max_schedules_per_owner ?? 20,
+      run_retention_days: body.run_retention_days ?? cur.run_retention_days ?? 365,
+      notify_on_run: body.notify_on_run ?? cur.notify_on_run ?? false,
+      notify_on_failure: body.notify_on_failure ?? cur.notify_on_failure ?? true,
+      ...body,
+    };
     return this.one<Record<string, unknown>>(
-      Prisma.sql`SELECT admin_set_pmo_reports(${JSON.stringify(body)}::jsonb, ${reason}::text, ${version}::int) AS r`,
+      Prisma.sql`SELECT admin_set_pmo_reports(${JSON.stringify(merged)}::jsonb, ${reason}::text, ${version}::int) AS r`,
     );
   }
 

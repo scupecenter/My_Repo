@@ -1,4 +1,4 @@
-## 2026-11-29 (UX-2): إجراءات جماعية في عملي
+## 2026-11-29 (UX-2): Bulk actions in My Work
 
-**إضافة**
-- يمكن تحديد عدة مهام في «عملي» وتغيير الحالة (استلام أو إفلات أو بدء أو إرسال) أو التاريخ المخطط أو المسؤول دفعة واحدة، مع طلب تأكيد فوق الحد المضبوط في الإعدادات. تُفحص كل مهمة بالقاعدة نفسها للتغيير الفردي وما يُرفض يُحصى ويبقى كما هو. لا تغيير في الصلاحيات.
+**Added**
+- Several tasks can be selected in "My Work" and their status (claim, drop, start or submit), planned date or assignee changed in one batch, with a confirmation request above the limit set in settings. Each task is checked by the same rule as the individual change, and whatever is refused is counted and stays as it is. No change to permissions.

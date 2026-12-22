@@ -1,6 +1,6 @@
 # Spec: monthly frozen company score history and trend (K7)
 
-Status (checked against main 2026-12-09): 4 of 4 points executed, 0 open.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 ## Depends on
 K5 (#651, migration 0878) and K8 (#670, 1180) in this stack. K7 keeps what the K5 score said; it does not compute a second score.
@@ -18,7 +18,7 @@ Additive. No permission, role or default change. No AI. Nothing public. No CHANG
 API: trend helper (up, down, flat, none, month parsing) and the endpoints (validation, reason, one write per company and month, frozen rows cannot be updated, audit). Not run locally: the API DB tests (CI).
 
 Docs in this PR: this spec, HANDOVER, relations-map, openapi paths and Versions line.
-Arabic changelog entry (PR body only): سجل شهري مجمّد لدرجات الشركات مع اتجاه التغيّر مقارنةً بالشهر السابق.
+Arabic changelog entry (PR body only): a frozen monthly record of company scores with the direction of change compared with the previous month.
 
 ## Month-end and web (included)
 The freeze is manual: a System Admin or an all-regions settings delegate freezes a month from Settings, with a reason, audited. There is no automatic month-end run: the daily job has no person or region scope, so it cannot read the rows the score is computed from. Web: trend on the company card, month ranking, and the manual freeze button on the settings page.

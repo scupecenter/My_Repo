@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Post, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put } from '@nestjs/common';
 import { Auth } from '../auth/decorators';
 import type { AuthContext } from '../auth/auth.types';
 import { ScheduledReportsService } from './scheduled-reports.service';
@@ -29,6 +29,7 @@ export class ScheduledReportsController {
   }
 
   @Post('schedules/:id/run')
+  @HttpCode(200)
   runSchedule(@Auth() auth: AuthContext, @Param('id') id: string) {
     return this.svc.runNow(auth, id);
   }

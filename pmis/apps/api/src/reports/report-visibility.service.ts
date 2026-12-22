@@ -3,10 +3,10 @@ import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
 import { AccessService } from '../access/access.service';
-import { mapDbError } from '../common/db-errors';
-import { ProblemException, problems } from '../common/problem';
+import { problems } from '../common/problem';
+import { StepUpService } from '../auth/step-up.service';
 import { parse } from '../common/zod';
-import { DbService } from '../db/db.service';
+import { DbDoorService } from '../platform/db-door';
 
 type Json = Record<string, unknown>;
 
@@ -56,45 +56,34 @@ const registerBody = z
 @Injectable()
 export class ReportVisibilityService {
   constructor(
-    private readonly db: DbService,
+    private readonly doorSvc: DbDoorService,
     private readonly access: AccessService,
+    private readonly stepUp: StepUpService,
   ) {}
 
-  private async door(sql: Prisma.Sql): Promise<Json> {
-    await this.db.tx.$executeRaw`SAVEPOINT report_visibility`;
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: Json | null }[]>(sql);
-      await this.db.tx.$executeRaw`RELEASE SAVEPOINT report_visibility`;
-      return rows[0]?.r ?? {};
-    } catch (e) {
-      if (e instanceof ProblemException) throw e;
-      const p = mapDbError(e);
-      if (!p) throw e;
-      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT report_visibility`;
-      throw p;
-    }
+  private door(sql: Prisma.Sql): Promise<Json> {
+    return this.doorSvc.rawDoorR<Json>(sql);
   }
 
   /** The caller's visibility: memberships with per-portfolio depth, the live type profile, the role depths. */
   async visibility(): Promise<Json> {
     await this.access.requireRegions('reports', 'view');
-    const rows = await this.db.tx.$queryRaw<{ r: Json }[]>(Prisma.sql`SELECT report_visibility_for() AS r`);
+    const r = await this.door(Prisma.sql`SELECT report_visibility_for() AS r`);
     const regions = await this.access.regions('reports', 'view');
-    return { ...(rows[0]?.r ?? {}), viewer_regions: regions };
+    return { ...r, viewer_regions: regions };
   }
 
   /** The depth profile of the live PMO type. */
   async depth(): Promise<Json> {
     await this.access.requireRegions('reports', 'view');
-    const rows = await this.db.tx.$queryRaw<{ r: Json }[]>(Prisma.sql`SELECT report_depth_for_type() AS r`);
-    return rows[0]?.r ?? {};
+    return this.door(Prisma.sql`SELECT report_depth_for_type() AS r`);
   }
 
   /** The reconciliation registry: every Center report and its one dictionary metric, with its status. */
   async registry(): Promise<Json> {
     await this.access.requireRegions('reports', 'view');
-    const rows = await this.db.tx.$queryRaw<{ r: Json[] }[]>(Prisma.sql`SELECT report_engine_registry_json() AS r`);
-    return { items: rows[0]?.r ?? [] };
+    const items = await this.doorSvc.rawDoorR<Json[]>(Prisma.sql`SELECT report_engine_registry_json() AS r`);
+    return { items: items ?? [] };
   }
 
   /** Runs the single-engine reconciliation (registry against the PMO-09 dictionary). */
@@ -107,6 +96,7 @@ export class ReportVisibilityService {
   async register(auth: AuthContext, raw: unknown): Promise<Json> {
     const b = parse(registerBody, raw);
     await this.access.requireAdmin('admin.settings', 'edit');
+    await this.stepUp.require(auth);
     return this.door(
       Prisma.sql`SELECT report_engine_register(${b.report_view_id}::uuid, ${b.metric_key}::text, ${b.reason}::text) AS r`,
     );
@@ -117,6 +107,7 @@ export class ReportVisibilityService {
     if (!['executive', 'pmo', 'delivery'].includes(level)) throw problems.notFound();
     const { reason, ...body } = parse(depthBody, raw);
     await this.access.requireAdmin('admin.settings', 'edit');
+    await this.stepUp.require(auth);
     return this.door(
       Prisma.sql`SELECT admin_set_report_role_depth(${level}::text, ${JSON.stringify(body)}::jsonb, ${reason}::text) AS r`,
     );
@@ -126,6 +117,7 @@ export class ReportVisibilityService {
   async setMember(auth: AuthContext, raw: unknown): Promise<Json> {
     const b = parse(memberBody, raw);
     await this.access.requireAdmin('admin.settings', 'edit');
+    await this.stepUp.require(auth);
     return this.door(
       Prisma.sql`SELECT report_portfolio_member_set(${b.portfolio_key}::text, ${b.project_key}::text, ${b.user_id}::uuid, ${b.role_level}::text, ${b.reason}::text) AS r`,
     );
@@ -138,9 +130,8 @@ export class ReportVisibilityService {
   async metricValue(key: string, regionId?: number, asOf?: string): Promise<Json> {
     await this.access.requireRegions('reports', 'view');
     if (!/^[a-z0-9_]{1,120}$/.test(key)) throw problems.notFound();
-    const rows = await this.db.tx.$queryRaw<{ r: Json }[]>(
-      Prisma.sql`SELECT pmo_metric_value(${key}::text, ${regionId ?? null}::int, ${asOf ?? null}::date) AS r`,
+    return this.door(
+      Prisma.sql`SELECT pmo_metric_value_unified(${key}::text, ${regionId ?? null}::int, ${asOf ?? null}::date) AS r`,
     );
-    return rows[0]?.r ?? {};
   }
 }

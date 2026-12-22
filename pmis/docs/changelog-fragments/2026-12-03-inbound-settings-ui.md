@@ -1,1 +1,1 @@
-- شاشة التكاملات الواردة في الإعدادات (التنبيهات، الوارد) للمدراء: إضافة مصدر وتعديله، التشغيل والتجربة الجافة، إنشاء مفتاح يظهر سره مرة واحدة، إلغاء المفتاح، سجل الطلبات مع إعادة المحاولة، وزر اختبار الربط. كل تغيير بسبب مسجل.
+- The inbound integrations screen in Settings (Alerts, Inbound) for admins: adding and editing a source, activation and dry run, creating a key whose secret appears once, revoking the key, a request log with retry, and a connection-test button. Every change has a recorded reason.

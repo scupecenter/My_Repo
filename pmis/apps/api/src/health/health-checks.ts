@@ -5,16 +5,16 @@ import { accessSync, constants, existsSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
+import { loadPdfEngineConfig } from '../db/pdf-engine-config';
+import { pdfHealthWord, type PdfHealthWord } from '../pdf/pdf.service';
 
 export type StorageWord = 'ok' | 'failing';
 /** ok: the database carries the level of the code. behind: it carries an older one. unmanaged: no level was recorded (a development or test database). */
 export type MigrationsWord = 'ok' | 'behind' | 'unmanaged';
-/** ok: a Chromium binary was found. missing: none found (the PDF engine is optional). */
-export type PdfWord = 'ok' | 'missing';
+/** ok/missing/disabled from the central pmo_exports activation; unknown when that setting cannot be read. */
+export type PdfWord = PdfHealthWord | 'unknown';
 
-/** The binaries the PDF engine looks for, in order (the same list the Report Center uses). */
-export const PDF_CHROMIUM_CANDIDATES = ['/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable'];
-
+/** Fallback only: the admin setting storage_timeout_ms (9373) governs; this is its default. */
 const S3_TIMEOUT_MS = 3000;
 
 /** The newest migration folder shipped with this code (names sort by their four digit number). Null when the folder cannot be read. */
@@ -52,7 +52,7 @@ export class HealthChecks {
   private s3?: S3Client;
   constructor(private readonly db: DbService, @Inject(APP_CONFIG) private readonly config: AppConfig) {}
 
-  async storage(): Promise<StorageWord> {
+  async storage(timeoutMs: number = S3_TIMEOUT_MS): Promise<StorageWord> {
     const st = this.config.storage;
     try {
       if (st.driver === 'local') {
@@ -64,7 +64,7 @@ export class HealthChecks {
       this.s3 ??= new S3Client({
         endpoint: cfg.endpoint, region: cfg.region, forcePathStyle: true,
         credentials: { accessKeyId: cfg.accessKey, secretAccessKey: cfg.secretKey },
-        maxAttempts: 1, requestHandler: { requestTimeout: S3_TIMEOUT_MS, connectionTimeout: S3_TIMEOUT_MS },
+        maxAttempts: 1, requestHandler: { requestTimeout: timeoutMs, connectionTimeout: timeoutMs },
       });
       await this.s3.send(new HeadBucketCommand({ Bucket: cfg.bucket }));
       return 'ok';
@@ -86,15 +86,15 @@ export class HealthChecks {
     return migrationsWord(rows[0]?.v ?? null, shippedMigrationLevel());
   }
 
-  pdf(): PdfWord {
-    const own = process.env.PDF_CHROMIUM_PATH?.trim();
-    for (const p of own ? [own, ...PDF_CHROMIUM_CANDIDATES] : PDF_CHROMIUM_CANDIDATES) {
-      try {
-        accessSync(p, constants.X_OK);
-        return 'ok';
-      } catch { /* next */ }
+  async pdf(): Promise<PdfWord> {
+    // DIRECT-ACT-48: the same central pmo_exports activation every PDF consumer reads, through the
+    // no-session pdf_engine_cfg() door: a switched-off engine answers disabled, an admin-entered
+    // path must itself be executable (never a fallback to the usual paths), and no path is returned.
+    try {
+      return pdfHealthWord(await loadPdfEngineConfig(this.db));
+    } catch {
+      return 'unknown';
     }
-    return 'missing';
   }
 }
 

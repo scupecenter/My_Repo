@@ -1,0 +1,1 @@
+Fixing a UI build error: eight dashboard files imported the NoAccess component twice (error TS2300). The local import these files use, with the test ID, was kept, and only the duplicate import was deleted. No change to behavior or permissions.

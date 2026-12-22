@@ -6,7 +6,7 @@ import { showValue, type Change } from '@/lib/changeDiff';
 
 export const PREVIEW_KEY = 'sham.settingsPreview';
 /** Personal, per browser: on unless switched off in Settings. */
-export const previewOn = (): boolean => localStorage.getItem(PREVIEW_KEY) !== 'off';
+const previewOn = (): boolean => localStorage.getItem(PREVIEW_KEY) !== 'off';
 const MAX_ROWS = 40;
 
 /** Shows "what changes" before a setting is saved (spec settings-change-preview). Mount once, inside the router and i18n. */
@@ -29,6 +29,7 @@ export function ChangePreviewProvider({ children }: { children: ReactNode }) {
             <Dialog.Title className="text-lg font-bold">{t('changePreview.title')}</Dialog.Title>
             <Dialog.Description className="text-sm text-mute">{t('changePreview.note', { count: view?.changes.length ?? 0 })}</Dialog.Description>
             <table className="w-full text-sm" data-testid="change-preview-table">
+              <caption className="sr-only">{t('changePreview.title')}</caption>
               <thead><tr className="text-start text-mute"><th className="text-start">{t('changePreview.setting')}</th><th className="text-start">{t('changePreview.before')}</th><th className="text-start">{t('changePreview.after')}</th></tr></thead>
               <tbody>
                 {(view?.changes ?? []).slice(0, MAX_ROWS).map((c) => (

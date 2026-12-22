@@ -1,4 +1,9 @@
-EN: Move the BI dataset-source contract from bi/ to common/ so pmo-reports implements it from the lower common layer instead of importing bi, while the BI feed keeps wiring the PMO source in one direction; one owner, one direction, no behaviour change.
+EN: The BI dataset-source contract has one owner and one direction: the composite source in
+`bi/bi-dataset-source.ts` (with the `since` watermark) serves the PMO source from `bi/pmo-bi.source.ts`
+through the BI feed wiring; the #3957 union keeps that single owner instead of adding a second copy
+under `common/`. No behaviour change.
 
 AR:
-نقل عقد مصدر مجموعات بيانات BI من bi/ إلى common/ لكي تنفّذه تقارير PMO من طبقة common الأدنى بدل استيراد bi، مع بقاء تغذية BI موصّلة بمصدر PMO في اتجاه واحد؛ مالك واحد واتجاه واحد بلا تغيير في السلوك.
+عقد مصدر مجموعات بيانات BI له مالك واحد واتجاه واحد: المصدر المركّب في
+`bi/bi-dataset-source.ts` يخدم مصدر PMO عبر توصيل تغذية BI، واتحاد #3957 يبقي هذا المالك
+الواحد دون نسخة ثانية. بلا تغيير في السلوك.

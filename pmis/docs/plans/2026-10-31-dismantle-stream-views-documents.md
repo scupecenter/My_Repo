@@ -57,7 +57,7 @@ Check: the spec exists (`stories-document-library-and-uploads.md`, ADR 0008); th
 
 ## 4. Source of truth and editing
 
-- Each register (Procurement, Permits & HSE, Warehouse, Dismantle, GECOL, HLC, ...) is the source of truth for its data.
+- Each register (Procurement, Permits & HSE, Warehouse, Dismantle, Grid Power, Optical Fiber, ...) is the source of truth for its data.
 - Work views (Site Register, CW, TE, O&M) read from the registers and show progress per site.
 - **Owner decision (option 2):** a user may also edit from the work views. The change is saved to the source register, with the same permission checks, approvals and audit log as an edit made in the register. The view never keeps its own copy.
 - Fields that are still typed in tasks today (BU, EF, FO/FT) move to their source register under this rule.
@@ -92,7 +92,7 @@ A separate O&M module, built in a later phase.
 | 2b | Dismantle rules: work start >= RFD date; no new version of a closed part | Done | migration 0022, changelog 45 |
 | 2c | O&M role | Not started | needs contract + migration |
 | 2d | Handover engineer field (HOTO, delegated by the TE lead) | Not started | needs contract + migration |
-| 2e | Write-through edits from the work views to the source register | Done (API) | migration 0029, contract 0.4.9, changelog 50; web screen pending |
+| 2e | Write-through edits from the work views to the source register | Done | migration 0029, contract 0.4.9, changelog 50; web: task drawer "register fields" (`TaskRegisterFields.tsx`, commit 0556b00015) |
 | 2f | Move BU, EF (As-Built) and FO/FT (Dismantle / Procurement) to their source register | Done (API; FO/FT in Dismantle) | migration 0029, Q113 |
 | 3a | Dismantle register screen | Done (no Excel template yet) | web, generic register page, changelog 45 |
 | 3b | CW / TE / O&M views as tabs in the Site Register (streams stay the filter) | Done | contract 0.4.7, migration 0023, web tabs, changelog 46 |
@@ -115,4 +115,4 @@ Owner answers 2026-11-01: Q98 (streams stay the filter, three views as tabs), Q9
 Known follow-ups:
 - Warehouse register: built in the API (migration 0026); the Dismantle RN link to the real RN record is still to wire.
 - `matrix.test.ts` (MS9 `task_counts`): race with other suites on the shared test database; fixed in changelog 45.
-- Dismantle approved Excel template: not built.
+- Dismantle approved Excel template: built. TPL-DISMANTLE is issued by the generic register download (0037 seed, renamed by 0156); covered by `apps/api/test/templates-dismantle.test.ts`.
