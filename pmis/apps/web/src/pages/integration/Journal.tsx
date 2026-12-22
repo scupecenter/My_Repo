@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { Table } from '@/components/Table';
 import { useTranslation } from 'react-i18next';
 import { useIntegrationJournal } from '@/api/integrations';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { fmtTs, LinkFilter } from './shared';
+import { Table } from '@/components/Table';
 
 /** Journal (26, 40): the one list over inbound requests, outbound deliveries and record links, with the correlation id column. */
 export function IntegrationJournal() {
@@ -26,7 +26,7 @@ export function IntegrationJournal() {
         <EmptyState title={t('integration.journal_empty')} hint={t('integration.journal_empty_body')} />
       ) : (
         <>
-        <Table caption={t('integration.title')} className="table" data-testid="integration-journal-table">
+        <Table caption={t('integration.nav_journal')} className="table" data-testid="integration-journal-table">
           <thead><tr>
             <th>{t('integration.col_at')}</th><th>{t('integration.col_direction')}</th><th>{t('integration.col_link')}</th>
             <th>{t('integration.col_kind')}</th><th>{t('integration.col_status')}</th><th>{t('integration.col_correlation')}</th><th>{t('integration.col_detail')}</th>

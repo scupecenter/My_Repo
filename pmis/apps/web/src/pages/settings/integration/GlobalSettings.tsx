@@ -94,6 +94,7 @@ export function IntegrationGlobalSettings() {
           {t('common.save')}
         </button>
       </div>
+      <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ value: cur, reason }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />
     </section>
   );
 }

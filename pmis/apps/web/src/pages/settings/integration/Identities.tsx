@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Table } from '@/components/Table';
 import { useTranslation } from 'react-i18next';
 import { useCreateIdentity, useIntegrationIdentities, useIntegrationLinks, useRevokeIdentity, type IdentityCreated } from '@/api/integrations';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
@@ -7,6 +6,7 @@ import { useToast } from '@/components/Toast';
 import { ReasonDialog } from '@/pages/integration/shared';
 import { fmtTs } from '@/pages/integration/shared';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { Table } from '@/components/Table';
 
 const DAY_MS = 86_400_000;
 
@@ -43,11 +43,6 @@ export function IntegrationIdentities() {
 
   return (
     <section className="space-y-3" data-testid="integration-identities">
-      <UnsavedGuard scope="settings" dirty={!!secret || !!reason.trim() || Object.values(form).some((v) => v.trim())} needsReason label={t('integration.title')} onSave={async (why) => {
-        if (!link || !form.label.trim() || !form.expires_at) return secret ? 'stay' : false;
-        const r = await create.mutateAsync({ link_id: link, label: form.label.trim(), prefixes: form.prefixes.split(',').map((s) => s.trim()).filter(Boolean), expires_at: new Date(`${form.expires_at}T00:00:00Z`).toISOString(), ip_allowlist: form.ip.split(',').map((s) => s.trim()).filter(Boolean), reason: why });
-        setSecret(r); setForm({ label: '', prefixes: '', expires_at: '', ip: '' }); setReason(''); return 'stay';
-      }} />
       <div className="flex flex-wrap gap-2">
         <select className="input" data-testid="identities-link" value={link} onChange={(e) => setLink(e.target.value)} aria-label={t('integration.filter_link')}>
           <option value="">{t('integration.all_links')}</option>
@@ -84,7 +79,7 @@ export function IntegrationIdentities() {
       {q.isLoading ? <LoadingSkeleton /> : q.isError ? <ErrorState onRetry={() => void q.refetch()} /> : !q.data?.items.length ? (
         <EmptyState title={t('integration.identities_empty')} hint={t('integration.identities_empty_body')} />
       ) : (
-        <div className="overflow-x-auto" data-testid="integration-identities-scroll"><Table caption={t('integration.title')} className="table" data-testid="integration-identities-table">
+        <div className="overflow-x-auto" data-testid="integration-identities-scroll"><Table caption={t('integration.identity_new')} className="table" data-testid="integration-identities-table">
           <thead><tr><th>{t('integration.col_label')}</th><th>{t('integration.identity_prefixes')}</th><th>{t('integration.identity_expiry')}</th><th>{t('integration.identity_ips')}</th><th>{t('integration.col_last_used')}</th><th></th></tr></thead>
           <tbody>
             {q.data.items.map((i) => (
@@ -103,6 +98,7 @@ export function IntegrationIdentities() {
       <ReasonDialog open={!!revoking} title={t('integration.identity_revoke')} busy={revoke.isPending}
         onConfirm={(r) => { if (!revoking) return; revoke.mutate({ id: revoking, reason: r }, { onSuccess: () => toast(t('integration.done')), onError: (e) => toast(e.message) }); setRevoking(null); }}
         onClose={() => setRevoking(null)} />
+      <UnsavedGuard scope="settings" dirty={Object.values(form).some((v) => v.trim() !== '')} label={t('ui.guard_settings')} />
     </section>
   );
 }

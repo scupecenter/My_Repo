@@ -18086,7 +18086,9 @@
     "zoom_empty_meetings": "لا توجد اجتماعات Zoom بعد.",
     "zoom_join": "انضمام",
     "zoom_sync_artifacts": "مزامنة التسجيل/النص",
-    "zoom_cancel": "إلغاء الاجتماع"
+    "zoom_cancel": "إلغاء الاجتماع",
+    "erp_delete_connection": "حذف الاتصال",
+    "erp_connection_deleted": "تم حذف الاتصال"
   },
   "intfw": {
     "title": "الاتصالات (الإطار العام)",

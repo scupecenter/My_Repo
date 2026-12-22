@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Table } from '@/components/Table';
 import { useTranslation } from 'react-i18next';
 import { useArchiveTemplate, useIntegrationTemplates, useSaveTemplate } from '@/api/integrations';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { Table } from '@/components/Table';
 
 /**
  * Settings > Integration > Templates (41): connector, format, value-map, payload and mapping templates are DATA rows - a shipped
@@ -25,26 +25,13 @@ export function IntegrationTemplates() {
 
   return (
     <section className="space-y-3" data-testid="integration-templates">
-      <UnsavedGuard scope="settings" dirty={!!editing || !!archiving || !!reason.trim()} needsReason label={t('integration.title')} onSave={async (why) => {
-        let did = false;
-        if (editing) {
-          if (!editing.code.trim() || !editing.label.trim()) return false;
-          let body: Record<string, unknown>;
-          try { body = JSON.parse(editing.body) as Record<string, unknown>; if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error(); } catch { toast(t('integration.template_bad_json')); return false; }
-          await save.mutateAsync({ id: editing.id, version: q.data?.items.find((x) => x.id === editing.id)?.version, body: { code: editing.code.trim(), label: editing.label.trim(), format: editing.format as 'json', direction: editing.direction as 'both', body }, reason: why });
-          setEditing(null); did = true;
-        }
-        if (archiving) { await archive.mutateAsync({ id: archiving, reason: why }); setArchiving(null); did = true; }
-        if (!did) return false;
-        setReason(''); toast(t('integration.done')); return true;
-      }} />
       <div className="flex justify-end">
         <button type="button" className="btn btn-accent" data-testid="templates-new" onClick={() => setEditing({ id: null, code: '', label: '', format: 'json', direction: 'both', body: '{}' })}>{t('integration.template_new')}</button>
       </div>
       {q.isLoading ? <LoadingSkeleton /> : q.isError ? <ErrorState onRetry={() => void q.refetch()} /> : !q.data?.items.length ? (
         <EmptyState title={t('integration.templates_empty')} hint={t('integration.templates_empty_body')} />
       ) : (
-        <Table caption={t('integration.title')} className="table" data-testid="integration-templates-table">
+        <Table caption={t('integration.template_new')} className="table" data-testid="integration-templates-table">
           <thead><tr><th>{t('integration.col_code')}</th><th>{t('integration.col_label')}</th><th>{t('integration.col_format')}</th><th>{t('integration.col_direction')}</th><th>{t('integration.col_origin')}</th><th></th></tr></thead>
           <tbody>
             {q.data.items.map((tp) => (
@@ -104,6 +91,7 @@ export function IntegrationTemplates() {
           </div>
         </div>
       )}
+      <UnsavedGuard scope="settings" dirty={editing !== null} label={t('ui.guard_settings')} />
     </section>
   );
 }

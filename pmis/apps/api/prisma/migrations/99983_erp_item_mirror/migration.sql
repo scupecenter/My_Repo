@@ -1,5 +1,5 @@
--- 12316_erp_item_mirror (contract 0.15.12316, FT-34): the ERP item-master mirror, off by default.
--- Mirror: apps/api/prisma/migrations/12316_erp_item_mirror/migration.sql (kept identical).
+-- 99983_erp_item_mirror (contract 0.15.12316, FT-34): the ERP item-master mirror, off by default.
+-- Mirror: apps/api/prisma/migrations/99983_erp_item_mirror/migration.sql (kept identical).
 -- Direct activation only: a System Admin enters the ERP base URL and secret in Settings > External
 -- integrations (kind `erp`, secret sealed and never returned), tests the connection, and enables it.
 -- No environment variable, no code and no restart are needed at the customer. The interval, the
@@ -281,3 +281,7 @@ GRANT SELECT, DELETE ON public.erp_items TO pmis_reset_owner;
 INSERT INTO job_registry (code, label_en, label_ar, cadence, is_active) VALUES
   ('erp_sync', 'ERP item mirror sync', 'مزامنة مرآة أصناف ERP', 'hourly', true)
 ON CONFLICT (code) DO NOTHING;
+
+-- The Integration ops menu entry (web NAV_SIDE key `integration`, group data) joins the catalogue like every other screen.
+INSERT INTO nav_item_catalogue (key, default_group, ord, added_in) VALUES ('integration', 'data', 95, '99983')
+ON CONFLICT (key) DO NOTHING;

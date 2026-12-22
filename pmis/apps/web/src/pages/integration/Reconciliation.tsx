@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Table } from '@/components/Table';
 import { useTranslation } from 'react-i18next';
 import { useIntegrationLinks, useReconciliation, useReconcileNow } from '@/api/integrations';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtTs, LinkFilter, ReasonDialog } from './shared';
+import { Table } from '@/components/Table';
 
 /** Paged reconciliation mismatches and the run-now override. */
 export function IntegrationReconciliation() {
@@ -26,7 +26,7 @@ export function IntegrationReconciliation() {
       {recon.isLoading ? <LoadingSkeleton /> : recon.isError ? <ErrorState onRetry={() => void recon.refetch()} /> : !recon.data?.items.length ? (
         <EmptyState title={t('integration.recon_empty')} hint={t('integration.recon_empty_body')} />
       ) : (
-        <div className="overflow-x-auto" data-testid="recon-scroll"><Table caption={t('integration.title')} className="min-w-[48rem] w-full border-separate border-spacing-x-3 border-spacing-y-2 text-start text-sm [&_td]:align-top [&_th]:text-start" data-testid="integration-recon-table">
+        <div className="overflow-x-auto" data-testid="recon-scroll"><Table caption={t('integration.nav_reconciliation')} className="min-w-[48rem] w-full border-separate border-spacing-x-3 border-spacing-y-2 text-start text-sm [&_td]:align-top [&_th]:text-start" data-testid="integration-recon-table">
           <thead><tr>
             <th>{t('integration.col_at')}</th><th>{t('integration.col_link')}</th><th>{t('integration.col_register')}</th><th>{t('integration.col_record')}</th>
             <th>{t('integration.col_field')}</th><th>{t('integration.col_incoming')}</th><th>{t('integration.col_current')}</th><th>{t('integration.col_status')}</th>

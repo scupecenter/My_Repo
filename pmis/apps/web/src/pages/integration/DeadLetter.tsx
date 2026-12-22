@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Table } from '@/components/Table';
 import { useTranslation } from 'react-i18next';
 import { useDeadLetter, useDiscardDead, useRequeueDead, useRequeueOutboxDead } from '@/api/integrations';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtTs, LinkFilter, ReasonDialog } from './shared';
+import { Table } from '@/components/Table';
 
 /** Dead letter (10): the parked failures of every link, re-queued or discarded per row (the automatic policy lives on the link). */
 export function IntegrationDeadLetter() {
@@ -30,7 +30,7 @@ export function IntegrationDeadLetter() {
       {dead.isLoading ? <LoadingSkeleton /> : dead.isError ? <ErrorState onRetry={() => void dead.refetch()} /> : !dead.data?.items.length ? (
         <EmptyState title={t('integration.dead_empty')} hint={t('integration.dead_empty_body')} />
       ) : (
-        <Table caption={t('integration.title')} className="table" data-testid="integration-dead-table">
+        <Table caption={t('integration.nav_dead_letter')} className="table" data-testid="integration-dead-table">
           <thead><tr>
             <th>{t('integration.col_at')}</th><th>{t('integration.col_link')}</th><th>{t('integration.col_direction')}</th>
             <th>{t('integration.col_payload')}</th><th>{t('integration.col_error')}</th><th>{t('integration.col_attempts')}</th><th>{t('integration.col_requeues')}</th><th></th>

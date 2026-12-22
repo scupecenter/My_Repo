@@ -51,6 +51,7 @@ export function IntegrationLinkPolicies() {
   const setNested = (group: string, k: string, nv: unknown) => setV(group, { ...getGroup(group), [k]: nv });
   const dlq = getGroup('dlq');
   const schedule = getGroup('schedule');
+  const dirty = !!cur && !!policies.data && JSON.stringify(cur) !== JSON.stringify(policies.data);
   return (
     <section className="space-y-3" data-testid="integration-link-policies">
       <UnsavedGuard scope="settings" dirty={!!draft || !!reason.trim() || (fresh && (!!newLink.code.trim() || !!newLink.label.trim() || newLink.channel !== 'rest'))} needsReason label={t('integration.title')} onSave={async (why) => {
@@ -120,6 +121,7 @@ export function IntegrationLinkPolicies() {
           </div>
         </div>
       ))}
+      <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => { if (!id || !cur) { res(false); return; } save.mutate({ id, value: cur, reason }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }); })} />
     </section>
   );
 }

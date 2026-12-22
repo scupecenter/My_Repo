@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Table } from '@/components/Table';
 import { useTranslation } from 'react-i18next';
 import { useRelationGraph } from '@/api/integrations';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
+import { Table } from '@/components/Table';
 
 /**
  * Graph (G8): registers as nodes, the catalogue links as edges. Read-only. v1 renders the adjacency map: pick a register to
@@ -27,7 +27,7 @@ export function IntegrationGraph() {
       {graph.isLoading ? <LoadingSkeleton /> : graph.isError ? <ErrorState onRetry={() => void graph.refetch()} /> : !graph.data?.nodes.length ? (
         <EmptyState title={t('integration.graph_empty')} hint={t('integration.graph_empty_body')} />
       ) : (
-        <Table caption={t('integration.title')} className="table" data-testid="integration-graph-table">
+        <Table caption={t('integration.nav_graph')} className="table" data-testid="integration-graph-table">
           <thead><tr>
             <th>{t('integration.col_from')}</th><th>{t('integration.col_to')}</th><th>{t('integration.col_field')}</th>
             <th>{t('integration.col_integrity')}</th><th>{t('integration.col_erp_relation')}</th><th>{t('integration.col_sync_direction')}</th>

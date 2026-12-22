@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Table } from '@/components/Table';
 import { useTranslation } from 'react-i18next';
 import { useOwnership, useSaveOwnership, type OwnershipRow } from '@/api/integrations';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { Table } from '@/components/Table';
 
 /**
  * Settings > Integration > Ownership (21): register > field, owner this system | ERP | shared. Default: this system owns all.
@@ -29,10 +29,6 @@ export function IntegrationOwnership() {
 
   return (
     <section className="space-y-3" data-testid="integration-ownership">
-      <UnsavedGuard scope="settings" dirty={changes.length > 0 || !!reason.trim()} needsReason label={t('integration.title')} onSave={async (why) => {
-        if (!q.data || !changes.length) return false;
-        await save.mutateAsync({ rows: changes, reason: why }); setDraft(null); setReason(''); toast(t('integration.done')); return true;
-      }} />
       <p className="text-sm text-mute">{t('integration.ownership_hint')}</p>
       <select className="input" data-testid="ownership-register" value={register} onChange={(e) => setRegister(e.target.value)} aria-label={t('integration.filter_register')}>
         <option value="">{t('integration.all_registers')}</option>
@@ -41,7 +37,7 @@ export function IntegrationOwnership() {
       {q.isLoading ? <LoadingSkeleton /> : q.isError ? <ErrorState onRetry={() => void q.refetch()} /> : !rows.length ? (
         <EmptyState title={t('integration.ownership_empty')} hint={t('integration.ownership_empty_body')} />
       ) : (
-        <Table caption={t('integration.title')} className="table" data-testid="integration-ownership-table">
+        <Table caption={t('integration.ownership_hint')} className="table" data-testid="integration-ownership-table">
           <thead><tr><th>{t('integration.col_register')}</th><th>{t('integration.col_field')}</th><th>{t('integration.col_owner')}</th><th>{t('integration.col_warn')}</th></tr></thead>
           <tbody>
             {rows.map((r) => {
@@ -71,6 +67,7 @@ export function IntegrationOwnership() {
           {t('common.save')}
         </button>
       </div>
+      <UnsavedGuard scope="settings" dirty={changes.length > 0} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ rows: changes, reason }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />
     </section>
   );
 }

@@ -66,12 +66,13 @@ const REGISTERED_WITH_ONSAVE: readonly string[] = [
   'MilestoneWeightSuggestionSettings.tsx',
   // shared shells that register the guard for the pages using them (jscpd wave 3)
   'CompanyCodeList.tsx', 'DashSwitchSettings.tsx', 'RagSettingsShell.tsx', 'VersionedSelectSetting.tsx',
-  'GlobalSettings.tsx', 'Identities.tsx', 'LinkPolicies.tsx', 'Mapping.tsx', 'Ownership.tsx', 'Templates.tsx',
+  'GlobalSettings.tsx', 'LinkPolicies.tsx', 'Ownership.tsx',
 ];
 const REGISTERED_WITHOUT_ONSAVE: readonly string[] = [
   // dirty-only: each saves through its own dialog or button, never through the guard
   'AiWriteSettings.tsx', 'AttendanceSettings.tsx', 'ExpiryRadar.tsx', 'WarehouseLots.tsx', 'ApiPerfSettings.tsx', 'ClientErrorSettings.tsx',
   'SystemHealth.tsx', 'SettingsCoverage.tsx', 'ApprovalEngineSettings.tsx', 'ClientSetupChecklist.tsx', 'ClientSetupMigrationImport.tsx',
+  'Identities.tsx', 'Templates.tsx', 'Mapping.tsx',
 ];
 const EXCLUDED: Record<string, string> = {
   // the edit state only selects the row whose edit dialog is open: the dialog is a FormDialog, which guards its own typed input

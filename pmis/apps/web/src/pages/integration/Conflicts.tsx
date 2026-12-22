@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Table } from '@/components/Table';
 import { useTranslation } from 'react-i18next';
 import { RESOLUTIONS, useConflicts, useResolveConflict, type Resolution } from '@/api/integrations';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtTs, LinkFilter, ReasonDialog } from './shared';
+import { Table } from '@/components/Table';
 
 /** Conflicts (18): what the policy parked for a person; the pick button resolves field by field. */
 export function IntegrationConflicts() {
@@ -29,7 +29,7 @@ export function IntegrationConflicts() {
       {conflicts.isLoading ? <LoadingSkeleton /> : conflicts.isError ? <ErrorState onRetry={() => void conflicts.refetch()} /> : !conflicts.data?.items.length ? (
         <EmptyState title={t('integration.conflicts_empty')} hint={t('integration.conflicts_empty_body')} />
       ) : (
-        <Table caption={t('integration.title')} className="table" data-testid="integration-conflicts-table">
+        <Table caption={t('integration.nav_conflicts')} className="table" data-testid="integration-conflicts-table">
           <thead><tr>
             <th>{t('integration.col_at')}</th><th>{t('integration.col_link')}</th><th>{t('integration.col_record')}</th>
             <th>{t('integration.col_field')}</th><th>{t('integration.col_incoming')}</th><th>{t('integration.col_current')}</th><th></th>

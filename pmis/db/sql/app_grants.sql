@@ -480,4 +480,4 @@ BEGIN
   END LOOP;
   RAISE NOTICE '9998 readers re-tightened: % reader function overload(s) patched, % already carrying the door, % constant locked', patched, skipped, locked;
 END $reader_retighten$;
-REVOKE ALL ON erp_items FROM sham_app, pmis_app;  -- 12316: the ERP mirror is read and written only through its SECURITY DEFINER functions
+REVOKE ALL ON erp_items FROM sham_app, pmis_app;  -- 99983: the ERP mirror is read and written only through its SECURITY DEFINER functions

@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Table } from '@/components/Table';
 import { useTranslation } from 'react-i18next';
 import { useIntegrationRuns, useRollbackRun } from '@/api/integrations';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtTs, LinkFilter, ReasonDialog } from './shared';
+import { Table } from '@/components/Table';
 
 /** Runs (27, 35): one row per sync run, with run-now on the Links screen and rollback here for a reversible run. */
 export function IntegrationRuns() {
@@ -30,7 +30,7 @@ export function IntegrationRuns() {
       {runs.isLoading ? <LoadingSkeleton /> : runs.isError ? <ErrorState onRetry={() => void runs.refetch()} /> : !runs.data?.items.length ? (
         <EmptyState title={t('integration.runs_empty')} hint={t('integration.runs_empty_body')} />
       ) : (
-        <Table caption={t('integration.title')} className="table" data-testid="integration-runs-table">
+        <Table caption={t('integration.nav_runs')} className="table" data-testid="integration-runs-table">
           <thead><tr>
             <th>{t('integration.col_started')}</th><th>{t('integration.col_link')}</th><th>{t('integration.col_kind')}</th><th>{t('integration.col_finished')}</th>
             <th>{t('integration.col_status')}</th><th>{t('integration.col_counts')}</th><th></th>
