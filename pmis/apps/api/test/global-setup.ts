@@ -85,6 +85,12 @@ async function buildTemplate(adminUrl: string, tplName: string, appPassword: str
       }
     }
     await db.query(readFileSync(join(REPO_SHAM, 'db', 'sql', 'app_grants.sql'), 'utf8'));
+    // Migration 99810 enforces require_signed_license (seeded on): with no vendor-signed
+    // license imported, every new seat after the bootstrap admin is refused. A test
+    // database is not a licensed installation, so the suites take the same audited admin
+    // decision a fresh install may take in Settings and turn the requirement off here;
+    // the license suites toggle it back on for their own cases.
+    await db.query(`UPDATE settings SET value = jsonb_set(value, '{require_signed_license}', 'false'::jsonb) WHERE key = 'sales.protection'`);
     // The 7 regions are seed data (owner-answers-2026-11-04.md). Migration 0013 seeds seven regions, 0948 gives them the generic
     // names Region 1 to Region 7 (codes unchanged) and 5060 trims a fresh install to one placeholder; the suites use regions 1 to 7
     // under the generic names, so this insert sets all seven exactly as 0013 + 0948 leave them.

@@ -412,8 +412,8 @@ describe('activation settings', () => {
       try {
         await db.query('BEGIN');
         await db.query(
-          `INSERT INTO register_records (id, entity_id, is_current, register_key, state, data)
-           VALUES ($1, $2, true, 'invoices', 'approved', $3::jsonb)`,
+          `INSERT INTO register_records (id, entity_id, is_current, is_global, register_key, state, data)
+           VALUES ($1, $2, true, true, 'invoices', 'approved', $3::jsonb)`,
           [id, randomUUID(), JSON.stringify(paidData)]);
         // Full refund, amount and currency matching the checkout: refunded + Approved.
         const full = await apply('refunded', 150000, 'LYD', 'evt_sql_full');

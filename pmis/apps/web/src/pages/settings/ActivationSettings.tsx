@@ -7,6 +7,7 @@ import {
 import { api } from '@/api/client';
 import { applyLanguagePack, forgetLanguagePack, nextLanguageGeneration } from '@/i18n';
 import { useToast } from '@/components/Toast';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 /**
  * Settings > Data > Activation: payment gateway, signed-license vendor key and added languages.
@@ -90,6 +91,7 @@ function PaymentSection() {
   const err = (e: { problem?: { detail?: string; code?: string } }) => setResult(e.problem?.detail ?? e.problem?.code ?? 'error');
   return (
     <div className="space-y-3 rounded-md border border-line p-3" data-testid="activation-payment">
+      <UnsavedGuard scope="settings" dirty={form !== null || enabled !== null || reason !== ''} label={t('activation.pay_title')} />
       <div><h3 className="font-semibold">{t('activation.pay_title')}</h3>
       <p className="text-sm text-mute">{t('activation.pay_note')}</p></div>
       <label className="flex items-center gap-2 text-sm">
@@ -216,6 +218,7 @@ function LicenseKeySection() {
   const err = (e: { problem?: { detail?: string; code?: string } }) => setResult(e.problem?.detail ?? e.problem?.code ?? 'error');
   return (
     <div className="space-y-3 rounded-md border border-line p-3" data-testid="activation-license-key">
+      <UnsavedGuard scope="settings" dirty={pem !== '' || enabled !== null || reason !== ''} label={t('activation.lic_title')} />
       <div><h3 className="font-semibold">{t('activation.lic_title')}</h3>
       <p className="text-sm text-mute">{t('activation.lic_note')}</p></div>
       {cur.has_key && <p className="text-sm font-mono" dir="ltr" data-testid="lic-fingerprint">{cur.fingerprint}</p>}
@@ -270,6 +273,7 @@ function LanguageSection() {
   };
   return (
     <div className="space-y-3 rounded-md border border-line p-3" data-testid="activation-languages">
+      <UnsavedGuard scope="settings" dirty={text !== '' || reason !== ''} label={t('activation.lang_title')} />
       <div><h3 className="font-semibold">{t('activation.lang_title')}</h3>
       <p className="text-sm text-mute">{t('activation.lang_note')}</p></div>
       <label className="block text-sm">{t('activation.lang_file')}

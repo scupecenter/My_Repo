@@ -53,11 +53,11 @@ AiSettings.tsx, ApprovalLimits.tsx, CompanyScoreSettings.tsx, ConnectMobileSetti
 RagSettingsShell.tsx, VersionedSelectSetting.tsx (shared shells registering the guard
 for the pages that use them).
 
-### Registered without onSave — dirty-only (10)
+### Registered without onSave — dirty-only (12)
 
 AiWriteSettings.tsx, AttendanceSettings.tsx, ExpiryRadar.tsx, WarehouseLots.tsx, ApiPerfSettings.tsx,
 ClientErrorSettings.tsx, SystemHealth.tsx, SettingsCoverage.tsx, ClientSetupChecklist.tsx,
-ClientSetupMigrationImport.tsx — each saves through its own dialog or button,
+ClientSetupMigrationImport.tsx, ApprovalEngineSettings.tsx, ActivationSettings.tsx — each saves through its own dialog or button,
 never through the guard. The Settings save bar shows them as "cannot be saved from
 here" instead of skipping them silently.
 

@@ -111,6 +111,7 @@ BEGIN
   detail := CASE gate ->> 'reason'
     WHEN 'license_expired' THEN 'The signed license has expired and its grace period has ended. Import a renewed signed license; existing data and users are untouched.'
     WHEN 'signed_license_required' THEN 'A vendor-signed license is required before new module use. Import the signed license in Settings, or turn off the signed-license requirement there; existing data stays readable.'
+    WHEN 'signed_license_required' THEN 'A vendor-signed license is required before new module use. Import the signed license in Settings, or turn off the signed-license requirement there; existing data stays readable.'
     WHEN 'module_not_licensed' THEN 'The module ' || coalesce(p_module, '') || ' is not in the signed license. Import a signed license that includes it.'
     ELSE 'The signed license does not allow this new use.' END;
   PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
@@ -333,6 +334,7 @@ BEGIN
   detail := CASE gate ->> 'reason'
     WHEN 'installation_fingerprint_mismatch' THEN 'This signed license was issued for a different installation, so new use of the module is refused. Import a signed license bound to this installation (its fingerprint is on the protection screen); existing data stays readable.'
     WHEN 'license_expired' THEN 'The signed license has expired and its grace period has ended. Import a renewed signed license; existing data and users are untouched.'
+    WHEN 'signed_license_required' THEN 'A vendor-signed license is required before new module use. Import the signed license in Settings, or turn off the signed-license requirement there; existing data stays readable.'
     WHEN 'module_not_licensed' THEN 'The module ' || coalesce(p_module, '') || ' is not in the signed license. Import a signed license that includes it.'
     ELSE 'The signed license does not allow this new use.' END;
   PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
@@ -358,6 +360,7 @@ BEGIN
   detail := CASE gate ->> 'reason'
     WHEN 'installation_fingerprint_mismatch' THEN 'This signed license was issued for a different installation, so new users cannot be added. Import a signed license bound to this installation (its fingerprint is on the protection screen); existing users and data keep working.'
     WHEN 'license_expired' THEN 'The signed license has expired and its grace period has ended, so new users cannot be added. Import a renewed signed license in Settings; existing users and data keep working.'
+    WHEN 'signed_license_required' THEN 'A vendor-signed license is required before new users can be added. Import the signed license in Settings, or turn off the signed-license requirement there; existing users keep working.'
     ELSE 'The signed license seat limit (' || coalesce(gate ->> 'seat_limit', '') || ') is reached, so a new user cannot be added. Import a signed license with more seats in Settings.' END;
   PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
     public.reg_err_item('/seats', 'invalid', detail), 'detail', detail, 'reason', gate ->> 'reason'));
