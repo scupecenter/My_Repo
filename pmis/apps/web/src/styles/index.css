@@ -161,18 +161,18 @@
   .tnum, .mono, [role='row'], table { font-variant-numeric: tabular-nums; }
 }
 @layer components {
-  .btn { @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-none border border-line bg-card px-4 py-2 text-sm font-normal tracking-[0.16px] text-ink hover:bg-hover disabled:opacity-50 disabled:pointer-events-none; }
+  .btn { @apply inline-flex min-h-10 items-center justify-center gap-2 border border-line bg-card px-4 py-2 text-sm font-normal tracking-[0.16px] text-ink hover:bg-hover disabled:opacity-50 disabled:pointer-events-none; border-radius:var(--surface-radius-control); }
   /* primary = petrol accent; green --done is only for completed (plan 2.11) */
   .btn-primary { @apply border-transparent hover:opacity-90; background: var(--primary); color: var(--primaryInk); }
   .btn-primary:hover { background: var(--primaryHover); }
   .btn-done { @apply border-transparent bg-done text-accentInk hover:opacity-90 hover:bg-done; }
   .btn-accent { @apply border-transparent bg-accent text-accentInk hover:opacity-90 hover:bg-accentHover; }
   .btn-danger { @apply border-late text-late; }
-  .card { @apply rounded-lg border border-line bg-card; }
+  .card { @apply border border-line bg-card; border-radius:var(--surface-radius-card); box-shadow:var(--surface-shadow-card); }
   /* DS-11: every floating panel (menus, pickers, the command bar): a stronger edge and a deeper shadow, most visible in the dark theme */
   .pop { @apply border-lineStrong shadow-pop; }
   .chip { @apply inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold; }
-  .input { @apply min-h-10 w-full rounded-none border-0 border-b border-lineStrong bg-card2 px-4 py-2 text-sm; }
+  .input { @apply min-h-10 w-full border-0 border-b border-lineStrong bg-card2 px-4 py-2 text-sm; border-radius:var(--surface-radius-control); }
 }
 /* Touch targets: coarse pointers get 44px controls and 16px input text (no iOS focus zoom); desktop density is unchanged.
    Unlayered on purpose: a min-h-9/py-1 utility (utilities layer) on a .btn/.input must not shrink the target back under 44px. */
@@ -398,16 +398,16 @@ table th[data-col='rowno'],table td[data-col='rowno']{min-width:0}
 .ui-search-clear{position:absolute;inset-inline-end:6px;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border:0;border-radius:0;background:transparent;color:var(--mute);cursor:pointer}
 .ui-search-clear:hover{background:var(--hover);color:var(--ink)}
 .ui-tabs{display:flex;flex-wrap:wrap;gap:2px;border-bottom:1px solid var(--line)}
-.ui-tab{display:inline-flex;align-items:center;gap:6px;min-height:var(--ui-tab-h);padding-inline:12px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--mute);font:inherit;font-size:var(--text-sm);font-weight:700;cursor:pointer}
+.ui-tab{display:inline-flex;align-items:center;gap:6px;min-height:var(--ui-tab-h);padding-inline:12px;border:0;border-bottom:2px solid transparent;border-start-start-radius:var(--surface-radius-control);border-start-end-radius:var(--surface-radius-control);background:transparent;color:var(--surface-text-muted);font:inherit;font-size:var(--text-sm);font-weight:700;cursor:pointer}
 .ui-tab:hover{color:var(--ink);background:var(--hover)}
-.ui-tab[aria-selected=true]{color:var(--accentText);border-bottom-color:var(--accent)}
+.ui-tab[aria-selected=true],.ui-tab[data-state=active]{color:var(--surface-accent-text);border-bottom-color:var(--surface-accent)}
 .ui-tab:disabled{opacity:.5;cursor:not-allowed}
+.ui-tab:focus-visible{outline:var(--ui-focus-ring-width) solid var(--surface-focus-ring);outline-offset:-2px}
 .ui-menu-root{position:relative;display:inline-flex}
-.ui-menu{overscroll-behavior:contain;position:absolute;inset-block-start:100%;inset-inline-start:0;z-index:var(--ui-z-dropdown);display:flex;flex-direction:column;min-inline-size:var(--ui-menu-min-w);padding:0;border:1px solid var(--line);border-radius:0;background:var(--card);color:var(--ink);box-shadow:0 2px 6px rgb(0 0 0 / 0.2)}
-.ui-menu[data-align=end]{inset-inline-start:auto;inset-inline-end:0}
-.ui-menu-item{display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;padding-block:var(--ui-menu-item-pad-block);padding-inline:16px;min-height:var(--ui-control-h);border:0;border-radius:0;background:transparent;color:inherit;font:inherit;font-size:var(--text-sm);text-align:start;cursor:pointer}
-.ui-menu-item:hover:not(:disabled),.ui-menu-item:focus-visible{background:var(--hover)}
-.ui-menu-item:disabled{opacity:.5;cursor:not-allowed}
+.ui-menu{overscroll-behavior:contain;z-index:var(--ui-z-dropdown);display:flex;flex-direction:column;min-inline-size:var(--ui-menu-min-w);max-height:var(--radix-dropdown-menu-content-available-height);overflow:auto;padding:4px;border:1px solid var(--surface-border);border-radius:var(--surface-radius-raised);background:var(--surface-card-bg);color:var(--surface-text);box-shadow:var(--surface-shadow-raised)}
+.ui-menu-item{display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;padding-block:var(--ui-menu-item-pad-block);padding-inline:12px;min-height:var(--ui-control-h);border:0;border-radius:var(--surface-radius-control);background:transparent;color:inherit;font:inherit;font-size:var(--text-sm);text-align:start;cursor:pointer;outline:none}
+.ui-menu-item:hover:not(:disabled),.ui-menu-item:focus-visible,.ui-menu-item[data-highlighted]{background:var(--surface-hover-bg)}
+.ui-menu-item:disabled,.ui-menu-item[data-disabled]{opacity:.5;cursor:not-allowed}
 .ui-menu-item-danger{color:var(--lateInk)}
 .ui-menu-item-hint{color:var(--mute);font-size:var(--text-xs)}
 .ui-dialog-overlay{overscroll-behavior:contain;position:fixed;inset:0;z-index:var(--ui-z-dialog);display:grid;place-items:center;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:color-mix(in oklab,var(--scrim) 55%,transparent)}
@@ -431,13 +431,33 @@ table th[data-col='rowno'],table td[data-col='rowno']{min-width:0}
 .ui-table-th,.ui-table-td{padding-block:var(--ui-cell-pad-block);padding-inline:var(--ui-cell-pad-inline);border-bottom:1px solid var(--line);text-align:start;vertical-align:middle}
 .ui-table-zebra tbody tr:nth-child(even){background:color-mix(in oklab,var(--ink) 3.5%,var(--card))}
 .ui-table tbody tr:hover{background:var(--hover)}
-@media (prefers-reduced-motion:reduce){.ui-tab,.ui-menu-item,.ui-search-clear{transition:none}}
+@media (prefers-reduced-motion:reduce){.ui-tab,.ui-menu-item,.ui-search-clear,.ui-switch,.ui-switch-thumb{transition:none}}
 
 /* Adapted Carbon foundation, core primitives: select, checkbox, radio, breadcrumb, pagination,
    progress, tooltip, popover, banner/flash, blankslate and label. Layer-2 tokens only (every
    brand design, including carbon, and the status colours keep working), density lengths for
    control height, and logical sides only so Arabic RTL mirrors with no second rule set. */
 .ui-select{min-height:var(--ui-control-h)}
+.ui-select-trigger{display:inline-flex;align-items:center;justify-content:space-between;gap:8px;text-align:start;cursor:pointer}
+.ui-select-trigger[data-placeholder]{color:var(--surface-text-muted)}
+.ui-select-trigger:disabled{opacity:.5;cursor:not-allowed}
+.ui-select-trigger:focus-visible{outline:var(--ui-focus-ring-width) solid var(--surface-focus-ring);outline-offset:-2px}
+.ui-select-chevron{flex-shrink:0;color:var(--surface-text-muted)}
+.ui-select-content{overscroll-behavior:contain;z-index:var(--ui-z-dropdown);min-inline-size:var(--radix-select-trigger-width);max-height:var(--radix-select-content-available-height);overflow:hidden;border:1px solid var(--surface-border);border-radius:var(--surface-radius-raised);background:var(--surface-card-bg);color:var(--surface-text);box-shadow:var(--surface-shadow-raised)}
+.ui-select-viewport{padding:4px}
+.ui-select-item{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-block:var(--ui-menu-item-pad-block);padding-inline:12px;min-height:var(--ui-control-h);border-radius:var(--surface-radius-control);font-size:var(--text-sm);cursor:pointer;outline:none;user-select:none}
+.ui-select-item[data-highlighted]{background:var(--surface-hover-bg)}
+.ui-select-item[data-state=checked]{font-weight:var(--surface-label-weight)}
+.ui-select-item[data-disabled]{opacity:.5;cursor:not-allowed}
+.ui-select-check{display:inline-flex;color:var(--surface-accent-text)}
+.ui-switch{position:relative;display:inline-flex;align-items:center;width:36px;height:20px;flex-shrink:0;margin-block-start:2px;border:1px solid var(--surface-border-strong);border-radius:var(--radius-full);background:var(--surface-hover-bg);cursor:pointer;transition:background-color var(--ui-motion-fast) var(--ui-motion-ease),border-color var(--ui-motion-fast) var(--ui-motion-ease)}
+.ui-switch[data-state=checked]{background:var(--surface-accent);border-color:transparent}
+.ui-switch:disabled{cursor:not-allowed;opacity:.6}
+.ui-switch:focus-visible{outline:var(--ui-focus-ring-width) solid var(--surface-focus-ring);outline-offset:2px}
+.ui-switch-thumb{display:block;width:16px;height:16px;border-radius:var(--radius-full);background:var(--surface-card-bg);box-shadow:var(--shadow-sm);transform:translateX(1px);transition:transform var(--ui-motion-fast) var(--ui-motion-ease)}
+.ui-switch[data-state=checked] .ui-switch-thumb{transform:translateX(17px)}
+[dir=rtl] .ui-switch-thumb{transform:translateX(-1px)}
+[dir=rtl] .ui-switch[data-state=checked] .ui-switch-thumb{transform:translateX(-17px)}
 .ui-check{display:flex;align-items:flex-start;gap:10px;font-size:var(--text-sm)}
 .ui-check-box{width:16px;height:16px;margin-block-start:2px;flex-shrink:0;accent-color:var(--accent);cursor:pointer}
 .ui-check-box:disabled{cursor:not-allowed}
