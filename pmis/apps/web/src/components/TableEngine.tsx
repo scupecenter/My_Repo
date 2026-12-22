@@ -78,10 +78,10 @@ export function compareEngineValues(a: EngineValue, b: EngineValue, lang: string
   return new Intl.Collator(lang, { numeric: true, sensitivity: 'base' }).compare(String(a), String(b));
 }
 
-export const selectionToSet = (s: RowSelectionState): Set<string> =>
+const selectionToSet = (s: RowSelectionState): Set<string> =>
   new Set(Object.entries(s).filter(([, on]) => on).map(([id]) => id));
 
-export const setToSelection = (ids: ReadonlySet<string>): RowSelectionState =>
+const setToSelection = (ids: ReadonlySet<string>): RowSelectionState =>
   Object.fromEntries([...ids].map((id) => [id, true]));
 
 export interface TableEngineOptions<T> {
@@ -240,7 +240,6 @@ export function useTableEngine<T>(opts: TableEngineOptions<T>) {
     density: tbl?.density,
   };
 }
-export type TableEngine<T> = ReturnType<typeof useTableEngine<T>>;
 
 /** Estimated row height per density, matching TableKit rowPad (py-1/py-2/py-3 on text-sm). */
 export const densityRowHeight = (d: Density | undefined): number => (d === 'compact' ? 33 : d === 'normal' ? 41 : 49);
