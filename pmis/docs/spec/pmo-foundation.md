@@ -1,10 +1,10 @@
-# PMO foundation — bundle ج-1 (unified foundation)
+# PMO foundation — bundle J-1 (unified foundation)
 
 Status: built in this pull request, on `main` @ `490bead900c28ed4e15e866da6043eeb061a09f8`.
 Migrations 9643–9646 (mirrors `db/sql/9643_pmo_projects_portfolio.sql`,
 `db/sql/9644_pmo_strategy.sql`, `db/sql/9645_pmo_metrics.sql`,
 `db/sql/9646_pmo_benefits_contractor_alerts.sql`), contract 0.15.9643.
-Spec for the PMO proposal §2.1 (items 1أ–1ل); decisions ق-1 (one portfolio model)
+Spec for the PMO proposal §2.1 (items 1a–1l); decisions Q-1 (one portfolio model)
 and the N-project rule (any number of projects, no fixed limit) apply throughout.
 
 ## What it is
@@ -18,7 +18,7 @@ settings pages (no code moved).
 
 ## Decisions (approved 2026-12-11, rule 3)
 
-- **One portfolio model (ق-1).** `#3488` is the portfolio; `#3096` stays
+- **One portfolio model (Q-1).** `#3488` is the portfolio; `#3096` stays
   display-only and is not deleted. Levels are enforced roles
   (`executive` / `pmo` / `delivery` / `operator`); `#1325` is the role carrier. Membership
   restricts what the dashboard shows, beyond regions.
@@ -33,7 +33,7 @@ settings pages (no code moved).
 
 ## What changes
 
-### 1أ — The project object (9643)
+### 1a — The project object (9643)
 
 - `projects` (`code` unique, `name_en`, `name_ar`, `status`
   draft/active/on_hold/terminated/complete, `row_version`).
@@ -52,7 +52,7 @@ settings pages (no code moved).
   sits in a region the caller cannot view; `excluded` counts those sites and
   lists their region ids (no names). It calls `portfolio_rollup_run()` (migration 2640, #2488, merged) through a `to_regprocedure` guard (result under `portfolio_rollup` with source `2488`; null/`pending_2488` only where 2640 has not run). The `projects` table is the unified 2640 table (member-scoped read policy, `project_members`); 9643 adds the PMO columns and the portfolio layer over it, never a second project model.
 
-### 1ب — Grouping carrier (9643, merge order)
+### 1b — Grouping carrier (9643, merge order)
 
 Merge order: #2488, then #3488, then #3870. #3620 (migration 9395, stacked on
 #2488) redefines `portfolio_rollup_run()` adding `partial`/`excluded`, and
@@ -62,7 +62,7 @@ flag does not propagate into #3488's `portfolios_rollup()` (it calls the base
 rollup and leaves the #2488/#3488 reconciliation to the merge of those PRs;
 the fate of #1938/#1945 is decided there, not here.
 
-### 1ج — The strategic layer (9644)
+### 1c — The strategic layer (9644)
 
 - `pmo_strategies`, `pmo_strategy_goals` (`goal_id` FK `goals(id)`).
 - `pmo_strategic_fit(project)`: reads the linked goals through
@@ -88,16 +88,16 @@ the fate of #1938/#1945 is decided there, not here.
   blocked before 9972 with the same releases. Direct proof:
   `pmo-funding-gate-termination.test.ts` (items 6 and 27).
 - Kill/Hold is **not** enforced here: `pmo_stage_gate_decide` only records a
-  decision + audit (finding D-05 refuted). Enforcement is ج-4 H-07 work.
+  decision + audit (finding D-05 refuted). Enforcement is J-4 H-07 work.
 
-### 1د — Membership filter fix F-03 (9643)
+### 1d — Membership filter fix F-03 (9643)
 
 `pmo_member_project_ids()` actually filters: a System Admin sees all projects;
 any other user sees exactly the projects of the portfolios they are a member
 of. The API `GET /pmo/member-projects` returns those ids; the dashboard uses
-them. This is the ق-1 gate, enforced in SQL, not in the web client.
+them. This is the Q-1 gate, enforced in SQL, not in the web client.
 
-### 1هـ — Shared metrics dictionary + ref_date (9645)
+### 1e — Shared metrics dictionary + ref_date (9645)
 
 - `pmo_metric_definitions` (11 seeded rows): 8 recomputable from inputs
   (project_count, site_count, progress_weighted — site-weighted
@@ -116,14 +116,14 @@ them. This is the ق-1 gate, enforced in SQL, not in the web client.
   computed row yet (its dependency is not merged) shows only its dependency
   note — never a written-in number. The rollup line shows `computed_at`.
 
-### 1و — Acceptance at N-project scale (9645, API test, web test)
+### 1f — Acceptance at N-project scale (9645, API test, web test)
 
 The API test builds one portfolio with three projects in regions 7/8/9 and
 proves the live data flow (member filter, rollup, metrics, reconciliation,
 region drill-down, strategic fit, termination pipeline, alerts) — not object
 existence. Probe upgrades live in PMO-15.
 
-### 1ز — Benefit→goal link (9646)
+### 1g — Benefit→goal link (9646)
 
 `pmo_benefit_goal_links` (`benefit_id` logical uuid — no FK by design, the
 #3867 precedent; `goal_id` FK `goals(id)` CASCADE; `measurement_source`
@@ -136,7 +136,7 @@ that register and `POST /pmo/benefit-reviews` refuses with code
 (no register definition) it answers 422 `unmerged_dependency`, and an unknown
 benefit after that answers 404.
 
-### 1ح — Contractor validation control (9646)
+### 1h — Contractor validation control (9646)
 
 `pmo_contractor_check(record_id)` reads `register_records`
 (register_key `contractors`, current, latest version) and returns
@@ -145,9 +145,9 @@ exists/current/state/version_no/updated_at/age_days/freshness_days/stale/valid.
 `pmo_setting('contracts.contractor_freshness_days')` (default 365). `stale`
 is null when the record is not found. A-07: the contractor register is reused
 (`resolveContractor` reads contractors; existence validated on create/update);
-approvals reuse is ج-2 (2ز), not here.
+approvals reuse is J-2 (2g), not here.
 
-### 1ط — Export dialog + settings UIs
+### 1i — Export dialog + settings UIs
 
 `PmoExportDialog` is mounted from the PMO dashboard (`/pmo`) and saves the
 export section of the `pmo.settings` document. Settings UIs for every section
@@ -157,14 +157,14 @@ PMO, so no section is API-only; each field has a toggle or input, a sensible
 default (notify, audit, overload and unverified inclusion off), and a reason +
 If-Match save.
 
-### 1ي — PMO settings landing page
+### 1j — PMO settings landing page
 
 Settings > PMO (`/admin/settings/pmo/overview`) is one page linking the seven
 scattered settings pages (screens/goals, alerts/expiry, alerts/rules,
 screens/dashboard, data/export, alerts/automation, screens/capacity) plus the
 PMO sections. No code moved.
 
-### 1ك — Per-region site lists + return link + rounding bound (9645)
+### 1k — Per-region site lists + return link + rounding bound (9645)
 
 `GET /pmo/regions/{region_id}/sites` returns the site rows with their project
 and `return_to: '/pmo'`; the site page links back to `/pmo` when opened with
@@ -178,7 +178,7 @@ rollup, or the row counts of the returned lists). The rounding deviation bound i
 computes project_count / site_count / progress_weighted twice — the rollup
 path vs the site-direct path — and reports `reconciled` against the bound.
 
-### 1ل — Alerts / health bar link (9646)
+### 1l — Alerts / health bar link (9646)
 
 `GET /pmo/alerts` returns on-hold projects, stalled projects (active, no site
 in progress/completed) and the unassigned-site count in viewable regions, plus
@@ -255,8 +255,8 @@ no computed row answers 404, like the real API).
 
 ## Not changed / not claimed
 
-- No Kill/Hold enforcement (ج-4 H-07). No allocation→settlement link
-  (ج-2/ج-3). No approvals reuse (ج-2 2ز). No deletion of anything; #3096
+- No Kill/Hold enforcement (J-4 H-07). No allocation→settlement link
+  (J-2/J-3). No approvals reuse (J-2 2g). No deletion of anything; #3096
   stays display-only.
 - Dependencies on unmerged PRs (#2488, #3488, #3870, #3865, #3866, #3874,
   #3459/#3350, #1948, #3471, #3881) are recorded in the pull request; the

@@ -21,13 +21,14 @@ export const JOB_REGISTRY_CODES = [
   'client_setup_overdue',
   'integrity_chain', 'storage_purge', 'malware_rescan', 'mail_send', 'web_push', 'outbound_send', 'document_text_index',
   'document_ocr', 'import_batch_resume', 'export_schedules', 'weather_refresh', 'data_reset_cooloff', 'ai_retention', 'pmo_ticks', 'ai_ask_memory', 'pmo_report_schedules',
-  'task_due', 'ext_sync', 'jira_sync', 'approval_escalation', 'm365_files',
-  'ai_semantic_ingest_documents', 'ai_semantic_ingest_messages', 'ai_semantic_ingest_mail', 'ai_semantic_ingest_calendar', 'ai_semantic_ingest_dashboards', 'ai_semantic_tombstones', 'ai_visual_retention',
+  'task_due', 'ext_sync', 'jira_sync', 'approval_escalation', 'm365_files', 'zoom_sync',
+  'ai_semantic_ingest_documents', 'ai_semantic_ingest_messages', 'ai_semantic_ingest_mail', 'ai_semantic_ingest_calendar', 'ai_semantic_ingest_dashboards', 'ai_semantic_tombstones', 'ai_visual_retention', 'ai48_triggers', 'steering_committee',
+  'automation_event_bus',
 ] as const;
 export type JobRegistryCode = (typeof JOB_REGISTRY_CODES)[number];
 
 /** Codes seeded OFF in job_registry: the seed is an activation lock, so the gate fails closed for them. */
-const SEEDED_OFF_CODES: ReadonlySet<JobRegistryCode> = new Set(['sales_readiness', 'ext_sync', 'jira_sync', 'approval_escalation']);
+const SEEDED_OFF_CODES: ReadonlySet<JobRegistryCode> = new Set(['sales_readiness', 'ext_sync', 'jira_sync', 'approval_escalation', 'automation_event_bus']);
 
 /**
  * True when the registry allows this loop. Seeded-ON codes fail open (a missing row or a read error never stops a
@@ -45,7 +46,41 @@ export async function jobEnabled(db: DbService, code: JobRegistryCode): Promise<
   }
 }
 
-/** Runs one scheduled pass when the registry allows it; a switched-off loop writes no run row and does no work. */
-export async function gated(db: DbService, code: JobRegistryCode, pass: () => Promise<unknown>): Promise<void> {
-  if (await jobEnabled(db, code)) await pass();
+/** Stable advisory-lock key per scheduled code (architecture item 18, single operation). */
+export function singleOperationKey(code: JobRegistryCode): number {
+  let h = 2166136261;
+  for (const ch of `sham:single-operation:${code}`) { h ^= ch.codePointAt(0) as number; h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+
+/**
+ * Runs one scheduled pass when the registry allows it AND this process wins the single-operation
+ * lock: pg_try_advisory_xact_lock(singleOperationKey(code)) held for the whole pass, so replicated
+ * workers never run one code twice at once; the loser skips this tick. The pass keeps its own
+ * connections/transactions (the lock transaction is not ambient). If the lock cannot be asked,
+ * the pass is skipped rather than run unlocked. Returns true only when the pass ran.
+ */
+export async function gated(
+  db: DbService,
+  code: JobRegistryCode,
+  pass: () => Promise<unknown>,
+  enabledCheck: (code: JobRegistryCode) => Promise<boolean> = (c) => jobEnabled(db, c),
+): Promise<boolean> {
+  // The caller may supply its signed-context check (JobsService asks
+  // job_enabled inside a signed job context, migration 9506); the default
+  // asks on the plain client. Either way the registry switch decides first.
+  if (!(await enabledCheck(code))) return false;
+  let ran = false;
+  try {
+    await db.client.$transaction(async (tx) => {
+      const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(${singleOperationKey(code)}::bigint) AS ok`;
+      if (!lock[0]?.ok) return;
+      ran = true;
+      await pass();
+    }, { maxWait: 10_000, timeout: 1_800_000 });
+  } catch (e) {
+    if (ran) throw e;
+    return false;
+  }
+  return ran;
 }

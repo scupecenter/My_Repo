@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Post } from '@nestjs/common';
-import { Auth } from '../auth/decorators';
+import { Auth, ExternalCall } from '../auth/decorators';
 import type { AuthContext } from '../auth/auth.types';
 import { ConnectAskService, type AskMessageDto } from './connect-ask.service';
 
@@ -16,6 +16,7 @@ export class ConnectAskController {
   }
 
   /** Queue a question; a missing thread_id opens a new conversation (8080). */
+  @ExternalCall()
   @Post('questions')
   @HttpCode(200)
   askQuestion(@Auth() auth: AuthContext, @Body() body: unknown): Promise<Record<string, unknown>> {

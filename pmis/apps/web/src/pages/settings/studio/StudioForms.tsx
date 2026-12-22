@@ -138,12 +138,12 @@ export function TaskForm({ c, code }: { c: Ctx; code: string }) {
           <p className="text-sm font-semibold">{t('wfe.parallel_with')}</p>
           <div className="mt-1 flex flex-wrap items-center gap-2">
             <span data-testid="studio-parallel" className="text-sm">{beside.length ? beside.map((x) => <Chip key={x} code={x} testid={`studio-parallel-${x}`} onClick={() => c.select({ kind: 'task', code: x })} />) : <span className="text-mute">{t('wfe.none')}</span>}</span>
-            <select className="input min-h-11 w-auto" aria-label={t('wfe.parallel_pick')} data-testid="studio-parallel-pick" disabled={dis} value={other} onChange={(e) => setOther(e.target.value)}>
+            <select className="input min-h-11 w-auto" aria-label={t('wfe.parallel_pick')} data-testid="studio-parallel-pick" aria-invalid={!!loop || undefined} aria-describedby={loop ? 'studio-parallel-loop-error' : undefined} disabled={dis} value={other} onChange={(e) => setOther(e.target.value)}>
               <option value="">{t('wfe.parallel_pick')}</option>{rows.filter((r) => r.task_code !== code && r.is_active !== false).map((r) => <option key={r.task_code} value={r.task_code}>{r.task_code}</option>)}</select>
             <button type="button" className="btn min-h-11" data-testid="studio-parallel-go" disabled={dis || !target || !!loop}
               onClick={() => target && c.askReason({ title: t('wfe.parallel_title', { code, other: target.task_code }), hint: t('wfe.parallel_hint'), run: (reason, cb) => c.W.setPreds.mutate({ code, predecessors: target.predecessors ?? [], reason }, cb) })}>{t('wfe.parallel_go')}</button>
           </div>
-          {loop && <p role="alert" className="text-xs text-lateInk">{t('wfe.cycle_found', { path: loop.join(arrow) })}</p>}
+          {loop && <p role="alert" id="studio-parallel-loop-error" className="text-xs text-lateInk">{t('wfe.cycle_found', { path: loop.join(arrow) })}</p>}
         </div>
       </StudioCard>
 

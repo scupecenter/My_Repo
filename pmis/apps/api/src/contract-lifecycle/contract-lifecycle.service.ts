@@ -3,6 +3,7 @@ import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
+import { likePattern } from '../common/cursor';
 import { checkIfMatch } from '../common/etag';
 import { ProblemException } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
@@ -340,7 +341,7 @@ export class ContractLifecycleService {
     }
     if (q.site_id) conds.push(Prisma.sql`c.site_id = ${q.site_id}::uuid`);
     if (q.contractor_record_id) conds.push(Prisma.sql`c.contractor_record_id = ${q.contractor_record_id}::uuid`);
-    if (q.search) conds.push(Prisma.sql`(c.contract_ref ILIKE ${'%' + q.search + '%'} OR c.title_en ILIKE ${'%' + q.search + '%'})`);
+    if (q.search) conds.push(Prisma.sql`(c.contract_ref ILIKE ${likePattern(q.search)} OR c.title_en ILIKE ${likePattern(q.search)})`);
     if (q.expiring) conds.push(Prisma.sql`c.state IN ('awarded', 'active', 'suspended', 'renewal_pending') AND c.end_date IS NOT NULL AND (c.end_date - CURRENT_DATE) <= ${s.expiry_warn_days}`);
     const where = Prisma.join(conds, ' AND ');
     const total = await this.db.tx.$queryRaw<{ n: number }[]>(Prisma.sql`

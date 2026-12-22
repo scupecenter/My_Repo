@@ -1,4 +1,4 @@
-## 2026-12-12 (SettingsUI-4b): تبويب «الشاشات»، صفوف المفاتيح مع شارة «معدّل» وزر الإعادة للافتراضي
-**تغيير.** في الإعدادات > الشاشات صارت خيارات التشغيل والإيقاف صفوف مفاتيح موحّدة (مكوّن `SwitchRow`): تنسيق الأرقام، الحالة الفارغة، الفلتر الافتراضي، مركز البيانات، الجداول، وضع الميدان، الخريطة، مركز المالية، الواجهة، الحركة، السجل المفتوح، صفحة الدخول. عندما تختلف القيمة عن الافتراضي تظهر شارة «معدّل» صفراء وزر «إعادة» يعرض القيمة الافتراضية. كل قسم يبيّن نموذج حفظه (فوري أم بزر الحفظ). لا تتغير القيم ولا الحفظ ولا السبب والتدقيق، ولا أي إعداد أمان.
+## 2026-12-12 (SettingsUI-4b): The "Screens" tab, switch rows with a "modified" badge and a reset-to-default button
+**Change.** In Settings > Screens the on/off options became unified switch rows (the `SwitchRow` component): number formatting, empty state, default filter, Data Hub, tables, field mode, map, Finance Hub, interface, motion, open register, sign-in page. When the value differs from the default, a yellow "modified" badge appears and a "Reset" button showing the default value. Each section shows its save model (immediate or with the save button). Values, saving, reason and audit do not change, nor does any security setting.
 
-**مستثنى بسبب.** خانات الصفوف داخل الجداول (أهداف، جدول الصيانة، أعمدة الخطة اليومية، لوحة المؤشرات) هي اختيار صفوف لا إعدادات، فتبقى مربعات.
+**Excluded with reason.** The row checkboxes inside tables (targets, maintenance schedule, daily-plan columns, indicators board) are row selection, not settings, so they stay checkboxes.

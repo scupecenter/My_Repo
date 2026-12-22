@@ -172,14 +172,17 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
   const [shortageSp] = useSearchParams();
   const fromShortage = !record && rawDef.register_key === 'procurement' && ['shortage', 'reorder'].includes(shortageSp.get('from') ?? '');
   // L6: "+ New" in the Related records panel of another record opens this form with the link field already naming that record (and its site); nothing is saved until the person saves or submits
+  const fromTrip = !record && rawDef.register_key === 'permits_hse' && shortageSp.get('from') === 'trip'; // 1078: plan-row Site Requests prefill
   const linkField = !record && !copyOf ? shortageSp.get('link_field') : null;
   const linkTo = linkField && /^[0-9a-f-]{8,40}$/i.test(shortageSp.get('link_to') ?? '') && rawDef.fields.some((f) => f.code === linkField && !f.read_only) && declaredLinks?.some((l) => l.field === linkField) ? shortageSp.get('link_to') : null;
   const linkSite = linkTo ? shortageSp.get('link_site') : null;
   const [data, setData] = useState<Data>(() => {
     const base = record?.data ?? (copyOf ? copyData(rawDef, copyOf) : defaultsFor(rawDef.register_key, rawDef));
     const remark = shortageSp.get('remark');
+    const kind = shortageSp.get('kind');
     const withLink = linkTo && linkField ? { ...base, [linkField]: linkTo } : base;
-    return fromShortage && remark ? { ...withLink, remark: remark.slice(0, 500) } : withLink;
+    const withTrip = fromTrip && kind ? { ...withLink, request_kind: kind } : withLink;
+    return fromShortage && remark ? { ...withTrip, remark: remark.slice(0, 500) } : withTrip;
   });
   // 0.15.88: the Contractor company of a Procurement / GECOL / HLC record (record column external_party_id; Procurement picks it, GECOL and HLC show it read-only)
   const hasContractor = ['procurement', 'gecol', 'hlc', 'issues', 'quality'].includes(rawDef.register_key);
@@ -218,7 +221,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
       if (hasContractor && !partyRef.current && lr.external_party?.id) setParty(lr.external_party.id);
     });
     return () => { live = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- drawer load keyed by site id and key; loaders must not retrigger it
   }, [site?.id, key]);
   // a copy starts dirty: it is unsaved input, so leaving it asks first and the draft keeps it
   const [dirty, setDirty] = useState((!!copyOf || !!linkTo) && !record);
@@ -266,7 +269,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
     const active = derive(key, { ...data, ...fill }, dd).filter((d) => ({ ...data, ...fill })[d.target] === derivedRef.current[d.target]).map((d) => d.target);
     setDerivedNow((p) => (p.join() === active.join() ? p : active));
     if (Object.keys(fill).length) setData((x) => ({ ...x, ...fill }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- derived drawer state keyed by data/editable/key and the warranty fields
   }, [data, editable, key, dd.warranty_end, dd.equipment_next_due, dd.equipment_interval_months]);
   /** L7: conflicts the draft would meet later (team and scope, contract, expired permit), shown while it is typed. A warning, never a block. */
   const warnable = key === 'procurement' || key === 'dismantle';
@@ -481,8 +484,8 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
                   return (
                     <div key={f.code} className={(f.type === 'text' && f.code === 'remark') || ['child_list', 'multi_user', 'multi_site'].includes(f.type) ? 'col-span-2' : ''}>
                       <div className="flex items-center gap-1"><label htmlFor={`reg-field-${f.code}`} className="text-sm text-mute">{fieldLabel(f, lang)}{f.required && <RequiredMark />}</label>
-                        {!record && prefilled.has(f.code) && <span className="chip bg-card2 text-[10px] text-mute" data-testid={`reg-prefilled-${f.code}`} title={t('registers.prefilled_hint')}>{t('registers.prefilled')}</span>}
-                        {f.list?.status === 'pending' && <span className="chip bg-waitBg text-[10px] text-waitInk" data-testid={`reg-list-pending-${f.code}`} title={t('lists.pending_hint')}>{t('lists.pending')}</span>}
+                        {!record && prefilled.has(f.code) && <span className="chip bg-card2 text-xs text-mute" data-testid={`reg-prefilled-${f.code}`} title={t('registers.prefilled_hint')}>{t('registers.prefilled')}</span>}
+                        {f.list?.status === 'pending' && <span className="chip bg-waitBg text-xs text-waitInk" data-testid={`reg-list-pending-${f.code}`} title={t('lists.pending_hint')}>{t('lists.pending')}</span>}
                         {record && <FieldHistory entityType="register_record" entityId={record.entity_id} field={f.code} label={fieldLabel(f, lang)} onRestore={editable && ['text', 'number', 'date', 'yes_no'].includes(f.type) ? (v) => set(f.code, v) : undefined} />}</div>
                       {rk === 'car_dispatcher' && f.code === 'vehicle_id'
                         ? <VehiclePicker value={data.vehicle_id} onChange={(v) => set('vehicle_id', v)} from={data.from_date as string} to={data.to_date as string} vehicleType={data.required_type as string} bookingId={record?.id} disabled={!editable} invalid={!!show} />

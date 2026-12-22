@@ -4,8 +4,10 @@
   "version": "0.1.0",
   "description": "EPM API combining PMO governance and PMIS project execution for telecom delivery (NestJS, Prisma, PostgreSQL 16)",
   "engines": {
-    "node": ">=22"
+    "node": ">=24",
+    "npm": ">=11"
   },
+  "packageManager": "npm@11.21.3",
   "scripts": {
     "postinstall": "prisma generate",
     "build": "prisma generate && tsc -p tsconfig.build.json && node -e \"require('node:fs').cpSync('src/master-import/register-maps', 'dist/master-import/register-maps', { recursive: true })\"",
@@ -21,10 +23,10 @@
     "lint": "eslint src test --max-warnings 0"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.1190.0",
-    "@nestjs/common": "^12.7.0",
-    "@nestjs/core": "^12.7.0",
-    "@nestjs/platform-express": "^12.7.0",
+    "@aws-sdk/client-s3": "^3.1193.0",
+    "@nestjs/common": "^12.7.2",
+    "@nestjs/core": "^12.7.2",
+    "@nestjs/platform-express": "^12.7.2",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "@simplewebauthn/server": "14.2.1",
@@ -65,6 +67,7 @@
   "overrides": {
     "multer": "^2.5.0",
     "effect": "^3.22.1",
-    "deepmerge-ts": "^8.0.2"
+    "deepmerge-ts": "^8.0.2",
+    "mysql2": "^3.25.0"
   }
 }

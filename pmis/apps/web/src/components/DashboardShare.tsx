@@ -109,6 +109,7 @@ export function ShareLinksCard() {
       {links.data && links.data.length === 0 && <p className="text-sm text-mute" data-testid="dsettings-shares-empty">{t('dashshare.empty')}</p>}
       {links.data && links.data.length > 0 && (
         <table className="w-full text-sm" data-testid="dsettings-shares-table">
+          <caption className="sr-only">{t('dashshare.settings_title')}</caption>
           <thead><tr className="text-start text-mute">
             <th className="p-1 text-start">{t('dashshare.col_label')}</th><th className="p-1 text-start">{t('dashshare.col_by')}</th>
             <th className="p-1 text-start">{t('dashshare.col_created')}</th><th className="p-1 text-start">{t('dashshare.col_expires')}</th>

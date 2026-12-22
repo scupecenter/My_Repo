@@ -1,4 +1,4 @@
-## اختبارات أمان قاعدة البيانات: عدد عناصر قائمة التنقل
+## Database security tests: The navigation-menu item count
 
-### تعديل
-- توقع الحالة NL-31 يرتفع من 62 إلى 63 مفتاحاً في كتالوج القائمة، لأن الترحيل 1452 (تتبع الوقت وجداول الدوام) أضاف مفتاح «جدول الدوام». لا تغيير في أي صلاحية أو سياسة.
+### Changed
+- The NL-31 case expectation rises from 62 to 63 keys in the menu catalog, because migration 1452 (time tracking and shift schedules) added the "Shift schedule" key. No change to any permission or policy.

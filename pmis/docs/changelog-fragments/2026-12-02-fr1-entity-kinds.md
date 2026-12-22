@@ -1,9 +1,9 @@
-## سجل أنواع السجلات: كتالوج واحد للمراجع بين السجلات (FR-1)
+## Record-types register: one catalog for references between registers (FR-1)
 
-### إضافة
-- كتالوج واحد لأنواع السجلات التي تشير إليها الروابط والمتابعة والتسميات واللوحة ذات الصلة (موقع، شركة، مهمة، عيب، مستند، صنف مخزن وغيرها) مع الأسماء بالعربية والإنجليزية وأين يفتح كل نوع (الهجرة 0921).
-- في الإعدادات > السجلات > أنواع السجلات: تعديل الاسم العربي والإنجليزي وخانة التفعيل مع السبب وسطر التدقيق. القراءة لكل من سجّل الدخول، والتعديل للمدير أو بتفويض.
-- دالة واحدة تحلّ (النوع، المعرّف) إلى سجل، وجدول entity_kinds بصلاحيات RLS وكتابة عبر دالة SECURITY DEFINER فقط.
+### Added
+- One catalog of the record types that links, following, labels and the related panel point to (site, company, task, snag, document, warehouse item and others), with the names in Arabic and English and where each type opens (migration 0921).
+- In Settings > Registers > Record types: editing the Arabic and English names and the active checkbox, with a reason and an audit line. Reading is for everyone signed in, and editing for the admin or by delegation.
+- One function resolving (type, ID) to a record, and an entity_kinds table with RLS permissions and writing only through a SECURITY DEFINER function.
 
-### أمان
-- لا تغيير في الصلاحيات الحالية. لا شيء يُحذف: النوع يُخفى بخانة التفعيل.
+### Security
+- No change to the current permissions. Nothing is deleted: a type is hidden with the active checkbox.

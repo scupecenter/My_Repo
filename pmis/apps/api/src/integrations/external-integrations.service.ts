@@ -1,9 +1,11 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
+import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { createHash, createHmac, hkdfSync, randomUUID, timingSafeEqual } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { RateLimiter } from '../auth/rate-limiter';
 import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
+import { makeVault } from './framework/secret-vault'; // 9991: one vault for every connector secret (own line)
+import { adoptedConfigShape } from './framework/integration-framework.service';
 import { runDbDoor } from '../platform/db-door';
 import { mapDbError } from '../common/db-errors';
 import { ProblemException, problems } from '../common/problem';
@@ -11,35 +13,68 @@ import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../common/context';
-import { checkWebhookUrl } from './outbound.service';
+import { checkWebhookUrl, requestPinnedHttps, requestPinnedHttpsBody, resolveWebhookUrl, type ResolvedWebhookUrl } from './outbound.service';
 import { DEFAULT_DISPLAY_NAME } from '../settings/system-identifier';
+import { buildGoogleMeetEvent, googleMeetCalendarPath, googleMeetMissing, googleMeetSendUpdates, googleMeetTokenBody, parseGoogleMeetEvent, GOOGLE_MEET_HOSTS } from './google-meet'; // 99989
+import { gated } from '../jobs/job-gate';
 
 type Json = Record<string, unknown>;
-const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'sharepoint', 'onedrive'] as const;
+const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'google_meet', 'sharepoint', 'onedrive'] as const;
+/** Kinds whose sealed secret is a JSON envelope entered part by part in Settings. */
+const ENVELOPE_SECRET_KEYS: Partial<Record<ExtKind, string[]>> = {
+  slack: ['webhook_url', 'bot_token', 'signing_secret'],
+  zoom: ['client_secret', 'webhook_secret_token'],
+};
 export type ExtKind = (typeof EXT_KINDS)[number];
 
 const reason = z.string().trim().min(3).max(1000);
 const httpsUrl = z.string().trim().max(500).refine((v) => /^https:\/\/[^/\s]+/.test(v), 'An https URL.');
 const configSchema = z.object({
   base_url: httpsUrl.optional(),
-  provider: z.enum(['docusign', 'dropbox_sign', 'generic']).optional(),
-  project_key: z.string().trim().regex(/^[A-Z][A-Z0-9_]{1,19}$/).optional(),
-  system_name: z.string().trim().min(1).max(120).optional(),
-  company_code: z.string().trim().min(1).max(60).optional(),
-  issuer: z.string().trim().min(1).max(200).optional(),
-  direction: z.enum(['two_way', 'inbound', 'outbound']).optional(),
-  conflict_policy: z.enum(['manual', 'external_wins', 'local_wins']).optional(),
-  sync_interval_minutes: z.number().int().min(5).max(1440).optional(),
-  push_path: z.string().trim().regex(/^\/[A-Za-z0-9/_-]{0,200}$/).optional(),
+  workspace_name: z.string().trim().min(1).max(200).optional(),
+  test_path: z.string().trim().regex(/^\/[A-Za-z0-9/_?=&.-]{0,300}$/).optional(),
   channel: z.string().trim().min(1).max(200).optional(),
+  // Google Meet (99989): ids are data, client_secret/refresh_token live in the sealed envelope.
+  client_id: z.string().trim().min(1).max(300).optional(),
+  calendar_id: z.string().trim().min(1).max(320).optional(),
+  organizer_email: z.string().trim().email().max(320).optional(),
+  send_updates: z.enum(['all', 'externalOnly', 'none']).optional(),
+  timezone: z.string().trim().min(1).max(100).optional(),
   team_name: z.string().trim().min(1).max(200).optional(),
-  notify_on: z.array(z.enum(['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published'])).max(20).optional(),
+  auth_mode: z.enum(['server_to_server', 'oauth', 'client_credentials', 'delegated_refresh']).optional(),
+  account_id: z.string().trim().min(1).max(200).optional(),
+  host_email: z.string().trim().max(320).optional(),
+  api_base_url: httpsUrl.optional(),
+  oauth_base_url: httpsUrl.optional(),
+  auto_create_on_meeting: z.boolean().optional(),
+  decision_notify: z.boolean().optional(),
+  recording_enabled: z.boolean().optional(),
+  transcript_enabled: z.boolean().optional(),
+  waiting_room: z.boolean().optional(),
+  join_before_host: z.boolean().optional(),
+  mute_upon_entry: z.boolean().optional(),
+  approval_type: z.number().int().min(0).max(2).optional(),
+  registration_required: z.boolean().optional(),
+  ...adoptedConfigShape,
+  // Teams Graph (99986) + Google Meet (99989) + Microsoft 365 files (99985): ids are data,
+  // secrets live in the sealed secret envelope. Sovereign clouds are an enum, never a free URL.
+  notify_on: z.array(z.enum(['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published', 'meeting_created', 'meeting_cancelled', 'meeting_decision', 'minutes_ready', 'recording_ready', 'transcript_ready'])).max(20).optional(),
   message_format: z.enum(['card', 'text']).optional(),
-  // Microsoft 365 files (migration 99985): SharePoint / OneDrive through Microsoft Graph.
+  graph_enabled: z.boolean().optional(),
   tenant_id: z.string().trim().min(1).max(200).optional(),
-  client_id: z.string().trim().min(1).max(200).optional(),
-  auth_mode: z.enum(['client_credentials', 'delegated_refresh']).optional(),
-  cloud: z.enum(['global', 'gcc', 'gcc_high', 'dod', 'china']).optional(),
+  organizer_upn: z.string().trim().email().max(320).optional(),
+  team_id: z.string().trim().min(1).max(200).optional(),
+  channel_id: z.string().trim().min(1).max(500).optional(),
+  cloud: z.enum(['global', 'us_gov', 'gcc', 'gcc_high', 'dod', 'china']).optional(),
+  auto_create_meetings: z.boolean().optional(),
+  sync_recording: z.boolean().optional(),
+  sync_transcript: z.boolean().optional(),
+  apply_transcript_as_minutes: z.boolean().optional(),
+  post_decisions: z.boolean().optional(),
+  post_minutes: z.boolean().optional(),
+  record_automatically: z.boolean().optional(),
+  allow_transcription: z.boolean().optional(),
+  lobby_bypass: z.enum(['organizer', 'organization', 'organizationAndFederated', 'everyone', 'invited']).optional(),
   site_hostname: z.string().trim().regex(/^[A-Za-z0-9.-]+$/).max(253).optional(),
   site_path: z.string().trim().regex(/^\/[A-Za-z0-9/_-]*$/).max(500).optional(),
   drive_id: z.string().trim().min(1).max(512).optional(),
@@ -56,7 +91,7 @@ const configSchema = z.object({
 const settingBody = z.object({
   enabled: z.boolean(),
   config: configSchema.default({}),
-  secret: z.string().min(16).max(2000).optional(),
+  secret: z.string().min(16).max(4000).optional(),
   clear_secret: z.boolean().default(false),
   reason,
 }).strict();
@@ -113,7 +148,7 @@ const releaseItemBody = z.object({
   status: z.enum(['included', 'done', 'deferred', 'removed']).default('included'),
   reason,
 }).strict();
-const NOTIFY_EVENTS = ['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published'] as const;
+const NOTIFY_EVENTS = ['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published', 'meeting_created', 'meeting_cancelled', 'meeting_decision', 'minutes_ready', 'recording_ready', 'transcript_ready'] as const;
 const notifyBody = z.object({
   event_type: z.enum(NOTIFY_EVENTS),
   entity_type: z.enum(['task', 'record', 'site', 'contractor', 'invoice', 'document']).optional(),
@@ -124,7 +159,88 @@ const notifyBody = z.object({
 }).strict();
 
 
+const reasonBody = z.object({ reason }).strict();
+const TEAMS_CLOUDS = {
+  global: { authority: 'https://login.microsoftonline.com', graph: 'https://graph.microsoft.com/v1.0', scope: 'https://graph.microsoft.com/.default' },
+  us_gov: { authority: 'https://login.microsoftonline.us', graph: 'https://graph.microsoft.us/v1.0', scope: 'https://graph.microsoft.us/.default' },
+  china: { authority: 'https://login.partner.microsoftonline.cn', graph: 'https://microsoftgraph.chinacloudapi.cn/v1.0', scope: 'https://microsoftgraph.chinacloudapi.cn/.default' },
+} as const;
+type TeamsCloud = keyof typeof TEAMS_CLOUDS;
+
+/** The Graph calendar event for a Connect meeting: invitees, Teams online meeting, recording switches. */
+export function buildTeamsGraphEvent(config: Json, meeting: Json, participants: Json[]): Json {
+  const tz = typeof config.timezone === 'string' && config.timezone ? config.timezone : 'UTC';
+  const attendees = participants
+    .filter((p) => typeof p.email === 'string' && p.email.includes('@') && p.role !== 'organizer')
+    .map((p) => ({
+      emailAddress: { address: p.email as string, name: typeof p.name === 'string' ? p.name : (p.email as string) },
+      type: p.role === 'optional' ? 'optional' : 'required',
+    }));
+  return {
+    subject: String(meeting.title ?? 'Meeting'),
+    body: { contentType: 'text', content: String(meeting.body ?? '') },
+    start: { dateTime: String(meeting.starts_at ?? ''), timeZone: tz },
+    end: { dateTime: String(meeting.ends_at ?? ''), timeZone: tz },
+    location: typeof meeting.location === 'string' && meeting.location ? { displayName: meeting.location } : undefined,
+    attendees,
+    isOnlineMeeting: true,
+    onlineMeetingProvider: 'teamsForBusiness',
+    onlineMeeting: {
+      recordAutomatically: config.record_automatically === true,
+      allowTranscription: config.allow_transcription !== false,
+      lobbyBypassSettings: { scope: typeof config.lobby_bypass === 'string' ? config.lobby_bypass : 'organization' },
+    },
+  };
+}
+
+/** What Graph activation still needs; empty means the admin only flips the toggle. */
+export function teamsGraphMissing(config: Json, env: Json): string[] {
+  const missing: string[] = [];
+  if (config.graph_enabled !== true) missing.push('graph_enabled');
+  if (typeof config.tenant_id !== 'string' || !config.tenant_id) missing.push('tenant_id');
+  if (typeof config.client_id !== 'string' || !/^[0-9a-fA-F-]{36}$/.test(config.client_id)) missing.push('client_id');
+  if (typeof config.organizer_upn !== 'string' || !config.organizer_upn) missing.push('organizer_upn');
+  if (typeof env.client_secret !== 'string' || !env.client_secret) missing.push('client_secret');
+  return missing;
+}
+
+const zoomMeetingBody = z.object({
+  connect_meeting_id: z.string().uuid().optional(),
+  entity_type: z.enum(['task', 'record', 'site', 'contractor', 'invoice', 'document', 'decision', 'meeting']).optional(),
+  local_id: z.string().trim().min(1).max(200).optional(),
+  topic: z.string().trim().min(1).max(200),
+  agenda: z.string().max(2000).default(''),
+  starts_at: z.string().datetime({ offset: true }),
+  duration_minutes: z.number().int().min(1).max(1440).default(60),
+  timezone: z.string().trim().min(1).max(100).optional(),
+  host_email: z.string().trim().max(320).optional(),
+  dedup_key: z.string().trim().min(1).max(512).optional(),
+  invites: z.array(z.object({
+    email: z.string().trim().email().max(320),
+    name: z.string().trim().max(200).default(''),
+    role: z.enum(['organizer', 'required', 'optional']).default('required'),
+  }).strict()).max(200).default([]),
+  reason,
+}).strict();
+
 const PUBLIC_LIMIT = 120;
+
+/**
+ * TEST2-09 (B09) key order for integration secrets: [active, ...read-only fallbacks]. The active
+ * key is the dedicated INTEGRATION_ENC_KEY when set, else an HKDF domain-separated derivation
+ * from TOTP_ENC_KEY — never the TOTP key itself. Fallbacks (derived, then the pre-fix TOTP key)
+ * exist only so rows written before this fix still read. Null when a configured key is malformed.
+ * NOTE: the HKDF label is a key-derivation constant; changing it would orphan stored secrets.
+ */
+export function integrationEncKeys(totpEncKey: string, integrationEncKey?: string): Buffer[] | null {
+  const totp = parseEncKey(totpEncKey);
+  if (!totp) return null;
+  const derived = Buffer.from(hkdfSync('sha256', totp, Buffer.alloc(0), 'pmis-external-integrations', 32));
+  if (!integrationEncKey) return [derived, totp];
+  const dedicated = parseEncKey(integrationEncKey);
+  if (!dedicated) return null;
+  return [dedicated, derived, totp];
+}
 
 /**
  * FT-27/FT-39/FT-34/FT-42/FT-43 (migration 4296): SCIM provisioning, e-signature through a configured
@@ -132,22 +248,126 @@ const PUBLIC_LIMIT = 120;
  * a System Admin enables each one in Settings with its config and secret (stored encrypted, never returned).
  * SCIM and the webhooks authenticate with that secret; outbound calls only go to the admin-configured https
  * Team chat (migration 9619): channel messages (MessageCard) and inbound channel events. The
- * stored secret is a JSON envelope {"webhook_url", "security_token?"}; the webhook URL is the
+ * stored secret is a JSON envelope {"webhook_url", "security_token?", "bot_token?", "signing_secret?"}; the webhook URL is the
  * credential, so it never sits in config.
+ * Channel chat (migration 9986): channel messages (Block Kit) and inbound channel events, via
+ * the incoming webhook or the bot API. The stored secret is a JSON envelope {"webhook_url",
+ * "bot_token?", "signing_secret?"}; the webhook URL is the credential, so it never sits in config.
  * base URL after the same public-address check the outbound webhooks use.
  */
 @Injectable()
-export class ExternalIntegrationsService {
+export class ExternalIntegrationsService implements OnApplicationBootstrap, OnModuleDestroy {
+  /**
+   * One request to an admin-configured provider URL, connected only to the addresses that
+   * passed the public-address check in the same attempt (Strix 2026-12-18): checkWebhookUrl
+   * alone leaves a DNS-rebinding window because fetch resolves the name again at connect
+   * time, and these requests carry provider secrets. Redirects are never followed.
+   */
+  private async pinnedFetch(url: string, init: { method?: string; headers?: Record<string, string>; body?: string; signal?: unknown; redirect?: unknown } = {}):
+    Promise<{ status: number; ok: boolean; json: () => Promise<Json>; text: () => Promise<string>; arrayBuffer: () => Promise<ArrayBuffer> }> {
+    const resolved = await resolveWebhookUrl(url);
+    if ('error' in resolved) throw new Error(`provider URL refused: ${resolved.error}`);
+    const res = await requestPinnedHttpsBody(resolved.target, {
+      method: init.method ?? 'GET', headers: init.headers ?? {}, body: init.body,
+      timeoutMs: 20_000, maxResponseBytes: 25 * 1024 * 1024,
+    });
+    const text = res.body.toString('utf8');
+    return {
+      status: res.status, ok: res.status >= 200 && res.status < 300,
+      json: async () => JSON.parse(text) as Json,
+      text: async () => text,
+      arrayBuffer: async () => res.body.buffer.slice(res.body.byteOffset, res.body.byteOffset + res.body.byteLength) as ArrayBuffer,
+    };
+  }
+
+  private readonly log = new Logger('ExternalIntegrations');
+  private teamsTimer: NodeJS.Timeout | undefined;
+  private teamsDispatchInflight = false;
+  private zoomTimer: NodeJS.Timeout | undefined;
+  private zoomBusy: Promise<unknown> | null = null;
+
   constructor(
     private readonly db: DbService,
     private readonly limiter: RateLimiter,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
+  private encKeys(): Buffer[] {
+    const keys = integrationEncKeys(this.config.totpEncKey, this.config.integrationEncKey);
+    if (!keys) throw new ProblemException(500, 'internal_error', { detail: 'The integration secret key is not configured.' });
+    return keys;
+  }
+
+  /** The key new integration secrets encrypt under: INTEGRATION_ENC_KEY when set, else the derived key. */
+  /**
+   * Automatic Zoom queue worker (job_registry code zoom_sync, seeded ON): after a System Admin
+   * enables Zoom, queued Connect meetings and decision links are processed with no manual step.
+   * The manual endpoint stays as an admin override; both paths claim rows atomically, so a row
+   * is never processed twice. Off/unconfigured Zoom is a silent no-op, never an error loop.
+   */
+  onApplicationBootstrap(): void {
+    if (!this.config.jobsEnabled) return;
+    this.zoomTimer = setInterval(() => {
+      void gated(this.db, 'zoom_sync', () => this.zoomQueueTick())
+        .catch((e: unknown) => this.log.warn(`zoom_sync failed: ${e instanceof Error ? e.message : 'error'}`));
+    }, 60_000);
+    this.zoomTimer.unref();
+    // 99986 scheduler: queued Teams events and automatic meetings drain every minute once the
+    // admin has activated the kind; no button press is part of activation. Off in tests.
+    this.teamsTimer = setInterval(() => void this.teamsDispatchSystem(), 60_000);
+    this.teamsTimer.unref();
+  }
+
+  async onModuleDestroy(): Promise<void> {
+    if (this.zoomTimer) clearInterval(this.zoomTimer);
+    this.zoomTimer = undefined;
+    if (this.teamsTimer) clearInterval(this.teamsTimer);
+    this.teamsTimer = undefined;
+    if (this.zoomBusy) await this.zoomBusy.catch(() => undefined);
+  }
+
+  private async zoomQueueTick(): Promise<void> {
+    if (this.zoomBusy) return;
+    const s = await this.setting('zoom', true);
+    if (!s.enabled || !s.secret) return;
+    this.zoomBusy = this.zoomProcessQueue({ reason: 'Automatic Zoom queue processing (zoom_sync).' }, true);
+    try { await this.zoomBusy; } finally { this.zoomBusy = null; }
+  }
+
+  /** Zoom door: the signed zoom_sync job in the background, the signed-in admin otherwise. */
+  private doorZoom(sql: Prisma.Sql, job: boolean): Promise<Json> {
+    return job ? this.doorJob(sql, 'zoom_sync') : this.door(sql);
+  }
+
+  /**
+   * Release publish transport (9991): pinned https only — the target was
+   * resolved once and every address validated public, redirects are never
+   * followed, so the sealed secret cannot be steered to a private/internal
+   * host by a second DNS answer (SSRF/DNS rebinding). Tests stub this seam.
+   */
+  private releaseTransport: (target: ResolvedWebhookUrl, secret: string, body: string) => Promise<number> =
+    (target, secret, body) => requestPinnedHttps(target, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${secret}` },
+      body,
+      timeoutMs: 10_000,
+    });
+
   private encKey(): Buffer {
-    const k = parseEncKey(this.config.totpEncKey);
-    if (!k) throw new ProblemException(500, 'internal_error', { detail: 'The integration secret key is not configured.' });
-    return k;
+    return this.encKeys()[0]!;
+  }
+
+  /** Decrypt a stored integration secret through the active key, then the read-only fallbacks. */
+  private decryptStored(kind: ExtKind, enc: string): string {
+    let lastError: unknown = null;
+    for (const key of this.encKeys()) {
+      try {
+        return decryptSecret(key, `ext:${kind}`, enc).toString('utf8');
+      } catch (e) {
+        lastError = e;
+      }
+    }
+    throw lastError instanceof Error ? lastError : new Error('unreadable integration secret');
   }
 
   private door(sql: Prisma.Sql): Promise<Json> {
@@ -215,7 +435,7 @@ export class ExternalIntegrationsService {
   private decryptStoredSecret(kind: ExtKind, r: Json): string | null {
     if (typeof r.secret_enc !== 'string' || !r.secret_enc) return null;
     try {
-      return decryptSecret(this.encKey(), `ext:${kind}`, r.secret_enc).toString('utf8');
+      return makeVault(this.config.fileEnc, this.encKey()).decrypt(kind, r.secret_enc); // 9991 vault; legacy v1 readable
     } catch {
       throw new ProblemException(500, 'internal_error', { detail: 'The stored integration secret cannot be read.' });
     }
@@ -248,9 +468,61 @@ export class ExternalIntegrationsService {
     return this.door(Prisma.sql`SELECT ext_settings_json() AS r`);
   }
 
+  /**
+   * Merge a partial credential rotation over the stored sealed envelope: only the known keys
+   * are accepted, an empty string removes that one credential, and the merged envelope is what
+   * gets sealed again, so rotating one part never silently drops the others. A non-envelope
+   * secret or an unknown key is a 422 naming the field; clear_secret wipes the whole envelope.
+   */
+  private async mergedEnvelopeSecret(kind: ExtKind, keys: string[], incoming: string): Promise<string> {
+    let parsed: unknown;
+    try { parsed = JSON.parse(incoming); } catch { parsed = null; }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw problems.validation([{ path: '/secret', code: 'invalid', message: `Enter each ${kind} credential in its own field.` }]);
+    }
+    const bad = Object.entries(parsed as Json).filter(([k, v]) => !keys.includes(k) || typeof v !== 'string' || v.length > 2000);
+    if (bad.length) {
+      throw problems.validation(bad.map(([k]) => ({ path: `/secret/${k}`, code: 'invalid', message: `Unknown or invalid ${kind} credential: ${k}.` })));
+    }
+    const cur = await this.setting(kind);
+    let merged: Json = {};
+    if (cur.secret) {
+      try { merged = { ...this.secretEnvelope(cur.secret) }; } catch { merged = {}; }
+    }
+    for (const k of keys) {
+      const v = (parsed as Json)[k];
+      if (typeof v !== 'string') continue;
+      if (v.trim()) merged[k] = v.trim(); else delete merged[k];
+    }
+    if (kind === 'slack' && typeof merged.webhook_url === 'string'
+      && !/^https:\/\/[^/\s]+/.test(merged.webhook_url)) {
+      throw problems.validation([{ path: '/secret/webhook_url', code: 'invalid', message: 'The Slack incoming-webhook URL must be an https URL.' }]);
+    }
+    if (!Object.keys(merged).length) {
+      throw problems.validation([{ path: '/secret', code: 'invalid', message: `No ${kind} credential remains; use clear secret to delete the stored secret.` }]);
+    }
+    return JSON.stringify(merged);
+  }
+
   async saveSetting(rawKind: string, raw: unknown): Promise<Json> {
     const kind = this.kind(rawKind);
     const b = parse(settingBody, raw);
+    // Envelope kinds: a partial rotation merges over the sealed envelope, and activation is
+    // checked against the effective envelope (new, merged or stored), never the payload alone.
+    const envelopeKeys = ENVELOPE_SECRET_KEYS[kind];
+    let secretText = b.secret;
+    let effectiveEnv: Json = {};
+    if (envelopeKeys) {
+      if (b.clear_secret) {
+        effectiveEnv = {};
+      } else if (b.secret) {
+        secretText = await this.mergedEnvelopeSecret(kind, envelopeKeys, b.secret);
+        effectiveEnv = JSON.parse(secretText) as Json;
+      } else {
+        const cur = await this.setting(kind);
+        effectiveEnv = cur.secret ? this.secretEnvelope(cur.secret) : {};
+      }
+    }
     if (b.enabled && (kind === 'esign' || kind === 'erp' || kind === 'jira') && !b.config.base_url) {
       throw problems.validation([{ path: '/config/base_url', code: 'invalid', message: 'A base URL is required to enable this integration.' }]);
     }
@@ -271,12 +543,99 @@ export class ExternalIntegrationsService {
       }
       if (missing.length > 0) throw problems.validation(missing);
     }
+    if (b.enabled && kind === 'teams' && b.config.graph_enabled && b.config.client_id && !/^[0-9a-fA-F-]{36}$/.test(b.config.client_id)) {
+      throw problems.validation([{ path: '/config/client_id', code: 'invalid', message: 'A Teams Graph client_id must be a GUID.' }]);
+    }
+    if (b.enabled && kind === 'slack' && !b.config.channel) {
+      throw problems.validation([{ path: '/config/channel', code: 'invalid', message: 'A channel is required to enable this integration.' }]);
+    }
+    if (b.enabled && kind === 'slack' && !effectiveEnv.webhook_url && !effectiveEnv.bot_token) {
+      throw problems.validation([{ path: '/secret/webhook_url', code: 'invalid', message: 'A Slack incoming-webhook URL or bot token is required to enable this integration.' }]);
+    }
+    if (b.enabled && kind === 'zoom' && !b.config.client_id) {
+      throw problems.validation([{ path: '/config/client_id', code: 'invalid', message: 'A Zoom client_id is required to enable this integration.' }]);
+    }
+    if (b.enabled && kind === 'zoom' && (b.config.auth_mode ?? 'server_to_server') === 'server_to_server' && !b.config.account_id) {
+      throw problems.validation([{ path: '/config/account_id', code: 'invalid', message: 'A Zoom account_id is required for server-to-server OAuth.' }]);
+    }
+    if (b.enabled && kind === 'zoom' && !effectiveEnv.client_secret) {
+      throw problems.validation([{ path: '/secret/client_secret', code: 'invalid', message: 'A Zoom client_secret is required to enable this integration.' }]);
+    }
     if (b.enabled && kind === 'teams' && !b.config.channel) {
       throw problems.validation([{ path: '/config/channel', code: 'invalid', message: 'A channel is required to enable this integration.' }]);
     }
-    const enc = b.secret ? encryptSecret(this.encKey(), `ext:${kind}`, Buffer.from(b.secret, 'utf8')) : null;
-    return this.door(Prisma.sql`SELECT ext_setting_save(${kind}::text, ${b.enabled}::boolean,
+    // Teams {webhook_url, security_token, client_secret} and Google Meet
+    // {client_secret, refresh_token} secrets are envelopes in the one sealed slot
+    // (framework vault, 9991): a partial rotation from the screen (one password
+    // field filled) merges over the stored envelope, so rotating one field never
+    // wipes the others. Enabling/activating names every missing field.
+    let secretToStore = secretText;
+    const envelopeFields = kind === 'teams'
+      ? (['webhook_url', 'security_token', 'client_secret'] as const)
+      : kind === 'google_meet' ? (['client_secret', 'refresh_token'] as const) : null;
+    const activating = kind === 'teams' ? b.config.graph_enabled === true : b.enabled;
+    if (envelopeFields && (b.secret || activating)) {
+      const existing = await this.setting(kind);
+      const existingEnv = existing.secret ? this.secretEnvelope(existing.secret) : {};
+      let env: Json = b.clear_secret && !b.secret ? {} : existingEnv;
+      if (b.secret) {
+        let incoming: Json;
+        try {
+          incoming = this.secretEnvelope(b.secret);
+        } catch {
+          throw problems.validation([{ path: '/secret', code: 'invalid', message: `The ${kind === 'teams' ? 'Teams' : 'Google Meet'} secret must be a JSON envelope.` }]);
+        }
+        // Only the known envelope fields may be carried or written: an unknown or
+        // prototype-polluting key in a submitted (or previously stored) envelope is
+        // dropped, never stored. A field absent from the submission keeps its stored
+        // value (partial rotation); a field submitted empty is cleared.
+        env = {};
+        for (const k of envelopeFields) {
+          const stored = existingEnv[k];
+          if (typeof stored === 'string' && stored) env[k] = stored;
+          if (k in incoming) {
+            const v = incoming[k];
+            if (typeof v === 'string' && v) env[k] = v;
+            else delete env[k];
+          }
+        }
+        secretToStore = JSON.stringify(env);
+      }
+      if (kind === 'teams' && b.config.graph_enabled) {
+        // Graph activation is data-only: every required field is named, nothing is
+        // guessed. The client secret must exist after this save (new, merged, or
+        // already stored and not being cleared).
+        const missing = teamsGraphMissing(b.config as Json, env);
+        if (missing.length) {
+          throw problems.validation(missing.map((m) => ({
+            path: m === 'client_secret' ? '/secret/client_secret' : `/config/${m}`,
+            code: 'invalid', message: `${m} is required to enable Teams Graph.`,
+          })));
+        }
+      }
+      if (kind === 'google_meet' && b.enabled) {
+        const missing = googleMeetMissing(b.config as Json, env);
+        if (missing.length) {
+          throw problems.validation(missing.map((m) => ({
+            path: m === 'client_secret' || m === 'refresh_token' ? `/secret/${m}` : `/config/${m}`,
+            code: 'invalid', message: `${m} is required to enable Google Meet.`,
+          })));
+        }
+      }
+    }
+    const enc = !b.clear_secret && secretToStore ? makeVault(this.config.fileEnc, this.encKey()).encrypt(kind, secretToStore) : null; // 9991 vault envelope
+    const saved = await this.door(Prisma.sql`SELECT ext_setting_save(${kind}::text, ${b.enabled}::boolean,
       ${JSON.stringify(b.config)}::jsonb, ${enc}::text, ${b.clear_secret}::boolean, ${b.reason}::text) AS r`);
+    if (kind === 'zoom') {
+      // Any Zoom save invalidates the cached access token, so a rotated or deleted credential
+      // never keeps working from memory; a full delete also wipes the stored OAuth token and
+      // pending states, so re-configuring in oauth mode cannot resurrect the old connection.
+      this.zoomTokenCache = null;
+      if (b.clear_secret) {
+        await this.door(Prisma.sql`SELECT zoom_oauth_clear(${b.reason}::text) AS r`);
+      }
+    }
+    return saved;
   }
 
   // ---- SCIM (FT-27): bearer token is the configured secret ----
@@ -402,23 +761,25 @@ export class ExternalIntegrationsService {
       throw new ProblemException(403, 'action_forbidden', { detail: 'E-signature is off. A System Admin enables it in Settings first.' });
     }
     const url = `${s.config.base_url.replace(/\/$/, '')}${(s.config.push_path as string) ?? '/envelopes'}`;
-    const bad = await checkWebhookUrl(url);
+    // Pinned delivery (Strix 2026-12-18): resolve once, connect only to the validated
+    // addresses; a second DNS answer can never steer the secret-bearing request elsewhere.
+    const resolved = await resolveWebhookUrl(url);
     let externalId: string | null = null;
-    let error: string | null = bad ? `provider URL refused: ${bad}` : null;
-    if (!error) {
+    let error: string | null = 'error' in resolved ? `provider URL refused: ${resolved.error}` : null;
+    if (!error && 'target' in resolved) {
       try {
-        const res = await fetch(url, {
+        const res = await requestPinnedHttpsBody(resolved.target, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.secret}` },
           body: JSON.stringify({
             subject: env.subject, document_ref: env.document_ref, signers: env.signers,
             record_register: env.record_register, record_id: env.record_id,
           }),
-          signal: AbortSignal.timeout(10_000),
-          redirect: 'error',
+          timeoutMs: 10_000, maxResponseBytes: 1_000_000,
         });
-        const body = (await res.json().catch(() => ({}))) as Json;
-        if (!res.ok) error = `provider answered ${res.status}`;
+        let body: Json = {};
+        try { body = JSON.parse(res.body.toString('utf8')) as Json; } catch { body = {}; }
+        if (res.status < 200 || res.status >= 300) error = `provider answered ${res.status}`;
         else externalId = typeof body.id === 'string' ? body.id : typeof body.envelope_id === 'string' ? body.envelope_id : null;
         if (!error && !externalId) error = 'provider returned no envelope id';
       } catch {
@@ -464,11 +825,11 @@ export class ExternalIntegrationsService {
       error = 'integration is not fully configured';
     } else {
       const url = `${s.config.base_url.replace(/\/$/, '')}${(s.config.push_path as string) ?? '/sync'}`;
-      const bad = await checkWebhookUrl(url);
-      if (bad) error = `provider URL refused: ${bad}`;
+      const resolved = await resolveWebhookUrl(url);
+      if ('error' in resolved) error = `provider URL refused: ${resolved.error}`;
       else {
         try {
-          const res = await fetch(url, {
+          const res = await requestPinnedHttpsBody(resolved.target, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.secret}` },
             body: JSON.stringify({
@@ -476,10 +837,9 @@ export class ExternalIntegrationsService {
               external_id: ev.external_id, external_key: ev.external_key, payload: b.payload,
               ...(system === 'jira' ? { project_key: s.config.project_key } : { company_code: s.config.company_code }),
             }),
-            signal: AbortSignal.timeout(10_000),
-            redirect: 'error',
+            timeoutMs: 10_000, maxResponseBytes: 1_000_000,
           });
-          if (!res.ok) error = `provider answered ${res.status}`;
+          if (res.status < 200 || res.status >= 300) error = `provider answered ${res.status}`;
         } catch {
           error = 'provider request failed';
         }
@@ -552,8 +912,10 @@ export class ExternalIntegrationsService {
     }
     const env = this.secretEnvelope(s.secret);
     const webhookUrl = typeof env.webhook_url === 'string' ? env.webhook_url : '';
-    if (!/^https:\/\/[^/\s]+/.test(webhookUrl)) {
-      throw problems.validation([{ path: '/config/webhook_url', code: 'invalid', message: 'A Teams incoming-webhook URL is required.' }]);
+    const graphChannel = teamsGraphMissing(s.config, env).length === 0
+      && typeof s.config.team_id === 'string' && typeof s.config.channel_id === 'string';
+    if (!graphChannel && !/^https:\/\/[^/\s]+/.test(webhookUrl)) {
+      throw problems.validation([{ path: '/config/webhook_url', code: 'invalid', message: 'A Teams incoming-webhook URL or Graph team/channel ids are required.' }]);
     }
     const allowed = (s.config.notify_on as string[] | undefined) ?? [...NOTIFY_EVENTS];
     if (!allowed.includes(b.event_type)) {
@@ -564,22 +926,9 @@ export class ExternalIntegrationsService {
       local_id: b.local_id, event_type: b.event_type, title: b.title, text: b.text,
       dedup_key: randomUUID(), payload: {},
     })}::jsonb, ${b.reason}::text) AS r`);
-    const bad = await checkWebhookUrl(webhookUrl);
-    let error: string | null = bad ? `provider URL refused: ${bad}` : null;
-    if (!error) {
-      try {
-        const res = await fetch(webhookUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(this.teamsCard(s.config, b)),
-          signal: AbortSignal.timeout(10_000),
-          redirect: 'error',
-        });
-        if (!res.ok) error = `provider answered ${res.status}`;
-      } catch {
-        error = 'provider request failed';
-      }
-    }
+    const error = graphChannel
+      ? await this.teamsPostChannel(s.config, env, b.title, b.text)
+      : await this.teamsPostWebhook(s.config, env, b);
     return this.door(Prisma.sql`SELECT teams_message_mark(${created.id as string}::uuid,
       ${error ? 'failed' : 'sent'}::text, ${error ?? 'posted'}::text) AS r`);
   }
@@ -620,7 +969,1347 @@ export class ExternalIntegrationsService {
     return this.doorJob(Prisma.sql`SELECT teams_event_inbound(${JSON.stringify(payload)}::jsonb) AS r`, 'teams_inbound');
   }
 
+  // ---- Teams Graph (99986): OAuth client-credentials, meetings, recordings, transcripts ----
+  private teamsTokenCache = new Map<string, { token: string; expiresAt: number }>();
+
+  private teamsCloud(config: Json): (typeof TEAMS_CLOUDS)[TeamsCloud] {
+    const cloud = typeof config.cloud === 'string' && config.cloud in TEAMS_CLOUDS ? (config.cloud as TeamsCloud) : 'global';
+    return TEAMS_CLOUDS[cloud];
+  }
+
+  /** Client-credentials token for the configured tenant/app; cached in memory only, never stored or logged. */
+  private async teamsToken(config: Json, env: Json): Promise<string> {
+    const cloud = this.teamsCloud(config);
+    const key = `${cloud.authority}|${String(config.tenant_id)}|${String(config.client_id)}`;
+    const hit = this.teamsTokenCache.get(key);
+    if (hit && hit.expiresAt > Date.now() + 60_000) return hit.token;
+    const url = `${cloud.authority}/${encodeURIComponent(String(config.tenant_id))}/oauth2/v2.0/token`;
+    const bad = await checkWebhookUrl(url);
+    if (bad) throw new Error(`authority URL refused: ${bad}`);
+    const res = await this.pinnedFetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        grant_type: 'client_credentials',
+        client_id: String(config.client_id),
+        client_secret: String(env.client_secret),
+        scope: cloud.scope,
+      }).toString(),
+      signal: AbortSignal.timeout(15_000),
+      redirect: 'error',
+    });
+    const body = (await res.json().catch(() => ({}))) as Json;
+    if (!res.ok || typeof body.access_token !== 'string') {
+      throw new Error(`token request answered ${res.status}${typeof body.error === 'string' ? ` (${body.error})` : ''}`);
+    }
+    const ttl = typeof body.expires_in === 'number' ? body.expires_in : 3600;
+    this.teamsTokenCache.set(key, { token: body.access_token, expiresAt: Date.now() + ttl * 1000 });
+    return body.access_token;
+  }
+
+  /** One Graph call; returns parsed JSON (or text) and throws a sanitised error (status + code only). */
+  private async teamsGraph(config: Json, env: Json, method: string, path: string, payload?: Json, accept = 'application/json'): Promise<Json> {
+    const cloud = this.teamsCloud(config);
+    const url = `${cloud.graph}${path}`;
+    const bad = await checkWebhookUrl(url);
+    if (bad) throw new Error(`graph URL refused: ${bad}`);
+    const token = await this.teamsToken(config, env);
+    const res = await this.pinnedFetch(url, {
+      method,
+      headers: { Authorization: `Bearer ${token}`, Accept: accept, ...(payload ? { 'Content-Type': 'application/json' } : {}) },
+      body: payload ? JSON.stringify(payload) : undefined,
+      signal: AbortSignal.timeout(20_000),
+      redirect: 'error',
+    });
+    if (accept !== 'application/json') {
+      const text = await res.text().catch(() => '');
+      if (!res.ok) throw new Error(`graph answered ${res.status}`);
+      return { text };
+    }
+    const body = (await res.json().catch(() => ({}))) as Json;
+    if (!res.ok) {
+      const code = (body.error as Json | undefined)?.code;
+      throw new Error(`graph answered ${res.status}${typeof code === 'string' ? ` (${code})` : ''}`);
+    }
+    return body;
+  }
+
+  /** Post one message to the configured Graph channel; returns an error string or null. */
+  private async teamsPostChannel(config: Json, env: Json, title: string, text: string): Promise<string | null> {
+    try {
+      const esc = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      await this.teamsGraph(config, env, 'POST',
+        `/teams/${encodeURIComponent(String(config.team_id))}/channels/${encodeURIComponent(String(config.channel_id))}/messages`,
+        { body: { contentType: 'html', content: `<b>${esc(title)}</b><br/>${esc(text)}` } });
+      return null;
+    } catch (e) {
+      return e instanceof Error ? e.message : 'graph request failed';
+    }
+  }
+
+  /** Post one message to the configured incoming webhook; returns an error string or null.
+   *  The single webhook door for the notify, manual dispatch and scheduler paths. */
+  private async teamsPostWebhook(config: Json, env: Json,
+    b: { event_type: string; entity_type?: string; local_id?: string; title: string; text: string }): Promise<string | null> {
+    const webhookUrl = typeof env.webhook_url === 'string' ? env.webhook_url : '';
+    const bad = /^https:\/\/[^/\s]+/.test(webhookUrl) ? await checkWebhookUrl(webhookUrl) : 'no webhook URL configured';
+    if (bad) return `provider URL refused: ${bad}`;
+    try {
+      const res = await this.pinnedFetch(webhookUrl, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(this.teamsCard(config, b)),
+        signal: AbortSignal.timeout(10_000), redirect: 'error',
+      });
+      return res.ok ? null : `provider answered ${res.status}`;
+    } catch { return 'provider request failed'; }
+  }
+
+  private async teamsGraphSetting(): Promise<{ config: Json; env: Json; missing: string[] }> {
+    const s = await this.setting('teams');
+    if (!s.enabled || !s.secret) {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'Team chat is off. A System Admin enables it in Settings first.' });
+    }
+    const env = this.secretEnvelope(s.secret);
+    return { config: s.config, env, missing: teamsGraphMissing(s.config, env) };
+  }
+
+  /** Connection test (System Admin): completeness, token, organizer, team/channel; every result recorded. */
+  async teamsTestConnection(raw: unknown): Promise<Json> {
+    const b = parse(reasonBody, raw);
+    const s = await this.setting('teams');
+    const env = s.secret ? this.secretEnvelope(s.secret) : {};
+    // The test runs before activation (kind saved but not yet enabled) and after it alike:
+    // completeness is about the Graph data, never about the enable toggle, so an admin can
+    // prove the tenant/app/organizer/channel before anything goes live.
+    const missing = teamsGraphMissing(s.config, env);
+    const checks: Json[] = [
+      { name: 'settings_complete', ok: missing.length === 0, detail: missing.join(', ') || 'complete' },
+      { name: 'activation_state', ok: true, detail: s.enabled ? 'enabled' : 'not yet enabled (pre-activation test)' },
+    ];
+    if (missing.length === 0) {
+      try {
+        await this.teamsToken(s.config, env);
+        checks.push({ name: 'oauth_token', ok: true, detail: 'client-credentials token issued' });
+        const org = await this.teamsGraph(s.config, env, 'GET', `/users/${encodeURIComponent(String(s.config.organizer_upn))}?$select=id,displayName,userPrincipalName`);
+        checks.push({ name: 'organizer', ok: typeof org.id === 'string', detail: String(org.userPrincipalName ?? '') });
+        if (typeof s.config.team_id === 'string' && typeof s.config.channel_id === 'string') {
+          const ch = await this.teamsGraph(s.config, env, 'GET',
+            `/teams/${encodeURIComponent(s.config.team_id)}/channels/${encodeURIComponent(s.config.channel_id)}?$select=id,displayName`);
+          checks.push({ name: 'channel', ok: typeof ch.id === 'string', detail: String(ch.displayName ?? '') });
+        }
+      } catch (e) {
+        checks.push({ name: 'graph', ok: false, detail: e instanceof Error ? e.message : 'graph request failed' });
+      }
+    }
+    const ok = checks.every((c) => c.ok === true);
+    const recorded = await this.door(Prisma.sql`SELECT teams_connection_record(${JSON.stringify({
+      ok, detail: { checks, missing },
+    })}::jsonb, ${b.reason}::text) AS r`);
+    return { ok, checks, missing, recorded_at: recorded.created_at };
+  }
+
+  /** Create (idempotent) the Teams meeting for a Connect meeting; invitees come from its participants. */
+  async teamsMeetingCreate(meetingId: string, raw: unknown): Promise<Json> {
+    parse(z.string().uuid(), meetingId);
+    const b = parse(reasonBody, raw);
+    const { config, env, missing } = await this.teamsGraphSetting();
+    if (missing.length) {
+      throw problems.validation(missing.map((m) => ({ path: `/config/${m}`, code: 'invalid', message: `${m} is required for Teams Graph.` })));
+    }
+    const begun = await this.door(Prisma.sql`SELECT teams_meeting_begin(${meetingId}::uuid, ${b.reason}::text) AS r`);
+    const link = begun.link as Json;
+    if ((link.status === 'created' || link.status === 'synced') && link.graph_event_id) return link;
+    const meeting = begun.meeting as Json;
+    const participants = (begun.participants as Json[]) ?? [];
+    try {
+      const event = await this.teamsGraph(config, env, 'POST',
+        `/users/${encodeURIComponent(String(config.organizer_upn))}/events`,
+        buildTeamsGraphEvent(config, meeting, participants));
+      const online = (event.onlineMeeting as Json | undefined) ?? {};
+      const joinUrl = typeof online.joinUrl === 'string' ? online.joinUrl : null;
+      if (!joinUrl) throw new Error('graph returned no join URL');
+      return this.door(Prisma.sql`SELECT teams_meeting_mark(${meetingId}::uuid, ${JSON.stringify({
+        status: 'created', graph_event_id: event.id, join_url: joinUrl, organizer_upn: config.organizer_upn,
+        payload: { webLink: event.webLink ?? null },
+      })}::jsonb, ${b.reason}::text) AS r`);
+    } catch (e) {
+      return this.door(Prisma.sql`SELECT teams_meeting_mark(${meetingId}::uuid, ${JSON.stringify({
+        status: 'failed', error: e instanceof Error ? e.message : 'graph request failed',
+      })}::jsonb, ${b.reason}::text) AS r`);
+    }
+  }
+
+  /** Push title/time/invitee changes to the Graph event (creates it first when no link exists). */
+  async teamsMeetingUpdate(meetingId: string, raw: unknown): Promise<Json> {
+    parse(z.string().uuid(), meetingId);
+    const b = parse(reasonBody, raw);
+    const { config, env, missing } = await this.teamsGraphSetting();
+    if (missing.length) return { status: 'skipped', missing };
+    const begun = await this.door(Prisma.sql`SELECT teams_meeting_begin(${meetingId}::uuid, ${b.reason}::text) AS r`);
+    const link = begun.link as Json;
+    if (!link.graph_event_id) return this.teamsMeetingCreate(meetingId, raw);
+    try {
+      await this.teamsGraph(config, env, 'PATCH',
+        `/users/${encodeURIComponent(String(config.organizer_upn))}/events/${encodeURIComponent(String(link.graph_event_id))}`,
+        buildTeamsGraphEvent(config, begun.meeting as Json, (begun.participants as Json[]) ?? []));
+      return this.door(Prisma.sql`SELECT teams_meeting_mark(${meetingId}::uuid, ${JSON.stringify({
+        status: 'created', graph_event_id: link.graph_event_id,
+      })}::jsonb, ${b.reason}::text) AS r`);
+    } catch (e) {
+      return this.door(Prisma.sql`SELECT teams_meeting_mark(${meetingId}::uuid, ${JSON.stringify({
+        status: 'failed', error: e instanceof Error ? e.message : 'graph request failed',
+      })}::jsonb, ${b.reason}::text) AS r`);
+    }
+  }
+
+  /** Cancel the Graph event; a Graph 404 counts as already cancelled. */
+  async teamsMeetingCancel(meetingId: string, raw: unknown): Promise<Json> {
+    parse(z.string().uuid(), meetingId);
+    const b = parse(reasonBody, raw);
+    const link = await this.teamsMeetingGet(meetingId);
+    if (link.exists !== true || !link.graph_event_id) return link;
+    const { config, env, missing } = await this.teamsGraphSetting();
+    if (missing.length) return { ...link, status: 'skipped', missing };
+    try {
+      await this.teamsGraph(config, env, 'DELETE',
+        `/users/${encodeURIComponent(String(config.organizer_upn))}/events/${encodeURIComponent(String(link.graph_event_id))}`);
+    } catch (e) {
+      if (!(e instanceof Error) || !e.message.includes('404')) {
+        return this.door(Prisma.sql`SELECT teams_meeting_mark(${meetingId}::uuid, ${JSON.stringify({
+          status: 'failed', error: e instanceof Error ? e.message : 'graph request failed',
+        })}::jsonb, ${b.reason}::text) AS r`);
+      }
+    }
+    return this.door(Prisma.sql`SELECT teams_meeting_mark(${meetingId}::uuid, ${JSON.stringify({
+      status: 'cancelled',
+    })}::jsonb, ${b.reason}::text) AS r`);
+  }
+
+  async teamsMeetingGet(meetingId: string): Promise<Json> {
+    parse(z.string().uuid(), meetingId);
+    return this.door(Prisma.sql`SELECT teams_meeting_get(${meetingId}::uuid) AS r`);
+  }
+
+  /** Sync recording, transcript and attendance from Graph into the meeting link (and minutes per switch). */
+  async teamsMeetingSync(meetingId: string, raw: unknown): Promise<Json> {
+    parse(z.string().uuid(), meetingId);
+    const b = parse(reasonBody, raw);
+    const { config, env, missing } = await this.teamsGraphSetting();
+    if (missing.length) {
+      throw problems.validation(missing.map((m) => ({ path: `/config/${m}`, code: 'invalid', message: `${m} is required for Teams Graph.` })));
+    }
+    const link = await this.teamsMeetingGet(meetingId);
+    if (link.exists !== true || !link.join_url) {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'No Teams meeting is linked to this meeting yet.' });
+    }
+    const org = encodeURIComponent(String(config.organizer_upn));
+    const out: Json = {};
+    try {
+      let onlineId = typeof link.graph_meeting_id === 'string' ? link.graph_meeting_id : null;
+      if (!onlineId) {
+        const filter = encodeURIComponent(`JoinWebUrl eq '${String(link.join_url).replace(/'/g, "''")}'`);
+        const found = await this.teamsGraph(config, env, 'GET', `/users/${org}/onlineMeetings?$filter=${filter}`);
+        const first = ((found.value as Json[]) ?? [])[0];
+        onlineId = typeof first?.id === 'string' ? first.id : null;
+        if (!onlineId) throw new Error('graph online meeting not found for the join URL');
+        out.graph_meeting_id = onlineId;
+      }
+      if (config.sync_recording !== false) {
+        const recs = await this.teamsGraph(config, env, 'GET', `/users/${org}/onlineMeetings/${encodeURIComponent(onlineId)}/recordings`);
+        const rec = ((recs.value as Json[]) ?? [])[0];
+        if (typeof rec?.contentUrl === 'string') out.recording_url = rec.contentUrl;
+      }
+      if (config.sync_transcript !== false) {
+        const trs = await this.teamsGraph(config, env, 'GET', `/users/${org}/onlineMeetings/${encodeURIComponent(onlineId)}/transcripts`);
+        const tr = ((trs.value as Json[]) ?? [])[0];
+        if (typeof tr?.id === 'string') {
+          out.transcript_url = typeof tr.transcriptContentUrl === 'string' ? tr.transcriptContentUrl : null;
+          const content = await this.teamsGraph(config, env, 'GET',
+            `/users/${org}/onlineMeetings/${encodeURIComponent(onlineId)}/transcripts/${encodeURIComponent(tr.id)}/content`, undefined, 'text/vtt');
+          if (typeof content.text === 'string' && content.text) out.transcript_text = content.text.slice(0, 500_000);
+        }
+      }
+      const reports = await this.teamsGraph(config, env, 'GET', `/users/${org}/onlineMeetings/${encodeURIComponent(onlineId)}/attendanceReports`);
+      const report = ((reports.value as Json[]) ?? [])[0];
+      if (typeof report?.id === 'string') {
+        const records = await this.teamsGraph(config, env, 'GET',
+          `/users/${org}/onlineMeetings/${encodeURIComponent(onlineId)}/attendanceReports/${encodeURIComponent(report.id)}/attendanceRecords`);
+        out.attendance = ((records.value as Json[]) ?? []).map((r) => ({
+          email: r.emailAddress ?? null, role: r.role ?? null,
+          total_seconds: r.totalAttendanceInSeconds ?? null,
+        }));
+      }
+    } catch (e) {
+      out.error = e instanceof Error ? e.message : 'graph request failed';
+    }
+    const synced = await this.door(Prisma.sql`SELECT teams_meeting_sync_mark(${meetingId}::uuid, ${JSON.stringify(out)}::jsonb, ${b.reason}::text) AS r`);
+    if (config.post_minutes === true && (out.recording_url || out.transcript_text)) {
+      await this.teamsNotify({
+        event_type: out.transcript_text ? 'transcript_ready' : 'recording_ready',
+        title: 'Meeting recording / transcript ready',
+        text: [out.recording_url ? `Recording: ${String(out.recording_url)}` : '', out.transcript_url ? `Transcript: ${String(out.transcript_url)}` : ''].filter(Boolean).join('\n'),
+        reason: b.reason,
+      }).catch((e: unknown) => {
+        this.log.warn(`teams post-minutes notify failed: ${e instanceof Error ? e.message : 'unknown'}`);
+      });
+    }
+    return synced;
+  }
+
+  /** Dispatch queued trigger messages and queued automatic meetings (System Admin). */
+  async teamsDispatch(raw: unknown): Promise<Json> {
+    const b = parse(reasonBody, raw);
+    const queued = await this.door(Prisma.sql`SELECT teams_queued(50) AS r`);
+    const messages = (queued.messages as Json[]) ?? [];
+    const meetingIds = (queued.meeting_ids as string[]) ?? [];
+    let sent = 0;
+    let failed = 0;
+    const s = await this.setting('teams');
+    const env = s.secret ? this.secretEnvelope(s.secret) : {};
+    const graphChannel = s.enabled && teamsGraphMissing(s.config, env).length === 0
+      && typeof s.config.team_id === 'string' && typeof s.config.channel_id === 'string';
+    for (const m of messages) {
+      let error: string | null;
+      if (!s.enabled) error = 'Team chat is off.';
+      else if (graphChannel) error = await this.teamsPostChannel(s.config, env, String(m.title ?? ''), String(m.text ?? ''));
+      else error = await this.teamsPostWebhook(s.config, env, {
+        event_type: String(m.event_type ?? 'meeting_created'),
+        title: String(m.title ?? 'Teams event'), text: String(m.text ?? ''),
+      });
+      if (error === null) sent += 1; else failed += 1;
+      await this.door(Prisma.sql`SELECT teams_message_mark(${String(m.id)}::uuid,
+        ${error === null ? 'sent' : 'failed'}::text, ${error ?? 'dispatched'}::text) AS r`)
+        .catch((e: unknown) => {
+          this.log.warn(`teams message mark failed for ${String(m.id)}: ${e instanceof Error ? e.message : 'unknown'}`);
+        });
+    }
+    let meetings = 0;
+    let meetingsFailed = 0;
+    for (const id of meetingIds) {
+      const r = await this.teamsMeetingCreate(id, { reason: b.reason }).catch((e: unknown) => {
+        this.log.warn(`teams meeting create failed for ${id}: ${e instanceof Error ? e.message : 'unknown'}`);
+        return null;
+      });
+      if (r && r.status === 'created') meetings += 1; else meetingsFailed += 1;
+    }
+    return { messages_sent: sent, messages_failed: failed, meetings_created: meetings,
+      meetings_failed: meetingsFailed, meetings_queued: meetingIds.length };
+  }
+
+  /** One scheduler pass as the signed teams_dispatch job; failures stay on their rows with retry. */
+  async teamsDispatchSystem(): Promise<void> {
+    if (this.teamsDispatchInflight) return;
+    this.teamsDispatchInflight = true;
+    try {
+      const s = await this.setting('teams', true);
+      if (!s.enabled || !s.secret) return;
+      const env = this.secretEnvelope(s.secret);
+      const queued = await this.doorJob(Prisma.sql`SELECT teams_queued(50) AS r`, 'teams_dispatch');
+      const messages = (queued.messages as Json[]) ?? [];
+      const meetingIds = (queued.meeting_ids as string[]) ?? [];
+      const graphChannel = teamsGraphMissing(s.config, env).length === 0
+        && typeof s.config.team_id === 'string' && typeof s.config.channel_id === 'string';
+      for (const m of messages) {
+        let error: string | null = null;
+        if (graphChannel) error = await this.teamsPostChannel(s.config, env, String(m.title ?? ''), String(m.text ?? ''));
+        else error = await this.teamsPostWebhook(s.config, env, {
+          event_type: String(m.event_type ?? 'meeting_created'),
+          title: String(m.title ?? 'Teams event'), text: String(m.text ?? ''),
+        });
+        await this.doorJob(Prisma.sql`SELECT teams_message_mark_job(${String(m.id)}::uuid,
+          ${error === null ? 'sent' : 'failed'}::text, ${error ?? 'dispatched by scheduler'}::text) AS r`, 'teams_dispatch')
+          .catch((e: unknown) => {
+            this.log.warn(`teams scheduler message mark failed for ${String(m.id)}: ${e instanceof Error ? e.message : 'unknown'}`);
+          });
+      }
+      for (const id of meetingIds) {
+        await this.teamsMeetingCreateSystem(id, s.config, env).catch((e: unknown) => {
+          this.log.warn(`teams scheduler meeting create failed for ${id}: ${e instanceof Error ? e.message : 'unknown'}`);
+        });
+      }
+    } catch (e) {
+      this.log.warn(`teams dispatch scheduler failed: ${e instanceof Error ? e.message : 'unknown'}`);
+    } finally {
+      this.teamsDispatchInflight = false;
+    }
+  }
+
+  /** Automatic meeting creation from the scheduler (signed job doors, same Graph call as the button). */
+  private async teamsMeetingCreateSystem(meetingId: string, config: Json, env: Json): Promise<void> {
+    if (teamsGraphMissing(config, env).length) return;
+    const reason = 'Automatic Teams meeting creation (scheduler).';
+    const begun = await this.doorJob(Prisma.sql`SELECT teams_meeting_begin(${meetingId}::uuid, ${reason}::text) AS r`, 'teams_dispatch');
+    const link = begun.link as Json;
+    if ((link.status === 'created' || link.status === 'synced') && link.graph_event_id) return;
+    try {
+      const event = await this.teamsGraph(config, env, 'POST',
+        `/users/${encodeURIComponent(String(config.organizer_upn))}/events`,
+        buildTeamsGraphEvent(config, begun.meeting as Json, (begun.participants as Json[]) ?? []));
+      const online = (event.onlineMeeting as Json | undefined) ?? {};
+      const joinUrl = typeof online.joinUrl === 'string' ? online.joinUrl : null;
+      if (!joinUrl) throw new Error('graph returned no join URL');
+      await this.doorJob(Prisma.sql`SELECT teams_meeting_mark(${meetingId}::uuid, ${JSON.stringify({
+        status: 'created', graph_event_id: event.id, join_url: joinUrl, organizer_upn: config.organizer_upn,
+      })}::jsonb, ${reason}::text) AS r`, 'teams_dispatch');
+    } catch (e) {
+      await this.doorJob(Prisma.sql`SELECT teams_meeting_mark(${meetingId}::uuid, ${JSON.stringify({
+        status: 'failed', error: e instanceof Error ? e.message : 'graph request failed',
+      })}::jsonb, ${reason}::text) AS r`, 'teams_dispatch').catch((e2: unknown) => {
+        this.log.warn(`teams scheduler meeting mark failed for ${meetingId}: ${e2 instanceof Error ? e2.message : 'unknown'}`);
+      });
+    }
+  }
+
+  /** Automatic creation hook for MeetingsService: only when the admin switches say so; never throws. */
+  async teamsAutoCreate(meetingId: string): Promise<void> {
+    try {
+      const s = await this.setting('teams');
+      if (!s.enabled || s.config.auto_create_meetings !== true) return;
+      await this.teamsMeetingCreate(meetingId, { reason: 'Automatic Teams meeting creation.' });
+    } catch (e) {
+      // The link row (queued/failed) carries the state; meeting creation itself never fails on
+      // Graph, but the failure is logged so a stuck queue is visible to operators.
+      this.log.warn(`teams auto-create failed for ${meetingId}: ${e instanceof Error ? e.message : 'unknown'}`);
+    }
+  }
+
+  async teamsAutoUpdate(meetingId: string): Promise<void> {
+    try {
+      const link = await this.teamsMeetingGet(meetingId).catch((e: unknown) => {
+        this.log.warn(`teams auto-update link read failed for ${meetingId}: ${e instanceof Error ? e.message : 'unknown'}`);
+        return null;
+      });
+      if (link?.exists === true && link.graph_event_id) {
+        await this.teamsMeetingUpdate(meetingId, { reason: 'Automatic Teams meeting update.' });
+      }
+    } catch (e) {
+      this.log.warn(`teams auto-update failed for ${meetingId}: ${e instanceof Error ? e.message : 'unknown'}`);
+    }
+  }
+
+  async teamsAutoCancel(meetingId: string): Promise<void> {
+    try {
+      await this.teamsMeetingCancel(meetingId, { reason: 'Automatic Teams meeting cancellation.' });
+    } catch (e) {
+      this.log.warn(`teams auto-cancel failed for ${meetingId}: ${e instanceof Error ? e.message : 'unknown'}`);
+    }
+  }
+
+
+  // ---- Channel chat (migration 9986) ----
+  private slackBlocks(config: Json, b: { event_type: string; entity_type?: string; local_id?: string; title: string; text: string }): Json {
+    const where = b.entity_type ? `${b.entity_type}${b.local_id ? ` ${b.local_id}` : ''}` : 'Sham';
+    if (config.message_format === 'text') return { text: `${b.title}\n${b.text}` };
+    return {
+      blocks: [
+        { type: 'header', text: { type: 'plain_text', text: b.title.slice(0, 150), emoji: true } },
+        { type: 'section', text: { type: 'mrkdwn', text: `${b.event_type} · ${where}\n${b.text}` } },
+      ],
+    };
+  }
+
+  /** Enabled Slack setting with its webhook/bot credentials; both Slack doors refuse identically when it is off or unconfigured. */
+  private async slackSetting(): Promise<{ s: { enabled: boolean; config: Json; secret: string | null }; webhookUrl: string; botToken: string }> {
+    const s = await this.setting('slack');
+    if (!s.enabled || !s.secret) {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'Channel chat is off. A System Admin enables it in Settings first.' });
+    }
+    const env = this.secretEnvelope(s.secret);
+    const webhookUrl = typeof env.webhook_url === 'string' ? env.webhook_url : '';
+    const botToken = typeof env.bot_token === 'string' ? env.bot_token : '';
+    if (!/^https:\/\/[^/\s]+/.test(webhookUrl) && !botToken) {
+      throw problems.validation([{ path: '/config/webhook_url', code: 'invalid', message: 'A Slack incoming-webhook URL or bot token is required.' }]);
+    }
+    return { s, webhookUrl, botToken };
+  }
+
+  /** Posts to the Slack incoming webhook; returns the provider error, or null when Slack accepted the post. */
+  private async slackWebhookPost(webhookUrl: string, body: Json): Promise<string | null> {
+    const bad = await checkWebhookUrl(webhookUrl);
+    if (bad) return `provider URL refused: ${bad}`;
+    try {
+      const res = await fetch(webhookUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(10_000),
+        redirect: 'error',
+      });
+      return res.ok ? null : `provider answered ${res.status}`;
+    } catch {
+      return 'provider request failed';
+    }
+  }
+
+  /** Posts one notification to the configured channel (bot API when a bot token is set, else the incoming webhook). A provider failure keeps the message queued with the error. */
+  async slackNotify(raw: unknown): Promise<Json> {
+    const b = parse(notifyBody, raw);
+    const { s, webhookUrl, botToken } = await this.slackSetting();
+    const allowed = (s.config.notify_on as string[] | undefined) ?? [...NOTIFY_EVENTS];
+    if (!allowed.includes(b.event_type)) {
+      throw problems.validation([{ path: '/event_type', code: 'invalid', message: 'This event type is not enabled for Channel chat.' }]);
+    }
+    const created = await this.door(Prisma.sql`SELECT slack_message_create(${JSON.stringify({
+      channel: s.config.channel, workspace_name: s.config.workspace_name, entity_type: b.entity_type,
+      local_id: b.local_id, event_type: b.event_type, title: b.title, text: b.text,
+      dedup_key: randomUUID(), payload: {},
+    })}::jsonb, ${b.reason}::text) AS r`);
+    let error: string | null = null;
+    let externalId: string | null = null;
+    if (botToken) {
+      const apiBase = (typeof s.config.base_url === 'string' ? s.config.base_url : 'https://slack.com/api').replace(/\/$/, '');
+      const url = `${apiBase}/chat.postMessage`;
+      const bad = await checkWebhookUrl(url);
+      if (bad) error = `provider URL refused: ${bad}`;
+      else {
+        try {
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${botToken}` },
+            body: JSON.stringify({ channel: s.config.channel, ...(this.slackBlocks(s.config, b) as Json) }),
+            signal: AbortSignal.timeout(10_000),
+            redirect: 'error',
+          });
+          const data = (await res.json().catch(() => ({}))) as Json;
+          if (!res.ok || data.ok !== true) error = `provider answered ${res.status}`;
+          else externalId = typeof data.ts === 'string' ? data.ts : null;
+        } catch {
+          error = 'provider request failed';
+        }
+      }
+    } else {
+      error = await this.slackWebhookPost(webhookUrl, this.slackBlocks(s.config, b));
+    }
+    return this.door(Prisma.sql`SELECT slack_message_mark(${created.id as string}::uuid,
+      ${error ? 'failed' : 'sent'}::text, ${error ?? 'posted'}::text, ${externalId}::text) AS r`);
+  }
+
+  /**
+   * Connection test (activation criterion): a System Admin presses Test in Settings and the
+   * server proves the stored data against Slack itself - auth.test with the bot token, or a
+   * real test post through the incoming webhook. The attempt is a slack_messages row
+   * (event_type connection_test) marked sent/failed, so the result is audited and visible in
+   * the activity log; the secret and token are never returned.
+   */
+  async slackTestConnection(raw: unknown): Promise<Json> {
+    const b = parse(reasonBody, raw);
+    const { s, webhookUrl, botToken } = await this.slackSetting();
+    const mode = botToken ? 'bot' : 'webhook';
+    const created = await this.door(Prisma.sql`SELECT slack_message_create(${JSON.stringify({
+      channel: s.config.channel, workspace_name: s.config.workspace_name,
+      event_type: 'connection_test', title: 'Connection test',
+      text: 'Connection test from Settings.', dedup_key: randomUUID(), payload: { mode },
+    })}::jsonb, ${b.reason}::text) AS r`);
+    let error: string | null = null;
+    let externalId: string | null = null;
+    let team: string | null = null;
+    if (botToken) {
+      const apiBase = (typeof s.config.base_url === 'string' ? s.config.base_url : 'https://slack.com/api').replace(/\/$/, '');
+      const url = `${apiBase}/auth.test`;
+      const bad = await checkWebhookUrl(url);
+      if (bad) error = `provider URL refused: ${bad}`;
+      else {
+        try {
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${botToken}` },
+            body: '{}',
+            signal: AbortSignal.timeout(10_000),
+            redirect: 'error',
+          });
+          const data = (await res.json().catch(() => ({}))) as Json;
+          if (!res.ok || data.ok !== true) error = `provider answered ${res.status}`;
+          else {
+            externalId = typeof data.team_id === 'string' ? data.team_id : null;
+            team = typeof data.team === 'string' ? data.team : null;
+          }
+        } catch {
+          error = 'provider request failed';
+        }
+      }
+    } else {
+      error = await this.slackWebhookPost(webhookUrl, this.slackBlocks(s.config, {
+        event_type: 'connection_test', title: 'Connection test', text: 'Connection test from Settings.',
+      }));
+    }
+    await this.door(Prisma.sql`SELECT slack_message_mark(${created.id as string}::uuid,
+      ${error ? 'failed' : 'sent'}::text, ${error ?? 'connection test ok'}::text, ${externalId}::text) AS r`);
+    return {
+      ok: error === null, mode, message_id: created.id, team,
+      checks: [{ name: mode === 'bot' ? 'auth.test' : 'webhook_post', ok: error === null, detail: error ?? 'ok' }],
+    };
+  }
+
+  async slackMessages(): Promise<Json> {
+    return this.door(Prisma.sql`SELECT slack_messages_json() AS r`);
+  }
+
+  /** Verifies a Slack Events API call: v0 HMAC over 'v0:<timestamp>:<raw body>' with the signing secret. */
+  private async requireSlackEvents(signature: string | undefined, timestamp: string | undefined, rawBody: Buffer | undefined, ip: string | null): Promise<void> {
+    const wait = await this.limiter.hit(`ext-webhook:slack:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT);
+    if (wait) throw problems.rateLimited(wait);
+    const s = await this.setting('slack', true);
+    const env = s.secret ? this.secretEnvelope(s.secret) : {};
+    const signingSecret = typeof env.signing_secret === 'string' ? env.signing_secret : '';
+    if (!s.enabled || !signingSecret) throw problems.unauthenticated('This integration is off.');
+    const ts = Number(timestamp ?? '');
+    if (!Number.isFinite(ts) || Math.abs(Date.now() / 1000 - ts) > 300) {
+      throw problems.unauthenticated('The webhook signature does not match.');
+    }
+    const base = `v0:${ts}:${(rawBody ?? Buffer.alloc(0)).toString('utf8')}`;
+    const expected = `v0=${createHmac('sha256', signingSecret).update(base).digest('hex')}`;
+    const given = (signature ?? '').trim().toLowerCase();
+    const ok = given.length === expected.length
+      && timingSafeEqual(Buffer.from(given), Buffer.from(expected));
+    if (!ok) throw problems.unauthenticated('The webhook signature does not match.');
+  }
+
+  async slackEvents(rawBody: Buffer | undefined, signature: string | undefined, timestamp: string | undefined, body: Json, ip: string | null): Promise<Json> {
+    await this.requireSlackEvents(signature, timestamp, rawBody, ip);
+    if (body.type === 'url_verification' && typeof body.challenge === 'string') {
+      return { challenge: body.challenge };
+    }
+    const inner = (body.event as Json) ?? {};
+    const payload = {
+      channel: typeof inner.channel === 'string' ? inner.channel : null,
+      workspace_name: typeof body.team_domain === 'string' ? body.team_domain : null,
+      entity_type: typeof inner.entity_type === 'string' ? inner.entity_type : null,
+      local_id: typeof inner.local_id === 'string' ? inner.local_id : null,
+      event_type: typeof inner.type === 'string' ? inner.type : typeof body.type === 'string' ? body.type : 'event',
+      title: '',
+      text: typeof inner.text === 'string' ? inner.text : '',
+      // Replay closure: the dedup key is bound to the signed bytes, never to an unsigned header.
+      dedup_key: createHash('sha256').update(rawBody ?? Buffer.alloc(0)).digest('hex'),
+      payload: body,
+    };
+    return this.doorJob(Prisma.sql`SELECT slack_event_inbound(${JSON.stringify(payload)}::jsonb) AS r`, 'slack_inbound');
+  }
+
+  // ---- Zoom (migration 9987) ----
+  // Off by default like every external kind: a System Admin enters auth_mode, account_id/client_id
+  // (config) and the secret envelope {"client_secret", "webhook_secret_token"} (encrypted, never
+  // returned), tests the connection, and flips the toggle. After that data entry it is
+  // activation-only: meetings are created through the Zoom API, invites are registered, recordings
+  // and transcripts sync back to the meeting minutes, and decisions stay linked through the
+  // framework (connect_meeting_id / entity_type + local_id), never through a Zoom-only copy.
+  private zoomTokenCache: { token: string; expiresAt: number; key: string } | null = null;
+
+  private zoomConfig(s: { config: Json }): {
+    authMode: string; accountId: string; clientId: string; hostEmail: string;
+    apiBase: string; oauthBase: string; timezone: string;
+  } {
+    const str = (k: string, d = '') => (typeof s.config[k] === 'string' && s.config[k] ? (s.config[k] as string) : d);
+    return {
+      authMode: str('auth_mode', 'server_to_server'),
+      accountId: str('account_id'),
+      clientId: str('client_id'),
+      hostEmail: str('host_email', 'me'),
+      apiBase: str('api_base_url', 'https://api.zoom.us').replace(/\/$/, ''),
+      oauthBase: str('oauth_base_url', 'https://zoom.us').replace(/\/$/, ''),
+      timezone: str('timezone', 'UTC'),
+    };
+  }
+
+  private async zoomUrlAllowed(url: string): Promise<boolean> {
+    // Provider hosts only (incl. vanity subdomains and Zoom for Government): the configured
+    // base URLs and provider-supplied download URLs never steer the client secret or the
+    // bearer token to an arbitrary public host. pinnedFetch then pins the validated public
+    // addresses (SSRF/DNS-rebinding blocked, redirects never followed).
+    const u = new URL(url);
+    const host = u.hostname.toLowerCase();
+    return u.protocol === 'https:'
+      && (host === 'zoom.us' || host.endsWith('.zoom.us')
+        || host === 'zoomgov.com' || host.endsWith('.zoomgov.com'));
+  }
+
+  private async zoomFetch(url: string, init: RequestInit): Promise<Response> {
+    if (!(await this.zoomUrlAllowed(url))) {
+      throw new ProblemException(422, 'validation_failed', { detail: 'The Zoom base URL was refused.' });
+    }
+    return this.pinnedFetch(url, init as { method?: string; headers?: Record<string, string>; body?: string }) as unknown as Promise<Response>;
+  }
+
+  private async zoomAccessToken(s: { enabled: boolean; config: Json; secret: string | null }, job = false): Promise<string> {
+    const cfg = this.zoomConfig(s);
+    const cacheKey = `${cfg.authMode}:${cfg.clientId}:${cfg.accountId}`;
+    if (this.zoomTokenCache && this.zoomTokenCache.key === cacheKey
+      && this.zoomTokenCache.expiresAt > Date.now() + 60_000) {
+      return this.zoomTokenCache.token;
+    }
+    const env = this.secretEnvelope(s.secret);
+    const clientSecret = typeof env.client_secret === 'string' ? env.client_secret : '';
+    if (!cfg.clientId || !clientSecret) {
+      throw problems.validation([{ path: '/config/client_id', code: 'invalid', message: 'Zoom client_id and client_secret are required.' }]);
+    }
+    const basic = Buffer.from(`${cfg.clientId}:${clientSecret}`).toString('base64');
+    let body: URLSearchParams;
+    if (cfg.authMode === 'oauth') {
+      const stored = await this.doorZoom(Prisma.sql`SELECT zoom_token_read() AS r`, job);
+      const enc = typeof stored.token_enc === 'string' ? stored.token_enc : null;
+      if (!enc) throw new ProblemException(403, 'action_forbidden', { detail: 'Zoom OAuth is not connected yet. A System Admin connects it in Settings first.' });
+      let refresh: string | undefined;
+      try {
+        const parsed = JSON.parse(decryptSecret(this.encKey(), 'ext:zoom:oauth', enc).toString('utf8')) as Json;
+        if (typeof parsed.access_token === 'string' && typeof parsed.expires_at === 'number'
+          && parsed.expires_at > Date.now() + 60_000) {
+          this.zoomTokenCache = { token: parsed.access_token, expiresAt: parsed.expires_at, key: cacheKey };
+          return parsed.access_token;
+        }
+        refresh = typeof parsed.refresh_token === 'string' ? parsed.refresh_token : '';
+      } catch {
+        throw new ProblemException(500, 'internal_error', { detail: 'The stored Zoom OAuth token cannot be read.' });
+      }
+      if (!refresh) throw new ProblemException(403, 'action_forbidden', { detail: 'Zoom OAuth must be reconnected in Settings.' });
+      body = new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refresh });
+    } else {
+      if (!cfg.accountId) {
+        throw problems.validation([{ path: '/config/account_id', code: 'invalid', message: 'A Zoom account_id is required for server-to-server OAuth.' }]);
+      }
+      body = new URLSearchParams({ grant_type: 'account_credentials', account_id: cfg.accountId });
+    }
+    const res = await this.zoomFetch(`${cfg.oauthBase}/oauth/token`, {
+      method: 'POST',
+      headers: { Authorization: `Basic ${basic}`, 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: body.toString(),
+    });
+    if (!res.ok) throw new ProblemException(502, 'service_unavailable', { detail: `Zoom OAuth answered ${res.status}.` });
+    const data = (await res.json()) as Json;
+    const token = typeof data.access_token === 'string' ? data.access_token : '';
+    if (!token) throw new ProblemException(502, 'service_unavailable', { detail: 'Zoom OAuth returned no access token.' });
+    const expiresAt = Date.now() + (typeof data.expires_in === 'number' ? data.expires_in : 3600) * 1000;
+    this.zoomTokenCache = { token, expiresAt, key: cacheKey };
+    if (cfg.authMode === 'oauth' && typeof data.refresh_token === 'string') {
+      const enc = encryptSecret(this.encKey(), 'ext:zoom:oauth', Buffer.from(JSON.stringify({
+        access_token: token, refresh_token: data.refresh_token, expires_at: expiresAt, scope: data.scope,
+      }), 'utf8'));
+      await this.doorZoom(Prisma.sql`SELECT zoom_token_save(${enc}::text, ${'Zoom OAuth token refreshed.'}::text) AS r`, job);
+    }
+    return token;
+  }
+
+  /**
+   * Zoom setting with its sealed envelope. Meetings, invites, recordings, attendance, the queue
+   * and the webhook refuse while off (403/401). The connection test and the OAuth connect are
+   * the doors allowed before activation: configured-but-off is testable/connectable with no
+   * 403, while a missing credential is a 422 naming what to save first.
+   */
+  private async zoomSetting(forTest = false, job = false): Promise<{ enabled: boolean; config: Json; secret: string | null }> {
+    const s = await this.setting('zoom', job);
+    if (!s.secret) {
+      if (forTest) {
+        throw problems.validation([{ path: '/secret/client_secret', code: 'invalid', message: 'Save the Zoom client_id and client_secret first, then test the connection.' }]);
+      }
+      throw new ProblemException(403, 'action_forbidden', { detail: 'Zoom is off. A System Admin enables it in Settings first.' });
+    }
+    if (!s.enabled && !forTest) {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'Zoom is off. A System Admin enables it in Settings first.' });
+    }
+    return s;
+  }
+
+  /** Connection test before and after activation: OAuth token + GET /v2/users/me. Never returns the secret or the token. */
+  async zoomTestConnection(raw: unknown): Promise<Json> {
+    parse(z.object({ reason }).strict(), raw);
+    const s = await this.zoomSetting(true);
+    this.zoomTokenCache = null;
+    const token = await this.zoomAccessToken(s);
+    const cfg = this.zoomConfig(s);
+    const res = await this.zoomFetch(`${cfg.apiBase}/v2/users/me`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) throw new ProblemException(502, 'service_unavailable', { detail: `Zoom answered ${res.status}.` });
+    const me = (await res.json()) as Json;
+    return {
+      ok: true, enabled: s.enabled, auth_mode: cfg.authMode,
+      user_id: typeof me.id === 'string' ? me.id : null,
+      email: typeof me.email === 'string' ? me.email : null,
+      account_id: typeof me.account_id === 'string' ? me.account_id : cfg.accountId || null,
+    };
+  }
+
+  /** Starts user OAuth: returns the Zoom authorize URL; the state is hashed, single-use, expiring. */
+  async zoomOauthStart(raw: unknown): Promise<Json> {
+    const b = parse(z.object({ redirect_uri: httpsUrl, reason }).strict(), raw);
+    const s = await this.zoomSetting(true);
+    const cfg = this.zoomConfig(s);
+    if (!cfg.clientId) {
+      throw problems.validation([{ path: '/config/client_id', code: 'invalid', message: 'A Zoom client_id is required.' }]);
+    }
+    if (!this.secretEnvelope(s.secret).client_secret) {
+      throw problems.validation([{ path: '/secret/client_secret', code: 'invalid', message: 'A Zoom client_secret is required.' }]);
+    }
+    const state = randomUUID() + randomUUID();
+    const stateHash = createHash('sha256').update(state).digest('hex');
+    await this.door(Prisma.sql`SELECT zoom_oauth_state_create(${stateHash}::text, ${b.reason}::text) AS r`);
+    const q = new URLSearchParams({
+      response_type: 'code', client_id: cfg.clientId, redirect_uri: b.redirect_uri, state,
+    });
+    return { authorize_url: `${cfg.oauthBase}/oauth/authorize?${q.toString()}` };
+  }
+
+  /** Public OAuth callback: consumes the state, exchanges the code, stores the token encrypted. */
+  async zoomOauthCallback(query: { code?: string; state?: string; redirect_uri?: string }, ip: string | null): Promise<Json> {
+    const wait = await this.limiter.hit(`zoom-oauth:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT);
+    if (wait) throw problems.rateLimited(wait);
+    if (!query.code || !query.state || !query.redirect_uri) throw problems.validation([
+      { path: '/code', code: 'invalid', message: 'code, state and redirect_uri are required.' }]);
+    const stateHash = createHash('sha256').update(query.state).digest('hex');
+    await this.doorJob(Prisma.sql`SELECT zoom_oauth_state_consume(${stateHash}::text) AS r`, 'zoom_oauth');
+    const s = await this.setting('zoom', true);
+    if (!s.secret) throw problems.unauthenticated('This integration is not configured.');
+    const cfg = this.zoomConfig(s);
+    const env = this.secretEnvelope(s.secret);
+    const clientSecret = typeof env.client_secret === 'string' ? env.client_secret : '';
+    if (!cfg.clientId || !clientSecret) throw problems.unauthenticated('This integration is not configured.');
+    const basic = Buffer.from(`${cfg.clientId}:${clientSecret}`).toString('base64');
+    const res = await this.zoomFetch(`${cfg.oauthBase}/oauth/token`, {
+      method: 'POST',
+      headers: { Authorization: `Basic ${basic}`, 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        grant_type: 'authorization_code', code: query.code, redirect_uri: query.redirect_uri,
+      }).toString(),
+    });
+    if (!res.ok) throw new ProblemException(502, 'service_unavailable', { detail: `Zoom OAuth answered ${res.status}.` });
+    const data = (await res.json()) as Json;
+    if (typeof data.access_token !== 'string') {
+      throw new ProblemException(502, 'service_unavailable', { detail: 'Zoom OAuth returned no access token.' });
+    }
+    const enc = encryptSecret(this.encKey(), 'ext:zoom:oauth', Buffer.from(JSON.stringify({
+      access_token: data.access_token,
+      refresh_token: typeof data.refresh_token === 'string' ? data.refresh_token : null,
+      expires_at: Date.now() + (typeof data.expires_in === 'number' ? data.expires_in : 3600) * 1000,
+      scope: data.scope,
+    }), 'utf8'));
+    this.zoomTokenCache = null;
+    return this.doorJob(
+      Prisma.sql`SELECT zoom_token_save(${enc}::text, ${'Zoom OAuth connected.'}::text) AS r`, 'zoom_oauth');
+  }
+
+  async zoomMeetings(): Promise<Json> {
+    return this.door(Prisma.sql`SELECT zoom_meetings_json() AS r`);
+  }
+
+  /** Creates a Zoom meeting through the API, registers invites, and links it to Connect/the entity. */
+  async zoomCreateMeeting(raw: unknown, job = false): Promise<Json> {
+    const b = parse(zoomMeetingBody, raw);
+    const s = await this.zoomSetting(false, job);
+    const cfg = this.zoomConfig(s);
+    // Preflight the token before any row exists: an unconnected OAuth (403) or a refused
+    // credential must refuse the create itself, never leave a 'failed' meeting behind.
+    await this.zoomAccessToken(s, job);
+    const created = await this.doorZoom(Prisma.sql`SELECT zoom_meeting_create(${JSON.stringify({
+      connect_meeting_id: b.connect_meeting_id, entity_type: b.entity_type, local_id: b.local_id,
+      topic: b.topic, agenda: b.agenda, starts_at: b.starts_at,
+      duration_minutes: b.duration_minutes, timezone: b.timezone ?? cfg.timezone,
+      host_email: b.host_email ?? cfg.hostEmail,
+      // Deterministic dedup for a Connect meeting: the manual endpoint and the queue worker
+      // resolve to the same Zoom meeting row, never two meetings for one Connect meeting.
+      dedup_key: b.dedup_key ?? (b.connect_meeting_id ? `connect:${b.connect_meeting_id}` : randomUUID()),
+      payload: {},
+    })}::jsonb, ${b.reason}::text) AS r`, job);
+    // Dedup: only the atomic claim holder may call the provider. A concurrent caller with the
+    // same dedup_key (worker x manual endpoint, or a retried request) gets the existing row:
+    // scheduled with its join link, or 'creating' while the claim holder is still calling Zoom.
+    if (created.claimed === false) return created;
+    const id = created.id as string;
+    let error: string | null = null;
+    let zoomId = '';
+    let joinUrl: string | undefined;
+    let startUrl: string | undefined;
+    try {
+      const token = await this.zoomAccessToken(s, job);
+      const host = encodeURIComponent(b.host_email ?? cfg.hostEmail);
+      const res = await this.zoomFetch(`${cfg.apiBase}/v2/users/${host}/meetings`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          topic: b.topic, type: 2, start_time: b.starts_at,
+          duration: b.duration_minutes, timezone: b.timezone ?? cfg.timezone, agenda: b.agenda,
+          settings: {
+            host_video: true, participant_video: true,
+            join_before_host: s.config.join_before_host === true,
+            waiting_room: s.config.waiting_room !== false,
+            mute_upon_entry: s.config.mute_upon_entry !== false,
+            approval_type: typeof s.config.approval_type === 'number' ? s.config.approval_type : 2,
+            auto_recording: s.config.recording_enabled === true ? 'cloud' : 'none',
+          },
+        }),
+      });
+      if (!res.ok) error = `provider answered ${res.status}`;
+      else {
+        const data = (await res.json()) as Json;
+        zoomId = typeof data.id === 'number' || typeof data.id === 'string' ? String(data.id) : '';
+        joinUrl = typeof data.join_url === 'string' ? data.join_url : undefined;
+        startUrl = typeof data.start_url === 'string' ? data.start_url : undefined;
+        if (!zoomId || !joinUrl) error = 'provider returned no meeting id or join URL';
+      }
+    } catch (e) {
+      error = e instanceof ProblemException ? 'provider request refused' : 'provider request failed';
+    }
+    const marked = await this.doorZoom(Prisma.sql`SELECT zoom_meeting_mark(${id}::uuid, ${JSON.stringify({
+      status: error ? 'failed' : 'scheduled', zoom_meeting_id: zoomId || undefined,
+      join_url: joinUrl, start_url: startUrl, note: error ?? 'created through the Zoom API',
+    })}::jsonb) AS r`, job);
+    if (!error && zoomId) {
+      for (const invite of b.invites) {
+        await this.zoomInvite(id, zoomId, invite, b.reason, s, job);
+      }
+      return this.doorZoom(Prisma.sql`SELECT zoom_meetings_json() AS r`, job)
+        .then((all) => ((all.items as Json[]).find((m) => m.id === id) ?? marked));
+    }
+    return marked;
+  }
+
+  private async zoomInvite(meetingRowId: string, zoomId: string,
+    invite: { email: string; name: string; role: string }, reasonText: string,
+    s: { enabled: boolean; config: Json; secret: string | null }, job = false): Promise<Json> {
+    const cfg = this.zoomConfig(s);
+    let status: string;
+    let registrantId: string | undefined;
+    let joinUrl: string | undefined;
+    let note = 'invited through the Zoom API';
+    try {
+      const token = await this.zoomAccessToken(s, job);
+      const [first, ...rest] = invite.name.trim().split(/\s+/);
+      const res = await this.zoomFetch(
+        `${cfg.apiBase}/v2/meetings/${encodeURIComponent(zoomId)}/registrants`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: invite.email, first_name: first || invite.email, last_name: rest.join(' '),
+          }),
+        });
+      if (!res.ok) { status = 'failed'; note = `provider answered ${res.status}`; }
+      else {
+        const data = (await res.json()) as Json;
+        registrantId = typeof data.registrant_id === 'string' ? data.registrant_id : undefined;
+        joinUrl = typeof data.join_url === 'string' ? data.join_url : undefined;
+        status = registrantId ? 'registered' : 'invited';
+      }
+    } catch {
+      status = 'failed';
+      note = 'provider request failed';
+    }
+    return this.doorZoom(Prisma.sql`SELECT zoom_invite_record(${JSON.stringify({
+      zoom_meeting_id: meetingRowId, email: invite.email, name: invite.name, role: invite.role,
+      status, registrant_id: registrantId, join_url: joinUrl, note,
+    })}::jsonb, ${reasonText}::text) AS r`, job);
+  }
+
+  /** Adds invites to an existing Zoom meeting row (registrants through the API). */
+  async zoomAddInvites(meetingRowId: string, raw: unknown): Promise<Json> {
+    const b = parse(z.object({
+      invites: zoomMeetingBody.shape.invites, reason,
+    }).strict(), raw);
+    const s = await this.zoomSetting();
+    const all = await this.zoomMeetings();
+    const meeting = (all.items as Json[]).find((m) => m.id === meetingRowId);
+    if (!meeting || typeof meeting.zoom_meeting_id !== 'string' || !meeting.zoom_meeting_id) {
+      throw problems.notFound();
+    }
+    for (const invite of b.invites) {
+      await this.zoomInvite(meetingRowId, meeting.zoom_meeting_id, invite, b.reason, s);
+    }
+    const after = await this.zoomMeetings();
+    return (after.items as Json[]).find((m) => m.id === meetingRowId) ?? {};
+  }
+
+  /** Cancels the Zoom meeting through the API and records the result. */
+  async zoomCancelMeeting(meetingRowId: string, raw: unknown): Promise<Json> {
+    parse(z.object({ reason }).strict(), raw);
+    const s = await this.zoomSetting();
+    const cfg = this.zoomConfig(s);
+    const all = await this.zoomMeetings();
+    const meeting = (all.items as Json[]).find((m) => m.id === meetingRowId);
+    if (!meeting) throw problems.notFound();
+    let error: string | null = null;
+    if (typeof meeting.zoom_meeting_id === 'string' && meeting.zoom_meeting_id) {
+      try {
+        const token = await this.zoomAccessToken(s);
+        const res = await this.zoomFetch(
+          `${cfg.apiBase}/v2/meetings/${encodeURIComponent(meeting.zoom_meeting_id)}`,
+          { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+        if (!res.ok && res.status !== 404) error = `provider answered ${res.status}`;
+      } catch {
+        error = 'provider request failed';
+      }
+    }
+    return this.door(Prisma.sql`SELECT zoom_meeting_mark(${meetingRowId}::uuid, ${JSON.stringify({
+      status: error ? 'failed' : 'cancelled', note: error ?? 'cancelled through the Zoom API',
+    })}::jsonb) AS r`);
+  }
+
+  /** Shared prologue of the two per-meeting Zoom syncs: audited reason, setting, config,
+   *  the local meeting row with its Zoom id, and a provider token. */
+  private async zoomSyncContext(meetingRowId: string, raw: unknown) {
+    const b = parse(z.object({ reason }).strict(), raw);
+    const s = await this.zoomSetting();
+    const cfg = this.zoomConfig(s);
+    const all = await this.zoomMeetings();
+    const meeting = (all.items as Json[]).find((m) => m.id === meetingRowId);
+    if (!meeting || typeof meeting.zoom_meeting_id !== 'string' || !meeting.zoom_meeting_id) {
+      throw problems.notFound();
+    }
+    const token = await this.zoomAccessToken(s);
+    return { b, s, cfg, zoomMeetingId: meeting.zoom_meeting_id, token };
+  }
+
+  /** Syncs cloud recordings + transcript for one meeting into zoom_artifacts (the minutes source). */
+  async zoomSyncArtifacts(meetingRowId: string, raw: unknown): Promise<Json> {
+    const { b, s, cfg, zoomMeetingId, token } = await this.zoomSyncContext(meetingRowId, raw);
+    const res = await this.zoomFetch(
+      `${cfg.apiBase}/v2/meetings/${encodeURIComponent(zoomMeetingId)}/recordings`,
+      { headers: { Authorization: `Bearer ${token}` } });
+    if (!res.ok) throw new ProblemException(502, 'service_unavailable', { detail: `Zoom answered ${res.status}.` });
+    const data = (await res.json()) as Json;
+    const files = Array.isArray(data.recording_files) ? (data.recording_files as Json[]) : [];
+    let synced = 0;
+    for (const f of files) {
+      const fileType = typeof f.file_type === 'string' ? f.file_type : '';
+      const kind = fileType === 'TRANSCRIPT' ? 'transcript'
+        : fileType === 'CHAT' ? 'chat' : 'recording';
+      if (kind === 'transcript' && s.config.transcript_enabled === false) continue;
+      if (kind === 'recording' && s.config.recording_enabled === false) continue;
+      let transcriptText: string | undefined;
+      const downloadUrl = typeof f.download_url === 'string' ? f.download_url : undefined;
+      if (kind === 'transcript' && downloadUrl) {
+        try {
+          const dl = await this.zoomFetch(downloadUrl, { headers: { Authorization: `Bearer ${token}` } });
+          if (dl.ok) transcriptText = (await dl.text()).slice(0, 200_000);
+        } catch { /* the artifact row still records the file; text sync retries on the next run */ }
+      }
+      await this.door(Prisma.sql`SELECT zoom_artifact_record(${JSON.stringify({
+        zoom_meeting_id: meetingRowId, zoom_meeting_ref: zoomMeetingId, kind,
+        zoom_file_id: typeof f.id === 'string' ? f.id : undefined, file_type: fileType,
+        download_url: downloadUrl, transcript_text: transcriptText, status: 'available',
+        dedup_key: `zoom:${zoomMeetingId}:${typeof f.id === 'string' ? f.id : fileType}`,
+        payload: { recording_type: f.recording_type, file_size: f.file_size },
+      })}::jsonb, ${b.reason}::text) AS r`);
+      synced += 1;
+    }
+    return { ok: true, synced, meeting_id: meetingRowId };
+  }
+
+  /** Syncs actual attendance (past-meeting participants) into zoom_attendance for the minutes. */
+  async zoomSyncAttendance(meetingRowId: string, raw: unknown): Promise<Json> {
+    const { b, cfg, zoomMeetingId, token } = await this.zoomSyncContext(meetingRowId, raw);
+    const res = await this.zoomFetch(
+      `${cfg.apiBase}/v2/past_meetings/${encodeURIComponent(zoomMeetingId)}/participants?page_size=300`,
+      { headers: { Authorization: `Bearer ${token}` } });
+    if (!res.ok) throw new ProblemException(502, 'service_unavailable', { detail: `Zoom answered ${res.status}.` });
+    const data = (await res.json()) as Json;
+    const participants = Array.isArray(data.participants) ? (data.participants as Json[]) : [];
+    let synced = 0;
+    for (const part of participants) {
+      const email = typeof part.user_email === 'string' ? part.user_email : '';
+      const join = typeof part.join_time === 'string' ? part.join_time : '';
+      const key = String(part.id ?? part.user_id ?? `${email}:${join}`);
+      await this.door(Prisma.sql`SELECT zoom_attendance_record(${JSON.stringify({
+        zoom_meeting_id: meetingRowId, zoom_meeting_ref: zoomMeetingId,
+        participant_key: key, email: email || undefined,
+        name: typeof part.name === 'string' ? part.name : undefined,
+        join_time: join || undefined,
+        leave_time: typeof part.leave_time === 'string' ? part.leave_time : undefined,
+        duration_seconds: typeof part.duration === 'number' ? part.duration : undefined,
+        source: 'api', dedup_key: `zoom-att:${zoomMeetingId}:${key}`,
+        payload: { status: part.status, registrant_id: part.registrant_id },
+      })}::jsonb, ${b.reason}::text) AS r`);
+      synced += 1;
+    }
+    return { ok: true, synced, meeting_id: meetingRowId };
+  }
+
+  /**
+   * Processes the trigger queue through the framework (automatic zoom_sync worker, or the manual
+   * admin endpoint as an override): create_meeting builds the Zoom meeting for
+   * the queued Connect meeting; decision_link binds the decision to its Zoom meeting row. Nothing
+   * queued is dropped: a transient failure is retried with backoff (5 attempts), and every
+   * row ends processed or terminally failed with a note.
+   */
+  async zoomProcessQueue(raw: unknown, job = false): Promise<Json> {
+    const b = parse(z.object({ reason }).strict(), raw);
+    await this.zoomSetting(false, job);
+    // Atomic claim (SKIP LOCKED): the automatic worker and the manual endpoint can race, but a
+    // queued meeting/decision row is claimed by exactly one of them, so it is never sent twice.
+    const claimed = await this.doorZoom(Prisma.sql`SELECT zoom_queue_claim(${50}::integer) AS r`, job);
+    const queue = (claimed.items as Json[] | undefined) ?? [];
+    let processed = 0;
+    let failed = 0;
+    let retried = 0;
+    for (const q of queue) {
+      try {
+        if (q.kind === 'create_meeting') {
+          const payload = (q.payload as Json) ?? {};
+          // Queue payloads carry the database timestamptz text (+00:00 offset); normalize to
+          // ISO UTC so the create schema and the provider both receive one canonical form.
+          const startsMs = typeof payload.starts_at === 'string' ? Date.parse(payload.starts_at) : NaN;
+          const starts = Number.isFinite(startsMs) ? new Date(startsMs).toISOString() : new Date().toISOString();
+          const ends = typeof payload.ends_at === 'string' ? Date.parse(payload.ends_at) : NaN;
+          const duration = Number.isFinite(ends)
+            ? Math.max(1, Math.min(1440, Math.round((ends - Date.parse(starts)) / 60_000))) : 60;
+          const made = await this.zoomCreateMeeting({
+            connect_meeting_id: typeof q.connect_meeting_id === 'string' ? q.connect_meeting_id : undefined, entity_type: 'meeting',
+            local_id: typeof q.connect_meeting_id === 'string' ? q.connect_meeting_id : undefined, topic: String(payload.topic ?? 'Meeting'),
+            agenda: String(payload.agenda ?? ''), starts_at: starts, duration_minutes: duration,
+            invites: [],
+            dedup_key: typeof q.connect_meeting_id === 'string' && q.connect_meeting_id
+              ? `connect:${q.connect_meeting_id}` : `queue:${String(q.id)}`,
+            reason: b.reason,
+          }, job);
+          if (made.status === 'failed' || made.status === 'creating') {
+            throw new Error(made.status === 'creating' ? 'create in progress elsewhere'
+              : `create failed: ${String(made.note ?? 'unknown')}`);
+          }
+        } else if (q.kind === 'decision_link') {
+          // Write the link row (one per decision), bound to the Zoom meeting when it exists.
+          // Steering-committee decisions never reach this queue: bridge E (#4050) owns them
+          // through the outbound steering_decision event; the enqueue trigger skips them.
+          await this.doorZoom(Prisma.sql`SELECT zoom_decision_link(${JSON.stringify({
+            decision_id: q.decision_id, connect_meeting_id: q.connect_meeting_id,
+            dedup_key: typeof q.dedup_key === 'string' ? q.dedup_key : `decision:${String(q.decision_id ?? q.id)}`,
+            payload: q.payload ?? {},
+          })}::jsonb, ${b.reason}::text) AS r`, job);
+        }
+        await this.doorZoom(Prisma.sql`SELECT zoom_queue_mark(${String(q.id)}::uuid, ${'processed'}::text,
+          ${q.kind === 'decision_link' ? 'decision linked to its Connect/Zoom meeting through the framework' : 'Zoom meeting created'}::text) AS r`, job);
+        processed += 1;
+      } catch (e) {
+        // Transient failure: the mark requeues with backoff (5 attempts), never drops the row.
+        const marked = await this.doorZoom(Prisma.sql`SELECT zoom_queue_mark(${String(q.id)}::uuid, ${'failed'}::text,
+          ${`processing failed; retry scheduled: ${e instanceof Error ? e.message : 'unknown'}`.slice(0, 500)}::text) AS r`, job);
+        if (marked.retry_scheduled === true) retried += 1; else failed += 1;
+      }
+    }
+    return { ok: true, processed, failed, retried, total: queue.length };
+  }
+
+  /** Verifies Zoom's webhook signature and answers the endpoint.url_validation challenge. */
+  async zoomWebhook(signature: string | undefined, timestamp: string | undefined,
+    rawBody: Buffer | undefined, body: Json, ip: string | null): Promise<Json> {
+    const wait = await this.limiter.hit(`ext-webhook:zoom:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT);
+    if (wait) throw problems.rateLimited(wait);
+    const s = await this.setting('zoom', true);
+    const env = s.secret ? this.secretEnvelope(s.secret) : {};
+    const token = typeof env.webhook_secret_token === 'string' ? env.webhook_secret_token : '';
+    if (!s.enabled || !token) throw problems.unauthenticated('This integration is off.');
+    const event = typeof body.event === 'string' ? body.event : '';
+    const payload = (body.payload as Json | undefined) ?? {};
+    if (event === 'endpoint.url_validation') {
+      const plain = typeof payload.plainToken === 'string' ? payload.plainToken : '';
+      if (!plain) throw problems.validation([{ path: '/payload/plainToken', code: 'invalid', message: 'plainToken is required.' }]);
+      return {
+        plainToken: plain,
+        encryptedToken: createHmac('sha256', token).update(plain).digest('hex'),
+      };
+    }
+    const ts = Number(timestamp ?? '');
+    if (!Number.isFinite(ts) || Math.abs(Date.now() / 1000 - ts) > 300) {
+      throw problems.unauthenticated('The webhook timestamp is stale.');
+    }
+    const expected = `v0=${createHmac('sha256', token)
+      .update(`v0:${timestamp}:${(rawBody ?? Buffer.alloc(0)).toString('utf8')}`).digest('hex')}`;
+    const given = (signature ?? '').trim();
+    const ok = given.length === expected.length
+      && timingSafeEqual(Buffer.from(given), Buffer.from(expected));
+    if (!ok) throw problems.unauthenticated('The webhook signature does not match.');
+    const obj = (payload.object as Json | undefined) ?? {};
+    const ref = typeof obj.id === 'number' || typeof obj.id === 'string' ? String(obj.id) : null;
+    const recorded = await this.doorJob(Prisma.sql`SELECT zoom_event_inbound(${JSON.stringify({
+      event_type: event || 'unknown', zoom_meeting_ref: ref,
+      dedup_key: createHash('sha256').update(rawBody ?? Buffer.alloc(0)).digest('hex'),
+      payload: body,
+    })}::jsonb) AS r`, 'zoom_inbound');
+    if (event === 'recording.completed' && Array.isArray(obj.recording_files)) {
+      for (const f of obj.recording_files as Json[]) {
+        const fileType = typeof f.file_type === 'string' ? f.file_type : '';
+        const kind = fileType === 'TRANSCRIPT' ? 'transcript'
+          : fileType === 'CHAT' ? 'chat' : 'recording';
+        await this.doorJob(Prisma.sql`SELECT zoom_artifact_record(${JSON.stringify({
+          zoom_meeting_ref: ref, kind,
+          zoom_file_id: typeof f.id === 'string' ? f.id : undefined, file_type: fileType,
+          download_url: typeof f.download_url === 'string' ? f.download_url : undefined,
+          status: 'available',
+          dedup_key: `zoom:${ref ?? 'unknown'}:${typeof f.id === 'string' ? f.id : fileType}`,
+          payload: { recording_type: f.recording_type, file_size: f.file_size },
+        })}::jsonb, ${'Zoom recording webhook.'}::text) AS r`, 'zoom_inbound');
+      }
+    }
+    if ((event === 'meeting.participant_joined' || event === 'meeting.participant_left')
+      && obj.participant && typeof obj.participant === 'object') {
+      const part = obj.participant as Json;
+      const email = typeof part.email === 'string' ? part.email : '';
+      const when = typeof part.join_time === 'string' ? part.join_time
+        : typeof part.leave_time === 'string' ? part.leave_time : '';
+      const key = String(part.user_id ?? part.id ?? `${email}:${when}`);
+      await this.doorJob(Prisma.sql`SELECT zoom_attendance_record(${JSON.stringify({
+        zoom_meeting_ref: ref, participant_key: key, email: email || undefined,
+        name: typeof part.user_name === 'string' ? part.user_name : undefined,
+        join_time: typeof part.join_time === 'string' ? part.join_time : undefined,
+        leave_time: typeof part.leave_time === 'string' ? part.leave_time : undefined,
+        source: 'webhook', dedup_key: `zoom-att-wh:${ref ?? 'unknown'}:${key}:${event}:${when}`,
+        payload: { event },
+      })}::jsonb, ${'Zoom participant webhook.'}::text) AS r`, 'zoom_inbound');
+    }
+    return recorded;
+  }
+
+  // ---- Google Meet (migration 99989): real conference creation, admin-activated ----
+  private meetTokenCache: { token: string; until: number } | null = null;
+
+  private async googleMeetToken(config: Json, env: Json): Promise<string> {
+    if (this.meetTokenCache && this.meetTokenCache.until > Date.now()) return this.meetTokenCache.token;
+    const res = await this.pinnedFetch(GOOGLE_MEET_HOSTS.token, {
+      method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: googleMeetTokenBody(config, env),
+    });
+    const body = (await res.json().catch(() => ({}))) as Json;
+    if (!res.ok || typeof body.access_token !== 'string' || !body.access_token) {
+      throw new ProblemException(502, 'service_unavailable', { detail: `Google Meet token request failed: provider answered ${res.status}.` });
+    }
+    const ttl = typeof body.expires_in === 'number' ? body.expires_in : 3600;
+    this.meetTokenCache = { token: body.access_token, until: Date.now() + Math.max(60, ttl - 60) * 1000 };
+    return body.access_token;
+  }
+
+  /** Connection test before/after activation; every result is recorded, pass or fail. */
+  async googleMeetTestConnection(raw: unknown): Promise<Json> {
+    const b = parse(z.object({ reason }).strict(), raw);
+    const s = await this.setting('google_meet');
+    const env = s.secret ? this.secretEnvelope(s.secret) : {};
+    const missing = googleMeetMissing(s.config, env);
+    let ok = false; let detail: Json = { missing };
+    if (!missing.length) {
+      try {
+        const token = await this.googleMeetToken(s.config, env);
+        const cal = encodeURIComponent(String(s.config.calendar_id ?? 'primary'));
+        const res = await this.pinnedFetch(`${GOOGLE_MEET_HOSTS.calendar}/calendars/${cal}`,
+          { headers: { Authorization: `Bearer ${token}` } });
+        ok = res.ok;
+        detail = { missing, calendar_status: res.status };
+      } catch (e) {
+        detail = { missing, error: e instanceof Error ? e.message : 'provider request failed' };
+      }
+    }
+    await this.door(Prisma.sql`SELECT google_meet_connection_record(${JSON.stringify({ ok, detail })}::jsonb, ${b.reason}::text) AS r`);
+    return { ok, missing, enabled: s.enabled };
+  }
+
+  private async googleMeetCall(meetingId: string, raw: unknown, mode: 'create' | 'update' | 'cancel'): Promise<Json> {
+    const b = parse(z.object({ reason }).strict(), raw);
+    parse(z.string().uuid(), meetingId);
+    const s = await this.setting('google_meet');
+    if (!s.enabled || !s.secret) {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'Google Meet is off. A System Admin enables it in Settings first.' });
+    }
+    const env = this.secretEnvelope(s.secret);
+    const begun = await this.door(Prisma.sql`SELECT google_meet_meeting_begin(${meetingId}::uuid, ${b.reason}::text) AS r`);
+    const link = (begun.link as Json) ?? {};
+    const meeting = (begun.meeting as Json) ?? {};
+    const participants = (begun.participants as Json[]) ?? [];
+    const mark = (payload: Json) => this.door(Prisma.sql`SELECT google_meet_meeting_mark(${meetingId}::uuid, ${JSON.stringify(payload)}::jsonb, ${b.reason}::text) AS r`);
+    try {
+      const token = await this.googleMeetToken(s.config, env);
+      const send = googleMeetSendUpdates(s.config);
+      const eventId = typeof link.google_event_id === 'string' && link.google_event_id ? link.google_event_id : null;
+      if (mode === 'cancel') {
+        if (eventId) {
+          const res = await this.pinnedFetch(`${googleMeetCalendarPath(s.config, eventId)}?sendUpdates=${send}`,
+            { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+          if (!res.ok && res.status !== 404 && res.status !== 410) {
+            return mark({ status: 'failed', error: `provider answered ${res.status}` });
+          }
+        }
+        return mark({ status: 'cancelled' });
+      }
+      const event = buildGoogleMeetEvent(s.config, meeting, participants);
+      const isUpdate = mode === 'update' && eventId;
+      if (isUpdate) delete (event as Json).conferenceData;
+      const url = `${googleMeetCalendarPath(s.config, isUpdate ? eventId : undefined)}?conferenceDataVersion=1&sendUpdates=${send}`;
+      const res = await this.pinnedFetch(url, {
+        method: isUpdate ? 'PATCH' : 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(event),
+      });
+      const body = (await res.json().catch(() => ({}))) as Json;
+      if (!res.ok) return mark({ status: 'failed', error: `provider answered ${res.status}` });
+      const parsed = parseGoogleMeetEvent(body);
+      if (!parsed) return mark({ status: 'failed', error: 'provider returned no Meet conference' });
+      return mark({ status: 'created', google_event_id: parsed.event_id, meet_code: parsed.meet_code, join_url: parsed.join_url });
+    } catch (e) {
+      return mark({ status: 'failed', error: e instanceof Error ? e.message : 'provider request failed' });
+    }
+  }
+
+  async googleMeetMeetingCreate(meetingId: string, raw: unknown): Promise<Json> { return this.googleMeetCall(meetingId, raw, 'create'); }
+  async googleMeetMeetingUpdate(meetingId: string, raw: unknown): Promise<Json> { return this.googleMeetCall(meetingId, raw, 'update'); }
+  async googleMeetMeetingCancel(meetingId: string, raw: unknown): Promise<Json> { return this.googleMeetCall(meetingId, raw, 'cancel'); }
+
+  async googleMeetMeetingGet(meetingId: string): Promise<Json> {
+    parse(z.string().uuid(), meetingId);
+    return this.door(Prisma.sql`SELECT google_meet_meeting_get(${meetingId}::uuid) AS r`);
+  }
+
   // ---- Release management (FT-43) ----
+  /**
+   * Release publishing (activation card 11): when the release integration is
+   * enabled, marking a release released actually publishes it to the
+   * admin-configured endpoint (base_url + push_path, default /releases) with
+   * the sealed secret as bearer, over the pinned transport the outbound
+   * webhooks use (resolve once, public addresses only, no redirects).
+   * Fail-closed: a provider refusal or failure keeps
+   * the release unreleased (nothing is saved), and neither the secret nor the
+   * provider body is echoed. Disabled means internal release management
+   * only, with no external call, and so does the enabled-by-default card
+   * before an admin enters an endpoint or a secret; a half-entered card
+   * (only one of base_url/secret) fails closed. When notify_on is set it must include
+   * release_published for the external publish to fire. Like e-signature and
+   * team chat in this service, the external publish is admin-operated: the
+   * setting read enforces the integration right in the database.
+   */
+  private async publishRelease(
+    b: { name: string; version_label: string; status: string; target_date?: string; notes: string },
+    id?: string,
+  ): Promise<void> {
+    if (b.status !== 'released') return;
+    const s = await this.setting('release');
+    if (!s.enabled) return;
+    const notifyOn = s.config.notify_on as string[] | undefined;
+    if (notifyOn && notifyOn.length > 0 && !notifyOn.includes('release_published')) return;
+    // Enabled by default with neither endpoint nor secret is the internal
+    // release register, not an armed external publish.
+    if (!s.secret && typeof s.config.base_url !== 'string') return;
+    if (!s.secret || typeof s.config.base_url !== 'string') {
+      throw new ProblemException(403, 'action_forbidden', {
+        detail: 'Release publishing is on but not fully configured. A System Admin completes it in Settings first.',
+      });
+    }
+    const url = `${s.config.base_url.replace(/\/$/, '')}${(s.config.push_path as string) ?? '/releases'}`;
+    const resolved = await resolveWebhookUrl(url);
+    if ('error' in resolved) {
+      throw problems.validation([{ path: '/config/base_url', code: 'invalid', message: `Release provider URL refused: ${resolved.error}` }]);
+    }
+    let status: number;
+    try {
+      status = await this.releaseTransport(resolved.target, s.secret, JSON.stringify({
+        event_type: 'release_published', id: id ?? null, name: b.name,
+        version_label: b.version_label, status: b.status,
+        target_date: b.target_date ?? null, notes: b.notes,
+        system_name: (s.config.system_name as string) ?? null,
+      }));
+    } catch {
+      throw problems.validation([{
+        path: '/status', code: 'invalid',
+        message: 'Release provider could not be reached; the release was not marked released.',
+      }]);
+    }
+    if (status < 200 || status >= 300) {
+      throw problems.validation([{
+        path: '/status', code: 'invalid',
+        message: `Release provider answered ${status}; the release was not marked released.`,
+      }]);
+    }
+  }
+
   async listReleases(): Promise<Json> {
     return this.door(Prisma.sql`SELECT releases_json() AS r`);
   }
@@ -631,12 +2320,14 @@ export class ExternalIntegrationsService {
 
   async createRelease(raw: unknown): Promise<Json> {
     const b = parse(releaseBody, raw);
+    await this.publishRelease(b);
     return this.door(Prisma.sql`SELECT release_save(${JSON.stringify(b)}::jsonb, ${b.reason}::text) AS r`);
   }
 
   async updateRelease(id: string, raw: unknown): Promise<Json> {
     parse(z.string().uuid(), id);
     const b = parse(releaseBody, raw);
+    await this.publishRelease(b, id);
     return this.door(Prisma.sql`SELECT release_save(${JSON.stringify({ ...b, id })}::jsonb, ${b.reason}::text) AS r`);
   }
 
@@ -647,3 +2338,5 @@ export class ExternalIntegrationsService {
     return this.door(Prisma.sql`SELECT release_item_save(${JSON.stringify(payload)}::jsonb, ${b.reason}::text) AS r`);
   }
 }
+
+

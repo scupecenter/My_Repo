@@ -113,7 +113,6 @@
   "src/pages/settings/ScopeFlags.tsx": 1,
   "src/pages/settings/ScopedSettings.tsx": 1,
   "src/pages/settings/SequenceSettings.tsx": 1,
-  "src/pages/settings/SiteMasterColumns.tsx": 1,
   "src/pages/settings/SlaE2eBounds.tsx": 1,
   "src/pages/settings/SlaRuleAdmin.tsx": 1,
   "src/pages/settings/SlaRules.tsx": 1,

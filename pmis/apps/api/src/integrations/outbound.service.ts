@@ -510,9 +510,76 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
 
   // ------------------------------------------------------------------ the worker
   /** Sends what is due: the webhooks, then the messenger channels. One job_runs row (`outbound_send`) per run that had something to send. Never throws. */
+  /** Circuit settings for outbound destinations/channels: integrations.global.circuit (99994). */
+  private async circuitCfg(): Promise<Record<string, unknown>> {
+    try {
+      const rows = await this.db.client.$queryRaw<{ v: Record<string, unknown> | null }[]>(
+        Prisma.sql`SELECT value -> 'circuit' AS v FROM settings WHERE key = 'integrations.global'`);
+      return rows[0]?.v ?? {};
+    } catch { return {}; }
+  }
+
+  private async circuitGate(key: string, cfg: Record<string, unknown>): Promise<{ allowed: boolean; retryAfter: number }> {
+    try {
+      const rows = await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext("outbound_send"));
+        return tx.$queryRaw<{ j: { allowed?: boolean; retry_after_seconds?: number } }[]>(
+          Prisma.sql`SELECT integration_circuit_allow(${key}::text, ${JSON.stringify(cfg)}::jsonb) AS j`);
+      });
+      const j = rows[0]?.j ?? {};
+      return { allowed: j.allowed === true, retryAfter: Number(j.retry_after_seconds ?? 60) };
+    } catch { return { allowed: true, retryAfter: 0 }; }
+  }
+
+  private async circuitRecord(key: string, cfg: Record<string, unknown>, ok: boolean, error: string | null): Promise<void> {
+    await this.db.client.$transaction(async (tx) => {
+      await applyContext(tx, jobContext("outbound_send"));
+      await tx.$queryRaw(Prisma.sql`SELECT integration_circuit_record(${key}::text, ${JSON.stringify(cfg)}::jsonb, ${ok}::boolean, ${error}::text) AS j`);
+    }).catch((e) => this.log.warn(`circuit record failed: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`));
+  }
+
+  private async circuitDefer(id: string, retryAfter: number): Promise<void> {
+    await this.db.client.$transaction(async (tx) => {
+      await applyContext(tx, jobContext("outbound_send"));
+      await tx.$queryRaw(Prisma.sql`SELECT integration_circuit_defer('outbound'::text, ${id}::uuid, ${retryAfter}::int) AS j`);
+    }).catch((e) => this.log.warn(`circuit defer failed: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`));
+  }
+
+  /** One circuit-gated pass over claimed deliveries (99994): gate per key, defer while the circuit is open, send, record the outcome, mark. Shared by the webhook and channel drains so the gate/record/mark order exists once. */
+  private async drainClaimed<D extends { id: string }, R extends { ok: boolean; error?: string | null }>(
+    claimed: D[],
+    gateKey: (d: D) => string,
+    send: (d: D) => Promise<R>,
+    mark: (d: D, r: R) => Promise<void>,
+    markFailLabel: string,
+  ): Promise<{ sent: number; failed: number }> {
+    const out = { sent: 0, failed: 0 };
+    const cfg = await this.circuitCfg();
+    for (const d of claimed) {
+      const key = gateKey(d);
+      const gate = await this.circuitGate(key, cfg);
+      if (!gate.allowed) { await this.circuitDefer(d.id, gate.retryAfter); continue; }
+      const r = await send(d);
+      await this.circuitRecord(key, cfg, r.ok, r.error ?? null);
+      try {
+        await mark(d, r);
+      } catch (e) {
+        this.log.warn(`${markFailLabel}: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`);
+      }
+      if (r.ok) out.sent++;
+      else out.failed++;
+    }
+    return out;
+  }
+
   processQueue(): Promise<{ claimed: number; sent: number; failed: number }> {
     if (this.busy) return this.busy as Promise<{ claimed: number; sent: number; failed: number }>;
     const p = (async () => {
+      // Automated dead-letter requeue (99994), audited + alerted in the door.
+      await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext("outbound_send"));
+        await tx.$queryRaw(Prisma.sql`SELECT outbound_deadletter_auto() AS n`);
+      }).catch((e) => this.log.warn(`dead-letter sweep failed: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`));
       const a = await this.drain();
       const b = await this.drainChannels();
       return { claimed: a.claimed + b.claimed, sent: a.sent + b.sent, failed: a.failed + b.failed };
@@ -540,20 +607,15 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     if (claimed.length === 0) return out;
     out.claimed = claimed.length;
     const run = await this.runs.start("outbound_send");
-    for (const d of claimed) {
-      const r = await this.sendOne(d);
-      try {
-        await this.db.client.$transaction(async (tx) => {
-          await applyContext(tx, jobContext("outbound_send"));
-          // The function returns void: $executeRaw, not $queryRaw (a void column cannot be read back, and the throw rolled the mark back).
-          await tx.$executeRaw(Prisma.sql`SELECT outbound_mark_channel(${d.id}::uuid, ${r.ok}::boolean, ${r.retry}::boolean, ${r.id ?? null}::text, ${r.http ?? null}::int, ${r.error ?? null}::text)`);
-        });
-      } catch (e) {
-        this.log.warn(`channel mark failed: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`);
-      }
-      if (r.ok) out.sent++;
-      else out.failed++;
-    }
+    const drained = await this.drainClaimed(claimed, (d) => `channel:${d.channel}`, (d) => this.sendOne(d), async (d, r) => {
+      await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext("outbound_send"));
+        // The function returns void: $executeRaw, not $queryRaw (a void column cannot be read back, and the throw rolled the mark back).
+        await tx.$executeRaw(Prisma.sql`SELECT outbound_mark_channel(${d.id}::uuid, ${r.ok}::boolean, ${r.retry}::boolean, ${r.id ?? null}::text, ${r.http ?? null}::int, ${r.error ?? null}::text)`);
+      });
+    }, "channel mark failed");
+    out.sent = drained.sent;
+    out.failed = drained.failed;
     await this.runs.finish(run, out.failed > 0 && out.sent === 0 ? "failed" : "ok", out.claimed, out.failed > 0 ? `${out.failed} message(s) not delivered` : null, { sent: out.sent, failed: out.failed, kind: "channels" });
     return out;
   }
@@ -621,19 +683,14 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     if (claimed.length === 0) return out;
     out.claimed = claimed.length;
     const run = await this.runs.start("outbound_send");
-    for (const d of claimed) {
-      const r = await this.post(d);
-      try {
-        await this.db.client.$transaction(async (tx) => {
-          await applyContext(tx, jobContext("outbound_send"));
-          await tx.$queryRaw(Prisma.sql`SELECT outbound_mark(${d.id}::uuid, ${r.ok}::boolean, ${r.http}::int, ${r.error}::text)`);
-        });
-      } catch (e) {
-        this.log.warn(`outbound mark failed: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`);
-      }
-      if (r.ok) out.sent++;
-      else out.failed++;
-    }
+    const drained = await this.drainClaimed(claimed, (d) => `outbound:${d.destination_id}`, (d) => this.post(d), async (d, r) => {
+      await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext("outbound_send"));
+        await tx.$queryRaw(Prisma.sql`SELECT outbound_mark(${d.id}::uuid, ${r.ok}::boolean, ${r.http}::int, ${r.error}::text)`);
+      });
+    }, "outbound mark failed");
+    out.sent = drained.sent;
+    out.failed = drained.failed;
     await this.runs.finish(run, out.failed > 0 && out.sent === 0 ? "failed" : "ok", out.claimed, out.failed > 0 ? `${out.failed} webhook(s) not delivered` : null, { sent: out.sent, failed: out.failed });
     return out;
   }

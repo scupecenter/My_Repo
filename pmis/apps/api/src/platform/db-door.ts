@@ -29,10 +29,16 @@ export async function runDbDoor<T>(
 ): Promise<T> {
   if (ownTransaction && !db.inRequestTx) {
     try {
-      return await db.client.$transaction(async (tx) => {
+      // In deferred mode (@ExternalCall) the statement still carries the
+      // caller's signed context; on a public endpoint there is none and the
+      // door runs context-free exactly as before.
+      const run = async (tx: Tx) => {
         const rows = await tx.$queryRaw<Record<string, T | null>[]>(sql);
         return rows[0]?.[column] ?? fallback;
-      });
+      };
+      return db.inDeferred
+        ? await db.inDeferredTx(run)
+        : await db.client.$transaction(run);
     } catch (e) {
       if (e instanceof ProblemException) throw e;
       const p = mapDbError(e);
@@ -241,6 +247,26 @@ export class DbDoorService extends DoorService {
   async rawDoorResult<T>(sql: Prisma.Sql): Promise<T> {
     const rows = await this.db.tx.$queryRaw<{ result: T }[]>(sql);
     return rows[0]!.result;
+  }
+
+  /**
+   * The `AS j` door in its own transaction after a prepare step: public
+   * callback doors whose signed state is the proof, where the caller sets
+   * the job context in prepare before the statement runs.
+   */
+  async doorJInOwnTransaction<T>(prepare: (tx: Tx) => Promise<void>, sql: Prisma.Sql): Promise<T | null> {
+    try {
+      return await this.db.client.$transaction(async (tx) => {
+        await prepare(tx);
+        const rows = await tx.$queryRaw<{ j: T }[]>(sql);
+        return rows[0]?.j ?? null;
+      });
+    } catch (e) {
+      if (e instanceof ProblemException) throw e;
+      const p = mapDbError(e);
+      if (!p) throw e;
+      throw p;
+    }
   }
 
   /**

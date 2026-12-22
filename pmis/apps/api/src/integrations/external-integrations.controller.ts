@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, Header, HttpCode, Param, Patch, Post, Put, Query, Req, Headers } from '@nestjs/common';
 import type { Request } from 'express';
-import { Public } from '../auth/decorators';
+import { Public, ExternalCall } from '../auth/decorators';
 import { ExternalIntegrationsService } from './external-integrations.service';
 import { M365FilesService } from './m365-files.service';
 
@@ -35,6 +35,7 @@ export class ExternalSettingsController {
     return this.svc.listLinks(kind);
   }
 
+  @ExternalCall()
   @Post(':kind/sync/links/:id/push')
   pushLink(@Param('kind') kind: string, @Param('id') id: string, @Body() body: unknown) {
     return this.svc.pushLink(kind, id, body);
@@ -115,6 +116,7 @@ export class EsignController {
     return this.svc.getEnvelope(id);
   }
 
+  @ExternalCall()
   @Post('envelopes/:id/send')
   send(@Param('id') id: string) {
     return this.svc.sendEnvelope(id);
@@ -162,6 +164,7 @@ export class TeamsWebhookController {
 export class TeamsSettingsController {
   constructor(private readonly svc: ExternalIntegrationsService) {}
 
+  @ExternalCall()
   @Post('notify')
   @HttpCode(200)
   notify(@Body() body: unknown) {
@@ -172,6 +175,171 @@ export class TeamsSettingsController {
   @Header('Cache-Control', 'no-store')
   messages() {
     return this.svc.teamsMessages();
+  }
+
+  @Post('test-connection')
+  @HttpCode(200)
+  testConnection(@Body() body: unknown) {
+    return this.svc.teamsTestConnection(body);
+  }
+
+  @Post('dispatch')
+  @HttpCode(200)
+  dispatch(@Body() body: unknown) {
+    return this.svc.teamsDispatch(body);
+  }
+
+  @Get('meetings/:id')
+  @Header('Cache-Control', 'no-store')
+  meetingLink(@Param('id') id: string) {
+    return this.svc.teamsMeetingGet(id);
+  }
+
+  @Post('meetings/:id/create')
+  @HttpCode(200)
+  meetingCreate(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.teamsMeetingCreate(id, body);
+  }
+
+  @Post('meetings/:id/update')
+  @HttpCode(200)
+  meetingUpdate(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.teamsMeetingUpdate(id, body);
+  }
+
+  @Post('meetings/:id/cancel')
+  @HttpCode(200)
+  meetingCancel(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.teamsMeetingCancel(id, body);
+  }
+
+  @Post('meetings/:id/sync')
+  @HttpCode(200)
+  meetingSync(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.teamsMeetingSync(id, body);
+  }
+}
+
+/** Channel chat (migration 9986): channel messages out, channel events in (public, Slack-signed). */
+@Controller('integrations/slack')
+export class SlackEventsController {
+  constructor(private readonly svc: ExternalIntegrationsService) {}
+
+  @Public()
+  @Post('events')
+  @HttpCode(200)
+  events(@Req() req: RawRequest,
+    @Headers('x-slack-signature') signature: string | undefined,
+    @Headers('x-slack-request-timestamp') timestamp: string | undefined) {
+    return this.svc.slackEvents(req.rawBody, signature, timestamp,
+      (req.body ?? {}) as Record<string, unknown>, req.ip ?? null);
+  }
+}
+
+/** Channel chat settings (System Admin): post a notification now, read the message log. */
+@Controller('settings/integrations/external/slack')
+export class SlackSettingsController {
+  constructor(private readonly svc: ExternalIntegrationsService) {}
+
+  @Post('notify')
+  @HttpCode(200)
+  notify(@Body() body: unknown) {
+    return this.svc.slackNotify(body);
+  }
+
+  @Get('messages')
+  @Header('Cache-Control', 'no-store')
+  messages() {
+    return this.svc.slackMessages();
+  }
+
+  @Post('test-connection')
+  @HttpCode(200)
+  testConnection(@Body() body: unknown) {
+    return this.svc.slackTestConnection(body);
+  }
+}
+
+
+/** Zoom (migration 9987): webhook + OAuth callback (public, signature/state verified). */
+@Controller('integrations/zoom')
+export class ZoomWebhookController {
+  constructor(private readonly svc: ExternalIntegrationsService) {}
+
+  @Public()
+  @Post('webhook')
+  @HttpCode(200)
+  webhook(@Req() req: RawRequest, @Headers('x-zm-signature') signature: string | undefined,
+    @Headers('x-zm-request-timestamp') timestamp: string | undefined) {
+    return this.svc.zoomWebhook(signature, timestamp, req.rawBody,
+      (req.body ?? {}) as Record<string, unknown>, req.ip ?? null);
+  }
+
+  @Public()
+  @Get('oauth/callback')
+  oauthCallback(@Req() req: Request, @Query('code') code: string | undefined,
+    @Query('state') state: string | undefined, @Query('redirect_uri') redirectUri: string | undefined) {
+    return this.svc.zoomOauthCallback({ code, state, redirect_uri: redirectUri }, req.ip ?? null);
+  }
+}
+
+/** Zoom settings (System Admin): test, OAuth connect, meetings, invites, recordings, queue. */
+@Controller('settings/integrations/external/zoom')
+export class ZoomSettingsController {
+  constructor(private readonly svc: ExternalIntegrationsService) {}
+
+  @Post('test')
+  @HttpCode(200)
+  test(@Body() body: unknown) {
+    return this.svc.zoomTestConnection(body);
+  }
+
+  @Post('oauth/start')
+  @HttpCode(200)
+  oauthStart(@Body() body: unknown) {
+    return this.svc.zoomOauthStart(body);
+  }
+
+  @Get('meetings')
+  @Header('Cache-Control', 'no-store')
+  meetings() {
+    return this.svc.zoomMeetings();
+  }
+
+  @Post('meetings')
+  @HttpCode(200)
+  createMeeting(@Body() body: unknown) {
+    return this.svc.zoomCreateMeeting(body);
+  }
+
+  @Post('meetings/:id/invites')
+  @HttpCode(200)
+  invites(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.zoomAddInvites(id, body);
+  }
+
+  @Post('meetings/:id/cancel')
+  @HttpCode(200)
+  cancel(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.zoomCancelMeeting(id, body);
+  }
+
+  @Post('meetings/:id/sync-artifacts')
+  @HttpCode(200)
+  syncArtifacts(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.zoomSyncArtifacts(id, body);
+  }
+
+  @Post('meetings/:id/sync-attendance')
+  @HttpCode(200)
+  syncAttendance(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.zoomSyncAttendance(id, body);
+  }
+
+  @Post('queue/process')
+  @HttpCode(200)
+  processQueue(@Body() body: unknown) {
+    return this.svc.zoomProcessQueue(body);
   }
 }
 
@@ -345,5 +513,41 @@ export class M365FilesController {
   @Header('Cache-Control', 'no-store')
   events(@Param('kind') kind: string) {
     return this.svc.listEvents(kind);
+  }
+}
+
+/** Google Meet settings (System Admin): connection test and real meeting create/update/cancel (99989). */
+@Controller('settings/integrations/external/google-meet')
+export class GoogleMeetSettingsController {
+  constructor(private readonly svc: ExternalIntegrationsService) {}
+
+  @Post('test-connection')
+  @HttpCode(200)
+  test(@Body() body: unknown) {
+    return this.svc.googleMeetTestConnection(body);
+  }
+
+  @Post('meetings/:id/create')
+  @HttpCode(200)
+  create(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.googleMeetMeetingCreate(id, body);
+  }
+
+  @Post('meetings/:id/update')
+  @HttpCode(200)
+  update(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.googleMeetMeetingUpdate(id, body);
+  }
+
+  @Post('meetings/:id/cancel')
+  @HttpCode(200)
+  cancel(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.googleMeetMeetingCancel(id, body);
+  }
+
+  @Get('meetings/:id')
+  @Header('Cache-Control', 'no-store')
+  get(@Param('id') id: string) {
+    return this.svc.googleMeetMeetingGet(id);
   }
 }

@@ -1,5 +1,5 @@
-## 2026-12-05: حقول ختم الصورة من الخادم (MB-02)
+## 2026-12-05: Photo stamp fields from the server (MB-02)
 
-**أمان**
-- حقول الموقع (الرمز، الاسم، العنوان، الإحداثيات المسجلة) واسم المهندس في ختم كاميرا التطبيق تُكتب الآن من قاعدة البيانات وتتجاوز ما يرسله الجهاز، قبل الطباعة على الصورة وقبل الحفظ، لمنع تزوير الختم. إحداثيات الجهاز ووقت الالتقاط ونص المهمة تبقى كما أرسلها الجهاز. بلا ترحيل ولا إعداد ولا مفتاح صلاحية جديد.
-- صورة كاميرا التطبيق بلا ختم من العميل يملأ ختمها الآن مشغّل في قاعدة البيانات (ترحيل 7224: الموقع والإحداثيات المسجلة والمهندس والمهمة). حقل stamp في صورة المشكلة موجود دائمًا (null عند عدم وجود ختم).
+**Security**
+- The site fields (code, name, address, recorded coordinates) and the engineer name in the in-app camera stamp are now written from the database and override what the device sends, before printing on the photo and before saving, to prevent stamp forgery. The device coordinates, capture time and task text stay as the device sent them. No migration, setting or new permission key.
+- An in-app camera photo with no client stamp now has its stamp filled by a database trigger (migration 7224: site, recorded coordinates, engineer and task). The stamp field on a snag photo always exists (null when there is no stamp).

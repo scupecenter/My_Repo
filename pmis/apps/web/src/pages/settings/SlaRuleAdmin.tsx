@@ -239,6 +239,7 @@ export function SlaBulkAdmin() {
       </div>
       <div className="overflow-x-auto" role="region" tabIndex={0} aria-label={t("sla_admin.title")}>
         <table className="w-full text-sm" data-testid="sla-admin-table">
+          <caption className="sr-only">{t('sla_admin.title')}</caption>
           <thead>
             <tr>
               <th className="p-2">

@@ -66,6 +66,18 @@ export class AttendanceController {
     return this.svc.exceptions(from, to);
   }
 
+  @Get('admin/attendance/register')
+  register(@Query('perspective') perspective: string | undefined, @Query('project_id') projectId: string | undefined,
+    @Query('from') from: string | undefined, @Query('to') to: string | undefined, @Query('search') search: string | undefined) {
+    return this.svc.register(perspective, projectId, from, to, search);
+  }
+
+  @Post('admin/attendance/linkage')
+  @HttpCode(200)
+  linkage(@Body() body: unknown) {
+    return this.svc.linkageSet(body);
+  }
+
   @Get('admin/attendance/payroll')
   payroll(@Query('month') month: string | undefined) {
     return this.svc.payroll(month);

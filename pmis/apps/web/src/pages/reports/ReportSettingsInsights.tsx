@@ -105,7 +105,7 @@ export function ReportSettingsInsightsPage() {
         <button data-testid="report-header-run" onClick={runHeader} disabled={header.isPending}>{t('reports.header_preview')}</button>
         {header.data && (
           <div>
-            <div data-testid="report-header-html" dangerouslySetInnerHTML={{ __html: header.data.html }} />
+            <iframe title={t('reports.header_title')} sandbox="" srcDoc={header.data.html} data-testid="report-header-html" className="h-64 w-full rounded-md border border-line bg-white" />
             <p>{header.data.logo.present ? t('reports.header_logo_present') : t('reports.header_logo_missing')}</p>
           </div>
         )}

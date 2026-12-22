@@ -1,5 +1,5 @@
-## أمن الصفوف لأحداث اجتياز البوابات (P-M8)
+## Row security for gate-passed events (P-M8)
 
-### أمان
-- تفعيل أمن الصفوف (RLS) على جدول `gate_passed_events`: قراءة الأحداث المخزّنة لاجتياز البوابات محصورة بمنطقة الموقع، بنفس قاعدة `app_region_read` المعتمدة في سجل البوابات (0851).
-- سحب صلاحيات الكتابة المباشرة (INSERT/UPDATE/DELETE/TRUNCATE) من دور التطبيق `pmis_app` في `app_grants.sql`؛ الكتابة تبقى حصراً عبر الدالة `gate_passed_scan` (مالكها `pmis_definer`)، ومسار إعادة الضبط لا يتأثر.
+### Security
+- Row security (RLS) enabled on the `gate_passed_events` table: reading the stored gate-passed events is scoped to the site's region, with the same `app_region_read` rule adopted in the gates register (0851).
+- Direct write permissions (INSERT/UPDATE/DELETE/TRUNCATE) revoked from the application role `pmis_app` in `app_grants.sql`; writing stays exclusively through the `gate_passed_scan` function (its owner is `pmis_definer`), and the reset path is unaffected.

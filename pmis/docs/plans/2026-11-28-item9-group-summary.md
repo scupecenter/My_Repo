@@ -1,6 +1,6 @@
 # Item 9: group summary row with a status distribution bar
 
-Status (checked against main 2026-12-04): appears built, 7 of 7 identifiers and paths it names exist in the code.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 Built on the framework of the Display options (W8 item 4): one more option, `groupbar`, next to text size, alignment, density, wrap and zebra rows.
 
