@@ -23,12 +23,12 @@ flowchart TB
     nreport_center["Report Center drill-down and layouts<br/>merged"]
   end
   subgraph L1["PMO governance"]
-    nregisters["Central registers in PMO, two perspectives, one source<br/>open #4068"]
+    nregisters["Central registers in PMO, two perspectives, one source<br/>merged"]
     nassignment["Assignment scope and seeded roles<br/>merged"]
     nbenefits["Benefits and PMO templates<br/>open #4011"]
     nautomation["Automation path and intake channels<br/>merged"]
-    nevent_bus["Single event bus, order, dedupe, retry, dead-letter<br/>open #4068"]
-    nmodule_boundaries["Declared module boundaries and dependency checks<br/>open #4068"]
+    nevent_bus["Single event bus, order, dedupe, retry, dead-letter<br/>merged"]
+    nmodule_boundaries["Declared module boundaries and dependency checks<br/>merged"]
   end
   L0 --> L1
   subgraph L2["Project execution (PMIS)"]
