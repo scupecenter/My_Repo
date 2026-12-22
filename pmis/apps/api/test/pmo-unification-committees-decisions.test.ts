@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { randomBytes } from 'node:crypto';
 import { beginAs, makeAdmin, makeUser, startApp, superDb } from './helpers';
 
-/** Migration 12612 (wave 5a): committees and decisions unified behind steering_*
+/** Migration 12623 (wave 5a): committees and decisions unified behind steering_*
  * as the one actual reference. The nine scattered tables keep their rows and
  * doors, link to steering_*, and mirror both directions with no data lost. */
 let app: NestExpressApplication;
@@ -20,7 +20,7 @@ afterAll(async () => {
 
 const one = async (sql: string, params: unknown[] = []) => (await db.query(sql, params)).rows[0];
 
-describe('PMO unification committees and decisions (12612)', () => {
+describe('PMO unification committees and decisions (12623)', () => {
   it('mirrors all nine legacy tables into steering_* and links every row', async () => {
     const TAG = randomBytes(3).toString('hex').toUpperCase();
     const chair = (await makeUser(db)).id;

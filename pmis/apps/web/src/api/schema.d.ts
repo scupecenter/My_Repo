@@ -47951,7 +47951,7 @@ export interface paths {
         };
         /**
          * Committee and decision unification status
-         * @description 0.15.12612 (wave 5a). steering_* is the one actual reference; the answer carries the steering.unification settings, the link-ledger count and linked/total rows for each of the eight legacy committee/decision tables.
+         * @description 0.15.12623 (wave 5a). steering_* is the one actual reference; the answer carries the steering.unification settings, the link-ledger count and linked/total rows for each of the eight legacy committee/decision tables.
          */
         get: operations["getSteeringCommitteeUnification"];
         put?: never;
@@ -47972,7 +47972,7 @@ export interface paths {
         get?: never;
         /**
          * Save committee and decision unification settings
-         * @description 0.15.12612 (wave 5a). Settings edit with step-up and reason; switches for both mirror directions and each routing target. Audited; the answer is the unification status.
+         * @description 0.15.12623 (wave 5a). Settings edit with step-up and reason; switches for both mirror directions and each routing target. Audited; the answer is the unification status.
          */
         put: operations["putSteeringCommitteeUnificationSettings"];
         post?: never;
@@ -47993,7 +47993,7 @@ export interface paths {
         put?: never;
         /**
          * Backfill legacy committee and decision links into steering
-         * @description 0.15.12612 (wave 5a). Settings edit with step-up and reason; idempotent mirror of every unlinked legacy row into steering_*, nothing moved or deleted. The answer is the unification status.
+         * @description 0.15.12623 (wave 5a). Settings edit with step-up and reason; idempotent mirror of every unlinked legacy row into steering_*, nothing moved or deleted. The answer is the unification status.
          */
         post: operations["postSteeringCommitteeUnificationBackfill"];
         delete?: never;
@@ -48013,7 +48013,7 @@ export interface paths {
         put?: never;
         /**
          * Route one proposal through the unified steering reference
-         * @description 0.15.12612 (wave 5a). Creates the proposal on steering_submissions and routes it to plc_decisions; the answer carries submission, committee and plc decision ids.
+         * @description 0.15.12623 (wave 5a). Creates the proposal on steering_submissions and routes it to plc_decisions; the answer carries submission, committee and plc decision ids.
          */
         post: operations["postSteeringCommitteeUnificationProposal"];
         delete?: never;
@@ -48033,7 +48033,7 @@ export interface paths {
         put?: never;
         /**
          * Route one decision through the unified steering reference
-         * @description 0.15.12612 (wave 5a). Records the decision on steering_decisions and routes it to pmo_decision_register, plc_decisions and the initiation register; the answer carries every id and the SC- decision reference.
+         * @description 0.15.12623 (wave 5a). Records the decision on steering_decisions and routes it to pmo_decision_register, plc_decisions and the initiation register; the answer carries every id and the SC- decision reference.
          */
         post: operations["postSteeringCommitteeUnificationDecision"];
         delete?: never;
@@ -63285,6 +63285,16 @@ export interface components {
             short_name: string;
             primary_color: string;
             accent_color: string;
+            /**
+             * @description 0.15.12612. The client font (curated stacks shipped with the product; no external font is fetched). Optional on input, defaulting to default.
+             * @enum {string}
+             */
+            font_family: "default" | "arabic_first" | "system" | "serif";
+            /**
+             * @description 0.15.12612. The client default theme for a person with no choice of their own; an explicit personal choice wins. Optional on input, defaulting to user.
+             * @enum {string}
+             */
+            default_theme: "user" | "light" | "dark" | "system";
             show_on_login: boolean;
             show_in_app: boolean;
             show_in_reports: boolean;
@@ -63308,6 +63318,16 @@ export interface components {
             short_name: string;
             primary_color: string;
             accent_color: string;
+            /**
+             * @description 0.15.12612. The client font (curated stacks shipped with the product; no external font is fetched). Optional on input, defaulting to default.
+             * @enum {string}
+             */
+            font_family?: "default" | "arabic_first" | "system" | "serif";
+            /**
+             * @description 0.15.12612. The client default theme for a person with no choice of their own; an explicit personal choice wins. Optional on input, defaulting to user.
+             * @enum {string}
+             */
+            default_theme?: "user" | "light" | "dark" | "system";
             show_on_login: boolean;
             show_in_app: boolean;
             show_in_reports: boolean;
@@ -63651,6 +63671,10 @@ export interface components {
             short_name?: string;
             primary_color?: string;
             accent_color?: string;
+            /** @enum {string} */
+            font_family?: "default" | "arabic_first" | "system" | "serif";
+            /** @enum {string} */
+            default_theme?: "user" | "light" | "dark" | "system";
             show_on_login?: boolean;
             show_in_app?: boolean;
             show_in_reports?: boolean;

@@ -17,8 +17,8 @@
 -- every mirror idempotent and stop trigger loops (a mirrored row carries its
 -- link, so the opposite trigger sees it already linked and does nothing).
 -- Settings live in steering.unification (complete defaults, activation only).
--- Mirror: apps/api/prisma/migrations/12612_pmo_unification_committees_decisions/migration.sql (byte-identical).
--- Additive, SAFE TO REPEAT. Lexical order: 12612 runs after 11620/12078/
+-- Mirror: apps/api/prisma/migrations/12623_pmo_unification_committees_decisions/migration.sql (byte-identical).
+-- Additive, SAFE TO REPEAT. Lexical order: 12623 runs after 11620/12078/
 -- 12083/12340, before the 2xxx-9xxx carriers; projects (9643) does not exist
 -- yet on a fresh database, so no FK to it is declared here.
 SET check_function_bodies = off;
@@ -105,7 +105,7 @@ END $$;
 INSERT INTO public.settings (key, value, description, updated_at)
 VALUES ('steering.unification',
   '{"enabled":true,"mirror_legacy_to_steering":true,"mirror_steering_to_legacy":true,"default_committee_code":"unified-steering","default_committee_name_en":"Unified Steering Committee","default_committee_name_ar":"اللجنة التوجيهية الموحدة","route_proposals_to_plc_decisions":true,"route_decisions_to_pmo_register":true,"route_decisions_to_initiation":true,"route_votes_to_plc22":true,"route_votes_to_plc_decisions":true,"version":0}'::jsonb,
-  'Committee/decision unification (migration 12612, wave 5a): steering_* is the one actual reference; the nine legacy committee/decision tables mirror into it and native steering proposals/decisions/votes route back, both directions, no data or function lost.',
+  'Committee/decision unification (migration 12623, wave 5a): steering_* is the one actual reference; the nine legacy committee/decision tables mirror into it and native steering proposals/decisions/votes route back, both directions, no data or function lost.',
   now())
 ON CONFLICT (key) DO NOTHING;
 
@@ -153,7 +153,7 @@ $$;
 CREATE OR REPLACE FUNCTION public.steering_unification_link(
   p_source_table text, p_source_id text, p_target_kind text, p_target_id uuid, p_direction text)
 RETURNS void LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
--- grant-gate: internal unification helper; invoked only by the 12612 triggers and the admin-gated unification doors, never a direct caller surface.
+-- grant-gate: internal unification helper; invoked only by the 12623 triggers and the admin-gated unification doors, never a direct caller surface.
 
   INSERT INTO public.steering_origin_links (source_table, source_id, target_kind, target_id, direction)
   VALUES (p_source_table, p_source_id, p_target_kind, p_target_id, p_direction)
@@ -164,7 +164,7 @@ $$;
 -- own route to; created on first use from settings, never duplicated.
 CREATE OR REPLACE FUNCTION public.steering_unification_default_committee() RETURNS uuid
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
--- grant-gate: internal unification helper; invoked only by the 12612 triggers and the admin-gated unification doors, never a direct caller surface.
+-- grant-gate: internal unification helper; invoked only by the 12623 triggers and the admin-gated unification doors, never a direct caller surface.
 
 DECLARE cfg jsonb := public.steering_unification_cfg(); cid uuid;
 BEGIN
@@ -184,7 +184,7 @@ END $$;
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.steering_mirror_plc22_committee(p_id uuid) RETURNS uuid
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
--- grant-gate: internal unification helper; invoked only by the 12612 triggers and the admin-gated unification doors, never a direct caller surface.
+-- grant-gate: internal unification helper; invoked only by the 12623 triggers and the admin-gated unification doors, never a direct caller surface.
 
 DECLARE r public.plc22_steering_committees%ROWTYPE; cid uuid;
 BEGIN
@@ -230,7 +230,7 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.steering_mirror_plc22_member(p_committee uuid, p_user uuid, p_interest text)
 RETURNS uuid LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
--- grant-gate: internal unification helper; invoked only by the 12612 triggers and the admin-gated unification doors, never a direct caller surface.
+-- grant-gate: internal unification helper; invoked only by the 12623 triggers and the admin-gated unification doors, never a direct caller surface.
 
 DECLARE r public.plc22_steering_members%ROWTYPE; cid uuid; mid uuid; v_role text;
 BEGIN
@@ -267,7 +267,7 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.steering_mirror_plc22_meeting(p_id uuid) RETURNS uuid
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
--- grant-gate: internal unification helper; invoked only by the 12612 triggers and the admin-gated unification doors, never a direct caller surface.
+-- grant-gate: internal unification helper; invoked only by the 12623 triggers and the admin-gated unification doors, never a direct caller surface.
 
 DECLARE r public.plc22_steering_meetings%ROWTYPE; cid uuid; sid uuid;
 BEGIN
@@ -300,7 +300,7 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.steering_mirror_plc22_attendance(p_meeting uuid, p_seat uuid) RETURNS uuid
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
--- grant-gate: internal unification helper; invoked only by the 12612 triggers and the admin-gated unification doors, never a direct caller surface.
+-- grant-gate: internal unification helper; invoked only by the 12623 triggers and the admin-gated unification doors, never a direct caller surface.
 
 DECLARE r public.plc22_steering_attendance%ROWTYPE; sid uuid; aid uuid;
 BEGIN
@@ -337,7 +337,7 @@ END $$;
 CREATE OR REPLACE FUNCTION public.steering_unification_subject_submission(
   p_committee uuid, p_kind text, p_subject text, p_presenter uuid) RETURNS uuid
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
--- grant-gate: internal unification helper; invoked only by the 12612 triggers and the admin-gated unification doors, never a direct caller surface.
+-- grant-gate: internal unification helper; invoked only by the 12623 triggers and the admin-gated unification doors, never a direct caller surface.
 
 DECLARE sid uuid; v_ref text := p_committee::text || ':' || p_kind || ':' || coalesce(p_subject, '');
 BEGIN
@@ -357,7 +357,7 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.steering_mirror_plc22_vote(p_id uuid) RETURNS uuid
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
--- grant-gate: internal unification helper; invoked only by the 12612 triggers and the admin-gated unification doors, never a direct caller surface.
+-- grant-gate: internal unification helper; invoked only by the 12623 triggers and the admin-gated unification doors, never a direct caller surface.
 
 DECLARE r public.plc22_steering_votes%ROWTYPE; cid uuid; sid uuid; vid uuid;
 BEGIN
@@ -391,7 +391,7 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.steering_mirror_initiation_decision(p_id uuid) RETURNS uuid
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
--- grant-gate: internal unification helper; invoked only by the 12612 triggers and the admin-gated unification doors, never a direct caller surface.
+-- grant-gate: internal unification helper; invoked only by the 12623 triggers and the admin-gated unification doors, never a direct caller surface.
 
 DECLARE r public.plc22_initiation_decisions%ROWTYPE; cid uuid; sid uuid; did uuid; v_outcome text;
 BEGIN
@@ -429,7 +429,7 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.steering_mirror_plc_decision(p_id uuid) RETURNS uuid
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
--- grant-gate: internal unification helper; invoked only by the 12612 triggers and the admin-gated unification doors, never a direct caller surface.
+-- grant-gate: internal unification helper; invoked only by the 12623 triggers and the admin-gated unification doors, never a direct caller surface.
 
 DECLARE r public.plc_decisions%ROWTYPE; cid uuid; sid uuid; did uuid; presenter uuid;
 BEGIN
@@ -505,7 +505,7 @@ END $$;
 -- (visible in steering_unification_status), never invented.
 CREATE OR REPLACE FUNCTION public.steering_mirror_plc_decision_vote(p_id uuid) RETURNS uuid
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
--- grant-gate: internal unification helper; invoked only by the 12612 triggers and the admin-gated unification doors, never a direct caller surface.
+-- grant-gate: internal unification helper; invoked only by the 12623 triggers and the admin-gated unification doors, never a direct caller surface.
 
 DECLARE r public.plc_decision_votes%ROWTYPE; sid uuid; vid uuid; voter uuid;
 BEGIN
@@ -542,7 +542,7 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.steering_mirror_pmo_register(p_id uuid) RETURNS uuid
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
--- grant-gate: internal unification helper; invoked only by the 12612 triggers and the admin-gated unification doors, never a direct caller surface.
+-- grant-gate: internal unification helper; invoked only by the 12623 triggers and the admin-gated unification doors, never a direct caller surface.
 
 DECLARE r public.pmo_decision_register%ROWTYPE; cid uuid; sid uuid; did uuid;
 BEGIN
@@ -588,7 +588,7 @@ END $$;
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.steering_route_submission_to_legacy(p_id uuid) RETURNS uuid
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
--- grant-gate: internal unification helper; invoked only by the 12612 triggers and the admin-gated unification doors, never a direct caller surface.
+-- grant-gate: internal unification helper; invoked only by the 12623 triggers and the admin-gated unification doors, never a direct caller surface.
 
 DECLARE s public.steering_submissions%ROWTYPE; cfg jsonb := public.steering_unification_cfg(); lid uuid;
         v_status text;
@@ -626,7 +626,7 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.steering_route_decision_to_legacy(p_id uuid) RETURNS uuid
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
--- grant-gate: internal unification helper; invoked only by the 12612 triggers and the admin-gated unification doors, never a direct caller surface.
+-- grant-gate: internal unification helper; invoked only by the 12623 triggers and the admin-gated unification doors, never a direct caller surface.
 
 DECLARE d public.steering_decisions%ROWTYPE; s public.steering_submissions%ROWTYPE;
         cfg jsonb := public.steering_unification_cfg(); lid uuid; decider uuid; v_kind text; v_outcome text;
@@ -716,7 +716,7 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.steering_route_vote_to_legacy(p_id uuid) RETURNS uuid
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
--- grant-gate: internal unification helper; invoked only by the 12612 triggers and the admin-gated unification doors, never a direct caller surface.
+-- grant-gate: internal unification helper; invoked only by the 12623 triggers and the admin-gated unification doors, never a direct caller surface.
 
 DECLARE v public.steering_votes%ROWTYPE; s public.steering_submissions%ROWTYPE;
         cfg jsonb := public.steering_unification_cfg(); lid uuid; pdid uuid;
@@ -788,7 +788,7 @@ END $$;
 -- plc22 committees belong to an initiation package, never invented here.
 CREATE OR REPLACE FUNCTION public.steering_route_committee_to_legacy(p_id uuid) RETURNS uuid
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
--- grant-gate: internal unification helper; invoked only by the 12612 triggers and the admin-gated unification doors, never a direct caller surface.
+-- grant-gate: internal unification helper; invoked only by the 12623 triggers and the admin-gated unification doors, never a direct caller surface.
 
 DECLARE c public.steering_committees%ROWTYPE; lid uuid;
 BEGIN
@@ -804,7 +804,7 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.steering_route_member_to_legacy(p_committee uuid, p_user uuid)
 RETURNS uuid LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
--- grant-gate: internal unification helper; invoked only by the 12612 triggers and the admin-gated unification doors, never a direct caller surface.
+-- grant-gate: internal unification helper; invoked only by the 12623 triggers and the admin-gated unification doors, never a direct caller surface.
 
 DECLARE m public.steering_committee_members%ROWTYPE; lid uuid; v_interest text;
 BEGIN
@@ -983,7 +983,7 @@ BEGIN
   after_cfg := before_cfg || coalesce(p_body, '{}'::jsonb)
     || jsonb_build_object('version', coalesce((before_cfg ->> 'version')::int, 0) + 1);
   INSERT INTO public.settings (key, value, description, updated_at)
-  VALUES ('steering.unification', after_cfg, 'Committee/decision unification (migration 12612, wave 5a).', now())
+  VALUES ('steering.unification', after_cfg, 'Committee/decision unification (migration 12623, wave 5a).', now())
   ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now();
   PERFORM public.log_audit_write('steering_unification_settings','setting','steering.unification',
     before_cfg, after_cfg, btrim(p_reason));
@@ -1197,6 +1197,6 @@ DO $$ BEGIN
     INSERT INTO public.audit_log (action, entity_type, entity_id, after, reason)
     VALUES ('steering_unification_applied', 'setting', 'steering.unification',
             jsonb_build_object('migration', 12612, 'sources', 9),
-            'Migration 12612 (wave 5a): committees and decisions unified behind steering_* as the one actual reference; nine legacy tables linked and mirrored both directions, no data or function lost.');
+            'Migration 12623 (wave 5a): committees and decisions unified behind steering_* as the one actual reference; nine legacy tables linked and mirrored both directions, no data or function lost.');
   END IF;
 END $$;
