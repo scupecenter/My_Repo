@@ -77,7 +77,8 @@ BEGIN
     EXECUTE format('DROP POLICY IF EXISTS rls_update ON %I', t);
     EXECUTE format('DROP POLICY IF EXISTS rls_seed_write ON %I', t);
     EXECUTE format('DROP POLICY IF EXISTS rls_definer ON %I', t);
-    EXECUTE format('CREATE POLICY rls_seed_write ON %I FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding())', t);
+    EXECUTE format('CREATE POLICY rls_seed_write ON %I FOR ALL TO %s USING (app_is_seeding()) WITH CHECK (app_is_seeding())', t,
+      (SELECT string_agg(quote_ident(r), ', ') FROM unnest(ARRAY['sham_app','pmis_app','sham_migrator','pmis_migrator','sham_reset_owner','pmis_reset_owner','sham_definer','pmis_definer','sham_identity_owner','pmis_identity_owner']) AS r JOIN pg_roles ON rolname = r));
     EXECUTE format('CREATE POLICY rls_definer ON %I FOR ALL TO pmis_definer USING (true) WITH CHECK (true)', t);
     EXECUTE format('REVOKE ALL ON %I FROM PUBLIC', t);
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON %I TO pmis_definer', t);
@@ -98,25 +99,28 @@ END $$;
 
 -- trust_keys: status list, register (insert or refresh provider/expiry),
 -- revoke. revoke_reason is write-only; id and revoked_at are never read back.
-CREATE POLICY rls_select ON trust_keys FOR SELECT USING (app_actor() IS NOT NULL);
-CREATE POLICY rls_insert ON trust_keys FOR INSERT WITH CHECK (app_actor() IS NOT NULL);
-CREATE POLICY rls_update ON trust_keys FOR UPDATE
-  USING (app_actor() IS NOT NULL) WITH CHECK (app_actor() IS NOT NULL);
-
 -- oauth_service_clients: create and revoke. The SELECT policy exists so the
 -- INSERT/UPDATE ... RETURNING id answers; the only SELECT column granted is
 -- id and the only UPDATE column is revoked_at (the client delete door).
-CREATE POLICY rls_select ON oauth_service_clients FOR SELECT USING (app_actor() IS NOT NULL);
-CREATE POLICY rls_insert ON oauth_service_clients FOR INSERT WITH CHECK (app_actor() IS NOT NULL);
-CREATE POLICY rls_update ON oauth_service_clients FOR UPDATE
-  USING (app_actor() IS NOT NULL) WITH CHECK (app_actor() IS NOT NULL);
-
 -- mobile_device_revocations: revoke (insert or refresh reason) and the
 -- wipe report update. Only device_id is read back.
-CREATE POLICY rls_select ON mobile_device_revocations FOR SELECT USING (app_actor() IS NOT NULL);
-CREATE POLICY rls_insert ON mobile_device_revocations FOR INSERT WITH CHECK (app_actor() IS NOT NULL);
-CREATE POLICY rls_update ON mobile_device_revocations FOR UPDATE
-  USING (app_actor() IS NOT NULL) WITH CHECK (app_actor() IS NOT NULL);
+-- Policies name their roles (9997): never PUBLIC; the list is the roles that exist.
+DO $$
+DECLARE roles text;
+BEGIN
+  SELECT string_agg(quote_ident(r), ', ') INTO roles
+    FROM unnest(ARRAY['sham_app','pmis_app','sham_migrator','pmis_migrator','sham_reset_owner','pmis_reset_owner','sham_definer','pmis_definer','sham_identity_owner','pmis_identity_owner']) AS r
+    JOIN pg_roles ON rolname = r;
+  EXECUTE format('CREATE POLICY rls_select ON trust_keys FOR SELECT TO %s USING (app_actor() IS NOT NULL)', roles);
+  EXECUTE format('CREATE POLICY rls_insert ON trust_keys FOR INSERT TO %s WITH CHECK (app_actor() IS NOT NULL)', roles);
+  EXECUTE format('CREATE POLICY rls_update ON trust_keys FOR UPDATE TO %s USING (app_actor() IS NOT NULL) WITH CHECK (app_actor() IS NOT NULL)', roles);
+  EXECUTE format('CREATE POLICY rls_select ON oauth_service_clients FOR SELECT TO %s USING (app_actor() IS NOT NULL)', roles);
+  EXECUTE format('CREATE POLICY rls_insert ON oauth_service_clients FOR INSERT TO %s WITH CHECK (app_actor() IS NOT NULL)', roles);
+  EXECUTE format('CREATE POLICY rls_update ON oauth_service_clients FOR UPDATE TO %s USING (app_actor() IS NOT NULL) WITH CHECK (app_actor() IS NOT NULL)', roles);
+  EXECUTE format('CREATE POLICY rls_select ON mobile_device_revocations FOR SELECT TO %s USING (app_actor() IS NOT NULL)', roles);
+  EXECUTE format('CREATE POLICY rls_insert ON mobile_device_revocations FOR INSERT TO %s WITH CHECK (app_actor() IS NOT NULL)', roles);
+  EXECUTE format('CREATE POLICY rls_update ON mobile_device_revocations FOR UPDATE TO %s USING (app_actor() IS NOT NULL) WITH CHECK (app_actor() IS NOT NULL)', roles);
+END $$;
 
 DO $$
 DECLARE r text;
@@ -212,7 +216,11 @@ ALTER TABLE trust_activation_secrets ENABLE ROW LEVEL SECURITY;
 ALTER TABLE trust_activation_secrets FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS rls_seed_write ON trust_activation_secrets;
 DROP POLICY IF EXISTS rls_definer ON trust_activation_secrets;
-CREATE POLICY rls_seed_write ON trust_activation_secrets FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
+DO $$
+BEGIN
+  EXECUTE format('CREATE POLICY rls_seed_write ON trust_activation_secrets FOR ALL TO %s USING (app_is_seeding()) WITH CHECK (app_is_seeding())',
+    (SELECT string_agg(quote_ident(r), ', ') FROM unnest(ARRAY['sham_app','pmis_app','sham_migrator','pmis_migrator','sham_reset_owner','pmis_reset_owner','sham_definer','pmis_definer','sham_identity_owner','pmis_identity_owner']) AS r JOIN pg_roles ON rolname = r));
+END $$;
 CREATE POLICY rls_definer ON trust_activation_secrets FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
 REVOKE ALL ON trust_activation_secrets FROM PUBLIC;
 GRANT SELECT, INSERT, UPDATE, DELETE ON trust_activation_secrets TO pmis_definer;

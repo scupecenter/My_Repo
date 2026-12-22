@@ -99,10 +99,11 @@ export class TrustConditionalService {
     return { kind: b.kind, wiped: true, deactivated: true };
   }
   private async writeSetting(key: string, value: unknown, reason: string) {
+    // One write door (architecture item 16): admin_save_setting validates the
+    // registry declaration, scope and value, audits and emits the change event.
     await this.db.execute(Prisma.sql`
-      INSERT INTO settings (key, value, description, updated_at)
-      VALUES (${key}, ${JSON.stringify(value)}::jsonb, ${`Trust setting saved from Settings > Security > Trust: ${reason}`}, now())
-      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`);
+      SELECT admin_save_setting(${key}::text, 'global'::text, NULL::text, NULL::uuid, NULL::text,
+        ${JSON.stringify(value)}::jsonb, ${reason}::text, NULL::int)`);
   }
   /** Issue a VC server-side with the sealed signing key; the QR payload is the credential JSON. */
   async issueVc(auth: AuthContext, raw: unknown) {
@@ -378,10 +379,7 @@ export class TrustConditionalService {
       throw problems.badRequest('No trust setting was given.');
     }
     for (const [key, value] of writes) {
-      await this.db.execute(Prisma.sql`
-        INSERT INTO settings (key, value, description, updated_at)
-        VALUES (${key}, ${JSON.stringify(value)}::jsonb, ${`Trust setting saved from Settings > Security > Trust: ${b.reason}`}, now())
-        ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`);
+      await this.writeSetting(key, value, b.reason);
     }
     return this.status();
   }
