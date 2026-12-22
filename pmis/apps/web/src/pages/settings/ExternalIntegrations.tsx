@@ -316,14 +316,14 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
       {testResult && <p className="mt-2 text-sm" role="status">{testResult}</p>}
       {jiraTest.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(jiraTest.error, t)}</p>}
       {jiraDelete.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(jiraDelete.error, t)}</p>}
-      <FormDialog open={testOpen && item.kind === 'jira'} onClose={() => setTestOpen(false)} title={t('extint.test_connection')} reasonRequired onSubmit={async (reason) => {
+      <FormDialog open={testOpen && item.kind === 'jira'} onClose={() => setTestOpen(false)} title={t('extint.test_connection')} testid="extint-jira-test" onSubmit={async (reason) => {
         const r = await jiraTest.mutateAsync({ config, secret: secret || undefined, reason });
         setTestProof(r.ok && r.activation_proof_expires_at
           ? { snapshot: jiraSnapshot, expiresAt: Date.parse(r.activation_proof_expires_at) } : null);
         setTestResult(r.ok ? `${t('extint.test_ok')}${r.project_name ? ` · ${r.project_name}` : ''} · ${r.project_key}` : `${t('extint.test_failed')} · ${r.error ?? ''}`);
         setTestOpen(false);
       }} />
-      <FormDialog open={deleteOpen && item.kind === 'jira'} onClose={() => setDeleteOpen(false)} title={t('extint.delete_connection')} reasonRequired onSubmit={async (reason) => {
+      <FormDialog open={deleteOpen && item.kind === 'jira'} onClose={() => setDeleteOpen(false)} title={t('extint.delete_connection')} testid="extint-jira-delete" onSubmit={async (reason) => {
         await jiraDelete.mutateAsync({ reason });
         setEnabled(false);
         setConfig({});
@@ -411,7 +411,7 @@ function JiraActivity({ ar }: { ar: boolean }) {
         </div>
       </form>
       {saveLink.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(saveLink.error, t)}</p>}
-      <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.new_link')} reasonRequired onSubmit={async (reason) => {
+      <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.new_link')} testid="extint-jira-new-link" onSubmit={async (reason) => {
         await saveLink.mutateAsync({ entity_type: entity, local_id: localId, external_id: extId, external_key: extKey || undefined, direction, reason });
         toast(t('settings.audited'));
         setReasonOpen(false);
@@ -429,7 +429,7 @@ function JiraActivity({ ar }: { ar: boolean }) {
           ))}
         </ul>
       )}
-      <FormDialog open={pushId !== null} onClose={() => setPushId(null)} title={t('extint.push')} reasonRequired onSubmit={async (reason) => {
+      <FormDialog open={pushId !== null} onClose={() => setPushId(null)} title={t('extint.push')} testid="extint-jira-push" onSubmit={async (reason) => {
         if (pushId) await push.mutateAsync({ id: pushId, reason });
         toast(t('settings.audited'));
         setPushId(null);
@@ -485,13 +485,13 @@ function JiraActivity({ ar }: { ar: boolean }) {
       {importFile && importResult?.mode === 'preview' && (
         <button className="btn btn-primary mt-2" onClick={() => { setImportMode('apply'); setImportOpen(true); }}>{t('extint.import_file')}</button>
       )}
-      <FormDialog open={importOpen} onClose={() => setImportOpen(false)} title={importMode === 'preview' ? t('ui.preview') : t('extint.import_file')} reasonRequired onSubmit={async (reason) => {
+      <FormDialog open={importOpen} onClose={() => setImportOpen(false)} title={importMode === 'preview' ? t('ui.preview') : t('extint.import_file')} testid="extint-jira-import" onSubmit={async (reason) => {
         if (importFile) setImportResult(await importLinks.mutateAsync({ ...importFile, mode: importMode, confirm: importMode === 'apply', reason }));
         toast(t('settings.audited'));
         setImportOpen(false);
       }} />
       {syncNow.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(syncNow.error, t)}</p>}
-      <FormDialog open={syncOpen} onClose={() => setSyncOpen(false)} title={t('extint.sync_now')} reasonRequired onSubmit={async (reason) => {
+      <FormDialog open={syncOpen} onClose={() => setSyncOpen(false)} title={t('extint.sync_now')} testid="extint-jira-sync" onSubmit={async (reason) => {
         await syncNow.mutateAsync({ reason });
         toast(t('settings.audited'));
         setSyncOpen(false);
@@ -504,7 +504,7 @@ function JiraActivity({ ar }: { ar: boolean }) {
           {runs.data.runs.map((r) => (
             <li key={r.id} className="py-2 text-sm">
               <span className="font-medium">{r.trigger} · {r.direction}</span>
-              <span className="text-mute"> · {r.status} · {fmtDateTime(r.started_at, ar)}</span>
+              <span className="text-mute"> · {r.status} · {fmtDateTime(r.started_at, ar ? 'ar' : 'en')}</span>
             </li>
           ))}
         </ul>
