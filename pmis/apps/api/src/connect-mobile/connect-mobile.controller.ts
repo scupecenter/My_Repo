@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Post, Put } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
 import { Auth } from '../auth/decorators';
 import type { AuthContext } from '../auth/auth.types';
 import { ConnectMobileService } from './connect-mobile.service';
@@ -39,13 +39,4 @@ export class ConnectMobileController {
     return this.mobile.appReleases();
   }
 
-  @Get('settings/connect-mobile-push-keys')
-  pushKeys() {
-    return this.mobile.pushKeysState();
-  }
-
-  @Put('settings/connect-mobile-push-keys')
-  setPushKey(@Auth() auth: AuthContext, @Body() body: unknown) {
-    return this.mobile.setPushKey(auth, body);
-  }
 }

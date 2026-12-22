@@ -139,7 +139,7 @@ export class SlackService {
   async list(auth: AuthContext) {
     await this.access.requireAdmin('admin.settings', 'view');
     void auth;
-    const r = await this.dbCall.rows<{ j: unknown }[]>(Prisma.sql`SELECT slack_workspaces_json() AS j`);
+    const r = await this.dbCall.rows<{ j: unknown }>(Prisma.sql`SELECT slack_workspaces_json() AS j`);
     return r[0]!.j as { items: unknown[] };
   }
 
@@ -151,7 +151,7 @@ export class SlackService {
     if (id && b.id && b.id !== id) throw problems.validation([{ path: '/id', code: 'invalid', message: 'The id in the body must match the URL.' }]);
     const wid = (id ?? b.id ?? randomUUID()) as string;
     const enc = (t: string | undefined): string | undefined => (t ? encryptSecret(this.key(), wid, Buffer.from(t, 'utf8')) : undefined);
-    const r = await this.dbCall.rows<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT slack_workspace_save(${JSON.stringify({
+    const r = await this.dbCall.rows<{ j: Record<string, unknown> }>(Prisma.sql`SELECT slack_workspace_save(${JSON.stringify({
       id: wid, team_id: b.team_id, team_name: b.team_name ?? undefined,
       ...(enc(b.bot_token) ? { bot_token_enc: enc(b.bot_token) } : {}),
       ...(enc(b.signing_secret) ? { signing_secret_enc: enc(b.signing_secret) } : {}),
@@ -172,7 +172,7 @@ export class SlackService {
     void auth;
     const b = parse(deleteSchema, raw);
     const u = parse(uuidSchema, id);
-    const r = await this.dbCall.rows<{ j: unknown }[]>(Prisma.sql`SELECT slack_workspace_delete(${u}::uuid, ${b.reason}::text) AS j`);
+    const r = await this.dbCall.rows<{ j: unknown }>(Prisma.sql`SELECT slack_workspace_delete(${u}::uuid, ${b.reason}::text) AS j`);
     return r[0]!.j as { items: unknown[] };
   }
 
@@ -184,7 +184,7 @@ export class SlackService {
     const ws = await this.lookupById(u);
     if (!ws) throw problems.notFound('The workspace does not exist.');
     const data = await this.slackCall(ws, 'auth.test', {});
-    const r = await this.dbCall.rows<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT slack_workspace_verify(${u}::uuid) AS j`);
+    const r = await this.dbCall.rows<{ j: Record<string, unknown> }>(Prisma.sql`SELECT slack_workspace_verify(${u}::uuid) AS j`);
     return { ...(r[0]!.j as Record<string, unknown>), verified: true, team: data.team ?? null, user: data.user ?? null };
   }
 
@@ -233,10 +233,10 @@ export class SlackService {
     void auth;
     const u = parse(uuidSchema, id);
     const b = parse(linkUserSchema, raw);
-    const ws = await this.dbCall.rows<{ j: { team_id: string } | null }[]>(Prisma.sql`SELECT (SELECT jsonb_build_object('team_id', w.team_id) FROM public.slack_workspaces w WHERE w.id = ${u}::uuid) AS j`);
+    const ws = await this.dbCall.rows<{ j: { team_id: string } | null }>(Prisma.sql`SELECT (SELECT jsonb_build_object('team_id', w.team_id) FROM public.slack_workspaces w WHERE w.id = ${u}::uuid) AS j`);
     const teamId = (ws[0]?.j as { team_id?: string } | null)?.team_id;
     if (!teamId) throw problems.notFound('The workspace does not exist.');
-    const r = await this.dbCall.rows<{ j: unknown }[]>(Prisma.sql`SELECT slack_user_link_save(${teamId}::text, ${b.slack_user_id}::text, ${b.user_id}::uuid) AS j`);
+    const r = await this.dbCall.rows<{ j: unknown }>(Prisma.sql`SELECT slack_user_link_save(${teamId}::text, ${b.slack_user_id}::text, ${b.user_id}::uuid) AS j`);
     return r[0]!.j as Record<string, unknown>;
   }
 
@@ -342,7 +342,7 @@ export class SlackService {
 
   /** The full workspace row by id, encrypted secrets included — for the admin verify/rotate/revoke doors only. */
   private async lookupById(id: string): Promise<WorkspaceRow | null> {
-    const r = await this.dbCall.rows<{ j: WorkspaceRow | null }[]>(Prisma.sql`SELECT slack_workspace_lookup_by_id(${id}::uuid) AS j`);
+    const r = await this.dbCall.rows<{ j: WorkspaceRow | null }>(Prisma.sql`SELECT slack_workspace_lookup_by_id(${id}::uuid) AS j`);
     return r[0]?.j ?? null;
   }
 

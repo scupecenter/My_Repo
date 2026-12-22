@@ -11,8 +11,9 @@ ALTER TABLE slack_user_links FORCE ROW LEVEL SECURITY;
 ALTER TABLE slack_created_records ENABLE ROW LEVEL SECURITY;
 ALTER TABLE slack_created_records FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    REVOKE ALL ON public.slack_workspaces, public.slack_user_links, public.slack_created_records FROM pmis_app;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('sham_app','pmis_app')) THEN
+    EXECUTE format('REVOKE ALL ON public.slack_workspaces, public.slack_user_links, public.slack_created_records FROM %s',
+      (SELECT string_agg(quote_ident(rolname), ', ') FROM pg_roles WHERE rolname IN ('sham_app','pmis_app')));
   END IF;
 END $$;
 

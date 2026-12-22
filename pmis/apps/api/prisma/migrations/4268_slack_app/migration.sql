@@ -62,11 +62,9 @@ CREATE TABLE IF NOT EXISTS public.slack_created_records (
 
 REVOKE ALL ON public.slack_workspaces, public.slack_user_links, public.slack_created_records FROM PUBLIC;
 DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
-    REVOKE ALL ON public.slack_workspaces, public.slack_user_links, public.slack_created_records FROM sham_app;
-  END IF;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    REVOKE ALL ON public.slack_workspaces, public.slack_user_links, public.slack_created_records FROM pmis_app;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('sham_app','pmis_app')) THEN
+    EXECUTE format('REVOKE ALL ON public.slack_workspaces, public.slack_user_links, public.slack_created_records FROM %s',
+      (SELECT string_agg(quote_ident(rolname), ', ') FROM pg_roles WHERE rolname IN ('sham_app','pmis_app')));
   END IF;
 END $$;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.slack_workspaces, public.slack_user_links, public.slack_created_records TO pmis_definer;

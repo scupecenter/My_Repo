@@ -76,7 +76,6 @@ const configSchema = z.object({
   lobby_bypass: z.enum(['organizer', 'organization', 'organizationAndFederated', 'everyone', 'invited']).optional(),
   // Channel chat / Slack (99985): workspace identity and OAuth client data; the
   // webhook/bot/signing/client secrets live in the sealed secret envelope.
-  workspace_name: z.string().trim().min(1).max(200).optional(),
   bot_user_id: z.string().trim().min(1).max(60).optional(),
   oauth_client_id: z.string().trim().min(1).max(200).optional(),
   oauth_redirect_uri: httpsUrl.optional(),
@@ -287,20 +286,6 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   private slackTimer: NodeJS.Timeout | undefined;
   private slackDispatchInflight = false;
 
-  onApplicationBootstrap(): void {
-    if (!this.config.jobsEnabled) return;
-    this.teamsTimer = setInterval(() => void this.teamsDispatchSystem(), 60_000);
-    this.teamsTimer.unref();
-    this.slackTimer = setInterval(() => void this.slackDispatchSystem(), 60_000);
-    this.slackTimer.unref();
-  }
-
-  onModuleDestroy(): void {
-    if (this.teamsTimer) clearInterval(this.teamsTimer);
-    this.teamsTimer = undefined;
-    if (this.slackTimer) clearInterval(this.slackTimer);
-    this.slackTimer = undefined;
-  }
   constructor(
     private readonly db: DbService,
     private readonly limiter: RateLimiter,
@@ -331,6 +316,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     // admin has activated the kind; no button press is part of activation. Off in tests.
     this.teamsTimer = setInterval(() => void this.teamsDispatchSystem(), 60_000);
     this.teamsTimer.unref();
+    this.slackTimer = setInterval(() => void this.slackDispatchSystem(), 60_000);
+    this.slackTimer.unref();
   }
 
   async onModuleDestroy(): Promise<void> {
@@ -338,6 +325,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     this.zoomTimer = undefined;
     if (this.teamsTimer) clearInterval(this.teamsTimer);
     this.teamsTimer = undefined;
+    if (this.slackTimer) clearInterval(this.slackTimer);
+    this.slackTimer = undefined;
     if (this.zoomBusy) await this.zoomBusy.catch(() => undefined);
   }
 
@@ -1851,9 +1840,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
           const payload = (q.payload as Json) ?? {};
           // Queue payloads carry the database timestamptz text (+00:00 offset); normalize to
           // ISO UTC so the create schema and the provider both receive one canonical form.
-          const startsMs = typeof payload.starts_at === 'string' ? Date.parse(payload.starts_at) : NaN;
+          const startsMs = typeof payload.starts_at === 'string' ? Date.parse(payload.starts_at) : Number.NaN;
           const starts = Number.isFinite(startsMs) ? new Date(startsMs).toISOString() : new Date().toISOString();
-          const ends = typeof payload.ends_at === 'string' ? Date.parse(payload.ends_at) : NaN;
+          const ends = typeof payload.ends_at === 'string' ? Date.parse(payload.ends_at) : Number.NaN;
           const duration = Number.isFinite(ends)
             ? Math.max(1, Math.min(1440, Math.round((ends - Date.parse(starts)) / 60_000))) : 60;
           const made = await this.zoomCreateMeeting({
