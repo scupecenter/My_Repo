@@ -8,8 +8,8 @@ import {
   useMyDashboardWidgetOps,
   type WidgetTab,
 } from "@/api/dashboardWidgets";
-import {
 import { Switch } from '@/components/ui/Switch';
+import {
   effectiveLayout,
   moveRow,
   tabRows,
