@@ -26,7 +26,7 @@
 import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 import { join, dirname, resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { contractOperationDrift, prismaSqlDrift, validateModuleBoundaries } from './module-boundaries.mjs';
+import { contractOperationDrift, prismaSqlDrift, validateModuleBoundaries, validateBoundaries, validateEngineOwnership, parseEngineRegistry, findCycles } from './module-boundaries.mjs';
 import { CONFORMANCE_ITEMS, validateConformance } from './architecture-conformance.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -223,6 +223,44 @@ failures.push(...contractOperationDrift(openapi, schemaDts));
   failures.push(...prismaSqlDrift(schemaPrisma, sqlTexts));
 }
 
+// 12/13: declared module boundaries, import cycles, one engine per concern.
+const boundaries = JSON.parse(read(join(here, 'module-boundaries.json')));
+const apiFileSet = new Set(apiFiles);
+const unitOf = (f) => rel(f).split('/')[4] || '';
+const edgeSet = new Set();
+for (const f of apiFiles) {
+  for (const m of read(f).matchAll(/(?:from\s+|import\s*\(\s*|require\s*\(\s*)['"](\.[^'"]+)['"]/g)) {
+    const base = resolve(dirname(f), m[1]);
+    const target = [base, `${base}.ts`, join(base, 'index.ts')].find((c) => apiFileSet.has(c));
+    if (!target) continue;
+    const from = unitOf(f);
+    const to = unitOf(target);
+    if (from !== to) edgeSet.add(`${from}->${to}`);
+  }
+}
+const unitEdges = [...edgeSet].map((e) => e.split('->'));
+for (const f of validateBoundaries(boundaries, unitEdges)) failures.push(`module boundaries (12): ${f}`);
+const liveCycles = new Set(findCycles(unitEdges).map((c) => c.join(',')));
+for (const c of boundaries.cycleBaseline) {
+  if (!liveCycles.has([...c].sort().join(','))) warnings.push(`cycle baseline entry no longer cycles; shrink module-boundaries.json: ${c.join(', ')}`);
+}
+for (const e of boundaries.layerViolationBaseline) {
+  if (!edgeSet.has(e)) warnings.push(`layer violation baseline entry no longer violates; shrink module-boundaries.json: ${e}`);
+}
+const engineHostUnits = new Set(['engines', 'engines-hub', 'template-engine', 'approvals-engine']);
+const engineFiles = apiFiles
+  .map((f) => rel(f))
+  .filter((r) => /engine/i.test(r.split('/').pop()) || engineHostUnits.has(r.split('/')[4]))
+  .map((path) => ({ path, concern: boundaries.engineFiles[path] || null }));
+for (const path of Object.keys(boundaries.engineFiles)) {
+  if (!engineFiles.some((f) => f.path === path)) warnings.push(`engine file mapping no longer exists; shrink module-boundaries.json: ${path}`);
+}
+const engineRegistry = parseEngineRegistry(read(join(apiSrc, 'engines/orchestration.ts')));
+for (const f of engineRegistry.failures) failures.push(`engine registry (13): ${f}`);
+for (const f of validateEngineOwnership(boundaries, engineFiles, engineRegistry.keys)) {
+  failures.push(`engine ownership (13): ${f}`);
+}
+
 // 12-21: architecture conformance registry (one owner per item, PMO registers).
 for (const f of validateConformance(CONFORMANCE_ITEMS)) failures.push(`conformance 12-21: ${f}`);
 
@@ -235,5 +273,7 @@ if (failures.length) {
 console.log(
   `architecture gate: OK (web->api 0, twins ${Object.keys(baseline.sharedTwins).length} identical, ` +
     `app.module imports ${importCount}/${baseline.appModuleImportCeiling}, raw SQL baseline ${raw.length}, ` +
-    `PMO->Db baseline ${pmoDb.length}, OpenAPI/schema paths ${oaPaths.size}/${sdPaths.size}, snapshot recount match)`,
+    `PMO->Db baseline ${pmoDb.length}, OpenAPI/schema paths ${oaPaths.size}/${sdPaths.size}, snapshot recount match, ` +
+    `units ${boundaries.units.length} declared, unit edges ${unitEdges.length}, cycles ${liveCycles.size} baselined, ` +
+    `engines ${engineRegistry.keys.length} one owner each, engine files ${engineFiles.length} mapped)`,
 );
