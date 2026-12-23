@@ -13,7 +13,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | `reject` | 6 | `POST /connect/advanced/actions/:id/reject` |
 | `decide` | 13 | `POST /admin/attendance/entries/:id/decide` |
 | `apply` | 7 | `POST /contract-lifecycle/:id/amendments/:amendmentId/apply` |
-| `revoke` | 15 | `POST /dashboard/share-links/:id/revoke` |
+| `revoke` | 14 | `POST /dashboard/share-links/:id/revoke` |
 | `cancel` | 6 | `POST /meetings/:id/cancel` |
 | `claim` | 5 | `DELETE /daily-plans/:date/regions/:regionId/claim` |
 | `confirm` | 5 | `POST /auth/local/2fa/enrol/confirm` |
@@ -64,8 +64,8 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 
 | Segment | Routes | Example |
 |---|---|---|
-| `login` | 5 | `POST /auth/local/login` |
-| `logout` | 3 | `POST /auth/logout` |
+| `login` | 1 | `POST /auth/local/login` |
+| `logout` | 1 | `POST /auth/logout` |
 | `verify` | 4 | `POST /me/email-change/verify` |
 | `activate` | 1 | `POST /pmo/plc-creation/initiation/packages/:id/activate` |
 | `deactivate` | 4 | `POST /saved-views/:id/deactivate` |

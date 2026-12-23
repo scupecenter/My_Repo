@@ -57,9 +57,9 @@ describe('my sessions', () => {
     const list = await me.call('get', '/me/trusted-devices');
     expect(list.status).toBe(200);
     expect(list.body.items.map((d: { device_id: string }) => d.device_id)).toEqual([mine]);
-    expect((await me.call('post', `/me/trusted-devices/${theirs}/revoke`, {})).status).toBe(404);
+    expect((await me.call('post', `/me/trusted-devices/${theirs}/revocation`, {})).status).toBe(404);
     expect((await stranger.call('get', '/me/trusted-devices')).body.items).toHaveLength(1);
-    expect((await me.call('post', `/me/trusted-devices/${mine}/revoke`, {})).body.revoked_count).toBe(1);
+    expect((await me.call('post', `/me/trusted-devices/${mine}/revocation`, {})).body.revoked_count).toBe(1);
     expect((await me.call('get', '/me/trusted-devices')).body.items).toHaveLength(0);
     await db.query(`INSERT INTO auth_known_device (user_id, device_hash) VALUES ($1, $2)`, [u.id, mine]);
     expect((await me.call('post', '/me/trusted-devices/revoke-all', {})).body.revoked_count).toBe(1);

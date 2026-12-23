@@ -23,7 +23,7 @@ export class SamlProvidersController {
   }
 
   @Public()
-  @Get('login/:id')
+  @Get('sign-in/:id')
   async login(@Req() req: Request, @Param('id') id: string, @Query('redirect_after') redirectAfter: string | undefined, @Res() res: Response): Promise<void> {
     const after = safeRedirectAfter(redirectAfter);
     const { url, state } = await this.svc.samlLogin(req.ip ?? null, after, id);
@@ -47,9 +47,9 @@ export class SsoAuthController {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
-  /** GET /auth/sso/oidc/login: starts the Entra sign-in (the state lives in a 10-minute HttpOnly cookie). */
+  /** GET /auth/sso/oidc/sign-in: starts the Entra sign-in (the state lives in a 10-minute HttpOnly cookie). */
   @Public()
-  @Get('oidc/login')
+  @Get('oidc/sign-in')
   async oidcLogin(@Req() req: Request, @Query('redirect_after') redirectAfter: string | undefined, @Query('login_hint') loginHint: string | undefined, @Res() res: Response): Promise<void> {
     const after = safeRedirectAfter(redirectAfter);
     const { url, state } = await this.svc.oidcLogin(req.ip ?? null, after, loginHint);
@@ -70,9 +70,9 @@ export class SsoAuthController {
     res.redirect(r.redirect);
   }
 
-  /** GET /auth/sso/oidc/logout: Entra front-channel logout (iss + sid); revokes that person's sessions. */
+  /** GET /auth/sso/oidc/sign-out: Entra front-channel logout (iss + sid); revokes that person's sessions. */
   @Public()
-  @Get('oidc/logout')
+  @Get('oidc/sign-out')
   async oidcLogout(@Req() req: Request, @Query() query: Record<string, unknown>): Promise<Record<string, unknown>> {
     return this.svc.oidcFrontChannelLogout(req.ip ?? null, { iss: query.iss, sid: query.sid });
   }
@@ -93,10 +93,10 @@ export class SsoAuthController {
     res.redirect(url);
   }
 
-  /** GET /auth/sso/saml/logout: SP-initiated SAML single logout for the signed-in person.
+  /** GET /auth/sso/saml/sign-out: SP-initiated SAML single logout for the signed-in person.
    * Like the OIDC door, the current local session is revoked and its cookie cleared on
    * every path, so a missing SLO URL or identity never leaves a live local session. */
-  @Get('saml/logout')
+  @Get('saml/sign-out')
   async samlLogout(@Auth() auth: AuthContext, @Res() res: Response): Promise<void> {
     let url = '/login';
     try {
@@ -118,18 +118,18 @@ export class SsoAuthController {
     res.send(r.html);
   }
 
-  /** POST /auth/sso/ldap/login: directory user name + password; the same session cookie as the OIDC callback. */
+  /** POST /auth/sso/ldap/sign-in: directory user name + password; the same session cookie as the OIDC callback. */
   @Public()
-  @Post('ldap/login')
+  @Post('ldap/sign-in')
   async ldapLogin(@Req() req: Request, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<Record<string, unknown>> {
     const r = await this.svc.ldapLogin(req.ip ?? null, req.header('user-agent'), req.id ?? '', body);
     this.sessions.setCookie(res, r.token);
     return r.body;
   }
 
-  /** GET /auth/sso/saml/login: starts SAML sign-in (the AuthnRequest id lives in a 10-minute HttpOnly cookie). */
+  /** GET /auth/sso/saml/sign-in: starts SAML sign-in (the AuthnRequest id lives in a 10-minute HttpOnly cookie). */
   @Public()
-  @Get('saml/login')
+  @Get('saml/sign-in')
   async samlLogin(@Req() req: Request, @Query('redirect_after') redirectAfter: string | undefined, @Res() res: Response): Promise<void> {
     const after = safeRedirectAfter(redirectAfter);
     const { url, state } = await this.svc.samlLogin(req.ip ?? null, after);

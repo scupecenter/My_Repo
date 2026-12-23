@@ -13,7 +13,7 @@ off by default.
   with PKCE, verified-email and allowed-domain rules, Settings > Security
   > SSO, off by default.
 - SAML 2.0 sign-in (any IdP): SP-initiated HTTP-Redirect AuthnRequest
-  (`GET /auth/sso/saml/login`), SP metadata (`GET /auth/sso/saml/metadata`)
+  (`GET /auth/sso/saml/sign-in`), SP metadata (`GET /auth/sso/saml/metadata`)
   and the HTTP-POST ACS (`POST /auth/sso/saml/acs`). Full bilingual
   settings, off by default: SP entity id, ACS URL override, IdP metadata
   URL/XML import (entity id, SSO URL and signing certificate are filled
@@ -87,7 +87,7 @@ revokes its live sessions (migration 8109).
 
 LDAP settings live in the same SSO settings (Settings > Security > SSO > LDAP directory), **off by default**, bilingual, with full settings: server address (`ldap://`/`ldaps://`, no credentials in the address), StartTLS, bind DN (empty = anonymous) with a write-only encrypted bind password, base DN, user filter containing `{username}`, username/email/display-name attributes, group base DN and group filter containing `{dn}`, timeout (500-30000 ms), TLS certificate verification, the bind mode, and the group-mapping switch with its group-name attribute. No secret is stored in the repository.
 
-Sign-in is `POST /auth/sso/ldap/login` (`{username, password}`, no session). Two bind modes, chosen in the settings: **search** (bind as the service account, search the base DN with the user filter, then bind as the found entry on a fresh connection) and **direct** (bind straight through the DN template containing `{username}`, then read that entry). An empty password is refused before any network call, and test/example addresses never get one (fake-safe). The username, email and display-name attributes map to the local account exactly like the OIDC callback: a first sign-in links by the directory email, an unknown address is created only when just-in-time provisioning is on and always as `pending_assignment`, allowed domains apply, and the session is the same proof-checked SSO session. When group mapping is on, the person's directory groups (`memberOf` plus the group search) map to local groups of the same name through `sso_ldap_group_links`: membership is replaced on each sign-in, a group SCIM owns is never touched, and a mapped group grants nothing by itself. Off or incompletely configured answers 403 before any network call; a wrong password, an unknown user and an unlinked account answer the same 401; an unreachable directory answers 502. Rate limiting is the local sign-in one (progressive per address, capped per identifier) and every attempt writes an audit row (a failure records only a hash of the user name). Enabling LDAP requires the address, then a base DN and user filter (search mode) or a direct-bind DN template; a bind DN also requires its password. `POST /settings/sso/test-connection` with `provider: "ldap"` performs one service-account bind and answers `ok: false` with a plain detail when LDAP is off, incomplete, unreachable or a test/example address; it never returns the password.
+Sign-in is `POST /auth/sso/ldap/sign-in` (`{username, password}`, no session). Two bind modes, chosen in the settings: **search** (bind as the service account, search the base DN with the user filter, then bind as the found entry on a fresh connection) and **direct** (bind straight through the DN template containing `{username}`, then read that entry). An empty password is refused before any network call, and test/example addresses never get one (fake-safe). The username, email and display-name attributes map to the local account exactly like the OIDC callback: a first sign-in links by the directory email, an unknown address is created only when just-in-time provisioning is on and always as `pending_assignment`, allowed domains apply, and the session is the same proof-checked SSO session. When group mapping is on, the person's directory groups (`memberOf` plus the group search) map to local groups of the same name through `sso_ldap_group_links`: membership is replaced on each sign-in, a group SCIM owns is never touched, and a mapped group grants nothing by itself. Off or incompletely configured answers 403 before any network call; a wrong password, an unknown user and an unlinked account answer the same 401; an unreachable directory answers 502. Rate limiting is the local sign-in one (progressive per address, capped per identifier) and every attempt writes an audit row (a failure records only a hash of the user name). Enabling LDAP requires the address, then a base DN and user filter (search mode) or a direct-bind DN template; a bind DN also requires its password. `POST /settings/sso/test-connection` with `provider: "ldap"` performs one service-account bind and answers `ok: false` with a plain detail when LDAP is off, incomplete, unreachable or a test/example address; it never returns the password.
 
 ## Completion (batch D acceptance, same carrier)
 
@@ -126,7 +126,7 @@ URL, IdP entity id, IdP certificate, or an expired client-secret date).
 - Public door: `GET /settings/sso/public` names only carriers that are on;
   a carrier that is off returns no availability flag, no button text and no
   login URL.
-- Single logout: OIDC front-channel logout (`GET /auth/sso/oidc/logout`,
+- Single logout: OIDC front-channel logout (`GET /auth/sso/oidc/sign-out`,
   issuer + sid stored at sign-in), OIDC RP-initiated logout
   (`GET /auth/sso/oidc/rp-logout`, signed-in: local sessions are revoked
   first, then the browser is sent to the provider end-session endpoint from
@@ -135,7 +135,7 @@ URL, IdP entity id, IdP certificate, or an expired client-secret date).
   (`POST /auth/sso/saml/slo`, signed LogoutRequest verified against the IdP
   certificate; the SLO URL is imported from IdP metadata and the SP
   metadata advertises the SLO endpoint) and SAML SP-initiated logout
-  (`GET /auth/sso/saml/logout`, signed-in: local sessions are revoked first,
+  (`GET /auth/sso/saml/sign-out`, signed-in: local sessions are revoked first,
   then the browser is sent to the IdP SLO URL with a deflated LogoutRequest
   naming the stored NameID). All revoke the person's live sessions and
   audit `sso_single_logout`; unsigned or foreign requests revoke nothing.

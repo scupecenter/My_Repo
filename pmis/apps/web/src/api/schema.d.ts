@@ -5099,7 +5099,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/auth/sso/ldap/login": {
+    "/auth/sso/ldap/sign-in": {
         parameters: {
             query?: never;
             header?: never;
@@ -5129,7 +5129,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/auth/sso/saml/login": {
+    "/auth/sso/saml/sign-in": {
         parameters: {
             query?: never;
             header?: never;
@@ -5196,7 +5196,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/auth/sso/oidc/login": {
+    "/auth/sso/oidc/sign-in": {
         parameters: {
             query?: never;
             header?: never;
@@ -5240,7 +5240,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/auth/sso/oidc/logout": {
+    "/auth/sso/oidc/sign-out": {
         parameters: {
             query?: never;
             header?: never;
@@ -5307,7 +5307,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/auth/sso/saml/logout": {
+    "/auth/sso/saml/sign-out": {
         parameters: {
             query?: never;
             header?: never;
@@ -5575,7 +5575,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/auth/saml/login/{id}": {
+    "/auth/saml/sign-in/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -9358,7 +9358,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/me/trusted-devices/{device_id}/revoke": {
+    "/me/trusted-devices/{device_id}/revocation": {
         parameters: {
             query?: never;
             header?: never;

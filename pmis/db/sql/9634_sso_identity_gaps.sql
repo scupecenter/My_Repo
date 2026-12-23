@@ -51,7 +51,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
     'button_text_en', i.button_text_en, 'button_text_ar', i.button_text_ar,
     'enabled', i.enabled, 'version', i.version,
     'linked_users', (SELECT count(*) FROM public.sso_identities x WHERE x.saml_idp_id = i.id),
-    'login_url', '/api/v1/auth/saml/login/' || i.id::text,
+    'login_url', '/api/v1/auth/saml/sign-in/' || i.id::text,
     'created_at', i.created_at, 'updated_at', i.updated_at)
 $$;
 
@@ -76,7 +76,7 @@ BEGIN
   RETURN jsonb_build_object('items', COALESCE((
     SELECT jsonb_agg(jsonb_build_object(
       'id', i.id, 'label', i.label, 'label_ar', i.label_ar, 'sort_order', i.sort_order, 'button_text_en', i.button_text_en, 'button_text_ar', i.button_text_ar,
-      'login_url', '/api/v1/auth/saml/login/' || i.id::text) ORDER BY i.sort_order, i.label, i.created_at)
+      'login_url', '/api/v1/auth/saml/sign-in/' || i.id::text) ORDER BY i.sort_order, i.label, i.created_at)
     FROM public.saml_idps i WHERE i.enabled AND i.cert_enc IS NOT NULL), '[]'::jsonb));
 END $$;
 

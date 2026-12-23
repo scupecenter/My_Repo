@@ -26,7 +26,7 @@ provider data, tests the connection, then activates — no code afterwards.
    (`POST /settings/integrations/saml/idps/:id/test-connection`, disabled
    providers included: completeness, certificate, metadata drift, live
    SSO/SLO endpoints). The sign-in page lists every enabled provider in
-   sign-in order (`GET /auth/saml/providers`, `GET /auth/saml/login/:id`);
+   sign-in order (`GET /auth/saml/providers`, `GET /auth/saml/sign-in/:id`);
    the sign-in state is bound to the provider that started it and the ACS
    refuses an unknown, disabled or mismatched issuer. Single logout runs per
    provider in both directions (the linked provider's SLO URL and NameID

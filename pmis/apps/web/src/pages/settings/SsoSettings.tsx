@@ -295,7 +295,7 @@ export function SsoSettings() {
         <div className="mt-3 space-y-2">
           {testRow('oidc', t('sso.test_oidc'))}
           {uris && (
-            <a className="btn" data-testid="sso-test-signin" href="/api/v1/auth/sso/oidc/login?redirect_after=/admin/settings/security/sso">{t('sso.test_signin')}</a>
+            <a className="btn" data-testid="sso-test-signin" href="/api/v1/auth/sso/oidc/sign-in?redirect_after=/admin/settings/security/sso">{t('sso.test_signin')}</a>
           )}
         </div>
       </fieldset>
@@ -429,7 +429,7 @@ export function SsoSettings() {
             </label>
           ))}
           {testRow('saml', t('sso.test_saml'))}
-          <p className="text-sm"><a className="btn" data-testid="sso-saml-logout" href="/api/v1/auth/sso/saml/logout">{t('sso.saml_logout')}</a>{' '}<a className="btn" data-testid="sso-oidc-rp-logout" href="/api/v1/auth/sso/oidc/rp-logout">{t('sso.oidc_rp_logout')}</a></p>
+          <p className="text-sm"><a className="btn" data-testid="sso-saml-logout" href="/api/v1/auth/sso/saml/sign-out">{t('sso.saml_logout')}</a>{' '}<a className="btn" data-testid="sso-oidc-rp-logout" href="/api/v1/auth/sso/oidc/rp-logout">{t('sso.oidc_rp_logout')}</a></p>
           {uris && (
             <p className="text-sm"><span className="font-semibold">{t('sso.saml_metadata')}: </span>
               <a dir="ltr" className="break-all text-accentText underline" data-testid="sso-saml-metadata" href={uris.saml_metadata} target="_blank" rel="noreferrer">{uris.saml_metadata}</a>

@@ -90,7 +90,7 @@ describe('SSO identity completion (9633)', () => {
       .filter((i) => String(i.label).includes(TAG));
     expect(listed).toHaveLength(2);
     const login = await request(app.getHttpServer())
-      .get(`${API}/auth/saml/login/${one.body.id}`).redirects(0);
+      .get(`${API}/auth/saml/sign-in/${one.body.id}`).redirects(0);
     expect(login.status).toBe(302);
     expect(String(login.headers.location)).toContain(`https://idp1-${TAG}.example.invalid/sso?SAMLRequest=`);
     const pub = await request(app.getHttpServer()).get(`${API}/settings/sso/public`);

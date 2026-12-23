@@ -390,7 +390,7 @@ export { cleanNavLayout, customWidgetItems, flowConfig, getUiFeaturesSection, ou
 
 /** SSO (migration 9632): the read view of the SSO settings; the callback paths are fixed, the full redirect URIs need the app URL (null in the mock). */
 const ssoView = () => ({ ...sso, saml_available: true,
-  callback_paths: { oidc: '/api/v1/auth/sso/oidc/callback', saml_acs: '/api/v1/auth/sso/saml/acs', saml_metadata: '/api/v1/auth/sso/saml/metadata', saml_login: '/api/v1/auth/sso/saml/login', saml_logout: '/api/v1/auth/sso/saml/logout', scim_users: '/api/v1/scim/v2/Users', scim_groups: '/api/v1/scim/v2/Groups', ldap_login: '/api/v1/auth/sso/ldap/login', oidc_logout: '/api/v1/auth/sso/oidc/logout', saml_slo: '/api/v1/auth/sso/saml/slo' },
+  callback_paths: { oidc: '/api/v1/auth/sso/oidc/callback', saml_acs: '/api/v1/auth/sso/saml/acs', saml_metadata: '/api/v1/auth/sso/saml/metadata', saml_login: '/api/v1/auth/sso/saml/sign-in', saml_logout: '/api/v1/auth/sso/saml/sign-out', scim_users: '/api/v1/scim/v2/Users', scim_groups: '/api/v1/scim/v2/Groups', ldap_login: '/api/v1/auth/sso/ldap/sign-in', oidc_logout: '/api/v1/auth/sso/oidc/sign-out', saml_slo: '/api/v1/auth/sso/saml/slo' },
   scim: { enabled: false, has_token: false }, redirect_uris: null, can_edit: isAdmin() });
 /** DIRECT-ACT-48: the PMO export settings with the PDF engine activation, kept like the API door. */
 let pmoExportState = { default_format: 'pdf', pdf_orientation: 'portrait', site_row_cap: 1500, bulk_max_sites: 50, include_cover: true, notify_on_done: false, pdf_engine_enabled: true, pdf_chromium_path: null as string | null, pdf_no_sandbox: false, updated_at: null as string | null, updated_by: null as { id: string; display_name: string; employee_id: string | null } | null, version: 1, can_edit: true };
@@ -2461,8 +2461,8 @@ export const settingsHandlers = [
     return HttpResponse.json(j, tag(j.version));
   }),
   /** SSO (migration 9632): single sign-on with Microsoft 365 / Entra ID, in memory, off by default. Secrets are write-only and never returned. */
-  http.get(`${B}/settings/sso/public`, () => { const samlOn = sso.enabled && sso.saml_enabled; return HttpResponse.json({ oidc_enabled: sso.enabled && sso.oidc_enabled, saml_enabled: samlOn, saml_login_url: samlOn ? `${B}/auth/sso/saml/login` : null, saml_button_text_en: samlOn ? sso.saml_button_text_en : null, saml_button_text_ar: samlOn ? sso.saml_button_text_ar : null, ldap_enabled: sso.enabled && sso.ldap_enabled, oidc_login_url: sso.enabled && sso.oidc_enabled ? `${B}/auth/sso/oidc/login` : null, ldap_login_url: sso.enabled && sso.ldap_enabled ? `${B}/auth/sso/ldap/login` : null, saml_providers: sso.enabled && sso.saml_enabled ? samlIdps.filter((i) => i.enabled).map((i) => ({ id: i.id, label: i.label, label_ar: i.label_ar ?? '', sort_order: i.sort_order ?? 0, button_text_en: i.button_text_en, button_text_ar: i.button_text_ar, login_url: `${B}/auth/saml/login/${i.id}` })) : [], enforce_sso: sso.enabled && sso.enforce_sso }); }),
-  http.post(`${B}/auth/sso/ldap/login`, () => (sso.enabled && sso.ldap_enabled
+  http.get(`${B}/settings/sso/public`, () => { const samlOn = sso.enabled && sso.saml_enabled; return HttpResponse.json({ oidc_enabled: sso.enabled && sso.oidc_enabled, saml_enabled: samlOn, saml_login_url: samlOn ? `${B}/auth/sso/saml/sign-in` : null, saml_button_text_en: samlOn ? sso.saml_button_text_en : null, saml_button_text_ar: samlOn ? sso.saml_button_text_ar : null, ldap_enabled: sso.enabled && sso.ldap_enabled, oidc_login_url: sso.enabled && sso.oidc_enabled ? `${B}/auth/sso/oidc/sign-in` : null, ldap_login_url: sso.enabled && sso.ldap_enabled ? `${B}/auth/sso/ldap/sign-in` : null, saml_providers: sso.enabled && sso.saml_enabled ? samlIdps.filter((i) => i.enabled).map((i) => ({ id: i.id, label: i.label, label_ar: i.label_ar ?? '', sort_order: i.sort_order ?? 0, button_text_en: i.button_text_en, button_text_ar: i.button_text_ar, login_url: `${B}/auth/saml/sign-in/${i.id}` })) : [], enforce_sso: sso.enabled && sso.enforce_sso }); }),
+  http.post(`${B}/auth/sso/ldap/sign-in`, () => (sso.enabled && sso.ldap_enabled
     ? problem(401, 'invalid_credentials', 'The identifier or the password is not correct.')
     : problem(403, 'action_forbidden', 'LDAP sign-in is off.'))),
   http.get(`${B}/settings/sso`, () => { const g = needAdmin(); if (g) return g; const j = ssoView(); return HttpResponse.json(j, tag(j.version)); }),
@@ -2631,7 +2631,7 @@ export const settingsHandlers = [
       metadata_url: String(b.metadata_url ?? ''), metadata_xml_set: !!(b.metadata_xml as string)?.trim(),
       button_text_en: String(b.button_text_en ?? 'Sign in with SAML'), button_text_ar: String(b.button_text_ar ?? 'تسجيل الدخول عبر SAML'),
       enabled: b.enabled === true, version: (existing?.version ?? 0) + 1, linked_users: 0,
-      login_url: `${B}/auth/saml/login/${id}`,
+      login_url: `${B}/auth/saml/sign-in/${id}`,
     };
     if (existing) Object.assign(existing, row); else samlIdps.push(row);
     return HttpResponse.json(row);
@@ -2658,7 +2658,7 @@ export const settingsHandlers = [
   }),
   http.get(`${B}/auth/saml/providers`, () => HttpResponse.json({
     items: sso.enabled && sso.saml_enabled
-      ? samlIdps.filter((i) => i.enabled).map((i) => ({ id: i.id, label: i.label, label_ar: i.label_ar ?? '', sort_order: i.sort_order ?? 0, button_text_en: i.button_text_en, button_text_ar: i.button_text_ar, login_url: `${B}/auth/saml/login/${i.id}` }))
+      ? samlIdps.filter((i) => i.enabled).map((i) => ({ id: i.id, label: i.label, label_ar: i.label_ar ?? '', sort_order: i.sort_order ?? 0, button_text_en: i.button_text_en, button_text_ar: i.button_text_ar, login_url: `${B}/auth/saml/sign-in/${i.id}` }))
       : [],
   })),
   http.put(`${B}/settings/sso/users/:user_id/link`, async ({ params, request }) => {

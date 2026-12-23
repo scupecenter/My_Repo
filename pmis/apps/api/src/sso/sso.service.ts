@@ -287,11 +287,11 @@ export class SsoService {
       saml_metadata: `${base}/api/v1/auth/sso/saml/metadata`,
       scim_users: `${base}/api/v1/scim/v2/Users`,
       scim_groups: `${base}/api/v1/scim/v2/Groups`,
-      oidc_logout: `${base}/api/v1/auth/sso/oidc/logout`,
+      oidc_logout: `${base}/api/v1/auth/sso/oidc/sign-out`,
       oidc_rp_logout: `${base}/api/v1/auth/sso/oidc/rp-logout`,
       oidc_post_logout: `${base}/login`,
       saml_slo: `${base}/api/v1/auth/sso/saml/slo`,
-      saml_logout: `${base}/api/v1/auth/sso/saml/logout`,
+      saml_logout: `${base}/api/v1/auth/sso/saml/sign-out`,
     };
   }
 
@@ -422,11 +422,11 @@ export class SsoService {
       oidc_enabled: on && cfg.oidc_enabled === true,
       saml_enabled: samlOn,
       ldap_enabled: on && cfg.ldap_enabled === true,
-      saml_login_url: defaultReady ? '/api/v1/auth/sso/saml/login' : null,
+      saml_login_url: defaultReady ? '/api/v1/auth/sso/saml/sign-in' : null,
       saml_button_text_en: defaultReady ? (cfg.saml_button_text_en || 'Sign in with SAML') : null,
       saml_button_text_ar: defaultReady ? (cfg.saml_button_text_ar || 'تسجيل الدخول عبر SAML') : null,
-      oidc_login_url: on && cfg.oidc_enabled === true ? '/api/v1/auth/sso/oidc/login' : null,
-      ldap_login_url: on && cfg.ldap_enabled === true ? '/api/v1/auth/sso/ldap/login' : null,
+      oidc_login_url: on && cfg.oidc_enabled === true ? '/api/v1/auth/sso/oidc/sign-in' : null,
+      ldap_login_url: on && cfg.ldap_enabled === true ? '/api/v1/auth/sso/ldap/sign-in' : null,
       saml_providers: providers,
       enforce_sso: on && cfg.enforce_sso === true,
     };
@@ -635,7 +635,7 @@ export class SsoService {
   }
 
   // ---- OIDC (Microsoft Entra ID) ----
-  /** GET /auth/sso/oidc/login: builds the Entra authorization URL (PKCE, state + nonce in a 10-minute server row). */
+  /** GET /auth/sso/oidc/sign-in: builds the Entra authorization URL (PKCE, state + nonce in a 10-minute server row). */
   async oidcLogin(ip: string | null, redirectAfter: string, loginHint?: string): Promise<{ url: string; state: string }> {
     const wait = await this.limiter.hit(`sso:oidc:ip:${ip ?? 'unknown'}`, SSO_PUBLIC_LIMIT);
     if (wait) throw problems.rateLimited(wait);
@@ -777,7 +777,7 @@ export class SsoService {
 
   // ---- LDAP sign-in ----
   /**
-   * POST /auth/sso/ldap/login: verifies the password against the directory (search + bind, or direct bind,
+   * POST /auth/sso/ldap/sign-in: verifies the password against the directory (search + bind, or direct bind,
    * per the stored settings), then links or provisions the local account exactly like the OIDC callback
    * (first sign-in links by the directory email; an unknown address is created only when JIT is on, always
    * pending_assignment) and issues the same proof-checked SSO session. Off or incompletely configured is a
@@ -961,7 +961,7 @@ export class SsoService {
       cfg.saml_require_signed_assertions !== false, slo);
   }
 
-  /** GET /auth/sso/saml/login: starts SP-initiated sign-in; the AuthnRequest id is the single-use state (10 minutes, cookie-bound). */
+  /** GET /auth/sso/saml/sign-in: starts SP-initiated sign-in; the AuthnRequest id is the single-use state (10 minutes, cookie-bound). */
   async samlLogin(ip: string | null, redirectAfter: string, idpId?: string): Promise<{ url: string; state: string }> {
     const wait = await this.limiter.hit(`sso:saml:ip:${ip ?? 'unknown'}`, SSO_PUBLIC_LIMIT);
     if (wait) throw problems.rateLimited(wait);
@@ -1176,7 +1176,7 @@ export class SsoService {
   }
 
   // ---- Single logout ----
-  /** GET /auth/sso/oidc/logout?iss&sid: Entra front-channel logout. The issuer must be this tenant's;
+  /** GET /auth/sso/oidc/sign-out?iss&sid: Entra front-channel logout. The issuer must be this tenant's;
    *  the sid names the session Entra ended. Revokes that person's live sessions; always answers 200
    *  with an empty body shape so Entra never retries a person who is already out. */
   async oidcFrontChannelLogout(ip: string | null, query: { iss?: unknown; sid?: unknown }): Promise<Json> {
@@ -1234,7 +1234,7 @@ export class SsoService {
   }
 
   /**
-   * GET /auth/sso/saml/logout (signed-in): SP-initiated single logout. The person's local
+   * GET /auth/sso/saml/sign-out (signed-in): SP-initiated single logout. The person's local
    * sessions are revoked first, then the browser is sent to the IdP SLO URL with the
    * LogoutRequest for their NameID. Without SAML, an IdP SLO URL or a SAML identity, it
    * answers the plain signed-out redirect and revokes nothing extra.

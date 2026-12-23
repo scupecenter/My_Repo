@@ -109,7 +109,7 @@ export class MeController {
     return this.mySessions.revokeAllTrustedDevices();
   }
 
-  @Post('trusted-devices/:id/revoke')
+  @Post('trusted-devices/:id/revocation')
   @HttpCode(200)
   revokeTrustedDevice(@Auth() auth: AuthContext, @Param('id') id: string) {
     return this.mySessions.revokeTrustedDevice(auth, id);

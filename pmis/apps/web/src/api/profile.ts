@@ -165,7 +165,7 @@ export const useMyTrustedDevices = () => useQuery({ queryKey: ['my-trusted-devic
 export function useForgetMyTrustedDevice() {
   const qc = useQueryClient();
   return useMutation<{ revoked_count: number }, ApiError, string>({
-    mutationFn: (id) => api.post(`/me/trusted-devices/${id}/revoke`, { body: {} }),
+    mutationFn: (id) => api.post(`/me/trusted-devices/${id}/revocation`, { body: {} }),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['my-trusted-devices'] }); },
   });
 }

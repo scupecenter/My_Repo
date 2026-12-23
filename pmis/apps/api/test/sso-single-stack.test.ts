@@ -38,14 +38,14 @@ describe('single SSO stack (item 23)', () => {
     // the auth doors stay in src/sso. One stack, two controller files.
     const c = read('sso/sso.controller.ts') + read('settings/sso-settings.controller.ts');
     for (const door of ["@Get('public')", "@Get()", "@Put()", "@Delete()",
-      "@Post('test-connection')", "@Get('oidc/login')", "@Get('oidc/callback')",
-      "@Get('oidc/logout')", "@Get('saml/login')", "@Post('saml/acs')",
-      "@Get('saml/metadata')", "@Post('saml/slo')", "@Post('ldap/login')",
+      "@Post('test-connection')", "@Get('oidc/sign-in')", "@Get('oidc/callback')",
+      "@Get('oidc/sign-out')", "@Get('saml/sign-in')", "@Post('saml/acs')",
+      "@Get('saml/metadata')", "@Post('saml/slo')", "@Post('ldap/sign-in')",
       // Identity completion (9633): preset, multiple IdPs, consent linking, Identity page.
       "@Controller('settings/m365-sso')", "@Controller('settings/integrations/saml')",
       "@Controller('auth/saml')", "@Get('identity')", "@Put('users/:user_id/link')",
       "@Get('users/:user_id/link')", "@Put('sp')", "@Put('idps/:id')", "@Delete('idps/:id')",
-      "@Get('providers')", "@Get('login/:id')"]) {
+      "@Get('providers')", "@Get('sign-in/:id')"]) {
       expect(c, door).toContain(door);
     }
   });

@@ -27,7 +27,7 @@ interface LdapLoginResult {
 export function useLdapLogin() {
   const qc = useQueryClient();
   return useMutation<LdapLoginResult, ApiError, { username: string; password: string }>({
-    mutationFn: (body) => api.post<LdapLoginResult>('/auth/sso/ldap/login', { body }),
+    mutationFn: (body) => api.post<LdapLoginResult>('/auth/sso/ldap/sign-in', { body }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['session'] });
       void qc.invalidateQueries({ queryKey: ['me'] });

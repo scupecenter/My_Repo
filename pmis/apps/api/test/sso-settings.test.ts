@@ -82,19 +82,19 @@ describe('SSO settings (9632)', () => {
     expect(got.body.oidc_issuer_url).toBe('');
     expect(got.body.ldap_ca_certificate_set).toBe(false);
     expect(got.body).not.toHaveProperty('ldap_ca_certificate');
-    expect(got.body.callback_paths.saml_logout).toBe('/api/v1/auth/sso/saml/logout');
+    expect(got.body.callback_paths.saml_logout).toBe('/api/v1/auth/sso/saml/sign-out');
     const ldapTest = await api.call('post', '/settings/sso/test-connection', { provider: 'ldap' });
     expect(ldapTest.status).toBe(200);
     expect(ldapTest.body.ok).toBe(false);
   });
 
   it('OIDC login when disabled is refused', async () => {
-    const r = await request(app.getHttpServer()).get(`${API}/auth/sso/oidc/login`);
+    const r = await request(app.getHttpServer()).get(`${API}/auth/sso/oidc/sign-in`);
     expect(r.status).toBe(403);
   });
 
   it('LDAP login when disabled is a plain refusal with no session (9632)', async () => {
-    const r = await request(app.getHttpServer()).post(`${API}/auth/sso/ldap/login`)
+    const r = await request(app.getHttpServer()).post(`${API}/auth/sso/ldap/sign-in`)
       .send({ username: 'john', password: 'secret' });
     expect(r.status).toBe(403);
     expect(r.headers['set-cookie']).toBeUndefined();
@@ -160,12 +160,12 @@ describe('SSO settings (9632)', () => {
     const tested = await api.call('post', '/settings/sso/test-connection', { provider: 'saml' });
     expect(tested.status).toBe(200);
     expect(tested.body.ok).toBe(true);
-    const login = await request(app.getHttpServer()).get(`${API}/auth/sso/saml/login`).redirects(0);
+    const login = await request(app.getHttpServer()).get(`${API}/auth/sso/saml/sign-in`).redirects(0);
     expect(login.status).toBe(302);
     expect(String(login.headers.location)).toContain('https://idp.example.invalid/sso?SAMLRequest=');
     const pub = await request(app.getHttpServer()).get(`${API}/settings/sso/public`);
     expect(pub.body.saml_enabled).toBe(true);
-    expect(pub.body.saml_login_url).toBe('/api/v1/auth/sso/saml/login');
+    expect(pub.body.saml_login_url).toBe('/api/v1/auth/sso/saml/sign-in');
   });
 
   it('SCIM Groups create / read / patch / deactivate (9632)', async () => {
@@ -223,7 +223,7 @@ describe('SSO settings (9632)', () => {
     expect(saved.body.ldap_enabled).toBe(true);
     expect(saved.body.ldap_bind_mode).toBe('search');
 
-    const login = await request(app.getHttpServer()).post(`${API}/auth/sso/ldap/login`)
+    const login = await request(app.getHttpServer()).post(`${API}/auth/sso/ldap/sign-in`)
       .send({ username: 'john', password: 'secret' });
     expect(login.status).toBe(502); // fake-safe: the test address never gets a network call
     expect(login.headers['set-cookie']).toBeUndefined();
@@ -315,10 +315,10 @@ describe('SSO settings (9632)', () => {
   it('front-channel logout needs this tenant issuer and revokes by sid (batch D)', async () => {
     const { api } = await adminApi(app, db);
     const got = await api.call('get', '/settings/sso');
-    expect(got.body.callback_paths.oidc_logout).toBe('/api/v1/auth/sso/oidc/logout');
+    expect(got.body.callback_paths.oidc_logout).toBe('/api/v1/auth/sso/oidc/sign-out');
     expect(got.body.callback_paths.saml_slo).toBe('/api/v1/auth/sso/saml/slo');
     const wrongIss = await request(app.getHttpServer())
-      .get(`${API}/auth/sso/oidc/logout?iss=${encodeURIComponent('https://login.microsoftonline.com/other/v2.0')}&sid=abc`);
+      .get(`${API}/auth/sso/oidc/sign-out?iss=${encodeURIComponent('https://login.microsoftonline.com/other/v2.0')}&sid=abc`);
     expect(wrongIss.status).toBe(200);
     expect(wrongIss.body.ok).toBe(false);
     const rpLogoutAnon = await request(app.getHttpServer()).get(`${API}/auth/sso/oidc/rp-logout`).redirects(0);
