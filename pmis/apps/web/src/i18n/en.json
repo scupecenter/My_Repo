@@ -15596,7 +15596,19 @@
     "min": "Min",
     "max": "Max",
     "of_rows": "Total of {{count}} loaded rows",
-    "fn_for": "Function for the total of {{col}}"
+    "fn_for": "Function for the total of {{col}}",
+    "bar_local": "Selected {{count}} of {{loaded}} loaded rows — local total, selected rows only",
+    "bar_reference": "The server total over the {{filtered}} filtered rows is the reference figure; this bar totals the selection only.",
+    "bar_pmo_reference": "PMO: this bar is a local total over the selected rows only. The server total over the {{filtered}} filtered rows is the decision reference.",
+    "bar_pmo_server": "Server total over the filtered rows: {{value}}.",
+    "bar_server_short": "server, filtered",
+    "bar_show": "Show",
+    "bar_export": "Include totals in the export",
+    "pmo_exposure": "Total risk exposure",
+    "pmo_benefits": "Total benefits value",
+    "pmo_contracts": "Total contracts value",
+    "export_scope": "Totals (over the exported filtered rows)",
+    "export_scope_selected": "Totals (over the selected rows)"
   },
   "siteHub": {
     "title": "Site Hub",
