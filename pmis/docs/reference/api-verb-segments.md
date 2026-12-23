@@ -45,7 +45,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | `retry` | 1 | `POST /admin/mail/outbox/:id/retry` |
 | `refresh` | 2 | `POST /reports/source-index/:sourceKey/refresh` |
 | `purge` | 2 | `POST /admin/voice-notes/purge` |
-| `reset` | 2 | `POST /settings/client-setup/commercial-checklist/reset` |
+| `reset` | 3 | `POST /settings/client-setup/commercial-checklist/reset`, `POST /settings/durable-jobs/circuits/reset` (durable job circuit reset, #4282) |
 | `restore` | 5 | `POST /recycle-bin/:id/restore` |
 | `archive` | 15 | `GET /audit-log/archive` |
 | `start` | 7 | `POST /auth/local/2fa/enrol/start` |

@@ -126,6 +126,33 @@ export class DbCallService {
       throw p;
     }
   }
+
+  /** One `AS j` door statement on a caller-owned transaction (the durable job enqueue joining the business write). */
+  async jsonOnTx<T>(tx: Tx, sql: Prisma.Sql): Promise<T> {
+    const rows = await tx.$queryRaw<{ j: T }[]>(sql);
+    return rows[0]!.j;
+  }
+
+  /**
+   * One `AS j` door statement in its own transaction after a prepare step
+   * (the durable job worker doors: prepare applies the signed job context,
+   * so the database caller check sees the job, never a bare connection).
+   */
+  async jsonInOwnTransaction<T>(prepare: (tx: Tx) => Promise<void>, sql: Prisma.Sql): Promise<T> {
+    return this.db.client.$transaction(async (tx) => {
+      await prepare(tx as Tx);
+      const rows = await tx.$queryRaw<{ j: T }[]>(sql);
+      return rows[0]!.j;
+    });
+  }
+
+  /** Row-returning door statement in its own transaction after a prepare step (the durable job claim). */
+  async rowsInOwnTransaction<T>(prepare: (tx: Tx) => Promise<void>, sql: Prisma.Sql): Promise<T[]> {
+    return this.db.client.$transaction(async (tx) => {
+      await prepare(tx as Tx);
+      return tx.$queryRaw<T[]>(sql);
+    });
+  }
 }
 
 /** A database handle whose transaction can run the raw door call below. */
