@@ -128,7 +128,33 @@ export interface SteeringCommitteeClear {
   settings_rows: number; submissions_kept: number; decisions_kept: number;
   evidence_kept: number; note?: string;
 }
+interface SteeringUnification {
+  settings: {
+    enabled: boolean; mirror_legacy_to_steering: boolean; mirror_steering_to_legacy: boolean;
+    default_committee_code: string; default_committee_name_en: string;
+    default_committee_name_ar: string; route_proposals_to_plc_decisions: boolean;
+    route_decisions_to_pmo_register: boolean; route_decisions_to_initiation: boolean;
+    route_votes_to_plc22: boolean; route_votes_to_plc_decisions: boolean; version: number;
+  };
+  links: number;
+  sources: Record<string, { total: number; linked: number }>;
+}
+interface SteeringRoutedProposal {
+  submission_id: string; committee_id: string; plc_decision_id: string | null;
+  stage: string; next_level: string; exceeds_pmo_delegation: boolean;
+  delegation_calc: Record<string, unknown>; idempotent_replay?: boolean;
+}
+interface SteeringRoutedDecision {
+  decision_id: string; decision_ref: string; submission_id: string; stage: string;
+  returned_to_id: string; ack_deadline: string | null;
+  pmo_register_id: string | null; plc_decision_id: string | null;
+  initiation_decision_id: string | null; idempotent_replay?: boolean;
+}
 const KEY = ['steering-committee'] as const;
+export const useSteeringUnification = () => useQuery({
+  queryKey: [...KEY, 'unification'] as const, retry: false,
+  queryFn: () => api.get<SteeringUnification>('/steering-committee/unification'),
+});
 export const useSteeringCommittee = (submissionId?: string | null) => useQuery({
   queryKey: [...KEY, submissionId ?? 'all'] as const, retry: false,
   queryFn: () => api.get<SteeringScreen>(
@@ -175,5 +201,13 @@ export function useSteeringOps() {
     activationWipe: useMutation({ mutationFn: (body: { reason: string }) => api.post('/steering-committee/activation-wipe', { body }), ...opts }),
     committeeClear: useMutation<SteeringCommitteeClear, ApiError, { reason: string; committee_id: string }>({
       mutationFn: (body) => api.post('/steering-committee/committee-clear', { body }), ...opts }),
+    unificationSettings: useMutation<SteeringUnification, ApiError, Record<string, unknown>>({
+      mutationFn: (body) => api.put('/steering-committee/unification/settings', { body }), ...opts }),
+    unificationBackfill: useMutation<SteeringUnification, ApiError, { reason: string }>({
+      mutationFn: (body) => api.post('/steering-committee/unification/backfill', { body }), ...opts }),
+    routeProposal: useMutation<SteeringRoutedProposal, ApiError, Record<string, unknown>>({
+      mutationFn: (body) => api.post('/steering-committee/unification/proposals', { body }), ...opts }),
+    routeDecision: useMutation<SteeringRoutedDecision, ApiError, Record<string, unknown>>({
+      mutationFn: (body) => api.post('/steering-committee/unification/decisions', { body }), ...opts }),
   };
 }

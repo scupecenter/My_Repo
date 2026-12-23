@@ -4,7 +4,7 @@ import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { renderApp, signIn } from '@/test/utils';
 import { SETTINGS_TABS, SettingsRoutes } from './Settings';
-import { SETTINGS_GOALS, SETTINGS_GROUPS } from './settingsGroups';
+import { PMO_SETTINGS_AREAS, SETTINGS_GOALS, SETTINGS_GROUPS } from './settingsGroups';
 import { sectionInfo } from './SettingsHome';
 import { BRANDS, type Brand } from '@/lib/brands';
 import { BrandPreview, brandSwatch, CARBON_PREVIEW_SWATCH } from './Identity';
@@ -20,6 +20,57 @@ describe('Settings layout (grouped sidebar, start page, cards, goals)', () => {
   });
   it('every goal target is a real section or tab', () => {
     for (const g of SETTINGS_GOALS) for (const id of g.targets) expect(sectionInfo(id, true), `${g.key}: ${id}`).not.toBeNull();
+  });
+
+  it('every PMO area points at a real section', () => {
+    for (const a of PMO_SETTINGS_AREAS) {
+      expect(a.to, a.key).toBeTruthy();
+      const id = a.to!.replace('/admin/settings/', '');
+      expect(sectionInfo(id, true), `${a.key}: ${id}`).not.toBeNull();
+    }
+  });
+  it('the start page lists the four hubs with every tab and its page count, and goal labels are words', async () => {
+    await signIn('pm');
+    open();
+    expect(await screen.findByTestId('settings-hubs')).toBeInTheDocument();
+    let tabs = 0; let pages = 0;
+    for (const g of SETTINGS_GROUPS) {
+      expect(screen.getByTestId(`settings-hub-${g.key}`)).toBeInTheDocument();
+      expect(screen.getByTestId(`settings-hub-link-${g.key}`)).toHaveAttribute('href', `/admin/settings/group/${g.key}`);
+      for (const k of g.tabs) {
+        const tab = SETTINGS_TABS.find((x) => x.key === k)!;
+        const n = tab.sections.length > 0 ? tab.sections.length : 1;
+        tabs += 1; pages += n;
+        expect(screen.getByTestId(`settings-hub-tab-${k}`)).toBeInTheDocument();
+        expect(screen.getByTestId(`settings-hub-tab-count-${k}`)).toHaveTextContent(String(n));
+      }
+      const hubPages = g.tabs.reduce((sum, k) => { const tab = SETTINGS_TABS.find((x) => x.key === k)!; return sum + (tab.sections.length > 0 ? tab.sections.length : 1); }, 0);
+      expect(screen.getByTestId(`settings-hub-count-${g.key}`)).toHaveTextContent(`${g.tabs.length} tabs · ${hubPages} pages`);
+    }
+    expect(tabs).toBe(SETTINGS_TABS.length);
+    expect(pages).toBe(SETTINGS_TABS.reduce((sum, tab) => sum + (tab.sections.length > 0 ? tab.sections.length : 1), 0));
+    for (const g of SETTINGS_GOALS) {
+      const card = screen.getByTestId(`settings-goal-${g.key}`);
+      expect(card.textContent).not.toContain('settings.goal');
+      expect(card.querySelector('h3')?.textContent?.trim()).not.toBe('');
+    }
+  });
+  it('All settings is grouped by hub, and the PMO hub lists every PMO section', async () => {
+    await signIn('pm');
+    const { unmount } = open('/all');
+    expect(await screen.findByTestId('settings-index')).toBeInTheDocument();
+    for (const g of SETTINGS_GROUPS) {
+      const group = screen.getByTestId(`settings-index-group-${g.key}`);
+      for (const k of g.tabs) expect(group.querySelector(`[data-testid="settings-index-${k}"]`), `${g.key}/${k}`).not.toBeNull();
+    }
+    unmount();
+    open('/group/pmo');
+    expect(await screen.findByTestId('settings-pmo-page')).toBeInTheDocument();
+    for (const a of PMO_SETTINGS_AREAS) expect(screen.getByTestId(`settings-pmo-area-${a.key}`)).toBeInTheDocument();
+    for (const x of SETTINGS_TABS.find((t) => t.key === 'pmo')!.sections) {
+      // findByTestId, not getByTestId: the admin-only cycle card appears once the signed-in person loads.
+      expect(await screen.findByTestId(`settings-card-pmo-${x.key}`)).toHaveAttribute('href', `/admin/settings/pmo/${x.key}#setting:pmo.${x.key}`);
+    }
   });
   it('the start page shows the large search, the goals strip and the sidebar groups', async () => {
     await signIn('pm');

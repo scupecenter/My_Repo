@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { DbService } from '../db/db.service';
+import { Prisma } from '../generated/prisma/client';
+import { DbCallService } from '../db/db-call.service';
 import { AccessService } from '../access/access.service';
 import { z } from 'zod';
 
@@ -40,21 +41,21 @@ export const stateKindColoursSchema = z.object({
 @Injectable()
 export class StateKindColoursService {
   constructor(
-    private readonly db: DbService,
+    private readonly db: DbCallService,
     private readonly access: AccessService,
   ) {}
 
   async get() {
-    const rows = await this.db.tx.$queryRaw<{ json: unknown }[]>`
-      SELECT public.state_kind_colours_json() AS json`;
+    const rows = await this.db.rows<{ json: unknown }>(Prisma.sql`
+      SELECT public.state_kind_colours_json() AS json`);
     return rows[0]?.json;
   }
 
   async save(input: z.infer<typeof stateKindColoursSchema>) {
     await this.access.requireAdmin('admin.settings', 'edit');
-    const rows = await this.db.tx.$queryRaw<{ json: unknown }[]>`
+    const rows = await this.db.rows<{ json: unknown }>(Prisma.sql`
       SELECT public.admin_save_state_kind_colours(
-        ${JSON.stringify(input.colours)}::jsonb, ${input.reason}::text, ${input.version}::int) AS json`;
+        ${JSON.stringify(input.colours)}::jsonb, ${input.reason}::text, ${input.version}::int) AS json`);
     return rows[0]?.json;
   }
 }
