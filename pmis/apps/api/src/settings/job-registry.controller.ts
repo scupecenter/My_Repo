@@ -27,6 +27,27 @@ export class JobRegistryController {
     return r;
   }
 
+  @Get('loop-activation')
+  async loopActivation(@Res({ passthrough: true }) res: Response): Promise<Json> {
+    const r = await this.svc.loopActivation();
+    if (typeof r.version === 'number') res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  @Post('loop-activation/:code/tests')
+  async testLoopActivation(@Param('code') code: string, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<Json> {
+    const r = await this.svc.testLoopActivation(code, body);
+    if (typeof r.version === 'number') res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  @Put('loop-activation/:code')
+  async setLoopActivation(@Auth() auth: AuthContext, @Param('code') code: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<Json> {
+    const r = await this.svc.setLoopActivation(auth, code, ifMatch, body);
+    if (typeof r.version === 'number') res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
   @Get('registry')
   async settingsRegistry(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response): Promise<Json> {
     const r = await this.svc.settingsRegistry(auth);

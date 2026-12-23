@@ -28823,15 +28823,20 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/durable-jobs": {
+    "/settings/loop-activation": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** The durable job monitor (0.15.99996) */
-        get: operations["getDurableJobs"];
+        /**
+         * The four fail-closed loops and their activation prerequisites (0.15.99994)
+         * @description 0.15.99995. Every signed-in user reads sales_readiness, ext_sync, jira_sync and approval_escalation with
+         *     is_active, checks (key, ok), missing keys, last_test and can_activate. No secret value is ever returned.
+         *     ETag of the registry version.
+         */
+        get: operations["getLoopActivation"];
         put?: never;
         post?: never;
         delete?: never;
@@ -28840,7 +28845,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/durable-jobs/settings": {
+    "/settings/loop-activation/{code}/tests": {
         parameters: {
             query?: never;
             header?: never;
@@ -28848,43 +28853,35 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Save the durable job engine settings (admin.settings edit, reason, version, audited) */
-        put: operations["setDurableJobSettings"];
+        put?: never;
+        /**
+         * Run and record the activation test of one fail-closed loop (System Admin, reason, audited)
+         * @description 0.15.99994. Computes the loop prerequisites live, records the result and audits `loop_activation_test`.
+         *     Switches nothing; a failed test names the missing conditions in checks/missing.
+         */
+        post: operations["testLoopActivation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/loop-activation/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Activate or deactivate one fail-closed loop (System Admin, reason, If-Match, audited)
+         * @description 0.15.99994. Activation requires every prerequisite holding at that moment, a passing activation test in
+         *     the last 24 hours and a fresh step-up; otherwise 422 `validation_failed` names each missing condition and
+         *     the loop stays off. Deactivation is always allowed with a reason. Audited as `loop_activation_update`.
+         */
+        put: operations["setLoopActivation"];
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/durable-jobs/dead/{id}/requeue": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Requeue one dead-letter durable job (admin.settings edit, reason, audited) */
-        post: operations["requeueDurableDeadJob"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/durable-jobs/circuits/reset": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Reset one durable job circuit breaker (admin.settings edit, reason, audited) */
-        post: operations["resetDurableJobCircuit"];
         delete?: never;
         options?: never;
         head?: never;
@@ -66385,6 +66382,39 @@ export interface components {
                 code: string;
                 is_active: boolean;
             }[];
+        };
+        /** @description 0.15.99994. The four fail-closed loops with prerequisites and activation state. */
+        LoopActivation: {
+            version: number;
+            can_edit: boolean;
+            tested?: {
+                /** @enum {string} */
+                code: "sales_readiness" | "ext_sync" | "jira_sync" | "approval_escalation";
+                ok: boolean;
+                checks?: components["schemas"]["LoopActivationCheck"][];
+            };
+            items: {
+                /** @enum {string} */
+                code: "sales_readiness" | "ext_sync" | "jira_sync" | "approval_escalation";
+                label_en?: string | null;
+                label_ar?: string | null;
+                cadence?: string | null;
+                is_active: boolean;
+                checks: components["schemas"]["LoopActivationCheck"][];
+                missing: string[];
+                last_test?: {
+                    ok?: boolean;
+                    /** Format: date-time */
+                    tested_at?: string;
+                    tested_by_name?: string | null;
+                } | null;
+                can_activate: boolean;
+            }[];
+        };
+        /** @description 0.15.99994. One activation prerequisite; presence/state only, never a secret value. */
+        LoopActivationCheck: {
+            key: string;
+            ok: boolean;
         };
         /** @description 0.15.1097, extended by 0.15.9639. The central catalogue of every settings key. */
         SettingsRegistry: {
@@ -128325,7 +128355,7 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
-    getDurableJobs: {
+    getLoopActivation: {
         parameters: {
             query?: never;
             header?: never;
@@ -128334,79 +128364,43 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The result. */
+            /** @description The guarded loops. */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["LoopActivation"];
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
         };
     };
-    setDurableJobSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description The result. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-            412: components["responses"]["PreconditionFailed"];
-        };
-    };
-    requeueDurableDeadJob: {
+    testLoopActivation: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                id: string;
+                code: "sales_readiness" | "ext_sync" | "jira_sync" | "approval_escalation";
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
+                "application/json": components["schemas"]["WithReason"];
             };
         };
         responses: {
-            /** @description The result. */
+            /** @description The test result and the guarded loops. */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["LoopActivation"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -128414,35 +128408,41 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    resetDurableJobCircuit: {
+    setLoopActivation: {
         parameters: {
             query?: never;
-            header?: never;
-            path?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                code: "sales_readiness" | "ext_sync" | "jira_sync" | "approval_escalation";
+            };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": {
-                    [key: string]: unknown;
+                "application/json": components["schemas"]["WithReason"] & {
+                    is_active: boolean;
                 };
             };
         };
         responses: {
-            /** @description The result. */
+            /** @description Saved. */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["LoopActivation"];
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     getMainConstants: {

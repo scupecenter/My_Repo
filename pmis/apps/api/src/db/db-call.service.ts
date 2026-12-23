@@ -40,33 +40,6 @@ export class DbCallService {
     return rows[0]!.r;
   }
 
-  /** Single JSON result value on a caller-supplied transaction (the write joins that transaction). */
-  async jsonOnTx<T>(tx: Tx, sql: Prisma.Sql): Promise<T> {
-    const rows = await tx.$queryRaw<{ j: T }[]>(sql);
-    return rows[0]!.j;
-  }
-
-  /**
-   * Row-returning door call in its own short transaction: `apply` signs the
-   * transaction context first (worker/admin door), then the one statement
-   * runs and commits on its own, outside any request transaction.
-   */
-  async rowsInOwnTransaction<T>(apply: (tx: Tx) => Promise<unknown>, sql: Prisma.Sql): Promise<T[]> {
-    return this.db.client.$transaction(
-      async (tx) => {
-        await apply(tx);
-        return tx.$queryRaw<T[]>(sql);
-      },
-      { maxWait: 10_000, timeout: 30_000 },
-    );
-  }
-
-  /** Single JSON result value through rowsInOwnTransaction. */
-  async jsonInOwnTransaction<T>(apply: (tx: Tx) => Promise<unknown>, sql: Prisma.Sql): Promise<T> {
-    const rows = await this.rowsInOwnTransaction<{ j: T }>(apply, sql);
-    return rows[0]!.j;
-  }
-
   async call<T>(auth: AuthContext, sql: Prisma.Sql, claimedRef?: (id: string) => Promise<unknown>): Promise<T> {
     // In deferred mode (@ExternalCall: no request transaction is open) the
     // savepoint, the call and its release/rollback must still run in ONE
@@ -103,6 +76,32 @@ export class DbCallService {
       throw p;
     }
   }
+
+  /** One `AS j` door statement on a caller-owned transaction (the durable job enqueue joining the business write). */
+  async jsonOnTx<T>(tx: Tx, sql: Prisma.Sql): Promise<T> {
+    const rows = await tx.$queryRaw<{ j: T }[]>(sql);
+    return rows[0]!.j;
+  }
+
+  /**
+   * One `AS j` door statement in its own transaction after a prepare step
+   * (the durable job worker doors: prepare applies the signed job context,
+   * so the database caller check sees the job, never a bare connection).
+   */
+  async jsonInOwnTransaction<T>(prepare: (tx: Tx) => Promise<void>, sql: Prisma.Sql): Promise<T> {
+    return this.db.client.$transaction(async (tx) => {
+      await prepare(tx as Tx);
+      const rows = await tx.$queryRaw<{ j: T }[]>(sql);
+      return rows[0]!.j;
+    });
+  }
+
+  /** Row-returning door statement in its own transaction after a prepare step (the durable job claim). */
+  async rowsInOwnTransaction<T>(prepare: (tx: Tx) => Promise<void>, sql: Prisma.Sql): Promise<T[]> {
+    return this.db.client.$transaction(async (tx) => {
+      await prepare(tx as Tx);
+      return tx.$queryRaw<T[]>(sql);
+    });
 }
 
 /** A database handle whose transaction can run the raw door call below. */
