@@ -569,9 +569,28 @@ export const OPS_CATALOGUE: { key: string; group: string; unit: string; default:
   { key: 'rate.global_ip_per_minute', group: 'rates', unit: 'per_minute', default: 6000, min: 0, max: 300000 },
   { key: 'registers.custom_max', group: 'registers', unit: 'registers', default: 20, min: 1, max: 100 },
   { key: 'jobs.alert_lookback_hours', group: 'system', unit: 'hours', default: 24, min: 1, max: 168 },
+  { key: 'reset.request_per_ip', group: 'sessions', unit: 'attempts', default: 10, min: 1, max: 1000 },
+  { key: 'reset.request_per_identifier', group: 'sessions', unit: 'attempts', default: 3, min: 1, max: 100 },
+  { key: 'reset.confirm_per_ip', group: 'sessions', unit: 'attempts', default: 20, min: 1, max: 1000 },
+  { key: 'reset.window_minutes', group: 'sessions', unit: 'minutes', default: 60, min: 5, max: 1440 },
+  { key: 'self.password_change_per_minute', group: 'sessions', unit: 'per_minute', default: 10, min: 1, max: 100 },
+  { key: 'self.email_change_per_minute', group: 'sessions', unit: 'per_minute', default: 5, min: 1, max: 100 },
+  { key: 'self.phone_change_per_minute', group: 'sessions', unit: 'per_minute', default: 5, min: 1, max: 100 },
+  { key: 'self.email_verify_resend_per_minute', group: 'sessions', unit: 'per_minute', default: 3, min: 1, max: 100 },
+  { key: 'self.email_verify_per_minute', group: 'sessions', unit: 'per_minute', default: 10, min: 1, max: 100 },
+  { key: 'self.two_factor_per_minute', group: 'sessions', unit: 'per_minute', default: 10, min: 1, max: 100 },
+  { key: 'reset.link_minutes', group: 'sessions', unit: 'minutes', default: 30, min: 5, max: 1440 },
+  { key: 'reset.cooldown_minutes', group: 'sessions', unit: 'minutes', default: 2, min: 1, max: 60 },
+  { key: 'outbound.lease_minutes', group: 'rates', unit: 'minutes', default: 2, min: 1, max: 30 },
+  { key: 'outbound.retry_first_minutes', group: 'rates', unit: 'minutes', default: 1, min: 1, max: 60 },
+  { key: 'outbound.retry_later_minutes', group: 'rates', unit: 'minutes', default: 5, min: 1, max: 1440 },
+  { key: 'backup.alert_hours', group: 'rates', unit: 'hours', default: 24, min: 1, max: 168 },
 ];
 export const opsLimits: { stored: Record<string, number>; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
   { stored: {}, version: 1, updated_at: null, updated_by: null };
+export const externalMonitor: { enabled: boolean; url: string; interval_minutes: number; timeout_ms: number } =
+  { enabled: false, url: '', interval_minutes: 15, timeout_ms: 5000 };
+export const externalMonitorView = () => ({ ...externalMonitor, can_edit: isAdmin() });
 export const opsView = () => ({
   items: OPS_CATALOGUE.map((c) => ({ ...c, value: opsLimits.stored[c.key] ?? c.default, is_default: !(c.key in opsLimits.stored) })),
   updated_at: opsLimits.updated_at, updated_by: opsLimits.updated_by, version: opsLimits.version, can_edit: isAdmin(),

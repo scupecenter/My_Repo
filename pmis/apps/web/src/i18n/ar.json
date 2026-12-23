@@ -16942,7 +16942,19 @@
     "self_two_factor_per_minute": "محاولات التحقق الثنائي الذاتية في الدقيقة",
     "self_email_verify_per_minute": "محاولات رمز البريد في الدقيقة",
     "self_email_verify_per_minute_hint": "كم محاولة لرمز تحقق البريد يستطيع المستخدم إجراءها في الدقيقة.",
-    "reset_request_per_ip_hint": "كم طلب «نسيت كلمة المرور» يستطيع عنوان واحد إرساله داخل النافذة أدناه. الأكثر يعطي رسالة انتظار."
+    "reset_request_per_ip_hint": "كم طلب «نسيت كلمة المرور» يستطيع عنوان واحد إرساله داخل النافذة أدناه. الأكثر يعطي رسالة انتظار.",
+    "reset_link_minutes": "عمر رابط استعادة كلمة المرور",
+    "reset_link_minutes_hint": "كم يبقى رابط استعادة كلمة المرور صالحًا للاستعمال.",
+    "reset_cooldown_minutes": "الانتظار بين طلبات استعادة كلمة المرور",
+    "reset_cooldown_minutes_hint": "كم ينتظر حساب واحد قبل إرسال رابط استعادة جديد.",
+    "outbound_lease_minutes": "مدة حجز التسليم الخارجي",
+    "outbound_lease_minutes_hint": "كم يحتفظ عامل واحد بتسليم خارجي أثناء إرساله.",
+    "outbound_retry_first_minutes": "انتظار إعادة محاولة التسليم الأولى",
+    "outbound_retry_first_minutes_hint": "كم ينتظر تسليم خارجي فاشل قبل إعادة محاولته الأولى.",
+    "outbound_retry_later_minutes": "انتظار إعادة محاولات التسليم اللاحقة",
+    "outbound_retry_later_minutes_hint": "كم ينتظر تسليم خارجي فاشل قبل كل إعادة محاولة لاحقة.",
+    "backup_alert_hours": "نافذة تنبيه غياب النسخة الاحتياطية",
+    "backup_alert_hours_hint": "كم يمر بلا نسخة احتياطية قبل رفع تنبيه غيابها."
   },
   "sblock": {
     "title": "إيقاف تسجيل الدخول",

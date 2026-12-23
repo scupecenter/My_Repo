@@ -185,7 +185,7 @@ function ExternalMonitorSlice() {
         })}>{t('health.monitor_ping')}</button>}
       <FormDialog open={open} onClose={() => setOpen(false)} title={t('health.monitor_title')} testid="em-save-dialog"
         busy={save.isPending} error={save.error ? errText(save.error, t) : null}
-        onSubmit={(reason) => save.mutate({ ...row, reason }, { onSuccess: () => { toast(t('health.monitor_saved')); setOpen(false); setDraft(null); } })}>
+        onSubmit={(reason) => save.mutate({ enabled: row.enabled, url: row.url, interval_minutes: row.interval_minutes, timeout_ms: row.timeout_ms, reason }, { onSuccess: () => { toast(t('health.monitor_saved')); setOpen(false); setDraft(null); } })}>
         <p className="text-sm">{t('health.settings_confirm')}</p>
       </FormDialog>
     </div>

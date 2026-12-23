@@ -17,11 +17,8 @@ import { UserStateService } from './user-state.service';
 import { limit } from '../common/ops-limits';
 
 /** "Forgot password" by email (migration 0162). Every choice is listed in the pull request. */
-const RESET_REQUEST_LIMIT_PER_IP = 10;
-const RESET_REQUEST_LIMIT_PER_IDENTIFIER = 3;
-const RESET_WINDOW_MS = 60 * 60_000;
-const RESET_CONFIRM_LIMIT_PER_IP = 20;
-const RESET_MINUTES = 30;
+/** The reset counting window, from Settings > Security > Limits (migration 4007); the default is the former hour. */
+const resetWindowMs = (): number => limit('reset.window_minutes') * 60_000;
 export const RESET_MIN_MS = 500;
 
 const requestSchema = z.object({ identifier: z.string().trim().min(1).max(254) }).strict();
@@ -106,7 +103,7 @@ export class PasswordResetService {
           await this.mail.sendToUser(row.user_id, {
             kind: 'identity.password_reset',
             subject: 'Sham EPM: reset your password',
-            text: `Someone asked to reset the password of your Sham EPM account.\n\nOpen this link to choose a new password. It works once and expires in ${RESET_MINUTES} minutes:\n\n{{app_url}}/reset-password#token=${token}\n\n`
+            text: `Someone asked to reset the password of your Sham EPM account.\n\nOpen this link to choose a new password. It works once and expires in ${limit('reset.link_minutes')} minutes:\n\n{{app_url}}/reset-password#token=${token}\n\n`
               + 'If you did not ask for this, ignore this message: your password has not changed. The link does not sign you in.',
             sensitive: true,
           });
