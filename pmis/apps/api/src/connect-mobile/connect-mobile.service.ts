@@ -10,6 +10,7 @@ import { parse } from '../common/zod';
 import { ProblemException } from '../common/problem';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbCallService } from '../db/db-call.service';
+import { applyContext, jobContext } from '../common/context';
 import {
   apnsProviderToken, fcmOAuthAssertion, normalisePem, openPushKey, parseFcmServiceAccount, sealPushKey,
 } from './push-crypto';
@@ -423,6 +424,30 @@ export class ConnectMobileService {
     try {
       const rows = await this.db.rows<{ r: T }>(sql);
       return rows[0]!.r;
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  /**
+   * Session-less build doors (runner inventory exchange and release
+   * registration): no person is signed in, so the request carries no
+   * transaction context. The definer doors beneath (audit and attempt
+   * producers) require a signed context only this process can sign
+   * (9998 door rule), so each call runs in its own short transaction
+   * signed as the connect_mobile_build job; the one-time token plus the
+   * verified runner OIDC identity remain the caller proof inside the
+   * database door itself.
+   */
+  private async sessionlessCall<T>(sql: Prisma.Sql): Promise<T> {
+    try {
+      return await this.db.clientTransaction(async (tx) => {
+        await applyContext(tx, jobContext('connect_mobile_build'));
+        return this.db.runIn(tx, async () => {
+          const rows = await this.db.rows<{ r: T }>(sql);
+          return rows[0]!.r;
+        });
+      });
     } catch (e) {
       throw mapDbError(e) ?? e;
     }
@@ -1098,7 +1123,7 @@ export class ConnectMobileService {
       throw new ProblemException(403, 'action_forbidden', { detail: 'The build token is not valid.' });
     }
     const hash = createHash('sha256').update(b.token).digest('hex');
-    const inv = await this.call<{
+    const inv = await this.sessionlessCall<{
       secrets: Record<string, string>; signing_sealed: string | null;
       features: Record<string, unknown>; build: Record<string, unknown>; platform: string;
     }>(Prisma.sql`SELECT mobile_build_inventory(${hash}::text, ${b.platform}::text,
@@ -1197,7 +1222,7 @@ export class ConnectMobileService {
     await this.storage.store.put(storageKey, data);
     const version = `${versionName}+${claims.run_id}`.slice(0, 40);
     try {
-      return await this.call<Record<string, unknown>>(Prisma.sql`
+      return await this.sessionlessCall<Record<string, unknown>>(Prisma.sql`
         SELECT mobile_build_release_register(${platform}::text, ${claims.repository}::text,
           ${claims.workflow_ref}::text, ${claims.ref}::text, ${claims.run_id}::text,
           ${version}::text, ${fileName}::text,
