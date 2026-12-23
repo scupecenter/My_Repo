@@ -10,7 +10,7 @@ import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
 import { parse } from '../common/zod';
 import { APP_CONFIG, type AppConfig } from '../config/config';
 import { openPushKey, sealPushKey } from '../connect-mobile/push-crypto';
-import { DbService } from '../db/db.service';
+import { DbCallService } from '../db/db-call.service';
 import { makeVault } from '../integrations/framework/secret-vault';
 import {
   GITHUB_API_ORIGIN, PAT_FORBIDDEN_SURFACES, PAT_RECIPE, classifyBuildToken,
@@ -69,15 +69,14 @@ export class SecurityCompletionService {
   private webhookHits: number[] = [];
 
   constructor(
-    private readonly db: DbService,
+    private readonly door: DbCallService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly stepUp: StepUpService,
   ) {}
 
   private async one<T>(sql: Prisma.Sql): Promise<T> {
     try {
-      const rows = await this.db.tx.$queryRaw<{ r: T }[]>(sql);
-      return rows[0]!.r;
+      return await this.door.result<T>(sql);
     } catch (e) {
       const p = mapDbError(e);
       if (p) throw p;
@@ -203,9 +202,8 @@ export class SecurityCompletionService {
     rawBody: Buffer | undefined,
   ): Promise<{ http: number; body: Record<string, unknown> }> {
     const refused = { http: 401, body: { code: 'unauthenticated', detail: 'Not accepted.' } };
-    const cfgRows = await this.db.client.$queryRaw<{ r: Record<string, unknown> }[]>(
-      Prisma.sql`SELECT mail_bounce_cfg() AS r`).catch(() => []);
-    const cfg = cfgRows[0]?.r ?? {};
+    const cfg = await this.door.clientResult<Record<string, unknown>>(
+      Prisma.sql`SELECT mail_bounce_cfg() AS r`).catch(() => ({} as Record<string, unknown>));
     if (cfg.enabled !== true) return refused;
     const now = Date.now();
     this.webhookHits = this.webhookHits.filter((t) => now - t < 60_000);
@@ -220,9 +218,8 @@ export class SecurityCompletionService {
     };
     const raw = rawBody?.toString('utf8') ?? '';
     if (!raw || raw.length > 256_000) return refused;
-    const sealedRows = await this.db.client.$queryRaw<{ r: string | null }[]>(
-      Prisma.sql`SELECT mail_bounce_secret_for_server() AS r`).catch(() => []);
-    const sealed = sealedRows[0]?.r;
+    const sealed = await this.door.clientResult<string | null>(
+      Prisma.sql`SELECT mail_bounce_secret_for_server() AS r`).catch(() => null);
     if (!sealed) return refused;
     let secret: string;
     try {
@@ -245,10 +242,9 @@ export class SecurityCompletionService {
     if (events.length === 0) return refused;
     const results: Record<string, unknown>[] = [];
     for (const e of events) {
-      const rows = await this.db.client.$queryRaw<{ r: Record<string, unknown> }[]>(
+      results.push(await this.door.clientResult<Record<string, unknown>>(
         Prisma.sql`SELECT mail_bounce_record(${provider}::text, ${e.kind}::text, ${e.address}::text,
-          ${e.messageId}::text, ${e.detail}::text, ${bounceDedupKey(provider, e, raw)}::text) AS r`);
-      results.push(rows[0]!.r);
+          ${e.messageId}::text, ${e.detail}::text, ${bounceDedupKey(provider, e, raw)}::text) AS r`));
     }
     return { http: 200, body: { accepted: results.length, results } };
   }
@@ -391,17 +387,16 @@ export class SecurityCompletionService {
     reasonCode: string; actorId: string | null; sourceHash: string | null;
   }): Promise<void> {
     try {
-      await this.db.client.$queryRaw(Prisma.sql`
+      await this.door.clientResult(Prisma.sql`
         SELECT mobile_build_attempt_record(${args.door}::text, ${args.platform}::text,
-          ${args.outcome}::text, ${args.reasonCode}::text, ${args.actorId}::uuid, ${args.sourceHash}::text)`);
+          ${args.outcome}::text, ${args.reasonCode}::text, ${args.actorId}::uuid, ${args.sourceHash}::text) AS r`);
     } catch (e) {
       this.log.warn(`build attempt audit failed: ${e instanceof Error ? e.message.split('\n')[0] : 'unknown'}`);
     }
   }
 
   async buildGuardCfg(): Promise<Record<string, unknown>> {
-    const rows = await this.db.client.$queryRaw<{ r: Record<string, unknown> }[]>(
-      Prisma.sql`SELECT build_guard_cfg() AS r`).catch(() => []);
-    return rows[0]?.r ?? {};
+    return this.door.clientResult<Record<string, unknown>>(
+      Prisma.sql`SELECT build_guard_cfg() AS r`).catch(() => ({} as Record<string, unknown>));
   }
 }
