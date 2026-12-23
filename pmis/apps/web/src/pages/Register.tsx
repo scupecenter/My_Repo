@@ -518,7 +518,8 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   const listScrollRef = useRef<HTMLDivElement>(null);
   const listVirt = useEngineVirtualizer({ count: sortedItems.length, scrollRef: listScrollRef, density: tbl.density });
   const numericVisible = tbl.cols.filter((c) => engineCols.find((x) => x.id === c.id)?.numeric);
-  const listTotals = useMemo(() => (numericVisible.length ? engine.totals("sum") : {}), [numericVisible.length, engine.totals]);
+  const engineTotals = engine.totals;
+  const listTotals = useMemo(() => (numericVisible.length ? engineTotals("sum") : {}), [numericVisible.length, engineTotals]);
   // N-059: "Select all N matching rows": load the remaining pages of the filters (up to Settings > Screens > Tables > select-all limit) and pick them all, so
   // the bulk actions and the export run on the whole filtered set through the same loops as a hand-made selection
   const selectAllMax = useSelectAllMax();
