@@ -1,7 +1,7 @@
--- 99984_push_mail_activation (items 23-24): Push VAPID generation/test and
+-- 99980_push_mail_activation (items 23-24): Push VAPID generation/test and
 -- subscription administration, and mail API providers (Resend/SendGrid/
 -- Mailgun) beside SMTP in the one sealed transport store.
--- Mirror: db/sql/99984_push_mail_activation.sql (kept byte-identical).
+-- Mirror: db/sql/99980_push_mail_activation.sql (kept byte-identical).
 -- 99984 sorts after 99901, so the transport effective_enabled truth it extends
 -- is the final one on a fresh database.
 
