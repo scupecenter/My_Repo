@@ -19,7 +19,7 @@ name: Connect Mobile Android
 on:
   workflow_dispatch:
     inputs:
-      # checkov:skip=CKV_GHA_7: server_url is an intentional, documented build input: it only selects the production server origin baked into the mobile build, is restricted to a bare https origin (host and optional port, no path, query or whitespace) in the resolve step below, and blank falls back to the CONNECT_SERVER_URL repository variable. Removing it would remove a required build function.
+      # checkov:skip=CKV_GHA_7: server_url is an intentional, documented build input: it only selects the production server origin baked into the mobile build, must be an exact member of the CONNECT_SERVER_URL_ALLOWLIST repository variable (bare https origins only, fail closed when unconfigured) in the resolve step below, and blank falls back to the CONNECT_SERVER_URL repository variable. Removing it would remove a required build function.
       server_url:
         description: 'Production server origin, e.g. https://pmis.example.com (blank = CONNECT_SERVER_URL variable)'
         required: false
@@ -74,18 +74,18 @@ jobs:
         working-directory: pmis/apps/web
         run: npm ci
 
-      - name: Resolve production server address (admin setting, never coded)
+      - name: Resolve production server address (allowlisted origin, never coded)
         env:
           INPUT_SERVER_URL: ${{ inputs.server_url }}
           VAR_SERVER_URL: ${{ vars.CONNECT_SERVER_URL }}
+          SERVER_URL_ALLOWLIST: ${{ vars.CONNECT_SERVER_URL_ALLOWLIST }}
         run: |
-          SERVER_URL="${INPUT_SERVER_URL:-$VAR_SERVER_URL}"
+          # Exact-origin allowlist, fail closed (99985): an explicit
+          # server_url must be listed in CONNECT_SERVER_URL_ALLOWLIST.
+          SERVER_URL="$(bash pmis/tools/checks/server-url-allowlist.sh "$INPUT_SERVER_URL" "$VAR_SERVER_URL" "$SERVER_URL_ALLOWLIST")"
           if [ -n "$SERVER_URL" ]; then
-            if ! [[ "$SERVER_URL" =~ ^https://(\[[0-9A-Fa-f:]+\]|[A-Za-z0-9.-]+)(:[0-9]{1,5})?/?$ ]]; then
-              echo "server_url must be a bare https origin, e.g. https://pmis.example.com"; exit 1
-            fi
-            echo "VITE_API_BASE_URL=${SERVER_URL%/}/api/v1" >> "$GITHUB_ENV"
-            echo "production server: ${SERVER_URL%/}"
+            echo "VITE_API_BASE_URL=${SERVER_URL}/api/v1" >> "$GITHUB_ENV"
+            echo "production server: ${SERVER_URL}"
           else
             echo "production server: unset, app uses on-device runtime override / same-origin"
           fi

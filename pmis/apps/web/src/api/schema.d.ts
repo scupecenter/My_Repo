@@ -48071,6 +48071,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/steering-committee/unification": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Committee and decision unification status
+         * @description 0.15.12623 (wave 5a). steering_* is the one actual reference; the answer carries the steering.unification settings, the link-ledger count and linked/total rows for each of the nine legacy committee/decision tables.
+         */
+        get: operations["getSteeringCommitteeUnification"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/steering-committee/unification/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save committee and decision unification settings
+         * @description 0.15.12623 (wave 5a). Settings edit with step-up and reason; switches for both mirror directions and each routing target. Audited; the answer is the unification status.
+         */
+        put: operations["putSteeringCommitteeUnificationSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/steering-committee/unification/backfill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Backfill legacy committee and decision links into steering
+         * @description 0.15.12623 (wave 5a). Settings edit with step-up and reason; idempotent mirror of every unlinked legacy row into steering_*, nothing moved or deleted. The answer is the unification status.
+         */
+        post: operations["postSteeringCommitteeUnificationBackfill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/steering-committee/unification/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Route one proposal through the unified steering reference
+         * @description 0.15.12623 (wave 5a). Creates the proposal on steering_submissions and routes it to plc_decisions; the answer carries submission, committee and plc decision ids.
+         */
+        post: operations["postSteeringCommitteeUnificationProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/steering-committee/unification/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Route one decision through the unified steering reference
+         * @description 0.15.12623 (wave 5a). Records the decision on steering_decisions and routes it to pmo_decision_register, plc_decisions and the initiation register; the answer carries every id and the SC- decision reference.
+         */
+        post: operations["postSteeringCommitteeUnificationDecision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pmo/dashboards/hubs/settings": {
         parameters: {
             query?: never;
@@ -48286,6 +48386,154 @@ export interface paths {
          */
         put: operations["putProjectRegisterLinkSettings"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/secrets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The secret registry the caller may view (99985)
+         * @description 0.15.99985. Only secrets whose own view permission the caller holds; a value is never returned. Each item carries `has_secret`, its permission module, whether the caller may rotate it, and how rotation works (`rewrap`, `generate` or `replace` on its own screen). `catalogue` lists every registered key.
+         */
+        get: operations["listSecrets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/secrets/{key}/rotation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rotate one sealed secret (99985)
+         * @description 0.15.99985. Step-up plus the secret's own edit permission, re-checked in the database doors; reason 3 to 1000 characters, audited `secret_rotated`. `rewrap` re-seals the stored envelope under the active key inside the API process; `generate` (the mail bounce signing secret) mints a fresh secret returned once as `signing_secret_once` to the rotating admin; `replace` answers 409 `invalid_transition` naming its own screen. An unknown key is 404; nothing stored yet is 409.
+         */
+        post: operations["rotateSecret"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/mail-bounce": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mail bounce settings and suppression list (99985)
+         * @description 0.15.99985. Needs the bounce secret's view permission or mail read (403 `action_forbidden` otherwise). The `mail.bounce` settings (off by default), whether a signing secret is stored (`has_secret`, never the value), and up to 200 suppression rows, newest first.
+         */
+        get: operations["getMailBounce"];
+        /**
+         * Save the mail bounce settings (99985)
+         * @description 0.15.99985. Step-up plus the bounce secret's edit permission or `admin.settings` edit (403 `action_forbidden` otherwise); reason 3 to 1000 characters, audited `mail_bounce_cfg_save`. The whole setting is replaced; the signing secret itself is rotated from the secret registry, never sent here.
+         */
+        put: operations["saveMailBounce"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/mail-bounce/suppressions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suppress or release one mail address (99985)
+         * @description 0.15.99985. Step-up plus the bounce secret's edit permission (403 `action_forbidden` otherwise); reason 3 to 1000 characters, audited `mail_suppression_added` or `mail_suppression_released`. Releasing an address that is not suppressed is 404.
+         */
+        post: operations["setMailSuppression"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/build-guard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Build trigger limits and attempt audit (99985)
+         * @description 0.15.99985. Needs the build token secret's view permission or `admin.settings` view (403 `action_forbidden` otherwise). The `mobile.build_guard` settings and up to 200 dispatch, exchange, release and token-verify attempts, newest first.
+         */
+        get: operations["getBuildGuard"];
+        /**
+         * Save the build trigger limits (99985)
+         * @description 0.15.99985. Step-up plus the build token secret's edit permission or `admin.settings` edit (403 `action_forbidden` otherwise); reason 3 to 1000 characters, audited `build_guard_cfg_save`. Every `server_url_allowlist` entry must be a bare https origin and `build_repository` one `owner/name` (422 `validation_failed` otherwise); an empty allowlist refuses every explicit build origin.
+         */
+        put: operations["saveBuildGuard"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/build-guard/verify-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Prove the stored build token scope (99985)
+         * @description 0.15.99985. Step-up; reason 3 to 1000 characters. The stored token is unsealed inside the API process only, must be a fine-grained PAT, and is probed against the fixed GitHub API host: the one configured repository and its workflows answer, a dispatch against a nonexistent ref is refused for the ref, and contents, issues, pull requests, collaborators, hooks and Actions secrets are all denied. Any other answer is 422 `validation_failed` with the findings named; every verdict is audited as a `pat_verify` build attempt and the token is never returned or logged.
+         */
+        post: operations["verifyBuildToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mail/bounce-webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Provider bounce and complaint webhook (public, HMAC-signed, 99985)
+         * @description 0.15.99985. Public, no session: `x-mail-signature` (`sha256=<hex>`) is the HMAC-SHA256 of `<x-mail-timestamp>.<raw body>` under the sealed signing secret and the timestamp must be within 5 minutes. Off by default and rate-limited per minute; every refusal (disabled, bad signature, stale timestamp, unrecognised payload) answers the same 401 and records nothing. Generic, Resend, SendGrid, Mailgun and SES payload shapes normalise to hard or soft bounce, complaint or dropped; a redelivered event is a duplicate, not a second suppression hit. Answers carry `Cache-Control: no-store`.
+         */
+        post: operations["mailBounceWebhook"];
         delete?: never;
         options?: never;
         head?: never;
@@ -78670,6 +78918,174 @@ export interface components {
             };
             /** @description States that a person reviews and approves and the draft never approves. */
             note: string;
+        };
+        /** @description 0.15.99985. One sealed secret the caller may view; never a value. */
+        SecretRegistryItem: {
+            key: string;
+            has_secret: boolean;
+            /** @description The permission module that guards this secret. */
+            module_key: string;
+            can_rotate: boolean;
+            label_en: string;
+            label_ar: string;
+            /** @enum {string} */
+            rotation: "rewrap" | "generate" | "replace";
+            /** @description Where the value is replaced when rotation is replace. */
+            replace_screen: string | null;
+            /** @description Integration connections only. */
+            provider?: string | null;
+            key_id?: string | null;
+            /** Format: date-time */
+            rotated_at?: string | null;
+        };
+        SecretRegistry: {
+            items: components["schemas"]["SecretRegistryItem"][];
+            catalogue: string[];
+        };
+        SecretRotateInput: {
+            reason: string;
+        };
+        SecretRotateResult: {
+            key: string;
+            /** @enum {boolean} */
+            rotated: true;
+            key_id?: string | null;
+            /** @enum {string} */
+            rotation?: "rewrap" | "generate";
+            /** @description Generate rotation only: shown once to the rotating admin, to enter at the provider. */
+            signing_secret_once?: string;
+        };
+        /** @description 0.15.99985. The mail.bounce setting; off by default. */
+        MailBounceCfg: {
+            enabled: boolean;
+            /** @enum {string} */
+            provider: "generic" | "resend" | "sendgrid" | "mailgun" | "ses";
+            suppress_hard_bounce: boolean;
+            suppress_complaint: boolean;
+            suppress_dropped: boolean;
+            soft_bounce_threshold: number;
+            soft_window_days: number;
+            notify_admins: boolean;
+            exempt_mandatory: boolean;
+            /** @description 0 keeps a suppression until released. */
+            suppression_days: number;
+            rate_limit_per_minute: number;
+        };
+        MailBounceCfgInput: {
+            reason: string;
+            enabled: boolean;
+            /** @enum {string} */
+            provider: "generic" | "resend" | "sendgrid" | "mailgun" | "ses";
+            suppress_hard_bounce: boolean;
+            suppress_complaint: boolean;
+            suppress_dropped: boolean;
+            soft_bounce_threshold: number;
+            soft_window_days: number;
+            notify_admins: boolean;
+            exempt_mandatory: boolean;
+            suppression_days: number;
+            rate_limit_per_minute: number;
+        };
+        MailBounceCfgSaveResult: components["schemas"]["MailBounceCfg"] & {
+            /** @description Whether a webhook signing secret is stored; never the value. */
+            has_secret: boolean;
+        };
+        MailSuppression: {
+            /** Format: email */
+            address: string;
+            reason: string;
+            provider: string;
+            detail: string;
+            active: boolean;
+            hits: number;
+            /** Format: date-time */
+            first_at: string;
+            /** Format: date-time */
+            last_at: string;
+            /** Format: date-time */
+            expires_at: string | null;
+        };
+        MailBounceState: {
+            items: components["schemas"]["MailSuppression"][];
+            cfg: components["schemas"]["MailBounceCfg"];
+            has_secret: boolean;
+        };
+        MailSuppressionInput: {
+            reason: string;
+            /** Format: email */
+            address: string;
+            /** @description True suppresses, false releases. */
+            active: boolean;
+        };
+        MailSuppressionResult: {
+            /** Format: email */
+            address: string;
+            active: boolean;
+        };
+        MailBounceWebhookEventResult: {
+            recorded: boolean;
+            reason?: string;
+            duplicate?: boolean;
+            suppressed?: boolean;
+            /** @description Masked address. */
+            address?: string;
+        };
+        MailBounceWebhookResult: {
+            accepted: number;
+            results: components["schemas"]["MailBounceWebhookEventResult"][];
+        };
+        /** @description 0.15.99985. The mobile.build_guard setting. */
+        BuildGuardCfg: {
+            dispatch_per_hour: number;
+            exchange_per_15min: number;
+            release_per_hour: number;
+            token_ttl_minutes: number;
+            /** @description Exact bare https origins a dispatched build may bake in; empty refuses every explicit origin. */
+            server_url_allowlist: string[];
+            /** @description The one owner/name repository the build token may touch, or empty while unconfigured. */
+            build_repository: string;
+            /** Format: date */
+            pat_expires_at: string | null;
+        };
+        BuildGuardCfgInput: {
+            reason: string;
+            dispatch_per_hour: number;
+            exchange_per_15min: number;
+            release_per_hour: number;
+            token_ttl_minutes: number;
+            server_url_allowlist?: string[];
+            build_repository?: string;
+            /** Format: date */
+            pat_expires_at?: string | null;
+        };
+        BuildAttempt: {
+            door: string;
+            platform: string | null;
+            outcome: string;
+            reason_code: string;
+            /** Format: uuid */
+            actor_id: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        BuildGuardState: {
+            items: components["schemas"]["BuildAttempt"][];
+            cfg: components["schemas"]["BuildGuardCfg"];
+        };
+        BuildTokenVerifyInput: {
+            reason: string;
+        };
+        BuildTokenVerifyResult: {
+            /** @enum {boolean} */
+            verified: true;
+            repository: string;
+            /** @enum {string} */
+            token_kind: "fine_grained_pat";
+            scope: string;
+            server_url_allowlist: string[];
+            /** Format: date */
+            pat_expires_at: string | null;
+            recipe: string[];
         };
     };
     responses: {
@@ -161176,6 +161592,155 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getSteeringCommitteeUnification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putSteeringCommitteeUnificationSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postSteeringCommitteeUnificationBackfill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postSteeringCommitteeUnificationProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postSteeringCommitteeUnificationDecision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getPmoHubDashboardSettings: {
         parameters: {
             query?: never;
@@ -161602,6 +162167,244 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    listSecrets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The registry. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecretRegistry"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    rotateSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecretRotateInput"];
+            };
+        };
+        responses: {
+            /** @description Rotated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecretRotateResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getMailBounce: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings and suppressions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailBounceState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    saveMailBounce: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailBounceCfgInput"];
+            };
+        };
+        responses: {
+            /** @description The saved settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailBounceCfgSaveResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setMailSuppression: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailSuppressionInput"];
+            };
+        };
+        responses: {
+            /** @description The suppression state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailSuppressionResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getBuildGuard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings and attempts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuildGuardState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    saveBuildGuard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BuildGuardCfgInput"];
+            };
+        };
+        responses: {
+            /** @description The saved settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuildGuardCfg"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    verifyBuildToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BuildTokenVerifyInput"];
+            };
+        };
+        responses: {
+            /** @description The verified scope. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuildTokenVerifyResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    mailBounceWebhook: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-mail-signature"?: string;
+                "x-mail-timestamp"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                } | {
+                    [key: string]: unknown;
+                }[];
+            };
+        };
+        responses: {
+            /** @description Accepted events recorded once. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailBounceWebhookResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
 }

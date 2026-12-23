@@ -24,7 +24,9 @@
     "check:derived-files": "node check-derived-files.mjs",
     "check:doc-snapshots": "node check-doc-snapshots.mjs",
     "check:realapi-contract": "node check-realapi-contract.mjs",
-    "test:realapi-contract": "node --test check-realapi-contract.test.mjs"
+    "test:realapi-contract": "node --test check-realapi-contract.test.mjs",
+    "check:acceptance": "node acceptance/connector-acceptance.mjs",
+    "test:acceptance": "node --test acceptance/connector-acceptance.test.mjs"
   },
   "devDependencies": {
     "@stoplight/spectral-cli": "6.17.1",
