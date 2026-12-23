@@ -65,6 +65,7 @@ migrations are documented exceptions below, not renames.
 
 | Number | Migration | Owner |
 | --- | --- | --- |
+| 9492 | pmo_unification_documents | #2038 (PMO register unification, documents/library register, decision 397 item 27 (item 28 forms/media/knowledge is #1313/12634, decision 433); within the 100; renumbered from 12618: lexical order after its last dependency 9432/9445/9487 and before the 9979 blanket-force, so its functions and grants on projects/project_members apply on a fresh database; below the 9600 registry range, row kept so the number stays claimed in the one ledger) |
 | 9610 | ai_stack_force_rls | main |
 | 9611 | no_site_caps | main |
 | 9612 | pmo_demand_intake_scoring | #3863 |
@@ -382,7 +383,6 @@ historical exceptions so the gate can run on any tree.
 | 9991 | integration_framework | #4054 (renumbered from 9981; keeper is ai_key_clear_test_audit in #4057) |
 | 9996 | inbound_webhook_api_keys | #4054 (DIRECT-ACT-43: inbound source linked to framework connection, allowed events, body/replay limits, scoped keys) |
 | 99989 | google_meet | #4054 (PLAN14-11: Google Meet real conference creation on the Connect framework, admin activation only) |
-| 99986 | teams_graph_complete | #4055 (renumbered from 9985 on 2026-12-19: 9985 keeper is connect_mobile_activation in #4066; 99986 verified free on main and reserved here before the renumber; sorts after 9619 teams kind) |
 | 10600 | role_responsibilities_one_click_grant | #3926 |
 | 10101 | report_drill_layouts | #3990 (restack onto main 32c390aa7ed8 after #3669; number free on main, row added in carrier so migration 10101 is reserved in the one ledger) |
 | 12310 | permission_comment_recommend_actions | #3926 (positions catalogue, decision 362) |
@@ -412,6 +412,8 @@ historical exceptions so the gate can run on any tree.
 | 99991 | steering_connect_bridge_guard | #4050 (Connect-bridge FK/triggers for 12340; 12340 replays before 2120_meetings in lexicographic order so connect_meetings does not exist yet; guard also declares steering.committee in the settings registry, registers the steering_committee job and grants the reset role on the steering tables; it defines no function or table and no policy applies to PUBLIC, so the 9997 policy sweep and 9998 definer patch stay final) |
 | 99993 | committee_policy_links_guard | #3980 (late binding for 10602: project_register_links projects FK and settings-registry declarations for committee.policy_links and projects.register_links; 10602 replays before 9643 projects and 9639 settings registry in lexicographic order; defines no function or table and no policy applies to PUBLIC, so the 9997 policy sweep and 9998 definer patch stay final) |
 | 99994 | integration_circuit_deadletter | #4068 (architecture audit item 45: circuit breaker per integration with threshold/open/half-open settings, automated dead-letter requeue with audit + alert on the event bus, ERP and outbound queues, visible OAuth refresh-token expiry; sorts after 9991/9576/4298 so every table it touches exists) |
+| 99995 | state_kind_column | #3923 (renumbered from 10021 on rebase: 1382 already added list_values.kind with a seven-kind CHECK; this late migration widens it to the closed eight incl. lock) |
+| 99996 | state_kind_colours | #3923 (renumbered from 10022 on rebase; sorts after the 9639 settings registry so the state_kinds.colours declaration lands in the same carrier) |
 
 | 9997 | rls_policy_roles | #4065 (Strix 2026-12-18: no RLS policy applies to PUBLIC; 9997 sorts after every migration open at triage time except 9998 definer doors and 9999 catalogue-only, neither of which creates a policy, so the ALTER POLICY sweep is final in lexicographic order and app_grants.sql re-runs it at every deploy) |
 | 10285 | pmo_dashboard_templates | #3977 (PMO dashboard templates) |
@@ -433,3 +435,7 @@ historical exceptions so the gate can run on any tree.
 | 12622 | identity_rls_real | #4079 (ARCH46-22: fail-closed party-scoped read policies on the eleven identity/delegation tables, replacing the nominal USING (true) SELECT policy from 12315; group_members.ends_on ensured idempotently because 4731 sorts after 12622 in lexicographic order) |
 | 4298 | automation_event_bus_order | #4068 (architecture audit item 17: ordered event bus over the 4297 outbox — seq + subject_key head-of-line drain, dead-letter visibility/replay, seeded-OFF hourly automation_event_bus tick; sorts after 4297, number free on main and in this registry 2026-12-21) |
 | 12612 | client_branding_font_theme | white-label completion: client font_family + default_theme inside client.branding (extends 10860; replays after 10860_client_setup, before the 99xx sweeps) |
+| 99987 | ai_cost_ledger | #4059 (renumbered from 9986 on 2026-12-19: 9986 keeper is external_integrations_slack in #3883; 99987 verified free on main and reserved here before the renumber) |
+| 99997 | ai_governance_default_on | #4059 (ARCH46-32: ai_cfg governance defaults on in the database too, stored exact-old-default sections move on, customised sections untouched; renumbered from 99993 on 2026-12-22, 99993 is committee_policy_links_guard on main; sorts after 9984/99987 so the default-on patch is final) |
+| 99998 | arch46_global_rate_ai_month_cap | #4059 (ARCH46-25: rate.global_per_minute + rate.global_ip_per_minute join the ops.limits catalogue and ai_cost_month() sums the 99987 est_cost ledger for limits.max_cost_per_month; renumbered from 99994 on 2026-12-22, 99994 is integration_circuit_deadletter on main; sorts after 99987 whose column it reads) |
+| 99999 | arch46_upload_ai_memory | #4059 (ARCH46-24: upload.* parser ceilings + heavy-payload memory budget join the ops.limits catalogue; renumbered from 99996 on 2026-12-22 to keep the 99997/99998/99999 order after main took 99993/99994; sorts after 99998 whose catalogue patch it extends) |
