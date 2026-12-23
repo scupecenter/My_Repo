@@ -5,7 +5,9 @@ info:
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.99977 (2026-12-23, migration 99977, mirror `db/sql/99977_automation_flows_entry_holders_cross_register.sql`): the three proven differences of #4127 inside the existing automation_flows engine (4297/4298), no second engine and #4127 untouched. Audience `entry_holders` beside the six (resolved through `reg_entry_holders(register, region)` of the record); cross-register rules (`register_key` optional for `state_changed`/`record_idle`/`record_event` and the new `version_created`, still required for `date_reached`; a cross-register rule takes no conditions tree) with `armed_at` anti-flood (switching a rule on arms it then, off clears it; state/version triggers only see versions changed/created at or after `armed_at`, already-enabled rules armed at migration time); four seeded OFF starter rules (`starter-late-approval`, `starter-idle-entry`, `starter-returned`, `starter-weekly-status`, `is_starter` true, listed first). Preview now truly simulates a switched-off rule as if armed now and writes nothing. New `GET /register-records/{record_id}/automations` (`getRecordAutomations`): the record Automations tab, fired (any version of the entity) and watching (enabled rules of its register), for any reader of the record; a record the caller cannot read answers 404. No new table, permission, setting or mail kind.
+    - 0.15.12702 (2026-12-23, items 03 + AUTO-01, migration 12702, mirror `db/sql/12702_outbound_suppression_self_healing.sql`): unified bounce/suppression for every outbound channel (in_app, email, sms, whatsapp, telegram, web_push, webhook, chat, custom_*) — one list, one policy (hard/complaint/dropped/invalid/blocked/unsubscribed/gone at once, soft after a threshold), signed provider feedback `POST /integrations/feedback/{channel}` (HMAC, off until enabled with a sealed secret), enqueue triggers plus claim-time checks on the outbound/mail/push workers, permanent send failures fed back automatically, and the #4375 mail-suppression list bridged in when present. Connector self-healing: the registered `connector_self_healing` job refreshes expiring OAuth tokens before use, probes open circuits, sweeps dead letters and expired suppressions and records health with audit/alert; 429/503 answers defer by bounded Retry-After/exponential backoff without burning attempts. Admin doors under `/settings/integrations/self-healing` (overview, settings, manual suppress/release, DLQ replay, circuit reset, run now), `admin.integrations` or `admin.settings`, reason, audited; new delegable right `integrations.edit`.
     - 0.15.99985 (2026-12-23, migration 99985, mirror `db/sql/99985_security_completion.sql`): security completion. Additive, off by default where a switch exists. Secret registry: `GET /settings/secrets` (only the secrets the caller may view, never a value) and `POST /settings/secrets/{key}/rotation` (step-up plus the secret's own edit permission, reason, audited `secret_rotated`; rewrap, generate-once for the bounce signing secret, or 409 `invalid_transition` for replace-on-its-own-screen). Mail bounce: `GET`/`PUT /settings/mail-bounce` and `POST /settings/mail-bounce/suppressions` (step-up, reason, audited), plus the public signed `POST /mail/bounce-webhook` (HMAC-SHA256 `x-mail-signature` over `<x-mail-timestamp>.<raw body>`, 5-minute window, rate-limited, one uniform 401 refusal). Build guard: `GET`/`PUT /settings/build-guard` (dispatch/exchange/release ceilings, token TTL, exact `server_url` origin allowlist, the one build repository) and `POST /settings/build-guard/verify-token` (step-up; proves the stored token is a fine-grained Actions-only PAT on that one repository, 422 with findings otherwise, every verdict audited as a build attempt).
+    - 0.15.99983 (2026-12-23, migration 99983, mirror `db/sql/99983_paste_cap_display.sql`): E4 table paste rebuilt from #1993 on the merged table engine. Additive. `TableDisplay` (GET/PUT `/settings/table-display`) gains the optional integer `pastemax` (10 to 5000, default 500; 422 `invalid` at `/defaults/pastemax` otherwise), the most cells one paste or fill-down may write. Same setting row, same rights (System Admin or all-regions `admin.settings` delegate), reason, If-Match and audit as the other Display defaults; the wide table's range copy, paste preview and fill down save every accepted cell through the screen's existing one-cell edit, so its validation, version check and audit apply. No table, grant, role or permission change; info.version stays 0.15.99994.
     - 0.15.99974 (2026-12-23, migration 99974, mirror `db/sql/99974_day0_sector_blueprints.sql`): Day-0 onboarding wizard (Settings > Client Setup > Day-0) over the 9962 setup steps plus positions/permissions, connectors with recorded connection tests, initial data and activation, with live verification, resumable state, full settings (`client.day0_wizard`), reason and audit, screen-only with no code or manual environment file; sector automation blueprints (Settings > Alerts > Sector blueprints, telecom first then general sectors) as rule/loop/escalation/report templates previewed before apply and applied as ordinary automation flows, with enable/disable/delete, full settings (`automation.sector_blueprints`, off by default) and audit, and no forced programme layer. Additive.
     - 0.15.99994 (2026-12-22, migration 99984, mirror `db/sql/99984_loop_activation_guard.sql`): safe activation for the four fail-closed scheduler loops (sales_readiness, ext_sync, jira_sync, approval_escalation), seeded OFF and never switched by the migration. `GET /settings/loop-activation` lists each loop with its prerequisites, missing keys, latest recorded test and can_activate; `POST /settings/loop-activation/{code}/tests` runs and records the activation test (reason, audited `loop_activation_test`, switches nothing); `PUT /settings/loop-activation/{code}` activates only with every prerequisite holding, a passing test in the last 24 hours, a reason, If-Match and a step-up (audited `loop_activation_update`), and refuses safely naming each missing condition otherwise; deactivation is always allowed with a reason. The generic `PUT /settings/job-registry` can no longer switch one of the four on. The approval_escalation tick now runs on the hourly step behind its registry switch.
     - 0.15.12612 (2026-12-22, migration 12612, mirror `db/sql/12612_client_branding_font_theme.sql`): client branding (white-label, Settings > Client Setup > Branding) gains `font_family` (`default`|`arabic_first`|`system`|`serif`, curated stacks shipped with the product, no external font fetched) and `default_theme` (`user`|`light`|`dark`|`system`, the theme a person with no choice of their own starts in; an explicit personal choice wins) inside the existing guarded `client.branding` setting. Both are optional on `PUT /settings/client-setup/branding` input (old clients keep saving; the database stores the defaults) and always present on the branding read and on the public `GET /ui/public/client-branding` fingerprint while it is served. Same door as 10860: System Admin or an all-regions delegate of `settings` edit, reason, step-up and If-Match, one `client_branding_update` audit row; reset to the built-in look is the same audited save with the defaults. No new table, key, permission or route. Additive, off by default.
@@ -37260,6 +37262,130 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
+  /settings/integrations/self-healing:
+    get:
+      tags: [settings]
+      operationId: getSelfHealing
+      summary: Unified suppression list, settings and connector health board (0.15.12702)
+      description: 0.15.12702. `admin.integrations` or `admin.settings` view. Identities are masked; no secret is returned.
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/self-healing/settings:
+    put:
+      tags: [settings]
+      operationId: saveSelfHealingSettings
+      summary: Save suppression and self-healing settings (reason, audited)
+      description: "0.15.12702. `admin.integrations` or `admin.settings` edit. Body: suppression and/or self_healing objects, optional write-only feedback_secret, reason. Audited `outbound_suppression_settings_saved` / `self_healing_settings_saved`."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/self-healing/suppressions:
+    post:
+      tags: [settings]
+      operationId: suppressRecipient
+      summary: Suppress one recipient manually (reason, audited)
+      description: "0.15.12702. `admin.integrations` or `admin.settings` edit. Body: channel, identity, kind, reason."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/self-healing/suppressions/{id}/release:
+    post:
+      tags: [settings]
+      operationId: releaseSuppression
+      summary: Release one suppression (reason, audited)
+      description: 0.15.12702. `admin.integrations` or `admin.settings` edit, audited `outbound_suppression_released`.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/integrations/self-healing/dlq/replay:
+    post:
+      tags: [settings]
+      operationId: replayDeadLetters
+      summary: Replay dead outbound deliveries, bounded (reason, audited)
+      description: 0.15.12702. `admin.integrations` or `admin.settings` edit, audited `outbound_dlq_replayed`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/self-healing/circuit-resets:
+    post:
+      tags: [settings]
+      operationId: resetSelfHealingCircuit
+      summary: Reset one circuit breaker (reason, audited)
+      description: "0.15.12702. `admin.integrations` or `admin.settings` edit. Body: key, reason."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/integrations/self-healing/runs:
+    post:
+      tags: [settings]
+      operationId: runSelfHealing
+      summary: Run one self-healing pass now (reason)
+      description: 0.15.12702. `admin.integrations` or `admin.settings` edit. OAuth refresh, circuit probe, DLQ sweep, suppression expiry, health snapshot.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /integrations/feedback/{channel}:
+    post:
+      tags: [settings]
+      operationId: outboundFeedback
+      summary: Signed provider bounce/feedback intake for one channel (0.15.12702)
+      description: "0.15.12702. Public route; proof is `x-feedback-signature: sha256=<HMAC>` over `<x-feedback-timestamp>.<raw body>` with the sealed secret from Settings, 5-minute window, rate-limited, off until enabled. Unknown payload shapes are refused 422."
+      parameters:
+      - {name: channel, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: Recorded.}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/integrations/inbound:
     get:
       tags: [settings]
@@ -79821,6 +79947,7 @@ components:
         groupbar: { type: boolean, description: '0.15.561 (0652). The count and status distribution bar on the header of each group of a grouped table (My Work). Optional in a PUT (an older client that does not send it keeps working); the GET always returns it (default true).' }
         select_all_max: { type: integer, minimum: 100, maximum: 5000, description: '0.15.852 (0852). The most rows one select-all may take on a register table. Optional in a PUT (an older client keeps working); the GET always returns it (default 2000).' }
         rangeedit: { type: boolean, description: '0.15.832 (0832). Range copy, paste and fill-down on the Site Master grid. Optional in a PUT (an older client that does not send it keeps working); the GET always returns it (default true).' }
+        pastemax: { type: integer, minimum: 10, maximum: 5000, description: '0.15.99983 (99983). The most cells one paste or fill-down may write, a whole number from 10 to 5000. Optional in a PUT (an older client keeps working); the GET always returns it (default 500). Organization default only, not part of a saved view.' }
     TableDisplaySetting:
       type: object
       required: [defaults, version]
