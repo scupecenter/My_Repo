@@ -218,7 +218,37 @@ describe('connect mobile server (9732)', () => {
          (SELECT count(*)::int FROM connect_mobile_build_tokens
            WHERE run_id LIKE '9985-run%' OR run_id LIKE 'prev51-run%') AS run_rows`,
       [hash]);
-    return JSON.stringify(rows.rows[0]);
+    const probe = async (role: string | null): Promise<string> => {
+      try {
+        await db.query('BEGIN');
+        if (role) await db.query(`SET LOCAL ROLE ${role}`);
+        const r = await db.query(
+          `SELECT mobile_build_inventory($1, 'android', 'scupecenter/My_Repo',
+             'scupecenter/My_Repo/.github/workflows/mobile-android.yml@refs/heads/main',
+             'refs/heads/main', 'diag-probe-run') AS r`, [hash]);
+        await db.query('ROLLBACK');
+        return `ok:${Object.keys(r.rows[0].r as object).join(',')}`;
+      } catch (e) {
+        await db.query('ROLLBACK').catch(() => undefined);
+        const err = e as { code?: string; message?: string };
+        return `err:${err.code ?? ''}:${err.message ?? String(e)}`;
+      }
+    };
+    const meta = await db.query(
+      `SELECT
+         (SELECT jsonb_agg(jsonb_build_object('name', p.proname, 'owner', pg_get_userbyid(p.proowner),
+             'acl', p.proacl::text, 'definer', p.prosecdef))
+            FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+           WHERE n.nspname = 'public'
+             AND p.proname IN ('mobile_build_inventory', 'mobile_sealed_inventory',
+               'mobile_build_attempt_record', 'log_audit_write')) AS funcs,
+         (SELECT jsonb_agg(jsonb_build_object('table', c.relname, 'trigger', t.tgname,
+             'func', p.proname))
+            FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid
+            JOIN pg_proc p ON p.oid = t.tgfoid
+           WHERE NOT t.tgisinternal
+             AND c.relname IN ('audit_log', 'connect_mobile_build_tokens', 'mobile_build_attempts')) AS triggers`);
+    return `${JSON.stringify(rows.rows[0])} probe_super=${await probe(null)} probe_app=${await probe('sham_app')} meta=${JSON.stringify(meta.rows[0])}`;
   }
 
   it('mobile.features is declared in the settings registry when the registry has landed', async () => {
