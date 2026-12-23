@@ -6,6 +6,7 @@ import { ProblemException } from '../common/problem';
 import { applyContext, jobContext } from '../common/context';
 import { DbService } from './db.service';
 import type { Tx } from './tx';
+import { assertAskProjectMember, type AskProjectScopedRecord } from '../ask/ask-contract';
 
 /**
  * The one SQL door: a definer-function call inside a savepoint, so a database
@@ -93,4 +94,80 @@ export async function readDoorJson<T>(db: RawDoorDb, sql: Prisma.Sql): Promise<T
 export async function readSessionlessDoorJson<T>(db: RawDoorDb, sql: Prisma.Sql): Promise<T | undefined> {
   const rows = await db.tx.$queryRaw<{ j: T }[]>(sql);
   return rows[0]?.j;
+}
+
+/**
+ * PMO39 Ask project-scope probes: the raw SQL behind the one Ask contract
+ * lives here in db/ (the SQL door), not in ask/ask-contract.ts, which keeps
+ * only the pure rules. The queries (Prisma.sql tagged templates, ADR 0003),
+ * their bound values and the one membership
+ * refusal are unchanged; every Ask door runs these on its request
+ * transaction, so actor and row security apply beneath.
+ */
+/** Membership probe: the project exists and the caller is a System Admin or a project member. */
+export function askProjectMemberQuery(projectId: string): Prisma.Sql {
+  return Prisma.sql`SELECT EXISTS (
+             SELECT 1 FROM projects p
+             WHERE p.id = ${projectId}::uuid
+               AND (public.app_actor_is_system_admin()
+                    OR EXISTS (SELECT 1 FROM project_members pm
+                               WHERE pm.project_id = p.id AND pm.user_id = public.app_actor()))
+           ) AS ok`;
+}
+
+/**
+ * Which of the given record ids belong to the project, as `source:id`
+ * keys. A record reaches the answer only through its site's project;
+ * register records answer to both their row id and their entity id
+ * (the meetings group names the entity). Row security still applies
+ * beneath: this only narrows what the caller could already read.
+ */
+export function askProjectScopeQuery(
+  projectId: string,
+  ids: readonly string[],
+): Prisma.Sql {
+  const idList = [...ids];
+  return Prisma.sql`SELECT 'site:' || s.id::text AS k FROM sites s
+             WHERE s.project_id = ${projectId}::uuid AND s.id::text = ANY(${idList}::text[])
+           UNION
+           SELECT 'register:' || r.id::text FROM register_records r
+             JOIN sites s ON s.id = r.site_id
+             WHERE s.project_id = ${projectId}::uuid AND r.id::text = ANY(${idList}::text[])
+           UNION
+           SELECT 'register:' || r.entity_id::text FROM register_records r
+             JOIN sites s ON s.id = r.site_id
+             WHERE s.project_id = ${projectId}::uuid AND r.entity_id::text = ANY(${idList}::text[])
+           UNION
+           SELECT 'document:' || f.id::text FROM document_files f
+             JOIN document_slots sl ON sl.id = f.slot_id
+             JOIN sites s ON s.id = sl.site_id
+             WHERE s.project_id = ${projectId}::uuid AND f.id::text = ANY(${idList}::text[])
+           UNION
+           SELECT 'task:' || t.id::text FROM task_instances t
+             JOIN sites s ON s.id = t.site_id
+             WHERE s.project_id = ${projectId}::uuid AND t.id::text = ANY(${idList}::text[])
+           UNION
+           SELECT 'snag:' || sg.id::text FROM snags sg
+             JOIN sites s ON s.id = sg.site_id
+             WHERE s.project_id = ${projectId}::uuid AND sg.id::text = ANY(${idList}::text[])`;
+}
+
+/** Structural slice of the request transaction the project-scope probes run on (actor + row security beneath). */
+export type AskProjectQueryTx = Pick<Tx, '$queryRaw'>;
+
+/** PMO39: the named project exists and the caller is a member (or System Admin), else the one 403 — identical on every door. */
+export async function assertAskProjectScope(tx: AskProjectQueryTx, projectId: string): Promise<void> {
+  const rows = await tx.$queryRaw<{ ok: boolean }[]>(askProjectMemberQuery(projectId));
+  assertAskProjectMember(rows[0]?.ok === true);
+}
+
+/** PMO39: the `source:id` keys of these records that belong to the project. */
+export async function askProjectRecordKeys(
+  tx: AskProjectQueryTx,
+  projectId: string,
+  records: readonly AskProjectScopedRecord[],
+): Promise<Set<string>> {
+  if (!records.length) return new Set();
+  const rows = await tx.$queryRaw<{ k: string }[]>(askProjectScopeQuery(projectId, records.map((r) => r.id)));
+  return new Set(rows.map((r) => r.k));
 }
