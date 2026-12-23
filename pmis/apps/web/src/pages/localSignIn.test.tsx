@@ -390,7 +390,7 @@ describe('hybrid mode list', () => {
       'GET /settings/alert-rules/:id/log', 'POST /settings/alert-rules', 'PUT /settings/alert-rules/:id', 'GET /settings/alert-rules/:id/deviation-scope', 'PUT /settings/alert-rules/:id/deviation-scope', 'POST /settings/alert-rules/:id/test-alert', 'DELETE /settings/alert-rules/:id',
       'GET /settings/link-triggers', 'GET /settings/automation-tower',
       'PUT /settings/automation-tower/settings', 'POST /settings/automation-tower/jobs/toggle',
-      'POST /settings/automation-tower/jobs/retry', 'POST /settings/automation-tower/silent-scan',
+      'POST /settings/automation-tower/jobs/retries', 'POST /settings/automation-tower/silent-scan',
       'GET /settings/automation-flows', 'GET /settings/automation-flows/:id/preview',
       'GET /settings/automation-flows/:id/log', 'POST /settings/automation-flows', 'PUT /settings/automation-flows/:id',
       'PUT /settings/automation-flows/governance-settings', 'GET /settings/automation-flows/governance-preview', 'PUT /settings/automation-flows/orchestration-settings', 'GET /settings/automation-flows/event-bus', 'POST /settings/automation-flows/event-bus/:id/replay',

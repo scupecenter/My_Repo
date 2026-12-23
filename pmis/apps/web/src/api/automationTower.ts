@@ -47,7 +47,7 @@ export const useToggleTowerJob = () =>
     (b) => api.post('/settings/automation-tower/jobs/toggle', { body: b }));
 export const useRetryTowerJob = () =>
   useTowerMutation<{ reason: string; code: string }>(
-    (b) => api.post('/settings/automation-tower/jobs/retry', { body: b }));
+    (b) => api.post('/settings/automation-tower/jobs/retries', { body: b }));
 export const useSilentScan = () =>
   useTowerMutation<{ reason: string }>(
     (b) => api.post('/settings/automation-tower/silent-scan', { body: b }));

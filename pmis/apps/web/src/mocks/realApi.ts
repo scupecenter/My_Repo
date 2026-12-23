@@ -592,7 +592,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/automation-tower'],
   ['put', '/settings/automation-tower/settings'],
   ['post', '/settings/automation-tower/jobs/toggle'],
-  ['post', '/settings/automation-tower/jobs/retry'],
+  ['post', '/settings/automation-tower/jobs/retries'],
   ['post', '/settings/automation-tower/silent-scan'],
   ['get', '/settings/automation-flows'],
   ['get', '/settings/automation-flows/:id/preview'],

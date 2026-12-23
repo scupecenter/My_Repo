@@ -21627,7 +21627,7 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-  /settings/automation-tower/jobs/retry:
+  /settings/automation-tower/jobs/retries:
     post:
       tags: [settings]
       operationId: retryAutomationTowerJob

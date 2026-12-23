@@ -15531,7 +15531,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/automation-tower/jobs/retry": {
+    "/settings/automation-tower/jobs/retries": {
         parameters: {
             query?: never;
             header?: never;
