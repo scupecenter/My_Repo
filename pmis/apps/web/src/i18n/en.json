@@ -3765,6 +3765,7 @@
     "group_pmo": "PMO",
     "group_missing": "This group does not exist.",
     "goals_title": "What do you want to change?",
+    "hubs_title": "Settings hubs",
     "goals_note": "Or browse everything under All settings.",
     "goals_on_time": "Finish on time",
     "goals_approvals": "Approvals",
