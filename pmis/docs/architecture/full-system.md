@@ -111,7 +111,7 @@ flowchart TB
 | Connect, notifications, AI, settings | MS Project and P6 sync | open | #3886 |
 | Connect, notifications, AI, settings | Single SSO stack: Entra, OIDC, SAML, SCIM | open | #4058 |
 | Connect, notifications, AI, settings | AI provider adapters | open | #4056 |
-| Connect, notifications, AI, settings | AI/Ask governance and cost caps | open | #4059 |
+| Connect, notifications, AI, settings | AI/Ask governance and cost caps | merged | #4301 |
 | Connect, notifications, AI, settings | Mobile signed release via App Marketplace | open | #4066 |
 | Connect, notifications, AI, settings | Notifications central unit, retention and archive policy | merged | - |
 | Connect, notifications, AI, settings | Settings gateway, one owner per setting | merged | #3977 |

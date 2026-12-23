@@ -29,7 +29,7 @@ export const ASK_DOOR_INTERFACES = [
 
 export interface AskDoor {
   answerQuestion?: unknown;
-  answerConnectThread(auth: unknown, body: { thread_id: string; question: string }): Promise<{ written: boolean; reason?: string; id?: string }>;
+  answerConnectThread(auth: unknown, body: { thread_id: string; question: string; project_id?: string }): Promise<{ written: boolean; reason?: string; id?: string }>;
 }
 
 /** The slice of Nest's ModuleRef the door loader needs (injectable in tests). */
