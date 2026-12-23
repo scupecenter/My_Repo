@@ -376,6 +376,18 @@ export class SteeringCommitteeService {
       z.object({ reason, committee_id: uuid }).strict(), raw);
     return this.door(Prisma.sql`SELECT steering_committee_clear(${committee_id}::uuid, ${r}) AS j`);
   }
+  /** 9919: structure/message-task/link-trigger proposals mirrored behind steering_* (counts per source). */
+  async proposalMirrorStatus(auth: AuthContext) {
+    await this.access.requireAnyModuleView(auth, ["dashboard", "reports"]);
+    return this.door(Prisma.sql`SELECT steering_proposal_mirror_status() AS j`);
+  }
+  /** 9919: backfill the orphan-proposal mirror (settings edit, step-up, reason; audited in the door). */
+  async proposalMirrorBackfill(auth: AuthContext, raw: unknown) {
+    await this.access.requireAdmin("settings", "edit");
+    await this.stepUp.require(auth);
+    const { reason: r } = parse(z.object({ reason }).strict(), raw);
+    return this.door(Prisma.sql`SELECT steering_proposal_mirror_backfill(${r}) AS j`);
+  }
   async tick(auth: AuthContext) {
     await this.access.requireAnyModuleView(auth, ["dashboard", "reports"]);
     return this.door(Prisma.sql`SELECT steering_automation_run() AS j`);
