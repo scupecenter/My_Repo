@@ -902,6 +902,16 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/calendar/engine'],
   ['get', '/settings/mail-policy'],
   ['put', '/settings/mail-policy'],
+  // Security completion (99985): secret registry, mail bounce, build guard, signed bounce webhook.
+  ['get', '/settings/secrets'],
+  ['post', '/settings/secrets/:key/rotation'],
+  ['get', '/settings/mail-bounce'],
+  ['put', '/settings/mail-bounce'],
+  ['post', '/settings/mail-bounce/suppressions'],
+  ['post', '/mail/bounce-webhook'],
+  ['get', '/settings/build-guard'],
+  ['put', '/settings/build-guard'],
+  ['post', '/settings/build-guard/verify-token'],
   ['get', '/settings/approvals/limits'],
   ['put', '/settings/approvals/limits'],
   // Contract 0.15.660: project start checklist
