@@ -212,7 +212,7 @@ export class ExternalMonitorService extends TickingJobService {
       return false;
     }
     const payload = externalMonitorPayload({
-      status: 'ok',
+      status: row?.version ? 'ok' : 'degraded',
       version: row?.version ?? 'unknown',
       uptimeSeconds: process.uptime(),
     });
@@ -242,5 +242,62 @@ export class ExternalMonitorService extends TickingJobService {
     await this.recordOutcome(true, null);
     this.lastAttemptAtMs = nowMs;
     return true;
+  }
+
+  /**
+   * One explicit test ping from Settings (admin, reason at the controller):
+   * sends the same status/version/uptime payload to the saved https URL
+   * right now, whether or not the heartbeat switch is on yet, so IT can
+   * prove the monitor receives and alerts before activation. The outcome
+   * is recorded exactly like a scheduled heartbeat (system-log error on
+   * failure, info on recovery, circuit outcome); the URL is never returned
+   * or logged. No URL saved = a plain not_configured refusal, nothing sent.
+   */
+  async testPing(): Promise<{ ok: boolean; status: string; http_status: number | null; latency_ms: number; checked_at: string; detail: string }> {
+    const started = Date.now();
+    const done = (ok: boolean, status: string, http: number | null, detail: string) => ({
+      ok, status, http_status: http, latency_ms: Date.now() - started,
+      checked_at: new Date().toISOString(), detail,
+    });
+    let row: { cfg: unknown; version: string | null } | undefined;
+    try {
+      const rows = await this.db.client.$queryRaw<{ cfg: unknown; version: string | null }[]>(Prisma.sql`
+        SELECT public.external_monitor_cfg() AS cfg,
+               public.installer_status() ->> 'installed_version' AS version`);
+      row = rows[0];
+    } catch {
+      return done(false, 'unreachable', null, 'The heartbeat settings could not be read; nothing was sent.');
+    }
+    const raw = (row?.cfg ?? {}) as Record<string, unknown>;
+    const config = parseExternalMonitorConfig({ ...raw, enabled: true });
+    if (!config.enabled || !config.url) {
+      return done(false, 'not_configured', null, 'Save an https monitor URL first, then send the test ping.');
+    }
+    const circuitCfg = await this.circuitCfg();
+    const payload = externalMonitorPayload({
+      status: row?.version ? 'ok' : 'degraded',
+      version: row?.version ?? 'unknown',
+      uptimeSeconds: process.uptime(),
+    });
+    try {
+      const res = await fetch(config.url, {
+        method: 'POST',
+        redirect: 'manual',
+        signal: AbortSignal.timeout(config.timeoutMs),
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      await this.circuitRecord(circuitCfg, res.ok, res.ok ? null : `heartbeat HTTP ${res.status}`);
+      await this.recordOutcome(res.ok, res.ok ? null : `heartbeat HTTP ${res.status}`);
+      this.lastAttemptAtMs = Date.now();
+      return res.ok
+        ? done(true, 'ok', res.status, 'The monitor accepted the test ping.')
+        : done(false, 'provider_error', res.status, `The monitor answered ${res.status}.`);
+    } catch {
+      await this.circuitRecord(circuitCfg, false, 'heartbeat send failed');
+      await this.recordOutcome(false, 'heartbeat send failed');
+      this.lastAttemptAtMs = Date.now();
+      return done(false, 'unreachable', null, 'The monitor could not be reached (DNS, TLS or timeout).');
+    }
   }
 }

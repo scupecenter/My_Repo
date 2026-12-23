@@ -30049,6 +30049,19 @@ paths:
         '200': {description: The saved settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/external-monitor/ping:
+    post:
+      tags: [settings]
+      operationId: pingExternalMonitor
+      summary: Send one test ping to the saved external monitor URL (12433)
+      description: Admin edit and reason. Sends the same status/version/uptime payload right now, whether or not the heartbeat switch is on, so the monitor and its alert can be proved before activation. The outcome is recorded like a scheduled heartbeat; the URL is never returned.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [reason], properties: {reason: {type: string, minLength: 3, maxLength: 1000}}}}}
+      responses:
+        '200': {description: The test ping outcome., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/health-checks:
     get:
       tags: [settings]

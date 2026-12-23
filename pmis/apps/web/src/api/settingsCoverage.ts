@@ -51,6 +51,12 @@ export function useSaveExternalMonitorSettings() {
   });
 }
 
+export interface ExternalMonitorPing { ok: boolean; status: string; http_status: number | null; latency_ms: number; checked_at: string; detail: string }
+export function usePingExternalMonitor() {
+  return useMutation({
+    mutationFn: (body: { reason: string }) => api.post<ExternalMonitorPing>('/settings/external-monitor/ping', { body }),
+  });
+}
 export const useHealthCheckSettings = () =>
   useQuery({ queryKey: ['health-check-settings'], retry: false, queryFn: () => api.get<HealthCheckSettings>('/settings/health-checks') });
 export function useSaveHealthCheckSettings() {

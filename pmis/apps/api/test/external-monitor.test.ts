@@ -68,3 +68,18 @@ describe('external monitor circuit breaker and dead-letter', () => {
     expect(svc).toContain('log_system_write');
   });
 });
+
+describe('external monitor test ping and degraded status', () => {
+  const svc = readFileSync(join(__dirname, '..', 'src', 'health', 'health-checks.ts'), 'utf8');
+  const ctl = readFileSync(join(__dirname, '..', 'src', 'settings', 'client-errors-settings.controller.ts'), 'utf8');
+  it('an admin can send one test ping from Settings before activation, recorded like a heartbeat', () => {
+    expect(svc).toContain('async testPing()');
+    expect(svc).toContain('not_configured');
+    expect(ctl).toContain("@Post('settings/external-monitor/ping')");
+    expect(ctl).toContain('can_edit');
+  });
+  it('the payload status is degraded when the installed version is unknown, never a blind ok', () => {
+    expect(svc).toContain("status: row?.version ? 'ok' : 'degraded'");
+    expect(svc).not.toContain("status: 'ok',");
+  });
+});

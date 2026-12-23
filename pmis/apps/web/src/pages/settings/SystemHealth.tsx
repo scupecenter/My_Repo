@@ -6,7 +6,7 @@ import { useAlerts, useDeployments, useJobRuns, useMailStatus, type JobRun } fro
 import { QueryFallback } from '@/components/States';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
-import { useExternalMonitorSettings, useHealthCheckSettings, useSaveExternalMonitorSettings, useSaveHealthCheckSettings, type ExternalMonitorSettings, type HealthCheckSettings } from '@/api/settingsCoverage';
+import { useExternalMonitorSettings, useHealthCheckSettings, usePingExternalMonitor, useSaveExternalMonitorSettings, useSaveHealthCheckSettings, type ExternalMonitorSettings, type HealthCheckSettings } from '@/api/settingsCoverage';
 import { Tip } from '@/components/Tip';
 import { fmtDateTime } from '@/lib/time';
 import { useUnsavedGuard } from '@/lib/unsavedGuard';
@@ -147,6 +147,7 @@ function ExternalMonitorSlice() {
   const toast = useToast();
   const q = useExternalMonitorSettings();
   const save = useSaveExternalMonitorSettings();
+  const ping = usePingExternalMonitor();
   const [draft, setDraft] = useState<ExternalMonitorSettings | null>(null);
   const [open, setOpen] = useState(false);
   useUnsavedGuard({ scope: 'inline', dirty: draft !== null, label: t('health.monitor_title') });
@@ -177,6 +178,11 @@ function ExternalMonitorSlice() {
           onChange={(e) => set({ timeout_ms: Number(e.target.value) })} />
       </div>
       {row.can_edit && <button type="button" className="btn btn-accent" data-testid="em-save" onClick={() => setOpen(true)}>{t('common.save')}</button>}
+      {row.can_edit && <button type="button" className="btn" data-testid="em-ping" disabled={ping.isPending || !row.url}
+        onClick={() => ping.mutate({ reason: 'External monitor test ping from Settings' }, {
+          onSuccess: (r) => toast(r.ok ? t('health.monitor_ping_ok') : t('health.monitor_ping_failed')),
+          onError: () => toast(t('health.monitor_ping_failed')),
+        })}>{t('health.monitor_ping')}</button>}
       <FormDialog open={open} onClose={() => setOpen(false)} title={t('health.monitor_title')} testid="em-save-dialog"
         busy={save.isPending} error={save.error ? errText(save.error, t) : null}
         onSubmit={(reason) => save.mutate({ ...row, reason }, { onSuccess: () => { toast(t('health.monitor_saved')); setOpen(false); setDraft(null); } })}>
