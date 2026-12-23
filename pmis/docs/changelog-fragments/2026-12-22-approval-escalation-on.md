@@ -1,8 +1,8 @@
-# Approval escalation scheduled loop seeded ON (99996)
+# Approval escalation scheduled loop seeded ON (99983)
 
 - The approval-escalation tick (9920) now runs on the hourly step behind
   `gated('approval_escalation', ...)` with the single-operation lock, and
-  its `job_registry` row is seeded ON (migration 99996, sorting after 9920).
+  its `job_registry` row is seeded ON (migration 99983 (renumbered from 99996 because 99996 is state_kind_colours on main), sorting after 9920).
 - Not a blind opening: `approval_escalation_tick()` returns 0 while the
   `approvals.engine` switch is off (OFF by default), so enabling the engine
   is the one activation decision; the registry row remains the admin pause.

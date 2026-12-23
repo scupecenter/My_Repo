@@ -263,7 +263,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     // OFF, so this costs one gate read until an admin activates it.
     const sales = await this.salesReadinessTick();
     if (sales > 0) result.salesReadiness = sales;
-    // 99996: approval escalation on the hourly step, independent of the
+    // 99983: approval escalation on the hourly step, independent of the
     // notification_policy switch; its registry row (approval_escalation) is
     // seeded ON, and the tick itself is a no-op (returns 0) while the
     // approvals.engine switch is off, so enabling the engine is the one
@@ -364,7 +364,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     return n;
   }
 
-  /** 99996: one pass of the approval-escalation tick (9920) through the
+  /** 99983: one pass of the approval-escalation tick (9920) through the
    * central hourly step; gated by the approval_escalation registry row
    * (seeded ON) with the single-operation lock, and the SQL tick returns 0
    * while approvals.engine is off. Never throws. */

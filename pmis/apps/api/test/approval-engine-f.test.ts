@@ -74,7 +74,7 @@ describe('approval engine (9920)', () => {
     )).rows.map((r: { code: string }) => r.code);
     expect(codes).toEqual(['approval_escalation', 'client_setup_overdue', 'ext_sync', 'jira_sync', 'pmo_report_schedules', 'pmo_ticks', 'task_due']);
     // P0-5: the one registry registers the new PMO loops OFF by default;
-    // approval_escalation is seeded ON since 99996 (its tick is a no-op
+    // approval_escalation is seeded ON since 99983 (its tick is a no-op
     // while approvals.engine is off, so the engine is the activation lock).
     const off = (await db.query(
       "SELECT code FROM job_registry WHERE code IN ('pmo_ticks','approval_escalation','pmo_report_schedules','ext_sync','jira_sync') AND is_active = false ORDER BY code")).rows.map((r: { code: string }) => r.code);
@@ -185,7 +185,7 @@ describe('approval engine (9920)', () => {
     expect(contract).toContain('escalate_workdays');
   });
 
-  it('escalation E2E: engine off is a no-op, engine on notifies the holder once, scheduled loop runs it (99996)', async () => {
+  it('escalation E2E: engine off is a no-op, engine on notifies the holder once, scheduled loop runs it (99983)', async () => {
     const holder = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [5], modules: null });
     const site = await makeSite(db, 5);
     const taskId = await makeTask(db, site, 'A2', 'in_review');
