@@ -315,7 +315,7 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 | teams_messages | KEEP | Team chat messages (migration 9619): inbound and outbound channel messages, delivery state and dedup keys. Integration history. |
 | teams_meeting_links | KEEP | Teams Graph link per Connect meeting (migration 99986): status, Graph event/meeting ids, join link, recording/transcript/attendance, error. Organisation record, never deleted by a reset. |
 | teams_connection_tests | KEEP | Recorded Teams connection tests (migration 99986): ok flag and per-check detail. Evidence, never deleted by a reset. |
-| slack_messages | KEEP | Channel chat messages (migrations 9986 + 99985): inbound and outbound channel messages, connection tests, OAuth state rows, delivery state and dedup keys. Integration history. |
+| slack_messages | KEEP | Channel chat messages (migrations 9986 + 99971): inbound and outbound channel messages, connection tests, OAuth state rows, delivery state and dedup keys. Integration history. |
 | guest_accounts | KEEP | The guest accounts of Settings > Security > Guest access (migration 0872): who may see what and until when. Access control and evidence, never deleted by a reset; the end of a guest is a flag, not a delete. |
 | local_credentials | KEEP | Passwords: users sign in as before. |
 | user_totp | KEEP | Two-factor secrets and the enforced flag. |

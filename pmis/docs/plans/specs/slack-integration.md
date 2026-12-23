@@ -1,4 +1,4 @@
-# Slack integration (channel chat, migration 99985, contract 0.15.99985)
+# Slack integration (channel chat, migration 99971, contract 0.15.99971)
 
 Slack is an external integration kind (`slack`) in the one framework of migration 4296, beside
 `teams` (9619). It is off by default. A System Admin enters the data in Settings > Security >
@@ -120,7 +120,7 @@ captured shortcuts/block actions (kind) and acted shortcuts/buttons (native).
 
 - The Alerts > Outbound chat destination (N-094) is unchanged: it posts notification
   titles only to an incoming webhook. This kind is the full integration.
-- #1812 is the surviving carrier: the kind above (migration 99985) plus OAuth, the
+- #1812 is the surviving carrier: the kind above (migration 99971) plus OAuth, the
   connection test, the channel list, thread replies, interactions, generic unfurl, the
   decision events, dedup identity and the scheduler.
 - #3883 carried the same kind (migration 9986, superseded: 9986 is kept by ai_cost_ledger
