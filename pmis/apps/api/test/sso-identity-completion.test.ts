@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { adminApi, API, beginAs, makeUser, startApp, superDb } from './helpers';
+import { adminApi, API, beginAs, makeUser, releaseSsoSettingsLock, ssoSettingsLock, startApp, superDb } from './helpers';
 
 /**
  * Migration 9633: the seven unique items of #853/#3600 in the one SSO stack - multiple SAML IdPs,
@@ -15,13 +15,16 @@ import { adminApi, API, beginAs, makeUser, startApp, superDb } from './helpers';
  */
 let app: NestExpressApplication;
 let db: Pg;
+let lock: Pg;
 beforeAll(async () => {
+  lock = await ssoSettingsLock();
   app = await startApp();
   db = await superDb();
 });
 afterAll(async () => {
   await app.close();
   await db.end();
+  await releaseSsoSettingsLock(lock);
 });
 
 const TAG = `${Date.now()}`;
@@ -132,7 +135,7 @@ describe('SSO identity completion (9633)', () => {
     expect(state.body.linked).toHaveLength(1);
     // A soft-deleted account is never linked, even with consent.
     const gone = await makeUser(db);
-    await db.query('UPDATE users SET deleted_at = now() WHERE id = $1', [gone.id]);
+    await db.query("UPDATE users SET deleted_at = now(), status = 'disabled' WHERE id = $1", [gone.id]);
     await db.query('UPDATE users SET saml_link_allowed = true WHERE id = $1', [gone.id]);
     await db.query('BEGIN');
     try {

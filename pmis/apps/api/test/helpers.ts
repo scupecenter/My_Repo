@@ -98,6 +98,21 @@ export async function uiFeaturesLock(): Promise<PgClient> {
   await c.query(`SELECT pg_advisory_lock(hashtext('ui.features.suites'))`);
   return c;
 }
+/** The SSO suites switch the one shared security.m365_sso row (and the SCIM ext setting) that
+ * each of them asserts as seeded-off; they serialise on this lock for their whole file. */
+export async function ssoSettingsLock(): Promise<PgClient> {
+  const c = await superDb();
+  await c.query(`SELECT pg_advisory_lock(hashtext('sso.settings.suites'))`);
+  return c;
+}
+export async function releaseSsoSettingsLock(c: PgClient): Promise<void> {
+  try {
+    await c.query(`SELECT pg_advisory_unlock(hashtext('sso.settings.suites'))`);
+  } finally {
+    await c.end();
+  }
+}
+
 export async function releaseUiFeaturesLock(c: PgClient): Promise<void> {
   try {
     await c.query(`SELECT pg_advisory_unlock(hashtext('ui.features.suites'))`);

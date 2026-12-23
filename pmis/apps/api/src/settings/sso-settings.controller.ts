@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Headers, Param, Post, Put, Query, Req, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, Put, Query, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth, Public } from '../auth/decorators';
@@ -47,6 +47,7 @@ export class SsoSettingsController {
     return r;
   }
 
+  @HttpCode(200)
   @Post('test-connection')
   async testConnection(@Auth() auth: AuthContext, @Body() body: unknown): Promise<Record<string, unknown>> {
     return this.svc.testConnection(auth, body);
@@ -112,6 +113,7 @@ export class SamlAdminController {
   }
 
   /** POST /settings/integrations/saml/idps/:id/test-connection: test one IdP before activation (9634). */
+  @HttpCode(200)
   @Post('idps/:id/test-connection')
   async testIdp(@Auth() auth: AuthContext, @Param('id') id: string): Promise<Record<string, unknown>> {
     return this.svc.samlIdpTest(auth, id);

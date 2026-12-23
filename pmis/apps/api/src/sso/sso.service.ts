@@ -1412,7 +1412,8 @@ export class SsoService {
       reason,
     }).strict(), raw);
     await this.access.requireAdmin('settings', 'edit');
-    const etag = parseIfMatch(ifMatch);
+    // Creating an IdP has no prior version to match; editing one requires If-Match.
+    const etag = id === 'new' ? null : parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
     const { reason: rsn, certificate, metadata_xml, import_from_metadata_url, ...rest } = b;
     const body: Json = { ...rest, slo_url: b.slo_url ?? '', metadata_url: b.metadata_url ?? '' };

@@ -6,12 +6,14 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { adminApi, API, startApp, superDb } from './helpers';
+import { adminApi, API, releaseSsoSettingsLock, ssoSettingsLock, startApp, superDb } from './helpers';
 
 /** Migration 9632: SSO settings (OIDC/SAML/SCIM) and SCIM group provisioning. Off by default; secrets write-only. */
 let app: NestExpressApplication;
 let db: Pg;
+let lock: Awaited<ReturnType<typeof ssoSettingsLock>>;
 beforeAll(async () => {
+  lock = await ssoSettingsLock();
   app = await startApp();
   db = await superDb();
 });
@@ -25,6 +27,7 @@ afterAll(async () => {
     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`).catch(() => undefined);
   await app.close();
   await db.end();
+  await releaseSsoSettingsLock(lock);
 });
 
 const SECRET = 'test-scim-sso-secret-0123456789';

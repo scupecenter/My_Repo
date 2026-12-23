@@ -3,18 +3,21 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
-import { adminApi, API, grantProfile, loggedIn, makeUser, startApp, superDb, Api } from './helpers';
+import { adminApi, API, grantProfile, loggedIn, makeUser, releaseSsoSettingsLock, ssoSettingsLock, startApp, superDb, Api } from './helpers';
 
 /** FT-27/FT-39/FT-34/FT-42/FT-43 (migration 4296): external integrations off by default, plus releases. */
 let app: NestExpressApplication;
 let db: Pg;
+let lock: Pg;
 beforeAll(async () => {
+  lock = await ssoSettingsLock();
   app = await startApp();
   db = await superDb();
 });
 afterAll(async () => {
   await app.close();
   await db.end();
+  await releaseSsoSettingsLock(lock);
 });
 
 const SECRET = 'test-integration-secret-0123456789';
