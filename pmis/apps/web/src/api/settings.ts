@@ -1070,7 +1070,7 @@ export const useZoomProcessQueue = () => {
   });
 };
 
-/** Connector activation (99999): Teams subscriptions, Meet OAuth connect + import/sync. */
+/** Connector activation (99979): Teams subscriptions, Meet OAuth connect + import/sync. */
 export const useTeamsSubscriptions = () => useMutation<{ ok: boolean; subscriptions: { event: string; ok: boolean; detail?: string }[] }, ApiError, { reason: string }>({
   mutationFn: (body) => api.post('/settings/integrations/external/teams/subscriptions', { body }),
 });

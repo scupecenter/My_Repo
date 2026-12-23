@@ -6,13 +6,13 @@ import {
   healthStatus, templateMissing,
 } from '../src/integrations/framework/connector-templates';
 
-/** Points 11-16 (migration 99999): unified activation, templates, smoke gate. */
+/** Points 11-16 (migration 99979): unified activation, templates, smoke gate. */
 const root = join(__dirname, '..', '..', '..');
 const migration = readFileSync(
   join(__dirname, '..', 'prisma', 'migrations', '99979_connector_activation_framework', 'migration.sql'), 'utf8');
 const mirror = readFileSync(join(root, 'db', 'sql', '99979_connector_activation_framework.sql'), 'utf8');
 
-describe('connector templates (99999)', () => {
+describe('connector templates (99979)', () => {
   it('covers Teams, Zoom, Google Meet and Connect with deployment choices', () => {
     for (const key of ['teams', 'zoom', 'google_meet', 'connect']) {
       expect(connectorTemplate(key), key).not.toBeNull();
@@ -45,7 +45,7 @@ describe('connector templates (99999)', () => {
   });
 });
 
-describe('smoke test gate (99999)', () => {
+describe('smoke test gate (99979)', () => {
   const teams = connectorTemplate('teams')!;
   const pass = teams.smoke_checks.map((name) => ({ name, ok: true, detail: 'ok' }));
 
@@ -62,7 +62,7 @@ describe('smoke test gate (99999)', () => {
   });
 });
 
-describe('expiry and health (99999)', () => {
+describe('expiry and health (99979)', () => {
   it('classifies expiry for advance alerts', () => {
     const now = new Date('2026-12-22T00:00:00Z');
     expect(expiryState(null, now)).toBe('unknown');
@@ -82,7 +82,7 @@ describe('expiry and health (99999)', () => {
   });
 });
 
-describe('migration 99999 contract', () => {
+describe('migration 99979 contract', () => {
   it('mirror is byte-identical and doors are guarded', () => {
     expect(mirror).toBe(migration);
     for (const door of ['intfw_smoke_record', 'intfw_health_json', 'intfw_subscription_upsert',

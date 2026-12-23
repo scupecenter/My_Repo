@@ -16,7 +16,7 @@ import { applyContext, jobContext } from '../common/context';
 import { checkWebhookUrl, requestPinnedHttps, requestPinnedHttpsBody, resolveWebhookUrl, type ResolvedWebhookUrl } from './outbound.service';
 import { buildGoogleMeetEvent, googleMeetCalendarPath, googleMeetMissing, googleMeetSendUpdates, googleMeetTokenBody, parseGoogleMeetEvent, GOOGLE_MEET_HOSTS } from './google-meet'; // 99989
 import { gated } from '../jobs/job-gate';
-import { connectorTemplate, evaluateSmokeGate, expiryState } from './framework/connector-templates'; // 99999
+import { connectorTemplate, evaluateSmokeGate, expiryState } from './framework/connector-templates'; // 99979
 
 type Json = Record<string, unknown>;
 const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'google_meet'] as const;
@@ -75,7 +75,7 @@ const configSchema = z.object({
   record_automatically: z.boolean().optional(),
   allow_transcription: z.boolean().optional(),
   lobby_bypass: z.enum(['organizer', 'organization', 'organizationAndFederated', 'everyone', 'invited']).optional(),
-  // Connector activation framework (99999): deployment choice, template,
+  // Connector activation framework (99979): deployment choice, template,
   // credential expiry watch, webhook notification URL, Meet import/sync.
   deployment_mode: z.enum(['cloud', 'embedded', 'self_hosted']).optional(),
   template_key: z.string().trim().regex(/^[a-z][a-z0-9_-]{1,60}$/).optional(),
@@ -313,7 +313,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     // admin has activated the kind; no button press is part of activation. Off in tests.
     this.teamsTimer = setInterval(() => void this.teamsDispatchSystem(), 60_000);
     this.teamsTimer.unref();
-    // 99999 connector maintenance (job_registry connector_maintenance, hourly):
+    // 99979 connector maintenance (job_registry connector_maintenance, hourly):
     // webhook subscription renewal, credential expiry alerts, Connect retention.
     this.maintenanceTimer = setInterval(() => {
       void gated(this.db, 'connector_maintenance', () => this.connectorMaintenance())
@@ -872,7 +872,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   }
 
   /** Posts one notification to the configured channel; a provider failure keeps the message queued with the error. */
-  /** Record the Smoke Test Gate outcome on the unified framework (99999):
+  /** Record the Smoke Test Gate outcome on the unified framework (99979):
    *  adopt the kind, evaluate the template checks, stamp health + audit. */
   private async recordSmoke(kind: ExtKind, checks: { name: string; ok: boolean; detail: string }[],
     reasonText: string): Promise<Json> {
@@ -895,7 +895,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     }
   }
 
-  /** Hourly connector maintenance (99999): renew Teams webhook subscriptions
+  /** Hourly connector maintenance (99979): renew Teams webhook subscriptions
    *  before they expire, alert on expiring credentials, sweep Connect retention. */
   async connectorMaintenance(): Promise<void> {
     const job = (sql: Prisma.Sql) => this.doorJob(sql, 'connector_maintenance');
@@ -1139,7 +1139,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       } catch (e) {
         checks.push({ name: 'oauth_token', ok: false, detail: e instanceof Error ? e.message : 'token request failed' });
       }
-      // Scope proof (99999): each required application permission is proved by
+      // Scope proof (99979): each required application permission is proved by
       // its own Graph read; a 403 names the missing scope, never a bare fail.
       const org = encodeURIComponent(String(s.config.organizer_upn));
       const scopeProbes: { scope: string; path: string }[] = [
@@ -1175,7 +1175,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   }
 
   /**
-   * Register/renew the Teams Graph webhook subscriptions (99999): channel
+   * Register/renew the Teams Graph webhook subscriptions (99979): channel
    * messages + online-meeting recording/transcript notifications, registered
    * against the admin-entered public notification URL and renewed before
    * expiry by connector_maintenance. clientState is a sealed-envelope-derived
@@ -1854,7 +1854,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   }
 
   /** Connection test before and after activation: OAuth token + GET /v2/users/me,
-   *  scope proof, webhook secret and expiry state (99999). Never returns secrets. */
+   *  scope proof, webhook secret and expiry state (99979). Never returns secrets. */
   async zoomTestConnection(raw: unknown): Promise<Json> {
     const b = parse(z.object({ reason }).strict(), raw);
     const s = await this.zoomSetting(true);
@@ -2352,7 +2352,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     }
     const ttl = typeof body.expires_in === 'number' ? body.expires_in : 3600;
     this.meetTokenCache = { token: body.access_token, until: Date.now() + Math.max(60, ttl - 60) * 1000 };
-    // Automatic OAuth token renewal (99999): when Google rotates the refresh
+    // Automatic OAuth token renewal (99979): when Google rotates the refresh
     // token, reseal it into the vault envelope so the connection never dies
     // on a stale token and the admin never re-enters anything.
     if (typeof body.refresh_token === 'string' && body.refresh_token
@@ -2450,7 +2450,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   async googleMeetMeetingUpdate(meetingId: string, raw: unknown): Promise<Json> { return this.googleMeetCall(meetingId, raw, 'update'); }
   async googleMeetMeetingCancel(meetingId: string, raw: unknown): Promise<Json> { return this.googleMeetCall(meetingId, raw, 'cancel'); }
 
-  /** Start Google OAuth connect (99999): authorize URL with a signed,
+  /** Start Google OAuth connect (99979): authorize URL with a signed,
    *  expiring state; the callback seals the refresh token in the vault. */
   async googleMeetOauthStart(raw: unknown): Promise<Json> {
     const b = parse(z.object({ redirect_uri: httpsUrl, reason }).strict(), raw);
@@ -2516,7 +2516,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       ${'Google Meet account connected via OAuth.'}::text) AS r`, 'ext_verify');
   }
 
-  /** Import/sync Meet links + attendance (99999): list calendar events in the
+  /** Import/sync Meet links + attendance (99979): list calendar events in the
    *  admin-set window, keep those carrying a Meet conference, upsert each with
    *  its attendance (response status per attendee). */
   async googleMeetSync(raw: unknown): Promise<Json> {

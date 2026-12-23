@@ -307,7 +307,7 @@ export class IntegrationFrameworkService {
 
   async save(raw: unknown): Promise<Json> {
     const b = parse(saveBody, raw);
-    // Smoke Test Gate (99999): a templated connector may be enabled only after
+    // Smoke Test Gate (99979): a templated connector may be enabled only after
     // the gate passed on this exact configuration; changing the config after
     // a pass re-arms the gate, so a broken edit never goes live silently.
     if (b.enabled && typeof b.config.template_key === 'string') {
@@ -708,7 +708,7 @@ export class IntegrationFrameworkService {
   }
 
   /**
-   * Smoke Test Gate (99999): template completeness + the real connection test
+   * Smoke Test Gate (99979): template completeness + the real connection test
    * + expiry state, evaluated against every check the template requires and
    * recorded with the config hash it proved. Activation requires a pass.
    */

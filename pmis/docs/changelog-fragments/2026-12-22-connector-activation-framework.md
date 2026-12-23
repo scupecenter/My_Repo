@@ -1,4 +1,4 @@
-# Unified connector activation framework (points 11-16, migration 99999)
+# Unified connector activation framework (points 11-16, migration 99979)
 
 - One Zero-Code Activation Contract over the 9991 framework: connector
   templates (deployment cloud/embedded/self-hosted, required config and

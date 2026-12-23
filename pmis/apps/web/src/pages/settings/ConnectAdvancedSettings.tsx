@@ -129,7 +129,7 @@ interface ConnectPolicies {
   version: number; can_edit: boolean;
 }
 
-/** Connect admin policies (99999): file size, retention, link previews, push. */
+/** Connect admin policies (99979): file size, retention, link previews, push. */
 function ConnectPoliciesCard() {
   const { t } = useTranslation();
   const toast = useToast();

@@ -551,7 +551,7 @@ GuestAccessController,
       SlackEventsController, // slack (own line)
       TeamsWebhookController, // teams (own line)
       ZoomWebhookController, // zoom (own line)
-      GoogleMeetWebhookController, // google meet oauth (99999)
+      GoogleMeetWebhookController, // google meet oauth (99979)
       // google_meet 99989 (own line)
       IntegrationOAuthCallbackController, // 9991 (own line)
       // 0.15.474 (own line)

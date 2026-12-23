@@ -116,7 +116,7 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
     if (!this.enabled || this.busy) return { sent: 0, failed: 0 };
     this.busy = true;
     try {
-      // Connect admin policies (99999): push_notifications off, or inside the
+      // Connect admin policies (99979): push_notifications off, or inside the
       // admin quiet hours, means no browser push this pass (in-app inbox and
       // e-mail are untouched). Read live from the database: no restart.
       const policyRows = await this.db.client.$transaction(async (tx) => {

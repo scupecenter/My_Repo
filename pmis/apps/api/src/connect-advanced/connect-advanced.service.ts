@@ -99,7 +99,7 @@ export class ConnectAdvancedService {
     await this.stepUp.require(auth);
     return this.door(Prisma.sql`SELECT admin_set_connect_advanced(${JSON.stringify(b.value)}::jsonb, ${b.reason}::text, ${etag}::int) AS r`);
   }
-  /** Connect admin policies (99999): file size, retention, link previews, push. */
+  /** Connect admin policies (99979): file size, retention, link previews, push. */
   policiesState(): Promise<Record<string, unknown>> {
     return this.door(Prisma.sql`SELECT connect_policies_state() AS r`);
   }
