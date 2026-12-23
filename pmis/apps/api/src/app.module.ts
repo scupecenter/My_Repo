@@ -422,7 +422,7 @@ import { CompanyScoreService } from './contractors/company-score.service';
 import { AdvancedOpsController } from './advanced-ops/advanced-ops.controller';
 import { AdvancedOpsService } from './advanced-ops/advanced-ops.service';
 import { PmoStageGatesController } from './pmo/pmo-stage-gates.controller';
-import { AutomationSuiteController } from './automation-suite/automation-suite.controller'; // 0.15.12701 AUTO-02/03/04
+import { AutomationSuiteController } from './settings/automation-suite.controller'; // 0.15.12701 AUTO-02/03/04
 import { AutomationSuiteService } from './automation-suite/automation-suite.service'; // 0.15.12701
 import { PmoStageGatesService } from './pmo/pmo-stage-gates.service';
 import { ContractorsService } from './contractors/contractors.service';

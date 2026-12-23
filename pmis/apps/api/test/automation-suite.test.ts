@@ -99,8 +99,8 @@ describe('AUTO-02/03/04 wiring (static)', () => {
     const app = readFileSync(join(root, 'src/app.module.ts'), 'utf8');
     expect(app).toContain('AutomationSuiteController');
     expect(app).toContain('AutomationSuiteService');
-    const controller = readFileSync(join(root, 'src/automation-suite/automation-suite.controller.ts'), 'utf8');
-    for (const route of ['settings/automation-suite', 'automation-suite/approve',
+    const controller = readFileSync(join(root, 'src/settings/automation-suite.controller.ts'), 'utf8');
+    for (const route of ['settings/automation-suite', 'automation-suite/alert-decisions', 'automation-suite/runs',
       'automation-suite/compliance-packs/:id/pdf', 'automation-suite/reconciliation-runs']) {
       expect(controller).toContain(route);
     }

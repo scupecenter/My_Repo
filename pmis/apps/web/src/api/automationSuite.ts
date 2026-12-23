@@ -19,7 +19,7 @@ export interface AutomationSuiteConfig {
   report_channels: { teams: boolean; slack: boolean; in_app: boolean };
 }
 
-export interface AutomationSuiteSettings {
+interface AutomationSuiteSettings {
   config: AutomationSuiteConfig;
   version: number;
   has_jira_token: boolean;
@@ -37,10 +37,10 @@ export const saveAutomationSuite = (
 });
 
 export const runAutomationSuite = (reason: string) =>
-  api.post<Record<string, unknown>>('/automation-suite/run', { body: { reason } });
+  api.post<Record<string, unknown>>('/automation-suite/runs', { body: { reason } });
 
 export const approveAutomationAlert = (token: string, action: 'approve' | 'dismiss') =>
-  api.post<{ id: string; status: string }>('/automation-suite/approve', { body: { token, action } });
+  api.post<{ id: string; status: string }>('/automation-suite/alert-decisions', { body: { token, action } });
 
 export interface AutoAlert {
   id: string; source_kind: string; source_id: string; title: string;

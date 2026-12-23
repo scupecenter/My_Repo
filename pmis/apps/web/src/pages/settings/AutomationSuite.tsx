@@ -44,7 +44,7 @@ export function AutomationSuite() {
       .then(([s, a, pk, rn]) => { if (live) applyLoaded(s, a, pk, rn); })
       .catch(() => { if (live) setMsg('Could not load.'); });
     return () => { live = false; };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);
 
   if (!cfg) return <section className="card p-4" data-testid="page-automation-suite">{msg || L('Loading…', 'جارٍ التحميل…')}</section>;
   const set = (patch: Partial<AutomationSuiteConfig>) => setCfg({ ...cfg, ...patch });

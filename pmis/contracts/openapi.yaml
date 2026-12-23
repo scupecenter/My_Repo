@@ -10511,7 +10511,7 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-  /automation-suite/run:
+  /automation-suite/runs:
     post:
       tags: [settings]
       operationId: runAutomationSuite
@@ -10547,7 +10547,7 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-  /automation-suite/approve:
+  /automation-suite/alert-decisions:
     post:
       tags: [settings]
       operationId: approveAutomationAlert
