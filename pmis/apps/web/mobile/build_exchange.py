@@ -9,7 +9,9 @@ is what the workflow runs:
              OIDC identity (audience sham-connect-mobile-build) for the
              sealed build inventory the admin entered in settings:
              google-services.json, the Android release keystore, the iOS
-             certificate + provisioning profile, signing switches, version.
+             certificate + provisioning profile, signing switches, version,
+             and the white-label native identity (names/colours/bundle id)
+             apply_branding.py stamps into the checkout after cap sync.
              Material is written only under RUNNER_TEMP, secrets are masked,
              and the non-secret facts are exported for the build steps.
              Without a build token (pull-request / push test builds) it is
@@ -112,6 +114,19 @@ def inventory(platform):
         version_code = os.environ["GITHUB_RUN_NUMBER"]
     export("CONNECT_VERSION_CODE", version_code)
     export("CONNECT_FCM_PROJECT_ID", inv.get("fcm_project_id"))
+    # White-label native identity (Settings > Connect > Mobile > Branding),
+    # resolved server-side; apply_branding.py validates and stamps it.
+    export("CONNECT_BRANDING_ENABLED", "1" if inv.get("branding_enabled") else "0")
+    export("CONNECT_APP_NAME_EN", inv.get("app_name_en"))
+    export("CONNECT_APP_NAME_AR", inv.get("app_name_ar"))
+    export("CONNECT_APP_SHORT_NAME_EN", inv.get("app_short_name_en"))
+    export("CONNECT_APP_SHORT_NAME_AR", inv.get("app_short_name_ar"))
+    export("CONNECT_BRANDING_PRIMARY_COLOR", inv.get("branding_primary_color"))
+    export("CONNECT_BRANDING_ACCENT_COLOR", inv.get("branding_accent_color"))
+    export("CONNECT_BRANDING_BACKGROUND_COLOR", inv.get("branding_background_color"))
+    export("CONNECT_BRANDING_SPLASH_COLOR", inv.get("branding_splash_color"))
+    export("CONNECT_BRANDING_ICON_BACKGROUND_COLOR", inv.get("branding_icon_background_color"))
+    export("CONNECT_BRANDING_STATUS_BAR_STYLE", inv.get("branding_status_bar_style"))
 
     google = inv.get("google_services_json")
     if google:

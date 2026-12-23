@@ -964,6 +964,7 @@
       "lifecycle": "Lifecycle",
       "bearer": "Bearer-token scope",
       "attendance": "GPS clock-in / clock-out (attendance)",
+      "branding": "White-label app identity (name and colours stamped into the next Build)",
       "release": "Android release signing and version"
     },
     "opt": {
@@ -989,7 +990,10 @@
       "client_wins": "Device wins",
       "last_write_wins": "Last write wins",
       "automatic": "Automatic",
-      "manual": "Manual"
+      "manual": "Manual",
+      "default": "Default",
+      "light": "Light icons",
+      "dark": "Dark icons"
     },
     "f": {
       "server": {
@@ -1012,6 +1016,19 @@
         "directDownloadEnabled": "Direct download of the app file from the App Marketplace",
         "mdmEnabled": "MDM distribution",
         "updateChannel": "Update channel"
+      },
+      "branding": {
+        "enabled": "White-label identity on (off = built-in Connect Mobile name and colours)",
+        "appNameEn": "App display name (English, empty = Connect Mobile)",
+        "appNameAr": "App display name (Arabic, empty = English name)",
+        "shortNameEn": "Short name under the icon (English, empty = display name)",
+        "shortNameAr": "Short name under the icon (Arabic, empty = Arabic display name)",
+        "primaryColor": "Primary colour (#rrggbb, empty = built-in)",
+        "accentColor": "Accent colour (#rrggbb, empty = built-in)",
+        "backgroundColor": "Background colour (#rrggbb, empty = built-in)",
+        "splashColor": "Splash / launch colour (#rrggbb, empty = background colour)",
+        "iconBackgroundColor": "Launcher icon background colour (#rrggbb, empty = built-in)",
+        "statusBarStyle": "Status-bar icon style"
       },
       "auth": {
         "biometricRequired": "Biometric unlock required",

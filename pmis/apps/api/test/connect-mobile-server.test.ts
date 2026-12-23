@@ -122,6 +122,11 @@ function fullContract(over: Record<string, unknown>): Record<string, unknown> {
       centralUnitTopics: true, auditTrailEnabled: true, readPermissionKey: 'attendance.read',
       managePermissionKey: 'admin.settings', historyEnabled: true,
     },
+    branding: {
+      enabled: false, appNameEn: '', appNameAr: '', shortNameEn: '', shortNameAr: '',
+      primaryColor: '', accentColor: '', backgroundColor: '', splashColor: '',
+      iconBackgroundColor: '', statusBarStyle: 'default',
+    },
     release: {
       android: {
         signingEnabled: false, keystoreAlias: 'connect-mobile', signingCertSha256: '',
@@ -348,7 +353,17 @@ describe('connect mobile server (9732)', () => {
 
   it('tests entered items and builds from the sealed inventory with a one-time token (9985)', async () => {
     const svc = app.get(ConnectMobileService);
-    await setMobile({ flat: { push_fcm_enabled: true } });
+    await setMobile({
+      flat: { push_fcm_enabled: true },
+      settings: {
+        branding: {
+          enabled: true, appNameEn: 'Acme Connect', appNameAr: 'أكمي كونكت',
+          shortNameEn: 'Acme', shortNameAr: 'أكمي', primaryColor: '#12545c',
+          accentColor: '#c8a24a', backgroundColor: '#ffffff', splashColor: '',
+          iconBackgroundColor: '#12545c', statusBarStyle: 'light',
+        },
+      },
+    });
     const gs = JSON.stringify({
       project_info: { project_id: 'connect-mobile-test' },
       client: [{ client_info: { android_client_info: { package_name: 'app.sham.connect' } } }],
@@ -419,6 +434,12 @@ describe('connect mobile server (9732)', () => {
     expect(typeof inv.body.version_code).toBe('number');
     expect(typeof inv.body.auto_increment_build_number).toBe('boolean');
     expect(inv.body.android_keystore_base64).toBeUndefined();
+    // White-label identity rides the inventory resolved (splash falls back to background).
+    expect(inv.body).toMatchObject({
+      branding_enabled: true, app_name_en: 'Acme Connect', app_name_ar: 'أكمي كونكت',
+      app_short_name_en: 'Acme', branding_primary_color: '#12545c',
+      branding_splash_color: '#ffffff', branding_status_bar_style: 'light',
+    });
     expect((await exchange('android')).status).toBe(403);
     // Expiry, FCM switched off, and the build switched off after dispatch each refuse or
     // withhold, on fresh one-time tokens from fresh dispatches.

@@ -53,8 +53,22 @@ A System Admin does everything from Settings > Connect > Mobile:
    `GET /connect-mobile/app-releases/:platform/download` to signed-in
    users. No hosting, no manual release record, no store account.
 
-Store accounts / signing identities from company IT are entered the same
-way when they exist; they never block completing the system.
+Signing identities from company IT are entered the same way when they
+exist; they never block completing the system. There is no external-store
+publishing step anywhere: the built file is distributed only from the
+system's own App Marketplace (an iOS store-distribution profile is
+refused at build time; enter an enterprise or ad-hoc profile).
+
+White-label identity is settings-only too: Settings > Connect > Mobile >
+Branding (off by default) carries the app display/short names in Arabic
+and English, the primary/accent/background/splash/icon-background
+colours and the status-bar style, and Distribution carries the bundle
+id. The next Build stamps them into the native files
+(`mobile/apply_branding.py`, run by both workflows after `cap sync`:
+launcher name Arabic/English, theme/icon/splash colours, bundle id on
+both platforms); the in-app logo/font/theme stays the client branding of
+Settings > Client Setup. The finished file's install link and QR code
+are on the same settings screen, under the release cards.
 
 ## Native capabilities
 

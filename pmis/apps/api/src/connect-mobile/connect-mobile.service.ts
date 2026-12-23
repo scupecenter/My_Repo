@@ -182,6 +182,19 @@ const settingsContract = z.object({
     managePermissionKey: z.literal('admin.settings'),
     historyEnabled: z.boolean(),
   }).strict(),
+  branding: z.object({
+    enabled: z.boolean(),
+    appNameEn: z.string().trim().max(60),
+    appNameAr: z.string().trim().max(60),
+    shortNameEn: z.string().trim().max(24),
+    shortNameAr: z.string().trim().max(24),
+    primaryColor: z.string().trim().regex(/^(#[0-9a-fA-F]{6})?$/),
+    accentColor: z.string().trim().regex(/^(#[0-9a-fA-F]{6})?$/),
+    backgroundColor: z.string().trim().regex(/^(#[0-9a-fA-F]{6})?$/),
+    splashColor: z.string().trim().regex(/^(#[0-9a-fA-F]{6})?$/),
+    iconBackgroundColor: z.string().trim().regex(/^(#[0-9a-fA-F]{6})?$/),
+    statusBarStyle: z.enum(['default', 'light', 'dark']),
+  }).strict(),
   release: z.object({
     android: z.object({
       signingEnabled: z.boolean(),
@@ -840,10 +853,14 @@ export class ConnectMobileService {
     notifications: Record<string, unknown>;
     release: Record<string, unknown>;
     distribution: Record<string, unknown>;
+    branding: Record<string, unknown>;
   } {
     const s = (features.settings ?? {}) as Record<string, unknown>;
     const sec = (k: string) => (s[k] ?? {}) as Record<string, unknown>;
-    return { notifications: sec('notifications'), release: sec('release'), distribution: sec('distribution') };
+    return {
+      notifications: sec('notifications'), release: sec('release'),
+      distribution: sec('distribution'), branding: sec('branding'),
+    };
   }
 
   /**
@@ -1087,7 +1104,7 @@ export class ConnectMobileService {
     }>(Prisma.sql`SELECT mobile_build_inventory(${hash}::text, ${b.platform}::text,
       ${claims.repository}::text, ${claims.workflow_ref}::text, ${claims.ref}::text,
       ${claims.run_id}::text) AS r`);
-    const { notifications, release, distribution } = this.featureSettings(inv.features);
+    const { notifications, release, distribution, branding } = this.featureSettings(inv.features);
     const android = (release.android ?? {}) as Record<string, unknown>;
     const ios = (release.ios ?? {}) as Record<string, unknown>;
     const fcmOn = notifications.pushEnabled === true && notifications.fcmEnabled === true;
@@ -1095,6 +1112,28 @@ export class ConnectMobileService {
       platform: b.platform,
       server_url: String(inv.build.server_url ?? ''),
       bundle_id: String(distribution.bundleId ?? 'app.sham.connect'),
+      // White-label native identity (Settings > Connect > Mobile > Branding): resolved here so the
+      // runner only stamps values; off/empty keeps the built-in Connect Mobile identity.
+      branding_enabled: branding.enabled === true,
+      app_name_en: branding.enabled === true && String(branding.appNameEn ?? '').trim()
+        ? String(branding.appNameEn).trim() : 'Connect Mobile',
+      app_name_ar: branding.enabled === true && String(branding.appNameAr ?? '').trim()
+        ? String(branding.appNameAr).trim()
+        : (branding.enabled === true && String(branding.appNameEn ?? '').trim()
+          ? String(branding.appNameEn).trim() : 'Connect Mobile'),
+      app_short_name_en: branding.enabled === true && String(branding.shortNameEn ?? '').trim()
+        ? String(branding.shortNameEn).trim() : '',
+      app_short_name_ar: branding.enabled === true && String(branding.shortNameAr ?? '').trim()
+        ? String(branding.shortNameAr).trim() : '',
+      branding_primary_color: branding.enabled === true ? String(branding.primaryColor ?? '') : '',
+      branding_accent_color: branding.enabled === true ? String(branding.accentColor ?? '') : '',
+      branding_background_color: branding.enabled === true ? String(branding.backgroundColor ?? '') : '',
+      branding_splash_color: branding.enabled === true
+        ? String(branding.splashColor ?? '') || String(branding.backgroundColor ?? '') : '',
+      branding_icon_background_color: branding.enabled === true ? String(branding.iconBackgroundColor ?? '') : '',
+      branding_status_bar_style: branding.enabled === true
+        && ['light', 'dark'].includes(String(branding.statusBarStyle ?? ''))
+        ? String(branding.statusBarStyle) : 'default',
       google_services_json: b.platform === 'android' && fcmOn
         ? this.unseal('google_services', inv.secrets.google_services) : null,
       android_signing_enabled: android.signingEnabled === true,

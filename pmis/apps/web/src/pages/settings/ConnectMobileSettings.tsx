@@ -31,7 +31,7 @@ import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 
-type FieldKind = 'bool' | 'num' | 'text' | 'sel' | 'locked-bool' | 'locked-text' | 'packages';
+type FieldKind = 'bool' | 'num' | 'text' | 'color' | 'sel' | 'locked-bool' | 'locked-text' | 'packages';
 interface FieldDef { path: string; kind: FieldKind; min?: number; max?: number; options?: string[] }
 interface SectionDef { key: string; fields: FieldDef[] }
 
@@ -615,6 +615,60 @@ const SECTIONS: SectionDef[] = [
     ]
   },
   {
+    "key": "branding",
+    "fields": [
+      {
+        "path": "branding.enabled",
+        "kind": "bool"
+      },
+      {
+        "path": "branding.appNameEn",
+        "kind": "text"
+      },
+      {
+        "path": "branding.appNameAr",
+        "kind": "text"
+      },
+      {
+        "path": "branding.shortNameEn",
+        "kind": "text"
+      },
+      {
+        "path": "branding.shortNameAr",
+        "kind": "text"
+      },
+      {
+        "path": "branding.primaryColor",
+        "kind": "color"
+      },
+      {
+        "path": "branding.accentColor",
+        "kind": "color"
+      },
+      {
+        "path": "branding.backgroundColor",
+        "kind": "color"
+      },
+      {
+        "path": "branding.splashColor",
+        "kind": "color"
+      },
+      {
+        "path": "branding.iconBackgroundColor",
+        "kind": "color"
+      },
+      {
+        "path": "branding.statusBarStyle",
+        "kind": "sel",
+        "options": [
+          "default",
+          "light",
+          "dark"
+        ]
+      }
+    ]
+  },
+  {
     "key": "release",
     "fields": [
       {
@@ -828,6 +882,21 @@ export function ConnectMobileSettings() {
             onChange={(e) => setDraft(setPath(v, f.path, e.target.value))}>
             {(f.options ?? []).map((o) => <option key={o} value={o}>{t(`cmset.opt.${o}`, o)}</option>)}
           </select>
+        </label>
+      );
+    }
+    if (f.kind === 'color') {
+      const hex = typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value) ? value : '';
+      return (
+        <label key={f.path} className="block text-sm">
+          <span className="font-semibold">{label}</span>
+          <span className="ms-2 inline-flex items-center gap-2">
+            <input type="color" aria-label={label} data-testid={`${testidOf(f.path)}-picker`} disabled={ro}
+              value={hex || '#000000'} onChange={(e) => setDraft(setPath(v, f.path, e.target.value))} />
+            <input type="text" dir="ltr" className="input w-28" data-testid={testidOf(f.path)} disabled={ro}
+              placeholder="#12545c" maxLength={7} value={String(value ?? '')}
+              onChange={(e) => setDraft(setPath(v, f.path, e.target.value))} />
+          </span>
         </label>
       );
     }

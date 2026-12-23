@@ -20,7 +20,7 @@ aligned with the existing field queue (`apps/web/src/lib/fieldOutbox.ts`,
 `fieldSync.ts`) — ordered groups, idempotency key = client action id,
 attention instead of silent drops. The manifest and icons sit behind the
 `mobile.features` switch, off by default; the app files are distributed
-only as downloadable files from the system's own App Marketplace. The full contract is stored under `mobile.features.settings` and
+only as downloadable files from the system's own App Marketplace (no external store). White-label native identity (branding section: display/short names Arabic + English, primary/accent/background/splash/icon-background colours, status-bar style, off by default) plus distribution.bundleId are stamped into the built files by the runner (apps/web/mobile/apply_branding.py); the in-app logo/font/theme stays Settings > Client Setup client branding. The full contract is stored under `mobile.features.settings` and
 every field is editable from the one Settings > Connect > Mobile screen
 (reason + step-up + If-Match, audited `mobile_features_update`, System Admin
 or all-regions `admin.settings` only).

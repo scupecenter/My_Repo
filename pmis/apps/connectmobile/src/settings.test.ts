@@ -251,3 +251,28 @@ test('push keys, google-services and iOS signing are activation-only settings, O
   assert.equal(junk.release.ios.signingStyle, 'manual');
   assert.deepEqual(junk.release.ios.certificate, s.release.ios.certificate);
 });
+
+test('white-label branding is off by default and junk colours/styles fall back', () => {
+  const s = resolveConnectMobileSettings(null);
+  assert.deepEqual(s.branding, {
+    enabled: false, appNameEn: '', appNameAr: '', shortNameEn: '', shortNameAr: '',
+    primaryColor: '', accentColor: '', backgroundColor: '', splashColor: '',
+    iconBackgroundColor: '', statusBarStyle: 'default',
+  });
+  const on = resolveConnectMobileSettings({
+    branding: {
+      enabled: true, appNameEn: 'Acme Connect', appNameAr: 'أكمي كونكت',
+      shortNameEn: 'Acme', shortNameAr: 'أكمي', primaryColor: '#12545C',
+      accentColor: '#c8a24a', backgroundColor: '#ffffff', splashColor: '#0b2e35',
+      iconBackgroundColor: '#12545c', statusBarStyle: 'light',
+    },
+  });
+  assert.equal(on.branding.enabled, true);
+  assert.equal(on.branding.appNameAr, 'أكمي كونكت');
+  assert.equal(on.branding.primaryColor, '#12545c');
+  assert.equal(on.branding.statusBarStyle, 'light');
+  const junk = resolveConnectMobileSettings({
+    branding: { enabled: 'yes', primaryColor: 'red', splashColor: '#12345', statusBarStyle: 'neon' },
+  });
+  assert.deepEqual(junk.branding, s.branding);
+});

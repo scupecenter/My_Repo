@@ -11,7 +11,10 @@ android {
     namespace = "app.sham.connect"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "app.sham.connect"
+        // Bundle/application id from Settings > Connect > Mobile
+        // (distribution.bundleId via the build inventory); the literal is
+        // only the local/PR test-build default, like the version below.
+        applicationId System.getenv('CONNECT_BUNDLE_ID') ?: "app.sham.connect"
         minSdkVersion rootProject.ext.minSdkVersion
         // Version governance comes from Settings > Connect > Mobile through the
         // build inventory (CONNECT_VERSION_NAME / CONNECT_VERSION_CODE); the

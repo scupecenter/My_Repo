@@ -113,6 +113,7 @@ jobs:
         run: |
           npm run build
           npx cap sync android
+          python3 mobile/apply_branding.py android
 
       - name: Decode google-services.json for FCM (only when sealed secret exists)
         env:

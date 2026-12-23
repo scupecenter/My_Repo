@@ -108,6 +108,7 @@ jobs:
         run: |
           npm run build
           npx cap sync ios
+          python3 mobile/apply_branding.py ios
 
       - name: Install CocoaPods dependencies
         working-directory: pmis/apps/web/ios/App
@@ -152,8 +153,10 @@ jobs:
               $VERSION_ARGS \
               archive
             # Export method follows the profile the admin entered: enterprise
-            # (all devices), ad-hoc/development (listed devices), else App Store.
-            METHOD="app-store-connect"
+            # (all devices) or ad-hoc/development (listed devices). The app
+            # file is distributed only from the system's own App Marketplace,
+            # never an external store, so a store-distribution profile is
+            # refused here with the fix named instead of exporting for upload.
             if /usr/libexec/PlistBuddy -c 'Print :ProvisionsAllDevices' "$PROFILE_PLIST" >/dev/null 2>&1; then
               METHOD="enterprise"
             elif /usr/libexec/PlistBuddy -c 'Print :ProvisionedDevices' "$PROFILE_PLIST" >/dev/null 2>&1; then
@@ -162,6 +165,8 @@ jobs:
               else
                 METHOD="ad-hoc"
               fi
+            else
+              echo "iOS signing: the provisioning profile entered in Settings is a store-distribution profile; enter an enterprise or ad-hoc profile so the built file installs from the App Marketplace"; exit 1
             fi
             BUNDLE_ID="${CONNECT_BUNDLE_ID:-app.sham.connect}"
             cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST

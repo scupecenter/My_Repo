@@ -201,6 +201,34 @@ export interface ConnectMobileSettings {
     managePermissionKey: 'admin.settings';
     historyEnabled: boolean;
   };
+  branding: {
+    /** White-label native identity for the built app files, entered from Settings > Connect > Mobile.
+     * OFF by default: the built-in Connect Mobile identity ships. When on, the next Build stamps the
+     * names and colours below into the Android/iOS files (launcher name Arabic/English, splash and
+     * icon background, theme colours); the bundle id stays distribution.bundleId. The in-app look
+     * (logo, font, theme) stays the client branding of Settings > Client Setup, never duplicated here. */
+    enabled: boolean;
+    /** Launcher/display name (English). Empty = Connect Mobile. */
+    appNameEn: string;
+    /** Launcher/display name (Arabic). Empty = the English name. */
+    appNameAr: string;
+    /** Short name under the icon (English). Empty = the display name. */
+    shortNameEn: string;
+    /** Short name under the icon (Arabic). Empty = the Arabic display name. */
+    shortNameAr: string;
+    /** Primary theme colour (#rrggbb). Empty = built-in. */
+    primaryColor: string;
+    /** Accent theme colour (#rrggbb). Empty = built-in. */
+    accentColor: string;
+    /** App background colour behind the web view (#rrggbb). Empty = built-in. */
+    backgroundColor: string;
+    /** Splash/launch background colour (#rrggbb). Empty = the background colour. */
+    splashColor: string;
+    /** Launcher icon background colour (#rrggbb, Android adaptive icon). Empty = built-in. */
+    iconBackgroundColor: string;
+    /** Status-bar icon style over the primary colour. */
+    statusBarStyle: 'default' | 'light' | 'dark';
+  };
   release: {
     /** Android release signing and version/update governance for the
      * downloadable app files in the system's own App Marketplace. Signing is
@@ -429,6 +457,19 @@ export const DEFAULT_CONNECT_MOBILE_SETTINGS: ConnectMobileSettings = {
     managePermissionKey: 'admin.settings',
     historyEnabled: true,
   },
+  branding: {
+    enabled: false,
+    appNameEn: '',
+    appNameAr: '',
+    shortNameEn: '',
+    shortNameAr: '',
+    primaryColor: '',
+    accentColor: '',
+    backgroundColor: '',
+    splashColor: '',
+    iconBackgroundColor: '',
+    statusBarStyle: 'default',
+  },
   release: {
     android: {
       signingEnabled: false,
@@ -503,6 +544,7 @@ export function resolveConnectMobileSettings(stored: unknown): ConnectMobileSett
   const lifecycle = section('lifecycle');
   const bearer = section('bearer');
   const attendance = section('attendance');
+  const branding = section('branding');
   const release = section('release');
   const relAndroid = (release.android ?? {}) as Record<string, unknown>;
   const relKeyGen = (
@@ -537,6 +579,8 @@ export function resolveConnectMobileSettings(stored: unknown): ConnectMobileSett
     typeof v === 'string' && /^\/[A-Za-z0-9._~/-]*$/.test(v.trim()) && !v.includes('..') ? v.trim().replace(/\/+$/, '') || '/api/v1' : '/api/v1';
   const cardState = (v: unknown, fallback: 'built' | 'test'): 'built' | 'test' =>
     v === 'built' || v === 'test' ? v : fallback;
+  const color = (v: unknown): string =>
+    typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v.trim()) ? v.trim().toLowerCase() : '';
 
   const androidPackages = Array.isArray(distribution.androidPackageTypes)
     ? distribution.androidPackageTypes.filter((p): p is 'apk' | 'aab' => p === 'apk' || p === 'aab')
@@ -716,6 +760,22 @@ export function resolveConnectMobileSettings(stored: unknown): ConnectMobileSett
       readPermissionKey: 'attendance.read',
       managePermissionKey: 'admin.settings',
       historyEnabled: bool(attendance.historyEnabled, d.attendance.historyEnabled),
+    },
+    branding: {
+      enabled: bool(branding.enabled, d.branding.enabled),
+      appNameEn: optText(branding.appNameEn).slice(0, 60),
+      appNameAr: optText(branding.appNameAr).slice(0, 60),
+      shortNameEn: optText(branding.shortNameEn).slice(0, 24),
+      shortNameAr: optText(branding.shortNameAr).slice(0, 24),
+      primaryColor: color(branding.primaryColor),
+      accentColor: color(branding.accentColor),
+      backgroundColor: color(branding.backgroundColor),
+      splashColor: color(branding.splashColor),
+      iconBackgroundColor: color(branding.iconBackgroundColor),
+      statusBarStyle:
+        branding.statusBarStyle === 'light' || branding.statusBarStyle === 'dark'
+          ? branding.statusBarStyle
+          : 'default',
     },
     release: {
       android: {
