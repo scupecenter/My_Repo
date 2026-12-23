@@ -17,6 +17,8 @@ import { checkWebhookUrl, requestPinnedHttps, requestPinnedHttpsBody, resolveWeb
 import { buildGoogleMeetEvent, googleMeetCalendarPath, googleMeetMissing, googleMeetSendUpdates, googleMeetTokenBody, parseGoogleMeetEvent, GOOGLE_MEET_HOSTS } from './google-meet'; // 99989
 import { erpAuthFromConfig, erpAuthHeaders, erpEffectiveMapping, erpLimitParam, erpProviderFromConfig, erpReadMethod, erpReadPath, type ErpAuthType, type ErpFieldMapping, type ErpProvider, type ErpReadMethod } from '../common/erp-providers';
 import { JobRunsService } from '../jobs/job-runs.service';
+import { erpNativeConfig, isNativeErpProvider, type ErpNativeConfig } from '../common/erp-native-adapters';
+import { pushNativeErpPayload } from './erp-native-client';
 import { gated } from '../jobs/job-gate';
 
 type Json = Record<string, unknown>;
@@ -75,6 +77,18 @@ const configSchema = z.object({
   auth_header: z.string().trim().regex(/^[!#$%&'*+\-.^_`|~0-9A-Za-z]{1,64}$/)
     .refine((v) => !['host', 'content-length', 'content-type', 'connection', 'transfer-encoding', 'cookie', 'authorization', 'accept', 'user-agent', 'expect', 'te', 'trailer', 'upgrade'].includes(v.toLowerCase()), 'A plain credential header name.').optional(),
   auth_prefix: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9 _.-]{0,29}$/).optional(),
+  // Native ERP adapters: SAP S/4HANA OData + Oracle Fusion REST settings from the
+  // same screen. Unset keeps the provider defaults (API_PRODUCT_SRV/A_Product,
+  // fscmRestApi 11.13.18.05/itemsV2); the secret stays in the sealed slot.
+  sync_mode: z.enum(['full', 'delta']).optional(),
+  sap_client: z.string().trim().regex(/^[0-9]{3}$/).optional(),
+  sap_language: z.string().trim().regex(/^[A-Za-z]{2}(-[A-Za-z]{2})?$/).optional(),
+  sap_odata_version: z.enum(['v2', 'v4']).optional(),
+  sap_service_path: z.string().trim().regex(/^\/[A-Za-z0-9/_.-]{0,300}$/).optional(),
+  sap_entity_set: z.string().trim().regex(/^[A-Za-z][A-Za-z0-9_]{0,80}$/).optional(),
+  oracle_api_version: z.string().trim().regex(/^[0-9]+(\.[0-9]+){1,4}$/).optional(),
+  oracle_organization_code: z.string().trim().min(1).max(60).optional(),
+  oracle_resource: z.string().trim().regex(/^[A-Za-z][A-Za-z0-9_]{0,80}$/).optional(),
   channel: z.string().trim().min(1).max(200).optional(),
   // Google Meet (99989): ids are data, client_secret/refresh_token live in the sealed envelope.
   client_id: z.string().trim().min(1).max(300).optional(),
@@ -483,7 +497,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
    * read it in their request transaction; the scheduled tick passes verify=true and reads it
    * under the ext_verify job proof, exactly like the SCIM/webhook checks.
    */
-  async erpConnection(verify = false): Promise<{ enabled: boolean; baseUrl: string | null; secret: string | null; syncIntervalMinutes: number; maxItemsPerRun: number; direction: 'two_way' | 'inbound' | 'outbound'; conflictPolicy: 'manual' | 'external_wins' | 'local_wins'; pushPath: string; companyCode: string | null; readPath: string; readMethod: ErpReadMethod; readLimitParam: string; authType: ErpAuthType; authHeader: string; authPrefix: string | null; mapping: ErpFieldMapping; provider: ErpProvider }> {
+  async erpConnection(verify = false): Promise<{ enabled: boolean; baseUrl: string | null; secret: string | null; syncIntervalMinutes: number; maxItemsPerRun: number; direction: 'two_way' | 'inbound' | 'outbound'; conflictPolicy: 'manual' | 'external_wins' | 'local_wins'; pushPath: string; companyCode: string | null; readPath: string; readMethod: ErpReadMethod; readLimitParam: string; authType: ErpAuthType; authHeader: string; authPrefix: string | null; mapping: ErpFieldMapping; provider: ErpProvider; native: ErpNativeConfig; config: Json }> {
     const s = await this.setting('erp', verify);
     const num = (v: unknown, dflt: number) => (typeof v === 'number' && Number.isFinite(v) ? v : dflt);
     return {
@@ -508,6 +522,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       authPrefix: erpAuthFromConfig(s.config).prefix,
       mapping: erpEffectiveMapping(s.config),
       provider: erpProviderFromConfig(s.config),
+      native: erpNativeConfig(s.config, erpProviderFromConfig(s.config)),
+      config: s.config,
     };
   }
 
@@ -591,6 +607,16 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         if (authType === 'basic' && !effectiveSecret.includes(':')) {
           throw problems.validation([{ path: '/secret', code: 'invalid', message: 'Basic auth needs the secret as user:password.' }]);
         }
+      }
+    }
+    if (b.enabled && kind === 'erp' && (b.config.erp_provider === 'sap' || b.config.erp_provider === 'oracle')) {
+      // Native adapters always present a credential: SAP OData and Oracle Fusion
+      // REST reject anonymous calls, so auth 'none' can never activate them.
+      if ((b.config.auth_type ?? 'bearer') === 'none') {
+        throw problems.validation([{ path: '/config/auth_type', code: 'invalid', message: 'SAP S/4HANA OData and Oracle Fusion REST require a credential; auth type none cannot enable a native ERP adapter.' }]);
+      }
+      if (b.config.erp_provider === 'oracle' && !b.config.oracle_organization_code) {
+        throw problems.validation([{ path: '/config/oracle_organization_code', code: 'invalid', message: 'An Oracle organization code is required to enable the Oracle Fusion adapter.' }]);
       }
     }
     if (b.enabled && kind === 'jira' && !b.config.project_key) {
@@ -886,35 +912,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const ev = await this.door(Prisma.sql`SELECT sync_event_outbound(${linkId}::uuid, ${randomUUID()}::text,
       ${JSON.stringify(b.payload)}::jsonb, ${b.reason}::text) AS r`);
     const s = cfg;
-    let error: string | null = null;
-    const authHeaders = system === 'erp'
-      ? erpAuthHeaders(erpAuthFromConfig(s.config), s.secret)
-      : { authorization: `Bearer ${s.secret}` };
-    const needsSecret = system !== 'erp' || erpAuthFromConfig(s.config).type !== 'none';
-    if ((needsSecret && !s.secret) || typeof s.config.base_url !== 'string') {
-      error = 'integration is not fully configured';
-    } else {
-      const url = `${s.config.base_url.replace(/\/$/, '')}${(s.config.push_path as string) ?? '/sync'}`;
-      const resolved = await resolveWebhookUrl(url);
-      if ('error' in resolved) error = `provider URL refused: ${resolved.error}`;
-      else {
-        try {
-          const res = await requestPinnedHttpsBody(resolved.target, {
-            method: 'POST',
-            headers: { 'content-type': 'application/json', ...authHeaders },
-            body: JSON.stringify({
-              system, entity_type: ev.entity_type, local_id: ev.local_id,
-              external_id: ev.external_id, external_key: ev.external_key, payload: b.payload,
-              ...(system === 'jira' ? { project_key: s.config.project_key } : { company_code: s.config.company_code }),
-            }),
-            timeoutMs: 10_000, maxResponseBytes: 1_000_000,
-          });
-          if (res.status < 200 || res.status >= 300) error = `provider answered ${res.status}`;
-        } catch {
-          error = 'provider request failed';
-        }
-      }
-    }
+    // One provider-call path for the manual push and the scheduled tick alike:
+    // SAP/Oracle go through their native adapter, never the generic POST /sync.
+    const error = await this.pushToProvider(system, s, ev, b.payload);
     const marked = await this.door(Prisma.sql`SELECT sync_event_mark(${ev.event_id as string}::uuid,
       ${error ? 'failed' : 'sent'}::text, ${error ?? 'pushed'}::text) AS r`);
     return { ...ev, ...marked };
@@ -933,6 +933,12 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const needsSecret = system !== 'erp' || erpAuthFromConfig(s.config).type !== 'none';
     if ((needsSecret && !s.secret) || typeof s.config.base_url !== 'string') return 'integration is not fully configured';
     if (system === 'erp' && typeof s.config.company_code !== 'string') return 'integration is not fully configured';
+    if (system === 'erp') {
+      const provider = erpProviderFromConfig(s.config);
+      if (isNativeErpProvider(provider)) {
+        return pushNativeErpPayload(erpNativeConfig(s.config, provider), s.config.base_url as string, authHeaders, payload);
+      }
+    }
     const url = `${s.config.base_url.replace(/\/$/, '')}${(s.config.push_path as string) ?? '/sync'}`;
     try {
       const res = await this.pinnedFetch(url, {

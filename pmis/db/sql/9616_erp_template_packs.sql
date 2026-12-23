@@ -23,7 +23,7 @@
 INSERT INTO public.integration_edi_templates (code, label, direction, format, spec)
 SELECT 'sap_s4hana', 'SAP S/4HANA (OData connector)', 'both', 'json', jsonb_build_object(
   'kind', 'connector', 'pack', 'sap_s4hana',
-  'channel_settings', jsonb_build_object('channel', 'rest', 'base_path', '/sap/opu/odata/sap/', 'auth', 'oauth2_saml_bearer', 'paging', 'skiptoken', 'default_schedule', '*/15 * * * *'),
+  'channel_settings', jsonb_build_object('channel', 'rest', 'adapter', 'sap_odata', 'base_path', '/sap/opu/odata/sap/API_PRODUCT_SRV', 'entity_set', 'A_Product', 'odata_version', 'v2', 'auth', 'basic_or_oauth2_bearer', 'csrf_token_fetch', true, 'etag_if_match', true, 'paging', 'top_skip', 'delta_filter', 'LastChangeDateTime', 'default_schedule', '*/15 * * * *'),
   'event_selections', jsonb_build_array('business_partner_changed', 'product_changed', 'sales_order_created', 'purchase_order_changed', 'goods_receipt_posted', 'invoice_posted'),
   'field_maps', jsonb_build_object(
     'partners', jsonb_build_object('BusinessPartner', 'code', 'BusinessPartnerFullName', 'name', 'TaxNumber', 'tax_id', 'Address', 'address'),
@@ -56,7 +56,7 @@ WHERE NOT EXISTS (SELECT 1 FROM public.integration_edi_templates t WHERE t.code 
 INSERT INTO public.integration_edi_templates (code, label, direction, format, spec)
 SELECT 'oracle_fusion', 'Oracle Fusion Cloud (REST connector)', 'both', 'json', jsonb_build_object(
   'kind', 'connector', 'pack', 'oracle_fusion',
-  'channel_settings', jsonb_build_object('channel', 'rest', 'base_path', '/fscmRestApi/resources/11.13.18.05/', 'auth', 'basic_or_oauth2', 'paging', 'offset_limit', 'default_schedule', '*/15 * * * *'),
+  'channel_settings', jsonb_build_object('channel', 'rest', 'adapter', 'oracle_fusion_rest', 'base_path', '/fscmRestApi/resources/11.13.18.05/', 'resource', 'itemsV2', 'auth', 'basic_or_oauth2', 'finder', 'q', 'paging', 'offset_limit', 'delta_filter', 'LastUpdateDate', 'default_schedule', '*/15 * * * *'),
   'event_selections', jsonb_build_array('supplier_changed', 'item_changed', 'purchase_order_changed', 'receipt_created', 'payables_invoice_created'),
   'field_maps', jsonb_build_object(
     'partners', jsonb_build_object('Supplier', 'name', 'SupplierNumber', 'code', 'TaxpayerId', 'tax_id'),

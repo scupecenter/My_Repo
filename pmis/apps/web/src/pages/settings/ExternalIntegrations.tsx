@@ -65,6 +65,15 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'field_unit', label: 'extint.field_unit', type: 'text' },
     { key: 'field_quantity_on_hand', label: 'extint.field_quantity_on_hand', type: 'text' },
     { key: 'field_erp_updated_at', label: 'extint.field_erp_updated_at', type: 'text' },
+    { key: 'sync_mode', label: 'extint.sync_mode', type: 'select', options: [{ value: 'full', label: 'extint.sync_mode_full' }, { value: 'delta', label: 'extint.sync_mode_delta' }] },
+    { key: 'sap_client', label: 'extint.sap_client', type: 'text' },
+    { key: 'sap_language', label: 'extint.sap_language', type: 'text' },
+    { key: 'sap_odata_version', label: 'extint.sap_odata_version', type: 'select', options: [{ value: 'v2', label: 'OData v2' }, { value: 'v4', label: 'OData v4' }] },
+    { key: 'sap_service_path', label: 'extint.sap_service_path', type: 'text' },
+    { key: 'sap_entity_set', label: 'extint.sap_entity_set', type: 'text' },
+    { key: 'oracle_api_version', label: 'extint.oracle_api_version', type: 'text' },
+    { key: 'oracle_organization_code', label: 'extint.oracle_organization_code', type: 'text' },
+    { key: 'oracle_resource', label: 'extint.oracle_resource', type: 'text' },
   ],
   jira: [
     { key: 'base_url', label: 'extint.base_url', type: 'text' },
@@ -525,7 +534,7 @@ function GoogleMeetActivity() {
 }
 
 function ErpActivity() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const toast = useToast();
   const status = useErpSyncStatus();
   const test = useErpSyncTest();
@@ -542,6 +551,14 @@ function ErpActivity() {
           {s.provider} · {s.provider_pack} · {s.company_field} · {t('extint.direction')}: {t(`extint.dir_${s.direction}`)} · {t('extint.conflict_policy')}: {t(`extint.cp_${s.conflict_policy}`)} · {t('extint.push_path')}: {s.push_path} · {t('extint.read_path')}: {s.read_method} {s.read_path} · {t('extint.auth_type')}: {t(`extint.auth_${s.auth_type}`)} · {s.mirror.count}
         </p>
       )}
+      {s?.health && (
+        <p className="mt-1 text-sm text-mute" data-testid="erp-health">
+          {t('extint.erp_health')}: {t(`extint.health_${s.health.state}`)} · {s.protocol ?? ''} · {t('extint.sync_mode')}: {s.sync_mode ?? 'full'}
+          {' · '}{t('extint.erp_last_sync')}: {s.health.last_sync_at ? fmtDateTime(s.health.last_sync_at, i18n.language) : '—'}
+          {' · '}{t('extint.erp_last_success')}: {s.health.last_success_at ? fmtDateTime(s.health.last_success_at, i18n.language) : '—'}
+          {s.health.last_error ? ` · ${t('extint.erp_last_error')}: ${s.health.last_error}` : ''}
+        </p>
+      )}
       <div className="mt-3 flex flex-wrap gap-2">
         <button className="btn" data-testid="erp-test" disabled={test.isPending} onClick={() => test.mutate(undefined, {
           onSuccess: (r) => toast(r.ok ? t('extint.erp_test_ok', { count: r.items }) : t('extint.erp_test_fail')),
@@ -553,6 +570,11 @@ function ErpActivity() {
       {test.data && (
         <p className="mt-2 text-sm" role="status" data-testid="erp-preview-result">
           {test.data.provider} · {test.data.provider_pack} · {test.data.company_field} · {test.data.company_mismatch ? t('extint.erp_test_fail') : t('ui.preview')}: {test.data.preview?.previewed ?? 0} · {t('registers.duplicate')}: {test.data.preview?.duplicates ?? 0} · {t('tmap.review_status_conflict')}: {test.data.preview?.conflicts ?? 0}
+        </p>
+      )}
+      {test.data?.probe && (
+        <p className="mt-2 text-sm" role="status" data-testid="erp-probe-result">
+          {test.data.protocol} · {test.data.probe.status} · {test.data.probe.detail}
         </p>
       )}
       {test.data?.sample && (

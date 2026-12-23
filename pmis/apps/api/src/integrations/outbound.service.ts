@@ -234,7 +234,7 @@ export function requestPinnedHttps(
 export function requestPinnedHttpsBody(
   target: ResolvedWebhookUrl,
   opts: { method: string; headers: Record<string, string>; body?: string; timeoutMs?: number; maxResponseBytes: number },
-): Promise<{ status: number; body: Buffer }> {
+): Promise<{ status: number; body: Buffer; headers: Record<string, string | string[] | undefined> }> {
   return pinnedHttps(target, opts, opts.maxResponseBytes);
 }
 
@@ -242,11 +242,11 @@ function pinnedHttps(
   target: ResolvedWebhookUrl,
   opts: { method: string; headers: Record<string, string>; body?: string; timeoutMs?: number },
   maxResponseBytes: number | null,
-): Promise<{ status: number; body: Buffer }> {
+): Promise<{ status: number; body: Buffer; headers: Record<string, string | string[] | undefined> }> {
   const { url: u, host, addresses } = target;
   const body = opts.body ?? "";
   const hostHeader = `${isIP(host) === 6 ? `[${host}]` : host}${u.port ? `:${u.port}` : ""}`;
-  return new Promise<{ status: number; body: Buffer }>((resolve, reject) => {
+  return new Promise<{ status: number; body: Buffer; headers: Record<string, string | string[] | undefined> }>((resolve, reject) => {
     let settled = false;
     const done = (fn: () => void) => {
       if (!settled) {
@@ -277,7 +277,7 @@ function pinnedHttps(
         const status = res.statusCode ?? 0;
         if (maxResponseBytes === null) {
           res.destroy();
-          done(() => resolve({ status, body: Buffer.alloc(0) }));
+          done(() => resolve({ status, body: Buffer.alloc(0), headers: res.headers }));
           return;
         }
         const fail = (e: Error) => {
@@ -313,7 +313,7 @@ function pinnedHttps(
           chunks.push(chunk);
         });
         stream.on("error", (e: Error) => done(() => reject(e)));
-        stream.on("end", () => done(() => resolve({ status, body: Buffer.concat(chunks, total) })));
+        stream.on("end", () => done(() => resolve({ status, body: Buffer.concat(chunks, total), headers: res.headers })));
       },
     );
     req.on("error", (e) => done(() => reject(e)));

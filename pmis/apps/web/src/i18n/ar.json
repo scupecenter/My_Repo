@@ -18112,7 +18112,49 @@
     "erp_test_fail": "لم يجب ERP. تحقق من الرابط الأساسي والسر.",
     "erp_run_done": "اكتمل التشغيل: جُلب {fetched}، خُزّن {stored}، تُخطّي {skipped}، تعارضات {conflicts}، دُفع {pushed}.",
     "erp_delete_connection": "حذف الاتصال",
-    "erp_connection_deleted": "تم حذف الاتصال"
+    "erp_connection_deleted": "تم حذف الاتصال",
+
+    "sync_mode": "وضع المزامنة",
+
+    "sync_mode_full": "كاملة",
+
+    "sync_mode_delta": "تفاضلية (المتغير منذ آخر نجاح)",
+
+    "sap_client": "عميل SAP (3 أرقام، مثال 100)",
+
+    "sap_language": "لغة SAP (مثال EN)",
+
+    "sap_odata_version": "إصدار SAP OData",
+
+    "sap_service_path": "مسار خدمة SAP OData (مثال /sap/opu/odata/sap/API_PRODUCT_SRV)",
+
+    "sap_entity_set": "مجموعة كيانات SAP (مثال A_Product)",
+
+    "oracle_api_version": "إصدار Oracle Fusion REST (مثال 11.13.18.05)",
+
+    "oracle_organization_code": "رمز منظمة Oracle",
+
+    "oracle_resource": "مورد Oracle REST (مثال itemsV2)",
+
+    "erp_health": "صحة الموصل",
+
+    "health_healthy": "سليم",
+
+    "health_degraded": "متدهور",
+
+    "health_failing": "فاشل",
+
+    "health_off": "مطفأ",
+
+    "health_not_configured": "غير مهيأ",
+
+    "health_unknown": "غير معروف",
+
+    "erp_last_sync": "آخر مزامنة",
+
+    "erp_last_success": "آخر نجاح",
+
+    "erp_last_error": "آخر خطأ"
   },
   "intfw": {
     "title": "الاتصالات (الإطار العام)",

@@ -6,8 +6,8 @@ import { erpRunSchema } from '../src/erp-sync/erp-sync.schema';
 
 /** FT-34 (migration 12316): the ERP item mirror, off by default, direct activation from Settings. Pure checks, no database, no network. */
 const root = join(__dirname, '..', '..', '..');
-const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '12316_erp_item_mirror', 'migration.sql'), 'utf8');
-const mirror = readFileSync(join(root, 'db', 'sql', '12316_erp_item_mirror.sql'), 'utf8');
+const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '99983_erp_item_mirror', 'migration.sql'), 'utf8');
+const mirror = readFileSync(join(root, 'db', 'sql', '99983_erp_item_mirror.sql'), 'utf8');
 
 describe('erp sync', () => {
   it('the migration and its mirror are identical', () => {

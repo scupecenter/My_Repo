@@ -17978,7 +17978,49 @@
     "erp_test_fail": "The ERP did not answer. Check the base URL and secret.",
     "erp_run_done": "Run done: fetched {fetched}, stored {stored}, skipped {skipped}, conflicts {conflicts}, pushed {pushed}.",
     "erp_delete_connection": "Delete connection",
-    "erp_connection_deleted": "Connection deleted"
+    "erp_connection_deleted": "Connection deleted",
+
+    "sync_mode": "Sync mode",
+
+    "sync_mode_full": "Full",
+
+    "sync_mode_delta": "Delta (changed since last success)",
+
+    "sap_client": "SAP client (3 digits, e.g. 100)",
+
+    "sap_language": "SAP language (e.g. EN)",
+
+    "sap_odata_version": "SAP OData version",
+
+    "sap_service_path": "SAP OData service path (e.g. /sap/opu/odata/sap/API_PRODUCT_SRV)",
+
+    "sap_entity_set": "SAP entity set (e.g. A_Product)",
+
+    "oracle_api_version": "Oracle Fusion REST API version (e.g. 11.13.18.05)",
+
+    "oracle_organization_code": "Oracle organization code",
+
+    "oracle_resource": "Oracle REST resource (e.g. itemsV2)",
+
+    "erp_health": "Connector health",
+
+    "health_healthy": "Healthy",
+
+    "health_degraded": "Degraded",
+
+    "health_failing": "Failing",
+
+    "health_off": "Off",
+
+    "health_not_configured": "Not configured",
+
+    "health_unknown": "Unknown",
+
+    "erp_last_sync": "Last sync",
+
+    "erp_last_success": "Last success",
+
+    "erp_last_error": "Last error"
   },
   "intfw": {
     "title": "Connections (generic framework)",

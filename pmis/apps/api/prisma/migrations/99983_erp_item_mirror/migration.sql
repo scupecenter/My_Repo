@@ -41,14 +41,33 @@ BEGIN
 END
 $$;
 
-/** The status door: the mirror count and the last sync time (admin.settings view). */
+/** The status door: mirror count, last sync, connector health inputs from the
+ *  recorded erp_sync job_runs (last run, last success, last error, consecutive
+ *  failures). admin.settings view; the erp_sync job itself reads it for the
+ *  delta watermark. */
 CREATE FUNCTION public.erp_sync_info_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE n int; last_at timestamptz;
+DECLARE n int; last_at timestamptz; last_run record; last_ok timestamptz; fails int;
 BEGIN
-  PERFORM public.calc_require_admin('admin.settings', false);
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'erp_sync' THEN
+    PERFORM public.calc_require_admin('admin.settings', false);
+  END IF;
   SELECT count(*), max(synced_at) INTO n, last_at FROM public.erp_items;
-  RETURN jsonb_build_object('count', n, 'last_synced_at', last_at);
+  SELECT outcome, started_at, finished_at, error INTO last_run
+    FROM public.job_runs WHERE name = 'erp_sync' AND outcome <> 'running'
+    ORDER BY started_at DESC LIMIT 1;
+  SELECT max(finished_at) INTO last_ok FROM public.job_runs
+    WHERE name = 'erp_sync' AND outcome = 'ok';
+  SELECT count(*) INTO fails FROM public.job_runs j
+    WHERE j.name = 'erp_sync' AND j.outcome = 'failed'
+      AND (last_ok IS NULL OR j.started_at > last_ok);
+  RETURN jsonb_build_object(
+    'count', n, 'last_synced_at', last_at,
+    'last_run_outcome', last_run.outcome,
+    'last_run_at', coalesce(last_run.finished_at, last_run.started_at),
+    'last_success_at', last_ok,
+    'last_error', CASE WHEN last_run.outcome = 'failed' THEN last_run.error ELSE NULL END,
+    'consecutive_failures', coalesce(fails, 0));
 END
 $$;
 
