@@ -13820,6 +13820,201 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/client-setup/day0/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Day-0 wizard settings (client.day0_wizard) */
+        get: operations["getDay0WizardSettings"];
+        /** Change Day-0 wizard settings (reason, If-Match, audited) */
+        put: operations["setDay0WizardSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/client-setup/day0": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Day-0 onboarding wizard state with live verification */
+        get: operations["getDay0Wizard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/client-setup/day0/steps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Record one Day-0 step (reason, audited) */
+        post: operations["recordDay0WizardStep"];
+        get?: never;
+        put?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/client-setup/day0/completion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Complete Day-0 activation (required steps done, reason, audited) */
+        post: operations["completeDay0Wizard"];
+        get?: never;
+        put?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/automation-blueprints/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sector blueprint settings (automation.sector_blueprints) */
+        get: operations["getSectorBlueprintSettings"];
+        /** Change sector blueprint settings (reason, If-Match, audited) */
+        put: operations["setSectorBlueprintSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/automation-blueprints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sector blueprint catalogue, registers and applied instances */
+        get: operations["listSectorBlueprints"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/automation-blueprints/previews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview a sector blueprint without writing */
+        post: operations["previewSectorBlueprint"];
+        get?: never;
+        put?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/automation-blueprints/instances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Apply a sector blueprint as automation flows (reason, audited) */
+        post: operations["applySectorBlueprint"];
+        get?: never;
+        put?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/automation-blueprints/instances/{id}/activation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** Enable a blueprint instance and its flows (reason, audited) */
+        post: operations["enableSectorBlueprintInstance"];
+        get?: never;
+        put?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/automation-blueprints/instances/{id}/deactivation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** Disable a blueprint instance and its flows (reason, audited) */
+        post: operations["disableSectorBlueprintInstance"];
+        get?: never;
+        put?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/automation-blueprints/instances/{id}/deletion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** Delete a blueprint instance and its flows (reason, audited) */
+        post: operations["deleteSectorBlueprintInstance"];
+        get?: never;
+        put?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/client-setup/migration-import": {
         parameters: {
             query?: never;
@@ -15486,13 +15681,13 @@ export interface paths {
         };
         /**
          * The automation rules, the reused alert rules and link triggers, and the form catalogues
-         * @description 0.15.4297 (migration 4297): System Admin. `rules` are the saved automation rules (code, name_en, name_ar, trigger, conditions, actions, enabled, version); `alert_rules` are the alert rules of the two kinds the triggers reuse (`weekly_status_missing`, `record_idle`), read through; `link_triggers` are the link triggers (`links`, `triggers`), read through. `catalogue` lists the closed triggers with their params, the audiences, the action types, the active registers and their date fields, the active groups and roles, and the PM schedules a `pm_draft` action picks from. The database owns the validation.
+         * @description 0.15.4297 (migration 4297): System Admin. `rules` are the saved automation rules (code, name_en, name_ar, trigger, conditions, actions, enabled, is_starter, armed_at, version; starters first, 0.15.99982); `alert_rules` are the alert rules of the two kinds the triggers reuse (`weekly_status_missing`, `record_idle`), read through; `link_triggers` are the link triggers (`links`, `triggers`), read through. `catalogue` lists the closed triggers with their params, the audiences, the action types, the active registers and their date fields, the active groups and roles, and the PM schedules a `pm_draft` action picks from. The database owns the validation.
          */
         get: operations["getAutomationFlows"];
         put?: never;
         /**
          * Create an automation rule (starts OFF)
-         * @description 0.15.4297 (migration 4297): System Admin, a reason. Closed body (`unknown_key`): `code` (lowercase letters, digits and dashes, fixed once the rule exists, unique), `name_en`, `name_ar`, `trigger` (closed per kind, field errors at `/trigger/<key>`), `conditions` (a filter tree on screen `register-<key>`, compiled server-side; a weekly rule takes none), `actions` (1 to 10: `notify`, `escalate`, `email`, `webhook`, `assign`, `transition`, `create`, `fill`, `comment`, `link_proposal`, `pm_draft`; new actions and event intake OFF in `automation.orchestration` until a System Admin enables master + per-type), `enabled` (default false). Audited (`automation_flow_create`). A rule never writes an approved record in place.
+         * @description 0.15.4297 (migration 4297): System Admin, a reason. Closed body (`unknown_key`): `code` (lowercase letters, digits and dashes, fixed once the rule exists, unique), `name_en`, `name_ar`, `trigger` (closed per kind, field errors at `/trigger/<key>`), `conditions` (a filter tree on screen `register-<key>`, compiled server-side; a weekly rule and a cross-register rule without `register_key` take none, 0.15.99982), `actions` (1 to 10: `notify`, `escalate`, `email`, `webhook`, `assign`, `transition`, `create`, `fill`, `comment`, `link_proposal`, `pm_draft`; new actions and event intake OFF in `automation.orchestration` until a System Admin enables master + per-type), `enabled` (default false). Audited (`automation_flow_create`). A rule never writes an approved record in place.
          */
         post: operations["createAutomationFlow"];
         delete?: never;
@@ -15654,6 +15849,26 @@ export interface paths {
          * @description 0.15.4297 (migration 4297): System Admin, a reason and If-Match (the rule's `version`). The whole rule is sent; the `code` does not change. Audited (`automation_flow_update`, before and after).
          */
         put: operations["updateAutomationFlow"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/register-records/{record_id}/automations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The Automations tab of a record — what fired and what is watching (0.15.99982)
+         * @description 0.15.99982 (migration 99982): any reader of the record (view on the register's module, in its region and project scope, as the register record door decides). `fired` lists the last 50 firings for any version of the record's entity; `watching` lists the enabled rules whose trigger is a record trigger for this register or cross-register (code, names, trigger, enabled, is_starter, armed_at — never actions or conditions). A record that does not exist or is not visible to the caller answers 404; a malformed id answers 422.
+         */
+        get: operations["getRecordAutomations"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -48372,6 +48587,154 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/secrets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The secret registry the caller may view (99985)
+         * @description 0.15.99985. Only secrets whose own view permission the caller holds; a value is never returned. Each item carries `has_secret`, its permission module, whether the caller may rotate it, and how rotation works (`rewrap`, `generate` or `replace` on its own screen). `catalogue` lists every registered key.
+         */
+        get: operations["listSecrets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/secrets/{key}/rotation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rotate one sealed secret (99985)
+         * @description 0.15.99985. Step-up plus the secret's own edit permission, re-checked in the database doors; reason 3 to 1000 characters, audited `secret_rotated`. `rewrap` re-seals the stored envelope under the active key inside the API process; `generate` (the mail bounce signing secret) mints a fresh secret returned once as `signing_secret_once` to the rotating admin; `replace` answers 409 `invalid_transition` naming its own screen. An unknown key is 404; nothing stored yet is 409.
+         */
+        post: operations["rotateSecret"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/mail-bounce": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mail bounce settings and suppression list (99985)
+         * @description 0.15.99985. Needs the bounce secret's view permission or mail read (403 `action_forbidden` otherwise). The `mail.bounce` settings (off by default), whether a signing secret is stored (`has_secret`, never the value), and up to 200 suppression rows, newest first.
+         */
+        get: operations["getMailBounce"];
+        /**
+         * Save the mail bounce settings (99985)
+         * @description 0.15.99985. Step-up plus the bounce secret's edit permission or `admin.settings` edit (403 `action_forbidden` otherwise); reason 3 to 1000 characters, audited `mail_bounce_cfg_save`. The whole setting is replaced; the signing secret itself is rotated from the secret registry, never sent here.
+         */
+        put: operations["saveMailBounce"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/mail-bounce/suppressions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suppress or release one mail address (99985)
+         * @description 0.15.99985. Step-up plus the bounce secret's edit permission (403 `action_forbidden` otherwise); reason 3 to 1000 characters, audited `mail_suppression_added` or `mail_suppression_released`. Releasing an address that is not suppressed is 404.
+         */
+        post: operations["setMailSuppression"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/build-guard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Build trigger limits and attempt audit (99985)
+         * @description 0.15.99985. Needs the build token secret's view permission or `admin.settings` view (403 `action_forbidden` otherwise). The `mobile.build_guard` settings and up to 200 dispatch, exchange, release and token-verify attempts, newest first.
+         */
+        get: operations["getBuildGuard"];
+        /**
+         * Save the build trigger limits (99985)
+         * @description 0.15.99985. Step-up plus the build token secret's edit permission or `admin.settings` edit (403 `action_forbidden` otherwise); reason 3 to 1000 characters, audited `build_guard_cfg_save`. Every `server_url_allowlist` entry must be a bare https origin and `build_repository` one `owner/name` (422 `validation_failed` otherwise); an empty allowlist refuses every explicit build origin.
+         */
+        put: operations["saveBuildGuard"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/build-guard/verify-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Prove the stored build token scope (99985)
+         * @description 0.15.99985. Step-up; reason 3 to 1000 characters. The stored token is unsealed inside the API process only, must be a fine-grained PAT, and is probed against the fixed GitHub API host: the one configured repository and its workflows answer, a dispatch against a nonexistent ref is refused for the ref, and contents, issues, pull requests, collaborators, hooks and Actions secrets are all denied. Any other answer is 422 `validation_failed` with the findings named; every verdict is audited as a `pat_verify` build attempt and the token is never returned or logged.
+         */
+        post: operations["verifyBuildToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mail/bounce-webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Provider bounce and complaint webhook (public, HMAC-signed, 99985)
+         * @description 0.15.99985. Public, no session: `x-mail-signature` (`sha256=<hex>`) is the HMAC-SHA256 of `<x-mail-timestamp>.<raw body>` under the sealed signing secret and the timestamp must be within 5 minutes. Off by default and rate-limited per minute; every refusal (disabled, bad signature, stale timestamp, unrecognised payload) answers the same 401 and records nothing. Generic, Resend, SendGrid, Mailgun and SES payload shapes normalise to hard or soft bounce, complaint or dropped; a redelivered event is a duplicate, not a second suppression hit. Answers carry `Cache-Control: no-store`.
+         */
+        post: operations["mailBounceWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -60902,20 +61265,27 @@ export interface components {
             code: string;
             name_en: string;
             name_ar: string;
-            /** @description Closed per kind: state_changed {register_key, to [submitted, in_review, approved, returned]}, date_reached {register_key, date_field, days_before 0..365, days_after 0..365}, record_idle {register_key, state, days 1..3650}, weekly_status_missing {}, pmo_event {event gate_decided|demand_accepted}, engine_event {source, event}, record_event {register_key, event created|updated|field_changed, field?}, scheduled {every_hours 1..720}. Event triggers fire through automation_emit_event intake. */
+            /** @description Closed per kind (0.15.99982: register_key optional = cross-register except date_reached): state_changed {register_key?, to [submitted, in_review, approved, returned]}, date_reached {register_key, date_field, days_before 0..365, days_after 0..365}, record_idle {register_key?, state, days 1..3650}, version_created {register_key?}, weekly_status_missing {}, pmo_event {event gate_decided|demand_accepted}, engine_event {source, event}, record_event {register_key?, event created|updated|field_changed, field?}, scheduled {every_hours 1..720}, settings_changed {setting_key?, key_prefix?}. Event triggers fire through automation_emit_event intake. */
             trigger: {
                 [key: string]: unknown;
             };
-            /** @description A filter tree on screen register-<register_key> (the saved-views grammar), or null. A weekly rule takes none. */
+            /** @description A filter tree on screen register-<register_key> (the saved-views grammar), or null. A weekly rule and a cross-register rule (no register_key) take none. */
             conditions: {
                 [key: string]: unknown;
             } | null;
-            /** @description notify/escalate/email {audience system_admin|module|group|role|ball_holder|explicit, title_en, title_ar, body_en, body_ar, link?}, webhook {}, assign {user_id}, transition {to_state entry|review}, create {register_key, record_type?, fields?}, fill {field, value}, comment {text}, link_proposal {link_trigger_id}, pm_draft {schedule_id}. */
+            /** @description notify/escalate/email {audience system_admin|module|group|role|ball_holder|entry_holders|explicit, title_en, title_ar, body_en, body_ar, link?}, webhook {}, assign {user_id}, transition {to_state entry|review}, create {register_key, record_type?, fields?}, fill {field, value}, comment {text}, link_proposal {link_trigger_id}, pm_draft {schedule_id}. */
             actions: {
                 [key: string]: unknown;
             }[];
             /** @description Rules start OFF. */
             enabled: boolean;
+            /** @description 0.15.99982: a seeded starter rule (all four start OFF). */
+            is_starter: boolean;
+            /**
+             * Format: date-time
+             * @description 0.15.99982: when the rule was switched on; state/version triggers only see versions changed/created at or after it. Null while OFF.
+             */
+            armed_at: string | null;
             /** @description The If-Match of PUT /settings/automation-flows/{id}. */
             version: number;
             /** Format: date-time */
@@ -60999,7 +61369,7 @@ export interface components {
                 engine_sources: string[];
                 states: ("submitted" | "in_review" | "approved" | "returned")[];
                 record_states: ("entry" | "in_review" | "in_approval" | "approved")[];
-                audiences: ("system_admin" | "module" | "group" | "role" | "ball_holder" | "explicit")[];
+                audiences: ("system_admin" | "module" | "group" | "role" | "ball_holder" | "entry_holders" | "explicit")[];
                 action_types: ("notify" | "escalate" | "email" | "webhook" | "assign" | "transition" | "create" | "fill" | "comment" | "link_proposal" | "pm_draft")[];
                 registers: {
                     register_key: string;
@@ -61153,6 +61523,10 @@ export interface components {
             /** Format: uuid */
             rule_id: string;
             dry_run: boolean;
+            enabled: boolean;
+            is_starter: boolean;
+            /** Format: date-time */
+            armed_at: string | null;
             total: number;
             targets: {
                 period_key: string;
@@ -61173,6 +61547,36 @@ export interface components {
                 fired_at: string;
                 period_key: string;
                 target: string;
+            }[];
+        };
+        /** @description 0.15.99982: the Automations tab of a record. */
+        RecordAutomations: {
+            /** Format: uuid */
+            record_id: string;
+            register_key: string;
+            fired: {
+                code: string;
+                name_en: string;
+                name_ar: string;
+                trigger: {
+                    [key: string]: unknown;
+                };
+                period_key: string;
+                target: string;
+                /** Format: date-time */
+                fired_at: string;
+            }[];
+            watching: {
+                code: string;
+                name_en: string;
+                name_ar: string;
+                trigger: {
+                    [key: string]: unknown;
+                };
+                enabled: boolean;
+                is_starter: boolean;
+                /** Format: date-time */
+                armed_at: string | null;
             }[];
         };
         /** @description The independent Ask module flags and the single Ask cap/settings set (AI/Ask independence): one question cap (2000 max, end to end), one daily cap, citation and language settings live here, not in AI or Connect. */
@@ -78709,6 +79113,174 @@ export interface components {
             };
             /** @description States that a person reviews and approves and the draft never approves. */
             note: string;
+        };
+        /** @description 0.15.99985. One sealed secret the caller may view; never a value. */
+        SecretRegistryItem: {
+            key: string;
+            has_secret: boolean;
+            /** @description The permission module that guards this secret. */
+            module_key: string;
+            can_rotate: boolean;
+            label_en: string;
+            label_ar: string;
+            /** @enum {string} */
+            rotation: "rewrap" | "generate" | "replace";
+            /** @description Where the value is replaced when rotation is replace. */
+            replace_screen: string | null;
+            /** @description Integration connections only. */
+            provider?: string | null;
+            key_id?: string | null;
+            /** Format: date-time */
+            rotated_at?: string | null;
+        };
+        SecretRegistry: {
+            items: components["schemas"]["SecretRegistryItem"][];
+            catalogue: string[];
+        };
+        SecretRotateInput: {
+            reason: string;
+        };
+        SecretRotateResult: {
+            key: string;
+            /** @enum {boolean} */
+            rotated: true;
+            key_id?: string | null;
+            /** @enum {string} */
+            rotation?: "rewrap" | "generate";
+            /** @description Generate rotation only: shown once to the rotating admin, to enter at the provider. */
+            signing_secret_once?: string;
+        };
+        /** @description 0.15.99985. The mail.bounce setting; off by default. */
+        MailBounceCfg: {
+            enabled: boolean;
+            /** @enum {string} */
+            provider: "generic" | "resend" | "sendgrid" | "mailgun" | "ses";
+            suppress_hard_bounce: boolean;
+            suppress_complaint: boolean;
+            suppress_dropped: boolean;
+            soft_bounce_threshold: number;
+            soft_window_days: number;
+            notify_admins: boolean;
+            exempt_mandatory: boolean;
+            /** @description 0 keeps a suppression until released. */
+            suppression_days: number;
+            rate_limit_per_minute: number;
+        };
+        MailBounceCfgInput: {
+            reason: string;
+            enabled: boolean;
+            /** @enum {string} */
+            provider: "generic" | "resend" | "sendgrid" | "mailgun" | "ses";
+            suppress_hard_bounce: boolean;
+            suppress_complaint: boolean;
+            suppress_dropped: boolean;
+            soft_bounce_threshold: number;
+            soft_window_days: number;
+            notify_admins: boolean;
+            exempt_mandatory: boolean;
+            suppression_days: number;
+            rate_limit_per_minute: number;
+        };
+        MailBounceCfgSaveResult: components["schemas"]["MailBounceCfg"] & {
+            /** @description Whether a webhook signing secret is stored; never the value. */
+            has_secret: boolean;
+        };
+        MailSuppression: {
+            /** Format: email */
+            address: string;
+            reason: string;
+            provider: string;
+            detail: string;
+            active: boolean;
+            hits: number;
+            /** Format: date-time */
+            first_at: string;
+            /** Format: date-time */
+            last_at: string;
+            /** Format: date-time */
+            expires_at: string | null;
+        };
+        MailBounceState: {
+            items: components["schemas"]["MailSuppression"][];
+            cfg: components["schemas"]["MailBounceCfg"];
+            has_secret: boolean;
+        };
+        MailSuppressionInput: {
+            reason: string;
+            /** Format: email */
+            address: string;
+            /** @description True suppresses, false releases. */
+            active: boolean;
+        };
+        MailSuppressionResult: {
+            /** Format: email */
+            address: string;
+            active: boolean;
+        };
+        MailBounceWebhookEventResult: {
+            recorded: boolean;
+            reason?: string;
+            duplicate?: boolean;
+            suppressed?: boolean;
+            /** @description Masked address. */
+            address?: string;
+        };
+        MailBounceWebhookResult: {
+            accepted: number;
+            results: components["schemas"]["MailBounceWebhookEventResult"][];
+        };
+        /** @description 0.15.99985. The mobile.build_guard setting. */
+        BuildGuardCfg: {
+            dispatch_per_hour: number;
+            exchange_per_15min: number;
+            release_per_hour: number;
+            token_ttl_minutes: number;
+            /** @description Exact bare https origins a dispatched build may bake in; empty refuses every explicit origin. */
+            server_url_allowlist: string[];
+            /** @description The one owner/name repository the build token may touch, or empty while unconfigured. */
+            build_repository: string;
+            /** Format: date */
+            pat_expires_at: string | null;
+        };
+        BuildGuardCfgInput: {
+            reason: string;
+            dispatch_per_hour: number;
+            exchange_per_15min: number;
+            release_per_hour: number;
+            token_ttl_minutes: number;
+            server_url_allowlist?: string[];
+            build_repository?: string;
+            /** Format: date */
+            pat_expires_at?: string | null;
+        };
+        BuildAttempt: {
+            door: string;
+            platform: string | null;
+            outcome: string;
+            reason_code: string;
+            /** Format: uuid */
+            actor_id: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        BuildGuardState: {
+            items: components["schemas"]["BuildAttempt"][];
+            cfg: components["schemas"]["BuildGuardCfg"];
+        };
+        BuildTokenVerifyInput: {
+            reason: string;
+        };
+        BuildTokenVerifyResult: {
+            /** @enum {boolean} */
+            verified: true;
+            repository: string;
+            /** @enum {string} */
+            token_kind: "fine_grained_pat";
+            scope: string;
+            server_url_allowlist: string[];
+            /** Format: date */
+            pat_expires_at: string | null;
+            recipe: string[];
         };
     };
     responses: {
@@ -101988,6 +102560,305 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
+    getDay0WizardSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": { [key: string]: unknown };
+            };
+        };
+        responses: {
+            200: {
+                headers: { [name: string]: unknown };
+                content: {
+                    "application/json": { [key: string]: unknown };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setDay0WizardSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": { [key: string]: unknown };
+            };
+        };
+        responses: {
+            200: {
+                headers: { [name: string]: unknown };
+                content: {
+                    "application/json": { [key: string]: unknown };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getDay0Wizard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": { [key: string]: unknown };
+            };
+        };
+        responses: {
+            200: {
+                headers: { [name: string]: unknown };
+                content: {
+                    "application/json": { [key: string]: unknown };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    recordDay0WizardStep: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": { [key: string]: unknown };
+            };
+        };
+        responses: {
+            200: {
+                headers: { [name: string]: unknown };
+                content: {
+                    "application/json": { [key: string]: unknown };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    completeDay0Wizard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": { [key: string]: unknown };
+            };
+        };
+        responses: {
+            200: {
+                headers: { [name: string]: unknown };
+                content: {
+                    "application/json": { [key: string]: unknown };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getSectorBlueprintSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": { [key: string]: unknown };
+            };
+        };
+        responses: {
+            200: {
+                headers: { [name: string]: unknown };
+                content: {
+                    "application/json": { [key: string]: unknown };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setSectorBlueprintSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": { [key: string]: unknown };
+            };
+        };
+        responses: {
+            200: {
+                headers: { [name: string]: unknown };
+                content: {
+                    "application/json": { [key: string]: unknown };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listSectorBlueprints: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": { [key: string]: unknown };
+            };
+        };
+        responses: {
+            200: {
+                headers: { [name: string]: unknown };
+                content: {
+                    "application/json": { [key: string]: unknown };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    previewSectorBlueprint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": { [key: string]: unknown };
+            };
+        };
+        responses: {
+            200: {
+                headers: { [name: string]: unknown };
+                content: {
+                    "application/json": { [key: string]: unknown };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    applySectorBlueprint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": { [key: string]: unknown };
+            };
+        };
+        responses: {
+            200: {
+                headers: { [name: string]: unknown };
+                content: {
+                    "application/json": { [key: string]: unknown };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    enableSectorBlueprintInstance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": { [key: string]: unknown };
+            };
+        };
+        responses: {
+            200: {
+                headers: { [name: string]: unknown };
+                content: {
+                    "application/json": { [key: string]: unknown };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    disableSectorBlueprintInstance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": { [key: string]: unknown };
+            };
+        };
+        responses: {
+            200: {
+                headers: { [name: string]: unknown };
+                content: {
+                    "application/json": { [key: string]: unknown };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    deleteSectorBlueprintInstance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": { [key: string]: unknown };
+            };
+        };
+        responses: {
+            200: {
+                headers: { [name: string]: unknown };
+                content: {
+                    "application/json": { [key: string]: unknown };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     getClientSetupMigrationImport: {
         parameters: {
             query?: never;
@@ -105231,6 +106102,31 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getRecordAutomations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The fired and watching rules of the record. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordAutomations"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getUiFeaturesSetting: {
@@ -161765,6 +162661,244 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    listSecrets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The registry. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecretRegistry"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    rotateSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecretRotateInput"];
+            };
+        };
+        responses: {
+            /** @description Rotated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecretRotateResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getMailBounce: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings and suppressions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailBounceState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    saveMailBounce: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailBounceCfgInput"];
+            };
+        };
+        responses: {
+            /** @description The saved settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailBounceCfgSaveResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setMailSuppression: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailSuppressionInput"];
+            };
+        };
+        responses: {
+            /** @description The suppression state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailSuppressionResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getBuildGuard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings and attempts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuildGuardState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    saveBuildGuard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BuildGuardCfgInput"];
+            };
+        };
+        responses: {
+            /** @description The saved settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuildGuardCfg"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    verifyBuildToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BuildTokenVerifyInput"];
+            };
+        };
+        responses: {
+            /** @description The verified scope. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuildTokenVerifyResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    mailBounceWebhook: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-mail-signature"?: string;
+                "x-mail-timestamp"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                } | {
+                    [key: string]: unknown;
+                }[];
+            };
+        };
+        responses: {
+            /** @description Accepted events recorded once. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailBounceWebhookResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
 }

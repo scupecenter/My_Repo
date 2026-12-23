@@ -128,12 +128,14 @@ const parseConditions = (s: string): Record<string, unknown> | null | undefined 
 const toBody = (f: Form): AutomationFlowInput | null => {
   const conditions = parseConditions(f.conditions);
   if (conditions === undefined) return null;
-  const trigger: Record<string, unknown> = f.kind === 'state_changed' ? { kind: f.kind, register_key: f.register_key, to: f.to }
+  const reg = f.register_key !== '' ? { register_key: f.register_key } : {};
+  const trigger: Record<string, unknown> = f.kind === 'state_changed' ? { kind: f.kind, ...reg, to: f.to }
     : f.kind === 'date_reached' ? { kind: f.kind, register_key: f.register_key, date_field: f.date_field, ...(f.days_before.trim() !== '' ? { days_before: Number(f.days_before) } : {}), ...(f.days_after.trim() !== '' ? { days_after: Number(f.days_after) } : {}) }
-    : f.kind === 'record_idle' ? { kind: f.kind, register_key: f.register_key, state: f.state, days: Number(f.days) }
+    : f.kind === 'record_idle' ? { kind: f.kind, ...reg, state: f.state, days: Number(f.days) }
+    : f.kind === 'version_created' ? { kind: f.kind, ...reg }
     : f.kind === 'pmo_event' ? { kind: f.kind, event: f.event }
     : f.kind === 'engine_event' ? { kind: f.kind, source: f.source, event: f.event }
-    : f.kind === 'record_event' ? { kind: f.kind, register_key: f.register_key, event: f.event, ...(f.event === 'field_changed' ? { field: f.field } : {}) }
+    : f.kind === 'record_event' ? { kind: f.kind, ...reg, event: f.event, ...(f.event === 'field_changed' ? { field: f.field } : {}) }
     : f.kind === 'scheduled' ? { kind: f.kind, every_hours: Number(f.every_hours) }
     : f.kind === 'settings_changed' ? { kind: f.kind, ...(f.setting_key.trim() !== '' ? { setting_key: f.setting_key.trim() } : {}), ...(f.key_prefix.trim() !== '' ? { key_prefix: f.key_prefix.trim() } : {}) }
     : { kind: f.kind };
@@ -156,7 +158,7 @@ const toBody = (f: Form): AutomationFlowInput | null => {
   if (f.pmDraft) actions.push({ type: 'pm_draft', schedule_id: f.schedule_id });
   return {
     code: f.code.trim(), name_en: f.name_en.trim(), name_ar: f.name_ar.trim(),
-    trigger, conditions, actions, enabled: f.enabled,
+    trigger, conditions: f.register_key === '' ? null : conditions, actions, enabled: f.enabled,
   };
 };
 
@@ -360,13 +362,14 @@ export function AutomationFlows() {
   const busy = create.isPending || update.isPending;
   const v = f;
   const ar = i18n.language === 'ar';
-  const regName = (key: string) => { const r = catalogue.registers.find((x) => x.register_key === key); return r ? (ar && r.name_ar ? r.name_ar : r.name_en) : key; };
+  const regName = (key: string) => { if (key === '') return t('automationFlows.all_registers'); const r = catalogue.registers.find((x) => x.register_key === key); return r ? (ar && r.name_ar ? r.name_ar : r.name_en) : key; };
   const when = (r: AutomationFlow) => {
     const p = r.trigger as Record<string, unknown>;
     const kind = String(p.kind ?? '');
     if (kind === 'state_changed') return t('automationFlows.when_state', { register: regName(String(p.register_key ?? '')), to: Array.isArray(p.to) ? (p.to as unknown[]).map((x) => t(`automationFlows.state_${String(x)}`)).join(', ') : '' });
     if (kind === 'date_reached') return t('automationFlows.when_date', { register: regName(String(p.register_key ?? '')), field: String(p.date_field ?? ''), before: String(p.days_before ?? ''), after: String(p.days_after ?? '') });
     if (kind === 'record_idle') return t('automationFlows.when_idle', { register: regName(String(p.register_key ?? '')), state: String(p.state ?? ''), days: String(p.days ?? '') });
+    if (kind === 'version_created') return t('automationFlows.when_version', { register: regName(String(p.register_key ?? '')) });
     if (kind === 'weekly_status_missing') return t('automationFlows.when_weekly');
     return `${t(`automationFlows.kind_${kind}`)} ${String(p.source ?? '')} ${String(p.event ?? p.every_hours ?? '')}`.trim();
   };
@@ -378,7 +381,7 @@ export function AutomationFlows() {
   }).join(' · ');
   const condBad = v !== null && parseConditions(v.conditions) === undefined;
   const bad = !v || v.code.trim().length < 2 || v.name_en.trim() === '' || v.name_ar.trim() === '' || condBad
-    || (['state_changed', 'date_reached', 'record_idle', 'record_event'].includes(v.kind) && v.register_key === '')
+    || (v.kind === 'date_reached' && v.register_key === '')
     || (v.kind === 'engine_event' && (v.source.trim() === '' || v.event.trim() === ''))
     || (v.kind === 'record_event' && v.event === 'field_changed' && v.field === '')
     || (v.kind === 'scheduled' && (!/^[0-9]+$/.test(v.every_hours) || Number(v.every_hours) < 1 || Number(v.every_hours) > 720))
@@ -391,7 +394,7 @@ export function AutomationFlows() {
     || (v.fill && (v.fill_field === '' || v.fill_value === '')) || (v.comment && v.comment_text.trim() === '')
     || (v.linkProposal && v.link_trigger_id === '')
     || (v.pmDraft && v.schedule_id === '')
-    || (['weekly_status_missing', 'pmo_event', 'engine_event', 'scheduled', 'settings_changed'].includes(v.kind) && (v.linkProposal || ((v.notify || v.escalate || v.email) && v.audience === 'ball_holder')));
+    || (['weekly_status_missing', 'pmo_event', 'engine_event', 'scheduled', 'settings_changed'].includes(v.kind) && (v.linkProposal || ((v.notify || v.escalate || v.email) && (v.audience === 'ball_holder' || v.audience === 'entry_holders'))));
   const fe = (p: string) => errs[p] ? <p role="alert" id={fieldErrorId(p)} className="text-xs text-lateInk">{t(`fieldError.${errs[p]}`, { defaultValue: errs[p] })}</p> : null;
   const save = (reason: string) => {
     if (!v) return;
@@ -478,12 +481,16 @@ export function AutomationFlows() {
             <li key={r.id} className="rounded-lg border border-line p-3" data-testid={`am-rule-${r.code}`}>
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono text-xs text-mute">{r.code}</span>
-                <span className={`rounded px-1.5 py-0.5 text-xs ${r.enabled ? 'bg-accent/10 text-accent' : 'bg-card2 text-mute'}`}>{r.enabled ? t('automationFlows.on') : t('automationFlows.off')}</span>
+                <span className="flex gap-1">
+                  {r.is_starter && <span className="rounded bg-card2 px-1.5 py-0.5 text-xs text-mute" data-testid={`am-starter-${r.code}`}>{t('automationFlows.starter')}</span>}
+                  <span className={`rounded px-1.5 py-0.5 text-xs ${r.enabled ? 'bg-accent/10 text-accent' : 'bg-card2 text-mute'}`}>{r.enabled ? t('automationFlows.on') : t('automationFlows.off')}</span>
+                </span>
               </div>
               <p className="mt-1 text-sm font-semibold">{ar ? r.name_ar : r.name_en}</p>
               <p className="mt-1 text-sm"><span className="font-semibold">{t('automationFlows.when')}</span> {when(r)}</p>
               <p className="text-sm"><span className="font-semibold">{t('automationFlows.then')}</span> {then(r)}</p>
               {r.conditions && <p className="mt-1 text-xs text-mute">{t('automationFlows.has_conditions')}</p>}
+              {r.enabled && r.armed_at && <p className="mt-1 text-xs text-mute" data-testid={`am-armed-${r.code}`}>{t('automationFlows.armed_at', { at: fmtDateTime(r.armed_at, i18n.language) })}</p>}
               <div className="mt-2 flex gap-2">
                 <button className="btn" data-testid={`am-edit-${r.code}`} onClick={() => setF(toForm(r))}>{t('common.edit')}</button>
               </div>
@@ -528,10 +535,10 @@ export function AutomationFlows() {
                 {catalogue.triggers.map((k) => <option key={k.kind} value={k.kind}>{t(`automationFlows.kind_${k.kind}`)}</option>)}
               </select></label>
           </div>
-          {['state_changed', 'date_reached', 'record_idle', 'record_event'].includes(v.kind) && (
+          {['state_changed', 'date_reached', 'record_idle', 'record_event', 'version_created'].includes(v.kind) && (
             <label className="block text-sm font-semibold">{t('automationFlows.register')}
               <select className="input mt-1 font-normal" data-testid="am-register" value={v.register_key} onChange={(e) => setF({ ...v, register_key: e.target.value, date_field: '' })}>
-                <option value="">{t('registers.choose')}</option>
+                <option value="">{v.kind === 'date_reached' ? t('registers.choose') : t('automationFlows.all_registers')}</option>
                 {catalogue.registers.map((r) => <option key={r.register_key} value={r.register_key}>{ar && r.name_ar ? r.name_ar : r.name_en}</option>)}
               </select></label>
           )}
@@ -599,20 +606,23 @@ export function AutomationFlows() {
                 <select className="input mt-1 font-normal" data-testid="am-event" value={v.event} onChange={(e) => setF({ ...v, event: e.target.value })}>
                   {catalogue.record_events.map((x) => <option key={x} value={x}>{t(`automationFlows.rec_${x}`, { defaultValue: x })}</option>)}
                 </select></label>
-              {v.event === 'field_changed' && (
+              {v.event === 'field_changed' && (v.register_key === '' ? (
+                <label className="text-sm font-semibold">{t('automationFlows.field')}
+                  <input className="input mt-1 font-normal" data-testid="am-field" dir="ltr" value={v.field} onChange={(e) => setF({ ...v, field: e.target.value })} /></label>
+              ) : (
                 <label className="text-sm font-semibold">{t('automationFlows.field')}
                   <select className="input mt-1 font-normal" data-testid="am-field" value={v.field} onChange={(e) => setF({ ...v, field: e.target.value })}>
                     <option value="">{t('registers.choose')}</option>
                     {catalogue.fields.filter((x) => x.register_key === v.register_key).map((x) => <option key={x.code} value={x.code}>{ar && x.label_ar ? x.label_ar : x.label_en}</option>)}
                   </select></label>
-              )}
+              ))}
             </div>
           )}
           {v.kind === 'scheduled' && (
             <label className="block text-sm font-semibold">{t('automationFlows.every_hours')}
               <input type="number" min={1} max={720} className="input mt-1 w-28 font-normal" data-testid="am-every-hours" value={v.every_hours} onChange={(e) => setF({ ...v, every_hours: e.target.value })} /></label>
           )}
-          {['state_changed', 'date_reached', 'record_idle', 'record_event'].includes(v.kind) && (
+          {['state_changed', 'date_reached', 'record_idle', 'record_event', 'version_created'].includes(v.kind) && v.register_key !== '' && (
             <label className="block text-sm font-semibold">{t('automationFlows.conditions')}
               <textarea className="input mt-1 font-mono text-xs font-normal" rows={3} data-testid="am-conditions" aria-invalid={condBad || undefined} aria-describedby={condBad ? 'am-conditions-error' : undefined} dir="ltr" placeholder='{"op":"and","items":[{"field":"state","op":"eq","value":"entry"}]}' value={v.conditions} onChange={(e) => setF({ ...v, conditions: e.target.value })} />
               <span className="block text-xs font-normal text-mute">{t('automationFlows.conditions_hint')}</span></label>
