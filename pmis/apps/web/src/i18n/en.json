@@ -18846,7 +18846,19 @@
     "gov_permission_include_delegations": "Delegations",
     "gov_permission_exclude_system_admins": "Exclude System Admins",
     "gov_doors": "Merge door: {{merge}} · Attachment door: {{attachment}} (off until its carrier merges; nothing is duplicated).",
-    "gov_preview_result": "Candidates — approval {{approval}}, duplicate {{duplicate}}, data quality {{data_quality}}, quarantine {{quarantine}}, permission {{permission}}. Nothing was done."
+    "gov_preview_result": "Candidates — approval {{approval}}, duplicate {{duplicate}}, data quality {{data_quality}}, quarantine {{quarantine}}, permission {{permission}}. Nothing was done.",
+    "kind_version_created": "New version created",
+    "aud_entry_holders": "The people who enter (entry holders)",
+    "when_version": "When a new version is created in {{register}}",
+    "all_registers": "All registers",
+    "starter": "Starter rule",
+    "armed_at": "Armed at {{at}} — only changes after that fire",
+    "tab_automations": "Automations",
+    "watching": "Watching this register",
+    "fired": "Fired for this record",
+    "watching_empty": "No enabled rule watches this register.",
+    "fired_empty": "No rule has fired for this record yet.",
+    "record_error": "The automations of this record could not be loaded."
   },
   "pmoAllocSet": {
     "title": "Allocation settings",

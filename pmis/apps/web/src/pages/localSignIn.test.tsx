@@ -390,7 +390,7 @@ describe('hybrid mode list', () => {
       'GET /settings/alert-rules/:id/log', 'POST /settings/alert-rules', 'PUT /settings/alert-rules/:id', 'GET /settings/alert-rules/:id/deviation-scope', 'PUT /settings/alert-rules/:id/deviation-scope', 'POST /settings/alert-rules/:id/test-alert', 'DELETE /settings/alert-rules/:id',
       'GET /settings/link-triggers', 'GET /settings/automation-flows', 'GET /settings/automation-flows/:id/preview',
       'GET /settings/automation-flows/:id/log', 'POST /settings/automation-flows', 'PUT /settings/automation-flows/:id',
-      'PUT /settings/automation-flows/governance-settings', 'GET /settings/automation-flows/governance-preview', 'PUT /settings/automation-flows/orchestration-settings', 'GET /settings/automation-flows/event-bus', 'POST /settings/automation-flows/event-bus/:id/replay',
+      'PUT /settings/automation-flows/governance-settings', 'GET /settings/automation-flows/governance-preview', 'PUT /settings/automation-flows/orchestration-settings', 'GET /settings/automation-flows/event-bus', 'POST /settings/automation-flows/event-bus/:id/replay', 'GET /register-records/:id/automations',
       'POST /settings/link-triggers', 'PUT /settings/link-triggers/:id', 'POST /settings/link-triggers/:id/preview',
       'GET /me/link-proposals', 'POST /link-proposals/:id/apply', 'POST /link-proposals/:id/dismiss',
       'GET /me/profile', 'GET /me/sessions', 'POST /me/sessions/revoke-others',

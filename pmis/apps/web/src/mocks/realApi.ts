@@ -599,6 +599,7 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/automation-flows/orchestration-settings'],
   ['get', '/settings/automation-flows/event-bus'],
   ['post', '/settings/automation-flows/event-bus/:id/replay'],
+  ['get', '/register-records/:id/automations'],
   ['post', '/settings/link-triggers'],
   ['put', '/settings/link-triggers/:id'],
   ['post', '/settings/link-triggers/:id/preview'],
