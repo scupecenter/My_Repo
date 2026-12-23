@@ -185,7 +185,7 @@ export function SelfHealingPanel() {
         <button type="button" className="btn btn-primary" data-testid="sh-save" disabled={!ready}
           onClick={() => save.mutate()}>{t('selfHealing.save')}</button>
         <button type="button" className="btn" data-testid="sh-run" disabled={!ready}
-          onClick={() => act.mutate({ path: '/settings/integrations/self-healing/run', body: { reason } })}>
+          onClick={() => act.mutate({ path: '/settings/integrations/self-healing/runs', body: { reason } })}>
           {t('selfHealing.run_now')}</button>
         <button type="button" className="btn" data-testid="sh-dlq-replay" disabled={!ready}
           onClick={() => act.mutate({ path: '/settings/integrations/self-healing/dlq/replay', body: { limit: 50, reason } })}>
@@ -253,7 +253,7 @@ export function SelfHealingPanel() {
             {c.state !== 'closed' && (
               <button type="button" className="btn" disabled={!ready}
                 onClick={() => act.mutate({
-                  path: '/settings/integrations/self-healing/circuits/reset',
+                  path: '/settings/integrations/self-healing/circuit-resets',
                   body: { key: c.key, reason },
                 })}>{t('selfHealing.circuit_reset')}</button>
             )}

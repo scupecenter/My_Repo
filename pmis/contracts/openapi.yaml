@@ -36575,7 +36575,7 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-  /settings/integrations/self-healing/circuits/reset:
+  /settings/integrations/self-healing/circuit-resets:
     post:
       tags: [settings]
       operationId: resetSelfHealingCircuit
@@ -36591,7 +36591,7 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-  /settings/integrations/self-healing/run:
+  /settings/integrations/self-healing/runs:
     post:
       tags: [settings]
       operationId: runSelfHealing

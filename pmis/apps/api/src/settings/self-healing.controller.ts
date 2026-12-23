@@ -42,13 +42,13 @@ export class SelfHealingController {
     return this.svc.replayDlq(auth, body);
   }
 
-  @Post('circuits/reset')
+  @Post('circuit-resets')
   @HttpCode(200)
   resetCircuit(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.resetCircuit(auth, body);
   }
 
-  @Post('run')
+  @Post('runs')
   @HttpCode(200)
   run(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.runNow(auth, body);

@@ -21156,7 +21156,7 @@
   },
   "selfHealing": {
     "title": "Bounce, suppression and connector self-healing",
-    "note": "One suppression list for every channel (email, SMS, WhatsApp, Telegram, web push, webhook, chat, custom) and one self-healing loop for connectors: automatic OAuth refresh, adaptive 429 backoff, circuit probe, dead-letter replay and health alerts.",
+    "note": "One suppression list for every channel (email, SMS, messaging apps, web push, webhook, chat, custom) and one self-healing loop for connectors: automatic OAuth refresh, adaptive 429 backoff, circuit probe, dead-letter replay and health alerts.",
     "counts": "Active suppressions {{active}} · feedback 24h {{feedback}} · blocked {{blocked}} · dead {{dead}}",
     "suppression_enabled": "Suppression enabled",
     "feedback_enabled": "Signed feedback intake enabled",
