@@ -16,12 +16,12 @@ info:
     - 0.15.9908 (2026-12-12, R1-4): drill-down and per-user report layouts (migration 10101, mirror `db/sql/10101_report_drill_layouts.sql`). Additive. `GET /exports/drill/{kind}/{id}` resolves a report row target to {kind, id, path, title, summary, trail} and re-checks the caller's grants on open (the module view grant and the region); a target the caller may no longer read is refused, never leaked. Kinds: a register key (a current register record), `site`, `portfolio`, `programme`, `project` (the PMO hierarchy, only when their tables have landed), `risk` (the `risks` register when it exists, else `pmo_risks`) and `cost` (the `cost_items` register when it exists, else `pmo_cost_items`); a kind whose backing content has not landed answers 404 with the dependency named. The trail is the live ancestry (register -> record, site -> project -> portfolio), each step a drill-down of its own. `GET`/`PUT`/`DELETE /exports/layouts/by-key/{report_key}` keep the caller's layout for a report (`view:<screen>:<id>`, `src_<register>`, `pack:<name>`, `pmo_<family>`): {columns: [{code, width 40..600}] in order, print_columns: [...] or null for print-like-screen} — the order is the array order (no drag-and-drop; the panel orders with buttons, so every ordering has a keyboard alternative), and the print columns are the separate print/A4 layout. Layouts are per-user view state, KEEP in the data reset like saved views. No permission key, role or grant change beyond the new table and functions.
     - 0.15.99989 (2026-12-19): Google Meet connector (migration 99989, mirror `db/sql/99989_google_meet.sql`). Additive, off by default. Kind `google_meet` joins GET/PUT /settings/integrations/external (config client_id, calendar_id, organizer_email, timezone, send_updates; sealed secret envelope {client_secret, refresh_token}, never returned; enabling names every missing field). POST /settings/integrations/external/google-meet/test-connection records the test; POST .../google-meet/meetings/{id}/create|update|cancel creates a real Meet conference through Google Calendar API conferenceData (hangoutsMeet) and writes provider/join_url on the Connect meeting, or records failed with no link; GET .../google-meet/meetings/{id} reads the link. Tables google_meet_meeting_links, google_meet_connection_tests; guarded, forced RLS, data-reset KEEP.
     - 0.15.9984 (2026-12-19): PDF reading for the AI document reader (migrations 9733 + 9984 late binding, mirrors `db/sql/9733_ai_doc_pdf_feature.sql` and `db/sql/9984_ai_doc_pdf_late_binding.sql`; specs `docs/spec/ai-foundation.md` and `docs/spec/ai-answer-citations.md`). `POST /ai/doc-reading` also takes `application/pdf` (same 10 MB cap, `content_base64` up to 14,000,000 characters): up to 50 pages, pages with text sent as text and scanned pages as images through the same vision path, and the answer cites file and page. New switch `doc_pdf` in `ai.config.features` (default off; works only with `doc_reading` on and the mode not off). 9733 widens the feature lists and 9984 re-applies the union after the later definers (9735/9937/9970) so a fresh install keeps `doc_pdf`; no table, grant or permission change. Every call is an `ai_calls` row with feature `doc_pdf`.
+    - 0.15.9492 (2026-12-19): PMO register unification documents/library (migration 9492, renumbered from 12618 so it sorts after 9432/9445/9487 and before the 9979 blanket-force; mirror `db/sql/9492_pmo_unification_documents.sql`). Additive. Documents and library is one central PMO-owned register read from two perspectives (`perspective=pmo` read-only portfolio, `perspective=pmis&project_id=…` that project's records) with mandatory project/plan/request/responsible/due linkage.
     - 0.15.9490 (2026-12-19, migration 9490, mirror `db/sql/9490_pmo_unification_attendance.sql`): PMO register unification for attendance and timesheets (decision 397, item 23). One central PMO-owned register, two perspectives: new `GET /admin/attendance/register` (`perspective=pmo` all the caller is allowed, or `perspective=project&project_id=` only that project's records; rows, search, totals and timesheets from the same filtered set) and `POST /admin/attendance/linkage` (admin.settings; all-or-none project/plan/request/responsible/due linkage, fake or mismatched references refused, audited). Restrictive project-isolation RLS on both tables; no second register, no per-project copy, no new permission key.
     - 0.15.12413 (2026-12-19, PMO cycle dashboard): one PMO dashboard with a tab per hub on `GET /pmo/dashboards/hubs` (`PmoHubDashboard`, migration 12413): Financial Hub, Car Dispatcher Hub and requests/assignment letters, every card a live reading of the funding tables and the car_dispatcher/financial_advances registers, each card linking to its filtered list. No hand-written numbers; advance amounts follow the register visibility rule.
     - 0.15.0884 (2026-12-19): site health score detail and weights (migration 0884, mirrors `db/sql/0884_site_health_score.sql` and `db/sql/884_site_health_score.sql`). Additive. `GET /dashboard/site-health/{site_id}` (`getSiteHealth`, `dashboard.view`, limited to the caller's dashboard regions): the four factors behind one site's score (tasks on time, documents, open snags, delay periods), coloured by the existing `dashboard.health_bands`. `GET`/`PUT /settings/dashboard/site-health-weights` (`getSiteHealthWeights`, `setSiteHealthWeights`, `admin.settings` edit, reason, If-Match, audited `site_health_weights_update`): the setting `dashboard.site_health_weights` (default 40, 20, 25, 15). The dashboard list colour stays the thresholds store of 0.15.9999; this score is the named second reading. No new table.
     - 0.15.9491 (2026-12-19, migration 9491, mirror `db/sql/9491_pmo_unification_field_registers.sql`, carrier #1577): PMO register unification field registers and forms (Master decision 397, item 33): mandatory project/plan/request/responsible/due linkage columns on the one central field_form_submissions register. Renumbered from 12620 because lexicographic migration order replayed 12620 before 1496_field_forms and the guard silently skipped the columns on a fresh database; 9491 sorts after 1496. No path, operation, schema, permission or grant change, so info.version stays 0.15.9982.
     - 0.15.10602 (2026-12-19, migration 10602, #3980 reconciled over #4050): committee policy link report `GET /reports/committee-policy` (the 11 policies of #3321 as data with carrier, evidence, carrier state and owning records path; downstream reader of the one steering decision reference `steering_decisions.decision_ref`, latest 20 gated by `show_steering_link`, referral only to `/steering-committee`, no second committee/quorum/vote) and `PATCH /reports/committee-policy/{key}` (settings-edit, reason, step-up, If-Match version, audited, change notifies System Admins); multi-project layer `GET`/`POST /projects/{projectId}/register-links`, `DELETE /projects/{projectId}/register-links/{linkId}` and reverse `GET /registers/{key}/records/{id}/projects` (project identity `projects.id`, code display only, register module right plus project membership, foreign-project record refused, duplicate refused); settings `GET`/`PUT /settings/committee-policy-links` and `GET`/`PUT /settings/project-register-links` (System Admin, If-Match, reason, audited; `show_on_mobile` default true on both).
-    - 0.15.9491 (2026-12-19, migration 9491, mirror `db/sql/9491_pmo_unification_field_registers.sql`, carrier #1577): PMO register unification field registers and forms (Master decision 397, item 33): mandatory project/plan/request/responsible/due linkage columns on the one central field_form_submissions register. Renumbered from 12620 because lexicographic migration order replayed 12620 before 1496_field_forms and the guard silently skipped the columns on a fresh database; 9491 sorts after 1496. No path, operation, schema, permission or grant change, so info.version stays 0.15.9982.
     - 0.15.9982 (2026-12-18): Carbon foundation and profile (migration 9982, mirror `db/sql/9982_ui_brand_carbon.sql`). Non-additive. `UiBrand` is `current`, `sapphire`, `executive`, `field`, `obsidian`, `sahara`, `carbon`; stored primer user and organization values move to carbon and an upgraded client sending primer reads as carbon. Tables, buttons, menus, fields, IBM Plex type and density are Carbon; the Dashboard and every feature stay unchanged; status colours never change.
     - 0.15.12527 (2026-12-19): PMO cycle over the Daily Plan (migration 12527, mirror `db/sql/12527_pmo_plan_cycle.sql`; carrier #1399). A plan row declares vehicle/custody/assignment needs; approving the plan generates the unified Request to the PMO, routed to the specialist inside the PMO (routing settings `pmo_cycle.settings`); only the specialist completes, the assignment draft is prepared inside the system and the PMO alone approves, issues, raises and closes; closing reflects on the plan row and the plan continues. New paths: `POST /daily-plans/{date}/regions/{region_id}/sites/{site_id}/needs`, `POST /daily-plans/{date}/regions/{region_id}/generate-requests`, `GET /pmo-requests`, `GET /pmo-requests/dashboard`, `GET /pmo-requests/{id}/letter`, `POST /pmo-requests/{id}/transition`, `GET`/`PUT /settings/pmo-cycle`.
     - 0.15.99988 (2026-12-18, migration 99988, mirror `db/sql/99988_external_integrations_zoom.sql`; renumbered from 9987 on 2026-12-21 after #1399 took 9987, originally renumbered from 12310 so it sorts after the external-integrations, Connect, job-registry and data-reset objects it binds in lexicographic migration order): the Zoom connector on the external-integrations framework. Additive, off by default, admin-activated. `POST /settings/integrations/external/zoom/test|oauth/start|queue/process`, `GET`/`POST .../zoom/meetings`, `POST .../zoom/meetings/{id}/invites|cancel|sync-artifacts` (System Admin, reason, audited), public `POST /integrations/zoom/webhook` (HMAC-signed) and `GET /integrations/zoom/oauth/callback` (single-use state). Meetings link to Connect and the entity; recordings and transcripts sync as artifacts; the automatic zoom_sync worker processes the queue. Connection test and OAuth connect work configured-but-off before activation; separate client_secret/webhook_secret_token fields with partial rotation merging over the sealed envelope; full configuration delete from Settings with no resurrection; actual attendance syncs from past-meeting participants and signed participant webhooks; all outbound calls through pinnedFetch to Zoom hosts only. Migrations renumbered 99986/9986/99988 for lexicographic order after their dependencies.
@@ -16319,6 +16319,8 @@ paths:
         - { name: status, in: query, schema: { type: string, enum: [missing, pending, approved, expired, rejected, not_required, generatable, blocked, not_applicable] } }
         - { name: uploaded_from, in: query, schema: { type: string, format: date } }
         - { name: uploaded_to, in: query, schema: { type: string, format: date } }
+        - { name: perspective, in: query, schema: {type: string, enum: [pmo, pmis] }, description: '9492: pmo is the read-only portfolio rollup over the same register; pmis is the project/site records and requires project_id. Omitted keeps the existing list.' }
+        - { name: project_id, in: query, schema: {type: string, format: uuid }, description: '9492: only the records of this project (required with perspective=pmis; row security still applies).' }
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Cursor'
       responses:
@@ -16366,6 +16368,7 @@ paths:
                               slots: { type: integer }
                               files: { type: integer, description: 'Current files.' }
                   page: { $ref: '#/components/schemas/PageInfo' }
+                  perspective: { $ref: '#/components/schemas/DocumentsPerspective' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
@@ -42693,7 +42696,10 @@ paths:
       tags: [library]
       operationId: listLibraryForms
       summary: Library > Forms, every approved document form (0.15.70, W5)
-      description: '0.15.70 (migration 0151). Anyone who may view site documents (`sites.documents` view). The approved form templates (one per code, the version in force) and the Document Library types with an uploaded blank form (download only, `kind` `blank_form`). `can_configure` is true for a System Admin or an all-regions delegate of `document_types` edit (the page links to Settings > Documents).'
+      description: '0.15.70 (migration 0151). Anyone who may view site documents (`sites.documents` view). The approved form templates (one per code, the version in force) and the Document Library types with an uploaded blank form (download only, `kind` `blank_form`). `can_configure` is true for a System Admin or an all-regions delegate of `document_types` edit (the page links to Settings > Documents). 12618: `perspective=pmo` is the read-only portfolio view; `perspective=pmis&project_id=…` sees the central forms and that project''s linked forms only.'
+      parameters:
+      - {name: perspective, in: query, schema: {type: string, enum: [pmo, pmis]}, description: '9492: pmo is the read-only portfolio rollup over the same register; pmis is the project/site records and requires project_id. Omitted keeps the existing list.'}
+      - {name: project_id, in: query, schema: {type: string, format: uuid}, description: '9492: only the records of this project (required with perspective=pmis; row security still applies).'}
       responses:
         '200':
           description: Forms.
@@ -42707,6 +42713,7 @@ paths:
                     type: array
                     items: {$ref: '#/components/schemas/LibraryForm'}
                   can_configure: {type: boolean}
+                  perspective: {$ref: '#/components/schemas/DocumentsPerspective'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
   /library/forms/{template_id}/preview:
@@ -42761,6 +42768,18 @@ paths:
               properties:
                 site_id: {type: string, format: uuid}
                 remarks: {type: [string, 'null'], maxLength: 1000}
+                linkage:
+                  type: object
+                  description: '9492: the mandatory PMO linkage, all five together; set in the same transaction, a partial linkage refuses the generation.'
+                  additionalProperties: false
+                  required: [project_ref, plan_item_ref, pmo_request_ref, responsible_ref, due_date]
+                  properties:
+                    project_ref: {type: string, minLength: 1, maxLength: 200, description: 'The project code (or id).'}
+                    plan_item_ref: {type: string, minLength: 1, maxLength: 200}
+                    pmo_request_ref: {type: string, minLength: 1, maxLength: 200}
+                    responsible_ref: {type: string, minLength: 1, maxLength: 200}
+                    due_date: {type: string, format: date}
+                perspective: {type: string, enum: [pmo, pmis], description: 'A write declaring pmo is refused (403): the PMO perspective is read only.'}
       responses:
         '201':
           description: Generated.
@@ -42803,14 +42822,20 @@ paths:
       tags: [library]
       operationId: voidLibraryDocument
       summary: Void a wrong generated document with a reason (the number stays issued)
-      description: '0.15.70. The person who generated it, anyone who may generate it, or a System Admin. Step-up. Audited (`library_document_void`, before and after).'
+      description: '0.15.70. The person who generated it, anyone who may generate it, or a System Admin. Step-up. Audited (`library_document_void`, before and after). A write declaring `perspective: pmo` is refused (403, 12618).'
       x-step-up: true
       x-db-path: lib_generated_void
       requestBody:
         required: true
         content:
           application/json:
-            schema: {$ref: '#/components/schemas/WithReason'}
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: {$ref: '#/components/schemas/Reason'}
+                perspective: {type: string, enum: [pmo, pmis]}
       responses:
         '200':
           description: Voided.
@@ -42827,7 +42852,10 @@ paths:
       tags: [library]
       operationId: getLibraryArchive
       summary: Library > Archive, one card per document type with a file or a generated document, grouped by stream
-      description: '0.15.70. `sites.documents` view; counted inside the caller''s regions (B3, row security) and, for documents of a register record, the register''s own module (as `GET /documents`). A card shows a document type that has at least one file or one generated document; `approved`, `waiting_review` (uploaded or in review) and `missing` (due, generated or rejected) count the document slots. Groups follow the stream of the task the document sits on (Design & Acquisition, Civil Works, Installation (TE), O&M for the tasks of a work view that is not a stream, Handover & Closure, Dismantle, Registers). The setting `library.archive` hides and orders cards; a caller who may change it (`can_configure`) also receives the hidden cards with `hidden` true.'
+      description: '0.15.70. `sites.documents` view; counted inside the caller''s regions (B3, row security) and, for documents of a register record, the register''s own module (as `GET /documents`). A card shows a document type that has at least one file or one generated document; `approved`, `waiting_review` (uploaded or in review) and `missing` (due, generated or rejected) count the document slots. Groups follow the stream of the task the document sits on (Design & Acquisition, Civil Works, Installation (TE), O&M for the tasks of a work view that is not a stream, Handover & Closure, Dismantle, Registers). The setting `library.archive` hides and orders cards; a caller who may change it (`can_configure`) also receives the hidden cards with `hidden` true. 12618: `perspective=pmo` counts the whole allowed portfolio; `perspective=pmis&project_id=…` counts that project only.'
+      parameters:
+      - {name: perspective, in: query, schema: {type: string, enum: [pmo, pmis]}, description: '9492: pmo is the read-only portfolio rollup over the same register; pmis is the project/site records and requires project_id. Omitted keeps the existing list.'}
+      - {name: project_id, in: query, schema: {type: string, format: uuid}, description: '9492: only the records of this project (required with perspective=pmis; row security still applies).'}
       responses:
         '200':
           description: Cards.
@@ -42849,6 +42877,8 @@ paths:
       - {name: include_superseded, in: query, schema: {type: boolean}}
       - {$ref: '#/components/parameters/SiteSearch'}
       - {name: filter, in: query, schema: {type: string}, description: 'JSON of the filter tree (`FilterTree`).'}
+      - {name: perspective, in: query, schema: {type: string, enum: [pmo, pmis]}, description: '9492: pmo is the read-only portfolio rollup over the same register; pmis is the project/site records and requires project_id. Omitted keeps the existing list.'}
+      - {name: project_id, in: query, schema: {type: string, format: uuid}, description: '9492: only the records of this project (required with perspective=pmis; row security still applies).'}
       - {$ref: '#/components/parameters/Limit'}
       - {$ref: '#/components/parameters/Cursor'}
       responses:
@@ -42866,6 +42896,7 @@ paths:
                       type: array
                       items: {$ref: '#/components/schemas/LibraryArchiveRow'}
                     counts: {$ref: '#/components/schemas/ListCounts'}
+                    perspective: {$ref: '#/components/schemas/DocumentsPerspective'}
                     search: {$ref: '#/components/schemas/PastedSearch'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
@@ -42892,6 +42923,8 @@ paths:
                 include_superseded: {type: boolean}
                 q: {type: string, maxLength: 20000}
                 filter: {type: string, maxLength: 8000}
+                perspective: {type: string, enum: [pmo, pmis]}
+                project_id: {type: string, format: uuid}
       responses:
         '202':
           description: Job started (`kind` `zip_export`).
@@ -70225,7 +70258,7 @@ components:
     LibraryForm:
       type: object
       additionalProperties: false
-      required: [id, kind, code, name_en, doc_code, doc_name_en]
+      required: [id, kind, code, name_en, doc_code, doc_name_en, linkage]
       properties:
         id: {type: string, description: 'The template id (kind `html`) or the document type id (kind `blank_form`).'}
         kind: {type: string, enum: [html, blank_form], description: '`html`: filled by the system (preview, generate, print). `blank_form`: an uploaded blank form of the Document Library, download only.'}
@@ -70242,8 +70275,28 @@ components:
         trigger_task_name_ar: {type: [string, 'null']}
         numbering_pattern: {type: [string, 'null']}
         blank_form_file_id: {type: [string, 'null'], format: uuid}
+        linkage: {$ref: '#/components/schemas/PmoLinkage'}
         owner: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}], description: 'Who approved the version in force.'}
         updated_at: {type: [string, 'null'], format: date-time}
+    PmoLinkage:
+      type: [object, 'null']
+      description: '9492: the mandatory PMO linkage, all five together or null (unlinked central record).'
+      required: [project_ref, plan_item_ref, pmo_request_ref, responsible_ref, due_date]
+      properties:
+        project_ref: {type: string, description: 'The project code.'}
+        plan_item_ref: {type: string}
+        pmo_request_ref: {type: string}
+        responsible_ref: {type: string}
+        due_date: {type: [string, 'null'], format: date}
+    DocumentsPerspective:
+      type: object
+      description: '9492: one register, two perspectives. pmo never writes.'
+      required: [perspective, scope, writes, project_id]
+      properties:
+        perspective: {type: string, enum: [pmo, pmis]}
+        scope: {type: string, enum: [portfolio, project-site]}
+        writes: {type: boolean}
+        project_id: {type: [string, 'null'], format: uuid}
     LibraryFormTemplateInput:
       type: object
       description: 'The multipart fields of `POST /library/form-templates`: the HTML as the `file` part, the other fields as text (`bindings` as JSON text).'
@@ -70260,6 +70313,12 @@ components:
         numbering_pattern: {type: string, minLength: 6, maxLength: 80, examples: ['SSR-{YYYY}-{SEQ:4}']}
         numbering_reset: {type: string, enum: [never, yearly], default: yearly}
         bindings: {type: string, description: 'JSON object: extra placeholders `fields.<name>`, name to a data path such as `site.tower_owner`.'}
+        project_ref: {type: string, maxLength: 200, description: '9492 PMO linkage (all five together or none): the project code.'}
+        plan_item_ref: {type: string, maxLength: 200}
+        pmo_request_ref: {type: string, maxLength: 200}
+        responsible_ref: {type: string, maxLength: 200}
+        due_date: {type: string, format: date}
+        perspective: {type: string, enum: [pmo, pmis], description: 'A write declaring pmo is refused (403): the PMO perspective is read only.'}
     LibraryFormTemplate:
       type: object
       required: [id, code, version, name_en, doc_code, trigger_task_code, numbering_pattern, status]
@@ -70321,6 +70380,7 @@ components:
         voided_by: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
         voided_at: {type: [string, 'null'], format: date-time}
         warnings: {type: array, items: {type: string}}
+        linkage: {$ref: '#/components/schemas/PmoLinkage'}
     LibraryArchiveCard:
       type: object
       required: [doc_code, doc_type_id, name_en, counts, hidden]
@@ -70342,9 +70402,10 @@ components:
             files: {type: integer}
     LibraryArchive:
       type: object
-      required: [groups, can_configure]
+      required: [groups, can_configure, perspective]
       properties:
         can_configure: {type: boolean}
+        perspective: {$ref: '#/components/schemas/DocumentsPerspective'}
         groups:
           type: array
           items:
@@ -70399,6 +70460,7 @@ components:
         needs_stamp: {type: boolean, description: '0.15.536: the document type needs a stamped copy. Informs only.'}
         generated_at: {type: [string, 'null'], format: date-time}
         form_id: {type: [string, 'null'], format: uuid, description: 'The approved form that produces this document type on this task, if any.'}
+        linkage: {$ref: '#/components/schemas/PmoLinkage'}
     LibraryArchiveConfig:
       type: object
       additionalProperties: false
