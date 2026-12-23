@@ -1,8 +1,8 @@
--- 100000_automation_control_tower: one unified rules-engine settings door over
+-- 99985_automation_control_tower: one unified rules-engine settings door over
 -- the four existing rule engines (automation flows 4297, alert rules 0342,
 -- derive rules 0363, link triggers 0629), silent-failure monitoring for jobs /
 -- loops / connectors / automation, and the Automation Control Tower read model.
--- Mirror: db/sql/100000_automation_control_tower.sql (kept byte-identical).
+-- Mirror: db/sql/99985_automation_control_tower.sql (kept byte-identical).
 -- No existing door, table or behaviour changes: every engine keeps its own save
 -- door and evaluation; the unified settings only carry the shared switch,
 -- priority and thresholds, all defaulting to today's behaviour (all on).
@@ -17,7 +17,7 @@ SELECT set_config('app.region_ids', '*', true);
 INSERT INTO public.settings (key, value, description, updated_at)
 VALUES ('automation.control_tower',
   '{"enabled": true, "silent_enabled": true, "notify_admins": true, "heartbeat_stale_minutes": 180, "success_stale_hours": 48, "connector_stale_hours": 48, "alert_repeat_hours": 24, "scan_interval_minutes": 15, "engines": {"automation_flows": {"enabled": true, "priority": 10}, "alert_rules": {"enabled": true, "priority": 20}, "derive_rules": {"enabled": true, "priority": 30}, "link_triggers": {"enabled": true, "priority": 40}}}'::jsonb,
-  'Automation Control Tower: unified rule-engine switches/priorities and silent-failure thresholds (100000). Changed only through admin_set_automation_tower_settings.', now())
+  'Automation Control Tower: unified rule-engine switches/priorities and silent-failure thresholds (99985). Changed only through admin_set_automation_tower_settings.', now())
 ON CONFLICT (key) DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS public.automation_silent_alerts (
@@ -37,8 +37,11 @@ CREATE INDEX IF NOT EXISTS automation_silent_alerts_state_idx
 ALTER TABLE public.automation_silent_alerts ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.automation_silent_alerts FROM PUBLIC;
 DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    EXECUTE 'REVOKE ALL ON public.automation_silent_alerts FROM pmis_app';
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app')
+     AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    EXECUTE 'REVOKE ALL ON public.automation_silent_alerts FROM sham_app, pmis_app';
+  ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    EXECUTE 'REVOKE ALL ON public.automation_silent_alerts FROM sham_app';
   END IF;
 END $$;
 
@@ -134,7 +137,7 @@ BEGIN
     RAISE EXCEPTION 'invalid automation tower settings' USING ERRCODE = 'check_violation'; END IF;
   INSERT INTO public.settings (key, value, description, updated_by, updated_at)
   VALUES ('automation.control_tower', nxt,
-    'Automation Control Tower: unified rule-engine switches/priorities and silent-failure thresholds (100000). Changed only through admin_set_automation_tower_settings.',
+    'Automation Control Tower: unified rule-engine switches/priorities and silent-failure thresholds (99985). Changed only through admin_set_automation_tower_settings.',
     public.app_actor(), now())
   ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value,
     updated_by = EXCLUDED.updated_by, updated_at = now();
@@ -267,10 +270,15 @@ BEGIN
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app')
+     AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     EXECUTE 'GRANT EXECUTE ON FUNCTION automation_tower_cfg(), automation_tower_settings_json(), '
       || 'admin_set_automation_tower_settings(jsonb,text), silent_failure_scan(), '
-      || 'automation_silent_alerts_json(), automation_health_word() TO pmis_app';
+      || 'automation_silent_alerts_json(), automation_health_word() TO sham_app, pmis_app';
+  ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION automation_tower_cfg(), automation_tower_settings_json(), '
+      || 'admin_set_automation_tower_settings(jsonb,text), silent_failure_scan(), '
+      || 'automation_silent_alerts_json(), automation_health_word() TO sham_app';
   END IF;
 END $$;
 
@@ -279,4 +287,4 @@ VALUES ('automation_control_tower_applied', 'workflow', NULL,
   jsonb_build_object('setting', 'automation.control_tower',
     'engines', jsonb_build_array('automation_flows','alert_rules','derive_rules','link_triggers'),
     'job', 'silent_failure_monitor'),
-  'Unified rule-engine settings, silent-failure monitoring and Automation Control Tower, defaults preserve behaviour (migration 100000).');
+  'Unified rule-engine settings, silent-failure monitoring and Automation Control Tower, defaults preserve behaviour (migration 99985).');

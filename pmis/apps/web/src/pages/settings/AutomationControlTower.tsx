@@ -6,9 +6,10 @@ import {
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 /**
- * Automation Control Tower (100000): loops, jobs, connectors, escalation,
+ * Automation Control Tower (99985): loops, jobs, connectors, escalation,
  * health and the four rule engines on one screen, with enable/disable and
  * retry (admin.settings edit, reason required, audited in the database).
  * Arabic/English through the automationTower i18n namespace.
@@ -162,11 +163,15 @@ export function AutomationControlTower() {
             {numField('scan_interval_minutes', 'scan_minutes', s.scan_interval_minutes)}
           </div>
           <button className="btn" data-testid="at-save"
-            onClick={() => act(() => save.mutateAsync({ reason, settings: draft }))}>
+            onClick={() => act(() => save.mutateAsync({ reason, settings: draft }).then(() => setDraft({})))}>
             {t('automationTower.save')}
           </button>
         </div>
       )}
+      <UnsavedGuard scope="settings" dirty={Object.keys(draft).length > 0} needsReason
+        label={t('ui.guard_settings')}
+        onSave={(guardReason) => save.mutateAsync({ reason: guardReason, settings: draft })
+          .then(() => { setDraft({}); return true; }).catch(() => false)} />
     </section>
   );
 }

@@ -584,6 +584,11 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.488 (0629): link triggers propose, never write.
   ['get', '/settings/link-triggers'],
   // Contract 0.15.4297 (I-1 stage 1, migration 4297): automation rules — trigger + conditions + actions.
+  ['get', '/settings/automation-tower'],
+  ['put', '/settings/automation-tower/settings'],
+  ['post', '/settings/automation-tower/jobs/toggle'],
+  ['post', '/settings/automation-tower/jobs/retry'],
+  ['post', '/settings/automation-tower/silent-scan'],
   ['get', '/settings/automation-flows'],
   ['get', '/settings/automation-flows/:id/preview'],
   ['get', '/settings/automation-flows/:id/log'],

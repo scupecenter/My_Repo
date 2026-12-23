@@ -60,7 +60,7 @@ const REGISTERED_WITH_ONSAVE: readonly string[] = [
   'MessagingSettings.tsx',
   'ReactionsSettings.tsx',
   'AskSettings.tsx',
-  'StageGatesSettings.tsx',
+  'StageGatesSettings.tsx', 'AutomationControlTower.tsx',
   'ReportCalendarPanel.tsx',
   'ClientSetup.tsx',
   'MilestoneWeightSuggestionSettings.tsx',

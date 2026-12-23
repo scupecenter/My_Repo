@@ -11,7 +11,7 @@ import { JOB_REGISTRY_CODES } from '../src/jobs/job-gate';
 const now = new Date('2026-12-23T12:00:00Z');
 const hoursAgo = (h: number) => new Date(now.getTime() - h * 3_600_000).toISOString();
 
-describe('unified rules engine (100000)', () => {
+describe('unified rules engine (99985)', () => {
   it('names exactly the four existing engines with their unchanged doors', () => {
     expect(RULE_ENGINE_ADAPTERS.map((a) => a.key)).toEqual(
       ['automation_flows', 'alert_rules', 'derive_rules', 'link_triggers']);
@@ -41,7 +41,7 @@ describe('unified rules engine (100000)', () => {
   });
 });
 
-describe('silent failure classification (100000)', () => {
+describe('silent failure classification (99985)', () => {
   const s = TOWER_DEFAULTS;
   it('never alerts on a subject that never ran', () => {
     const c = classifyJob({ code: 'daily', is_active: true, cadence: 'daily', last_heartbeat: null, last_success: null, last_outcome: null }, s, now);
@@ -82,8 +82,8 @@ describe('silent failure classification (100000)', () => {
 
   it('migration and db/sql mirror are byte-identical and seed the monitor', () => {
     const root = join(__dirname, '..', '..', '..');
-    const mig = readFileSync(join(root, 'apps/api/prisma/migrations/100000_automation_control_tower/migration.sql'), 'utf8');
-    const mirror = readFileSync(join(root, 'db/sql/100000_automation_control_tower.sql'), 'utf8');
+    const mig = readFileSync(join(root, 'apps/api/prisma/migrations/99985_automation_control_tower/migration.sql'), 'utf8');
+    const mirror = readFileSync(join(root, 'db/sql/99985_automation_control_tower.sql'), 'utf8');
     expect(mirror).toBe(mig);
     expect(mig).toContain("'silent_failure_monitor'");
     expect(mig).toContain('automation.control_tower');

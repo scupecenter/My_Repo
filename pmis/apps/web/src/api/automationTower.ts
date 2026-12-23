@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './client';
 
-/** Automation Control Tower (100000): one read model + audited actions. */
+/** Automation Control Tower (99985): one read model + audited actions. */
 export interface TowerEngine {
   key: string; label_en: string; label_ar: string; save_door: string; job_code: string | null;
   setting: { enabled: boolean; priority: number };

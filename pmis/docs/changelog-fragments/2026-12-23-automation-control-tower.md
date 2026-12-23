@@ -1,4 +1,4 @@
-# Automation Control Tower, unified rules engine, silent-failure monitoring (100000)
+# Automation Control Tower, unified rules engine, silent-failure monitoring (99985)
 
 - One unified settings door (`automation.control_tower`) over the four existing
   rule engines — automation flows, alert rules, derive rules, link triggers —
