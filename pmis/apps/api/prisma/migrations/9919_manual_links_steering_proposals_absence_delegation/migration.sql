@@ -847,11 +847,30 @@ BEGIN
   ELSIF src = 'standin_map' THEN
     d := NULL;
   ELSE
-    SELECT l.id INTO d FROM public.users l
-     WHERE l.id <> p_user AND l.status = 'active' AND l.deleted_at IS NULL AND NOT l.is_break_glass
-       AND public.rsn_leads_person(l.id, p_user)
-       AND NOT public.app_user_is_system_admin(l.id)
-     ORDER BY l.id LIMIT 1;
+    -- Cheap pre-filter first (the rsn_notify_absence pattern, 0140): only a
+    -- holder of the reassign grant, or a person with a delegation, can lead
+    -- anyone, so rsn_leads_person -- a per-region permission walk -- runs
+    -- for those candidates alone, never for every active user. Without it
+    -- an absence of a System Admin, whom no non-admin lead leads, walked
+    -- that permission check over the whole users table before falling back
+    -- to a System Admin, and the calendar-events absence test timed out.
+    WITH cand AS MATERIALIZED (
+      SELECT l.id FROM public.users l
+       WHERE l.id <> p_user AND l.status = 'active' AND l.deleted_at IS NULL AND NOT l.is_break_glass
+         AND (EXISTS (SELECT 1 FROM public.user_role_assignments ua
+                      JOIN public.user_role_assignment_profiles ap ON ap.assignment_id = ua.id
+                      JOIN public.permission_profiles pp ON pp.id = ap.profile_id AND pp.is_active
+                      JOIN public.permission_grants g ON g.profile_id = pp.id AND g.action = 'administer'
+                      WHERE ua.user_id = l.id AND ua.valid_from <= now()
+                        AND (ua.valid_to IS NULL OR ua.valid_to > now())
+                        AND ('overrides.reassign' = g.module_key
+                             OR 'overrides.reassign' LIKE g.module_key || '.%'))
+              OR EXISTS (SELECT 1 FROM public.app_user_delegations(l.id)))
+    )
+    SELECT cand.id INTO d FROM cand
+     WHERE public.rsn_leads_person(cand.id, p_user)
+       AND NOT public.app_user_is_system_admin(cand.id)
+     ORDER BY cand.id LIMIT 1;
     IF d IS NULL THEN
       SELECT gm.user_id INTO d
         FROM public.group_members gm JOIN public.groups g ON g.id = gm.group_id
@@ -1243,13 +1262,15 @@ DO $$ DECLARE r text; f text; BEGIN
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
       EXECUTE format('GRANT EXECUTE ON FUNCTION public.entity_ref(text, uuid) TO %I', r);
       EXECUTE format('GRANT SELECT, UPDATE ON public.message_task_proposals TO %I', r);
-      EXECUTE format('GRANT SELECT ON public.groups, public.group_members, public.users, public.delegations TO %I', r);
+      EXECUTE format('GRANT SELECT ON public.groups, public.group_members, public.users, public.delegations, '
+                     || 'public.user_role_assignments, public.user_role_assignment_profiles, '
+                     || 'public.permission_profiles, public.permission_grants TO %I', r);
       EXECUTE format('GRANT INSERT ON public.audit_log TO %I', r);
       FOREACH f IN ARRAY ARRAY[
         'app_actor()', 'app_can(text,text)', 'app_can(text,"PermissionAction")', 'app_ctx_get(text)',
         'app_user_is_system_admin(uuid)', 'calc_require_reason(text)',
         'wf_actor_regions(text,"PermissionAction")', 'wf_err(text,jsonb)',
-        'rsn_leads_person(uuid,uuid)', 'rsn_user_regions(uuid)',
+        'rsn_leads_person(uuid,uuid)', 'rsn_user_regions(uuid)', 'app_user_delegations(uuid)',
         'log_audit_write(text,text,text,jsonb,jsonb,text,uuid,integer,uuid,boolean)',
         'notify_emit(uuid[],text,text,text,text,uuid,integer,text,text,interval)'] LOOP
         IF to_regprocedure('public.' || f) IS NOT NULL THEN
