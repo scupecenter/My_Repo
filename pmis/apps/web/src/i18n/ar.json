@@ -6926,7 +6926,8 @@
     "t_wbs_structure_assigned": "أُسند إليك هيكل في هيكل العمل",
     "p_initiation_ai_draft": "مسودة التأسيس بالذكاء الاصطناعي {{x}}",
     "t_report_quality_alert": "تنبيه جودة تقرير",
-    "t_approval_waiting": "اعتماد بانتظار القرار"
+    "t_approval_waiting": "اعتماد بانتظار القرار",
+    "p_expiry_approaching": "انتهاء يقترب: {{x}}"
   },
   "tis": {
     "tab": "الزمن",

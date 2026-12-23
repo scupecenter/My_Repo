@@ -134,6 +134,7 @@ const PATTERNS: [RegExp, string][] = [
   [/^Updated: (.+)$/, 'p_meeting_updated'],
   [/^Cancelled: (.+)$/, 'p_meeting_cancelled'],
   [/^Ethics escalation: (.+)$/, 'p_ethics_escalation'],
+  [/^Expiry approaching: (.+)$/, 'p_expiry_approaching'],
   [/^Initiation AI draft (.+)$/, 'p_initiation_ai_draft'],
 ];
 
