@@ -350,7 +350,7 @@ let payState: Record<string, unknown> & { enabled: boolean; provider: string; en
   secret_generation: 0, secret_rotated_at: null, secret_revoked_at: null,
   gateways: [], default_gateway: 'stripe:production', card_storage: 'never', version: 0 };
 let licState = { enabled: false, has_key: false, fingerprint: null as string | null, version: 0 };
-let voiceTranscriptState: Array<{ id: string; meeting_id: string; body: string;
+const voiceTranscriptState: Array<{ id: string; meeting_id: string; body: string;
   language: string | null; translated_body: string | null;
   target_language: string | null; author_id: string; created_at: string }> = [];
 let voiceState = { enabled: false, captions_enabled: true, translation_enabled: true,
