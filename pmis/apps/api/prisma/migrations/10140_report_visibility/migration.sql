@@ -224,7 +224,7 @@ BEGIN
   VALUES (p_report_view_id, btrim(p_metric_key), 'dictionary', 'unchecked', a)
   ON CONFLICT (report_view_id) DO UPDATE SET metric_key = EXCLUDED.metric_key, status = 'unchecked',
     last_checked_at = NULL, last_detail = '{}'::jsonb, updated_at = now(), updated_by = a;
-  PERFORM public.log_audit_write('report_engine_registered', 'report_engine_reconciliation', p_report_view_id, NULL,
+  PERFORM public.log_audit_write('report_engine_registered', 'report_engine_reconciliation', p_report_view_id::text, NULL,
     jsonb_build_object('metric_key', btrim(p_metric_key)), btrim(p_reason));
   RETURN jsonb_build_object('report_view_id', p_report_view_id, 'metric_key', btrim(p_metric_key), 'status', 'unchecked');
 END $$;
