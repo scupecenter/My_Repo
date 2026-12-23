@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS public.automation_silent_alerts (
 CREATE INDEX IF NOT EXISTS automation_silent_alerts_state_idx
   ON public.automation_silent_alerts (state, last_seen_at DESC);
 ALTER TABLE public.automation_silent_alerts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.automation_silent_alerts FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON public.automation_silent_alerts FROM PUBLIC;
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app')
