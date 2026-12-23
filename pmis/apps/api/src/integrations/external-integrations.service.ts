@@ -1489,6 +1489,60 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     };
   }
 
+  /** AUTO-02/04 (12701): drain queued outbound Slack rows (automation suite) as the
+   * signed slack_dispatch job; a provider failure marks the row failed with the error. */
+  async slackDispatchQueued(): Promise<{ sent: number; failed: number }> {
+    let s: { enabled: boolean; config: Json; secret: string | null };
+    let webhookUrl = '';
+    let botToken = '';
+    try {
+      ({ s, webhookUrl, botToken } = await this.slackSetting());
+    } catch {
+      return { sent: 0, failed: 0 };
+    }
+    const queued = await this.doorJob(Prisma.sql`SELECT slack_queued(50) AS r`, 'slack_dispatch');
+    const messages = (queued.messages as Json[]) ?? [];
+    let sent = 0;
+    let failed = 0;
+    for (const m of messages) {
+      const b = {
+        event_type: String(m.event_type ?? 'sla_breach'),
+        title: String(m.title ?? ''), text: String(m.text ?? ''),
+      };
+      let error: string | null = null;
+      let externalId: string | null = null;
+      if (botToken) {
+        const apiBase = (typeof s.config.base_url === 'string' ? s.config.base_url : 'https://slack.com/api').replace(/\/$/, '');
+        const url = `${apiBase}/chat.postMessage`;
+        const bad = await checkWebhookUrl(url);
+        if (bad) error = `provider URL refused: ${bad}`;
+        else {
+          try {
+            const res = await fetch(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${botToken}` },
+              body: JSON.stringify({ channel: s.config.channel, ...(this.slackBlocks(s.config, b) as Json) }),
+              signal: AbortSignal.timeout(10_000),
+              redirect: 'error',
+            });
+            const data = (await res.json().catch(() => ({}))) as Json;
+            if (!res.ok || data.ok !== true) error = `provider answered ${res.status}`;
+            else externalId = typeof data.ts === 'string' ? data.ts : null;
+          } catch {
+            error = 'provider request failed';
+          }
+        }
+      } else {
+        error = await this.slackWebhookPost(webhookUrl, this.slackBlocks(s.config, b));
+      }
+      await this.doorJob(Prisma.sql`SELECT slack_message_mark_job(${String(m.id)}::uuid,
+        ${error ? 'failed' : 'sent'}::text, ${error ?? 'dispatched by scheduler'}::text,
+        ${externalId}::text) AS r`, 'slack_dispatch').catch(() => undefined);
+      if (error) failed += 1; else sent += 1;
+    }
+    return { sent, failed };
+  }
+
   async slackMessages(): Promise<Json> {
     return this.door(Prisma.sql`SELECT slack_messages_json() AS r`);
   }

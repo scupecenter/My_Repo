@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: Telecom Site Delivery Workspace EPM API
-  version: 0.15.99994
+  version: 0.15.12701
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.12701 (2026-12-23, migration 12701, mirror `db/sql/12701_auto02_04_automation_suite.sql`): AUTO-02 predictive SLA alerts (configurable lead hours, default 48/24, PTW/HSE/DLP/PMO-gate sources, existing Teams/Slack/in-app channels, signed single-use one-tap approval), AUTO-03 zero-touch signed compliance PDF packs on committee/stage-gate/project-closure decisions (minutes, attendance, decision, approval chain, audit), AUTO-04 nightly PMIS/ERP/Jira reconciliation reported only on difference. All off by default, settings in Settings > Alerts > Automation suite, Jira token sealed write-only. Additive.
     - 0.15.12612 (2026-12-22, migration 12612, mirror `db/sql/12612_client_branding_font_theme.sql`): client branding (white-label, Settings > Client Setup > Branding) gains `font_family` (`default`|`arabic_first`|`system`|`serif`, curated stacks shipped with the product, no external font fetched) and `default_theme` (`user`|`light`|`dark`|`system`, the theme a person with no choice of their own starts in; an explicit personal choice wins) inside the existing guarded `client.branding` setting. Both are optional on `PUT /settings/client-setup/branding` input (old clients keep saving; the database stores the defaults) and always present on the branding read and on the public `GET /ui/public/client-branding` fingerprint while it is served. Same door as 10860: System Admin or an all-regions delegate of `settings` edit, reason, step-up and If-Match, one `client_branding_update` audit row; reset to the built-in look is the same audited save with the defaults. No new table, key, permission or route. Additive, off by default.
     - 0.15.99996 (2026-12-12): state-kind colour overrides (L4-4, v2 wave 0, migrations 99995 and 99996). Additive. The setting `state_kinds.colours` (one colour per kind, or null for the shared default tone): `GET /settings/state-kind-colours` (every signed-in user) and `PUT /settings/state-kind-colours` (System Admin, reason, If-Match, audited `state_kind_colours_update`). The eight reconciled kinds default to null; the ten PMO kinds (project health on-track/at-risk/late, gate outcome pass/conditional/kill, risk low/medium/high/critical) carry their named colours. No new notification type, no grant change beyond the new functions.
     - 0.15.99995 (2026-12-12): state kinds reconciled to the closed eight (L4-4, v2 wave 0, migration 99995). Additive. `list_values.kind` (open, progress, waiting, done, late, rejected, neutral, lock; default neutral), backfilled from the value names (wait becomes waiting; progress and rejected re-inferred; lock stays lock with its distinct colour). `ListValue`, `ListValueInput` and `ListValuePatch` gain `kind`; `admin_save_list_value` accepts it. Settings > Registers > Lists shows the kind and lets it be picked per value (suggested from the label).
@@ -10479,6 +10480,115 @@ paths:
         '428': { $ref: '#/components/responses/PreconditionRequired' }
 
   # ------------------------------------------------------------------ PMO stage gates (PMO-03, 9795)
+  /settings/automation-suite:
+    get:
+      tags: [settings]
+      operationId: getAutomationSuiteSettings
+      summary: Automation suite settings — AUTO-02/03/04 switches (0.15.12701)
+      description: System Admin or admin.settings view. The sealed Jira token is never returned; only has_jira_token.
+      responses:
+        '200':
+          description: The settings.
+          headers: {ETag: {$ref: '#/components/headers/ETag'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/AutomationSuiteSettings'}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: saveAutomationSuiteSettings
+      summary: Save automation suite settings (reason, step-up, If-Match, audited)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/AutomationSuiteSettingsInput'}}}
+      responses:
+        '200':
+          description: The saved settings.
+          headers: {ETag: {$ref: '#/components/headers/ETag'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/AutomationSuiteSettings'}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /automation-suite/run:
+    post:
+      tags: [settings]
+      operationId: runAutomationSuite
+      summary: Run predictive scan, compliance packs and reconciliation now (admin.settings edit, reason)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [reason], properties: {reason: {type: string, minLength: 3, maxLength: 1000}}}}}
+      responses:
+        '200': {description: Per-engine results., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /automation-suite/alerts:
+    get:
+      tags: [settings]
+      operationId: listAutomationAlerts
+      summary: Predictive SLA alerts (AUTO-02)
+      parameters: [{name: status, in: query, schema: {type: string, enum: [pending, approved, dismissed, expired]}}]
+      responses:
+        '200': {description: Alerts., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /automation-suite/gate-watches:
+    post:
+      tags: [settings]
+      operationId: saveAutomationGateWatch
+      summary: Watch a PMO gate deadline for predictive alerts (admin.settings edit, reason)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [gate_key, subject_id, title, due_at, reason], properties: {gate_key: {type: string}, subject_id: {type: string}, title: {type: string}, due_at: {type: string, format: date-time}, approver_id: {type: [string, 'null'], format: uuid}, reason: {type: string}}}}}
+      responses:
+        '200': {description: The watch., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /automation-suite/approve:
+    post:
+      tags: [settings]
+      operationId: approveAutomationAlert
+      summary: One-tap approval from the signed Teams/Slack/mobile link (single-use nonce, named approver)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [token], properties: {token: {type: string}, action: {type: string, enum: [approve, dismiss], default: approve}}}}}
+      responses:
+        '200': {description: The decision., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /automation-suite/compliance-packs:
+    get:
+      tags: [settings]
+      operationId: listCompliancePacks
+      summary: Zero-touch compliance packs (AUTO-03)
+      responses:
+        '200': {description: Packs., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /automation-suite/compliance-packs/{id}/pdf:
+    get:
+      tags: [settings]
+      operationId: downloadCompliancePackPdf
+      summary: Download a signed compliance pack PDF (X-Pack-Sha256 header)
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        '200': {description: The PDF., content: {application/pdf: {schema: {type: string, format: binary}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /automation-suite/reconciliation-runs:
+    get:
+      tags: [settings]
+      operationId: listReconciliationRuns
+      summary: Nightly PMIS/ERP/Jira reconciliation runs (AUTO-04); reported only on difference
+      responses:
+        '200': {description: Runs., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /pmo/stage-gates/settings:
     get:
       tags: [pmo]
@@ -67791,6 +67901,21 @@ components:
         quorum_policy_id: {type: [string, 'null'], format: uuid}
         is_active: {type: boolean}
         reason: {type: string}
+    AutomationSuiteSettings:
+      type: object
+      required: [config, version, has_jira_token]
+      properties:
+        config: {type: object, additionalProperties: true, description: 'predictive_enabled, lead_hours (default [48,24]), sources, channels, gate_sla_days, approval_link_base, approval_token_hours, compliance_enabled, compliance_triggers, signer_name, reconciliation_enabled, reconciliation_hour, reconciliation_timezone, jira, erp, report_channels.'}
+        version: {type: integer}
+        has_jira_token: {type: boolean}
+    AutomationSuiteSettingsInput:
+      type: object
+      required: [config, reason]
+      properties:
+        config: {type: object, additionalProperties: true}
+        jira_token: {type: [string, 'null'], description: Write-only; sealed at rest, never returned.}
+        clear_jira_token: {type: boolean}
+        reason: {type: string, minLength: 3, maxLength: 1000}
     StageGateSettings:
       type: object
       description: 0.15.9795. Stage gates settings (migration 9795).

@@ -147,6 +147,7 @@ import { DraftRegion } from '@/components/DraftRegion';
 import { WeatherSettings } from './WeatherSettings';
 import { LinkTriggers } from './LinkTriggers';
 import { AutomationCentre } from './AutomationCentre';
+import { AutomationSuite } from './AutomationSuite';
 import { Orchestration } from './Orchestration';
 import { AutomationFlows } from './AutomationFlows';
 import { AlertSettingsPanel } from './AlertSettings';
@@ -561,6 +562,7 @@ export function SettingsRoutes() {
           <Route path="mail" element={<><MailPolicy /><MailKinds /><EmailChannelSettings /></>} />
           <Route path="expiry" element={<ExpiryRadar />} />
           <Route path="automation" element={<AutomationCentre />} />
+          <Route path="automation-suite" element={<AutomationSuite />} />
           <Route path="automation-flows" element={<AutomationFlows />} />
           <Route path="orchestration" element={<Orchestration />} />
           <Route path="outbound" element={<OutboundSettings />} />
