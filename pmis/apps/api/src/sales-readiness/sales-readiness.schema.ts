@@ -414,6 +414,8 @@ export const salesProtectionSettingsSchema = z
     enforce_seats: z.boolean(),
     enforce_modules: z.boolean(),
     enforce_expiry: z.boolean(),
+    enforce_installation_binding: z.boolean(),
+    require_installation_binding: z.boolean(),
     warn_days: z.number().int().min(0).max(365),
     notify_on_reject: z.boolean(),
     notify_on_gate: z.boolean(),
@@ -447,4 +449,21 @@ export const importSignedLicenseSchema = z
     document: z.record(z.string(), z.unknown()),
     reason: z.string().trim().min(3).max(1000),
   })
+  .strict();
+
+/** Verify-before-activate (license completion, migration 99810): a text key, a signed
+ * document, or both, checked without any write. The key is hashed in the service and
+ * only its fingerprint prefix is returned; a text key alone never proves the vendor. */
+export const verifyLicenseSchema = z
+  .object({
+    key: licenseKeySchema.optional(),
+    document: z.record(z.string(), z.unknown()).optional(),
+  })
+  .strict()
+  .refine((b) => b.key !== undefined || b.document !== undefined, {
+    message: "Give a license key, a signed license document, or both to verify.",
+  });
+
+export const licenseExpiryJobSchema = z
+  .object({ enabled: z.boolean(), reason: reasonSchema })
   .strict();

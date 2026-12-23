@@ -181,4 +181,15 @@ export class SalesReadinessController {
   @HttpCode(200)
   importSignedLicense(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.importSignedLicense(auth, body); }
 
+  // --- License completion (9981): verify before activate/import, expiry-notice switch ---
+  @Post("license/verify")
+  @HttpCode(200)
+  verifyLicense(@Body() body: unknown) { return this.svc.verifyLicense(body); }
+
+  @Get("license/expiry-job")
+  licenseExpiryJob() { return this.svc.licenseExpiryJob(); }
+
+  @Put("license/expiry-job")
+  setLicenseExpiryJob(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.setLicenseExpiryJob(auth, body); }
+
 }

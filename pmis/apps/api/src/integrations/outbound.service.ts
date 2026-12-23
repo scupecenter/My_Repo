@@ -233,14 +233,14 @@ export function requestPinnedHttps(
  */
 export function requestPinnedHttpsBody(
   target: ResolvedWebhookUrl,
-  opts: { method: string; headers: Record<string, string>; body?: string; timeoutMs?: number; maxResponseBytes: number },
+  opts: { method: string; headers: Record<string, string>; body?: string | Buffer; timeoutMs?: number; maxResponseBytes: number },
 ): Promise<{ status: number; body: Buffer }> {
   return pinnedHttps(target, opts, opts.maxResponseBytes);
 }
 
 function pinnedHttps(
   target: ResolvedWebhookUrl,
-  opts: { method: string; headers: Record<string, string>; body?: string; timeoutMs?: number },
+  opts: { method: string; headers: Record<string, string>; body?: string | Buffer; timeoutMs?: number },
   maxResponseBytes: number | null,
 ): Promise<{ status: number; body: Buffer }> {
   const { url: u, host, addresses } = target;
@@ -270,7 +270,7 @@ function pinnedHttps(
           "user-agent": "sham-outbound/1.0",
           ...opts.headers,
           host: hostHeader,
-          ...(opts.body === undefined ? {} : { "content-length": String(Buffer.byteLength(body)) }),
+          ...(opts.body === undefined ? {} : { "content-length": String(Buffer.isBuffer(body) ? body.length : Buffer.byteLength(body)) }),
         },
       },
       (res) => {

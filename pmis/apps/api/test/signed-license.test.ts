@@ -2,10 +2,11 @@ import { generateKeyPairSync, sign } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
   canonicalJson,
+  licenseFingerprintDecision,
   publicKeyFingerprint,
   SignedLicenseError,
   verifySignedLicense,
-} from "../src/sales-readiness/signed-license";
+} from "../src/common/signed-license";
 
 /** Signed-license protection (9968): real Ed25519 verification, offline, no database. */
 const vendor = generateKeyPairSync("ed25519");
@@ -121,5 +122,23 @@ describe("signed license verification (9968)", () => {
     expect(out.payload.seat_limit).toBeNull();
     expect(out.payload.modules).toEqual([]);
     expect(out.payload.expires_at).toBeNull();
+  });
+  it("item 19: installation_fingerprint binds the license; unbound legacy stays null", () => {
+    const fp = "a".repeat(64);
+    expect(verifySignedLicense(signed({ ...payload, installation_fingerprint: fp }), vendorPem).payload.installation_fingerprint).toBe(fp);
+    expect(verifySignedLicense(signed(payload), vendorPem).payload.installation_fingerprint).toBeNull();
+    expect(() => verifySignedLicense(signed({ ...payload, installation_fingerprint: "xyz" }), vendorPem)).toThrowError(SignedLicenseError);
+  });
+  it("item 19: mismatch refuses new use only, never a kill-key", () => {
+    const fp = "a".repeat(64);
+    expect(licenseFingerprintDecision({ bound: fp, actual: fp })).toBe("allow");
+    expect(licenseFingerprintDecision({ bound: fp, actual: "b".repeat(64) })).toBe("refuse-new-use");
+    expect(licenseFingerprintDecision({ bound: null, actual: "b".repeat(64) })).toBe("allow-unbound");
+    expect(licenseFingerprintDecision({ bound: fp, actual: null })).toBe("refuse-new-use");
+    // Settings (9981 section 5): enforcement off only warns; requiring binding
+    // refuses an unbound license, and only while enforcement is on.
+    expect(licenseFingerprintDecision({ bound: fp, actual: "b".repeat(64), enforceBinding: false })).toBe("allow");
+    expect(licenseFingerprintDecision({ bound: null, actual: fp, requireBinding: true })).toBe("refuse-unbound");
+    expect(licenseFingerprintDecision({ bound: null, actual: fp, requireBinding: true, enforceBinding: false })).toBe("allow-unbound");
   });
 });

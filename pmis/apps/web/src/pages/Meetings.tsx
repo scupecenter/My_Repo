@@ -13,6 +13,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { PeoplePicker } from '@/components/PeoplePicker';
 import { SitePicker } from '@/components/RegisterFields';
 import { QueryFallback } from '@/components/States';
+import { MeetingVoiceControls } from '@/components/MeetingVoiceControls';
 import { useToast } from '@/components/Toast';
 import { safeHref } from '@/lib/markdown';
 import { fmtDateTime } from '@/lib/time';
@@ -125,6 +126,7 @@ function MeetingDetail({ id, onClose }: { id: string; onClose: () => void }) {
           )}
         </div>
       )}
+      {!cancelled && <MeetingVoiceControls meetingId={id} />}
       {m.join_url && safeHref(m.join_url) && (
         <a href={m.join_url} target="_blank" rel="noreferrer" className="btn inline-flex items-center gap-1 text-sm" data-testid="meet-join">
           <ExternalLink size={14} aria-hidden />{t('meet.join')}

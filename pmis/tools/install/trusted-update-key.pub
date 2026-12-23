@@ -13,3 +13,8 @@
 #
 # Never put a private key in this file or anywhere on a client installation.
 REPLACE_WITH_VENDOR_ED25519_PUBLIC_KEY_PEM
+# Until then, the owner can enter the real vendor public key in
+# Settings > Activation and root provisions it with its fingerprint
+# confirmed: sudo bash provision-vendor-key.sh --key-file vendor.pub
+# --fingerprint <sha256-hex> (rotation = provision the new key, revoke =
+# provision-vendor-key.sh --revoke). Verification stays fail-closed.

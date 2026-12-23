@@ -63,13 +63,43 @@ export function scheduleFullLocale(): void {
   }, 4000);
 }
 
+let languageGeneration = 0;
+/** A newer language choice (or a disable/wipe) invalidates a pack fetch still in flight. */
+export const nextLanguageGeneration = (): number => ++languageGeneration;
 /** Sets lang + dir on <html>; logical CSS does the rest. Resolves when the language is active. */
 export function applyLocale(l: Locale, full = true): Promise<void> {
+  nextLanguageGeneration();
   localStorage.setItem('sham.locale', l);
+  localStorage.setItem('sham.locale.builtin', l);
   document.documentElement.lang = l;
   document.documentElement.dir = l === 'ar' ? 'rtl' : 'ltr';
   return ensureLocale(l, full);
 }
+/** An added language pack (Settings > Data > Activation): applied now and saved in sham.locale, so the next start loads the same pack again (main.tsx). */
+export async function applyLanguagePack(code: string, dir: 'ltr' | 'rtl', translations: Record<string, string>,
+  generation?: number) {
+  if (generation !== undefined && generation !== languageGeneration) return;
+  nextLanguageGeneration();
+  const before = localStorage.getItem('sham.locale');
+  if (before === 'en' || before === 'ar') localStorage.setItem('sham.locale.builtin', before);
+  i18n.addResourceBundle(code, 'translation', translations, true, true);
+  localStorage.setItem('sham.locale', code);
+  document.documentElement.lang = code;
+  document.documentElement.dir = dir;
+  await i18n.changeLanguage(code);
+}
+/** The pack was disabled or wiped: return at once to the last built-in language chosen. */
+export function forgetLanguagePack(code: string): Locale | null {
+  if (savedLanguageCode() !== code) return null;
+  const back: Locale = localStorage.getItem('sham.locale.builtin') === 'ar' ? 'ar' : 'en';
+  void applyLocale(back);
+  return back;
+}
+/** The saved added-language code at start, or null for the built-in Arabic/English. */
+export const savedLanguageCode = (): string | null => {
+  const code = localStorage.getItem('sham.locale') ?? '';
+  return code !== 'en' && code !== 'ar' && /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/.test(code) ? code : null;
+};
 /** N-009: "follow my device". A choice of this browser only (localStorage), so the saved light or dark of the profile is not touched; it follows prefers-color-scheme. */
 const FOLLOW_KEY = 'sham.theme.system';
 const deviceDark = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches;

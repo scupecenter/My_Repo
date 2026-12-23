@@ -362,7 +362,7 @@ describe('Q441: the mail notification kinds', () => {
       }
     }
     // not kinds: the level words of qc_notify_level, and values the SQL passes through the same helpers' arguments
-    for (const x of ['entry', 'approve', 'task', 'register_record', 'in_app', 'company_type', 'contractor_name']) found.delete(x);
+    for (const x of ['entry', 'approve', 'task', 'register_record', 'in_app', 'company_type', 'contractor_name', 'failed']) found.delete(x); // 'failed' is the CASE state word inside the payment reg_notify_admins call (12424), not a kind
     // written by INSERT ... SELECT in 0367 and 0702 but never catalogued there (pre-existing gap, outside the Connect line)
     for (const x of ['module_no_grants', 'template_changed']) found.delete(x);
     const cat = (await get(admin)).body.catalogue.map((c: { kind: string }) => c.kind) as string[];
@@ -370,7 +370,7 @@ describe('Q441: the mail notification kinds', () => {
     const missing = [...found].filter((k) => !cat.includes(k) && !reserved(k) && k !== 'system');
     expect(missing).toEqual([]);
     // and everything offered is written by something (a kind nobody writes would be a dead checkbox)
-    const offeredButNotFound = cat.filter((k) => !found.has(k) && k !== 'site_region_moved' && !['expiry_radar', 'approval_digest', 'weekly_digest', 'daily_digest', 'structure_proposal', 'structure_decision', 'export_ready'].includes(k)); // the digest jobs write these with their own INSERT (0166, 0360, 0362, 0714); export_ready is written by the API (MasterExportService notifyOwner, 0659)
+    const offeredButNotFound = cat.filter((k) => !found.has(k) && k !== 'site_region_moved' && !['expiry_radar', 'approval_digest', 'weekly_digest', 'daily_digest', 'structure_proposal', 'structure_decision', 'export_ready', 'payment_failed', 'payment_settlement_exception'].includes(k)); // the digest jobs write these with their own INSERT (0166, 0360, 0362, 0714); export_ready is written by the API (MasterExportService notifyOwner, 0659); the payment kinds are the CASE branches of the settlement reg_notify_admins call (12424), which the literal scan cannot see
     expect(offeredButNotFound).toEqual([]);
   });
 });

@@ -11,8 +11,14 @@
 #     SHAM_REQUIRE_SIGNED_UPDATES=0 (or any value other than 1) are refused
 #     outright instead of being honoured or silently ignored.
 #   * While the embedded key is missing or still the REPLACE placeholder,
-#     every package is refused. Release packaging must embed the real vendor
-#     public key before any signed update can be verified or installed.
+#     every package is refused - unless the owner entered the real vendor
+#     public key in Settings and root provisioned it with its fingerprint
+#     confirmed (provision-vendor-key.sh, audit item 8). The provisioned key
+#     is read only from the fixed root-owned path, only while the embedded
+#     key is a placeholder, and only when its fingerprint file matches the
+#     key; rotation replaces it atomically and revoke refuses again. No
+#     environment variable can point at a different key on the install path
+#     (SHAM_PROVISIONED_KEY_DIR is honoured only in explicit test mode).
 #   * No private key ever exists on a client. This script needs openssl and
 #     python3 (one strict JSON parser; there is no fallback parser that
 #     could disagree with it).
@@ -162,16 +168,44 @@ snapshot() {
 }
 
 # --- 1. Embedded public key must be real (always; there is no opt-out) ------
-if ! snapshot "$PUBLIC_KEY" "$SNAP_KEY"; then
-  echo "ERROR MISSING_KEY: trusted update public key not found: $PUBLIC_KEY" >&2
-  echo "Refusing update: no vendor public key is embedded, so no package can be verified (fail-closed)." >&2
-  exit 16
-fi
-if grep -qi 'REPLACE' "$SNAP_KEY" 2>/dev/null \
-   || ! openssl pkey -pubin -in "$SNAP_KEY" -noout >/dev/null 2>&1; then
-  echo "ERROR PLACEHOLDER_KEY: $PUBLIC_KEY still contains the REPLACE placeholder (or is not a valid public key)." >&2
-  echo "Refusing update: release packaging must embed the real vendor public key before signed updates can be verified (fail-closed, no opt-out)." >&2
-  exit 16
+# While it is a placeholder, the Settings-provisioned key (fixed root-owned
+# path, fingerprint file must match) is the trust root instead (audit item 8).
+key_is_real() { ! grep -qi 'REPLACE' "$1" 2>/dev/null && openssl pkey -pubin -in "$1" -noout >/dev/null 2>&1; }
+if [[ $TEST_MODE -eq 0 || -z $TEST_PUBLIC_KEY ]]; then
+  if ! snapshot "$PUBLIC_KEY" "$SNAP_KEY" || ! key_is_real "$SNAP_KEY"; then
+    prov_dir="/etc/sham"
+    [[ $TEST_MODE -eq 1 && -n ${SHAM_PROVISIONED_KEY_DIR:-} ]] && prov_dir="$SHAM_PROVISIONED_KEY_DIR"
+    prov_key="$prov_dir/trusted-update-key.pub"
+    prov_fp="$prov_dir/trusted-update-key.fingerprint"
+    if [[ -f $prov_key && -f $prov_fp ]] && snapshot "$prov_key" "$SNAP_KEY" && key_is_real "$SNAP_KEY"; then
+      # Root-owned and not writable by group/other on the install path.
+      if [[ $TEST_MODE -eq 0 ]]; then
+        owner=$(stat -c %u "$prov_key" 2>/dev/null || echo -1)
+        perms=$(stat -c %a "$prov_key" 2>/dev/null || echo 777)
+        if [[ $owner != 0 ]] || (( (8#$perms & 8#022) != 0 )); then
+          echo "ERROR WRONG_KEY: provisioned key $prov_key is not root-owned/read-only; refusing." >&2; exit 12
+        fi
+      fi
+      want_fp=$(tr -d ' \n' < "$prov_fp")
+      got_fp=$(openssl pkey -pubin -in "$SNAP_KEY" -outform DER 2>/dev/null | sha256sum | cut -d' ' -f1)
+      if [[ $want_fp != "$got_fp" ]]; then
+        echo "ERROR WRONG_KEY: provisioned key fingerprint does not match $prov_fp; refusing." >&2; exit 12
+      fi
+      PUBLIC_KEY="$prov_key"
+      echo "Using the vendor public key provisioned from Settings (fingerprint $got_fp); the embedded key is still a placeholder." >&2
+    else
+      echo "ERROR PLACEHOLDER_KEY: $PUBLIC_KEY still contains the REPLACE placeholder (or is not a valid public key), and no vendor key is provisioned." >&2
+      echo "Refusing update: enter the real vendor public key in Settings > Activation and provision it with provision-vendor-key.sh, or embed it at release packaging (fail-closed, no opt-out)." >&2
+      exit 16
+    fi
+  fi
+else
+  if ! snapshot "$PUBLIC_KEY" "$SNAP_KEY"; then
+    echo "ERROR MISSING_KEY: trusted update public key not found: $PUBLIC_KEY" >&2; exit 16
+  fi
+  if ! key_is_real "$SNAP_KEY"; then
+    echo "ERROR PLACEHOLDER_KEY: $PUBLIC_KEY still contains the REPLACE placeholder (or is not a valid public key)." >&2; exit 16
+  fi
 fi
 
 # The embedded key must be Ed25519, the only algorithm this verifier accepts.

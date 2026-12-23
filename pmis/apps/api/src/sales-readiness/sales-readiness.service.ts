@@ -8,11 +8,11 @@ import type { AuthContext } from "../auth/auth.types";
 import { ProblemException } from "../common/problem";
 import {
   integrityManifestStatus,
-  loadVendorPublicKey,
+  licenseFingerprintDecision,
   publicKeyFingerprint,
   SignedLicenseError,
   verifySignedLicense,
-} from "./signed-license";
+} from "../common/signed-license";
 import { parse } from "../common/zod";
 import { inGrace, seatState } from "./license-entitlements.rules";
 import { DbDoorService } from "../platform/db-door";
@@ -36,6 +36,8 @@ import {
   revokeLicenseSchema,
   salesReadinessStatusSchema,
   importSignedLicenseSchema,
+  verifyLicenseSchema,
+  licenseExpiryJobSchema,
   saveSalesProtectionSettingsSchema,
   salesProtectionSettingsStateSchema,
   saveSalesUpdateTrustSettingsSchema,
@@ -101,6 +103,23 @@ export class SalesReadinessService {
       }
     }
     throw e;
+  }
+
+
+  /** The vendor public key entered and enabled in Settings (license.vendor_key,
+   * activation) is the only key signed-license verification uses. Disabling or
+   * wiping it in Settings stops verification (fail closed; existing use keeps
+   * working), with no server-environment or server-file fallback. */
+  private async vendorKeyPem(): Promise<string | null> {
+    try {
+      const j = (await this.call(Prisma.sql`SELECT activation_setting_json('license.vendor_key'::text) AS j`)) as {
+        value?: { enabled?: unknown; public_key_pem?: unknown };
+      };
+      if (j.value?.enabled === true && typeof j.value.public_key_pem === "string" && j.value.public_key_pem) {
+        return j.value.public_key_pem;
+      }
+    } catch { /* no readable Settings key: fail closed below */ }
+    return null;
   }
 
   /** GET /sales-readiness/status */
@@ -181,10 +200,35 @@ export class SalesReadinessService {
     return this.call(Prisma.sql`SELECT license_status() AS j`);
   }
 
-  /** POST /sales-readiness/license/activate */
+  /** The protection switches the license doors judge (9968 settings object). */
+  private async protectionSwitches(): Promise<{ enabled: boolean; requireSigned: boolean }> {
+    const j = (await this.call(Prisma.sql`SELECT sales_protection_settings_state() AS j`)) as {
+      settings?: { enabled?: unknown; require_signed_license?: unknown };
+    };
+    return {
+      enabled: j.settings?.enabled !== false,
+      requireSigned: j.settings?.require_signed_license !== false,
+    };
+  }
+
+  /** POST /sales-readiness/license/activate. A text key is proof of purchase only: while a
+   * signed license is required (the seeded default) it does not activate anything and opens
+   * no seat/module gate — the vendor-signed document is the activation. Turning
+   * require_signed_license off in the protection settings is the audited admin decision
+   * that lets the text key activate again (migration 99810 enforces the same in the database). */
   async activateLicense(raw: unknown) {
     await this.access.requireAdmin("admin.settings", "edit");
     const b = parse(activateLicenseSchema, raw ?? {});
+    const switches = await this.protectionSwitches();
+    if (switches.enabled && switches.requireSigned) {
+      throw new ProblemException(422, "validation_failed", {
+        detail:
+          "A text key alone does not activate this installation while a signed license is required. " +
+          "Install the vendor public key in Settings, verify the signed license document, then import it; " +
+          "or turn off the signed-license requirement in the protection settings (audited, with a reason).",
+        errors: [{ path: "/key", code: "signed_license_required", message: "Signed license required." }],
+      });
+    }
     const fingerprint = createHash("sha256").update(b.key, "utf8").digest("hex");
     const j = await this.call(
       Prisma.sql`SELECT license_activate(${fingerprint}::text, ${b.issued_to}::text,
@@ -444,7 +488,7 @@ export class SalesReadinessService {
   async protection() {
     await this.access.requireAdmin("admin.settings", "view");
     const j = (await this.call(Prisma.sql`SELECT protection_status_json() AS j`)) as Record<string, unknown>;
-    const pem = loadVendorPublicKey();
+    const pem = await this.vendorKeyPem();
     let vendorKeyFingerprint: string | null;
     try {
       vendorKeyFingerprint = pem ? publicKeyFingerprint(pem) : null;
@@ -459,6 +503,83 @@ export class SalesReadinessService {
       integrity: manifest ?? j.integrity,
     };
   }
+  /** POST /sales-readiness/license/verify: check a text key and/or a signed document
+   * before activating or importing. Writes nothing and stores no secret: the key is
+   * hashed here and only its fingerprint prefix comes back. */
+  async verifyLicense(raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const b = parse(verifyLicenseSchema, raw ?? {});
+    const switches = await this.protectionSwitches();
+    const result: Record<string, unknown> = {
+      require_signed_license: switches.enabled && switches.requireSigned,
+      key: null,
+      document: null,
+    };
+    if (b.key !== undefined) {
+      const fingerprint = createHash("sha256").update(b.key, "utf8").digest("hex");
+      result.key = {
+        ok: true,
+        fingerprint_prefix: fingerprint.slice(0, 8),
+        would_activate: !(switches.enabled && switches.requireSigned),
+        detail: switches.enabled && switches.requireSigned
+          ? "The key format is valid, but a text key alone does not activate while a signed license is required."
+          : "The key format is valid and the signed-license requirement is off, so this key can activate.",
+      };
+    }
+    {
+      // Verification always runs; an absent document cannot verify and its
+      // refusal is discarded, so presence never decides whether the check runs.
+      const trust = (await this.call(Prisma.sql`SELECT sales_update_trust_settings_state() AS j`)) as {
+        settings?: { trusted_key_fingerprint?: string };
+      };
+      let document: Record<string, unknown>;
+      try {
+        const verified = verifySignedLicense(
+          b.document,
+          await this.vendorKeyPem(),
+          trust.settings?.trusted_key_fingerprint ?? "",
+        );
+        document = {
+          ok: true,
+          license_id: verified.payload.license_id,
+          issued_to: verified.payload.issued_to,
+          edition: verified.payload.edition,
+          seat_limit: verified.payload.seat_limit,
+          modules: verified.payload.modules,
+          expires_at: verified.payload.expires_at,
+          grace_days: verified.payload.grace_days,
+          signing_key_fingerprint: verified.signingKeyFingerprint,
+          detail: "The signed license verifies against the installed vendor public key. Nothing was imported.",
+        };
+      } catch (e) {
+        document = {
+          ok: false,
+          detail: e instanceof SignedLicenseError ? e.message : "The signed license could not be verified.",
+        };
+      }
+      if (b.document !== undefined) result.document = document;
+    }
+    return result;
+  }
+
+  /** GET /sales-readiness/license/expiry-job: the sales_readiness registry switch that
+   * runs the license-expiry notices, shown inside the license section itself. */
+  async licenseExpiryJob() {
+    await this.access.requireAdmin("admin.settings", "view");
+    return this.call(Prisma.sql`SELECT license_expiry_job_json() AS j`);
+  }
+
+  /** PUT /sales-readiness/license/expiry-job (step-up): switch the expiry notices on or
+   * off from the license section, with a reason, audited in the database door (9981). */
+  async setLicenseExpiryJob(auth: AuthContext, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const b = parse(licenseExpiryJobSchema, raw ?? {});
+    await this.stepUp.require(auth);
+    return this.call(
+      Prisma.sql`SELECT license_expiry_job_set(${b.enabled}::boolean, ${b.reason}::text) AS j`,
+    );
+  }
+
   /** POST /sales-readiness/license/import-signed (step-up): verify Ed25519 offline, then import.
    * Importing replaces the signed license the gates judge, so it needs a fresh step-up like revoke.
    * Forged or unsigned documents are refused, recorded in the protection log, audited and notified. */
@@ -473,7 +594,7 @@ export class SalesReadinessService {
     try {
       verified = verifySignedLicense(
         b.document,
-        loadVendorPublicKey(),
+        await this.vendorKeyPem(),
         trust.settings?.trusted_key_fingerprint ?? "",
       );
     } catch (e) {
@@ -495,9 +616,49 @@ export class SalesReadinessService {
       }
       throw e;
     }
+    // Item 19 settings (9981 section 5): a bound license for a different
+    // installation, or an unbound one while binding is required, is refused
+    // at import (recorded + notified like a forged one) while enforcement is
+    // on. With enforcement off the import proceeds and the gate only warns.
+    // No fingerprint is ever echoed beyond the one the protection screen
+    // already shows the admin; the license secret never reaches the log.
+    const protection = (await this.call(
+      Prisma.sql`SELECT protection_status_json() AS j`,
+    )) as {
+      installation_fingerprint?: string | null;
+      settings?: {
+        enforce_installation_binding?: boolean;
+        require_installation_binding?: boolean;
+      };
+    };
+    const decision = licenseFingerprintDecision({
+      bound: verified.payload.installation_fingerprint,
+      actual: protection.installation_fingerprint ?? null,
+      enforceBinding: protection.settings?.enforce_installation_binding !== false,
+      requireBinding: protection.settings?.require_installation_binding === true,
+    });
+    if (decision === "refuse-new-use" || decision === "refuse-unbound") {
+      const message =
+        decision === "refuse-unbound"
+          ? "This signed license is not bound to an installation, and the protection settings require an installation-bound license. Ask the vendor to re-issue it with this installation fingerprint (shown on the protection screen)."
+          : "This signed license was issued for a different installation, so it was refused and recorded. Import a signed license bound to this installation (its fingerprint is on the protection screen); existing data stays readable.";
+      try {
+        await this.call(
+          Prisma.sql`SELECT protection_record_event('license_rejected'::text, ${message}::text, ${null}::text) AS j`,
+        );
+      } catch {
+        /* the refusal stands even if recording fails */
+      }
+      throw new ProblemException(422, "validation_failed", {
+        detail: message,
+        errors: [{ path: "/document", code: decision, message }],
+        commit: true,
+      });
+    }
     return this.call(
       Prisma.sql`SELECT license_import_signed(${JSON.stringify(verified.payload)}::jsonb,
         ${verified.signatureFingerprint}::text, ${verified.signingKeyFingerprint}::text, ${b.reason}::text) AS j`,
     );
   }
 }
+

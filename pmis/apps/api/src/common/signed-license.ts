@@ -5,10 +5,11 @@ import { join } from "node:path";
 /**
  * Vendor-signed license (migration 9968, protection item 1). The license document is
  * { payload, signature } where signature is base64 Ed25519 over the canonical JSON of payload,
- * verified offline against the vendor public key — the same key infrastructure as signed updates
- * (9967): SHAM_VENDOR_PUBLIC_KEY_PEM / SHAM_VENDOR_PUBLIC_KEY_PATH, else the embedded
- * tools/install/trusted-update-key.pub. The private key stays offline with the vendor and never
- * reaches an installation. While the placeholder key is in place every import is refused (fail
+ * verified offline against the vendor public key entered and enabled in Settings
+ * (license.vendor_key, activation 12424) — no server environment or server file supplies it,
+ * so disabling or wiping the key in Settings stops verification. The private key stays offline
+ * with the vendor and never reaches an installation. While no Settings key is enabled every
+ * import is refused (fail
  * closed for new entitlements, never a kill-switch for existing use). Forged or unsigned
  * documents are refused here before anything reaches the database.
  */
@@ -21,6 +22,10 @@ export interface SignedLicensePayload {
   issued_at: string | null;
   expires_at: string | null;
   grace_days: number;
+  /** Architecture item 19: installation this license was issued for (SHA-256 hex), or null for
+   * an unbound legacy license. A bound license refuses NEW use only on a different
+   * installation; never a kill-key (reads, existing users, Settings, import door stay open). */
+  installation_fingerprint: string | null;
 }
 
 export class SignedLicenseError extends Error {
@@ -42,33 +47,20 @@ export function canonicalJson(value: unknown): string {
   return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v)}`).join(",")}}`;
 }
 
+/** True only for a readable Ed25519 public-key PEM: placeholders and private keys are refused. */
+export function isEd25519PublicKeyPem(pem: string): boolean {
+  const text = pem.trim();
+  if (!text || text.includes("REPLACE_WITH") || text.includes("PRIVATE KEY")) return false;
+  try {
+    return createPublicKey(text).asymmetricKeyType === "ed25519";
+  } catch {
+    return false;
+  }
+}
+
 export function publicKeyFingerprint(pem: string): string {
   const der = createPublicKey(pem).export({ type: "spki", format: "der" });
   return createHash("sha256").update(der).digest("hex");
-}
-
-const KEY_CANDIDATES = [
-  "tools/install/trusted-update-key.pub",
-  "pmis/tools/install/trusted-update-key.pub",
-  "../tools/install/trusted-update-key.pub",
-  "../../tools/install/trusted-update-key.pub",
-  "../../../tools/install/trusted-update-key.pub",
-];
-
-/** The vendor public key PEM, or null when only the release-packaging placeholder is present. */
-export function loadVendorPublicKey(env: NodeJS.ProcessEnv = process.env): string | null {
-  const inline = env.SHAM_VENDOR_PUBLIC_KEY_PEM?.trim();
-  if (inline) return inline.includes("BEGIN PUBLIC KEY") ? inline : null;
-  const paths = env.SHAM_VENDOR_PUBLIC_KEY_PATH
-    ? [env.SHAM_VENDOR_PUBLIC_KEY_PATH]
-    : KEY_CANDIDATES.map((p) => join(process.cwd(), p));
-  for (const path of paths) {
-    if (!existsSync(path)) continue;
-    const text = readFileSync(path, "utf8");
-    const match = text.match(/-----BEGIN PUBLIC KEY-----[\s\S]*?-----END PUBLIC KEY-----/);
-    if (match) return match[0];
-  }
-  return null;
 }
 
 function parsePayload(raw: unknown): SignedLicensePayload {
@@ -88,6 +80,13 @@ function parsePayload(raw: unknown): SignedLicensePayload {
   const modules = p.modules ?? [];
   if (!Array.isArray(modules) || modules.some((m) => typeof m !== "string" || !m.trim() || m.length > 80))
     throw bad("The module list is a list of module names (empty licenses every module).");
+  const rawFingerprint = p.installation_fingerprint ?? null;
+  const installationFingerprint =
+    rawFingerprint === null || rawFingerprint === ""
+      ? null
+      : typeof rawFingerprint === "string" && /^[0-9a-f]{64}$/.test(rawFingerprint.trim().toLowerCase())
+        ? rawFingerprint.trim().toLowerCase()
+        : (() => { throw bad("The license installation_fingerprint is a SHA-256 hex fingerprint or null."); })();
   const grace = p.grace_days ?? 30;
   if (!Number.isInteger(grace) || (grace as number) < 0 || (grace as number) > 365)
     throw bad("Grace days are a whole number from 0 to 365.");
@@ -105,6 +104,7 @@ function parsePayload(raw: unknown): SignedLicensePayload {
     issued_at: dateOrNull(p.issued_at, "issued_at"),
     expires_at: dateOrNull(p.expires_at, "expires_at"),
     grace_days: grace as number,
+    installation_fingerprint: installationFingerprint,
   };
 }
 
@@ -127,7 +127,7 @@ export function verifySignedLicense(
   if (!publicKeyPem)
     throw new SignedLicenseError(
       "no_vendor_key",
-      "No vendor public key is installed yet (the release placeholder is still in place), so a signed license cannot be verified. Existing use keeps working.",
+      "No vendor public key is entered and enabled in Settings yet, so a signed license cannot be verified. Enter and enable it in Settings > Data > Activation first. Existing use keeps working.",
     );
   let keyFingerprint: string;
   try {
@@ -151,7 +151,7 @@ export function verifySignedLicense(
   const message = Buffer.from(canonicalJson(doc.payload), "utf8");
   let ok: boolean;
   try {
-    ok = signatureBytes.length === 64 && verify(null, message, createPublicKey(publicKeyPem), signatureBytes);
+    ok = verify(null, message, createPublicKey(publicKeyPem), signatureBytes);
   } catch {
     ok = false;
   }
@@ -208,4 +208,26 @@ export function integrityManifestStatus(
     }
   }
   return null;
+}
+
+/** Item 19 decision, mirrored in SQL by license_gate_check (9981 section 4): a bound license
+ * on a different (or unknown) installation refuses new use only; unbound legacy keeps working. */
+export function licenseFingerprintDecision(input: {
+  bound: string | null | undefined;
+  actual: string | null | undefined;
+  /** sales.protection enforce_installation_binding (default true): off = mismatch only warns. */
+  enforceBinding?: boolean;
+  /** sales.protection require_installation_binding (default false): on = an unbound
+   * signed license refuses new use until a bound one is imported. */
+  requireBinding?: boolean;
+}): "allow" | "allow-unbound" | "refuse-new-use" | "refuse-unbound" {
+  const bound = input.bound?.trim().toLowerCase() || null;
+  if (!bound) {
+    return input.requireBinding === true && input.enforceBinding !== false
+      ? "refuse-unbound"
+      : "allow-unbound";
+  }
+  const actual = input.actual?.trim().toLowerCase() || null;
+  if (actual !== null && bound === actual) return "allow";
+  return input.enforceBinding === false ? "allow" : "refuse-new-use";
 }

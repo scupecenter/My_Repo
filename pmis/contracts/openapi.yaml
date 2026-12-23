@@ -4,6 +4,8 @@ info:
   version: 0.15.99994
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.12424 (2026-12-19): activation settings (migration 12424, mirror `db/sql/12424_activation_settings.sql`). Additive. Payment gateway (Stripe, PayPal or generic https) in Settings: sealed secret, real connection test, enable only after a passing test, disable and wipe, real checkout returning the payment URL (`GET`/`PUT /settings/payment`, `POST /settings/payment/test`, `POST /settings/payment/checkout`); the sealed payment secret rotates from the screen (`POST /settings/payment/rotate-secret`: step-up, reason, If-Match, new secret must differ and pass the real connection test before saving, old sealed text discarded, generation and rotation time exposed, secret never returned) and revokes fail-closed (`POST /settings/payment/revoke-secret`: step-up, explicit confirm, sealed text deleted, gateway disabled). Signed-license vendor Ed25519 public key pasted and tested in Settings as the only key source (no server file or environment fallback), used by the sales-readiness import only while enabled (`GET`/`PUT /settings/license-key`, `POST /settings/license-key/test`). Meeting voice: live captions, translation, transcription and voice-over of the translated line with provider (browser, OpenAI, Azure, Deepgram, Google or custom https), sealed key, real connection test, in-meeting controls, and the stored transcript on its meeting under the retention setting (`GET`/`PUT /settings/voice-meeting`, `POST /settings/voice-meeting/test|transcribe|translate|transcript`, `GET /settings/voice-meeting/runtime|transcript`). Added languages: language-pack JSON tested, added, applied in the UI, enabled, disabled and wiped; Arabic and English stay built in (`GET`/`POST /settings/languages`, `POST /settings/languages/test`, `GET`/`DELETE /settings/languages/{code}`, `PUT /settings/languages/{code}/enabled`). Secrets sealed AES-256-GCM with per-setting AAD and never returned; reason, If-Match where versioned, audited.
+    - 0.15.99810 (2026-12-19): license completion contract (migration 99810, mirror `db/sql/99810_license_completion.sql`). Additive. Verify a text key or signed license before activating or importing, writing nothing (`POST /sales-readiness/license/verify`); the license-expiry notice job switch inside the license section (`GET`/`PUT /sales-readiness/license/expiry-job`, reason, step-up, audited). The vendor public key entered in Settings is the only verification key source.
     - 0.15.99994 (2026-12-22, migration 99984, mirror `db/sql/99984_loop_activation_guard.sql`): safe activation for the four fail-closed scheduler loops (sales_readiness, ext_sync, jira_sync, approval_escalation), seeded OFF and never switched by the migration. `GET /settings/loop-activation` lists each loop with its prerequisites, missing keys, latest recorded test and can_activate; `POST /settings/loop-activation/{code}/tests` runs and records the activation test (reason, audited `loop_activation_test`, switches nothing); `PUT /settings/loop-activation/{code}` activates only with every prerequisite holding, a passing test in the last 24 hours, a reason, If-Match and a step-up (audited `loop_activation_update`), and refuses safely naming each missing condition otherwise; deactivation is always allowed with a reason. The generic `PUT /settings/job-registry` can no longer switch one of the four on. The approval_escalation tick now runs on the hourly step behind its registry switch.
     - 0.15.12612 (2026-12-22, migration 12612, mirror `db/sql/12612_client_branding_font_theme.sql`): client branding (white-label, Settings > Client Setup > Branding) gains `font_family` (`default`|`arabic_first`|`system`|`serif`, curated stacks shipped with the product, no external font fetched) and `default_theme` (`user`|`light`|`dark`|`system`, the theme a person with no choice of their own starts in; an explicit personal choice wins) inside the existing guarded `client.branding` setting. Both are optional on `PUT /settings/client-setup/branding` input (old clients keep saving; the database stores the defaults) and always present on the branding read and on the public `GET /ui/public/client-branding` fingerprint while it is served. Same door as 10860: System Admin or an all-regions delegate of `settings` edit, reason, step-up and If-Match, one `client_branding_update` audit row; reset to the built-in look is the same audited save with the defaults. No new table, key, permission or route. Additive, off by default.
     - 0.15.99996 (2026-12-12): state-kind colour overrides (L4-4, v2 wave 0, migrations 99995 and 99996). Additive. The setting `state_kinds.colours` (one colour per kind, or null for the shared default tone): `GET /settings/state-kind-colours` (every signed-in user) and `PUT /settings/state-kind-colours` (System Admin, reason, If-Match, audited `state_kind_colours_update`). The eight reconciled kinds default to null; the ten PMO kinds (project health on-track/at-risk/late, gate outcome pass/conditional/kill, risk low/medium/high/critical) carry their named colours. No new notification type, no grant change beyond the new functions.
@@ -36027,6 +36029,593 @@ paths:
               schema: {$ref: '#/components/schemas/OutboundOverview'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/voice-meeting:
+    get:
+      tags: [settings]
+      operationId: getVoiceMeetingSettings
+      summary: Meeting voice settings (captions, translation, transcription, voice-over)
+      description: '0.15.12424. Admin settings view. Provider (browser, OpenAI, Azure, Deepgram, Google or custom https), languages and switches; the key is sealed and never returned.'
+      responses:
+        '200':
+          description: The meeting voice settings.
+          headers: { ETag: {$ref: '#/components/headers/ETag'} }
+          content: { application/json: { schema: {$ref: '#/components/schemas/VoiceMeetingSettings'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: putVoiceMeetingSettings
+      summary: Save meeting voice settings
+      description: '0.15.12424. Admin settings edit, If-Match and a reason required, audited. Enabling runs the real provider connection test first; a failed test saves nothing.'
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: {$ref: '#/components/schemas/VoiceMeetingSettingsInput'} } }
+      responses:
+        '200':
+          description: The saved settings.
+          headers: { ETag: {$ref: '#/components/headers/ETag'} }
+          content: { application/json: { schema: {$ref: '#/components/schemas/VoiceMeetingSettings'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/voice-meeting/test:
+    post:
+      tags: [settings]
+      operationId: testVoiceMeetingSettings
+      summary: Test the meeting voice provider connection
+      description: '0.15.12424. Admin settings edit. Real probe against the provider door; nothing is saved.'
+      requestBody:
+        required: true
+        content: { application/json: { schema: {$ref: '#/components/schemas/VoiceMeetingSettingsInput'} } }
+      responses:
+        '200':
+          description: The test verdict.
+          content: { application/json: { schema: {$ref: '#/components/schemas/ActivationTestResult'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/voice-meeting/runtime:
+    get:
+      tags: [settings]
+      operationId: getVoiceMeetingRuntime
+      summary: Live in-meeting voice configuration
+      description: '0.15.12424. Switches, provider and languages for the in-meeting controls; never the key.'
+      responses:
+        '200':
+          description: The runtime configuration.
+          content: { application/json: { schema: {$ref: '#/components/schemas/VoiceMeetingRuntime'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /settings/voice-meeting/transcribe:
+    post:
+      tags: [settings]
+      operationId: transcribeVoiceMeeting
+      summary: Transcribe one meeting audio chunk
+      description: '0.15.12424. Sends the chunk to the configured provider transcription door; the browser provider transcribes on the device and is refused here.'
+      requestBody:
+        required: true
+        content: { application/json: { schema: {$ref: '#/components/schemas/VoiceTranscribeInput'} } }
+      responses:
+        '200':
+          description: The transcript text.
+          content: { application/json: { schema: {$ref: '#/components/schemas/VoiceTranscribeResult'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/voice-meeting/translate:
+    post:
+      tags: [settings]
+      operationId: translateVoiceMeeting
+      summary: Translate one meeting caption line
+      description: '0.15.12424. Sends the line to the configured provider translation door; the target language must be enabled in Settings.'
+      requestBody:
+        required: true
+        content: { application/json: { schema: {$ref: '#/components/schemas/VoiceTranslateInput'} } }
+      responses:
+        '200':
+          description: The translated text.
+          content: { application/json: { schema: {$ref: '#/components/schemas/VoiceTranslateResult'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/voice-meeting/transcript:
+    get:
+      tags: [settings]
+      operationId: listVoiceMeetingTranscript
+      summary: Stored transcript lines of one meeting
+      description: '0.15.12424. Meeting participants only; lines older than the retention setting are purged first. Readable while meeting voice is off so history survives a switch-off.'
+      parameters:
+        - { name: meeting_id, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The stored transcript lines, oldest first.
+          content: { application/json: { schema: {$ref: '#/components/schemas/VoiceTranscriptList'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [settings]
+      operationId: recordVoiceMeetingTranscript
+      summary: Store one transcript line on its meeting
+      description: '0.15.12424. Meeting participants only, and only while store_transcript is on in Settings; lines older than the retention setting are purged first and the audit row carries lengths only.'
+      requestBody:
+        required: true
+        content: { application/json: { schema: {$ref: '#/components/schemas/VoiceTranscriptInput'} } }
+      responses:
+        '200':
+          description: The stored line id and time.
+          content: { application/json: { schema: {$ref: '#/components/schemas/VoiceTranscriptRecorded'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/payment:
+    get:
+      tags: [settings]
+      operationId: getPaymentSettings
+      summary: Payment gateway settings (activation)
+      description: |
+        0.15.12424 (2026-12-19, activation; migration 12424). Admin settings view.
+        The secret is sealed and never returned; `has_secret` says whether one is stored.
+      responses:
+        '200':
+          description: The payment gateway settings.
+          headers: { ETag: {$ref: '#/components/headers/ETag'} }
+          content: { application/json: { schema: {$ref: '#/components/schemas/PaymentSettings'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: putPaymentSettings
+      summary: Save payment gateway settings (activation)
+      description: |
+        0.15.12424. Admin settings edit, If-Match and a reason required, audited.
+        Enabling runs the real connection test first; a failed test saves nothing.
+        Stripe, PayPal or a generic https gateway; the secret is sealed (AES-256-GCM).
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: {$ref: '#/components/schemas/PaymentSettingsInput'} } }
+      responses:
+        '200':
+          description: The saved settings.
+          headers: { ETag: {$ref: '#/components/headers/ETag'} }
+          content: { application/json: { schema: {$ref: '#/components/schemas/PaymentSettings'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/payment/test:
+    post:
+      tags: [settings]
+      operationId: testPaymentSettings
+      summary: Test the payment gateway connection (activation)
+      description: '0.15.12424. Admin settings edit. Real probe: Stripe account, PayPal OAuth token, or the generic test path (SSRF-checked). Nothing is saved.'
+      requestBody:
+        required: true
+        content: { application/json: { schema: {$ref: '#/components/schemas/PaymentTestInput'} } }
+      responses:
+        '200':
+          description: The test verdict.
+          content: { application/json: { schema: {$ref: '#/components/schemas/ActivationTestResult'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/payment/rotate-secret:
+    post:
+      tags: [settings]
+      operationId: rotatePaymentSecret
+      summary: Rotate the sealed payment secret (activation)
+      description: '0.15.12424. Admin settings edit, step-up, If-Match and a reason required, audited. The new secret must differ from the sealed one and pass the real connection test against the stored provider and host before anything is saved; on success the old sealed text is discarded and the secret generation advances. The secret is never returned.'
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: {$ref: '#/components/schemas/PaymentSecretRotateInput'} } }
+      responses:
+        '200':
+          description: The payment gateway settings after rotation.
+          headers: { ETag: {$ref: '#/components/headers/ETag'} }
+          content: { application/json: { schema: {$ref: '#/components/schemas/PaymentSettings'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/payment/revoke-secret:
+    post:
+      tags: [settings]
+      operationId: revokePaymentSecret
+      summary: Revoke the sealed payment secret (activation)
+      description: '0.15.12424. Admin settings edit, step-up, explicit confirm, If-Match and a reason required, audited. The sealed text is deleted and the gateway is disabled; checkout fails closed until a new secret is entered and tested.'
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: {$ref: '#/components/schemas/PaymentSecretRevokeInput'} } }
+      responses:
+        '200':
+          description: The payment gateway settings after revocation.
+          headers: { ETag: {$ref: '#/components/headers/ETag'} }
+          content: { application/json: { schema: {$ref: '#/components/schemas/PaymentSettings'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/payment/checkout:
+    post:
+      tags: [settings]
+      operationId: createPaymentCheckout
+      summary: Create an invoice checkout at the enabled gateway (activation 33)
+      description: '0.15.12424. Admin settings edit, a reason required. Amount and currency come from the approved invoice itself; the idempotency key is passed to the provider and recorded on the invoice, so a repeat returns the same session. Success/cancel URLs never prove payment.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [invoice_id, idempotency_key, success_url, cancel_url, reason]
+              properties:
+                invoice_id: { type: string, format: uuid }
+                idempotency_key: { type: string, pattern: '^[A-Za-z0-9_-]{8,128}$' }
+                success_url: { type: string, maxLength: 500 }
+                cancel_url: { type: string, maxLength: 500 }
+                provider: { type: string, enum: [stripe, paypal, generic], description: 'SEC27: name the gateway when several are enabled.' }
+                environment: { type: string, enum: [test, production] }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: The checkout id, payment URL and pending settlement state. Amount, currency and country limits and the 3D Secure policy of the slot are enforced on the server; card data is never accepted.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, url, provider, invoice_id, settlement_state, duplicate]
+                properties:
+                  id: { type: [string, 'null'] }
+                  url: { type: string }
+                  provider: { type: string, enum: [stripe, paypal, generic] }
+                  environment: { type: string, enum: [test, production] }
+                  three_d_secure: { type: string, enum: [off, when_supported, required] }
+                  invoice_id: { type: string, format: uuid }
+                  settlement_state: { type: string }
+                  duplicate: { type: boolean }
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/payment/settlement/status:
+    post:
+      tags: [settings]
+      operationId: paymentSettlementStatus
+      summary: Query and apply the gateway settlement state of an invoice (activation 33)
+      description: '0.15.12424. Admin settings edit, a reason required. Asks the gateway (Stripe session, PayPal order/capture, generic status path) and applies the state to the invoice once; amount/currency mismatch records an exception instead of closing the invoice.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [invoice_id, reason]
+              properties:
+                invoice_id: { type: string, format: uuid }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: The applied settlement state.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [invoice_id, settlement_state]
+                properties:
+                  invoice_id: { type: string, format: uuid }
+                  provider: { type: string }
+                  gateway_ref: { type: string }
+                  settlement_state: { type: string }
+                  duplicate: { type: boolean }
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/payment/webhook:
+    post:
+      tags: [settings]
+      operationId: paymentWebhook
+      summary: Signed payment webhook (activation 33)
+      description: '0.15.12424. Public route authenticated only by the sealed webhook secret signature (Stripe-Signature t/v1, or x-payment-signature sha256= for PayPal/generic). Unsigned, stale or amount-mismatched events change nothing; event ids are deduplicated on the invoice.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, description: 'The provider event payload, signed over the raw body.' }
+      responses:
+        '200':
+          description: The applied settlement state.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [received, invoice_id, settlement_state]
+                properties:
+                  received: { type: boolean }
+                  invoice_id: { type: string, format: uuid }
+                  settlement_state: { type: string }
+                  duplicate: { type: boolean }
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/payment/refund:
+    post:
+      tags: [settings]
+      operationId: refundPayment
+      summary: Refund a settled invoice payment (SEC27)
+      description: 'SEC27-20261221-01. Admin settings edit, step-up, explicit confirm and a reason required, audited. Full or partial refund on the gateway/environment that took the money, deterministic idempotency key; a provider refusal alerts the System Admins and changes nothing.'
+      requestBody:
+        required: true
+        content: { application/json: { schema: {$ref: '#/components/schemas/PaymentRefundInput'} } }
+      responses:
+        '200':
+          description: The refund reference and the new settlement state.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [invoice_id, settlement_state]
+                properties:
+                  invoice_id: { type: string, format: uuid }
+                  provider: { type: string }
+                  environment: { type: string }
+                  refund_ref: { type: string }
+                  amount_minor: { type: integer }
+                  currency: { type: string }
+                  refunded_amount_minor: { type: integer }
+                  settlement_state: { type: string, enum: [refunded, partially_refunded] }
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/payment/cancel:
+    post:
+      tags: [settings]
+      operationId: cancelPaymentCheckout
+      summary: Cancel a pending invoice checkout (SEC27)
+      description: 'SEC27-20261221-01. Admin settings edit, step-up, explicit confirm and a reason required, audited. Stripe expires the session, a generic gateway is called on its cancel path, an uncaptured PayPal order is cancelled locally.'
+      requestBody:
+        required: true
+        content: { application/json: { schema: {$ref: '#/components/schemas/PaymentCancelInput'} } }
+      responses:
+        '200':
+          description: The cancelled settlement state.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [invoice_id, settlement_state]
+                properties:
+                  invoice_id: { type: string, format: uuid }
+                  provider: { type: string }
+                  environment: { type: string }
+                  gateway_ref: { type: string }
+                  settlement_state: { type: string, enum: [cancelled] }
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/payment/webhook/{provider}/{environment}:
+    post:
+      tags: [settings]
+      operationId: paymentWebhookSlot
+      summary: Signed payment webhook for one gateway/environment slot (SEC27)
+      description: 'SEC27-20261221-01. Public route authenticated only by that slot sealed webhook secret signature; a test secret can never settle a production invoice, and event ids are deduplicated so a replay changes nothing.'
+      parameters:
+        - { name: provider, in: path, required: true, schema: { type: string, enum: [stripe, paypal, generic] } }
+        - { name: environment, in: path, required: true, schema: { type: string, enum: [test, production] } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, description: 'The provider event payload, signed over the raw body.' }
+      responses:
+        '200':
+          description: The applied settlement state.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [received, settlement_state]
+                properties:
+                  received: { type: boolean }
+                  invoice_id: { type: string, format: uuid }
+                  settlement_state: { type: string }
+                  duplicate: { type: boolean }
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/license-key:
+    get:
+      tags: [settings]
+      operationId: getLicenseVendorKey
+      summary: Signed-license vendor key settings (activation)
+      description: '0.15.12424. Admin settings view. The key itself is not returned; its fingerprint is.'
+      responses:
+        '200':
+          description: The vendor key settings.
+          headers: { ETag: {$ref: '#/components/headers/ETag'} }
+          content: { application/json: { schema: {$ref: '#/components/schemas/LicenseKeySettings'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: putLicenseVendorKey
+      summary: Save the signed-license vendor key (activation)
+      description: |
+        0.15.12424. Admin settings edit, If-Match and a reason required, audited.
+        Paste the Ed25519 public key PEM in Settings instead of a server file; enabling
+        tests it first. The sales-readiness import prefers this key while enabled.
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled, reason]
+              properties:
+                enabled: { type: boolean }
+                public_key_pem: { type: string, maxLength: 4000 }
+                clear_key: { type: boolean }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: The saved settings.
+          headers: { ETag: {$ref: '#/components/headers/ETag'} }
+          content: { application/json: { schema: {$ref: '#/components/schemas/LicenseKeySettings'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/license-key/test:
+    post:
+      tags: [settings]
+      operationId: testLicenseVendorKey
+      summary: Test a vendor public key (activation)
+      description: '0.15.12424. Admin settings edit. The key must be readable Ed25519; a sample signed license document is verified when given.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [public_key_pem]
+              properties:
+                public_key_pem: { type: string, maxLength: 4000 }
+                document: { description: 'An optional sample signed license document.' }
+      responses:
+        '200':
+          description: The test verdict with the key fingerprint.
+          content: { application/json: { schema: {$ref: '#/components/schemas/ActivationTestResult'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/languages:
+    get:
+      tags: [settings]
+      operationId: listAddedLanguages
+      summary: Added language packs (activation)
+      description: '0.15.12424. The language packs added in Settings; Arabic and English stay built in.'
+      responses:
+        '200':
+          description: The added languages.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, version]
+                properties:
+                  items: { type: array, items: {$ref: '#/components/schemas/LanguagePackInfo'} }
+                  version: { type: integer }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [settings]
+      operationId: saveAddedLanguage
+      summary: Add or replace a language pack (activation)
+      description: '0.15.12424. Admin settings edit, a reason required, audited. The pack is tested first; a structurally invalid pack saves nothing, an incomplete pack saves as a draft only, and enabling requires 100% completeness against English.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [pack, reason]
+              properties:
+                pack: {$ref: '#/components/schemas/LanguagePack'}
+                enabled: { type: boolean }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: The saved language state.
+          content: { application/json: { schema: {$ref: '#/components/schemas/LanguagePackState'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/languages/test:
+    post:
+      tags: [settings]
+      operationId: testAddedLanguage
+      summary: Test a language pack without saving it (activation)
+      description: '0.15.12424. Admin settings edit. Shape, key count (1 to 20000) and completeness against the built-in English reference (missing, empty, placeholder mismatches, extra keys) are checked; ok only at 100%.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [pack]
+              properties:
+                pack: {$ref: '#/components/schemas/LanguagePack'}
+      responses:
+        '200':
+          description: The test verdict.
+          content: { application/json: { schema: {$ref: '#/components/schemas/ActivationTestResult'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/languages/{code}:
+    get:
+      tags: [settings]
+      operationId: getAddedLanguage
+      summary: One enabled language pack, live (activation)
+      description: '0.15.12424. 404 while the pack is absent, off or incomplete; extra keys are stripped.'
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The language pack translations.
+          content: { application/json: { schema: {$ref: '#/components/schemas/LanguagePack'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    delete:
+      tags: [settings]
+      operationId: wipeAddedLanguage
+      summary: Wipe an added language pack (activation)
+      description: '0.15.12424. Admin settings edit, a reason required, audited.'
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: The pack was wiped.
+          content: { application/json: { schema: {$ref: '#/components/schemas/LanguagePackState'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/languages/{code}/enabled:
+    put:
+      tags: [settings]
+      operationId: setAddedLanguageEnabled
+      summary: Enable or disable an added language pack (activation)
+      description: '0.15.12424. Admin settings edit, a reason required, audited.'
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled, reason]
+              properties:
+                enabled: { type: boolean }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: The new state.
+          content: { application/json: { schema: {$ref: '#/components/schemas/LanguagePackState'} } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /settings/marketplace/approvals:
     get:
       tags: [settings]
@@ -41161,6 +41750,63 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/SalesReadinessLicense'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /sales-readiness/license/verify:
+    post:
+      tags: [settings]
+      operationId: verifySalesLicense
+      summary: Verify a license key or signed license before activating or importing it (0.15.9981)
+      description: |
+        0.15.9981 (license completion, migration 9981). Checks a text key, a signed license document, or both, and writes nothing: the key is hashed in the API and only its fingerprint prefix comes back, and a text key alone never proves the vendor while a signed license is required. A signed document is verified offline against the vendor public key entered in Settings (`license.vendor_key`, the only key source). Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SalesLicenseVerifyInput'}
+      responses:
+        '200':
+          description: The verification result; nothing was activated or imported.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesLicenseVerifyResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /sales-readiness/license/expiry-job:
+    get:
+      tags: [settings]
+      operationId: getSalesLicenseExpiryJob
+      summary: The license-expiry notice job switch (0.15.9981)
+      description: |
+        0.15.9981 (license completion, migration 9981). The `sales_readiness` registry switch that runs the license-expiry notices, read inside the license section itself (`license_expiry_job_json`). Needs `admin.settings` view (403 `action_forbidden`).
+      responses:
+        '200':
+          description: The expiry-notice job switch.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesLicenseExpiryJob'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setSalesLicenseExpiryJob
+      summary: Switch the license-expiry notices on or off (0.15.9981)
+      description: |
+        0.15.9981 (license completion, migration 9981). Switches the `sales_readiness` license-expiry notices on or off from the license section (`license_expiry_job_set`; reason 3 to 500 characters, audited `license_expiry_job_update`). Needs a fresh re-authentication (401 `step_up_required` otherwise) and `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+      x-db-path: license_expiry_job_set
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SalesLicenseExpiryJobInput'}
+      responses:
+        '200':
+          description: The expiry-notice job switch after the change.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesLicenseExpiryJob'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
@@ -85889,6 +86535,319 @@ components:
           minimum: 1
           maximum: 30
           description: '0.15.29 (migration 0113): the working days a task may stay idle before the stale-task counter counts it (default 2). Optional on a save; absent keeps the stored value.'
+    VoiceMeetingSettings:
+      type: object
+      additionalProperties: false
+      required: [enabled, captions_enabled, translation_enabled, transcription_enabled, voiceover_enabled, voiceover_rate, provider, base_url, region, model, translation_model, source_language, target_languages, store_transcript, retention_days, has_secret, version]
+      properties:
+        enabled: { type: boolean }
+        captions_enabled: { type: boolean }
+        translation_enabled: { type: boolean }
+        transcription_enabled: { type: boolean }
+        voiceover_enabled: { type: boolean }
+        voiceover_rate: { type: number, minimum: 0.5, maximum: 2 }
+        provider: { type: string, enum: [browser, openai, azure, deepgram, google, custom] }
+        base_url: { type: string }
+        region: { type: string }
+        model: { type: string }
+        translation_model: { type: string }
+        source_language: { type: string }
+        target_languages: { type: array, items: { type: string } }
+        store_transcript: { type: boolean }
+        retention_days: { type: integer }
+        has_secret: { type: boolean }
+        version: { type: integer }
+    VoiceMeetingSettingsInput:
+      type: object
+      additionalProperties: false
+      properties:
+        enabled: { type: boolean }
+        captions_enabled: { type: boolean }
+        translation_enabled: { type: boolean }
+        transcription_enabled: { type: boolean }
+        voiceover_enabled: { type: boolean }
+        voiceover_rate: { type: number, minimum: 0.5, maximum: 2 }
+        provider: { type: string, enum: [browser, openai, azure, deepgram, google, custom] }
+        base_url: { type: string }
+        region: { type: string }
+        model: { type: string }
+        translation_model: { type: string }
+        source_language: { type: string }
+        target_languages: { type: array, items: { type: string } }
+        store_transcript: { type: boolean }
+        retention_days: { type: integer, minimum: 1, maximum: 3650 }
+        secret: { type: string, writeOnly: true }
+        clear_secret: { type: boolean }
+        reason: { type: string }
+    VoiceMeetingRuntime:
+      type: object
+      additionalProperties: false
+      required: [enabled, captions_enabled, translation_enabled, transcription_enabled, voiceover_enabled, voiceover_rate, store_transcript, provider, source_language, target_languages]
+      properties:
+        enabled: { type: boolean }
+        captions_enabled: { type: boolean }
+        translation_enabled: { type: boolean }
+        transcription_enabled: { type: boolean }
+        voiceover_enabled: { type: boolean }
+        voiceover_rate: { type: number, minimum: 0.5, maximum: 2 }
+        store_transcript: { type: boolean }
+        provider: { type: string, enum: [browser, openai, azure, deepgram, google, custom] }
+        source_language: { type: string }
+        target_languages: { type: array, items: { type: string } }
+    VoiceTranscribeInput:
+      type: object
+      additionalProperties: false
+      required: [audio_base64]
+      properties:
+        audio_base64: { type: string }
+        mime: { type: string }
+        language: { type: string }
+    VoiceTranscribeResult:
+      type: object
+      additionalProperties: false
+      required: [text, language, provider]
+      properties:
+        text: { type: string }
+        language: { type: [string, 'null'] }
+        provider: { type: string }
+    VoiceTranslateInput:
+      type: object
+      additionalProperties: false
+      required: [text, target_language]
+      properties:
+        text: { type: string }
+        source_language: { type: string }
+        target_language: { type: string }
+    VoiceTranslateResult:
+      type: object
+      additionalProperties: false
+      required: [text, source_language, target_language, provider]
+      properties:
+        text: { type: string }
+        source_language: { type: [string, 'null'] }
+        target_language: { type: string }
+        provider: { type: string }
+    VoiceTranscriptInput:
+      type: object
+      additionalProperties: false
+      required: [meeting_id, text]
+      properties:
+        meeting_id: { type: string, format: uuid }
+        text: { type: string, minLength: 1, maxLength: 5000 }
+        language: { type: string }
+        translated_text: { type: string, minLength: 1, maxLength: 5000 }
+        target_language: { type: string }
+    VoiceTranscriptRecorded:
+      type: object
+      additionalProperties: false
+      required: [id, meeting_id, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        meeting_id: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+    VoiceTranscriptLine:
+      type: object
+      additionalProperties: false
+      required: [id, body, language, translated_body, target_language, author_id, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        body: { type: string }
+        language: { type: [string, 'null'] }
+        translated_body: { type: [string, 'null'] }
+        target_language: { type: [string, 'null'] }
+        author_id: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+    VoiceTranscriptList:
+      type: object
+      additionalProperties: false
+      required: [meeting_id, items]
+      properties:
+        meeting_id: { type: string, format: uuid }
+        items: { type: array, items: {$ref: '#/components/schemas/VoiceTranscriptLine'} }
+    PaymentSettings:
+      type: object
+      description: '0.15.12424 (activation). The payment gateway as stored; the secret is sealed and never returned.'
+      required: [enabled, provider, environment, base_url, client_id, has_secret, currency, test_path, checkout_path, has_webhook_secret, status_path, refund_path, cancel_path, settlement_timeout_minutes, min_amount_minor, max_amount_minor, allowed_currencies, allowed_countries, three_d_secure, secret_generation, secret_rotated_at, secret_revoked_at, gateways, default_gateway, card_storage, version]
+      properties:
+        enabled: { type: boolean }
+        provider: { type: string, enum: [stripe, paypal, generic] }
+        base_url: { type: string }
+        client_id: { type: string }
+        has_secret: { type: boolean }
+        currency: { type: string }
+        test_path: { type: string }
+        checkout_path: { type: string }
+        has_webhook_secret: { type: boolean }
+        status_path: { type: string }
+        settlement_timeout_minutes: { type: integer }
+        secret_generation: { type: integer, description: 'Advances on every secret entry, rotation, revocation or wipe; the secret itself is never returned.' }
+        secret_rotated_at: { type: [string, 'null'], format: date-time }
+        secret_revoked_at: { type: [string, 'null'], format: date-time }
+        environment: { type: string, enum: [test, production], description: 'SEC27: test and production are separate slots with separate sealed secrets; each gateway enables on its own.' }
+        refund_path: { type: string, maxLength: 201 }
+        cancel_path: { type: string, maxLength: 201 }
+        min_amount_minor: { type: integer, minimum: 0, description: 'Minor units; 0 = no minimum.' }
+        max_amount_minor: { type: integer, minimum: 0, description: 'Minor units; 0 = no maximum.' }
+        allowed_currencies: { type: array, items: { type: string, pattern: '^[A-Za-z]{3}$' }, description: 'Empty allows every currency.' }
+        allowed_countries: { type: array, items: { type: string, pattern: '^[A-Za-z]{2}$' }, description: 'Empty allows every country; the country comes from the invoice record.' }
+        three_d_secure: { type: string, enum: [off, when_supported, required] }
+        gateways: { type: array, items: { type: object }, description: 'Every configured gateway/environment slot with its own enabled state; secrets never returned.' }
+        default_gateway: { type: string, description: 'Slot key provider:environment used when a payment names none.' }
+        card_storage: { type: string, enum: [never], description: 'Card data is never accepted or stored; hosted checkout only.' }
+        version: { type: integer }
+    PaymentSettingsInput:
+      type: object
+      description: '0.15.12424 (activation).'
+      required: [enabled, reason]
+      properties:
+        enabled: { type: boolean }
+        provider: { type: string, enum: [stripe, paypal, generic] }
+        base_url: { type: string, maxLength: 500, description: 'An https URL; defaults per provider.' }
+        client_id: { type: string, maxLength: 300 }
+        secret: { type: string, maxLength: 1000, description: 'Write-only; sealed on save, never returned.' }
+        clear_secret: { type: boolean }
+        currency: { type: string, pattern: '^[A-Za-z]{3}$' }
+        test_path: { type: string, maxLength: 201 }
+        checkout_path: { type: string, maxLength: 201 }
+        webhook_secret: { type: string, maxLength: 1000, description: 'Sealed webhook secret, write only; never returned.' }
+        clear_webhook_secret: { type: boolean }
+        status_path: { type: string, maxLength: 201 }
+        settlement_timeout_minutes: { type: integer, minimum: 1, maximum: 10080 }
+        environment: { type: string, enum: [test, production], description: 'SEC27: test and production are separate slots with separate sealed secrets; each gateway enables on its own.' }
+        refund_path: { type: string, maxLength: 201 }
+        cancel_path: { type: string, maxLength: 201 }
+        min_amount_minor: { type: integer, minimum: 0, description: 'Minor units; 0 = no minimum.' }
+        max_amount_minor: { type: integer, minimum: 0, description: 'Minor units; 0 = no maximum.' }
+        allowed_currencies: { type: array, items: { type: string, pattern: '^[A-Za-z]{3}$' }, description: 'Empty allows every currency.' }
+        allowed_countries: { type: array, items: { type: string, pattern: '^[A-Za-z]{2}$' }, description: 'Empty allows every country; the country comes from the invoice record.' }
+        three_d_secure: { type: string, enum: [off, when_supported, required] }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    PaymentTestInput:
+      type: object
+      description: '0.15.12424 (activation). The payment settings without enabled and reason.'
+      properties:
+        provider: { type: string, enum: [stripe, paypal, generic] }
+        base_url: { type: string, maxLength: 500 }
+        client_id: { type: string, maxLength: 300 }
+        secret: { type: string, maxLength: 1000 }
+        clear_secret: { type: boolean }
+        currency: { type: string, pattern: '^[A-Za-z]{3}$' }
+        test_path: { type: string, maxLength: 201 }
+        checkout_path: { type: string, maxLength: 201 }
+        webhook_secret: { type: string, maxLength: 1000, description: 'Sealed webhook secret, write only; never returned.' }
+        clear_webhook_secret: { type: boolean }
+        status_path: { type: string, maxLength: 201 }
+        settlement_timeout_minutes: { type: integer, minimum: 1, maximum: 10080 }
+        environment: { type: string, enum: [test, production], description: 'SEC27: test and production are separate slots with separate sealed secrets; each gateway enables on its own.' }
+        refund_path: { type: string, maxLength: 201 }
+        cancel_path: { type: string, maxLength: 201 }
+        min_amount_minor: { type: integer, minimum: 0, description: 'Minor units; 0 = no minimum.' }
+        max_amount_minor: { type: integer, minimum: 0, description: 'Minor units; 0 = no maximum.' }
+        allowed_currencies: { type: array, items: { type: string, pattern: '^[A-Za-z]{3}$' }, description: 'Empty allows every currency.' }
+        allowed_countries: { type: array, items: { type: string, pattern: '^[A-Za-z]{2}$' }, description: 'Empty allows every country; the country comes from the invoice record.' }
+        three_d_secure: { type: string, enum: [off, when_supported, required] }
+    PaymentSecretRotateInput:
+      type: object
+      description: '0.15.12424 (activation). Rotate the sealed payment secret: the new secret must differ and pass the real connection test before saving.'
+      required: [secret, reason]
+      properties:
+        provider: { type: string, enum: [stripe, paypal, generic] }
+        environment: { type: string, enum: [test, production] }
+        secret: { type: string, minLength: 1, maxLength: 2000 }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    PaymentSecretRevokeInput:
+      type: object
+      description: '0.15.12424 (activation). Revoke the sealed payment secret fail-closed: sealed text deleted, gateway disabled.'
+      required: [confirm, reason]
+      properties:
+        confirm: { type: boolean, enum: [true] }
+        provider: { type: string, enum: [stripe, paypal, generic] }
+        environment: { type: string, enum: [test, production] }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    PaymentRefundInput:
+      type: object
+      description: 'SEC27-20261221-01. Refund a settled invoice payment: admin settings edit, step-up, confirm and reason, audited; amount defaults to the whole remaining refundable sum and partial refunds accumulate.'
+      required: [invoice_id, confirm, reason]
+      properties:
+        invoice_id: { type: string, format: uuid }
+        amount_minor: { type: integer, minimum: 1 }
+        confirm: { type: boolean, enum: [true] }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    PaymentCancelInput:
+      type: object
+      description: 'SEC27-20261221-01. Cancel a pending checkout: admin settings edit, step-up, confirm and reason, audited. A paid payment is refunded, never cancelled.'
+      required: [invoice_id, confirm, reason]
+      properties:
+        invoice_id: { type: string, format: uuid }
+        confirm: { type: boolean, enum: [true] }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    LicenseKeySettings:
+      type: object
+      description: '0.15.12424 (activation). The signed-license vendor key as stored; only its fingerprint is returned.'
+      required: [enabled, has_key, fingerprint, version]
+      properties:
+        enabled: { type: boolean }
+        has_key: { type: boolean }
+        fingerprint: { type: [string, 'null'] }
+        version: { type: integer }
+    LanguagePack:
+      type: object
+      description: '0.15.12424 (activation). One added language pack.'
+      required: [code, name, dir, translations]
+      properties:
+        code: { type: string, pattern: '^[a-z]{2,3}(-[A-Za-z]{2,4})?$' }
+        name: { type: string, minLength: 2, maxLength: 80 }
+        dir: { type: string, enum: [ltr, rtl] }
+        translations: { type: object, additionalProperties: { type: string, maxLength: 2000 } }
+    LanguageCompleteness:
+      type: object
+      description: '0.15.12424 (activation 34). Completeness of an added language pack against the built-in English reference: missing or empty keys and placeholder mismatches block enabling; extra keys are reported and never served. An incomplete pack is a draft only.'
+      required: [complete, total, valid, percent, missing_count, extra_count, error_count, missing, extra, errors, reference_fingerprint]
+      properties:
+        complete: { type: boolean }
+        total: { type: integer }
+        valid: { type: integer }
+        percent: { type: number }
+        missing_count: { type: integer }
+        extra_count: { type: integer }
+        error_count: { type: integer }
+        missing: { type: array, items: { type: string } }
+        extra: { type: array, items: { type: string } }
+        errors: { type: array, items: { type: string } }
+        reference_fingerprint: { type: string }
+        stale: { type: boolean }
+        checked_at: { type: [string, 'null'] }
+    LanguagePackInfo:
+      type: object
+      description: '0.15.12424 (activation).'
+      required: [code, name, dir, enabled, keys, completeness]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        dir: { type: string, enum: [ltr, rtl] }
+        enabled: { type: boolean }
+        keys: { type: integer }
+        completeness: {$ref: '#/components/schemas/LanguageCompleteness'}
+    LanguagePackState:
+      type: object
+      description: '0.15.12424 (activation).'
+      required: [code, version]
+      properties:
+        code: { type: string }
+        enabled: { type: boolean }
+        wiped: { type: boolean }
+        version: { type: integer }
+        completeness: {$ref: '#/components/schemas/LanguageCompleteness'}
+    ActivationTestResult:
+      type: object
+      description: '0.15.12424 (activation). A connection, key or pack test verdict; nothing was saved.'
+      required: [ok, detail]
+      properties:
+        ok: { type: boolean }
+        detail: { type: string }
+        fingerprint: { type: string }
+        keys: { type: integer }
+        completeness: {$ref: '#/components/schemas/LanguageCompleteness'}
     MarketplaceApprovals:
       type: object
       required: [request_ttl_days, alerts, retention_days, version]
@@ -99857,13 +100816,15 @@ components:
     SalesProtectionSettings:
       type: object
       additionalProperties: false
-      required: [enabled, require_signed_license, enforce_seats, enforce_modules, enforce_expiry, warn_days, notify_on_reject, notify_on_gate, notify_on_import, notify_license_expiry, integrity_status, integrity_detail, integrity_checked_at]
+      required: [enabled, require_signed_license, enforce_seats, enforce_modules, enforce_expiry, enforce_installation_binding, require_installation_binding, warn_days, notify_on_reject, notify_on_gate, notify_on_import, notify_license_expiry, integrity_status, integrity_detail, integrity_checked_at]
       properties:
         enabled: { type: boolean }
         require_signed_license: { type: boolean }
         enforce_seats: { type: boolean }
         enforce_modules: { type: boolean }
         enforce_expiry: { type: boolean }
+        enforce_installation_binding: { type: boolean }
+        require_installation_binding: { type: boolean }
         warn_days: { type: integer, minimum: 0, maximum: 365 }
         notify_on_reject: { type: boolean }
         notify_on_gate: { type: boolean }
@@ -99891,7 +100852,7 @@ components:
     SalesSignedLicenseState:
       type: object
       additionalProperties: false
-      required: [status, signed, license_id, issued_to, edition, seat_limit, seats_used, seats_remaining, modules, expires_at, grace_days, grace_ends_at, verified_at, signing_key_fingerprint, signature_fingerprint_prefix, warnings]
+      required: [status, signed, license_id, issued_to, edition, seat_limit, seats_used, seats_remaining, modules, expires_at, grace_days, grace_ends_at, verified_at, signing_key_fingerprint, signature_fingerprint_prefix, installation_fingerprint, actual_installation_fingerprint, fingerprint_match, warnings]
       properties:
         status: { type: string, enum: [not_activated, active, expired, revoked, superseded, unsigned, in_grace] }
         signed: { type: boolean }
@@ -99908,7 +100869,10 @@ components:
         verified_at: { type: [string, 'null'] }
         signing_key_fingerprint: { type: [string, 'null'] }
         signature_fingerprint_prefix: { type: [string, 'null'] }
-        warnings: { type: array, items: { type: string, enum: [unsigned_license, in_grace, expiry_approaching, seats_near_limit] } }
+        installation_fingerprint: { type: [string, 'null'], pattern: '^[0-9a-f]{64}$' }
+        actual_installation_fingerprint: { type: [string, 'null'] }
+        fingerprint_match: { type: [boolean, 'null'] }
+        warnings: { type: array, items: { type: string, enum: [unsigned_license, in_grace, expiry_approaching, seats_near_limit, installation_fingerprint_mismatch] } }
     SalesProtectionEvent:
       type: object
       additionalProperties: false
@@ -99923,11 +100887,12 @@ components:
     SalesProtectionStatus:
       type: object
       additionalProperties: false
-      required: [settings, installed_version, installed_at, update_trust, vendor_key_installed, vendor_key_fingerprint, license, integrity, events]
+      required: [settings, installed_version, installed_at, installation_fingerprint, update_trust, vendor_key_installed, vendor_key_fingerprint, license, integrity, events]
       properties:
         settings: { $ref: '#/components/schemas/SalesProtectionSettings' }
         installed_version: { type: [string, 'null'] }
         installed_at: { type: [string, 'null'] }
+        installation_fingerprint: { type: [string, 'null'] }
         update_trust: { $ref: '#/components/schemas/SalesUpdateTrustSettings' }
         vendor_key_installed: { type: boolean }
         vendor_key_fingerprint: { type: [string, 'null'] }
@@ -99956,6 +100921,7 @@ components:
         issued_at: { type: [string, 'null'] }
         expires_at: { type: [string, 'null'] }
         grace_days: { type: integer, minimum: 0, maximum: 365 }
+        installation_fingerprint: { type: [string, 'null'], pattern: '^[0-9a-f]{64}$' }
     SalesImportSignedLicenseInput:
       type: object
       additionalProperties: false
@@ -99976,6 +100942,63 @@ components:
       properties:
         license: { $ref: '#/components/schemas/SalesSignedLicenseState' }
         already_imported: { type: boolean }
+
+    SalesLicenseVerifyInput:
+      type: object
+      additionalProperties: false
+      description: '0.15.9981 (license completion). A text key, a signed license document, or both; at least one is needed. Nothing is written.'
+      properties:
+        key: { type: string, pattern: '^SHAM-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$' }
+        document:
+          type: object
+          additionalProperties: {}
+          description: 'The signed license document {payload, signature}; verified offline against the vendor key in Settings and never stored. A malformed document answers ok false, it is not a field error.'
+    SalesLicenseVerifyResult:
+      type: object
+      additionalProperties: false
+      required: [require_signed_license, key, document]
+      properties:
+        require_signed_license: { type: boolean }
+        key:
+          type: [object, 'null']
+          additionalProperties: false
+          required: [ok, fingerprint_prefix, would_activate, detail]
+          properties:
+            ok: { type: boolean }
+            fingerprint_prefix: { type: string }
+            would_activate: { type: boolean }
+            detail: { type: string }
+        document:
+          type: [object, 'null']
+          additionalProperties: false
+          required: [ok, detail]
+          properties:
+            ok: { type: boolean }
+            license_id: { type: string }
+            issued_to: { type: string }
+            edition: { type: [string, 'null'], enum: [standard, professional, enterprise, null] }
+            seat_limit: { type: [integer, 'null'] }
+            modules: { type: array, items: { type: string } }
+            expires_at: { type: [string, 'null'] }
+            grace_days: { type: integer }
+            signing_key_fingerprint: { type: string }
+            detail: { type: string }
+    SalesLicenseExpiryJob:
+      type: object
+      additionalProperties: false
+      required: [code, enabled, cadence, updated_at]
+      properties:
+        code: { type: string, enum: [sales_readiness] }
+        enabled: { type: boolean }
+        cadence: { type: string }
+        updated_at: { type: [string, 'null'] }
+    SalesLicenseExpiryJobInput:
+      type: object
+      additionalProperties: false
+      required: [enabled, reason]
+      properties:
+        enabled: { type: boolean }
+        reason: { type: string, minLength: 3, maxLength: 500 }
 
     PlcRequirementTraceInput:
       type: object

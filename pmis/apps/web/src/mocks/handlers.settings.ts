@@ -334,6 +334,39 @@ export { cleanNavLayout, customWidgetItems, flowConfig, getUiFeaturesSection, ou
 let pmoExportState = { default_format: 'pdf', pdf_orientation: 'portrait', site_row_cap: 1500, bulk_max_sites: 50, include_cover: true, notify_on_done: false, pdf_engine_enabled: true, pdf_chromium_path: null as string | null, pdf_no_sandbox: false, updated_at: null as string | null, updated_by: null as { id: string; display_name: string; employee_id: string | null } | null, version: 1, can_edit: true };
 const pmoExportView = () => ({ ...pmoExportState });
 
+let payState: Record<string, unknown> & { enabled: boolean; provider: string; environment: string;
+  base_url: string; client_id: string; has_secret: boolean; currency: string; test_path: string;
+  checkout_path: string; has_webhook_secret: boolean; status_path: string; refund_path: string;
+  cancel_path: string; settlement_timeout_minutes: number; min_amount_minor: number;
+  max_amount_minor: number; allowed_currencies: string[]; allowed_countries: string[];
+  three_d_secure: string; secret_generation: number; secret_rotated_at: string | null;
+  secret_revoked_at: string | null; gateways: unknown[]; default_gateway: string;
+  card_storage: string; version: number } = { enabled: false, provider: 'stripe',
+  environment: 'production', base_url: 'https://api.stripe.com', client_id: '', has_secret: false,
+  currency: 'USD', test_path: '/health', checkout_path: '/checkout', has_webhook_secret: false,
+  status_path: '/status', refund_path: '/refund', cancel_path: '/cancel',
+  settlement_timeout_minutes: 1440, min_amount_minor: 0, max_amount_minor: 0,
+  allowed_currencies: [], allowed_countries: [], three_d_secure: 'when_supported',
+  secret_generation: 0, secret_rotated_at: null, secret_revoked_at: null,
+  gateways: [], default_gateway: 'stripe:production', card_storage: 'never', version: 0 };
+let licState = { enabled: false, has_key: false, fingerprint: null as string | null, version: 0 };
+const voiceTranscriptState: Array<{ id: string; meeting_id: string; body: string;
+  language: string | null; translated_body: string | null;
+  target_language: string | null; author_id: string; created_at: string }> = [];
+let voiceState = { enabled: false, captions_enabled: true, translation_enabled: true,
+  transcription_enabled: true, voiceover_enabled: false, voiceover_rate: 1,
+  provider: 'browser', base_url: '', region: '', model: '',
+  translation_model: '', source_language: 'auto', target_languages: [] as string[],
+  store_transcript: false, retention_days: 30, has_secret: false, version: 0 };
+type LangMock = { code: string; name: string; dir: string; enabled: boolean; keys: number;
+  completeness: { complete: boolean; total: number; valid: number; percent: number; missing_count: number;
+    extra_count: number; error_count: number; missing: string[]; extra: string[]; errors: string[];
+    reference_fingerprint: string; stale: boolean; checked_at: string | null } };
+const langCompleteness = (keys: number): LangMock['completeness'] => ({
+  complete: false, total: keys, valid: keys, percent: 0, missing_count: 0, extra_count: 0, error_count: 0,
+  missing: [], extra: [], errors: [], reference_fingerprint: 'mock', stale: false, checked_at: null });
+let langState: LangMock[] = [];
+let langVersion = 0;
 export const settingsHandlers = [
   // Engine package H (9930-9934): settings screen status and registries, off by default.
   http.get(`${B}/engines/status`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ search: { settings: { enabled: false }, corpora: 0, entries: 0 }, scoring: { settings: { enabled: false }, profiles: 0, history: 0 }, contract: { settings: { enabled: false }, schemas: 0 }, labels: { settings: { enabled: false }, labels: 0, missing_arabic: 0 }, attachments: { settings: { enabled: false }, profiles: 0, attachments: 0 }, can_write: isAdmin() }); }),
@@ -3092,6 +3125,153 @@ export const settingsHandlers = [
   http.get(`${B}/registers/meetings/records/:id/carry-state`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ enabled: settingsState.mcState.enabled, can_carry: false, previous: null, open_count: 0, carried_count: 0, carried_to: [] }); }),
   http.post(`${B}/registers/meetings/records/:id/carry-actions`, () => { const g = guard(); if (g) return g; if (!settingsState.mcState.enabled) return problem(409, 'invalid_transition', 'Carrying open actions is switched off.'); return HttpResponse.json({ carried: 0, skipped: 0, previous_entity_id: null }); }),
   // ------------------------------------------------------------------ system values (contract 0.15.2785)
+  http.get(`${B}/settings/payment`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(payState, tag(payState.version)); }),
+  http.put(`${B}/settings/payment`, async ({ request }) => { const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as Record<string, unknown>;
+    payState = { ...payState, enabled: b.enabled === true, provider: String(b.provider ?? 'stripe'),
+      environment: String(b.environment ?? 'production'),
+      refund_path: String(b.refund_path ?? payState.refund_path),
+      cancel_path: String(b.cancel_path ?? payState.cancel_path),
+      min_amount_minor: Number(b.min_amount_minor ?? 0),
+      max_amount_minor: Number(b.max_amount_minor ?? 0),
+      allowed_currencies: Array.isArray(b.allowed_currencies) ? b.allowed_currencies as string[] : [],
+      allowed_countries: Array.isArray(b.allowed_countries) ? b.allowed_countries as string[] : [],
+      three_d_secure: String(b.three_d_secure ?? 'when_supported'),
+      base_url: String(b.base_url ?? payState.base_url), client_id: String(b.client_id ?? ''),
+      has_secret: b.clear_secret === true ? false : Boolean(b.secret) || payState.has_secret,
+      currency: String(b.currency ?? 'USD'),
+      has_webhook_secret: b.clear_webhook_secret === true ? false : Boolean(b.webhook_secret) || payState.has_webhook_secret,
+      status_path: String(b.status_path ?? payState.status_path),
+      settlement_timeout_minutes: Number(b.settlement_timeout_minutes ?? payState.settlement_timeout_minutes),
+      version: payState.version + 1 };
+    payState.gateways = [{ ...payState, gateways: undefined }];
+    payState.default_gateway = `${payState.provider}:${payState.environment}`;
+    return HttpResponse.json(payState, tag(payState.version)); }),
+  http.post(`${B}/settings/payment/test`, () => { const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ ok: true, detail: 'Connected: the gateway answered with the entered credentials.' }); }),
+  http.post(`${B}/settings/payment/rotate-secret`, async ({ request }) => { const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as Record<string, unknown>;
+    if (!payState.has_secret || !b.secret) return problem(400, 'bad_request', 'No stored secret to rotate.');
+    payState = { ...payState, has_secret: true, secret_generation: payState.secret_generation + 1,
+      secret_rotated_at: new Date().toISOString(), secret_revoked_at: null, version: payState.version + 1 };
+    return HttpResponse.json(payState, tag(payState.version)); }),
+  http.post(`${B}/settings/payment/revoke-secret`, async ({ request }) => { const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as Record<string, unknown>;
+    if (b.confirm !== true || !payState.has_secret) return problem(400, 'bad_request', 'No stored secret to revoke.');
+    payState = { ...payState, enabled: false, has_secret: false, secret_generation: payState.secret_generation + 1,
+      secret_revoked_at: new Date().toISOString(), version: payState.version + 1 };
+    return HttpResponse.json(payState, tag(payState.version)); }),
+  http.post(`${B}/settings/payment/checkout`, async ({ request }) => { const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as Record<string, unknown>;
+    if (!b.invoice_id || !b.idempotency_key) return problem(400, 'bad_request', 'An invoice and idempotency key are required.');
+    return HttpResponse.json({ id: 'cs_mock', url: 'https://pay.example.test/checkout/cs_mock',
+      provider: payState.provider, invoice_id: String(b.invoice_id), settlement_state: 'pending', duplicate: false }); }),
+  http.post(`${B}/settings/payment/settlement/status`, async ({ request }) => { const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as Record<string, unknown>;
+    return HttpResponse.json({ invoice_id: String(b.invoice_id ?? ''), settlement_state: 'paid', duplicate: false }); }),
+  http.post(`${B}/settings/payment/refund`, async ({ request }) => { const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as Record<string, unknown>;
+    if (!b.invoice_id || b.confirm !== true) return problem(400, 'bad_request', 'An invoice and confirm are required.');
+    return HttpResponse.json({ invoice_id: String(b.invoice_id), settlement_state: 'refunded',
+      refunded_amount_minor: Number(b.amount_minor ?? 0) }); }),
+  http.post(`${B}/settings/payment/cancel`, async ({ request }) => { const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as Record<string, unknown>;
+    if (!b.invoice_id || b.confirm !== true) return problem(400, 'bad_request', 'An invoice and confirm are required.');
+    return HttpResponse.json({ invoice_id: String(b.invoice_id), settlement_state: 'cancelled' }); }),
+  http.post(`${B}/settings/payment/webhook`, () =>
+    HttpResponse.json({ received: true, settlement_state: 'paid', duplicate: false })),
+  http.post(`${B}/settings/payment/webhook/:provider/:environment`, () =>
+    HttpResponse.json({ received: true, settlement_state: 'paid', duplicate: false })),
+  http.get(`${B}/settings/voice-meeting`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(voiceState, tag(voiceState.version)); }),
+  http.put(`${B}/settings/voice-meeting`, async ({ request }) => { const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as Record<string, unknown>;
+    voiceState = { ...voiceState, enabled: b.enabled === true,
+      captions_enabled: b.captions_enabled !== false, translation_enabled: b.translation_enabled !== false,
+      transcription_enabled: b.transcription_enabled !== false,
+      voiceover_enabled: b.voiceover_enabled === true,
+      voiceover_rate: Math.min(2, Math.max(0.5, Number(b.voiceover_rate ?? 1) || 1)),
+      provider: String(b.provider ?? 'browser'), base_url: String(b.base_url ?? ''),
+      region: String(b.region ?? ''), model: String(b.model ?? ''),
+      translation_model: String(b.translation_model ?? ''),
+      source_language: String(b.source_language ?? 'auto'),
+      target_languages: Array.isArray(b.target_languages) ? b.target_languages as string[] : [],
+      store_transcript: b.store_transcript === true,
+      retention_days: Number(b.retention_days ?? 30),
+      has_secret: b.clear_secret === true ? false : Boolean(b.secret) || voiceState.has_secret,
+      version: voiceState.version + 1 };
+    return HttpResponse.json(voiceState, tag(voiceState.version)); }),
+  http.post(`${B}/settings/voice-meeting/test`, () => { const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ ok: true, detail: 'The provider answered; the key works.' }); }),
+  http.get(`${B}/settings/voice-meeting/runtime`, () => { const g = guard(); if (g) return g;
+    return HttpResponse.json({ enabled: voiceState.enabled, captions_enabled: voiceState.captions_enabled,
+      translation_enabled: voiceState.translation_enabled,
+      transcription_enabled: voiceState.transcription_enabled,
+      voiceover_enabled: voiceState.voiceover_enabled,
+      voiceover_rate: voiceState.voiceover_rate,
+      store_transcript: voiceState.store_transcript,
+      provider: voiceState.provider,
+      source_language: voiceState.source_language, target_languages: voiceState.target_languages }); }),
+  http.post(`${B}/settings/voice-meeting/transcribe`, () => { const g = guard(); if (g) return g;
+    return HttpResponse.json({ text: 'mock transcript', language: null, provider: voiceState.provider }); }),
+  http.post(`${B}/settings/voice-meeting/translate`, async ({ request }) => { const g = guard(); if (g) return g;
+    const b = (await request.json()) as Record<string, unknown>;
+    return HttpResponse.json({ text: String(b.text ?? ''), source_language: null,
+      target_language: String(b.target_language ?? ''), provider: voiceState.provider }); }),
+  http.get(`${B}/settings/voice-meeting/transcript`, ({ request }) => { const g = guard(); if (g) return g;
+    const meetingId = new URL(request.url).searchParams.get('meeting_id') ?? '';
+    return HttpResponse.json({ meeting_id: meetingId,
+      items: voiceTranscriptState.filter((l) => l.meeting_id === meetingId) }); }),
+  http.post(`${B}/settings/voice-meeting/transcript`, async ({ request }) => { const g = guard(); if (g) return g;
+    const b = (await request.json()) as Record<string, unknown>;
+    const line = { id: `mock-transcript-${voiceTranscriptState.length + 1}`,
+      meeting_id: String(b.meeting_id ?? ''), body: String(b.text ?? ''),
+      language: (b.language as string | undefined) ?? null,
+      translated_body: (b.translated_text as string | undefined) ?? null,
+      target_language: (b.target_language as string | undefined) ?? null,
+      author_id: 'mock-user', created_at: new Date().toISOString() };
+    voiceTranscriptState.push(line);
+    return HttpResponse.json({ id: line.id, meeting_id: line.meeting_id,
+      created_at: line.created_at }); }),
+  http.get(`${B}/settings/license-key`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(licState, tag(licState.version)); }),
+  http.put(`${B}/settings/license-key`, async ({ request }) => { const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as Record<string, unknown>;
+    licState = { enabled: b.enabled === true, has_key: b.clear_key === true ? false : Boolean(b.public_key_pem) || licState.has_key,
+      fingerprint: b.clear_key === true ? null : 'a'.repeat(64), version: licState.version + 1 };
+    return HttpResponse.json(licState, tag(licState.version)); }),
+  http.post(`${B}/settings/license-key/test`, () => { const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ ok: true, detail: 'The key is a readable Ed25519 public key.', fingerprint: 'a'.repeat(64) }); }),
+  http.get(`${B}/settings/languages`, () => { const g = guard(); if (g) return g;
+    return HttpResponse.json({ items: langState, version: langVersion }); }),
+  http.get(`${B}/settings/languages/:code`, ({ params }) => { const g = guard(); if (g) return g;
+    const pack = langState.find((x) => x.code === params.code && x.enabled);
+    return pack ? HttpResponse.json({ code: pack.code, name: pack.name, dir: pack.dir, translations: { 'nav.home': 'Accueil' } })
+      : problem(404, 'not_found', 'Not found'); }),
+  http.post(`${B}/settings/languages/test`, () => { const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ ok: false, detail: 'Draft only: 0% complete against English.', keys: 1,
+      completeness: langCompleteness(1) }); }),
+  http.post(`${B}/settings/languages`, async ({ request }) => { const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as { pack?: { code?: string; name?: string; dir?: string; translations?: Record<string, string> }; enabled?: boolean };
+    const pack = b.pack ?? {};
+    langState = [...langState.filter((x) => x.code !== pack.code),
+      { code: String(pack.code ?? 'fr'), name: String(pack.name ?? 'Français'), dir: pack.dir === 'rtl' ? 'rtl' : 'ltr',
+        enabled: false, keys: Object.keys(pack.translations ?? {}).length,
+        completeness: langCompleteness(Object.keys(pack.translations ?? {}).length) }];
+    langVersion += 1;
+    return HttpResponse.json({ code: String(pack.code ?? 'fr'), enabled: false, version: langVersion,
+      completeness: langCompleteness(Object.keys(pack.translations ?? {}).length) }); }),
+  http.put(`${B}/settings/languages/:code/enabled`, async ({ request, params }) => { const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as { enabled?: boolean };
+    const target = langState.find((x) => x.code === params.code);
+    if (b.enabled === true && target && !target.completeness.complete) {
+      return problem(422, 'validation_failed', 'The language pack was not enabled: it is incomplete against English.');
+    }
+    langState = langState.map((x) => x.code === params.code ? { ...x, enabled: b.enabled === true } : x);
+    langVersion += 1;
+    return HttpResponse.json({ code: String(params.code), enabled: b.enabled === true, version: langVersion,
+      completeness: target?.completeness ?? langCompleteness(0) }); }),
+  http.delete(`${B}/settings/languages/:code`, ({ params }) => { const g = needAdmin(); if (g) return g;
+    langState = langState.filter((x) => x.code !== params.code); langVersion += 1;
+    return HttpResponse.json({ code: String(params.code), wiped: true, version: langVersion }); }),
   http.get(`${B}/settings/system-values/:group`, ({ params }) => { const g = needAdmin(); if (g) return g; const j = svOut(String(params.group)); return j ? HttpResponse.json(j, tag(svState.version)) : problem(404, 'not_found', 'Unknown group'); }),
   http.put(`${B}/settings/system-values/:group`, async ({ request, params }) => {
     const g = needAdmin(); if (g) return g;
@@ -5132,6 +5312,28 @@ http.get(`${B}/settings/notifications-module`, () => { const g = needAdmin(); if
     s.license = { ...s.license, status: 'revoked' };
     return HttpResponse.json(s.license);
   }),
+  http.post(`${B}/sales-readiness/license/verify`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ key?: string; document?: { payload?: Record<string, unknown>; signature?: string } }>(request);
+    const keyOk = b.key ? /^SHAM-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(b.key) : null;
+    return HttpResponse.json({ require_signed_license: true,
+      key: b.key ? { ok: keyOk, fingerprint_prefix: '00000000', would_activate: false,
+        detail: 'The key format is valid, but a text key alone does not activate while a signed license is required.' } : null,
+      document: b.document ? { ok: Boolean(b.document.payload && b.document.signature),
+        license_id: b.document.payload?.license_id, issued_to: b.document.payload?.issued_to,
+        detail: 'The signed license verifies against the installed vendor public key. Nothing was imported.' } : null });
+  }),
+  http.get(`${B}/sales-readiness/license/expiry-job`, () => { const g = guard(); if (g) return g;
+    const s = SR() as ReturnType<typeof SR> & { expiryJob?: boolean };
+    return HttpResponse.json({ code: 'sales_readiness', enabled: s.expiryJob === true, cadence: 'hourly', updated_at: null }); }),
+  http.put(`${B}/sales-readiness/license/expiry-job`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ enabled?: boolean; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR() as ReturnType<typeof SR> & { expiryJob?: boolean };
+    s.expiryJob = b.enabled === true;
+    return HttpResponse.json({ code: 'sales_readiness', enabled: s.expiryJob, cadence: 'hourly', updated_at: new Date().toISOString() });
+  }),
   http.get(`${B}/sales-readiness/setup`, () => { const g = guard(); if (g) return g; const st = srStatus().setup; return HttpResponse.json(st); }),
   http.post(`${B}/sales-readiness/setup/step`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
@@ -5306,21 +5508,21 @@ http.get(`${B}/settings/notifications-module`, () => { const g = needAdmin(); if
   http.get(`${B}/sales-readiness/protection`, () => { const g = guard(); if (g) return g;
     const s = SR() as ReturnType<typeof SR> & { protSettings?: Record<string, unknown>; protEvents?: Record<string, unknown>[]; protLicense?: Record<string, unknown> };
     s.protSettings ??= { enabled: true, require_signed_license: true, enforce_seats: true, enforce_modules: true,
-      enforce_expiry: true, warn_days: 30, notify_on_reject: true, notify_on_gate: true, notify_on_import: true,
+      enforce_expiry: true, enforce_installation_binding: true, require_installation_binding: false, warn_days: 30, notify_on_reject: true, notify_on_gate: true, notify_on_import: true,
       notify_license_expiry: true, integrity_status: 'unknown', integrity_detail: '', integrity_checked_at: null };
-    return HttpResponse.json({ settings: s.protSettings, installed_version: '0.15.9965', installed_at: '2026-12-11T00:00:00.000Z',
+    return HttpResponse.json({ settings: s.protSettings, installed_version: '0.15.9965', installed_at: '2026-12-11T00:00:00.000Z', installation_fingerprint: 'a'.repeat(64),
       update_trust: { require_signed_updates: true, trusted_key_fingerprint: '', allow_downgrade: false, notify_on_reject: true, key_rotation_note: '' },
       vendor_key_installed: false, vendor_key_fingerprint: null,
       license: s.protLicense ?? { status: 'not_activated', signed: false, license_id: null, issued_to: null, edition: null,
         seat_limit: null, seats_used: 1, seats_remaining: null, modules: [], expires_at: null, grace_days: 30,
-        grace_ends_at: null, verified_at: null, signing_key_fingerprint: null, signature_fingerprint_prefix: null, warnings: [] },
+        grace_ends_at: null, verified_at: null, signing_key_fingerprint: null, signature_fingerprint_prefix: null, installation_fingerprint: null, actual_installation_fingerprint: 'a'.repeat(64), fingerprint_match: null, warnings: [] },
       integrity: { status: String(s.protSettings.integrity_status ?? 'unknown'), detail: String(s.protSettings.integrity_detail ?? ''),
         checked_at: null, source: 'settings' },
       events: s.protEvents ?? [] }); }),
   http.get(`${B}/sales-readiness/protection/settings`, () => { const g = guard(); if (g) return g;
     const s = SR() as ReturnType<typeof SR> & { protSettings?: Record<string, unknown>; protVersion?: number };
     s.protSettings ??= { enabled: true, require_signed_license: true, enforce_seats: true, enforce_modules: true,
-      enforce_expiry: true, warn_days: 30, notify_on_reject: true, notify_on_gate: true, notify_on_import: true,
+      enforce_expiry: true, enforce_installation_binding: true, require_installation_binding: false, warn_days: 30, notify_on_reject: true, notify_on_gate: true, notify_on_import: true,
       notify_license_expiry: true, integrity_status: 'unknown', integrity_detail: '', integrity_checked_at: null };
     return HttpResponse.json({ settings: s.protSettings, version: s.protVersion ?? 1 }); }),
   http.put(`${B}/sales-readiness/protection/settings`, async ({ request }) => { const g = needAdmin(); if (g) return g;

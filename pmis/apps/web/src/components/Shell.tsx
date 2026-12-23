@@ -26,7 +26,8 @@ import { wipeFieldData } from '@/lib/fieldPwa';
 import { isAdmin } from '@/lib/perm';
 import { quickCreateItems, siteContext } from '@/lib/quickCreate';
 import { useRecordMemory } from '@/lib/recordMemory';
-import { applyLocale, applyTheme, currentLocale, currentTheme } from '@/i18n';
+import { applyLanguagePack, applyLocale, applyTheme, currentLocale, currentTheme, nextLanguageGeneration, savedLanguageCode } from '@/i18n';
+import { useLanguages } from '@/api/activation';
 import { HYBRID } from '@/lib/hybrid';
 import { UnsavedGuardProvider } from '@/lib/unsavedGuard';
 import { loadPref, savePref as storePref } from '@/lib/localPref';
@@ -276,6 +277,23 @@ function ShellFrame() {
   );
 
   const switchLang = () => { const l = lang === 'en' ? 'ar' : 'en'; void applyLocale(l); savePref({ locale: l }); };
+  // General language switcher (activation 34): built-in Arabic/English plus every enabled,
+  // 100%-complete added pack. Drafts and disabled packs never appear here.
+  const languagePacks = (useLanguages().data?.items ?? [])
+    .filter((p) => p.enabled && p.completeness?.complete);
+  const activePack = savedLanguageCode();
+  const chooseLanguage = async (code: string) => {
+    if (code === 'en' || code === 'ar') { void applyLocale(code); savePref({ locale: code }); return; }
+    const pack = languagePacks.find((p) => p.code === code);
+    if (!pack) return;
+    const generation = nextLanguageGeneration();
+    try {
+      const data = await api.get<{ translations: Record<string, string> }>(`/settings/languages/${code}`);
+      await applyLanguagePack(code, pack.dir, data.translations, generation);
+    } catch (e) {
+      if ((e as { status?: number }).status === 404) void applyLocale(lang);
+    }
+  };
   const switchTheme = () => { const n = theme === 'light' ? 'dark' : 'light'; applyTheme(n); savePref({ theme: n }); };
 
   // TV mode (/dashboard?tv=1): the Dashboard alone, larger, refreshed every minute, for a wall screen. Esc or the button leaves it. Same data and permissions as the normal page.
@@ -351,7 +369,14 @@ function ShellFrame() {
             <Search size={16} /><span className="flex-1 text-start">{t('top.search')}</span><kbd className="mono px-1 text-xs">Ctrl K</kbd>
           </button>
           <button className="btn" data-testid="topbar-export" onClick={() => setExp(true)}><Download size={16} />{t('export.centre')}</button>
-          <button className="btn" data-testid="topbar-lang" aria-label={`${t('top.language')}: ${lang === 'en' ? 'العربية' : 'English'}`} onClick={switchLang}>{lang === 'en' ? 'العربية' : 'English'}</button>
+          {languagePacks.length === 0
+            ? <button className="btn" data-testid="topbar-lang" aria-label={`${t('top.language')}: ${lang === 'en' ? 'العربية' : 'English'}`} onClick={switchLang}>{lang === 'en' ? 'العربية' : 'English'}</button>
+            : <select className="btn" data-testid="topbar-lang" aria-label={t('top.language')}
+                value={activePack ?? lang} onChange={(e) => void chooseLanguage(e.target.value)}>
+                <option value="en">English</option>
+                <option value="ar">العربية</option>
+                {languagePacks.map((p) => <option key={p.code} value={p.code}>{p.name}</option>)}
+              </select>}
           <button className="btn" data-testid="topbar-theme" aria-label={t('top.theme')} onClick={switchTheme}>{theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}</button>
           <ProjectSwitcher />
           <ScreenHelp />

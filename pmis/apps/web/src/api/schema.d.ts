@@ -26428,6 +26428,475 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/voice-meeting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Meeting voice settings (captions, translation, transcription, voice-over)
+         * @description 0.15.12424. Admin settings view. Provider (browser, OpenAI, Azure, Deepgram, Google or custom https), languages and switches; the key is sealed and never returned.
+         */
+        get: operations["getVoiceMeetingSettings"];
+        /**
+         * Save meeting voice settings
+         * @description 0.15.12424. Admin settings edit, If-Match and a reason required, audited. Enabling runs the real provider connection test first; a failed test saves nothing.
+         */
+        put: operations["putVoiceMeetingSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/voice-meeting/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test the meeting voice provider connection
+         * @description 0.15.12424. Admin settings edit. Real probe against the provider door; nothing is saved.
+         */
+        post: operations["testVoiceMeetingSettings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/voice-meeting/runtime": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Live in-meeting voice configuration
+         * @description 0.15.12424. Switches, provider and languages for the in-meeting controls; never the key.
+         */
+        get: operations["getVoiceMeetingRuntime"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/voice-meeting/transcribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Transcribe one meeting audio chunk
+         * @description 0.15.12424. Sends the chunk to the configured provider transcription door; the browser provider transcribes on the device and is refused here.
+         */
+        post: operations["transcribeVoiceMeeting"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/voice-meeting/translate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Translate one meeting caption line
+         * @description 0.15.12424. Sends the line to the configured provider translation door; the target language must be enabled in Settings.
+         */
+        post: operations["translateVoiceMeeting"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/voice-meeting/transcript": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stored transcript lines of one meeting
+         * @description 0.15.12424. Meeting participants only; lines older than the retention setting are purged first. Readable while meeting voice is off so history survives a switch-off.
+         */
+        get: operations["listVoiceMeetingTranscript"];
+        put?: never;
+        /**
+         * Store one transcript line on its meeting
+         * @description 0.15.12424. Meeting participants only, and only while store_transcript is on in Settings; lines older than the retention setting are purged first and the audit row carries lengths only.
+         */
+        post: operations["recordVoiceMeetingTranscript"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/payment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Payment gateway settings (activation)
+         * @description 0.15.12424 (2026-12-19, activation; migration 12424). Admin settings view.
+         *     The secret is sealed and never returned; `has_secret` says whether one is stored.
+         */
+        get: operations["getPaymentSettings"];
+        /**
+         * Save payment gateway settings (activation)
+         * @description 0.15.12424. Admin settings edit, If-Match and a reason required, audited.
+         *     Enabling runs the real connection test first; a failed test saves nothing.
+         *     Stripe, PayPal or a generic https gateway; the secret is sealed (AES-256-GCM).
+         */
+        put: operations["putPaymentSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/payment/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test the payment gateway connection (activation)
+         * @description 0.15.12424. Admin settings edit. Real probe: Stripe account, PayPal OAuth token, or the generic test path (SSRF-checked). Nothing is saved.
+         */
+        post: operations["testPaymentSettings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/payment/rotate-secret": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rotate the sealed payment secret (activation)
+         * @description 0.15.12424. Admin settings edit, step-up, If-Match and a reason required, audited. The new secret must differ from the sealed one and pass the real connection test against the stored provider and host before anything is saved; on success the old sealed text is discarded and the secret generation advances. The secret is never returned.
+         */
+        post: operations["rotatePaymentSecret"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/payment/revoke-secret": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke the sealed payment secret (activation)
+         * @description 0.15.12424. Admin settings edit, step-up, explicit confirm, If-Match and a reason required, audited. The sealed text is deleted and the gateway is disabled; checkout fails closed until a new secret is entered and tested.
+         */
+        post: operations["revokePaymentSecret"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/payment/checkout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create an invoice checkout at the enabled gateway (activation 33)
+         * @description 0.15.12424. Admin settings edit, a reason required. Amount and currency come from the approved invoice itself; the idempotency key is passed to the provider and recorded on the invoice, so a repeat returns the same session. Success/cancel URLs never prove payment.
+         */
+        post: operations["createPaymentCheckout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/payment/settlement/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Query and apply the gateway settlement state of an invoice (activation 33)
+         * @description 0.15.12424. Admin settings edit, a reason required. Asks the gateway (Stripe session, PayPal order/capture, generic status path) and applies the state to the invoice once; amount/currency mismatch records an exception instead of closing the invoice.
+         */
+        post: operations["paymentSettlementStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/payment/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Signed payment webhook (activation 33)
+         * @description 0.15.12424. Public route authenticated only by the sealed webhook secret signature (Stripe-Signature t/v1, or x-payment-signature sha256= for PayPal/generic). Unsigned, stale or amount-mismatched events change nothing; event ids are deduplicated on the invoice.
+         */
+        post: operations["paymentWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/payment/refund": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refund a settled invoice payment (SEC27)
+         * @description SEC27-20261221-01. Admin settings edit, step-up, explicit confirm and a reason required, audited. Full or partial refund on the gateway/environment that took the money, deterministic idempotency key; a provider refusal alerts the System Admins and changes nothing.
+         */
+        post: operations["refundPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/payment/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a pending invoice checkout (SEC27)
+         * @description SEC27-20261221-01. Admin settings edit, step-up, explicit confirm and a reason required, audited. Stripe expires the session, a generic gateway is called on its cancel path, an uncaptured PayPal order is cancelled locally.
+         */
+        post: operations["cancelPaymentCheckout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/payment/webhook/{provider}/{environment}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Signed payment webhook for one gateway/environment slot (SEC27)
+         * @description SEC27-20261221-01. Public route authenticated only by that slot sealed webhook secret signature; a test secret can never settle a production invoice, and event ids are deduplicated so a replay changes nothing.
+         */
+        post: operations["paymentWebhookSlot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/license-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Signed-license vendor key settings (activation)
+         * @description 0.15.12424. Admin settings view. The key itself is not returned; its fingerprint is.
+         */
+        get: operations["getLicenseVendorKey"];
+        /**
+         * Save the signed-license vendor key (activation)
+         * @description 0.15.12424. Admin settings edit, If-Match and a reason required, audited.
+         *     Paste the Ed25519 public key PEM in Settings instead of a server file; enabling
+         *     tests it first. The sales-readiness import prefers this key while enabled.
+         */
+        put: operations["putLicenseVendorKey"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/license-key/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test a vendor public key (activation)
+         * @description 0.15.12424. Admin settings edit. The key must be readable Ed25519; a sample signed license document is verified when given.
+         */
+        post: operations["testLicenseVendorKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/languages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Added language packs (activation)
+         * @description 0.15.12424. The language packs added in Settings; Arabic and English stay built in.
+         */
+        get: operations["listAddedLanguages"];
+        put?: never;
+        /**
+         * Add or replace a language pack (activation)
+         * @description 0.15.12424. Admin settings edit, a reason required, audited. The pack is tested first; a structurally invalid pack saves nothing, an incomplete pack saves as a draft only, and enabling requires 100% completeness against English.
+         */
+        post: operations["saveAddedLanguage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/languages/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test a language pack without saving it (activation)
+         * @description 0.15.12424. Admin settings edit. Shape, key count (1 to 20000) and completeness against the built-in English reference (missing, empty, placeholder mismatches, extra keys) are checked; ok only at 100%.
+         */
+        post: operations["testAddedLanguage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/languages/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One enabled language pack, live (activation)
+         * @description 0.15.12424. 404 while the pack is absent, off or incomplete; extra keys are stripped.
+         */
+        get: operations["getAddedLanguage"];
+        put?: never;
+        post?: never;
+        /**
+         * Wipe an added language pack (activation)
+         * @description 0.15.12424. Admin settings edit, a reason required, audited.
+         */
+        delete: operations["wipeAddedLanguage"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/languages/{code}/enabled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Enable or disable an added language pack (activation)
+         * @description 0.15.12424. Admin settings edit, a reason required, audited.
+         */
+        put: operations["setAddedLanguageEnabled"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/marketplace/approvals": {
         parameters: {
             query?: never;
@@ -30437,6 +30906,50 @@ export interface paths {
          * @description 0.15.9961. Revokes the active license (`license_revoke`; reason 3 to 500 characters, audited `license_revoke`). The fingerprint stays recorded as revoked. Needs a fresh re-authentication (401 `step_up_required` otherwise) and `admin.settings` edit (403 `action_forbidden`).
          */
         post: operations["revokeSalesLicense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/license/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify a license key or signed license before activating or importing it (0.15.9981)
+         * @description 0.15.9981 (license completion, migration 9981). Checks a text key, a signed license document, or both, and writes nothing: the key is hashed in the API and only its fingerprint prefix comes back, and a text key alone never proves the vendor while a signed license is required. A signed document is verified offline against the vendor public key entered in Settings (`license.vendor_key`, the only key source). Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+         */
+        post: operations["verifySalesLicense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/license/expiry-job": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The license-expiry notice job switch (0.15.9981)
+         * @description 0.15.9981 (license completion, migration 9981). The `sales_readiness` registry switch that runs the license-expiry notices, read inside the license section itself (`license_expiry_job_json`). Needs `admin.settings` view (403 `action_forbidden`).
+         */
+        get: operations["getSalesLicenseExpiryJob"];
+        /**
+         * Switch the license-expiry notices on or off (0.15.9981)
+         * @description 0.15.9981 (license completion, migration 9981). Switches the `sales_readiness` license-expiry notices on or off from the license section (`license_expiry_job_set`; reason 3 to 500 characters, audited `license_expiry_job_update`). Needs a fresh re-authentication (401 `step_up_required` otherwise) and `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+         */
+        put: operations["setSalesLicenseExpiryJob"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -67650,6 +68163,329 @@ export interface components {
             /** @description 0.15.29 (migration 0113): the working days a task may stay idle before the stale-task counter counts it (default 2). Optional on a save; absent keeps the stored value. */
             stale_idle_days?: number;
         };
+        VoiceMeetingSettings: {
+            enabled: boolean;
+            captions_enabled: boolean;
+            translation_enabled: boolean;
+            transcription_enabled: boolean;
+            voiceover_enabled: boolean;
+            voiceover_rate: number;
+            /** @enum {string} */
+            provider: "browser" | "openai" | "azure" | "deepgram" | "google" | "custom";
+            base_url: string;
+            region: string;
+            model: string;
+            translation_model: string;
+            source_language: string;
+            target_languages: string[];
+            store_transcript: boolean;
+            retention_days: number;
+            has_secret: boolean;
+            version: number;
+        };
+        VoiceMeetingSettingsInput: {
+            enabled?: boolean;
+            captions_enabled?: boolean;
+            translation_enabled?: boolean;
+            transcription_enabled?: boolean;
+            voiceover_enabled?: boolean;
+            voiceover_rate?: number;
+            /** @enum {string} */
+            provider?: "browser" | "openai" | "azure" | "deepgram" | "google" | "custom";
+            base_url?: string;
+            region?: string;
+            model?: string;
+            translation_model?: string;
+            source_language?: string;
+            target_languages?: string[];
+            store_transcript?: boolean;
+            retention_days?: number;
+            secret?: string;
+            clear_secret?: boolean;
+            reason?: string;
+        };
+        VoiceMeetingRuntime: {
+            enabled: boolean;
+            captions_enabled: boolean;
+            translation_enabled: boolean;
+            transcription_enabled: boolean;
+            voiceover_enabled: boolean;
+            voiceover_rate: number;
+            store_transcript: boolean;
+            /** @enum {string} */
+            provider: "browser" | "openai" | "azure" | "deepgram" | "google" | "custom";
+            source_language: string;
+            target_languages: string[];
+        };
+        VoiceTranscribeInput: {
+            audio_base64: string;
+            mime?: string;
+            language?: string;
+        };
+        VoiceTranscribeResult: {
+            text: string;
+            language: string | null;
+            provider: string;
+        };
+        VoiceTranslateInput: {
+            text: string;
+            source_language?: string;
+            target_language: string;
+        };
+        VoiceTranslateResult: {
+            text: string;
+            source_language: string | null;
+            target_language: string;
+            provider: string;
+        };
+        VoiceTranscriptInput: {
+            /** Format: uuid */
+            meeting_id: string;
+            text: string;
+            language?: string;
+            translated_text?: string;
+            target_language?: string;
+        };
+        VoiceTranscriptRecorded: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            meeting_id: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        VoiceTranscriptLine: {
+            /** Format: uuid */
+            id: string;
+            body: string;
+            language: string | null;
+            translated_body: string | null;
+            target_language: string | null;
+            /** Format: uuid */
+            author_id: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        VoiceTranscriptList: {
+            /** Format: uuid */
+            meeting_id: string;
+            items: components["schemas"]["VoiceTranscriptLine"][];
+        };
+        /** @description 0.15.12424 (activation). The payment gateway as stored; the secret is sealed and never returned. */
+        PaymentSettings: {
+            enabled: boolean;
+            /** @enum {string} */
+            provider: "stripe" | "paypal" | "generic";
+            base_url: string;
+            client_id: string;
+            has_secret: boolean;
+            currency: string;
+            test_path: string;
+            checkout_path: string;
+            has_webhook_secret: boolean;
+            status_path: string;
+            settlement_timeout_minutes: number;
+            /** @description Advances on every secret entry, rotation, revocation or wipe; the secret itself is never returned. */
+            secret_generation: number;
+            /** Format: date-time */
+            secret_rotated_at: string | null;
+            /** Format: date-time */
+            secret_revoked_at: string | null;
+            /**
+             * @description SEC27: test and production are separate slots with separate sealed secrets; each gateway enables on its own.
+             * @enum {string}
+             */
+            environment: "test" | "production";
+            refund_path: string;
+            cancel_path: string;
+            /** @description Minor units; 0 = no minimum. */
+            min_amount_minor: number;
+            /** @description Minor units; 0 = no maximum. */
+            max_amount_minor: number;
+            /** @description Empty allows every currency. */
+            allowed_currencies: string[];
+            /** @description Empty allows every country; the country comes from the invoice record. */
+            allowed_countries: string[];
+            /** @enum {string} */
+            three_d_secure: "off" | "when_supported" | "required";
+            /** @description Every configured gateway/environment slot with its own enabled state; secrets never returned. */
+            gateways: Record<string, never>[];
+            /** @description Slot key provider:environment used when a payment names none. */
+            default_gateway: string;
+            /**
+             * @description Card data is never accepted or stored; hosted checkout only.
+             * @enum {string}
+             */
+            card_storage: "never";
+            version: number;
+        };
+        /** @description 0.15.12424 (activation). */
+        PaymentSettingsInput: {
+            enabled: boolean;
+            /** @enum {string} */
+            provider?: "stripe" | "paypal" | "generic";
+            /** @description An https URL; defaults per provider. */
+            base_url?: string;
+            client_id?: string;
+            /** @description Write-only; sealed on save, never returned. */
+            secret?: string;
+            clear_secret?: boolean;
+            currency?: string;
+            test_path?: string;
+            checkout_path?: string;
+            /** @description Sealed webhook secret, write only; never returned. */
+            webhook_secret?: string;
+            clear_webhook_secret?: boolean;
+            status_path?: string;
+            settlement_timeout_minutes?: number;
+            /**
+             * @description SEC27: test and production are separate slots with separate sealed secrets; each gateway enables on its own.
+             * @enum {string}
+             */
+            environment?: "test" | "production";
+            refund_path?: string;
+            cancel_path?: string;
+            /** @description Minor units; 0 = no minimum. */
+            min_amount_minor?: number;
+            /** @description Minor units; 0 = no maximum. */
+            max_amount_minor?: number;
+            /** @description Empty allows every currency. */
+            allowed_currencies?: string[];
+            /** @description Empty allows every country; the country comes from the invoice record. */
+            allowed_countries?: string[];
+            /** @enum {string} */
+            three_d_secure?: "off" | "when_supported" | "required";
+            reason: string;
+        };
+        /** @description 0.15.12424 (activation). The payment settings without enabled and reason. */
+        PaymentTestInput: {
+            /** @enum {string} */
+            provider?: "stripe" | "paypal" | "generic";
+            base_url?: string;
+            client_id?: string;
+            secret?: string;
+            clear_secret?: boolean;
+            currency?: string;
+            test_path?: string;
+            checkout_path?: string;
+            /** @description Sealed webhook secret, write only; never returned. */
+            webhook_secret?: string;
+            clear_webhook_secret?: boolean;
+            status_path?: string;
+            settlement_timeout_minutes?: number;
+            /**
+             * @description SEC27: test and production are separate slots with separate sealed secrets; each gateway enables on its own.
+             * @enum {string}
+             */
+            environment?: "test" | "production";
+            refund_path?: string;
+            cancel_path?: string;
+            /** @description Minor units; 0 = no minimum. */
+            min_amount_minor?: number;
+            /** @description Minor units; 0 = no maximum. */
+            max_amount_minor?: number;
+            /** @description Empty allows every currency. */
+            allowed_currencies?: string[];
+            /** @description Empty allows every country; the country comes from the invoice record. */
+            allowed_countries?: string[];
+            /** @enum {string} */
+            three_d_secure?: "off" | "when_supported" | "required";
+        };
+        /** @description 0.15.12424 (activation). Rotate the sealed payment secret: the new secret must differ and pass the real connection test before saving. */
+        PaymentSecretRotateInput: {
+            /** @enum {string} */
+            provider?: "stripe" | "paypal" | "generic";
+            /** @enum {string} */
+            environment?: "test" | "production";
+            secret: string;
+            reason: string;
+        };
+        /** @description 0.15.12424 (activation). Revoke the sealed payment secret fail-closed: sealed text deleted, gateway disabled. */
+        PaymentSecretRevokeInput: {
+            /** @enum {boolean} */
+            confirm: true;
+            /** @enum {string} */
+            provider?: "stripe" | "paypal" | "generic";
+            /** @enum {string} */
+            environment?: "test" | "production";
+            reason: string;
+        };
+        /** @description SEC27-20261221-01. Refund a settled invoice payment: admin settings edit, step-up, confirm and reason, audited; amount defaults to the whole remaining refundable sum and partial refunds accumulate. */
+        PaymentRefundInput: {
+            /** Format: uuid */
+            invoice_id: string;
+            amount_minor?: number;
+            /** @enum {boolean} */
+            confirm: true;
+            reason: string;
+        };
+        /** @description SEC27-20261221-01. Cancel a pending checkout: admin settings edit, step-up, confirm and reason, audited. A paid payment is refunded, never cancelled. */
+        PaymentCancelInput: {
+            /** Format: uuid */
+            invoice_id: string;
+            /** @enum {boolean} */
+            confirm: true;
+            reason: string;
+        };
+        /** @description 0.15.12424 (activation). The signed-license vendor key as stored; only its fingerprint is returned. */
+        LicenseKeySettings: {
+            enabled: boolean;
+            has_key: boolean;
+            fingerprint: string | null;
+            version: number;
+        };
+        /** @description 0.15.12424 (activation). One added language pack. */
+        LanguagePack: {
+            code: string;
+            name: string;
+            /** @enum {string} */
+            dir: "ltr" | "rtl";
+            translations: {
+                [key: string]: string;
+            };
+        };
+        /** @description 0.15.12424 (activation 34). Completeness of an added language pack against the built-in English reference: missing or empty keys and placeholder mismatches block enabling; extra keys are reported and never served. An incomplete pack is a draft only. */
+        LanguageCompleteness: {
+            complete: boolean;
+            total: number;
+            valid: number;
+            percent: number;
+            missing_count: number;
+            extra_count: number;
+            error_count: number;
+            missing: string[];
+            extra: string[];
+            errors: string[];
+            reference_fingerprint: string;
+            stale?: boolean;
+            checked_at?: string | null;
+        };
+        /** @description 0.15.12424 (activation). */
+        LanguagePackInfo: {
+            code: string;
+            name: string;
+            /** @enum {string} */
+            dir: "ltr" | "rtl";
+            enabled: boolean;
+            keys: number;
+            completeness: components["schemas"]["LanguageCompleteness"];
+        };
+        /** @description 0.15.12424 (activation). */
+        LanguagePackState: {
+            code: string;
+            enabled?: boolean;
+            wiped?: boolean;
+            version: number;
+            completeness?: components["schemas"]["LanguageCompleteness"];
+        };
+        /** @description 0.15.12424 (activation). A connection, key or pack test verdict; nothing was saved. */
+        ActivationTestResult: {
+            ok: boolean;
+            detail: string;
+            fingerprint?: string;
+            keys?: number;
+            completeness?: components["schemas"]["LanguageCompleteness"];
+        };
         MarketplaceApprovals: {
             /** @description 0.15.5073. Days an open request stays open before it expires. */
             request_ttl_days: number;
@@ -78125,6 +78961,8 @@ export interface components {
             enforce_seats: boolean;
             enforce_modules: boolean;
             enforce_expiry: boolean;
+            enforce_installation_binding: boolean;
+            require_installation_binding: boolean;
             warn_days: number;
             notify_on_reject: boolean;
             notify_on_gate: boolean;
@@ -78163,7 +79001,10 @@ export interface components {
             verified_at: string | null;
             signing_key_fingerprint: string | null;
             signature_fingerprint_prefix: string | null;
-            warnings: ("unsigned_license" | "in_grace" | "expiry_approaching" | "seats_near_limit")[];
+            installation_fingerprint: string | null;
+            actual_installation_fingerprint: string | null;
+            fingerprint_match: boolean | null;
+            warnings: ("unsigned_license" | "in_grace" | "expiry_approaching" | "seats_near_limit" | "installation_fingerprint_mismatch")[];
         };
         SalesProtectionEvent: {
             id: string;
@@ -78178,6 +79019,7 @@ export interface components {
             settings: components["schemas"]["SalesProtectionSettings"];
             installed_version: string | null;
             installed_at: string | null;
+            installation_fingerprint: string | null;
             update_trust: components["schemas"]["SalesUpdateTrustSettings"];
             vendor_key_installed: boolean;
             vendor_key_fingerprint: string | null;
@@ -78203,6 +79045,7 @@ export interface components {
             issued_at?: string | null;
             expires_at?: string | null;
             grace_days?: number;
+            installation_fingerprint?: string | null;
         } & {
             [key: string]: unknown;
         };
@@ -78218,6 +79061,47 @@ export interface components {
         SalesImportSignedLicenseResult: {
             license: components["schemas"]["SalesSignedLicenseState"];
             already_imported: boolean;
+        };
+        /** @description 0.15.9981 (license completion). A text key, a signed license document, or both; at least one is needed. Nothing is written. */
+        SalesLicenseVerifyInput: {
+            key?: string;
+            /** @description The signed license document {payload, signature}; verified offline against the vendor key in Settings and never stored. A malformed document answers ok false, it is not a field error. */
+            document?: {
+                [key: string]: unknown;
+            };
+        };
+        SalesLicenseVerifyResult: {
+            require_signed_license: boolean;
+            key: {
+                ok: boolean;
+                fingerprint_prefix: string;
+                would_activate: boolean;
+                detail: string;
+            } | null;
+            document: {
+                ok: boolean;
+                license_id?: string;
+                issued_to?: string;
+                /** @enum {string|null} */
+                edition?: "standard" | "professional" | "enterprise" | null;
+                seat_limit?: number | null;
+                modules?: string[];
+                expires_at?: string | null;
+                grace_days?: number;
+                signing_key_fingerprint?: string;
+                detail: string;
+            } | null;
+        };
+        SalesLicenseExpiryJob: {
+            /** @enum {string} */
+            code: "sales_readiness";
+            enabled: boolean;
+            cadence: string;
+            updated_at: string | null;
+        };
+        SalesLicenseExpiryJobInput: {
+            enabled: boolean;
+            reason: string;
         };
         PlcRequirementTraceInput: {
             projectId: string;
@@ -124322,6 +125206,847 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    getVoiceMeetingSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The meeting voice settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceMeetingSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putVoiceMeetingSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoiceMeetingSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description The saved settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceMeetingSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    testVoiceMeetingSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoiceMeetingSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description The test verdict. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivationTestResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getVoiceMeetingRuntime: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The runtime configuration. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceMeetingRuntime"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    transcribeVoiceMeeting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoiceTranscribeInput"];
+            };
+        };
+        responses: {
+            /** @description The transcript text. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceTranscribeResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    translateVoiceMeeting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoiceTranslateInput"];
+            };
+        };
+        responses: {
+            /** @description The translated text. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceTranslateResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listVoiceMeetingTranscript: {
+        parameters: {
+            query: {
+                meeting_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stored transcript lines, oldest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceTranscriptList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    recordVoiceMeetingTranscript: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoiceTranscriptInput"];
+            };
+        };
+        responses: {
+            /** @description The stored line id and time. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceTranscriptRecorded"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPaymentSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The payment gateway settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putPaymentSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description The saved settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    testPaymentSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentTestInput"];
+            };
+        };
+        responses: {
+            /** @description The test verdict. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivationTestResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    rotatePaymentSecret: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentSecretRotateInput"];
+            };
+        };
+        responses: {
+            /** @description The payment gateway settings after rotation. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    revokePaymentSecret: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentSecretRevokeInput"];
+            };
+        };
+        responses: {
+            /** @description The payment gateway settings after revocation. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    createPaymentCheckout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    invoice_id: string;
+                    idempotency_key: string;
+                    success_url: string;
+                    cancel_url: string;
+                    /**
+                     * @description SEC27: name the gateway when several are enabled.
+                     * @enum {string}
+                     */
+                    provider?: "stripe" | "paypal" | "generic";
+                    /** @enum {string} */
+                    environment?: "test" | "production";
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The checkout id, payment URL and pending settlement state. Amount, currency and country limits and the 3D Secure policy of the slot are enforced on the server; card data is never accepted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string | null;
+                        url: string;
+                        /** @enum {string} */
+                        provider: "stripe" | "paypal" | "generic";
+                        /** @enum {string} */
+                        environment?: "test" | "production";
+                        /** @enum {string} */
+                        three_d_secure?: "off" | "when_supported" | "required";
+                        /** Format: uuid */
+                        invoice_id: string;
+                        settlement_state: string;
+                        duplicate: boolean;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    paymentSettlementStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    invoice_id: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The applied settlement state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        invoice_id: string;
+                        provider?: string;
+                        gateway_ref?: string;
+                        settlement_state: string;
+                        duplicate?: boolean;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    paymentWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description The applied settlement state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        received: boolean;
+                        /** Format: uuid */
+                        invoice_id: string;
+                        settlement_state: string;
+                        duplicate?: boolean;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    refundPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentRefundInput"];
+            };
+        };
+        responses: {
+            /** @description The refund reference and the new settlement state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        invoice_id: string;
+                        provider?: string;
+                        environment?: string;
+                        refund_ref?: string;
+                        amount_minor?: number;
+                        currency?: string;
+                        refunded_amount_minor?: number;
+                        /** @enum {string} */
+                        settlement_state: "refunded" | "partially_refunded";
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    cancelPaymentCheckout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentCancelInput"];
+            };
+        };
+        responses: {
+            /** @description The cancelled settlement state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        invoice_id: string;
+                        provider?: string;
+                        environment?: string;
+                        gateway_ref?: string;
+                        /** @enum {string} */
+                        settlement_state: "cancelled";
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    paymentWebhookSlot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: "stripe" | "paypal" | "generic";
+                environment: "test" | "production";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description The applied settlement state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        received: boolean;
+                        /** Format: uuid */
+                        invoice_id?: string;
+                        settlement_state: string;
+                        duplicate?: boolean;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getLicenseVendorKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The vendor key settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LicenseKeySettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putLicenseVendorKey: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    public_key_pem?: string;
+                    clear_key?: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The saved settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LicenseKeySettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    testLicenseVendorKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    public_key_pem: string;
+                    /** @description An optional sample signed license document. */
+                    document?: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The test verdict with the key fingerprint. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivationTestResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listAddedLanguages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The added languages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["LanguagePackInfo"][];
+                        version: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    saveAddedLanguage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    pack: components["schemas"]["LanguagePack"];
+                    enabled?: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The saved language state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LanguagePackState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    testAddedLanguage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    pack: components["schemas"]["LanguagePack"];
+                };
+            };
+        };
+        responses: {
+            /** @description The test verdict. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivationTestResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getAddedLanguage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The language pack translations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LanguagePack"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    wipeAddedLanguage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The pack was wiped. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LanguagePackState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setAddedLanguageEnabled: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The new state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LanguagePackState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     getMarketplaceApprovals: {
         parameters: {
             query?: never;
@@ -131041,6 +132766,82 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SalesReadinessLicense"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    verifySalesLicense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalesLicenseVerifyInput"];
+            };
+        };
+        responses: {
+            /** @description The verification result; nothing was activated or imported. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesLicenseVerifyResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSalesLicenseExpiryJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The expiry-notice job switch. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesLicenseExpiryJob"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setSalesLicenseExpiryJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalesLicenseExpiryJobInput"];
+            };
+        };
+        responses: {
+            /** @description The expiry-notice job switch after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesLicenseExpiryJob"];
                 };
             };
             401: components["responses"]["Unauthorized"];
