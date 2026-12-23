@@ -208,6 +208,8 @@ import { ScopedSettingsController } from './settings/scoped-settings.controller'
 import { SettingsEngineController } from './settings/settings-engine.controller';
 import { SettingsEngineService } from './settings/settings-engine.service';
 import { ScopedSettingsService } from './settings/scoped-settings.service';
+import { StateKindColoursController } from './settings/state-kind-colours.controller'; // 0.15.99996 (own line)
+import { StateKindColoursService } from './settings/state-kind-colours.service'; // 0.15.99996 (own line)
 import { PmoTypeController } from './settings/pmo-type.controller';
 import { PmoTypeService } from './settings/pmo-type.service';
 import { GIS_AREA_CONTROLLERS, GIS_AREA_PROVIDERS } from './gis/gis-area.providers';
@@ -569,6 +571,7 @@ GuestAccessController,
       SteeringCommitteeController, // 12340 steering committee (item 11, own line)
       ...PMO_BUNDLE_CONTROLLERS, // PMO bundles J-2/J-3/J-4/J-5, governance, rollout (pmo-area.providers)
       ScopedSettingsController, // 0.15.9152 (own line)
+      StateKindColoursController, // 0.15.99996 (own line)
       SettingsEngineController, // 0.15.9640 (own line)
       PmoTypeController, // PMO-13 (own line)
       ...GIS_AREA_CONTROLLERS, // 2770 + 9635 + 12308 ISDP-08 (gis-area.providers)
@@ -698,6 +701,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       SteeringCommitteeService, // 12340 steering committee (item 11, own line)
       ...PMO_BUNDLE_PROVIDERS, // PMO bundles J-2/J-3/J-4/J-5, governance, rollout (pmo-area.providers)
       ScopedSettingsService, // 0.15.9152 (own line)
+      StateKindColoursService, // 0.15.99996 (own line)
       SettingsEngineService, // 0.15.9640 (own line)
       PmoTypeService, // PMO-13 (own line)
       ...GIS_AREA_PROVIDERS, // 2770 + 9635 + 12308 (gis-area.providers)
