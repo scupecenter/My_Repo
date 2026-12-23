@@ -65,6 +65,7 @@ migrations are documented exceptions below, not renames.
 
 | Number | Migration | Owner |
 | --- | --- | --- |
+| 9492 | pmo_unification_documents | #2038 (PMO register unification, documents/library register, decision 397 item 27 (item 28 forms/media/knowledge is #1313/12634, decision 433); within the 100; renumbered from 12618: lexical order after its last dependency 9432/9445/9487 and before the 9979 blanket-force, so its functions and grants on projects/project_members apply on a fresh database; below the 9600 registry range, row kept so the number stays claimed in the one ledger) |
 | 9610 | ai_stack_force_rls | main |
 | 9611 | no_site_caps | main |
 | 9612 | pmo_demand_intake_scoring | #3863 |
