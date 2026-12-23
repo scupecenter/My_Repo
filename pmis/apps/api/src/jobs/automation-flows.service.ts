@@ -9,6 +9,7 @@ import { RuleSaveService } from '../platform/rule-save.service';
 import { MODULES } from '../permissions/catalogue';
 import { customModuleDefs } from '../permissions/custom-modules';
 import { FilterCatalogService } from '../views/filter-catalog.service';
+import type { AuthContext } from '../auth/auth.types';
 import {
   analyzeWorkflowRuns,
   safeReplayPlan,
@@ -33,6 +34,9 @@ import {
  * registry: PMO/engine/record events enter through automation_emit_event, scheduled/state/date/idle/weekly triggers through the daily
  * pending scan, and actions notify/escalate/email/webhook/assign/transition/create/fill/comment/link_proposal/pm_draft execute under
  * the automation.orchestration settings (all OFF by default). A rule never writes an approved record in place. Rules start OFF.
+ * 99982 (the #4127 differences inside this engine): entry_holders audience (reg_entry_holders of the record's register/region),
+ * cross-register rules (register_key optional except date_reached; no conditions tree then), version_created, armed_at anti-flood
+ * on state/version triggers, four seeded OFF starter rules, and the record Automations tab (forRecord).
  */
 
 const reason = z.string().trim().min(3).max(1000);
@@ -52,7 +56,7 @@ const bodySchema = z.intersection(ruleSchema, z.object({ reason }));
 interface AutomationFlow {
   id: string; code: string; name_en: string; name_ar: string;
   trigger: Record<string, unknown>; conditions: Record<string, unknown> | null; actions: Record<string, unknown>[];
-  enabled: boolean; version: number; created_at: string; updated_at: string;
+  enabled: boolean; is_starter: boolean; armed_at: string | null; version: number; created_at: string; updated_at: string;
 }
 
 interface PendingRow {
@@ -101,6 +105,7 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> {
           { kind: 'state_changed', params: ['register_key', 'to'] },
           { kind: 'date_reached', params: ['register_key', 'date_field', 'days_before', 'days_after'] },
           { kind: 'record_idle', params: ['register_key', 'state', 'days'] },
+          { kind: 'version_created', params: ['register_key'] },
           { kind: 'weekly_status_missing', params: [] },
           { kind: 'pmo_event', params: ['event'] },
           { kind: 'engine_event', params: ['source', 'event'] },
@@ -112,7 +117,7 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> {
         record_events: ['created', 'updated', 'field_changed'],
         states: ['submitted', 'in_review', 'approved', 'returned'],
         record_states: ['entry', 'in_review', 'in_approval', 'approved'],
-        audiences: ['system_admin', 'module', 'group', 'role', 'ball_holder', 'explicit'],
+        audiences: ['system_admin', 'module', 'group', 'role', 'ball_holder', 'entry_holders', 'explicit'],
         action_types: ['notify', 'escalate', 'email', 'webhook', 'assign', 'transition', 'create', 'fill', 'comment', 'link_proposal', 'pm_draft'],
         engine_sources: ['pmo', 'approval', 'task', 'register', 'finance', 'integration', 'notification', 'report', 'document', 'calendar', 'settings'],
         registers,
@@ -133,7 +138,7 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> {
     if (rule.conditions === undefined || rule.conditions === null) return;
     const registerKey = trigger.register_key;
     if (typeof registerKey !== 'string' || !registerKey) {
-      throw problems.validation([{ path: '/conditions', code: 'invalid', message: 'Conditions need a register trigger.' }]);
+      throw problems.validation([{ path: '/conditions', code: 'invalid', message: 'Conditions need a trigger with a register_key; a cross-register rule takes no conditions.' }]);
     }
     await this.filters.validate(`register-${registerKey}`, rule.conditions, '/conditions');
   }
@@ -220,9 +225,10 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> {
     await this.requireAdmin();
     const rule = await this.one(id);
     const pending = (await this.db.tx.$queryRaw<{ period_key: string; target: string; target_kind: string }[]>(Prisma.sql`
-      SELECT period_key, target, target_kind FROM automation_flow_pending(${id}::uuid)`));
+      SELECT period_key, target, target_kind FROM automation_flow_pending(${id}::uuid, NULL, true)`));
     let targets = pending;
-    if (rule.conditions) {
+    if (rule.conditions && typeof rule.trigger.register_key !== 'string') targets = [];
+    else if (rule.conditions) {
       const where = await this.filters.compileSystem(`register-${String(rule.trigger.register_key)}`, rule.conditions);
       if (where) {
         const kept = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
@@ -240,12 +246,17 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> {
     const recordIds = targets.filter((t) => t.target_kind === 'record').map((t) => t.target);
     const labels = recordIds.length
       ? new Map((await this.db.tx.$queryRaw<{ id: string; label: string | null }[]>(Prisma.sql`
-          SELECT r.id::text AS id, public.reg_label(r.id) AS label FROM register_records r WHERE r.id = ANY(${recordIds}::uuid[])`)).map((r) => [r.id, r.label]))
+          SELECT r.id::text AS id, coalesce(s.site_code || ' / ', '') || d.name_en || ' v' || r.version_no AS label
+          FROM register_records r JOIN register_definitions d ON d.register_key = r.register_key
+          LEFT JOIN sites s ON s.id = r.site_id WHERE r.id = ANY(${recordIds}::uuid[])`)).map((r) => [r.id, r.label]))
       : new Map<string, string | null>();
     const shown = targets.slice(0, 50);
     return {
       rule_id: id,
       dry_run: true,
+      enabled: rule.enabled,
+      is_starter: rule.is_starter,
+      armed_at: rule.armed_at,
       total: targets.length,
       targets: shown.map((t) => ({ period_key: t.period_key, target: t.target, target_kind: t.target_kind, label: labels.get(t.target) ?? null })),
       actions: rule.actions,
@@ -276,7 +287,8 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> {
     for (const rows of byRule.values()) {
       const first = rows[0]!;
       let targets = rows;
-      if (first.conditions) {
+      if (first.conditions && typeof first.trigger.register_key !== 'string') targets = [];
+      else if (first.conditions) {
         const where = await this.filters.compileSystem(`register-${String(first.trigger.register_key)}`, first.conditions);
         if (where) {
           const kept = await tx.$queryRaw<{ id: string }[]>(Prisma.sql`
@@ -298,6 +310,34 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> {
       }
     }
     return total;
+  }
+
+  /**
+   * GET /register-records/{record_id}/automations (99982): the Automations tab of a record -- what fired for it and the
+   * enabled rules watching its register. Not admin-only: the caller must read the record (view on the register's module,
+   * in its region and project scope, as the register record door decides); anything else answers 404, never a hint the
+   * record exists. record_automations_json checks the same rights again in the database.
+   */
+  async forRecord(auth: AuthContext, recordId: string) {
+    void auth; // region/project scope is read from the request context by AccessService, as in RegistersService
+    if (!/^[0-9a-f-]{36}$/i.test(recordId)) throw problems.validation([{ path: '/record_id', code: 'invalid', message: 'The record id.' }]);
+    const rows = await this.db.tx.$queryRaw<{ register_key: string; module_key: string; region_id: number | null; is_global: boolean; project_id: string | null }[]>(Prisma.sql`
+      SELECT r.register_key, d.module_key, r.region_id, r.is_global, s.project_id::text AS project_id
+      FROM register_records r JOIN register_definitions d ON d.register_key = r.register_key
+      LEFT JOIN sites s ON s.id = r.site_id WHERE r.id = ${recordId}::uuid`);
+    const rec = rows[0];
+    if (!rec) throw problems.notFound('The record does not exist or is not visible to you.');
+    const regs = await this.access.regions(rec.module_key, 'view');
+    if (regs !== null && (regs.length === 0 || (!rec.is_global && (rec.region_id === null || !regs.includes(rec.region_id))))) {
+      throw problems.notFound('The record does not exist or is not visible to you.');
+    }
+    const projs = await this.access.projects(rec.module_key, 'view');
+    if (projs !== null && rec.project_id !== null && !projs.includes(rec.project_id)) {
+      throw problems.notFound('The record does not exist or is not visible to you.');
+    }
+    const j = (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT record_automations_json(${recordId}::uuid) AS j`))[0]!.j;
+    if (j === null) throw problems.notFound('The record does not exist or is not visible to you.');
+    return j;
   }
 
   /** Workflow observability (off by default, read-only): stuck runs, SLA risk, bottleneck and

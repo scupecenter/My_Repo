@@ -117,7 +117,7 @@ export class ReportVisibilityService {
     await this.access.requireAdmin('admin.settings', 'edit');
     await this.stepUp.require(auth);
     return this.door(
-      Prisma.sql`SELECT admin_set_report_role_depth(${level}::text, ${JSON.stringify(body)}::jsonb, ${reason}::text) AS r`,
+      Prisma.sql`SELECT report_role_depth_set(${level}::text, ${JSON.stringify(body)}::jsonb, ${reason}::text) AS r`,
     );
   }
 

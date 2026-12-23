@@ -18,7 +18,7 @@
 -- WHAT THIS ADDS.
 --   1. report_role_depth: the depth of each PMO role level (executive / pmo / delivery) — which intelligence
 --      domains it sees, how deep it may drill, whether variances and audit columns show, whether record drill
---      is allowed. Seeded from the spec; changed only through admin_set_report_role_depth (reason + audit).
+--      is allowed. Seeded from the spec; changed only through report_role_depth_set (reason + audit).
 --   2. membership: the ONE portfolio model of #3913 (pmo_portfolio_members). No report-local
 --      membership table is created; the admin door below writes the canonical tables and the Center
 --      reads them live — membership filters the projects a caller sees.
@@ -243,7 +243,7 @@ REVOKE ALL ON FUNCTION report_engine_registry_json() FROM PUBLIC;
 DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('sham_app','pmis_app')) THEN EXECUTE format('GRANT EXECUTE ON FUNCTION report_engine_registry_json() TO %s', (SELECT string_agg(quote_ident(rolname), ', ') FROM pg_roles WHERE rolname IN ('sham_app','pmis_app'))); END IF; END $$;
 
 -- Sets the depth of one role level (System Admin or full settings delegate + reason + audit).
-CREATE OR REPLACE FUNCTION admin_set_report_role_depth(p_role_level text, p_body jsonb, p_reason text) RETURNS jsonb
+CREATE OR REPLACE FUNCTION report_role_depth_set(p_role_level text, p_body jsonb, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE a uuid := public.app_actor(); cur jsonb;
 BEGIN
@@ -271,8 +271,8 @@ BEGIN
     (SELECT to_jsonb(r) FROM public.report_role_depth r WHERE role_level = p_role_level), btrim(p_reason));
   RETURN (SELECT to_jsonb(r) FROM public.report_role_depth r WHERE role_level = p_role_level);
 END $$;
-REVOKE ALL ON FUNCTION admin_set_report_role_depth(text, jsonb, text) FROM PUBLIC;
-DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('sham_app','pmis_app')) THEN EXECUTE format('GRANT EXECUTE ON FUNCTION admin_set_report_role_depth(text, jsonb, text) TO %s', (SELECT string_agg(quote_ident(rolname), ', ') FROM pg_roles WHERE rolname IN ('sham_app','pmis_app'))); END IF; END $$;
+REVOKE ALL ON FUNCTION report_role_depth_set(text, jsonb, text) FROM PUBLIC;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('sham_app','pmis_app')) THEN EXECUTE format('GRANT EXECUTE ON FUNCTION report_role_depth_set(text, jsonb, text) TO %s', (SELECT string_agg(quote_ident(rolname), ', ') FROM pg_roles WHERE rolname IN ('sham_app','pmis_app'))); END IF; END $$;
 
 -- Seeds or replaces one portfolio membership in the ONE model of #3913:
 -- the portfolio and project are resolved (created by code when absent) and
@@ -336,7 +336,7 @@ DO $$
 DECLARE f text;
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
-    FOREACH f IN ARRAY ARRAY['report_pmo_type()','report_depth_for_type()','report_visibility_for()','report_engine_reconcile()','report_engine_register(uuid, text, text)','report_engine_registry_json()','admin_set_report_role_depth(text, jsonb, text)','report_portfolio_member_set(text, text, uuid, text, text)'] LOOP
+    FOREACH f IN ARRAY ARRAY['report_pmo_type()','report_depth_for_type()','report_visibility_for()','report_engine_reconcile()','report_engine_register(uuid, text, text)','report_engine_registry_json()','report_role_depth_set(text, jsonb, text)','report_portfolio_member_set(text, text, uuid, text, text)'] LOOP
       EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     END LOOP;
   END IF;
