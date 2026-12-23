@@ -49743,6 +49743,13 @@ export interface components {
             /** @enum {string} */
             source: "register_field" | "foreign_key" | "json_ids" | "feature_table" | "manual";
             is_active: boolean;
+            /**
+             * @description Refuse a link field that holds the record itself (LH-11, 0.15.1673).
+             * @example true
+             */
+            block_self: boolean;
+            block_duplicate: boolean;
+            block_loop: boolean;
             sort_order: number;
             version: number;
             link_count: number;
@@ -49754,6 +49761,9 @@ export interface components {
             name_en?: string;
             name_ar?: string | null;
             is_active?: boolean;
+            block_self?: boolean;
+            block_duplicate?: boolean;
+            block_loop?: boolean;
             sort_order?: number;
         };
         ApprovalLimitRow: {
