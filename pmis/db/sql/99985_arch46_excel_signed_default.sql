@@ -6,7 +6,7 @@
 -- An admin may still relax both switches explicitly afterwards in
 -- Settings > Data > Imports > Excel security (reason + If-Match + audit, unchanged).
 -- The identity check already runs before any row is read on every template surface, so a
--- refused file writes nothing. Numbered 99996: renumbered from 99995 (keeper in open #987) on union with main dca61f9696b6 on 2026-12-21; sorts after 10920/9976, whose cfg default it patches in place.
+-- refused file writes nothing. Numbered 99985: renumbered from 99996 on union with main 2026-12-23 (that number is state_kind_colours on main; 99990 is claimed by #4080); sorts after 10920/9976/99975, whose cfg default it patches in place, and before the 9998 definer-door patch.
 DO $$
 DECLARE
   d text;
@@ -32,4 +32,4 @@ INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('arch46_excel_signed_default_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'imports.excel_security',
           'require_signed_template', true, 'allow_legacy_unsigned', false),
-        'ARCH46-26: signed Excel template identity mandatory by default (migration 99996); an admin may relax it explicitly in Settings.');
+        'ARCH46-26: signed Excel template identity mandatory by default (migration 99985); an admin may relax it explicitly in Settings.');

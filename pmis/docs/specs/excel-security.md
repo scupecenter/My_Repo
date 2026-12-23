@@ -30,7 +30,7 @@ order, before a single row is read.
    source, version, header checksum, field-set hash, per-part checksums, the exact sheet set,
    issuer and issue time. The engine verifies it before trusting the template id. A present but
    wrong signature is always refused; an unsigned or foreign template is refused by default
-   (ARCH46-26, migration 99996: `require_signed_template` on, `allow_legacy_unsigned` off)
+   (ARCH46-26, migration 99985: `require_signed_template` on, `allow_legacy_unsigned` off)
    and follows the settings only when an admin relaxes both switches explicitly. The plain
    `_tpl` aliases a surface acts on (`register_key`/`stream`, `data_sheet`) are bound to the
    signed identity, and the issued header structure is exact (an added column refuses the
