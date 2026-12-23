@@ -26,7 +26,17 @@ export function AnnouncementPopup() {
   // overlay intercepted the next click for the whole test budget (#4371 Web, shard 3).
   const state = item ? 'open' : q.isFetched && !q.isFetching ? 'settled' : 'loading';
   const marker = <span hidden data-testid="ann-popup-state" data-state={state} />;
-  if (!item) return marker;
+  if (!item) {
+    // Settled-none marker: the pending list has loaded successfully, no refetch or answer
+    // is in flight and nothing is waiting, so no pop-up is about to appear. The e2e helper
+    // waits for the open state or this marker instead of guessing with a fixed grace
+    // period: under CI load the first pending fetch can land after that grace period, and
+    // the late pop-up then intercepts the next click for the rest of the test
+    // (2026-12-23 #4365 Web: field-capture, phase4b; #4371 Web, shard 3).
+    return q.isSuccess && !q.isFetching && !respond.isPending
+      ? <>{marker}<span hidden aria-hidden="true" data-testid="ann-popup-none" /></>
+      : marker;
+  }
 
   const draft = drafts[item.id] ?? { mode: 'ask', note: '' };
   const set = (d: Partial<Draft>) => setDrafts((x) => ({ ...x, [item.id]: { ...draft, ...d } }));
