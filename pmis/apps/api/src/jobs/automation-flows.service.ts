@@ -246,7 +246,9 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> {
     const recordIds = targets.filter((t) => t.target_kind === 'record').map((t) => t.target);
     const labels = recordIds.length
       ? new Map((await this.db.tx.$queryRaw<{ id: string; label: string | null }[]>(Prisma.sql`
-          SELECT r.id::text AS id, public.reg_label(r.id) AS label FROM register_records r WHERE r.id = ANY(${recordIds}::uuid[])`)).map((r) => [r.id, r.label]))
+          SELECT r.id::text AS id, coalesce(s.site_code || ' / ', '') || d.name_en || ' v' || r.version_no AS label
+          FROM register_records r JOIN register_definitions d ON d.register_key = r.register_key
+          LEFT JOIN sites s ON s.id = r.site_id WHERE r.id = ANY(${recordIds}::uuid[])`)).map((r) => [r.id, r.label]))
       : new Map<string, string | null>();
     const shown = targets.slice(0, 50);
     return {

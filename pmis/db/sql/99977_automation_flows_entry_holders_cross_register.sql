@@ -674,4 +674,13 @@ BEGIN
     GRANT EXECUTE ON FUNCTION automation_flows_json(), admin_automation_flow_save(jsonb, text, uuid, integer),
       automation_flow_pending(uuid, date, boolean), record_automations_json(uuid) TO sham_app;
   END IF;
+  -- record_automations_json (owner pmis_definer) re-checks the project scope through
+  -- app_actor_project_filter (owner pmis_identity_owner, EXECUTE granted to the app role only in 12312):
+  -- the definer owner needs EXECUTE too, or the tab door answers permission denied.
+  IF to_regprocedure('public.app_actor_project_filter(text,"PermissionAction")') IS NOT NULL THEN
+    GRANT EXECUTE ON FUNCTION public.app_actor_project_filter(text, "PermissionAction") TO pmis_definer;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+      GRANT EXECUTE ON FUNCTION public.app_actor_project_filter(text, "PermissionAction") TO sham_definer;
+    END IF;
+  END IF;
 END $$;
