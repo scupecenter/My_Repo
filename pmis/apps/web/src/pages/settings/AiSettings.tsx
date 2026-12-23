@@ -307,6 +307,12 @@ export function AiSettings() {
   const kill = (reason: string) => set.mutate({ version: cur.version, config: trimCfg({ ...cfg, access: 'off' }), reason }, { onSuccess: () => { toast(t('settings.audited')); setKillOpen(false); setDraft(null); } });
   const providerBlock = (kind: AiProviderKind) => {
     const p = cfg.providers[kind];
+    // Item 20: test/discovery scan the SAVED endpoint with the sealed key (never a draft
+    // endpoint, so the key cannot be sent to an unsaved host). While this provider's draft
+    // differs from the saved one, those buttons wait for the save instead of silently
+    // scanning the old endpoint.
+    const savedP = pick(full).providers[kind];
+    const providerDirty = JSON.stringify(p) !== JSON.stringify(savedP);
     return (
       <fieldset className="space-y-2 rounded border border-line p-3" data-testid={`aiset-prov-${kind}`}>
         <legend className="px-1 text-sm font-medium">{t(`aiset.prov_${kind}`)}</legend>
@@ -362,15 +368,16 @@ export function AiSettings() {
         <div className="flex flex-wrap items-center gap-2 text-sm text-mute">
           <button type="button" className="btn" data-testid={`aiset-key-open-${kind}`} onClick={() => { setKeyProvider(kind); setKeyMode('provider'); setKeyOpen(true); }}>{cur.has_key?.[kind] ? t('aiset.key_replace') : t('aiset.key_set')}</button>
           {cur.has_key?.[kind] && <span data-testid={`aiset-key-state-${kind}`}>{t('aiset.key_saved')}</span>}
-          <button type="button" className="btn" data-testid={`aiset-test-${kind}`} disabled={testConn.isPending} onClick={() => testConn.mutate({ provider: kind }, { onSuccess: (r) => toast(t('aiset.test_ok', { model: r.model, ms: r.ms })), onError: (e) => toast(errText(e, t)) })}>{t('aiset.test')}</button>
-          <button type="button" className="btn" data-testid={`aiset-discover-${kind}`} disabled={discover.isPending} onClick={() => discover.mutate({ provider: kind }, { onSuccess: (r) => { const models = r.models.slice(0, 20); setP(kind, { models, default_model: models.includes(p.default_model) ? p.default_model : (models[0] ?? '') }); toast(t('aiset.discover_ok', { count: models.length })); }, onError: (e) => toast(errText(e, t)) })}>{t('aiset.discover')}</button>
+          <button type="button" className="btn" data-testid={`aiset-test-${kind}`} disabled={testConn.isPending || providerDirty} title={providerDirty ? t('aiset.save_before_test') : undefined} onClick={() => testConn.mutate({ provider: kind }, { onSuccess: (r) => toast(t('aiset.test_ok', { model: r.model, ms: r.ms })), onError: (e) => toast(errText(e, t)) })}>{t('aiset.test')}</button>
+          <button type="button" className="btn" data-testid={`aiset-discover-${kind}`} disabled={discover.isPending || providerDirty} title={providerDirty ? t('aiset.save_before_test') : undefined} onClick={() => discover.mutate({ provider: kind }, { onSuccess: (r) => { const models = r.models.slice(0, 20); setP(kind, { models, default_model: models.includes(p.default_model) ? p.default_model : (models[0] ?? '') }); toast(t('aiset.discover_ok', { count: models.length })); }, onError: (e) => toast(errText(e, t)) })}>{t('aiset.discover')}</button>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-sm text-mute">
           <button type="button" className="btn" data-testid={`aiset-embkey-open-${kind}`} onClick={() => { setKeyProvider(kind); setKeyMode('embeddings'); setKeyOpen(true); }}>{cur.has_embeddings_key?.[kind] ? t('aiset.embkey_replace') : t('aiset.embkey_set')}</button>
           {cur.has_embeddings_key?.[kind] && <span data-testid={`aiset-embkey-state-${kind}`}>{t('aiset.embkey_saved')}</span>}
           {cur.has_embeddings_key?.[kind] && <button type="button" className="btn" data-testid={`aiset-embkey-clear-${kind}`} onClick={() => { setKeyProvider(kind); setClearOpen(true); }}>{t('aiset.embkey_clear')}</button>}
-          <button type="button" className="btn" data-testid={`aiset-embtest-${kind}`} disabled={testEmb.isPending} onClick={() => testEmb.mutate({ provider: kind }, { onSuccess: (r) => toast(t('aiset.emb_test_ok', { model: r.model, dimensions: r.dimensions, ms: r.ms })), onError: (e) => toast(errText(e, t)) })}>{t('aiset.emb_test')}</button>
+          <button type="button" className="btn" data-testid={`aiset-embtest-${kind}`} disabled={testEmb.isPending || providerDirty} title={providerDirty ? t('aiset.save_before_test') : undefined} onClick={() => testEmb.mutate({ provider: kind }, { onSuccess: (r) => toast(t('aiset.emb_test_ok', { model: r.model, dimensions: r.dimensions, ms: r.ms })), onError: (e) => toast(errText(e, t)) })}>{t('aiset.emb_test')}</button>
         </div>
+        {providerDirty && <p className="text-sm text-mute" data-testid={`aiset-save-before-test-${kind}`}>{t('aiset.save_before_test')}</p>}
       </fieldset>
     );
   };

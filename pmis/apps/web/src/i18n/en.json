@@ -18194,6 +18194,7 @@
     "emb_test_ok": "Embeddings OK: {{model}} ({{dimensions}} dimensions) in {{ms}} ms",
     "discover": "Discover models",
     "discover_ok": "{{count}} models loaded into the list; save to keep them.",
+    "save_before_test": "Save this provider first: test and model discovery scan the saved endpoint with the sealed key.",
     "save_title": "Save the AI settings",
     "kill_title": "Switch AI off",
     "calls_title": "Calls today",
