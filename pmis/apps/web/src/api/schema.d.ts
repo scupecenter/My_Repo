@@ -3348,6 +3348,7 @@ export interface paths {
          * @description 0.15.9986. Public. Slack signs the request (`X-Slack-Signature: v0=<HMAC-SHA256(signing_secret, 'v0:<ts>:<body>')>`, timestamp at most 300 seconds old; 401 on a bad signature or when inbound is not configured). A `url_verification` challenge is answered with `{"challenge": ...}`.
          */
         post: operations["slackEvents"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -18952,6 +18953,7 @@ export interface paths {
          * @description Admin and step-up. One fixed short input with no workspace data, through the same endpoint rules, external lock and key-source rule as a real embeddings call. Reports the key source actually used and the vector dimensions; writes no ai_calls row.
          */
         post: operations["testAiEmbeddings"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -23210,6 +23212,26 @@ export interface paths {
          * @description 0.15.10460 (package I). Pure compute, nothing stored. Typed edges FS/SS/FF/SF with lag, each type constraining earliest start/finish by its own rule (FS start after predecessor finish, SS start after predecessor start, FF finish after predecessor finish, SF finish after predecessor start); answers the cycle as a closed path, the topological order, the critical (binding) path and the earliest-finish length, shape errors (unknown endpoint, self loop, duplicate), and bounded impact when `impact_from` is given. At most 500 nodes and 2000 edges.
          */
         post: operations["validateDependencyGraph"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/entities/{kind}/{id}/page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The page of any kind of record in the entity catalogue (0.15.1194)
+         * @description 0.15.1194 (LH-9). Read only. Needs the view right and region of the record's own module (404 otherwise). `link_groups` are the links of the link store grouped by the kind (and register) of the other end, only links whose two ends the caller can read and whose module and region the caller holds; `hidden` counts the ends left out. `related` is the same as `GET /entities/{kind}/{id}/related` and is empty for a kind that has none.
+         */
+        get: operations["getEntityPage"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -53721,6 +53743,10 @@ export interface components {
                 local?: boolean;
                 external?: boolean;
             };
+            usage?: {
+                today?: number;
+                mine_today?: number;
+            };
             /** @description A dedicated embeddings key is sealed per provider (0.15.12411). */
             has_embeddings_key?: {
                 local?: boolean;
@@ -53732,10 +53758,6 @@ export interface components {
                 local?: "dedicated" | "provider_fallback" | "provider" | "none";
                 /** @enum {string} */
                 external?: "dedicated" | "provider_fallback" | "provider" | "none";
-            };
-            usage?: {
-                today?: number;
-                mine_today?: number;
             };
         };
         AiCallRow: {
@@ -118652,6 +118674,34 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getEntityPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };
