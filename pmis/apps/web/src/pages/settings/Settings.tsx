@@ -193,6 +193,7 @@ import { SettingsBundle } from './SettingsBundle';
 import { ApprovalEngineSettings } from './ApprovalEngineSettings';
 import { ClientSetupMigrationImport } from './ClientSetupMigrationImport';
 import { ClientSetupChecklist } from './ClientSetupChecklist';
+import { Day0Wizard, SectorBlueprints } from './Day0Blueprints';
 import { SettingsSidebar } from './SettingsSidebar';
 import { SettingsHome } from './SettingsHome';
 import { SettingsGroupPage } from './SettingsGroupPage';
@@ -485,6 +486,7 @@ export function SettingsRoutes() {
           <Route path="footer" element={<ClientFooterSettings />} />
           <Route path="import" element={<ClientSetupMigrationImport />} />
           <Route path="checklist" element={<ClientSetupChecklist />} />
+          <Route path="day0" element={<Day0Wizard />} />
         </Route>
         <Route path="screens" element={<TabFrame tab="screens" />}>
           <Route index element={<Navigate to="dashboard" replace />} />
@@ -543,6 +545,7 @@ export function SettingsRoutes() {
           <Route path="expiry" element={<ExpiryRadar />} />
           <Route path="automation" element={<AutomationCentre />} />
           <Route path="automation-flows" element={<AutomationFlows />} />
+          <Route path="sector-blueprints" element={<SectorBlueprints />} />
           <Route path="orchestration" element={<Orchestration />} />
           <Route path="outbound" element={<OutboundSettings />} />
           <Route path="inbound" element={<InboundSettings />} />
