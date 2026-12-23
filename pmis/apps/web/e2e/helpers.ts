@@ -63,7 +63,16 @@ export async function answerAnnouncements(page: Page, decision: 'agree' | 'disag
   let n = 0;
   for (;;) {
     const popup = page.getByTestId('ann-popup');
-    try { await popup.waitFor({ state: 'visible', timeout: n === 0 ? 5_000 : 1_500 }); } catch { return n; }
+    // Wait for a definitive state, not a guessed delay: the pop-up showing, or the settled
+    // marker AnnouncementPopup renders once the pending list has loaded with nothing to
+    // answer (and no answer in flight). The old 5s/1.5s waits returned early when the lazy
+    // chunk plus query landed late under parallel CI shards, and the overlay then
+    // intercepted the next click (2026-12-23 #4267 Web run 51275488144). The 30s bound is
+    // the suite's standard expect budget; the wait ends as soon as either state is true.
+    await expect.poll(async () =>
+      (await popup.isVisible().catch(() => false)) || (await page.getByTestId('ann-popup-settled').count()) > 0,
+    { timeout: 30_000 }).toBe(true);
+    if (!(await popup.isVisible().catch(() => false))) return n;
     const title = await page.getByTestId('ann-popup-title').textContent();
     if (decision === 'agree') await page.getByTestId('ann-popup-agree').click();
     else { await page.getByTestId('ann-popup-disagree').click(); await page.getByTestId('ann-popup-note').fill(note); await page.getByTestId('ann-popup-submit').click(); }

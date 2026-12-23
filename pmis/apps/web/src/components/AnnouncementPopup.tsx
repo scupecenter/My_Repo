@@ -19,7 +19,13 @@ export function AnnouncementPopup() {
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [err, setErr] = useState<{ id: string; text: string } | null>(null);
   const item = q.data?.[0];
-  if (!item) return null;
+  // Settled marker: the pending list has loaded (or failed), nothing is in flight and no
+  // answer is being recorded, so no pop-up is about to appear. The e2e helper waits for
+  // the pop-up or this marker instead of guessing a delay — under parallel CI shards the
+  // lazy chunk plus query can land after an arbitrary wait, and the late overlay then
+  // intercepts the next click (2026-12-23 #4267 Web run 51275488144: field-capture ar,
+  // phase4b ar, messages helper returned 0).
+  if (!item) return q.isFetched && !q.isFetching && !respond.isPending ? <span hidden data-testid="ann-popup-settled" /> : null;
 
   const draft = drafts[item.id] ?? { mode: 'ask', note: '' };
   const set = (d: Partial<Draft>) => setDrafts((x) => ({ ...x, [item.id]: { ...draft, ...d } }));
