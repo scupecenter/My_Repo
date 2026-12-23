@@ -6,6 +6,7 @@ import { useSaveTransportSetting, useTransportSetting } from '@/api/transportSet
 import { errText } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { SecurityCompletionSettings } from './SecurityCompletionSettings';
 
 /**
  * Settings > Alerts > Mail: the COMPLETE email (SMTP) channel settings (migration 9623). Every field the activation
@@ -169,6 +170,7 @@ export function EmailChannelSettings() {
           </p>
         )}
       </div>
+      <SecurityCompletionSettings />
     </section>
   );
 }
