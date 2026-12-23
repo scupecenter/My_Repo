@@ -2,18 +2,18 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './client';
 
 /** Automation Control Tower (99962): one read model + audited actions. */
-export interface TowerEngine {
+interface TowerEngine {
   key: string; label_en: string; label_ar: string; save_door: string; job_code: string | null;
   setting: { enabled: boolean; priority: number };
   rules: { id: string; code: string; enabled: boolean; effective_enabled: boolean }[];
   total: number; effective: number; error: string | null;
 }
-export interface TowerJob {
+interface TowerJob {
   code: string; label_en: string; label_ar: string; cadence: string; is_active: boolean;
   last_heartbeat: string | null; last_success: string | null; last_outcome: string | null;
   heartbeat: string; success: string; alerts: string[]; retryable: boolean;
 }
-export interface TowerData {
+interface TowerData {
   settings: {
     enabled: boolean; silent_enabled: boolean; notify_admins: boolean;
     heartbeat_stale_minutes: number; success_stale_hours: number; connector_stale_hours: number;
