@@ -55,7 +55,13 @@
 --    notify the delegate, the absent person and the recorder (per settings)
 --    and are audited. The delegation itself is an ordinary delegations row
 --    (from the absent person to the delegate, valid for the absence window),
---    so every existing delegation reader and check applies unchanged.
+--    so every existing delegation reader and check applies unchanged. The
+--    delegation row itself is written only through the identity-owner door
+--    idm_absence_delegation_create / _revoke below (008: delegations are
+--    identity tables, written only by idm_* functions of the identity owner;
+--    the definer trigger never writes them directly), and the beneficiary
+--    backstop accepts that door only against the absence_delegations link
+--    the sync wrote first.
 --
 -- Additive and safe to repeat. No existing door, grant or policy is widened:
 -- the new tables are RLS-forced with named-role policies only, the app role
@@ -702,6 +708,101 @@ VALUES ('absence_delegation', 'Absence approval delegation (expiry notices and b
         'تفويض اعتمادات الغياب (إشعارات الانتهاء والاستكمال)', 'hourly')
 ON CONFLICT (code) DO NOTHING;
 
+-- The identity door for the delegation row. delegations / delegation_grants /
+-- delegation_regions are identity tables (008): the a_idm_backstop trigger
+-- refuses every writer except the identity owner, and the beneficiary
+-- backstop refuses a delegation made in another person's name. Recording an
+-- absence is exactly that (a lead or an admin records it, the delegation is
+-- from the absent person), so the write goes through these two functions,
+-- owned by the identity owner like every idm_* door, executable only by the
+-- definer roles that run absence_delegation_sync / _cancel -- never by the
+-- application role. The create door refuses unless the sync has already
+-- written the matching absence_delegations link (state 'created', no
+-- delegation yet, same people and window): that link, written under the
+-- absence settings, is the proof, and the beneficiary backstop below checks
+-- the same link before it lets the identity owner insert.
+CREATE OR REPLACE FUNCTION public.idm_absence_delegation_create(
+  p_from uuid, p_delegate uuid, p_is_full boolean, p_grants jsonb,
+  p_all_regions boolean, p_regions integer[], p_valid_from timestamptz,
+  p_valid_to timestamptz, p_allow_redelegate boolean, p_reason text) RETURNS uuid
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+-- grant-gate: internal identity door; EXECUTE only for the definer roles, invoked only by absence_delegation_sync (9919), never a direct caller surface.
+DECLARE did uuid; g jsonb;
+BEGIN
+  PERFORM public.idm_need_reason(p_reason);
+  IF p_from IS NULL OR p_delegate IS NULL OR p_delegate = p_from THEN
+    RAISE EXCEPTION 'absence delegation needs two different people' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF p_valid_from IS NULL OR p_valid_to IS NULL OR p_valid_to <= p_valid_from THEN
+    RAISE EXCEPTION 'absence delegation window is empty' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF NOT coalesce(p_is_full, false) AND coalesce(jsonb_array_length(p_grants), 0) = 0 THEN
+    RAISE EXCEPTION 'a delegation needs grants or is_full' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.absence_delegations ad
+                  WHERE ad.from_user_id = p_from AND ad.delegate_user_id = p_delegate
+                    AND ad.state = 'created' AND ad.delegation_id IS NULL
+                    AND ad.valid_from = p_valid_from AND ad.valid_to = p_valid_to) THEN
+    RAISE EXCEPTION 'absence delegation link required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.users x WHERE x.id = p_from AND x.status = 'active' AND x.deleted_at IS NULL)
+     OR NOT EXISTS (SELECT 1 FROM public.users x WHERE x.id = p_delegate AND x.status = 'active' AND x.deleted_at IS NULL) THEN
+    RAISE EXCEPTION 'absence delegation people must be active' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  INSERT INTO public.delegations (from_user_id, target_kind, target_user_id, is_full, all_regions,
+    allow_redelegate, valid_from, valid_to, reason)
+  VALUES (p_from, 'user', p_delegate, coalesce(p_is_full, false), coalesce(p_all_regions, false),
+    coalesce(p_allow_redelegate, false), p_valid_from, p_valid_to, p_reason)
+  RETURNING id INTO did;
+  FOR g IN SELECT * FROM jsonb_array_elements(coalesce(p_grants, '[]'::jsonb)) LOOP
+    INSERT INTO public.delegation_grants VALUES (did, g ->> 'module', (g ->> 'action')::"PermissionAction")
+    ON CONFLICT DO NOTHING;
+  END LOOP;
+  INSERT INTO public.delegation_regions SELECT did, r FROM unnest(coalesce(p_regions, ARRAY[]::integer[])) r
+  ON CONFLICT DO NOTHING;
+  PERFORM public.idm_audit('delegation_created', 'delegation', did::text, NULL,
+    jsonb_build_object('kind', 'user', 'user', p_delegate, 'from_user', p_from, 'grants', p_grants,
+                       'full', p_is_full, 'until', p_valid_to, 'source', 'absence_delegation'), p_reason);
+  RETURN did;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.idm_absence_delegation_revoke(
+  p_id uuid, p_revoked_by uuid, p_reason text) RETURNS void
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+-- grant-gate: internal identity door; EXECUTE only for the definer roles, invoked only by absence_delegation_cancel (9919), never a direct caller surface.
+DECLARE n integer;
+BEGIN
+  PERFORM public.idm_need_reason(p_reason);
+  UPDATE public.delegations
+     SET revoked = true, revoked_at = now(), revoked_by = p_revoked_by
+   WHERE id = p_id AND NOT revoked;
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n > 0 THEN
+    PERFORM public.idm_audit('delegation_revoked', 'delegation', p_id::text, NULL,
+      jsonb_build_object('source', 'absence_delegation'), p_reason);
+  END IF;
+END $$;
+
+-- The beneficiary backstop (008) lets the identity owner insert a delegation
+-- in another person's name only against the absence link above; every other
+-- rule of that trigger is untouched. Patched in place on its stored text
+-- (the data_reset_plan pattern below), once.
+DO $$ DECLARE def text; anchor text := 'IF NEW.from_user_id IS DISTINCT FROM actor THEN'; hits integer; BEGIN
+  def := pg_get_functiondef('public.idm_beneficiary_backstop()'::regprocedure);
+  IF position('absence_delegations' IN def) = 0 THEN
+    hits := (length(def) - length(replace(def, anchor, ''))) / length(anchor);
+    IF hits <> 1 THEN RAISE EXCEPTION 'idm_beneficiary_backstop: expected one delegations actor check, found %', hits; END IF;
+    def := replace(def, anchor,
+      'IF current_user IN (''sham_identity_owner'', ''pmis_identity_owner'') AND NEW.target_kind = ''user'' '
+      || 'AND NEW.target_user_id IS DISTINCT FROM NEW.from_user_id '
+      || 'AND EXISTS (SELECT 1 FROM public.absence_delegations ad WHERE ad.from_user_id = NEW.from_user_id '
+      || 'AND ad.delegate_user_id = NEW.target_user_id AND ad.state = ''created'' AND ad.delegation_id IS NULL '
+      || 'AND ad.valid_from = NEW.valid_from AND ad.valid_to = NEW.valid_to) THEN RETURN NEW; END IF; '
+      || anchor);
+    EXECUTE def;
+  END IF;
+END $$;
+
 -- Who covers this absence, from the settings alone: the stand-in map first,
 -- then the fixed person, then a lead of the absent person (deterministic).
 CREATE OR REPLACE FUNCTION public.absence_delegation_delegate(p_user uuid, p_cfg jsonb) RETURNS uuid
@@ -772,9 +873,8 @@ BEGIN
   SELECT * INTO lk FROM public.absence_delegations WHERE id = p_link FOR UPDATE;
   IF NOT FOUND OR lk.state <> 'created' THEN RETURN; END IF;
   IF lk.delegation_id IS NOT NULL THEN
-    UPDATE public.delegations
-       SET revoked = true, revoked_at = now(), revoked_by = coalesce(public.app_actor(), lk.from_user_id)
-     WHERE id = lk.delegation_id AND NOT revoked;
+    PERFORM public.idm_absence_delegation_revoke(lk.delegation_id,
+      coalesce(public.app_actor(), lk.from_user_id), p_reason);
   END IF;
   UPDATE public.absence_delegations
      SET state = p_event, updated_at = now(),
@@ -869,25 +969,21 @@ BEGIN
     all_regions := regs IS NULL;
     regs := coalesce(regs, ARRAY[]::integer[]);
   END IF;
-  INSERT INTO public.delegations (from_user_id, target_kind, target_user_id, is_full, all_regions,
-    allow_redelegate, valid_from, valid_to, reason)
-  VALUES (ab.user_id, 'user', delegate, is_full, all_regions,
-    coalesce((cfg ->> 'allow_redelegate')::boolean, false), vf, vt,
-    'Approval delegation for the absence ' || ab.from_date || ' to ' || ab.to_date || ' (absence.delegation settings).')
-  RETURNING id INTO did;
-  FOR g IN SELECT * FROM jsonb_array_elements(grants) LOOP
-    INSERT INTO public.delegation_grants VALUES (did, g ->> 'module', (g ->> 'action')::"PermissionAction")
-    ON CONFLICT DO NOTHING;
-  END LOOP;
-  INSERT INTO public.delegation_regions SELECT did, r FROM unnest(regs) r ON CONFLICT DO NOTHING;
+  -- The link first (state 'created', no delegation yet): it is the proof the
+  -- identity door and the beneficiary backstop check. The delegation row is
+  -- then written by the identity owner, never by this definer function.
   INSERT INTO public.absence_delegations
     (absence_id, delegation_id, from_user_id, delegate_user_id, state, valid_from, valid_to, scope, notified_created_at)
-  VALUES (ab.id, did, ab.user_id, delegate, 'created', vf, vt, cfg, now())
-  ON CONFLICT (absence_id) DO UPDATE SET delegation_id = EXCLUDED.delegation_id,
+  VALUES (ab.id, NULL, ab.user_id, delegate, 'created', vf, vt, cfg, now())
+  ON CONFLICT (absence_id) DO UPDATE SET delegation_id = NULL,
     from_user_id = EXCLUDED.from_user_id, delegate_user_id = EXCLUDED.delegate_user_id,
     state = 'created', valid_from = EXCLUDED.valid_from, valid_to = EXCLUDED.valid_to,
     scope = EXCLUDED.scope, notified_created_at = now(),
     notified_cancelled_at = NULL, notified_expired_at = NULL, updated_at = now();
+  did := public.idm_absence_delegation_create(ab.user_id, delegate, is_full, grants, all_regions, regs, vf, vt,
+    coalesce((cfg ->> 'allow_redelegate')::boolean, false),
+    'Approval delegation for the absence ' || ab.from_date || ' to ' || ab.to_date || ' (absence.delegation settings).');
+  UPDATE public.absence_delegations SET delegation_id = did, updated_at = now() WHERE absence_id = ab.id;
   PERFORM public.absence_delegation_notify(ab.id, 'created', ab.user_id, delegate, ab.recorded_by, ab.from_date, ab.to_date);
   PERFORM public.log_audit_write('absence_delegation_created', 'absence', ab.id::text, NULL,
     jsonb_build_object('delegation_id', did, 'delegate_user_id', delegate, 'valid_from', vf, 'valid_to', vt,
@@ -1039,6 +1135,76 @@ DO $$ DECLARE f text; BEGIN
     GRANT EXECUTE ON FUNCTION public.absence_delegation_tick() TO pmis_app;
     GRANT EXECUTE ON FUNCTION public.absence_delegation_status() TO pmis_app;
   END IF;
+END $$;
+
+-- The identity doors belong to the identity owner (008 pattern; the
+-- ren_sham sweep moves pmis_identity_owner ownership to sham_identity_owner
+-- on deployment) and only the definer roles may execute them.
+DO $$ DECLARE f text; r text; own text; BEGIN
+  own := CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_identity_owner') THEN 'pmis_identity_owner'
+              WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_identity_owner') THEN 'sham_identity_owner' END;
+  FOREACH f IN ARRAY ARRAY[
+    'idm_absence_delegation_create(uuid,uuid,boolean,jsonb,boolean,integer[],timestamptz,timestamptz,boolean,text)',
+    'idm_absence_delegation_revoke(uuid,uuid,text)'] LOOP
+    IF own IS NOT NULL THEN EXECUTE format('ALTER FUNCTION public.%s OWNER TO %I', f, own); END IF;
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+    FOREACH r IN ARRAY ARRAY['sham_app', 'pmis_app'] LOOP
+      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+        EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM %I', f, r);
+      END IF;
+    END LOOP;
+    FOREACH r IN ARRAY ARRAY['sham_definer', 'pmis_definer'] LOOP
+      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+        EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO %I', f, r);
+      END IF;
+    END LOOP;
+  END LOOP;
+  -- The identity door and the beneficiary backstop read the link ledger.
+  FOREACH r IN ARRAY ARRAY['sham_identity_owner', 'pmis_identity_owner'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+      EXECUTE format('GRANT SELECT ON public.absence_delegations TO %I', r);
+    END IF;
+  END LOOP;
+END $$;
+
+-- Rights the 9919 surfaces actually run with:
+--   * the entity page reads the manual-link switches as the application role
+--     (relations_manual_links_cfg: the enabled / allow_delete switches the
+--     page itself shows; the other two cfg readers stay definer-internal);
+--   * record_link_end_ok runs as the definer owner and resolves each end
+--     through entity_ref (921: EXECUTE was the application role's only), so
+--     the definer roles get EXECUTE on it -- the edit/region check in
+--     record_link_end_ok is still the gate, a missing or uneditable end
+--     still answers the same not_found;
+--   * the steering mirror trigger and status door read and stamp
+--     message_task_proposals as the definer owner (2895 granted it to
+--     nobody), and the mirror / absence-delegate resolution reads
+--     groups / group_members / users, the absence sync reads delegations;
+--   * the shared helpers the 9919 definer functions call.
+DO $$ DECLARE r text; f text; BEGIN
+  FOREACH r IN ARRAY ARRAY['sham_app', 'pmis_app'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.relations_manual_links_cfg() TO %I', r);
+    END IF;
+  END LOOP;
+  FOREACH r IN ARRAY ARRAY['sham_definer', 'pmis_definer'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.entity_ref(text, uuid) TO %I', r);
+      EXECUTE format('GRANT SELECT, UPDATE ON public.message_task_proposals TO %I', r);
+      EXECUTE format('GRANT SELECT ON public.groups, public.group_members, public.users, public.delegations TO %I', r);
+      FOREACH f IN ARRAY ARRAY[
+        'app_actor()', 'app_can(text,text)', 'app_can(text,"PermissionAction")', 'app_ctx_get(text)',
+        'app_user_is_system_admin(uuid)', 'calc_require_reason(text)',
+        'wf_actor_regions(text,"PermissionAction")', 'wf_err(text,jsonb)',
+        'rsn_leads_person(uuid,uuid)', 'rsn_user_regions(uuid)',
+        'log_audit_write(text,text,text,jsonb,jsonb,text,uuid,integer,uuid,boolean)',
+        'notify_emit(uuid[],text,text,text,text,uuid,integer,text,text,interval)'] LOOP
+        IF to_regprocedure('public.' || f) IS NOT NULL THEN
+          EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO %I', f, r);
+        END IF;
+      END LOOP;
+    END IF;
+  END LOOP;
 END $$;
 
 -- Data reset coverage: the two ledgers follow their sources (KEEP with the
