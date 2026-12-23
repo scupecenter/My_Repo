@@ -25362,7 +25362,7 @@ paths:
                   items:
                     type: array
                     items: {$ref: '#/components/schemas/Holiday'}
-                  summary: '{$ref: ''#/components/schemas/HolidaySummary''}'
+                  summary: {$ref: '#/components/schemas/HolidaySummary'}
         '401': {$ref: '#/components/responses/Unauthorized'}
     post:
       tags: [calendar]
@@ -30293,7 +30293,7 @@ paths:
                           required: [key, on, badge_en, badge_ar, default]
                           properties:
                             key: {type: string}
-                            description: '{type: [string, ''null'']}'
+                            description: {type: [string, 'null']}
                             'on': {type: boolean}
                             badge_en: {type: string}
                             badge_ar: {type: string}
@@ -69334,7 +69334,7 @@ components:
               from: {type: [object, 'null'], additionalProperties: true}
               blocked: {type: [string, 'null'], enum: [invalid_code, new_column_incomplete, system_column, conversion_blocked, unknown_section, unknown_list, null]}
               impact: {type: [object, 'null'], additionalProperties: true}
-        summary: '{type: object, additionalProperties: {type: integer}}'
+        summary: {type: object, additionalProperties: {type: integer}}
         blocked_count: {type: integer}
         needs_two_people: {type: boolean}
         reverts_id: {type: [string, 'null'], format: uuid}
@@ -72722,7 +72722,7 @@ components:
         code: { type: string, pattern: '^[A-Z][A-Z0-9_]{1,40}$' }
         name_en: { type: string }
         name_ar: { type: string }
-        description: '{ type: string }'
+        description: { type: string }
         is_active: { type: boolean, default: true }
         grants: { type: array, items: { $ref: '#/components/schemas/PermissionGrant' } }
         field_rules: { type: array, items: { $ref: '#/components/schemas/FieldRule' } }
@@ -75704,7 +75704,7 @@ components:
         url_hash: { type: string, pattern: '^[0-9a-f]{64}$', description: 'The cache key: sha256 of the normalized URL. The sender hide names it.' }
         state: { type: string, enum: [pending, ready, failed, refused] }
         title: { type: [string, 'null'] }
-        description: '{ type: [string, ''null''] }'
+        description: { type: [string, 'null'] }
         image_url: { type: [string, 'null'], description: 'Hotlinked from the source host when the reader shows images.' }
         site_name: { type: [string, 'null'] }
         fetched_at: { type: [string, 'null'], format: date-time }
@@ -76032,7 +76032,7 @@ components:
       required: [health, summary]
       properties:
         health: { type: string, enum: [on_track, at_risk, off_track] }
-        summary: '{ type: string, minLength: 1, maxLength: 4000 }'
+        summary: { type: string, minLength: 1, maxLength: 4000 }
     MessageThread:
       type: object
       required: [id, subject, participants, original, replies]
@@ -77897,7 +77897,7 @@ components:
         entry_date: { type: string, format: date }
         amount: { type: number, description: '0.15.9613. Signed; never zero.' }
         currency: { type: string, pattern: '^[A-Z]{3}$' }
-        description: '{ type: string, maxLength: 1000 }'
+        description: { type: string, maxLength: 1000 }
     PmoLedgerMatchInput:
       type: object
       required: [reason, invoice_entity_id, amount]
@@ -84866,7 +84866,7 @@ components:
       properties:
         owner_door: { type: [string, 'null'], pattern: '^[a-z][a-z0-9_]*$', maxLength: 128 }
         screen: { type: [string, 'null'], description: 'A Settings route, or the literal no screen.' }
-        description: '{ type: [string, ''null''], maxLength: 500 }'
+        description: { type: [string, 'null'], maxLength: 500 }
         reason: { $ref: '#/components/schemas/Reason' }
     MailPolicyInput:
       type: object
@@ -87017,7 +87017,7 @@ components:
         key: {type: string}
         value: {description: "The value: boolean, integer, or string."}
         type: {type: string}
-        description: '{type: string}'
+        description: {type: string}
       required: [key, value]
     PmoBaselineSettings:
       type: object
@@ -90714,7 +90714,7 @@ components:
         region_id: {type: integer, minimum: 1, maximum: 99, description: 'Required for a region update; optional for a team update (omitted = all regions).'}
         team: {type: string, maxLength: 50, description: 'Required for a team update: a code of the StatusUpdateTeam list (Settings > Registers > Lists).'}
         health: {$ref: '#/components/schemas/StatusHealth'}
-        summary: '{type: string, minLength: 1, maxLength: 4000}'
+        summary: {type: string, minLength: 1, maxLength: 4000}
     StatusUpdatePatch:
       type: object
       additionalProperties: false
@@ -93586,7 +93586,7 @@ components:
               related_party_type: { type: string, enum: [supplier, user, organisation] }
               related_party_id: { type: [string, 'null'], format: uuid }
               related_party_ref: { type: [string, 'null'], maxLength: 300 }
-              description: '{ type: string, minLength: 3, maxLength: 1000 }'
+              description: { type: string, minLength: 3, maxLength: 1000 }
               declared: { type: boolean }
               discovered_via: { type: [string, 'null'], maxLength: 300 }
               severity: { type: string, enum: [low, medium, high, critical] }
@@ -94005,7 +94005,7 @@ components:
       required: [title, site_id, requested_amount]
       properties:
         title: { type: string, minLength: 3, maxLength: 200 }
-        description: '{ type: [string, ''null''], maxLength: 4000 }'
+        description: { type: [string, 'null'], maxLength: 4000 }
         site_id: { type: string, format: uuid }
         requested_amount: { type: number, exclusiveMinimum: 0 }
     PmoDemandScoreInput:
@@ -99930,7 +99930,7 @@ components:
       properties:
         title: { type: string, minLength: 1, maxLength: 200 }
         severity: { type: string, enum: [critical, high, medium, low] }
-        description: '{ type: string, maxLength: 2000 }'
+        description: { type: string, maxLength: 2000 }
         reason: { type: string, minLength: 3, maxLength: 500 }
     SalesReadinessSetCaseStatusInput:
       type: object

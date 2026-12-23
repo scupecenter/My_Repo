@@ -55,8 +55,8 @@ screen shows both values; a decision (`pmis` / `external` / `reject`,
 reason, audited) returns the chosen value for the caller to apply
 through its own record door — this layer never writes records itself.
 
-Integration points for the unmerged carriers: ERP sync (#4272), Jira
-sync (#4303) and Slack/chat webhooks (#1812) call
+Integration points for the unmerged sync carriers (#4272, #4303,
+#1812): they call
 `integration_conflict_evaluate` (and `automation_event_guard` with
 their connector as `origin_actor`) from their sync paths when they
 merge; inbound/outbound on main use the same doors. Their queues,
