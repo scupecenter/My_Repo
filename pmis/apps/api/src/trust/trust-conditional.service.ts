@@ -1,0 +1,477 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { createPrivateKey, createPublicKey, generateKeyPairSync, hkdfSync, randomUUID } from 'node:crypto';
+import { Prisma } from '../generated/prisma/client';
+import { z } from 'zod';
+import type { AuthContext } from '../auth/auth.types';
+import { problems } from '../common/problem';
+import { parse } from '../common/zod';
+import { DbDoorService } from '../platform/db-door';
+import { keyAlerts, normalizeRotationSettings, type KeyRecord } from './key-rotation';
+import { normalizeKeyProviderSettings, pinnedExternalSigner, type KeyProviderSettings } from './key-provider';
+import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/outbound.service';
+import { issueCredential, normalizeVcSettings, verifyCredential, type Credential } from './verifiable-credential';
+import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
+import { APP_CONFIG, type AppConfig } from '../config/config';
+import { checkVerifiedSvcClient, hashSecret, issueSvcAssertion, newClientSecret, normalizeSvcSettings, SVC_DEFAULTS, QuotaWindow, verifySvcAssertion } from './oauth-service';
+
+/**
+ * Conditional trust slices (items 4,6,7,20,21): one settings/status door. Every slice is off or
+ * inert until its condition is imposed in settings; the registry holds purposes and key ids only,
+ * never private material.
+ */
+@Injectable()
+export class TrustConditionalService {
+  private readonly svcQuota = new QuotaWindow();
+  constructor(private readonly db: DbDoorService, @Inject(APP_CONFIG) private readonly config: AppConfig) {}
+
+  /** Every trust write is a System Admin act (activation audit): a signed-in user alone never registers, revokes or reconfigures trust. */
+  private requireAdmin(auth: AuthContext) {
+    if (!auth.state.isAdmin) throw problems.forbidden('action_forbidden', 'Trust settings are System Admin only.');
+  }
+
+  private async setting(key: string): Promise<unknown> {
+    const rows = await this.db.queryRows<{ v: unknown }[]>(Prisma.sql`SELECT value AS v FROM settings WHERE key = ${key}`).catch(() => []);
+    return rows[0]?.v;
+  }
+
+  async status() {
+    const keys = await this.db.queryRows<KeyRecord[]>(Prisma.sql`
+      SELECT purpose, kid, status, created_at, expires_at, verify_until FROM trust_keys ORDER BY purpose, created_at`).catch(() => [] as KeyRecord[]);
+    const rotation = normalizeRotationSettings(await this.setting('trust.key_rotation'));
+    return {
+      keys,
+      key_rotation: rotation,
+      rotation_alerts: keyAlerts(keys, rotation),
+      key_provider: normalizeKeyProviderSettings(await this.setting('trust.key_provider')),
+      verifiable_credential: normalizeVcSettings(await this.setting('trust.verifiable_credential')),
+      oauth_service: normalizeSvcSettings(await this.setting('trust.oauth_service')),
+      activation_secrets: await this.secretStatus(),
+    };
+  }
+
+
+  // ---- sealed activation secrets (quota 3): HSM/KMS credential + VC key ----
+  private encKey(): Buffer {
+    const k = parseEncKey(this.config.totpEncKey);
+    if (!k) throw problems.badRequest('The platform secret key is not configured.');
+    return k;
+  }
+  private async secretStatus(): Promise<Record<string, boolean>> {
+    const rows = await this.db.queryRows<{ j: Record<string, boolean> }[]>(
+      Prisma.sql`SELECT trust_secret_status() AS j`).catch(() => []);
+    return rows[0]?.j ?? { key_provider: false, verifiable_credential: false };
+  }
+  private async saveSecret(kind: 'key_provider' | 'verifiable_credential', plain: string | null, clear: boolean) {
+    const enc = plain ? encryptSecret(this.encKey(), `trust:${kind}`, Buffer.from(plain, 'utf8')) : null;
+    await this.db.queryRows(Prisma.sql`SELECT trust_secret_save(${kind}::text, ${enc}::text, ${clear}::boolean) AS j`);
+  }
+  private async readSecret(kind: 'key_provider' | 'verifiable_credential'): Promise<string | null> {
+    const rows = await this.db.queryRows<{ j: string | null }[]>(
+      Prisma.sql`SELECT trust_secret_read(${kind}::text) AS j`).catch(() => []);
+    const enc = rows[0]?.j;
+    if (!enc) return null;
+    try { return decryptSecret(this.encKey(), `trust:${kind}`, enc).toString('utf8'); }
+    catch { throw problems.badRequest('The stored trust secret cannot be read; wipe and re-enter it.'); }
+  }
+  /** Wipe one activation secret (the row is deleted), delete its entered activation config and deactivate its slice. */
+  async wipeSecret(auth: AuthContext, raw: unknown) {
+    this.requireAdmin(auth);
+    const b = parse(z.object({
+      kind: z.enum(['key_provider', 'verifiable_credential', 'oauth_service']),
+      reason: z.string().trim().min(3).max(500),
+    }).strict(), raw);
+    if (b.kind === 'oauth_service') {
+      // Full delete for the OAuth slice: every service client (and its
+      // idempotency keys, by cascade) is deleted through the definer door
+      // and the entered config resets to the inert defaults, so turning
+      // the slice back on resurrects nothing.
+      const rows = await this.db.queryRows<{ n: number }[]>(
+        Prisma.sql`SELECT trust_oauth_wipe() AS n`);
+      await this.writeSetting('trust.oauth_service', { ...SVC_DEFAULTS }, b.reason);
+      return { kind: b.kind, wiped: true, deactivated: true, clients_deleted: Number(rows[0]?.n ?? 0) };
+    }
+    await this.saveSecret(b.kind, null, true);
+    if (b.kind === 'key_provider') {
+      await this.writeSetting('trust.key_provider', { imposed: false, by_purpose: {} }, b.reason);
+    } else {
+      await this.writeSetting('trust.verifiable_credential', { external_consumer_enabled: false, issuer_did: '', status_path: '/api/v1/qr-labels/verify' }, b.reason);
+    }
+    return { kind: b.kind, wiped: true, deactivated: true };
+  }
+  private async writeSetting(key: string, value: unknown, reason: string) {
+    // One write door (architecture item 16): admin_save_setting validates the
+    // registry declaration, scope and value, audits and emits the change event.
+    await this.db.execute(Prisma.sql`
+      SELECT admin_save_setting(${key}::text, 'global'::text, NULL::text, NULL::uuid, NULL::text,
+        ${JSON.stringify(value)}::jsonb, ${reason}::text, NULL::int)`);
+  }
+  /** Issue a VC server-side with the sealed signing key; the QR payload is the credential JSON. */
+  async issueVc(auth: AuthContext, raw: unknown) {
+    this.requireAdmin(auth);
+    const b = parse(z.object({
+      family: z.string().trim().min(1).max(80), ref: z.string().trim().min(1).max(200),
+      code: z.string().trim().min(1).max(200),
+    }).strict(), raw);
+    const cfg = normalizeVcSettings(await this.setting('trust.verifiable_credential'));
+    if (!cfg.external_consumer_enabled) throw problems.badRequest('Verifiable credentials are off; test first, then activate in Settings.');
+    if (!cfg.issuer_did) throw problems.badRequest('Verifiable credentials need an issuer DID in Settings first.');
+    const keyPem = await this.readSecret('verifiable_credential');
+    if (!keyPem) throw problems.badRequest('No VC signing key is stored; enter or generate one in Settings first.');
+    const credential = issueCredential(cfg, keyPem, { ...b, jti: randomUUID() });
+    return { credential, qr_payload: JSON.stringify(credential) };
+  }
+  /** Verify a presented VC against the stored key's public half (server proof). */
+  async verifyVc(raw: unknown) {
+    const b = parse(z.object({ credential: z.record(z.string(), z.unknown()) }).strict(), raw);
+    const keyPem = await this.readSecret('verifiable_credential');
+    if (!keyPem) throw problems.badRequest('No VC signing key is stored.');
+    const publicPem = createPublicKey(createPrivateKey(keyPem)).export({ type: 'spki', format: 'pem' }) as string;
+    return verifyCredential(b.credential as unknown as Credential, publicPem);
+  }
+  /**
+   * Live VC test before or after activation: issue a probe credential and verify it back,
+   * server-side, with the draft DID/key from the screen when given and the stored ones
+   * otherwise. The probe never activates the slice and a real issue stays refused while off.
+   */
+  async testVc(auth: AuthContext, raw?: unknown) {
+    this.requireAdmin(auth);
+    const b = parse(z.object({
+      issuer_did: z.string().trim().min(1).max(300).optional(),
+      vc_signing_key_pem: z.string().trim().min(1).max(8000).optional(),
+    }).strict(), raw ?? {});
+    const stored = normalizeVcSettings(await this.setting('trust.verifiable_credential'));
+    const cfg = { ...stored, external_consumer_enabled: true, issuer_did: b.issuer_did ?? stored.issuer_did };
+    if (!cfg.issuer_did) throw problems.badRequest('Enter an issuer DID before testing verifiable credentials.');
+    const keyPem = b.vc_signing_key_pem ?? (await this.readSecret('verifiable_credential'));
+    if (!keyPem) throw problems.badRequest('No VC signing key is stored; enter or generate one in Settings first.');
+    let credential: Credential;
+    try { credential = issueCredential(cfg, keyPem, { family: 'trust-test', ref: 'probe', code: 'PROBE', jti: randomUUID() }); }
+    catch { throw problems.badRequest('The VC signing key is not a readable private key PEM.'); }
+    const publicPem = createPublicKey(createPrivateKey(keyPem)).export({ type: 'spki', format: 'pem' }) as string;
+    const verdict = verifyCredential(credential, publicPem);
+    return { ok: verdict.integrity === 'valid', integrity: verdict.integrity, issuer: credential.issuer, activated: stored.external_consumer_enabled, tested_at: new Date().toISOString() };
+  }
+  /** Probe one configured external provider purpose through the pinned SSRF-guarded signer. */
+  private async probeKeyProvider(cfg: KeyProviderSettings, purpose: string, secret: string | null) {
+    const choice = cfg.by_purpose[purpose];
+    if (!choice || choice.provider === 'local') throw problems.badRequest(`Purpose ${purpose} has no external key provider configured to test.`);
+    if (!choice.key_id || !choice.endpoint) throw problems.badRequest(`Key provider for ${purpose} needs key_id and endpoint before it can be tested.`);
+    const signer = pinnedExternalSigner(
+      { resolve: resolveWebhookUrl, request: (target, opts) => requestPinnedHttpsBody(target as never, opts) }, secret);
+    try {
+      const signature = await signer.sign({ provider: choice.provider, keyId: choice.key_id, endpoint: choice.endpoint,
+        message: Buffer.from(`trust-key-provider-test:${purpose}:${new Date().toISOString()}`, 'utf8') });
+      return { provider: choice.provider, signature_bytes: signature.length };
+    } catch (e) { throw problems.badRequest(`Key provider test failed for ${purpose}: ${(e as Error).message}`); }
+  }
+
+  async registerKey(auth: AuthContext, raw: unknown) {
+    this.requireAdmin(auth);
+    const b = parse(z.object({
+      purpose: z.enum(['report_seal', 'qr_label', 'excel_template', 'vendor_update', 'vendor_license', 'mobile_signing', 'file_encryption', 'context']),
+      kid: z.string().trim().min(1).max(128),
+      provider: z.enum(['local', 'hsm', 'kms', 'pkcs11']).default('local'),
+      expires_at: z.string().datetime().nullable().optional(),
+    }).strict(), raw);
+    const rows = await this.db.queryRows<Record<string, unknown>[]>(Prisma.sql`
+      INSERT INTO trust_keys (purpose, kid, provider, expires_at)
+      VALUES (${b.purpose}, ${b.kid}, ${b.provider}, ${b.expires_at ?? null})
+      ON CONFLICT (purpose, kid) DO UPDATE SET provider = EXCLUDED.provider, expires_at = EXCLUDED.expires_at
+      RETURNING purpose, kid, status, provider, created_at, expires_at, verify_until`);
+    return rows[0];
+  }
+
+  async revokeKey(auth: AuthContext, raw: unknown) {
+    this.requireAdmin(auth);
+    const b = parse(z.object({
+      purpose: z.string().trim().min(1).max(80), kid: z.string().trim().min(1).max(128),
+      reason: z.string().trim().min(3).max(500), compromised: z.boolean().default(false),
+      verify_days: z.number().int().min(0).max(3650).default(0),
+    }).strict(), raw);
+    const rows = await this.db.queryRows<Record<string, unknown>[]>(Prisma.sql`
+      UPDATE trust_keys SET status = ${b.compromised ? 'compromised' : 'revoked'}, revoked_at = now(),
+        revoke_reason = ${b.reason},
+        verify_until = ${b.compromised || b.verify_days === 0 ? null : new Date(Date.now() + b.verify_days * 86400000)}
+      WHERE purpose = ${b.purpose} AND kid = ${b.kid} AND status IN ('active', 'verify_only')
+      RETURNING purpose, kid, status, verify_until`);
+    if (!rows[0]) throw problems.notFound('No active key with that purpose and id.');
+    await this.db.queryRows(Prisma.sql`SELECT notify('passkey_revoked', 'user', ${auth.user.id}::uuid,
+      ARRAY[${auth.user.id}::uuid], 'Trust key revoked', ${`${b.purpose}/${b.kid}: ${b.reason}`}, NULL) AS n`).catch(() => []);
+    return rows[0];
+  }
+
+  async createOAuthClient(auth: AuthContext, raw: unknown) {
+    this.requireAdmin(auth);
+    const cfg = normalizeSvcSettings(await this.setting('trust.oauth_service'));
+    if (!cfg.enabled) throw problems.forbidden('action_forbidden', 'The OAuth service API is turned off.');
+    this.encKey(); // a client created while token signing cannot run would be half-activated
+    const b = parse(z.object({
+      name: z.string().trim().min(1).max(120),
+      scopes: z.array(z.string().trim().min(1).max(80)).min(1).max(50),
+      quota_per_minute: z.number().int().min(1).max(100000).optional(),
+    }).strict(), raw);
+    const { secret, hash } = newClientSecret();
+    const rows = await this.db.queryRows<{ id: string }[]>(Prisma.sql`
+      INSERT INTO oauth_service_clients (name, secret_hash, scopes, quota_per_minute, created_by)
+      VALUES (${b.name}, ${hash}, ${b.scopes}::text[], ${b.quota_per_minute ?? cfg.default_quota_per_minute}, ${auth.user.id}::uuid)
+      RETURNING id::text AS id`);
+    return { client_id: rows[0]!.id, client_secret: secret, scopes: b.scopes, note: 'Shown once; only its hash is stored.' };
+  }
+
+  /** OAuth client-credentials grant: scoped, short-lived, refused while the slice is off. */
+  async oauthToken(raw: unknown) {
+    const cfg = normalizeSvcSettings(await this.setting('trust.oauth_service'));
+    const b = parse(z.object({
+      grant_type: z.literal('client_credentials'), client_id: z.string().uuid(),
+      client_secret: z.string().min(1).max(500), scope: z.string().trim().min(1).max(80),
+    }).strict(), raw);
+    // secret_hash is never read by the app role: the definer function compares
+    // the hash of the presented secret where the stored hash lives and answers
+    // the client facts with secret_ok only.
+    const rows = await this.db.queryRows<{ id: string; scopes: string[]; quota_per_minute: number; revoked_at: Date | null; secret_ok: boolean }[]>(Prisma.sql`
+      SELECT id::text AS id, scopes, quota_per_minute, revoked_at, secret_ok
+      FROM trust_oauth_client_verify(${b.client_id}::uuid, ${hashSecret(b.client_secret)})`).catch(() => []);
+    const c = rows[0];
+    const verdict = checkVerifiedSvcClient(cfg,
+      c ? { id: c.id, scopes: c.scopes, quota_per_minute: c.quota_per_minute, revoked_at: c.revoked_at?.toISOString() ?? null, secret_ok: c.secret_ok } : null,
+      b.scope);
+    if (!verdict.ok) throw problems.forbidden('action_forbidden', `OAuth grant refused: ${verdict.reason}.`);
+    const wait = this.svcQuota.hit(b.client_id, c!.quota_per_minute);
+    if (wait > 0) throw problems.forbidden('action_forbidden', `OAuth grant refused: quota_exceeded, retry in ${wait} seconds.`);
+    return { access_token: issueSvcAssertion(this.svcMacMaterial(), b.client_id, b.scope, verdict.expires_in),
+      token_type: 'Bearer', scope: b.scope, expires_in: verdict.expires_in, client_id: b.client_id };
+  }
+
+  /** Revoke one OAuth service client (the delete door for the slice): its secret stops granting at once. */
+  async revokeOAuthClient(auth: AuthContext, raw: unknown) {
+    this.requireAdmin(auth);
+    const b = parse(z.object({
+      client_id: z.string().uuid(), reason: z.string().trim().min(3).max(500),
+    }).strict(), raw);
+    const rows = await this.db.queryRows<{ id: string }[]>(Prisma.sql`
+      UPDATE oauth_service_clients SET revoked_at = now()
+      WHERE id = ${b.client_id}::uuid AND revoked_at IS NULL RETURNING id::text AS id`);
+    if (!rows[0]) throw problems.notFound('No active OAuth client with that id.');
+    return { client_id: b.client_id, revoked: true, reason: b.reason };
+  }
+
+  async revokeDevice(auth: AuthContext, raw: unknown) {
+    this.requireAdmin(auth);
+    const b = parse(z.object({
+      device_id: z.string().trim().min(1).max(128), user_id: z.string().uuid().optional(),
+      reason: z.string().trim().min(3).max(500),
+    }).strict(), raw);
+    await this.db.execute(Prisma.sql`
+      INSERT INTO mobile_device_revocations (device_id, user_id, reason)
+      VALUES (${b.device_id}, ${b.user_id ?? auth.user.id}::uuid, ${b.reason})
+      ON CONFLICT (device_id) DO UPDATE SET reason = ${b.reason}, revoked_at = now()`);
+    return { device_id: b.device_id, revoked: true, wipe: 'required_on_next_contact' };
+  }
+
+  /**
+   * The one settings write door behind Settings > Security > Trust: the admin enters data and
+   * activates; each slice is normalized by its own rule and stored in the settings table with the
+   * reason. Enabling a slice without its required data is refused here, never half-activated.
+   */
+  async saveSettings(auth: AuthContext, raw: unknown) {
+    this.requireAdmin(auth);
+    const b = parse(z.object({
+      reason: z.string().trim().min(3).max(500),
+      key_rotation: z.unknown().optional(),
+      key_provider: z.unknown().optional(),
+      verifiable_credential: z.unknown().optional(),
+      oauth_service: z.unknown().optional(),
+      key_provider_secret: z.string().trim().min(1).max(4000).optional(),
+      clear_key_provider_secret: z.boolean().optional(),
+      vc_signing_key_pem: z.string().trim().min(1).max(8000).optional(),
+      vc_generate_key: z.boolean().optional(),
+      clear_vc_secret: z.boolean().optional(),
+    }).strict(), raw);
+    const writes: [string, unknown][] = [];
+    if (b.key_rotation !== undefined) writes.push(['trust.key_rotation', normalizeRotationSettings(b.key_rotation)]);
+    // Activation gate (test before activation, enforced): imposing the provider or enabling
+    // VC runs the live probe with the entered-or-stored secret/key first and refuses the
+    // whole save when it fails, so a slice is never half-activated. Clearing a secret while
+    // its slice stays active deactivates that slice in the same save.
+    if (b.clear_key_provider_secret && b.key_provider_secret !== undefined) {
+      throw problems.badRequest('Clearing the key provider secret and entering a new one in the same save is refused; do one or the other.');
+    }
+    if (b.clear_vc_secret && (b.vc_signing_key_pem !== undefined || b.vc_generate_key)) {
+      throw problems.badRequest('Clearing the VC signing key and entering or generating a new one in the same save is refused; do one or the other.');
+    }
+    const storedProvider = normalizeKeyProviderSettings(await this.setting('trust.key_provider'));
+    const providerCfg = b.key_provider !== undefined ? normalizeKeyProviderSettings(b.key_provider) : storedProvider;
+    // Clearing the secret deactivates the slice in the same save even when
+    // the same save also carries an imposed config: never imposed without
+    // the secret the probe just used.
+    if (b.clear_key_provider_secret) providerCfg.imposed = false;
+    if (providerCfg.imposed && (b.key_provider !== undefined || b.key_provider_secret !== undefined)) {
+      const purposes = Object.entries(providerCfg.by_purpose).filter(([, c]) => c.provider !== 'local');
+      if (purposes.length === 0) throw problems.badRequest('Imposing a key provider needs at least one purpose set to hsm, kms or pkcs11.');
+      for (const [purpose, c] of purposes) {
+        if (!c.key_id || !c.endpoint) {
+          throw problems.badRequest(`Key provider for ${purpose} needs key_id and endpoint before it can be imposed.`);
+        }
+      }
+      const secret = b.key_provider_secret ?? (await this.readSecret('key_provider'));
+      for (const [purpose] of purposes) await this.probeKeyProvider(providerCfg, purpose, secret);
+    }
+    if (b.key_provider !== undefined || b.clear_key_provider_secret) {
+      writes.push(['trust.key_provider', providerCfg]);
+    }
+    const storedVc = normalizeVcSettings(await this.setting('trust.verifiable_credential'));
+    const vcCfg = b.verifiable_credential !== undefined ? normalizeVcSettings(b.verifiable_credential) : storedVc;
+    if (b.clear_vc_secret) vcCfg.external_consumer_enabled = false;
+    let generatedVcKey: string | null = null;
+    if (b.vc_generate_key) {
+      generatedVcKey = generateKeyPairSync('ed25519').privateKey.export({ type: 'pkcs8', format: 'pem' }) as string;
+    }
+    // The live probe runs on every save, enabled or not, with the entered,
+    // generated or stored key when there is one and a throwaway server-side
+    // key when there is none: no user-entered flag or presence value decides
+    // whether the security check runs, so a key saved while disabled is
+    // proven before it can ever be enabled and clearing stays possible.
+    if (vcCfg.external_consumer_enabled && !vcCfg.issuer_did) throw problems.badRequest('Verifiable credentials need an issuer DID before activation.');
+    const keyPem = generatedVcKey ?? b.vc_signing_key_pem
+      ?? (b.clear_vc_secret ? null : await this.readSecret('verifiable_credential'));
+    if (vcCfg.external_consumer_enabled && !keyPem) throw problems.badRequest('Verifiable credentials need a signing key entered or generated before activation.');
+    const probeKeyPem = keyPem
+      ?? (generateKeyPairSync('ed25519').privateKey.export({ type: 'pkcs8', format: 'pem' }) as string);
+    const probeCfg = { ...vcCfg, external_consumer_enabled: true,
+      issuer_did: vcCfg.issuer_did || 'did:trust:probe' };
+    try {
+      const probe = issueCredential(probeCfg, probeKeyPem, { family: 'trust-test', ref: 'probe', code: 'PROBE', jti: randomUUID() });
+      const publicPem = createPublicKey(createPrivateKey(probeKeyPem)).export({ type: 'spki', format: 'pem' }) as string;
+      if (verifyCredential(probe, publicPem).integrity !== 'valid') throw new Error('probe verify failed');
+    } catch { throw problems.badRequest('The VC signing key is not a readable private key PEM.'); }
+    if (b.verifiable_credential !== undefined || b.clear_vc_secret) {
+      writes.push(['trust.verifiable_credential', vcCfg]);
+    }
+    // The OAuth slice is always written from its normalized value: the
+    // admin-entered value when given, otherwise the stored value read back
+    // strictly (a failed read refuses the save instead of resetting the
+    // slice). No user-supplied presence flag decides a security setting.
+    const svcCfg = normalizeSvcSettings(b.oauth_service ?? (await this.db.queryRows<{ v: unknown }[]>(
+      Prisma.sql`SELECT value AS v FROM settings WHERE key = 'trust.oauth_service'`))[0]?.v);
+    // Activation gate: every save re-runs the live signing probe, so no
+    // user-entered flag or presence value decides whether the security
+    // check runs. The save is refused when token signing cannot actually
+    // run (for example the platform secret key is not configured) and the
+    // slice is enabled, so it is never enabled half-activated; disabling
+    // the slice is never blocked by a broken signing setup.
+    try { this.probeSvc(svcCfg); }
+    catch (e) { if (svcCfg.enabled) throw e; }
+    writes.push(['trust.oauth_service', svcCfg]);
+    if (b.key_provider_secret !== undefined || b.clear_key_provider_secret) {
+      await this.saveSecret('key_provider', b.key_provider_secret ?? null, b.clear_key_provider_secret === true);
+    }
+    if (generatedVcKey) {
+      await this.saveSecret('verifiable_credential', generatedVcKey, false);
+    } else if (b.vc_signing_key_pem !== undefined || b.clear_vc_secret) {
+      if (b.vc_signing_key_pem) {
+        try { createPrivateKey(b.vc_signing_key_pem); }
+        catch { throw problems.badRequest('The VC signing key is not a readable private key PEM.'); }
+      }
+      await this.saveSecret('verifiable_credential', b.vc_signing_key_pem ?? null, b.clear_vc_secret === true);
+    }
+    if (b.key_rotation === undefined && b.key_provider === undefined && b.verifiable_credential === undefined && b.oauth_service === undefined && b.key_provider_secret === undefined && !b.clear_key_provider_secret
+      && b.vc_signing_key_pem === undefined && !b.vc_generate_key && !b.clear_vc_secret) {
+      throw problems.badRequest('No trust setting was given.');
+    }
+    for (const [key, value] of writes) {
+      await this.writeSetting(key, value, b.reason);
+    }
+    return this.status();
+  }
+
+  /**
+   * Live test of the external signer for one purpose, before or after imposing it: the draft
+   * provider/key_id/endpoint/secret from the screen when given, the stored ones otherwise.
+   * Testing never imposes the provider, and a local signer is never probed as an external one.
+   */
+  async testKeyProvider(auth: AuthContext, raw: unknown) {
+    this.requireAdmin(auth);
+    const b = parse(z.object({
+      purpose: z.enum(['report_seal', 'qr_label', 'excel_template', 'vendor_update', 'vendor_license', 'mobile_signing', 'file_encryption', 'context']),
+      provider: z.enum(['hsm', 'kms', 'pkcs11']).optional(),
+      key_id: z.string().trim().min(1).max(200).optional(),
+      endpoint: z.string().trim().min(1).max(500).optional(),
+      key_provider_secret: z.string().trim().min(1).max(4000).optional(),
+    }).strict(), raw);
+    const stored = normalizeKeyProviderSettings(await this.setting('trust.key_provider'));
+    const draft = b.provider || b.key_id || b.endpoint
+      ? { provider: b.provider ?? stored.by_purpose[b.purpose]?.provider ?? 'kms',
+          key_id: b.key_id ?? stored.by_purpose[b.purpose]?.key_id,
+          endpoint: b.endpoint ?? stored.by_purpose[b.purpose]?.endpoint }
+      : stored.by_purpose[b.purpose];
+    if (!draft || draft.provider === 'local') {
+      throw problems.badRequest(`Purpose ${b.purpose} has no external key provider configured to test.`);
+    }
+    // The purpose is a fixed enum; write it under its literal key, never
+    // under a caller-supplied property name.
+    const byPurpose: KeyProviderSettings['by_purpose'] = {};
+    switch (b.purpose) {
+      case 'report_seal': byPurpose.report_seal = draft; break;
+      case 'qr_label': byPurpose.qr_label = draft; break;
+      case 'excel_template': byPurpose.excel_template = draft; break;
+      case 'vendor_update': byPurpose.vendor_update = draft; break;
+      case 'vendor_license': byPurpose.vendor_license = draft; break;
+      case 'mobile_signing': byPurpose.mobile_signing = draft; break;
+      case 'file_encryption': byPurpose.file_encryption = draft; break;
+      case 'context': byPurpose.context = draft; break;
+    }
+    const cfg: KeyProviderSettings = { imposed: stored.imposed, by_purpose: byPurpose };
+    const secret = b.key_provider_secret ?? (await this.readSecret('key_provider'));
+    const r = await this.probeKeyProvider(cfg, b.purpose, secret);
+    return { purpose: b.purpose, provider: r.provider, signature_bytes: r.signature_bytes,
+      imposed: stored.imposed, tested_at: new Date().toISOString() };
+  }
+
+  /** HKDF-derived MAC material for OAuth access tokens, from the platform secret key. */
+  private svcMacMaterial(): Buffer {
+    return Buffer.from(hkdfSync('sha256', this.encKey(), 'trust:oauth-token', 'hmac-sha256-v1', 32));
+  }
+
+  /** Live OAuth signing probe: issue a probe access token and verify it back, server-side. */
+  private probeSvc(cfg: { token_ttl_seconds: number }) {
+    const macMaterial = this.svcMacMaterial();
+    const probe = issueSvcAssertion(macMaterial, 'trust-oauth-test', 'trust:test', cfg.token_ttl_seconds);
+    const claims = verifySvcAssertion(macMaterial, probe);
+    if (!claims || claims.scope !== 'trust:test') {
+      throw problems.badRequest('OAuth token signing test failed; the slice was not activated.');
+    }
+    return claims;
+  }
+
+  /**
+   * Live OAuth test before or after activation: the draft ttl/quota from
+   * the screen when given, the stored ones otherwise. Testing never
+   * enables the slice and creates no client.
+   */
+  async testOAuth(auth: AuthContext, raw?: unknown) {
+    this.requireAdmin(auth);
+    const b = parse(z.object({
+      token_ttl_seconds: z.number().int().min(60).max(86400).optional(),
+      default_quota_per_minute: z.number().int().min(1).max(100000).optional(),
+    }).strict(), raw ?? {});
+    const stored = normalizeSvcSettings(await this.setting('trust.oauth_service'));
+    const cfg = normalizeSvcSettings({ ...stored, ...b });
+    const claims = this.probeSvc(cfg);
+    return { ok: true, scope: claims.scope, token_ttl_seconds: cfg.token_ttl_seconds,
+      default_quota_per_minute: cfg.default_quota_per_minute,
+      enabled: stored.enabled, tested_at: new Date().toISOString() };
+  }
+
+  async deviceWipeReport(raw: unknown) {
+    const b = parse(z.object({
+      device_id: z.string().trim().min(1).max(128),
+      wiped_entries: z.number().int().min(0), wiped_actions: z.number().int().min(0),
+    }).strict(), raw);
+    const rows = await this.db.queryRows<{ device_id: string }[]>(Prisma.sql`
+      UPDATE mobile_device_revocations SET wipe_reported_at = now(),
+        wiped_entries = ${b.wiped_entries}, wiped_actions = ${b.wiped_actions}
+      WHERE device_id = ${b.device_id} RETURNING device_id`);
+    if (!rows[0]) throw problems.notFound('That device is not revoked.');
+    return { device_id: b.device_id, wipe_recorded: true };
+  }
+}

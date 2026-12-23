@@ -11,9 +11,9 @@ const executablePath = process.env.PW_CHROMIUM_PATH ?? '/opt/pw-browsers/chromiu
 // the CI perf job already uses for Web Vitals) removes that transform from every navigation.
 // Local runs keep the dev server. PERF_PREVIEW=1 keeps reusing the perf job's own preview server.
 const serveBuiltApp = Boolean(process.env.CI) && process.env.PERF_PREVIEW !== '1';
-// CI shards: each shard serves the one prebuilt mock bundle on its own port
-// (PW_PORT/PW_PREBUILT set by ci.yml), so 4 shards run in parallel without
-// rebuilding the app or colliding on one preview port.
+// CI serves the one prebuilt mock bundle on PW_PORT (PW_PREBUILT set by
+// ci.yml), so the suite does not rebuild the app. One worker only: parallel
+// shards on the one runner starved each other into 60s timeouts (#4051).
 const port = Number(process.env.PW_PORT ?? 5174);
 const prebuilt = process.env.PW_PREBUILT === '1';
 

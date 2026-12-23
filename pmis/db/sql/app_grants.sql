@@ -481,3 +481,13 @@ BEGIN
   END LOOP;
   RAISE NOTICE '9998 readers re-tightened: % reader function overload(s) patched, % already carrying the door, % constant locked', patched, skipped, locked;
 END $reader_retighten$;
+REVOKE ALL ON trust_keys, oauth_service_clients, api_idempotency_keys, mobile_device_revocations, trust_activation_secrets FROM sham_app, pmis_app;  -- 12524: conditional trust slices only through the trust service door; the column grants below are the whole app surface
+GRANT SELECT (purpose, kid, status, provider, created_at, expires_at, verify_until) ON trust_keys TO sham_app, pmis_app;  -- 12524: registry status list and register/revoke returning; revoke_reason and id stay unread
+GRANT INSERT (purpose, kid, provider, expires_at) ON trust_keys TO sham_app, pmis_app;  -- 12524: register a key by purpose
+GRANT UPDATE (provider, expires_at, status, revoked_at, revoke_reason, verify_until) ON trust_keys TO sham_app, pmis_app;  -- 12524: refresh on re-register and revoke; never delete
+GRANT SELECT (id) ON oauth_service_clients TO sham_app, pmis_app;  -- 12524: create returning only; secret_hash is write-only and read only by trust_oauth_client_verify (owner pmis_definer)
+GRANT INSERT (name, secret_hash, scopes, quota_per_minute, created_by) ON oauth_service_clients TO sham_app, pmis_app;  -- 12524: create a service client; no app delete
+GRANT UPDATE (revoked_at) ON oauth_service_clients TO sham_app, pmis_app;  -- 12524: revoke a service client (its delete door); no other column is writable
+GRANT SELECT (device_id) ON mobile_device_revocations TO sham_app, pmis_app;  -- 12524: wipe-report returning only; reason and user stay unread
+GRANT INSERT (device_id, user_id, reason) ON mobile_device_revocations TO sham_app, pmis_app;  -- 12524: revoke a device
+GRANT UPDATE (reason, revoked_at, wipe_reported_at, wiped_entries, wiped_actions) ON mobile_device_revocations TO sham_app, pmis_app;  -- 12524: refresh a revocation and record the wipe report; api_idempotency_keys gets no app grant at all

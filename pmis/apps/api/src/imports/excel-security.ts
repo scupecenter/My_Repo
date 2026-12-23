@@ -12,6 +12,8 @@ export interface ExcelSecuritySettings {
   require_signed_template: boolean;
   /** Accept templates issued before signing existed (only while require_signed_template is off). */
   allow_legacy_unsigned: boolean;
+  /** Announced deadline after which unsigned legacy templates refuse even while allow_legacy_unsigned is on (trust 17). */
+  legacy_until: string | null;
   /** Accept an older template version whose columns are identical to the current version (compatible). */
   accept_compatible_versions: boolean;
   /** How many versions behind the current one a compatible template may be; 0 = current only. */
@@ -58,8 +60,11 @@ export interface ExcelSecuritySettings {
 
 export const EXCEL_SECURITY_DEFAULTS: ExcelSecuritySettings = {
   enabled: true,
-  require_signed_template: false,
-  allow_legacy_unsigned: true,
+  // ARCH46-26: a signed template identity is mandatory by default; an admin may relax
+  // both switches explicitly in Settings > Data > Imports > Excel security.
+  require_signed_template: true,
+  allow_legacy_unsigned: false,
+  legacy_until: null,
   accept_compatible_versions: true,
   compatible_version_lag: 5,
   max_file_bytes: 5 * 1024 * 1024,
@@ -128,6 +133,8 @@ export function normalizeExcelSecurity(raw: unknown): ExcelSecuritySettings {
     }
   }
   if (r.scan_failure === 'fail_closed' || r.scan_failure === 'fail_open') out.scan_failure = r.scan_failure;
+  if (typeof r.legacy_until === 'string' && !Number.isNaN(Date.parse(r.legacy_until))) out.legacy_until = new Date(r.legacy_until).toISOString();
+  else if (r.legacy_until === null) out.legacy_until = null;
   // The uncompressed budget is never below the file budget an admin allowed, and never above its bound.
   out.max_uncompressed_bytes = Math.max(out.max_uncompressed_bytes, Math.min(out.max_file_bytes, EXCEL_SECURITY_BOUNDS.max_uncompressed_bytes![1]));
   // The reader's processor budget never exceeds its wall-clock budget, and its resident-memory

@@ -347,6 +347,11 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 | staff_registry_visibility_fields | KEEP | Staff registry per-field defaults (0142). |
 | staff_registry_visibility_entries | KEEP | Staff registry allow/deny entries (0142). |
 | sham_context_keys | KEEP | Session-context signing keys. |
+| trust_keys | KEEP | Key registry by purpose (migration 12524): purpose, key id, status, provider and rotation dates, never private material. Access configuration and evidence. |
+| trust_activation_secrets | KEEP | Sealed trust activation secrets (migration 12524): AES-GCM sealed HSM/KMS credential and VC signing key, definer doors only, wipe deletes the row. Access configuration. |
+| oauth_service_clients | KEEP | OAuth client-credentials service clients (migration 12524): name, secret hash, scopes, quota and revocation. Access control and evidence, like `api_tokens`; the hash is verified definer-only. |
+| api_idempotency_keys | KEEP | Service-write idempotency entries (migration 12524): transient request state, no site data, like `idempotency_keys`. |
+| mobile_device_revocations | KEEP | Revoked mobile devices and their sealed-queue wipe reports (migration 12524). Identity evidence. |
 
 ### Optional parts (KEEP unless chosen)
 

@@ -261,16 +261,31 @@ describe('signed template identity (item 4)', () => {
       expect(verifyTemplateIdentity(tamperedSum, identity.sheets).status).toBe('invalid');
       const forged = new Map(kv); forged.set('identity_signature', 'v1.000000000000.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA');
       expect(verifyTemplateIdentity(forged, identity.sheets).status).toBe('invalid');
+      // ARCH46-26: the plain aliases a surface acts on are bound to the signed identity —
+      // redirecting register_key to another register or data_sheet to an unsigned sheet
+      // refuses the file even though the signature itself still verifies.
+      const redirected = new Map(kv); redirected.set('register_key', 'other-register');
+      expect(verifyTemplateIdentity(redirected, identity.sheets).status).toBe('invalid');
+      const wrongSheet = new Map(kv); wrongSheet.set('data_sheet', 'NotIssued');
+      expect(verifyTemplateIdentity(wrongSheet, identity.sheets).status).toBe('invalid');
+      const issuedSheet = new Map(kv); issuedSheet.set('data_sheet', 'Data');
+      expect(verifyTemplateIdentity(issuedSheet, identity.sheets).status).toBe('valid');
     } finally { delete process.env.SHAM_CONTEXT_KEY; }
   });
 
-  it('unsigned legacy templates follow the settings; a required signature refuses them', () => {
+  it('ARCH46-26: a signed identity is mandatory by default; unsigned and foreign files refuse', () => {
+    expect(EXCEL_SECURITY_DEFAULTS.require_signed_template).toBe(true);
+    expect(EXCEL_SECURITY_DEFAULTS.allow_legacy_unsigned).toBe(false);
+    expect(normalizeExcelSecurity(null).require_signed_template).toBe(true);
     const kv = new Map<string, string>([['template_id', 'TPL-SITES'], ['version', '3']]);
-    expect(verifyTemplateIdentity(kv, ['Data']).status).toBe('legacy_unsigned');
-    applyExcelSecuritySettings({ require_signed_template: true });
+    expect(verifyTemplateIdentity(kv, ['Data']).status).toBe('missing');
+    expect(verifyTemplateIdentity(new Map(), ['Data']).status).toBe('missing');
+    // an admin may still relax it explicitly in Settings > Data > Imports > Excel security
+    applyExcelSecuritySettings({ require_signed_template: false, allow_legacy_unsigned: true });
     try {
-      expect(verifyTemplateIdentity(kv, ['Data']).status).toBe('missing');
+      expect(verifyTemplateIdentity(kv, ['Data']).status).toBe('legacy_unsigned');
     } finally { resetExcelSecuritySettings(); }
+    expect(verifyTemplateIdentity(kv, ['Data']).status).toBe('missing');
   });
 
   it('an old key still verifies after rotation to a dedicated key', () => {

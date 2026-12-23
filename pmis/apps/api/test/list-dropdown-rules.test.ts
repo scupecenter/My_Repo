@@ -261,7 +261,24 @@ describe("dropdown lists (migration 0102)", () => {
     expect(refused.status).toBe(422);
     expect((await listOf(L)).values).toHaveLength(0);
 
-    const badRow = await workbook("TPL-LISTVALUES", 2, [
+    // ARCH46-26: signed identity is mandatory by default, so fill the issued
+    // TPL-LISTVALUES workbook (signed _tpl) instead of hand-building unsigned ones.
+    const issued = async (rows: (string | number)[][]) => {
+      const res = await admin.api.raw("get", `/templates/TPL-LISTVALUES/download?list=${L}`)
+        .buffer(true)
+        .parse((r, cb) => {
+          const chunks: Buffer[] = [];
+          r.on("data", (c: Buffer) => chunks.push(c));
+          r.on("end", () => cb(null, Buffer.concat(chunks)));
+        });
+      expect(res.status).toBe(200);
+      const book = new Xlsx.Workbook();
+      await book.xlsx.load(res.body as unknown as Xlsx.Buffer);
+      const data = book.getWorksheet("Data")!;
+      rows.forEach((row, i) => row.forEach((v, c) => { data.getRow(2 + i).getCell(1 + c).value = v as never; }));
+      return Buffer.from(await book.xlsx.writeBuffer());
+    };
+    const badRow = await issued([
       ["Delta", "Delta", "", "", "", "", "", ""],
       ["Epsilon", "Epsilon", "", "", "red", "", "", ""],
     ]);
@@ -272,7 +289,7 @@ describe("dropdown lists (migration 0102)", () => {
     expect(badRes.status).toBe(422);
     expect((await listOf(L)).values).toHaveLength(0);
 
-    const good = await workbook("TPL-LISTVALUES", 2, [
+    const good = await issued([
       ["Alpha", "Alpha EN", "", "a1;a2", "#2E86C1", "", "", 10],
       ["Beta", "Beta EN", "", "", "", "", "", ""],
     ]);

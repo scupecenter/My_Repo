@@ -30,7 +30,7 @@
  *    code-side catalogue can grow back.
  */
 export const MODULE_LAYERS = {
-  'platform': ['access', 'auth', 'common', 'config', 'db', 'entity-locks', 'file-limits', 'health', 'ops', 'perf', 'permissions', 'platform', 'security'],
+  'platform': ['access', 'auth', 'common', 'config', 'db', 'entity-locks', 'file-limits', 'health', 'ops', 'perf', 'permissions', 'platform', 'security', 'trust'],
   'engine': ['approvals', 'approvals-engine', 'calendar', 'comments', 'data-quality', 'engines', 'engines-hub', 'excel', 'pdf', 'search', 'template-engine', 'workflow'],
   'settings-automation': ['automation-ops', 'jobs', 'settings'],
   'connect': ['connect-advanced', 'connect-ask', 'connect-mobile', 'gis', 'integrations', 'mail', 'maps', 'messages', 'notifications', 'push', 'voice', 'weather'],

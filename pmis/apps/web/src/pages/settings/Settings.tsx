@@ -112,6 +112,7 @@ import { Identity } from './Identity';
 import { ClientBrandingSettings, ClientFooterSettings, ClientTrialSettings } from './ClientSetup';
 import { SecurityLocks } from './SecurityLocks';
 import { SecurityPages } from './SecurityPages';
+import { TrustSettings } from './TrustSettings';
 import { PmoCycleSettings } from './PmoCycleSettings';
 import { EmailInSettingsPage } from './EmailIn';
 import { WarehouseLots } from './WarehouseLots';
@@ -680,6 +681,7 @@ export function SettingsRoutes() {
           <Route path="newdevice" element={<RequireSecurity><NewDeviceCode /></RequireSecurity>} />
           <Route path="passkeys" element={<RequireSecurity><><Passkeys /><RequireMfaCard /></></RequireSecurity>} />
           <Route path="pages" element={<RequireSecurity><SecurityPages /></RequireSecurity>} />
+          <Route path="trust" element={<RequireSecurity><TrustSettings /></RequireSecurity>} />
           <Route path="staff" element={<StaffVisibility />} />
           <Route path="retention" element={<Retention />} />
           <Route path="dlp" element={<Dlp />} />

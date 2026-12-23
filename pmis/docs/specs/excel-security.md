@@ -29,8 +29,15 @@ order, before a single row is read.
    signature in the hidden `_tpl` sheet over template id, project scope (register/stream/module),
    source, version, header checksum, field-set hash, per-part checksums, the exact sheet set,
    issuer and issue time. The engine verifies it before trusting the template id. A present but
-   wrong signature is always refused; an unsigned legacy template follows the settings
-   (`require_signed_template`, `allow_legacy_unsigned`). Key: `SHAM_EXCEL_SIGNING_KEY`, else HKDF
+   wrong signature is always refused; an unsigned or foreign template is refused by default
+   (ARCH46-26, migration 99973: `require_signed_template` on, `allow_legacy_unsigned` off)
+   and follows the settings only when an admin relaxes both switches explicitly. The plain
+   `_tpl` aliases a surface acts on (`register_key`/`stream`, `data_sheet`) are bound to the
+   signed identity, and the issued header structure is exact (an added column refuses the
+   file on the template-profile and staff surfaces, as a renamed one always did). The check
+   runs before any row is read or staged, so a refused file writes nothing — no partial
+   write, and a preview (staff preview, staged batch/proposal) writes no target rows.
+   Key: `SHAM_EXCEL_SIGNING_KEY`, else HKDF
    from the required `SHAM_CONTEXT_KEY`; `SHAM_EXCEL_SIGNING_OLD_KEYS` are verify-only for rotation.
 
 ## Settings, permissions, storage, audit (items 8–9)
@@ -81,5 +88,5 @@ is not Excel and keeps the operational limit.
 
 Enabled, worker on, scan required and fail-closed, 10 uploads and 10 Excel downloads/person/minute, 5 MiB file,
 40 MiB uncompressed, 500 parts, 128 sheets, 100000 rows, 512 columns, 32767 chars/cell,
-2000000 cells, worker 15 s / 256 MB, retention 30 days, legacy unsigned templates accepted until
-an admin requires signed identities.
+2000000 cells, worker 15 s / 256 MB, retention 30 days, signed template identity required
+(legacy unsigned templates refused unless an admin relaxes the switches explicitly).

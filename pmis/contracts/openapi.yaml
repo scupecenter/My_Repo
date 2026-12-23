@@ -1,11 +1,12 @@
 openapi: 3.1.0
 info:
   title: Telecom Site Delivery Workspace EPM API
-  version: 0.15.99994
+  version: 0.15.12524
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.99994 (2026-12-22, migration 99984, mirror `db/sql/99984_loop_activation_guard.sql`): safe activation for the four fail-closed scheduler loops (sales_readiness, ext_sync, jira_sync, approval_escalation), seeded OFF and never switched by the migration. `GET /settings/loop-activation` lists each loop with its prerequisites, missing keys, latest recorded test and can_activate; `POST /settings/loop-activation/{code}/tests` runs and records the activation test (reason, audited `loop_activation_test`, switches nothing); `PUT /settings/loop-activation/{code}` activates only with every prerequisite holding, a passing test in the last 24 hours, a reason, If-Match and a step-up (audited `loop_activation_update`), and refuses safely naming each missing condition otherwise; deactivation is always allowed with a reason. The generic `PUT /settings/job-registry` can no longer switch one of the four on. The approval_escalation tick now runs on the hourly step behind its registry switch.
     - 0.15.12612 (2026-12-22, migration 12612, mirror `db/sql/12612_client_branding_font_theme.sql`): client branding (white-label, Settings > Client Setup > Branding) gains `font_family` (`default`|`arabic_first`|`system`|`serif`, curated stacks shipped with the product, no external font fetched) and `default_theme` (`user`|`light`|`dark`|`system`, the theme a person with no choice of their own starts in; an explicit personal choice wins) inside the existing guarded `client.branding` setting. Both are optional on `PUT /settings/client-setup/branding` input (old clients keep saving; the database stores the defaults) and always present on the branding read and on the public `GET /ui/public/client-branding` fingerprint while it is served. Same door as 10860: System Admin or an all-regions delegate of `settings` edit, reason, step-up and If-Match, one `client_branding_update` audit row; reset to the built-in look is the same audited save with the defaults. No new table, key, permission or route. Additive, off by default.
+    - 0.15.12524 (2026-12-21, migration 12524, carrier #4051): conditional trust slices, each settings-gated and fail-closed: key registry/rotation by purpose, optional HSM/KMS/PKCS11 provider with no silent local fallback, verifiable credentials only for a named external consumer, licence/update vendor-key separation, Excel legacy-template deadline under the signed-template identity policy, mobile device revocation with sealed-queue wipe report, and OAuth client-credentials with scopes/quota/idempotency. Additive: 15 trust paths/operations; no private key material and no client secret or hash is ever returned.
     - 0.15.99996 (2026-12-12): state-kind colour overrides (L4-4, v2 wave 0, migrations 99995 and 99996). Additive. The setting `state_kinds.colours` (one colour per kind, or null for the shared default tone): `GET /settings/state-kind-colours` (every signed-in user) and `PUT /settings/state-kind-colours` (System Admin, reason, If-Match, audited `state_kind_colours_update`). The eight reconciled kinds default to null; the ten PMO kinds (project health on-track/at-risk/late, gate outcome pass/conditional/kill, risk low/medium/high/critical) carry their named colours. No new notification type, no grant change beyond the new functions.
     - 0.15.99995 (2026-12-12): state kinds reconciled to the closed eight (L4-4, v2 wave 0, migration 99995). Additive. `list_values.kind` (open, progress, waiting, done, late, rejected, neutral, lock; default neutral), backfilled from the value names (wait becomes waiting; progress and rejected re-inferred; lock stays lock with its distinct colour). `ListValue`, `ListValueInput` and `ListValuePatch` gain `kind`; `admin_save_list_value` accepts it. Settings > Registers > Lists shows the kind and lets it be picked per value (suggested from the label).
     - 0.15.99994 (2026-12-21, architecture audit item 45, migration 99994, mirror `db/sql/99994_integration_circuit_deadletter.sql`, carrier #4068): circuit breaker per integration (ERP link, outbound destination, messenger channel, Connect connection) with per-integration failure-threshold/open-seconds/half-open-probe/success-threshold settings, fail-fast deferral without burning delivery attempts, audited and alerted open/close transitions; `GET /integration/circuits` and `POST /integration/circuits/{key}/reset`. Automated dead-letter requeue with audit and alert: automation event bus (`outbox_dead_letter_auto` off by default, delay and max-replay settings on OrchestrationSettings), ERP deliveries (link dlq policy measured from dead_at) and outbound deliveries (`integrations.global.dead_letter`). OAuth refresh-token status/expiry/failure recorded, audited, alerted and returned on the Connect connection list — never silent; Connect config gains `circuit_breaker`, link policies gain `circuit`.
@@ -66346,6 +66347,354 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /trust/status:
+    get:
+      tags: [settings]
+      operationId: trustStatus
+      summary: Conditional trust slices status
+      description: |
+        0.15.12524. The key registry by purpose with rotation alerts and the
+        key-provider, verifiable-credential and OAuth service settings. Every
+        slice is off or inert until its condition is imposed in settings; no
+        private key material and no client secret or hash is ever returned.
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TrustStatus'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /trust/keys:
+    post:
+      tags: [settings]
+      operationId: trustRegisterKey
+      summary: Register a trust key by purpose
+      description: |
+        0.15.12524. Registers (or refreshes the provider and expiry of) the
+        key id for one purpose. The registry holds purposes and key ids only,
+        never private material.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TrustKeyRegisterInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TrustKeyRecord'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /trust/keys/revoke:
+    post:
+      tags: [settings]
+      operationId: trustRevokeKey
+      summary: Revoke a trust key
+      description: |
+        0.15.12524. Revokes the active key of a purpose, or marks it
+        compromised. A revoked key keeps verifying through the verify-only
+        overlap when verify_days is given; a compromised key never verifies.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TrustKeyRevokeInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TrustKeyRevoked'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /trust/oauth/clients:
+    post:
+      tags: [settings]
+      operationId: trustCreateOAuthClient
+      summary: Create an OAuth service client
+      description: |
+        0.15.12524. Creates a scoped client-credentials service client while
+        the OAuth service slice is on. The secret is shown once; only its
+        hash is stored, and the hash is never read back through the app role.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TrustOAuthClientInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TrustOAuthClientCreated'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /trust/oauth/clients/revoke:
+    post:
+      tags: [settings]
+      operationId: trustRevokeOAuthClient
+      summary: Revoke an OAuth service client (System Admin)
+      description: |
+        0.15.12524. Revokes a service client by id with a recorded reason;
+        its secret stops granting tokens at once. This is the delete door
+        for the OAuth slice.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TrustOAuthClientRevokeInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TrustOAuthClientRevoked'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /trust/oauth/token:
+    post:
+      tags: [settings]
+      operationId: trustOAuthToken
+      summary: OAuth client-credentials token
+      description: |
+        0.15.12524. Public door. Exchanges a service client id and secret
+        for a scoped, short-lived signed access_token while the OAuth
+        service slice is on; refused while it is off, for a revoked or
+        unknown client, a bad secret, a scope the client was not granted,
+        or a client over its per-minute quota.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TrustOAuthTokenInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TrustOAuthToken'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /trust/oauth/test:
+    post:
+      tags: [settings]
+      operationId: testTrustOAuth
+      summary: Live OAuth token-signing test, before or after activation (System Admin)
+      description: |
+        0.15.12524. Issues a probe access_token server-side and verifies it
+        back with the draft-or-stored ttl/quota; testing never enables the
+        slice and creates no client. Enabling OAuth in the settings door
+        re-runs this probe and refuses the save when signing cannot run.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /trust/devices/revoke:
+    post:
+      tags: [settings]
+      operationId: trustRevokeDevice
+      summary: Revoke a mobile device
+      description: |
+        0.15.12524. Revokes a mobile device; its sealed offline queue must
+        be wiped on next contact and the wipe reported back.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TrustDeviceRevokeInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TrustDeviceRevoked'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /trust/devices/wipe-report:
+    post:
+      tags: [settings]
+      operationId: trustDeviceWipeReport
+      summary: Report a revoked device queue wipe
+      description: |
+        0.15.12524. Records how many sealed-queue entries and actions a
+        revoked device wiped. A device that is not revoked answers 404.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TrustDeviceWipeReportInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TrustDeviceWipeReported'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /trust/settings:
+    post:
+      tags: [settings]
+      operationId: saveTrustSettings
+      summary: Save conditional trust settings (System Admin)
+      description: |
+        0.15.12524. The one settings write door behind Settings > Security >
+        Trust: each slice is normalized by its own rule and stored with the
+        reason; enabling a slice without its required data is refused.
+        Sealed activation secrets are accepted here and never returned.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TrustSettingsInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TrustStatus'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /trust/key-provider/test:
+    post:
+      tags: [settings]
+      operationId: testTrustKeyProvider
+      summary: Live test of the external signer for one purpose, before or after imposing it
+      description: |
+        0.15.12524. Signs a probe through the draft-or-stored HSM/KMS
+        provider for the named purpose over the SSRF-pinned transport;
+        local signing is not a provider test, testing never imposes the
+        provider, and imposing it in the settings door re-runs this probe
+        and refuses the save when it fails.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TrustKeyProviderTestInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TrustKeyProviderTestResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+
+  /trust/secrets/wipe:
+    post:
+      tags: [settings]
+      operationId: wipeTrustSecret
+      summary: Wipe a sealed trust activation secret (or the whole OAuth slice) and deactivate it
+      description: |
+        Quota 3 trust activation. Sealed secrets are never returned; wipe
+        deletes the secret row and the entered activation config and
+        deactivates the slice. kind oauth_service deletes every OAuth
+        service client and resets the entered OAuth config to the inert
+        defaults, so re-enabling resurrects nothing.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /trust/vc/issue:
+    post:
+      tags: [settings]
+      operationId: issueTrustVc
+      summary: Issue a verifiable credential server-side (QR payload)
+      description: |
+        Quota 3 trust activation. Sealed secrets are never returned; wipe
+        deletes the secret row and deactivates the slice.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /trust/vc/verify:
+    post:
+      tags: [settings]
+      operationId: verifyTrustVc
+      summary: Verify a presented verifiable credential
+      description: |
+        Quota 3 trust activation. Sealed secrets are never returned; wipe
+        deletes the secret row and deactivates the slice.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /trust/vc/test:
+    post:
+      tags: [settings]
+      operationId: testTrustVc
+      summary: Live verifiable-credential issue/verify test
+      description: |
+        Quota 3 trust activation. Sealed secrets are never returned; wipe
+        deletes the secret row and deactivates the slice.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+
 components:
   securitySchemes:
     cookieAuth:
@@ -66718,6 +67067,159 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
+    TrustStatus:
+      type: object
+      description: 'Conditional trust slices status (0.15.12524): key registry, rotation alerts and the key-provider, verifiable-credential and OAuth settings; no private material, secret or hash is returned.'
+      properties:
+        keys: { type: array, items: { $ref: '#/components/schemas/TrustKeyRecord' } }
+        rotation_alerts: { type: array, items: { type: object, additionalProperties: true } }
+        key_rotation: { type: object, additionalProperties: true }
+        key_provider: { type: object, additionalProperties: true }
+        verifiable_credential: { type: object, additionalProperties: true }
+        oauth_service: { type: object, additionalProperties: true }
+        activation_secrets: { type: object, additionalProperties: { type: boolean } }
+    TrustKeyRecord:
+      type: object
+      required: [purpose, kid, status]
+      properties:
+        purpose: { type: string }
+        kid: { type: string }
+        status: { type: string, enum: [active, verify_only, revoked, compromised] }
+        provider: { type: string, enum: [local, hsm, kms, pkcs11] }
+        created_at: { type: string, format: date-time }
+        expires_at: { type: [string, 'null'], format: date-time }
+        verify_until: { type: [string, 'null'], format: date-time }
+    TrustKeyRegisterInput:
+      type: object
+      required: [purpose, kid]
+      properties:
+        purpose: { type: string, enum: [report_seal, qr_label, excel_template, vendor_update, vendor_license, mobile_signing, file_encryption, context] }
+        kid: { type: string, minLength: 1, maxLength: 128 }
+        provider: { type: string, enum: [local, hsm, kms, pkcs11], default: local }
+        expires_at: { type: [string, 'null'], format: date-time }
+    TrustKeyRevokeInput:
+      type: object
+      required: [purpose, kid, reason]
+      properties:
+        purpose: { type: string, minLength: 1, maxLength: 80 }
+        kid: { type: string, minLength: 1, maxLength: 128 }
+        reason: { type: string, minLength: 3, maxLength: 500 }
+        compromised: { type: boolean, default: false }
+        verify_days: { type: integer, minimum: 0, maximum: 3650, default: 0 }
+    TrustKeyRevoked:
+      type: object
+      required: [purpose, kid, status]
+      properties:
+        purpose: { type: string }
+        kid: { type: string }
+        status: { type: string, enum: [revoked, compromised] }
+        verify_until: { type: [string, 'null'], format: date-time }
+    TrustOAuthClientInput:
+      type: object
+      required: [name, scopes]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        scopes: { type: array, items: { type: string, minLength: 1, maxLength: 80 }, minItems: 1, maxItems: 50 }
+        quota_per_minute: { type: integer, minimum: 1, maximum: 100000 }
+    TrustOAuthClientCreated:
+      type: object
+      required: [client_id, client_secret, scopes]
+      description: 'The secret is shown once; only its hash is stored.'
+      properties:
+        client_id: { type: string, format: uuid }
+        client_secret: { type: string }
+        scopes: { type: array, items: { type: string } }
+        note: { type: string }
+    TrustOAuthTokenInput:
+      type: object
+      required: [grant_type, client_id, client_secret, scope]
+      properties:
+        grant_type: { type: string, const: client_credentials }
+        client_id: { type: string, format: uuid }
+        client_secret: { type: string, minLength: 1, maxLength: 500 }
+        scope: { type: string, minLength: 1, maxLength: 80 }
+    TrustOAuthClientRevokeInput:
+      type: object
+      required: [client_id, reason]
+      properties:
+        client_id: { type: string, format: uuid }
+        reason: { type: string, minLength: 3, maxLength: 500 }
+    TrustOAuthClientRevoked:
+      type: object
+      required: [client_id, revoked]
+      properties:
+        client_id: { type: string, format: uuid }
+        revoked: { type: boolean }
+        reason: { type: string }
+    TrustOAuthToken:
+      type: object
+      required: [access_token, token_type, scope, expires_in, client_id]
+      properties:
+        access_token: { type: string }
+        token_type: { type: string }
+        scope: { type: string }
+        expires_in: { type: integer }
+        client_id: { type: string, format: uuid }
+    TrustDeviceRevokeInput:
+      type: object
+      required: [device_id, reason]
+      properties:
+        device_id: { type: string, minLength: 1, maxLength: 128 }
+        user_id: { type: string, format: uuid }
+        reason: { type: string, minLength: 3, maxLength: 500 }
+    TrustDeviceRevoked:
+      type: object
+      required: [device_id, revoked, wipe]
+      properties:
+        device_id: { type: string }
+        revoked: { type: boolean }
+        wipe: { type: string }
+    TrustDeviceWipeReportInput:
+      type: object
+      required: [device_id, wiped_entries, wiped_actions]
+      properties:
+        device_id: { type: string, minLength: 1, maxLength: 128 }
+        wiped_entries: { type: integer, minimum: 0 }
+        wiped_actions: { type: integer, minimum: 0 }
+    TrustDeviceWipeReported:
+      type: object
+      required: [device_id, wipe_recorded]
+      properties:
+        device_id: { type: string }
+        wipe_recorded: { type: boolean }
+    TrustSettingsInput:
+      type: object
+      required: [reason]
+      description: 'One trust settings save: any subset of slices, each normalized by its own rule; sealed secret values are write-only.'
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 500 }
+        key_rotation: { type: object, additionalProperties: true }
+        key_provider: { type: object, additionalProperties: true }
+        verifiable_credential: { type: object, additionalProperties: true }
+        oauth_service: { type: object, additionalProperties: true }
+        key_provider_secret: { type: string, minLength: 1, maxLength: 8000 }
+        clear_key_provider_secret: { type: boolean }
+        vc_signing_key_pem: { type: string, minLength: 1, maxLength: 8000 }
+        vc_generate_key: { type: boolean }
+        clear_vc_secret: { type: boolean }
+    TrustKeyProviderTestInput:
+      type: object
+      required: [purpose]
+      description: 'Draft provider/key_id/endpoint/secret from the screen test before activation; omitted fields use the stored ones. Testing never imposes the provider.'
+      properties:
+        purpose: { type: string, minLength: 1, maxLength: 80 }
+        provider: { type: string, enum: [hsm, kms, pkcs11] }
+        key_id: { type: string, minLength: 1, maxLength: 200 }
+        endpoint: { type: string, minLength: 1, maxLength: 500 }
+        key_provider_secret: { type: string, minLength: 1, maxLength: 4000 }
+    TrustKeyProviderTestResult:
+      type: object
+      required: [purpose, provider, signature_bytes, tested_at]
+      properties:
+        purpose: { type: string }
+        provider: { type: string }
+        signature_bytes: { type: integer }
+        tested_at: { type: string, format: date-time }
     DrillTrailStep:
       type: object
       required: [label, path]

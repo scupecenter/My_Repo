@@ -23,6 +23,10 @@ export class ApiError extends Error {
   }
 }
 
+/** One-line problem text for settings screens: field errors with their paths, else detail/message. */
+export const apiErrorText = (e: ApiError | null | undefined) =>
+  e ? (e.problem?.errors?.map((x) => `${x.path}: ${x.message}`).join(' ') || e.problem?.detail || e.message) : '';
+
 export interface RequestOptions {
   query?: Record<string, string | number | boolean | undefined | null | Array<string | number>>;
   body?: unknown;
