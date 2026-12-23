@@ -99,7 +99,7 @@ export const BASELINE = {
   render: 1,
   request: 2,
   resend: 2,
-  reset: 2,
+  reset: 3,
   resolve: 4,
   respond: 2,
   restore: 5,

@@ -87,9 +87,22 @@ jobs:
             pmis/apps/web/package-lock.json
       - name: OWASP ratchet gate tests
         run: node --test pmis/tools/quality/check-ratchet.test.mjs
+      # Exact installed-tree cache: both lockfiles + Node 24 + OS in the key
+      # and no restore-keys, so a hit is byte-for-byte the tree npm ci would
+      # install from those lockfiles; any lockfile change misses and the
+      # install step below runs in full.
+      - name: Cache the API and web dependency trees
+        id: npm-trees-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
+        with:
+          path: |
+            pmis/apps/api/node_modules
+            pmis/apps/web/node_modules
+          key: owasp-npm-trees-${{ runner.os }}-node24-${{ hashFiles('pmis/apps/api/package-lock.json', 'pmis/apps/web/package-lock.json') }}
       # The Node Package Analyzer enumerates dependencies from the
       # installed tree; without node_modules it reports near-empty.
       - name: Install the API and web dependency trees
+        if: steps.npm-trees-cache.outputs.cache-hit != 'true'
         run: |
           (cd pmis/apps/api && npm ci --ignore-scripts --no-audit --no-fund)
           (cd pmis/apps/web && npm ci --ignore-scripts --no-audit --no-fund)
@@ -99,13 +112,25 @@ jobs:
           path: owasp-data
           key: owasp-dc-datafeed-v2-${{ github.run_id }}
           restore-keys: owasp-dc-datafeed-v2-
+      # The release zip is cached under its exact version + pinned digest;
+      # the sha256 check below runs on every run, cache hit or not, so a
+      # poisoned or stale cache entry fails instead of being executed.
+      - name: Cache the OWASP Dependency-Check 13.1.0 release zip
+        id: owasp-zip-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
+        with:
+          path: ~/.cache/dependency-check/dependency-check-13.1.0-release.zip
+          key: owasp-dc-zip-13.1.0-978733c2db2c55f60638deb2ea35f5dd05873e8417f408493f1e54aa7b4a525d
       - name: Install OWASP Dependency-Check 13.1.0 (checksum-verified)
         run: |
           # Upstream publishes no .sha256 asset (only .asc); the digest below is
           # the release asset sha256 pinned from the GitHub API (S-5).
-          curl -sSfL https://github.com/dependency-check/DependencyCheck/releases/download/v13.1.0/dependency-check-13.1.0-release.zip -o /tmp/dependency-check.zip
-          echo "978733c2db2c55f60638deb2ea35f5dd05873e8417f408493f1e54aa7b4a525d  /tmp/dependency-check.zip" | sha256sum -c -
-          unzip -q /tmp/dependency-check.zip -d /tmp
+          mkdir -p "$HOME/.cache/dependency-check"
+          if [ "${{ steps.owasp-zip-cache.outputs.cache-hit }}" != "true" ]; then
+            curl -sSfL https://github.com/dependency-check/DependencyCheck/releases/download/v13.1.0/dependency-check-13.1.0-release.zip -o "$HOME/.cache/dependency-check/dependency-check-13.1.0-release.zip"
+          fi
+          echo "978733c2db2c55f60638deb2ea35f5dd05873e8417f408493f1e54aa7b4a525d  $HOME/.cache/dependency-check/dependency-check-13.1.0-release.zip" | sha256sum -c -
+          unzip -q "$HOME/.cache/dependency-check/dependency-check-13.1.0-release.zip" -d /tmp
           /tmp/dependency-check/bin/dependency-check.sh --version
       - name: Scan the API and web dependency trees
         id: owasp-scan
