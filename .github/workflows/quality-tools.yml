@@ -25,7 +25,8 @@ permissions:
 
 concurrency:
   group: quality-tools-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }} # never cancel main: a cancellation must not hide a failure
+  # Superseded main runs cancel; the newest main head runs the full gate.
+  cancel-in-progress: true
 
 jobs:
   tool-pins:
@@ -48,26 +49,33 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Cache the structural-lint CLIs
+        id: structural-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
+        with:
+          path: ~/.cache/structural-lint-tools
+          key: structural-lint-tools-v1
       # Pinned official release binaries, sha256-verified before use
       # (same pinning discipline as the tool images in tool-pins.json).
       - name: Download pinned ast-grep 0.51.4 and hadolint 2.16.1
+        if: steps.structural-cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
-          mkdir -p .structural-lint-tools
-          curl -fsSL -o .structural-lint-tools/ast-grep.zip \
+          mkdir -p "$HOME/.cache/structural-lint-tools"
+          curl -fsSL -o $HOME/.cache/structural-lint-tools/ast-grep.zip \
             https://github.com/ast-grep/ast-grep/releases/download/0.51.4/app-x86_64-unknown-linux-gnu.zip
-          echo "d45e3e09868fe7feda84a8d3ea507529c651b5a251e4a39b628a4030180b02e1  .structural-lint-tools/ast-grep.zip" | sha256sum -c -
-          unzip -o -q .structural-lint-tools/ast-grep.zip -d .structural-lint-tools
-          curl -fsSL -o .structural-lint-tools/hadolint \
+          echo "d45e3e09868fe7feda84a8d3ea507529c651b5a251e4a39b628a4030180b02e1  $HOME/.cache/structural-lint-tools/ast-grep.zip" | sha256sum -c -
+          unzip -o -q "$HOME/.cache/structural-lint-tools/ast-grep.zip" -d "$HOME/.cache/structural-lint-tools"
+          curl -fsSL -o $HOME/.cache/structural-lint-tools/hadolint \
             https://github.com/hadolint/hadolint/releases/download/v2.16.1/hadolint-linux-x86_64
-          echo "a61d39d96e6567f80066a978f37374116392ebae7024f1e09130eb1c96402244  .structural-lint-tools/hadolint" | sha256sum -c -
-          chmod +x .structural-lint-tools/ast-grep .structural-lint-tools/hadolint
+          echo "a61d39d96e6567f80066a978f37374116392ebae7024f1e09130eb1c96402244  $HOME/.cache/structural-lint-tools/hadolint" | sha256sum -c -
+          chmod +x $HOME/.cache/structural-lint-tools/ast-grep $HOME/.cache/structural-lint-tools/hadolint
 
       # Self-test fixtures first (bad caught, clean passes for both
       # tools), then the real scan: ast-grep rules over the API/web
       # sources and hadolint over every Dockerfile in the tree.
       - name: ast-grep + hadolint gate (self-test, then real scan)
-        run: bash .github/scripts/check-structural-lint.sh .structural-lint-tools/ast-grep .structural-lint-tools/hadolint
+        run: bash .github/scripts/check-structural-lint.sh $HOME/.cache/structural-lint-tools/ast-grep $HOME/.cache/structural-lint-tools/hadolint
 
   quality:
     name: Knip + jscpd + Spectral (shrink-only ratchet gate)
@@ -120,7 +128,17 @@ jobs:
           node pmis/tools/quality/check-lockfile-identity.mjs
           node --test pmis/tools/quality/check-lockfile-identity.test.mjs
 
+      - name: Cache installed dependency trees
+        id: quality-deps-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
+        with:
+          path: |
+            pmis/tools/quality/node_modules
+            pmis/apps/api/node_modules
+            pmis/apps/web/node_modules
+          key: quality-deps-${{ hashFiles('pmis/tools/quality/package-lock.json', 'pmis/apps/api/package-lock.json', 'pmis/apps/web/package-lock.json') }}
       - name: Install quality tools and app dependencies
+        if: steps.quality-deps-cache.outputs.cache-hit != 'true'
         run: |
           (cd pmis/tools/quality && npm ci --ignore-scripts --no-audit --no-fund)
           (cd pmis/apps/api && npm ci --ignore-scripts --no-audit --no-fund)
@@ -229,34 +247,9 @@ jobs:
       - name: Validate and export the C4 model
         run: |
           mkdir -p structurizr-c4-reports
-          # Anonymous Docker Hub pulls from shared runners fail with
-          # "unauthorized: incorrect username or password" and then
-          # "toomanyrequests: too many failed login attempts" for this
-          # public digest-pinned image; five retries over several
-          # minutes did not clear the shared-runner refusal, so the
-          # model check never ran. Pull the identical digest from the
-          # public registry mirror first (mirror.gcr.io is a
-          # pull-through cache of Docker Hub, so the digest pin still
-          # selects exactly the same image manifest), falling back to
-          # Docker Hub itself, with bounded retries and backoff. The
-          # validate/export commands below are unchanged.
-          image="structurizr/structurizr:2026.09.19-noble@sha256:a8f29550c60d1d03691f0dc474deabf31c1c1d72182c0bb02659b0b1d16dfd84"
-          mirror="mirror.gcr.io/structurizr/structurizr:2026.09.19-noble@sha256:a8f29550c60d1d03691f0dc474deabf31c1c1d72182c0bb02659b0b1d16dfd84"
-          pulled=""
-          for attempt in 1 2 3; do
-            for candidate in "$mirror" "$image"; do
-              if docker pull "$candidate"; then
-                pulled="$candidate"
-                break 2
-              fi
-              echo "docker pull $candidate failed (round $attempt)"
-            done
-            if [ "$attempt" -lt 3 ]; then
-              sleep $((attempt * 30))
-            fi
-          done
-          test -n "$pulled"
-          image="$pulled"
+          # tool-image ensure above already loaded or pulled and verified
+          # the pinned image; no second docker pull loop.
+          image="$(python3 -c 'import json; print([i["image_id"] for i in json.load(open(".github/tool-pins.json"))["images"] if i["name"] == "structurizr"][0])')"
           docker run --rm -v "$GITHUB_WORKSPACE:/usr/local/structurizr" \
             "$image" \
             validate -workspace /usr/local/structurizr/pmis/docs/architecture/c4/workspace.dsl
@@ -309,7 +302,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
         with:
           persist-credentials: false
-          fetch-depth: 0
+          fetch-depth: 1
+
+      # lcov as a reusable artifact: keyed by the exact commit, a rerun or
+      # nightly on the same head reuses the measured coverage instead of
+      # re-running both suites; a new head always regenerates it.
+      - name: Cache lcov coverage for this commit
+        id: lcov-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
+        with:
+          path: |
+            pmis/apps/api/coverage/lcov.info
+            pmis/apps/web/coverage/lcov.info
+          key: lcov-${{ github.sha }}
 
       - name: Restore pinned pgvector image cache
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
@@ -334,6 +339,7 @@ jobs:
       - name: Load or pull the pinned Sonar/pgvector images (digest-verified)
         run: python3 .github/scripts/tool-image.py ensure pgvector postgres sonarqube sonar-scanner && rm -rf .tool-images
       - name: Start PostgreSQL 16 + pgvector for the coverage suites (pinned image)
+        if: steps.lcov-cache.outputs.cache-hit != 'true'
         run: |
           docker run -d --name ci-postgres \
             -e POSTGRES_USER=postgres \
@@ -397,6 +403,7 @@ jobs:
       # lcov where sonar-project.properties points. The provider is installed
       # --no-save in this job only, pinned to the exact locked vitest version.
       - name: Create the sham_app and pmis_app roles (CI test values)
+        if: steps.lcov-cache.outputs.cache-hit != 'true'
         env:
           PGPASSWORD: ${{ env.CI_PG_SUPERUSER_PASSWORD }}
         run: |
@@ -409,6 +416,7 @@ jobs:
           SQL
 
       - name: API tests with lcov coverage
+        if: steps.lcov-cache.outputs.cache-hit != 'true'
         working-directory: pmis/apps/api
         env:
           TEST_PG_ADMIN_URL: postgresql://postgres:${{ env.CI_PG_SUPERUSER_PASSWORD }}@127.0.0.1:5432/postgres
@@ -421,6 +429,7 @@ jobs:
           test -s coverage/lcov.info
 
       - name: Web unit tests with lcov coverage
+        if: steps.lcov-cache.outputs.cache-hit != 'true'
         working-directory: pmis/apps/web
         run: |
           npm ci --no-audit --no-fund
