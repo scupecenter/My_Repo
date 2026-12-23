@@ -36,19 +36,21 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      # Fetch only the diff range: a pull request needs its own commits
-      # plus the merge base parent, a merge-queue group its merge commit;
-      # push/schedule keep the whole history for the full-history scan.
+      # Full history (fetch-depth: 0) for every event: a shallow checkout
+      # makes boundary commits look like roots, so the pull request range
+      # scan diffs their whole tree and reports pre-existing values outside
+      # the pull request as leaks (proven on #1812, repeated on #4089).
+      # No allowlist or baseline change: the scan range itself stays exact.
       - if: github.event_name == 'pull_request'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
         with:
           persist-credentials: false
-          fetch-depth: ${{ github.event.pull_request.commits }}
+          fetch-depth: 0
       - if: github.event_name == 'merge_group'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 0
       - if: github.event_name != 'pull_request' && github.event_name != 'merge_group'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
         with:
