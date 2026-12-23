@@ -17,7 +17,7 @@ export function useSaveJobRegistry() {
 }
 
 /** Durable job engine (99995/99996): monitor, full settings, dead letter and circuits from Logs > Job runs. */
-export type DurableCircuitSettings = {
+type DurableCircuitSettings = {
   enabled: boolean; failure_threshold: number; open_seconds: number;
   half_open_probes: number; success_threshold: number; alert: boolean;
 };
@@ -27,17 +27,17 @@ export type DurableJobSettings = {
   backoff_base_seconds: number; backoff_cap_seconds: number;
   circuit: DurableCircuitSettings; version: number;
 };
-export type DurableJobStat = { queue: string; status: string; count: number; oldest_due_at: string | null };
-export type DurableCircuit = {
+type DurableJobStat = { queue: string; status: string; count: number; oldest_due_at: string | null };
+type DurableCircuit = {
   queue: string; kind: string; state: 'closed' | 'open' | 'half_open' | 'disabled';
   consecutive_failures: number; half_open_successes: number;
   opened_at: string | null; last_error: string | null; updated_at: string;
 };
-export type DurableDeadJob = {
+type DurableDeadJob = {
   id: string; queue: string; kind: string; attempts: number; max_attempts: number;
   last_error: string | null; created_at: string; dead_at: string;
 };
-export type DurableJobMonitor = {
+type DurableJobMonitor = {
   settings: DurableJobSettings; version: number; loop_on: boolean; can_edit: boolean;
   stats: DurableJobStat[]; circuits: DurableCircuit[]; dead: DurableDeadJob[];
   generated_at: string;
