@@ -92,9 +92,14 @@ export class Day0BlueprintsService {
     const version = parseIfMatch(ifMatch);
     const schema = key === 'client.day0_wizard' ? day0SettingsSchema : blueprintSettingsSchema;
     const { reason: why, ...value } = parse(schema, raw);
-    return this.door.doorJ<SettingsJson>(Prisma.sql`
-      SELECT admin_set_day0_blueprint_settings(${key}::text, ${JSON.stringify(value)}::jsonb,
-        ${why}::text, ${version}::int) AS j`);
+    // One write door (9640, decision 520 guardrail 2): both keys are declared in
+    // settings_registry by migration 99974, so the settings engine door enforces the
+    // declared required_keys, reason, If-Match version and audit; no bespoke
+    // per-key write door is added. The read shape stays day0_blueprint_settings_json.
+    await this.door.doorJ<Record<string, unknown>>(Prisma.sql`
+      SELECT admin_save_setting(${key}::text, 'global'::text, ${null}::text, ${null}::uuid,
+        ${null}::text, ${JSON.stringify(value)}::jsonb, ${why}::text, ${version}::int) AS j`);
+    return this.settings(key);
   }
 
   /** GET /settings/client-setup/day0/settings */

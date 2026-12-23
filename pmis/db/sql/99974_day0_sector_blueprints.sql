@@ -32,17 +32,17 @@ SELECT set_config('app.region_ids', '*', true);
 INSERT INTO public.settings (key, value, description, updated_at) VALUES
   ('client.day0_wizard',
    '{"enabled": true, "show_banner": true, "require_positions": true, "require_connectors": false, "require_initial_data": false, "allow_skip_optional": true, "require_reason": true}'::jsonb,
-   '99974: Day-0 onboarding wizard (Settings > Client Setup > Day-0). Changed only through admin_set_day0_blueprint_settings.', now()),
+   '99974: Day-0 onboarding wizard (Settings > Client Setup > Day-0). Changed only through admin_save_setting (the one settings engine door, 9640).', now()),
   ('automation.sector_blueprints',
    '{"enabled": false, "require_preview": true, "allow_register_rules": true, "max_instances": 50, "default_enabled_on_apply": false, "allow_delete": true}'::jsonb,
-   '99974: sector automation blueprints (Settings > Alerts > Sector blueprints), off by default. Changed only through admin_set_day0_blueprint_settings.', now())
+   '99974: sector automation blueprints (Settings > Alerts > Sector blueprints), off by default. Changed only through admin_save_setting (the one settings engine door, 9640).', now())
 ON CONFLICT (key) DO NOTHING;
 
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
   ('client.day0_wizard', 'client', 'object',
    '{"enabled": true, "show_banner": true, "require_positions": true, "require_connectors": false, "require_initial_data": false, "allow_skip_optional": true, "require_reason": true}'::jsonb,
-   'admin_set_day0_blueprint_settings', '/settings/client-setup/day0',
+   'admin_save_setting', '/settings/client-setup/day0',
    'Day-0 onboarding wizard settings (migration 99974).',
    'day0 sector blueprints (99974): key seeded and declared by this migration', now(), ARRAY['global'],
    '{"required_keys":["enabled","show_banner","require_positions","require_connectors","require_initial_data","allow_skip_optional","require_reason"]}'::jsonb,
@@ -51,7 +51,7 @@ INSERT INTO public.settings_registry
    '[{"surface":"web","route":"/admin/settings/client-setup/day0","en":"Day-0 wizard screen","ar":"شاشة معالج يوم صفر"}]'::jsonb),
   ('automation.sector_blueprints', 'automation', 'object',
    '{"enabled": false, "require_preview": true, "allow_register_rules": true, "max_instances": 50, "default_enabled_on_apply": false, "allow_delete": true}'::jsonb,
-   'admin_set_day0_blueprint_settings', '/settings/alerts/sector-blueprints',
+   'admin_save_setting', '/settings/alerts/sector-blueprints',
    'Sector automation blueprints settings (migration 99974), off by default.',
    'day0 sector blueprints (99974): key seeded and declared by this migration', now(), ARRAY['global'],
    '{"required_keys":["enabled","require_preview","allow_register_rules","max_instances","default_enabled_on_apply","allow_delete"]}'::jsonb,
@@ -135,58 +135,13 @@ BEGIN
   v := public.day0_blueprint_cfg(p_key);
   SELECT updated_at, updated_by INTO u FROM public.settings WHERE key = p_key;
   RETURN v || jsonb_build_object(
-    'version', public.settings_etag(p_key), 'can_edit', true,
+    'version', coalesce(floor(extract(epoch FROM u.updated_at))::int, 0), 'can_edit', true,
     'updated_at', u.updated_at, 'updated_by', u.updated_by);
 END $$;
 
-CREATE OR REPLACE FUNCTION admin_set_day0_blueprint_settings(
-  p_key text, p_value jsonb, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE before jsonb; clean jsonb; k text; required text[];
-BEGIN
-  PERFORM public.calc_require_admin('settings', true);
-  PERFORM public.calc_require_reason(p_reason);
-  IF p_key = 'client.day0_wizard' THEN
-    required := ARRAY['enabled', 'show_banner', 'require_positions', 'require_connectors',
-                      'require_initial_data', 'allow_skip_optional', 'require_reason'];
-  ELSIF p_key = 'automation.sector_blueprints' THEN
-    required := ARRAY['enabled', 'require_preview', 'allow_register_rules', 'max_instances',
-                      'default_enabled_on_apply', 'allow_delete'];
-  ELSE
-    PERFORM public.wfe_err1('/key', 'invalid', 'Unknown settings key.');
-  END IF;
-  IF p_value IS NULL OR jsonb_typeof(p_value) <> 'object' THEN
-    PERFORM public.wfe_err1('/value', 'invalid', 'Send the settings.');
-  END IF;
-  FOREACH k IN ARRAY required LOOP
-    IF NOT (p_value ? k) THEN PERFORM public.wfe_err1('/' || k, 'required', 'This setting is required.'); END IF;
-    IF k <> 'max_instances' AND jsonb_typeof(p_value -> k) <> 'boolean' THEN
-      PERFORM public.wfe_err1('/' || k, 'invalid', 'A true/false setting.');
-    END IF;
-  END LOOP;
-  IF p_key = 'automation.sector_blueprints'
-     AND (coalesce(p_value ->> 'max_instances', '') !~ '^[0-9]+$'
-          OR (p_value ->> 'max_instances')::int NOT BETWEEN 1 AND 500) THEN
-    PERFORM public.wfe_err1('/max_instances', 'invalid', 'max_instances is 1 to 500.');
-  END IF;
-  clean := (SELECT jsonb_object_agg(u.k, p_value -> u.k) FROM unnest(required) AS u(k));
-  PERFORM 1 FROM public.settings WHERE key = p_key FOR UPDATE;
-  IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
-  IF p_version IS NOT NULL AND p_version <> public.settings_etag(p_key) THEN
-    PERFORM public.wf_err('precondition_failed');
-  END IF;
-  before := public.day0_blueprint_cfg(p_key);
-  IF before = clean THEN
-    PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'These are already the settings.'));
-  END IF;
-  UPDATE public.settings SET value = clean, updated_by = public.app_actor(),
-    updated_at = clock_timestamp() WHERE key = p_key;
-  PERFORM public.log_audit_write(
-    CASE WHEN p_key = 'client.day0_wizard' THEN 'day0_wizard_settings_update'
-         ELSE 'sector_blueprints_settings_update' END,
-    'setting', p_key, before, clean, btrim(p_reason));
-  RETURN public.day0_blueprint_settings_json(p_key);
-END $$;
+-- No bespoke write door: both keys are declared in settings_registry above and written
+-- through admin_save_setting, the one settings engine door (9640, decision 520 guardrail 2),
+-- which enforces the declared required_keys, reason, If-Match version and audit.
 
 -- Live verification of one wizard step, computed from the system itself (never a hand-written number).
 CREATE OR REPLACE FUNCTION day0_step_verify(p_step text) RETURNS jsonb
@@ -496,7 +451,6 @@ DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY[
     'day0_blueprint_cfg(text)', 'day0_blueprint_settings_json(text)',
-    'admin_set_day0_blueprint_settings(text, jsonb, text, integer)',
     'day0_step_verify(text)', 'day0_wizard_status()',
     'day0_record_step(text, text, text, text, text)', 'day0_complete(text)',
     'sector_blueprint_preview(jsonb)', 'sector_blueprint_instances_json()',
