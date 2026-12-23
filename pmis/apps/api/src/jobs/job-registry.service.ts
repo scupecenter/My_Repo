@@ -51,12 +51,12 @@ export class JobRegistryService extends DoorService {
     return this.door(Prisma.sql`SELECT admin_save_job_registry(${JSON.stringify(b.jobs)}::jsonb, ${b.reason}::text, ${v}::int) AS r`);
   }
 
-  /** GET /settings/loop-activation (99995): the four fail-closed loops with prerequisites, latest test and can_activate. */
+  /** GET /settings/loop-activation (99990): the four fail-closed loops with prerequisites, latest test and can_activate. */
   loopActivation(): Promise<Json> {
     return this.door(Prisma.sql`SELECT loop_activation_json() AS r`);
   }
 
-  /** POST /settings/loop-activation/:code/tests (99995): run and record the activation test; switches nothing. */
+  /** POST /settings/loop-activation/:code/tests (99990): run and record the activation test; switches nothing. */
   async testLoopActivation(rawCode: string, raw: unknown): Promise<Json> {
     const code = parse(loopCode, rawCode);
     const b = parse(loopTestBody, raw);
@@ -65,7 +65,7 @@ export class JobRegistryService extends DoorService {
   }
 
   /**
-   * PUT /settings/loop-activation/:code (99995): activate only after a passing test with every prerequisite
+   * PUT /settings/loop-activation/:code (99990): activate only after a passing test with every prerequisite
    * holding (step-up, reason, If-Match, audited; the database refuses safely otherwise); deactivate always.
    */
   async setLoopActivation(auth: AuthContext, rawCode: string, ifMatch: string | undefined, raw: unknown): Promise<Json> {

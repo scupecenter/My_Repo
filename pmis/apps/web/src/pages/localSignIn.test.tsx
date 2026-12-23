@@ -379,7 +379,7 @@ describe('hybrid mode list', () => {
       'GET /document-library/:id/versions', 'GET /document-library/:id/blank-form', 'POST /document-library/:id/blank-form',
       'GET /settings/team-scope-match', 'PUT /settings/team-scope-match', 'GET /settings/contractor-rules',
       'PUT /settings/contractor-rules', 'GET /settings/resolved', 'GET /settings/scoped',
-      'PUT /settings/scoped', 'DELETE /settings/scoped', 'GET /settings/company-score',
+      'PUT /settings/scoped', 'DELETE /settings/scoped', 'GET /settings/state-kind-colours', 'PUT /settings/state-kind-colours', 'GET /settings/company-score',
       'PUT /settings/company-score', 'GET /settings/company-score/custom-factors', 'PUT /settings/company-score/custom-factors',
       'POST /reports/company-score/freeze', 'GET /reports/company-score/history', 'GET /companies/:id/score/history',
       'GET /reports/company-score', 'GET /companies/:id/score', 'POST /companies/:id/score/adjustment',

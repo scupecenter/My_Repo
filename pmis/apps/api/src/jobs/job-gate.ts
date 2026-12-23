@@ -5,7 +5,7 @@ import type { DbService } from '../db/db.service';
  * registry codes. A code is the job_runs name of the pass, so the registry row, the run history and the audit context agree.
  * The Settings door is the existing job_registry panel (Logs > Job runs): switch with a reason, version and audit
  * (admin_save_job_registry, migration 1097) — except the four fail-closed loops below, which since migration
- * 99995 activate only through their loop-activation screen (prerequisites, recorded test, step-up, audit;
+ * 99990 activate only through their loop-activation screen (prerequisites, recorded test, step-up, audit;
  * the generic panel refuses to switch them on and can only switch them off). For a loop seeded ON, a missing row or a failed read means ON: a registry
  * problem must never silently stop a safety loop (security alerts, backup check, data-reset cool-off). A loop seeded OFF
  * is the opposite — its seed is a declared activation lock (sales_readiness, migration 9968: wiring complete, activation

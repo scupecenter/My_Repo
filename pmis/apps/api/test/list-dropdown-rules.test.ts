@@ -44,7 +44,7 @@ const patch = async (path: string, body: Record<string, unknown>) => {
 const workbook = async (tplId: string, version: number, rows: (string | number)[][]) => {
   const wb = new Xlsx.Workbook();
   const data = wb.addWorksheet("Data");
-  data.addRow(["Value code", "Label EN", "Label AR", "Aliases (separate with ;)", "Colour (#RRGGBB)", "Parent value", "Sort order"]);
+  data.addRow(["Value code", "Label EN", "Label AR", "Aliases (separate with ;)", "Colour (#RRGGBB)", "Kind (open, progress, waiting, done, late, rejected, neutral, lock)", "Parent value", "Sort order"]);
   for (const r of rows) data.addRow(r);
   const tpl = wb.addWorksheet("_tpl");
   tpl.addRow(["template_id", tplId]);
@@ -253,7 +253,7 @@ describe("dropdown lists (migration 0102)", () => {
   it("the values import accepts only the issued list values template; a bad file is refused and nothing is applied", async () => {
     const L = code("Imported");
     await createList(L);
-    const wrong = await workbook("TPL-NEW-SITES", 1, [["Gamma", "Gamma", "", "", "", "", ""]]);
+    const wrong = await workbook("TPL-NEW-SITES", 1, [["Gamma", "Gamma", "", "", "", "", "", ""]]);
     const refused = await admin.api
       .call("post", `/list-catalogues/${L}/values/import`, undefined)
       .attach("file", wrong, "wrong.xlsx")
@@ -261,9 +261,9 @@ describe("dropdown lists (migration 0102)", () => {
     expect(refused.status).toBe(422);
     expect((await listOf(L)).values).toHaveLength(0);
 
-    const badRow = await workbook("TPL-LISTVALUES", 1, [
-      ["Delta", "Delta", "", "", "", "", ""],
-      ["Epsilon", "Epsilon", "", "", "red", "", ""],
+    const badRow = await workbook("TPL-LISTVALUES", 2, [
+      ["Delta", "Delta", "", "", "", "", "", ""],
+      ["Epsilon", "Epsilon", "", "", "red", "", "", ""],
     ]);
     const badRes = await admin.api
       .call("post", `/list-catalogues/${L}/values/import`, undefined)
@@ -272,15 +272,15 @@ describe("dropdown lists (migration 0102)", () => {
     expect(badRes.status).toBe(422);
     expect((await listOf(L)).values).toHaveLength(0);
 
-    const good = await workbook("TPL-LISTVALUES", 1, [
-      ["Alpha", "Alpha EN", "", "a1;a2", "#2E86C1", "", 10],
-      ["Beta", "Beta EN", "", "", "", "", ""],
+    const good = await workbook("TPL-LISTVALUES", 2, [
+      ["Alpha", "Alpha EN", "", "a1;a2", "#2E86C1", "", "", 10],
+      ["Beta", "Beta EN", "", "", "", "", "", ""],
     ]);
     const ok = await admin.api
       .call("post", `/list-catalogues/${L}/values/import`, undefined)
       .attach("file", good, "good.xlsx")
       .field("reason", "F17 import");
-    expect(ok.status).toBe(200);
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
     const alpha = (await listOf(L)).values.find((x) => x.code === "Alpha");
     expect(alpha?.colour).toBe("#2E86C1");
     expect((await listOf(L)).values.map((x) => x.code).sort()).toEqual(["Alpha", "Beta"]);

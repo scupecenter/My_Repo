@@ -2781,6 +2781,7 @@
     "reason_required": "Enter a reason of at least 3 characters.",
     "remove": "Remove",
     "save": "Save",
+    "saved": "Saved.",
     "clear": "Clear",
     "yes": "Yes",
     "no": "No",
@@ -9771,7 +9772,9 @@
     "move_up": "Move {{code}} up",
     "move_down": "Move {{code}} down",
     "reorder_reason": "Changed the order of the values",
-    "quick_edit": "Quick edit {{code}} (rename, show or hide)"
+    "quick_edit": "Quick edit {{code}} (rename, show or hide)",
+    "kind": "Kind",
+    "kind_suggested": "Suggested kind: {kind}"
   },
   "listErrors": {
     "critical_closed": "A critical list accepts only its own values.",
@@ -21116,5 +21119,31 @@
     "title": "Health",
     "hint": "Health score {{score}} ({{band}})",
     "label": "Site health score {{score}}, {{band}}"
+  },
+  "state_colours": {
+    "title": "State colours",
+    "note": "One colour per kind, or empty for the shared default tone. A kind is never colour alone: the icon and the label always stay.",
+    "kind": "Kind",
+    "preview": "Preview",
+    "override": "Override",
+    "reset": "Reset to default",
+    "kind_open": "Open",
+    "kind_progress": "In progress",
+    "kind_waiting": "Waiting",
+    "kind_done": "Done",
+    "kind_late": "Late",
+    "kind_rejected": "Rejected",
+    "kind_neutral": "Neutral",
+    "kind_lock": "Locked",
+    "kind_pmo_on_track": "Project on track",
+    "kind_pmo_at_risk": "Project at risk",
+    "kind_pmo_late": "Project late",
+    "kind_pmo_gate_pass": "Gate pass",
+    "kind_pmo_gate_conditional": "Gate conditional",
+    "kind_pmo_gate_kill": "Gate kill",
+    "kind_pmo_risk_low": "Risk low",
+    "kind_pmo_risk_medium": "Risk medium",
+    "kind_pmo_risk_high": "Risk high",
+    "kind_pmo_risk_critical": "Risk critical"
   }
 }
