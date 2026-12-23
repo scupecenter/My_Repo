@@ -32,22 +32,29 @@ export async function sqliteFieldDbName(userId: string): Promise<string> {
   return `sham-field-${hex.slice(0, 32)}`;
 }
 
+// In-memory mirror of the registry: sign-out wipe must find every database
+// opened in this session even where localStorage is unavailable or cleared.
+const sessionDbs = new Set<string>();
+
 function registeredDbs(): string[] {
   try {
     const raw = localStorage.getItem(REGISTRY_KEY);
     const list = raw ? (JSON.parse(raw) as unknown) : [];
-    return Array.isArray(list) ? list.filter((v): v is string => typeof v === 'string') : [];
+    const persisted = Array.isArray(list) ? list.filter((v): v is string => typeof v === 'string') : [];
+    return [...new Set([...persisted, ...sessionDbs])];
   } catch {
-    return [];
+    return [...sessionDbs];
   }
 }
 
 function registerDb(name: string): void {
+  sessionDbs.add(name);
   try {
     const list = registeredDbs();
-    if (!list.includes(name)) localStorage.setItem(REGISTRY_KEY, JSON.stringify([...list, name]));
+    localStorage.setItem(REGISTRY_KEY, JSON.stringify(list));
   } catch {
-    // Registry is only for sign-out wipe discovery; the store itself still works.
+    // Registry persistence is only for sign-out wipe discovery across
+    // restarts; the in-memory mirror still covers this session.
   }
 }
 
@@ -146,5 +153,6 @@ export async function wipeSqliteFieldStores(): Promise<void> {
       await Sqlite.deleteStore({ database, table: TABLE, encrypted: true, mode: 'secret' }).catch(() => undefined);
     }
   });
+  sessionDbs.clear();
   try { localStorage.removeItem(REGISTRY_KEY); } catch { /* nothing to clear */ }
 }
