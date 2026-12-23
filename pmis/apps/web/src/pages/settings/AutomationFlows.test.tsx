@@ -40,6 +40,26 @@ describe('Settings, automation flows', () => {
     expect(await screen.findByTestId('gov-preview-out')).toHaveTextContent('Nothing was done');
   });
 
+  it('99982: four OFF starter rules, cross-register wording, entry holders and version_created', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    page();
+    for (const code of ['starter-late-approval', 'starter-idle-entry', 'starter-returned', 'starter-weekly-status']) {
+      const card = await screen.findByTestId(`am-rule-${code}`);
+      expect(card).toHaveTextContent('Off');
+      expect(screen.getByTestId(`am-starter-${code}`)).toBeTruthy();
+    }
+    expect(screen.getByTestId('am-rule-starter-idle-entry')).toHaveTextContent('All registers');
+    expect(screen.getByTestId('am-rule-starter-idle-entry')).toHaveTextContent('entry holders');
+    await u.click(screen.getByTestId('am-new'));
+    const kind = screen.getByTestId('am-kind') as HTMLSelectElement;
+    expect([...kind.options].map((o) => o.value)).toContain('version_created');
+    await u.selectOptions(kind, 'version_created');
+    const register = screen.getByTestId('am-register') as HTMLSelectElement;
+    expect([...register.options].map((o) => o.value)).toContain('');
+    expect(register).toHaveTextContent('All registers');
+  });
+
   it('creates a rule after a reason and shows it in the list', async () => {
     const u = userEvent.setup();
     await signIn('pm');
