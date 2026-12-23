@@ -44,10 +44,10 @@ export function Switch({ label, description, saved = false, className = '', titl
     onChange?.({ target, currentTarget: target } as ChangeEvent<HTMLInputElement>);
   };
   return (
-    <span dir={uiDir()} title={title} className={['flex items-start gap-3 text-sm', disabled ? 'opacity-60' : '', className].filter(Boolean).join(' ')}>
+    <span dir={uiDir()} className={['flex items-start gap-3 text-sm', disabled ? 'opacity-60' : '', className].filter(Boolean).join(' ')}>
       <RadixSwitch.Root id={rootId} name={name} value={value} required={required}
         checked={checked} defaultChecked={defaultChecked} onCheckedChange={handle}
-        disabled={disabled} data-testid={testId}
+        disabled={disabled} data-testid={testId} title={title}
         aria-label={ariaLabel} aria-labelledby={ariaLabel ? undefined : labelId}
         aria-describedby={[describedByProp, descId].filter(Boolean).join(' ') || undefined}
         className="ui-switch">

@@ -81,7 +81,7 @@ describe('assignment project scope (12312)', () => {
     await waitFor(() => expect(bodies).toHaveLength(2));
     expect(bodies[1].defaults.project_ids).toBe('all');
     // 'all' is labelled as explicit portfolio delegation, never as a role privilege.
-    expect(within(dlg).getByTestId('assign-projects-all').closest('label')).toHaveTextContent(/portfolio/i);
+    expect(within(dlg).getByTestId('assign-projects-all').parentElement).toHaveTextContent(/portfolio/i);
   });
 
   it('existing assignment: project scope is editable in Settings, empty refused, B sent alone', async () => {

@@ -31,9 +31,9 @@ describe('copy link in a drawer', () => {
     const u = userEvent.setup();
     render(<DisplayExtrasCard />);
     const box = screen.getByTestId('ui-extra-copy_link') as HTMLInputElement;
-    expect(box.checked).toBe(true);
+    expect(box.getAttribute('aria-checked') === 'true').toBe(true);
     await u.click(box);
-    expect(box.checked).toBe(false);
+    expect(box.getAttribute('aria-checked') === 'true').toBe(false);
     expect(localStorage.getItem('sham.extra.copy_link')).toBe('false');
   });
 
