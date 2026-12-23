@@ -8,7 +8,7 @@ import { useToast } from '@/components/Toast';
 
 /**
  * Unified bounce/suppression (03) + connector self-healing (AUTO-01),
- * migration 99990. One panel on the outbound and connections screens:
+ * migration 12702. One panel on the outbound and connections screens:
  * policy settings for every channel, the suppression list with release,
  * manual suppression entry, the sealed feedback secret, self-healing
  * settings, health/circuit/DLQ board and the manual run/replay/reset

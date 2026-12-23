@@ -1,4 +1,4 @@
-# Unified bounce/suppression (03) and connector self-healing (AUTO-01) — 99990
+# Unified bounce/suppression (03) and connector self-healing (AUTO-01) — 12702
 
 ## 03: one suppression list for every outbound channel
 
@@ -78,8 +78,8 @@ interval. Manual run-now override on the panel.
 
 ## Notes
 
-- Migration 99990 replays before 99994, so references to its tables are
+- Migration 12702 replays before 99994, so references to its tables are
   guarded; the health board reports circuits once 99994 is present.
 - Tables are guarded + forced RLS; doors are admin or signed-job only,
   reasoned and audited; data-reset KEEP/LOG classification included.
-- Contract 0.15.99990 in `contracts/openapi.yaml`.
+- Contract 0.15.12702 in `contracts/openapi.yaml`.

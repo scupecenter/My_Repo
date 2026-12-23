@@ -175,9 +175,9 @@ const RIGHT_GRANTS: Record<string, Grant[]> = {
   // the two view rights are the exact audiences the 9781 checks need. Each is one view grant, so a holder
   // reads only its own screen through the existing view doors and writes nothing.
   'integrations.view': [['admin.integrations', 'view']],
-  // 99990 (03 + AUTO-01): delegable operation of the unified suppression list and the
+  // 12702 (03 + AUTO-01): delegable operation of the unified suppression list and the
   // connector self-healing board without full settings admin. Edit on the integrations
-  // screen is exactly what the 99990 doors check beside admin.settings.
+  // screen is exactly what the 12702 doors check beside admin.settings.
   'integrations.edit': [['admin.integrations', 'view'], ['admin.integrations', 'edit']],
   'settings.view': [['admin.settings', 'view']],
   'documents.edit': edit('document_types'),

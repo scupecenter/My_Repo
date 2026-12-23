@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-/** 99990 panel contract: mounted on both screens, full settings, reasoned actions. */
+/** 12702 panel contract: mounted on both screens, full settings, reasoned actions. */
 const here = join(__dirname);
 const panel = readFileSync(join(here, 'SelfHealingPanel.tsx'), 'utf8');
 const outbound = readFileSync(join(here, 'OutboundSettings.tsx'), 'utf8');
 const intfw = readFileSync(join(here, 'IntegrationFramework.tsx'), 'utf8');
 
-describe('SelfHealingPanel (99990)', () => {
+describe('SelfHealingPanel (12702)', () => {
   it('is mounted on the outbound and connections screens', () => {
     expect(outbound).toContain('<SelfHealingPanel />');
     expect(intfw).toContain('<SelfHealingPanel />');

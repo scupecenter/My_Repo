@@ -10,16 +10,16 @@ import {
 import { refreshTokens } from '../src/integrations/framework/oauth';
 
 /**
- * Items 03 + AUTO-01 (migration 99990): unified bounce/suppression for
+ * Items 03 + AUTO-01 (migration 12702): unified bounce/suppression for
  * every outbound channel and connector self-healing. Pure rules plus the
  * migration contract; the negative paths (unknown payload, bad
  * signature, policy off, credential failure not suppressing) are pinned.
  */
 const root = join(__dirname, '..', '..', '..');
 const migration = readFileSync(
-  join(__dirname, '..', 'prisma', 'migrations', '99990_outbound_suppression_self_healing', 'migration.sql'), 'utf8');
+  join(__dirname, '..', 'prisma', 'migrations', '12702_outbound_suppression_self_healing', 'migration.sql'), 'utf8');
 const mirror = readFileSync(
-  join(root, 'db', 'sql', '99990_outbound_suppression_self_healing.sql'), 'utf8');
+  join(root, 'db', 'sql', '12702_outbound_suppression_self_healing.sql'), 'utf8');
 
 describe('unified identity (03)', () => {
   it('normalises every channel the same way at feedback and send time', () => {
@@ -164,7 +164,7 @@ describe('adaptive backoff and OAuth due (AUTO-01)', () => {
   });
 });
 
-describe('migration 99990 contract', () => {
+describe('migration 12702 contract', () => {
   it('migration and db/sql mirror are byte-identical', () => {
     expect(mirror).toBe(migration);
   });

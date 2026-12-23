@@ -5,7 +5,7 @@ import { SelfHealingService } from '../integrations/self-healing/self-healing.se
 
 /**
  * Unified bounce/suppression (03) and connector self-healing (AUTO-01),
- * migration 99990: Settings > Integrations. admin.integrations (or
+ * migration 12702: Settings > Integrations. admin.integrations (or
  * admin.settings) view/edit, a reason on every change, audited in the
  * database doors; the feedback secret is sealed and write-only.
  */

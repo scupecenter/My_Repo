@@ -43,7 +43,7 @@ const replayBody = z.object({ limit: z.number().int().min(1).max(500).default(50
 const TICK_MS = 60_000;
 
 /**
- * Items 03 + AUTO-01 (migration 99990): the unified suppression admin
+ * Items 03 + AUTO-01 (migration 12702): the unified suppression admin
  * doors, the signed provider-feedback intake for every channel, and the
  * connector self-healing loop. The loop runs on the registered
  * `connector_self_healing` job (gated + single-operation locked like

@@ -1,15 +1,17 @@
--- 99990_outbound_suppression_self_healing (items 03 + AUTO-01, 2026-12-23):
+-- 12702_outbound_suppression_self_healing (items 03 + AUTO-01, 2026-12-23):
 -- ONE bounce/suppression list for every outbound channel of the central
 -- notifications unit (in_app, email, sms, whatsapp, telegram, web_push,
 -- webhook, chat, custom_*) and ONE connector self-healing loop (automatic
 -- OAuth refresh, adaptive 429 backoff, circuit/DLQ/health/audit).
--- Mirror: db/sql/99990_outbound_suppression_self_healing.sql (byte-identical).
--- Number 99990 verified free on main edf04208416f and in the reservation
--- registry; it sorts after 99985 (mail bounce, #4375) and 99989, before
--- 99991. It replays BEFORE 99994 (circuit/DLQ), so every reference to the
--- 99994 tables/columns below is guarded (to_regclass / dynamic SQL) and
--- the health door simply reports less until 99994 lands; nothing here
--- redefines a 99994 door.
+-- Mirror: db/sql/12702_outbound_suppression_self_healing.sql (byte-identical).
+-- Renumbered from 99990 on 2026-12-23: 99990 is reserved for
+-- calendar_sync_google_outlook in #4319 and collides with #4379/#4380.
+-- 12702 verified free on the branch tree and in the reservation registry;
+-- it sorts after 12622, before 1290. It replays BEFORE 99985 (mail
+-- bounce, #4375) and 99994 (circuit/DLQ), so every reference to the
+-- mail_suppressions and 99994 tables/columns below is guarded
+-- (to_regclass / dynamic SQL) and the health door simply reports less
+-- until 99994 lands; nothing here redefines a 99994 door.
 --
 -- 03: feedback (provider webhook, permanent send answer, manual admin
 -- entry) is recorded once (dedup), policy decides suppression (hard /
@@ -111,10 +113,10 @@ ALTER TABLE public.connector_health_events FORCE ROW LEVEL SECURITY;
 INSERT INTO public.settings (key, value, description, updated_at) VALUES
   ('outbound.suppression',
    '{"version":1,"enabled":true,"channels":{},"kinds":{"hard_bounce":true,"complaint":true,"dropped":true,"invalid_recipient":true,"blocked":true,"unsubscribed":true,"gone":true,"soft_bounce":true,"manual":true},"soft_threshold":3,"soft_window_days":30,"expiry_days":0,"notify_admins":true,"exempt_mandatory":true,"feedback_enabled":false,"feedback_rate_per_minute":120}'::jsonb,
-   'Unified bounce/suppression for every outbound channel (99990): policy, soft threshold, expiry, signed feedback intake switch. Changed only through admin_save_outbound_suppression_settings.', now()),
+   'Unified bounce/suppression for every outbound channel (12702): policy, soft threshold, expiry, signed feedback intake switch. Changed only through admin_save_outbound_suppression_settings.', now()),
   ('integrations.self_healing',
    '{"version":1,"enabled":true,"oauth_auto_refresh":true,"oauth_lead_minutes":30,"oauth_max_per_tick":20,"adaptive_backoff":true,"backoff_base_seconds":30,"backoff_max_seconds":3600,"backoff_max_attempts":8,"circuit_probe":true,"dlq_auto_replay":true,"dlq_max_per_tick":50,"health_alert":true,"health_degraded_threshold":10,"tick_minutes":5}'::jsonb,
-   'Connector self-healing (99990): automatic OAuth refresh, adaptive 429 backoff, circuit probe, DLQ replay, health alerts. Changed only through admin_save_self_healing_settings.', now())
+   'Connector self-healing (12702): automatic OAuth refresh, adaptive 429 backoff, circuit probe, DLQ replay, health alerts. Changed only through admin_save_self_healing_settings.', now())
 ON CONFLICT (key) DO NOTHING;
 
 CREATE OR REPLACE FUNCTION public.outbound_suppression_cfg() RETURNS jsonb
@@ -393,7 +395,7 @@ BEGIN
     INSERT INTO public.settings (key, value, description, updated_at)
     VALUES ('outbound.feedback_secret',
       jsonb_build_object('enc', p_value ->> 'feedback_secret_enc'),
-      'Sealed signed-feedback secret (99990); write-only, never returned.', now())
+      'Sealed signed-feedback secret (12702); write-only, never returned.', now())
     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now();
   END IF;
   UPDATE public.settings SET value = after, updated_at = now() WHERE key = p_key;
@@ -652,8 +654,8 @@ BEGIN
 SELECT set_config('app.region_ids', '*', true);
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
-  ('outbound.suppression', 'integrations', 'object', '{"version":1,"enabled":true,"channels":{},"kinds":{"hard_bounce":true,"complaint":true,"dropped":true,"invalid_recipient":true,"blocked":true,"unsubscribed":true,"gone":true,"soft_bounce":true,"manual":true},"soft_threshold":3,"soft_window_days":30,"expiry_days":0,"notify_admins":true,"exempt_mandatory":true,"feedback_enabled":false,"feedback_rate_per_minute":120}'::jsonb, 'admin_save_suppression_settings', '/settings/integrations/outbound', 'Unified bounce/suppression policy for every outbound channel (99990). Changed only through admin_save_suppression_settings.', 'outbound suppression (99990): key seeded by this carrier, declared with its complete seed default', now(), ARRAY['global'], '{"required_keys":["version","enabled"]}'::jsonb, '{"control":"json","section":"integrations/outbound","label_en":"Bounce and suppression","label_ar":"الارتداد والحظر","order":110}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/alerts/outbound","en":"Outbound settings screen","ar":"شاشة إعدادات الإرسال الصادر"}]'::jsonb),
-  ('integrations.self_healing', 'integrations', 'object', '{"version":1,"enabled":true,"oauth_auto_refresh":true,"oauth_lead_minutes":30,"oauth_max_per_tick":20,"adaptive_backoff":true,"backoff_base_seconds":30,"backoff_max_seconds":3600,"backoff_max_attempts":8,"circuit_probe":true,"dlq_auto_replay":true,"dlq_max_per_tick":50,"health_alert":true,"health_degraded_threshold":10,"tick_minutes":5}'::jsonb, 'admin_save_suppression_settings', '/settings/integrations/outbound', 'Connector self-healing settings (99990): OAuth auto-refresh, adaptive backoff, DLQ replay, health alerts. Changed only through admin_save_suppression_settings.', 'connector self-healing (99990): key seeded by this carrier, declared with its complete seed default', now(), ARRAY['global'], '{"required_keys":["version","enabled"]}'::jsonb, '{"control":"json","section":"integrations/outbound","label_en":"Connector self-healing","label_ar":"الشفاء الذاتي للموصلات","order":111}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/alerts/outbound","en":"Outbound settings screen","ar":"شاشة إعدادات الإرسال الصادر"}]'::jsonb)
+  ('outbound.suppression', 'integrations', 'object', '{"version":1,"enabled":true,"channels":{},"kinds":{"hard_bounce":true,"complaint":true,"dropped":true,"invalid_recipient":true,"blocked":true,"unsubscribed":true,"gone":true,"soft_bounce":true,"manual":true},"soft_threshold":3,"soft_window_days":30,"expiry_days":0,"notify_admins":true,"exempt_mandatory":true,"feedback_enabled":false,"feedback_rate_per_minute":120}'::jsonb, 'admin_save_suppression_settings', '/settings/integrations/outbound', 'Unified bounce/suppression policy for every outbound channel (12702). Changed only through admin_save_suppression_settings.', 'outbound suppression (12702): key seeded by this carrier, declared with its complete seed default', now(), ARRAY['global'], '{"required_keys":["version","enabled"]}'::jsonb, '{"control":"json","section":"integrations/outbound","label_en":"Bounce and suppression","label_ar":"الارتداد والحظر","order":110}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/alerts/outbound","en":"Outbound settings screen","ar":"شاشة إعدادات الإرسال الصادر"}]'::jsonb),
+  ('integrations.self_healing', 'integrations', 'object', '{"version":1,"enabled":true,"oauth_auto_refresh":true,"oauth_lead_minutes":30,"oauth_max_per_tick":20,"adaptive_backoff":true,"backoff_base_seconds":30,"backoff_max_seconds":3600,"backoff_max_attempts":8,"circuit_probe":true,"dlq_auto_replay":true,"dlq_max_per_tick":50,"health_alert":true,"health_degraded_threshold":10,"tick_minutes":5}'::jsonb, 'admin_save_suppression_settings', '/settings/integrations/outbound', 'Connector self-healing settings (12702): OAuth auto-refresh, adaptive backoff, DLQ replay, health alerts. Changed only through admin_save_suppression_settings.', 'connector self-healing (12702): key seeded by this carrier, declared with its complete seed default', now(), ARRAY['global'], '{"required_keys":["version","enabled"]}'::jsonb, '{"control":"json","section":"integrations/outbound","label_en":"Connector self-healing","label_ar":"الشفاء الذاتي للموصلات","order":111}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/alerts/outbound","en":"Outbound settings screen","ar":"شاشة إعدادات الإرسال الصادر"}]'::jsonb)
 ON CONFLICT (key) DO NOTHING;
     $reg$;
   END IF;

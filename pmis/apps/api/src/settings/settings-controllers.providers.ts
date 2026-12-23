@@ -72,7 +72,7 @@ import { TeamsSettingsController } from './teams-settings.controller';
 import { ZoomSettingsController } from './zoom-settings.controller';
 import { GoogleMeetSettingsController } from './google-meet-settings.controller';
 import { IntegrationFrameworkController } from './integration-framework.controller';
-import { SelfHealingController } from './self-healing.controller'; // 99990 (own line)
+import { SelfHealingController } from './self-healing.controller'; // 12702 (own line)
 import { ForecastMethodController } from './forecast-method.controller';
 import { CurveSourceController } from './curve-source.controller';
 import { DashboardFlowSettingsController } from './dashboard-flow-settings.controller';

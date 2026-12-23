@@ -1,0 +1,1 @@
+- 03 + AUTO-01 (12702): unified bounce/suppression for every outbound channel (signed feedback intake, enqueue + claim-time enforcement, manual suppress/release, full settings) and connector self-healing (automatic OAuth refresh, adaptive 429 backoff, circuit probe, DLQ sweep/replay, health board/alerts) on Settings > Integrations.

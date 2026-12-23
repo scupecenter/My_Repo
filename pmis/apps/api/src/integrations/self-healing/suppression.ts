@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 /**
  * Unified bounce / suppression (item 03) and connector self-healing
- * (AUTO-01), migration 99990. One identity, one feedback shape and one
+ * (AUTO-01), migration 12702. One identity, one feedback shape and one
  * policy for every outbound channel of the central notifications unit
  * (in_app, email, sms, whatsapp, telegram, web_push, webhook, chat and the
  * admin-defined custom_* channels) instead of one list per provider. The
@@ -12,7 +12,7 @@ import { z } from 'zod';
  * exists the migration bridges its rows into this one list, and this module
  * is the single enforcement point the send paths ask before sending.
  *
- * Pure rules only; the database doors in 99990 implement the same policy
+ * Pure rules only; the database doors in 12702 implement the same policy
  * for the enqueue triggers, so both sides agree and the rules are
  * unit-tested without a database.
  */
