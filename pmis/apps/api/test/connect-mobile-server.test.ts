@@ -449,6 +449,14 @@ describe('connect mobile server (9732)', () => {
     let inv = await exchange('android');
     for (let attempt = 1; inv.status !== 200 && attempt <= 5; attempt++) {
       await resetBuildGuard();
+      // A parallel suite sharing the database may have rewritten the entered
+      // build configuration; re-enter it before each fresh dispatch.
+      expect((await admin.api.call('put', '/settings/connect-mobile-build', {
+        enabled: true, owner: 'scupecenter', repo: 'My_Repo', ref: 'main',
+        server_url: 'https://pmis.example.com', android_workflow: 'mobile-android.yml',
+        ios_workflow: 'mobile-ios.yml', token: 'fake-build-token-1234567890',
+        reason: 'connect mobile build test',
+      })).status).toBe(200);
       const d = await admin.api.call('post', '/settings/connect-mobile-build/dispatch',
         { platform: 'android', reason: 'connect mobile build test' });
       expect(d.body).toMatchObject({ platform: 'android', dispatched: true });
@@ -473,6 +481,12 @@ describe('connect mobile server (9732)', () => {
     // Expiry, FCM switched off, and the build switched off after dispatch each refuse or
     // withhold, on fresh one-time tokens from fresh dispatches.
     const dispatchAgain = async (): Promise<string> => {
+      expect((await admin.api.call('put', '/settings/connect-mobile-build', {
+        enabled: true, owner: 'scupecenter', repo: 'My_Repo', ref: 'main',
+        server_url: 'https://pmis.example.com', android_workflow: 'mobile-android.yml',
+        ios_workflow: 'mobile-ios.yml', token: 'fake-build-token-1234567890',
+        reason: 'connect mobile build test',
+      })).status).toBe(200);
       const d = await admin.api.call('post', '/settings/connect-mobile-build/dispatch',
         { platform: 'android', reason: 'connect mobile build test' });
       expect(d.body).toMatchObject({ platform: 'android', dispatched: true });
@@ -577,6 +591,12 @@ describe('connect mobile server (9732)', () => {
     // A parallel android dispatch supersedes the unused token (99985); retry fresh.
     for (let attempt = 1; inv.status !== 200 && attempt <= 5; attempt++) {
       await resetBuildGuard();
+      expect((await admin.api.call('put', '/settings/connect-mobile-build', {
+        enabled: true, owner: 'scupecenter', repo: 'My_Repo', ref: 'main',
+        server_url: 'https://pmis.example.com', android_workflow: 'mobile-android.yml',
+        ios_workflow: 'mobile-ios.yml', token: 'fake-build-token-1234567890',
+        reason: 'prev51 build registration test',
+      })).status).toBe(200);
       expect((await admin.api.call('post', '/settings/connect-mobile-build/dispatch',
         { platform: 'android', reason: 'prev51 build registration test' })).body)
         .toMatchObject({ dispatched: true });
