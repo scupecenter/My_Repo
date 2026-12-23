@@ -6,6 +6,7 @@ import {
   type PmoAiDraftInput, type PmoBusinessCase,
 } from '@/api/businessCase';
 import { errText } from '@/components/FormDialog';
+import { Select } from '@/components/ui/Select';
 
 /**
  * Unified business case per investment with value economics (ROI, NPV, IRR,
@@ -397,11 +398,11 @@ export function PmoBusinessCasePanel() {
             <input type="number" className="input mt-1 w-full" value={realised}
               onChange={(e) => setRealised(Number(e.target.value))} /></label>
           <label>{t('pmoBusinessCase.cause')}
-            <select className="input mt-1 w-full" value={cause}
+            <Select className="input mt-1 w-full" value={cause}
               onChange={(e) => setCause(e.target.value as typeof cause)}>
               {(['delay', 'scope_cut', 'adoption', 'measurement', 'other'] as const).map((c) => (
                 <option key={c} value={c}>{t(`pmoBusinessCase.cause_${c}`)}</option>))}
-            </select></label>
+            </Select></label>
           <label>{t('pmoBusinessCase.sustainability_key')}
             <input className="input mt-1 w-full" data-testid="pmo-sustainability-key" value={sus.key}
               onChange={(e) => setSusField('key', e.target.value)} /></label>
@@ -424,11 +425,11 @@ export function PmoBusinessCasePanel() {
             <input className="input mt-1 w-full" data-testid="pmo-sustainability-decision" value={sus.decision}
               onChange={(e) => setSusField('decision', e.target.value)} /></label>
           <label>{t('pmoBusinessCase.ethics_status')}
-            <select className="input mt-1 w-full" data-testid="pmo-ethics-status" value={sus.ethicsStatus}
+            <Select className="input mt-1 w-full" data-testid="pmo-ethics-status" value={sus.ethicsStatus}
               onChange={(e) => setSusField('ethicsStatus', e.target.value)}>
               {(['not_started', 'in_review', 'cleared', 'blocked'] as const).map((v) => (
                 <option key={v} value={v}>{t(`pmoBusinessCase.ethics_${v}`)}</option>))}
-            </select></label>
+            </Select></label>
           <label>{t('pmoBusinessCase.ethics_reviewer')}
             <input className="input mt-1 w-full" data-testid="pmo-ethics-reviewer" value={sus.reviewerId}
               onChange={(e) => setSusField('reviewerId', e.target.value)} /></label>
@@ -458,27 +459,27 @@ export function PmoBusinessCasePanel() {
                 onChange={(e) => setSusField(k, e.target.value)} /></label>
           ))}
           <label>{t('pmoBusinessCase.declaration_conflict')}
-            <select className="input mt-1 w-full" data-testid="pmo-ethics-declarationConflict"
+            <Select className="input mt-1 w-full" data-testid="pmo-ethics-declarationConflict"
               value={sus.declarationConflict} onChange={(e) => setSusField('declarationConflict', e.target.value)}>
               <option value="none">{t('pmoBusinessCase.conflict_none')}</option>
               <option value="declared">{t('pmoBusinessCase.conflict_declared')}</option>
-            </select></label>
+            </Select></label>
           <label>{t('pmoBusinessCase.conflict_declared_flag')}
             <input type="checkbox" className="ms-2" data-testid="pmo-ethics-conflictDeclared"
               checked={sus.conflictDeclared}
               onChange={(e) => setSusField('conflictDeclared', e.target.checked)} /></label>
           <label>{t('pmoBusinessCase.conflict_severity')}
-            <select className="input mt-1 w-full" data-testid="pmo-ethics-conflictSeverity"
+            <Select className="input mt-1 w-full" data-testid="pmo-ethics-conflictSeverity"
               value={sus.conflictSeverity} onChange={(e) => setSusField('conflictSeverity', e.target.value)}>
               {(['low', 'medium', 'high', 'critical'] as const).map((v) => (
                 <option key={v} value={v}>{v}</option>))}
-            </select></label>
+            </Select></label>
           <label>{t('pmoBusinessCase.assessment_verdict')}
-            <select className="input mt-1 w-full" data-testid="pmo-ethics-assessmentVerdict"
+            <Select className="input mt-1 w-full" data-testid="pmo-ethics-assessmentVerdict"
               value={sus.assessmentVerdict} onChange={(e) => setSusField('assessmentVerdict', e.target.value)}>
               {(['pass', 'conditional', 'fail', 'not_assessed'] as const).map((v) => (
                 <option key={v} value={v}>{v}</option>))}
-            </select></label>
+            </Select></label>
           {([['problem', 'problem'], ['assumption', 'assumption'], ['sponsorId', 'sponsor'],
              ['executiveId', 'executive'], ['seniorUserId', 'senior_user'],
              ['seniorSupplierId', 'senior_supplier'], ['pmId', 'pm'],
@@ -577,10 +578,10 @@ export function PmoBusinessCasePanel() {
               {c.status === 'approved' && !c.pir_closed_at && (<>
                 <input className="input" placeholder={t('pmoBusinessCase.lessons')} value={lessons}
                   onChange={(e) => setLessons(e.target.value)} />
-                <select className="input" value={verdict} onChange={(e) => setVerdict(e.target.value as typeof verdict)}>
+                <Select className="input" value={verdict} onChange={(e) => setVerdict(e.target.value as typeof verdict)}>
                   {(['realised', 'partially_realised', 'not_realised'] as const).map((v) => (
                     <option key={v} value={v}>{t(`pmoBusinessCase.verdict_${v}`)}</option>))}
-                </select>
+                </Select>
                 <button type="button" className="btn" disabled={busy || lessons.trim().length < 3}
                   onClick={() => decide(c, 'pir_close')}>{t('pmoBusinessCase.pir_close')}</button></>)}
             </div>

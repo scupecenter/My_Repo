@@ -5,6 +5,7 @@ import { errText } from '@/components/FormDialog';
 import { PageHeader } from '@/components/PageHeader';
 import { EmptyState, QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { Select } from '@/components/ui/Select';
 
 const VOTING = ['chair', 'vice_chair', 'member'];
 /**
@@ -310,10 +311,10 @@ export function SteeringCommittee() {
                 onChange={(e) => set({ name_en: e.target.value })} placeholder={L('Name (English)', 'الاسم بالإنجليزية')} />
               <input className="input" data-testid="steering-setup-name-ar" value={draft.name_ar}
                 onChange={(e) => set({ name_ar: e.target.value })} placeholder={L('Name (Arabic)', 'الاسم بالعربية')} />
-              <select className="input" data-testid="steering-setup-scope" value={draft.scope_kind}
+              <Select className="input" data-testid="steering-setup-scope" value={draft.scope_kind}
                 onChange={(e) => set({ scope_kind: e.target.value })}>
                 {['global', 'project', 'party', 'portfolio'].map((v) => <option key={v} value={v}>{v}</option>)}
-              </select>
+              </Select>
               <input className="input" data-testid="steering-setup-project" value={draft.project_code}
                 onChange={(e) => set({ project_code: e.target.value })} placeholder={L('Project code', 'رمز المشروع')} />
               <input className="input" data-testid="steering-setup-party" value={draft.party_key}
@@ -329,11 +330,11 @@ export function SteeringCommittee() {
                   <input className="input w-72" data-testid={`steering-member-user-${i}`} value={m.user_id}
                     onChange={(e) => setMember(i, { user_id: e.target.value })}
                     placeholder={L('Member user id', 'معرف المستخدم العضو')} />
-                  <select className="input" data-testid={`steering-member-role-${i}`} value={m.role}
+                  <Select className="input" data-testid={`steering-member-role-${i}`} value={m.role}
                     onChange={(e) => setMember(i, { role: e.target.value })}>
                     {['chair', 'vice_chair', 'member', 'sponsor', 'pmo_secretary', 'presenter', 'observer']
                       .map((v) => <option key={v} value={v}>{v}</option>)}
-                  </select>
+                  </Select>
                   <input type="date" className="input" data-testid={`steering-member-term-start-${i}`} value={m.term_start}
                     onChange={(e) => setMember(i, { term_start: e.target.value })} />
                   <input type="date" className="input" data-testid={`steering-member-term-end-${i}`} value={m.term_end}
@@ -425,11 +426,11 @@ export function SteeringCommittee() {
                 {boolField('notify_members', 'Notify members', 'إشعار الأعضاء')}
                 {boolField('show_on_mobile', 'Show on mobile', 'إظهار على الجوال')}
                 <label className="text-xs">{L('Meeting mode', 'نمط الاجتماع')}
-                  <select className="input ms-1" data-testid="steering-cfg-meeting_mode"
+                  <Select className="input ms-1" data-testid="steering-cfg-meeting_mode"
                     value={String(cfgd.meeting_mode ?? 'async')}
                     onChange={(e) => setCfg('meeting_mode', e.target.value)}>
                     {['async', 'virtual', 'hybrid', 'physical'].map((v) => <option key={v} value={v}>{v}</option>)}
-                  </select>
+                  </Select>
                 </label>
                 <label className="text-xs">{L('Chair weight', 'وزن صوت الرئيس')}
                   <input type="number" min={1} max={10} step="0.5" className="input ms-1 w-20"
@@ -438,22 +439,22 @@ export function SteeringCommittee() {
                     onChange={(e) => setCfg('chair_weight', Number(e.target.value))} />
                 </label>
                 <label className="text-xs">{L('Tie break', 'كسر التعادل')}
-                  <select className="input ms-1" data-testid="steering-cfg-tie_break"
+                  <Select className="input ms-1" data-testid="steering-cfg-tie_break"
                     value={String(cfgd.tie_break ?? 'none')}
                     onChange={(e) => setCfg('tie_break', e.target.value)}>
                     <option value="none">{L('none — stays undecided', 'لا كسر — يبقى غير محسوم')}</option>
                     <option value="chair">{L('chair decides the tie', 'الرئيس يحسم التعادل')}</option>
-                  </select>
+                  </Select>
                 </label>
                 {numField('max_voting_rounds', 'Max voting rounds', 'أقصى جولات تصويت')}
                 <label className="text-xs">{L('When undecided', 'عند عدم الحسم')}
-                  <select className="input ms-1" data-testid="steering-cfg-on_undecided"
+                  <Select className="input ms-1" data-testid="steering-cfg-on_undecided"
                     value={String(cfgd.on_undecided ?? 're_present')}
                     onChange={(e) => setCfg('on_undecided', e.target.value)}>
                     <option value="re_present">{L('re-present (new round)', 'إعادة عرض (جولة جديدة)')}</option>
                     <option value="escalate">{L('escalate', 'تصعيد')}</option>
                     <option value="close_undecided">{L('close undecided', 'إغلاق بلا حسم')}</option>
-                  </select>
+                  </Select>
                 </label>
                 {boolField('prevent_self_approval', 'Prevent self-approval', 'منع الاعتماد الذاتي', true)}
                 {boolField('coi_structural_block', 'Structural COI block (presenter cannot vote)',
@@ -537,12 +538,12 @@ export function SteeringCommittee() {
                   {bridgeBool('enabled', 'Bridge enabled', 'الجسر مفعّل')}
                   {bridgeBool('allow_formal_meeting', 'Formal meeting allowed', 'الاجتماع الرسمي مسموح')}
                   <label className="text-xs">{L('Default meeting provider', 'مزود الاجتماع الافتراضي')}
-                    <select className="input ms-1" data-testid="steering-cfg-connect-bridge-default_provider"
+                    <Select className="input ms-1" data-testid="steering-cfg-connect-bridge-default_provider"
                       value={String(bridge.default_provider ?? 'none')}
                       onChange={(e) => setBridge('default_provider', e.target.value)}>
                       {['none', 'zoom', 'google_meet', 'teams', 'other'].map((v) =>
                         <option key={v} value={v}>{v}</option>)}
-                    </select>
+                    </Select>
                   </label>
                   <label className="text-xs">{L('Meeting duration minutes', 'مدة الاجتماع بالدقائق')}
                     <input type="number" min={5} max={1440} className="input ms-1 w-20"
@@ -651,18 +652,18 @@ export function SteeringCommittee() {
           <p className="text-xs text-mute">{L('Business case, charter, plan, report, risk, change or gate with pinned evidence. Delegation is computed by the system: within PMO delegation PMO decides, only what exceeds it rises; deficiencies return before voting.', 'دراسة جدوى أو ميثاق أو خطة أو تقرير أو مخاطر أو تغيير أو بوابة بأدلة مثبتة النسخة. التفويض محسوب نظاميًا: داخل تفويض PMO يقرر PMO، ولا يرتفع إلا المتجاوز؛ والنواقص تعود قبل التصويت.')}</p>
           <div className="flex flex-wrap items-end gap-2">
             <label className="text-sm">{L('Committee', 'اللجنة')}
-              <select className="input ms-1" data-testid="steering-raise-committee"
+              <Select className="input ms-1" data-testid="steering-raise-committee"
                 value={raise.committee_id || d.committees.find((c) => c.enabled)?.id || ''}
                 onChange={(e) => setRaise({ ...raise, committee_id: e.target.value })}>
                 {d.committees.filter((c) => c.enabled).map((c) => (
                   <option key={c.id} value={c.id}>{ar && c.name_ar ? c.name_ar : c.name_en}</option>))}
-              </select></label>
+              </Select></label>
             <label className="text-sm">{L('Kind', 'النوع')}
-              <select className="input ms-1" data-testid="steering-raise-kind" value={raise.kind}
+              <Select className="input ms-1" data-testid="steering-raise-kind" value={raise.kind}
                 onChange={(e) => setRaise({ ...raise, kind: e.target.value })}>
                 {['business_case', 'charter', 'plan', 'report', 'risk', 'change', 'gate_pmbok', 'gate_prince2', 'document', 'other'].map((k) => (
                   <option key={k} value={k}>{k}</option>))}
-              </select></label>
+              </Select></label>
             <input className="input w-72" placeholder={L('Title', 'العنوان')} data-testid="steering-raise-title"
               value={raise.title} onChange={(e) => setRaise({ ...raise, title: e.target.value })} />
             <input className="input w-40" placeholder={L('Project code', 'رمز المشروع')} data-testid="steering-raise-project"
@@ -694,11 +695,11 @@ export function SteeringCommittee() {
           </div>
           <div className="flex flex-wrap items-end gap-2">
             <label className="text-sm">{L('Evidence kind', 'نوع الدليل')}
-              <select className="input ms-1" data-testid="steering-raise-evidence-kind" value={raise.evidence_kind}
+              <Select className="input ms-1" data-testid="steering-raise-evidence-kind" value={raise.evidence_kind}
                 onChange={(e) => setRaise({ ...raise, evidence_kind: e.target.value })}>
                 {['business_case', 'charter', 'plan', 'report', 'risk', 'change', 'gate', 'document', 'other'].map((k) => (
                   <option key={k} value={k}>{k}</option>))}
-              </select></label>
+              </Select></label>
             <input className="input w-64" placeholder={L('Evidence ref (slot:/record:)', 'مرجع الدليل')} data-testid="steering-raise-evidence-ref"
               value={raise.evidence_ref} onChange={(e) => setRaise({ ...raise, evidence_ref: e.target.value })} />
             <input className="input w-32" placeholder={L('Version', 'النسخة')} data-testid="steering-raise-evidence-version"
@@ -859,10 +860,10 @@ export function SteeringCommittee() {
                     onChange={(e) => setMeetingStarts(e.target.value)} data-testid="steering-meeting-starts" />
                 </label>
                 <label className="text-sm">{L('Provider', 'المزود')}
-                  <select className="input mt-1" value={meetingProvider}
+                  <Select className="input mt-1" value={meetingProvider}
                     onChange={(e) => setMeetingProvider(e.target.value)} data-testid="steering-meeting-provider">
                     {['none', 'zoom', 'google_meet', 'teams', 'other'].map((v) => <option key={v} value={v}>{v}</option>)}
-                  </select>
+                  </Select>
                 </label>
                 <input className="input" placeholder={L('Join link (https)', 'رابط الانضمام (https)')} value={meetingJoinUrl}
                   onChange={(e) => setMeetingJoinUrl(e.target.value)} data-testid="steering-meeting-join-url" />
