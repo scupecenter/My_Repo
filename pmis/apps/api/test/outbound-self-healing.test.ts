@@ -20,6 +20,11 @@ const migration = readFileSync(
   join(__dirname, '..', 'prisma', 'migrations', '12702_outbound_suppression_self_healing', 'migration.sql'), 'utf8');
 const mirror = readFileSync(
   join(root, 'db', 'sql', '12702_outbound_suppression_self_healing.sql'), 'utf8');
+const guard = readFileSync(
+  join(__dirname, '..', 'prisma', 'migrations',
+    '999945_outbound_suppression_self_healing_guard', 'migration.sql'), 'utf8');
+const guardMirror = readFileSync(
+  join(root, 'db', 'sql', '999945_outbound_suppression_self_healing_guard.sql'), 'utf8');
 
 describe('unified identity (03)', () => {
   it('normalises every channel the same way at feedback and send time', () => {
@@ -167,6 +172,20 @@ describe('adaptive backoff and OAuth due (AUTO-01)', () => {
 describe('migration 12702 contract', () => {
   it('migration and db/sql mirror are byte-identical', () => {
     expect(mirror).toBe(migration);
+    expect(guardMirror).toBe(guard);
+  });
+  it('fresh-database replay: late targets are guarded in 12702, bound in 999945', () => {
+    // 12702 sorts before 612 (outbound_deliveries), 9639 (registry) and
+    // 151 (data_reset_plan recreation): none of those steps may raise
+    // on an empty database, and the job cadence is in the closed set.
+    expect(migration).toContain("to_regclass('public.outbound_deliveries')");
+    expect(migration).toContain("'hourly', true)");
+    expect(migration).not.toContain("'every 5 minutes'");
+    expect(guard).toContain('CREATE TRIGGER z_outbound_suppression_guard BEFORE INSERT ON public.outbound_deliveries');
+    expect(guard).toContain("('outbound.suppression', 'integrations'");
+    expect(guard).toContain("('integrations.self_healing', 'integrations'");
+    expect(guard).toContain("''outbound_suppressions''");
+    expect(guard).toContain("''outbound_feedback_events'', ''connector_health_events''");
   });
   it('one suppression list, guarded and forced-RLS, all channels', () => {
     expect(migration).toContain('CREATE TABLE IF NOT EXISTS public.outbound_suppressions');

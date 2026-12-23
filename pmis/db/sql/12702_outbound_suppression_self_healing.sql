@@ -42,6 +42,16 @@
 -- Tables are guarded + forced RLS like 9991/99994; every write door is
 -- admin.integrations/admin.settings or a signed job, reasoned + audited.
 -- Additive. SAFE TO REPEAT.
+-- Fresh-database replay: 12702 sorts before 612 (outbound_deliveries),
+-- 4038 (its channel column), 9639 (settings_registry) and 151 (which
+-- recreates data_reset_plan), so the outbound enqueue trigger, the two
+-- registry declarations and the final data-reset classification are
+-- bound by the late guard 999945_outbound_suppression_self_healing_guard
+-- (the 99991/99993 pattern); below, each of those steps runs only when
+-- its target already exists (an already-built database) and never
+-- raises on a fresh one. The job cadence is 'hourly', one of the three
+-- values job_registry allows (1097); the tick interval itself is the
+-- integrations.self_healing tick_minutes setting.
 
 CREATE TABLE IF NOT EXISTS public.outbound_suppressions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -376,9 +386,18 @@ BEGIN
   END IF;
   RETURN NEW;
 END $$;
-DROP TRIGGER IF EXISTS z_outbound_suppression_guard ON public.outbound_deliveries;
-CREATE TRIGGER z_outbound_suppression_guard BEFORE INSERT ON public.outbound_deliveries
-  FOR EACH ROW EXECUTE FUNCTION public.outbound_suppression_guard();
+-- outbound_deliveries is created by 612, which replays AFTER 12702 in
+-- lexicographic order, so on a fresh database this trigger cannot be
+-- created here; guard 999945 installs it once the table and its channel
+-- column (4038) exist. On an already-built database it installs here.
+DO $$
+BEGIN
+  IF to_regclass('public.outbound_deliveries') IS NOT NULL THEN
+    EXECUTE 'DROP TRIGGER IF EXISTS z_outbound_suppression_guard ON public.outbound_deliveries';
+    EXECUTE 'CREATE TRIGGER z_outbound_suppression_guard BEFORE INSERT ON public.outbound_deliveries '
+         || 'FOR EACH ROW EXECUTE FUNCTION public.outbound_suppression_guard()';
+  END IF;
+END $$;
 
 CREATE OR REPLACE FUNCTION public.mail_suppression_guard() RETURNS trigger
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -922,7 +941,7 @@ END $$;
 -- admin-activated, and integrations.self_healing.enabled is the lock.
 INSERT INTO public.job_registry (code, label_en, label_ar, cadence, is_active) VALUES
   ('connector_self_healing', 'Connector self-healing (OAuth refresh, DLQ, health, suppression expiry)',
-   'الشفاء الذاتي للموصلات (تجديد OAuth، الرسائل الميتة، الصحة، انتهاء الحظر)', 'every 5 minutes', true)
+   'الشفاء الذاتي للموصلات (تجديد OAuth، الرسائل الميتة، الصحة، انتهاء الحظر)', 'hourly', true)
 ON CONFLICT (code) DO NOTHING;
 
 -- Registry declarations (9639) for the two settings keys.
@@ -1021,17 +1040,17 @@ BEGIN
     def := replace(def, '''region_aliases''',
       '''region_aliases'', ''mail_suppressions''');
   END IF;
-  IF position('''outbound_suppressions''' IN def) = 0 THEN
-    IF position('''outbound_destinations'', ' IN def) = 0 THEN
-      RAISE EXCEPTION 'data_reset_plan: outbound_destinations anchor was not found';
-    END IF;
+  -- 151 recreates data_reset_plan after 12702 in lexicographic order
+  -- and 612 adds the outbound_destinations anchor after it too, so a
+  -- missing anchor here is expected on a fresh database, not an error:
+  -- guard 999945 patches the final plan. Patch only what is anchored.
+  IF position('''outbound_suppressions''' IN def) = 0
+     AND position('''outbound_destinations'', ' IN def) > 0 THEN
     def := replace(def, '''outbound_destinations'', ',
       '''outbound_destinations'', ''outbound_suppressions'', ');
   END IF;
-  IF position('''outbound_feedback_events''' IN def) = 0 THEN
-    IF position('''mail_outbox'', ' IN def) = 0 THEN
-      RAISE EXCEPTION 'data_reset_plan: mail_outbox anchor was not found';
-    END IF;
+  IF position('''outbound_feedback_events''' IN def) = 0
+     AND position('''mail_outbox'', ' IN def) > 0 THEN
     def := replace(def, '''mail_outbox'', ',
       '''mail_outbox'', ''outbound_feedback_events'', ''connector_health_events'', ');
   END IF;
