@@ -345,6 +345,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/registers/perspectives'], // PMO register unification: one register, two perspectives (procurement/warehouse/contracts/companies/contractors/tenders/tools)
   ['get', '/registers/:key/duplicate-check'],
   ['get', '/registers/:key/records'],
+  ['get', '/registers/:key/records/totals'], // C3-4 register totals (apps/api: registers)
   ['post', '/registers/:key/records'],
   ['get', '/registers/:key/records/:id'],
   ['patch', '/registers/:key/records/:id'],
