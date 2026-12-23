@@ -76,6 +76,7 @@ import { ApprovalLevelsScreen } from './ApprovalLevels';
 import { AdvancedOpsScreen } from './AdvancedOps';
 import { GecolHlcCounts } from './GecolHlcCounts';
 import { Lists } from './Lists';
+import StateKindColours from './StateKindColours'; // 0.15.99996 (own line)
 import { RegisterColumns } from './RegisterColumns';
 import { CustomRegisters } from './CustomRegisters';
 import { IntakeForms } from './IntakeForms';
@@ -600,6 +601,7 @@ export function SettingsRoutes() {
           <Route path="custom" element={<CustomRegisters />} />
           <Route path="intake" element={<IntakeForms />} />
           <Route path="lists" element={<Lists />} />
+          <Route path="state-colours" element={<StateKindColours />} />
           <Route path="warehouse-lots" element={<WarehouseLots />} />
           <Route path="link-health" element={<LinkHealthPanel />} />
           <Route path="final-check" element={<FinalCheckPanel />} />
