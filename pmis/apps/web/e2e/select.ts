@@ -7,9 +7,14 @@ export async function pickSelect(
   target: Locator,
   pick: string | { label: string } | { index: number },
 ): Promise<void> {
+  // The trigger may sit below the fold of a scrolling panel (the Layout
+  // panel); selectOption never needed a visible click point, a click does.
+  await target.scrollIntoViewIfNeeded();
   await target.click();
   if (typeof pick === 'string') {
-    await page.locator(`[role="option"][data-value="${pick.replace(/"/g, '\\"')}"]`).click();
+    const option = page.locator(`[role="option"][data-value="${pick.replace(/"/g, '\\"')}"]`);
+    await option.scrollIntoViewIfNeeded();
+    await option.click();
   } else if ('label' in pick) {
     await page.getByRole('option', { name: pick.label, exact: true }).click();
   } else {

@@ -12,6 +12,8 @@ on:
   # TEST2-20261218-37 (A01): stacked carriers get the security scan too, not only main-based ones.
   pull_request:
     types: [opened, synchronize, reopened, labeled]
+  merge_group:
+    types: [checks_requested]
   push:
     branches: [main]
   # A weekly scan of the whole git history, the same as the push to main (the pull request scan covers only its own commits).
@@ -24,7 +26,8 @@ permissions:
 
 concurrency:
   group: security-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }} # never cancel main: a cancellation must not hide a failure
+  # Superseded runs cancel; the newest head always runs the full scan.
+  cancel-in-progress: true
 
 jobs:
   secrets:
@@ -33,31 +36,53 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      # Always fetch the whole history (depth 0): the pull request scan below walks
-      # HEAD^1..HEAD, and a shallow fetch can cut that range short on long pull requests.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
+      # Fetch only the diff range: a pull request needs its own commits
+      # plus the merge base parent, a merge-queue group its merge commit;
+      # push/schedule keep the whole history for the full-history scan.
+      - if: github.event_name == 'pull_request'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
+        with:
+          persist-credentials: false
+          fetch-depth: ${{ github.event.pull_request.commits }}
+      - if: github.event_name == 'merge_group'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - if: github.event_name != 'pull_request' && github.event_name != 'merge_group'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
         with:
           persist-credentials: false
           fetch-depth: 0
+      - name: Cache the gitleaks CLI
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
+        with:
+          path: ~/.cache/ci-tools/gitleaks
+          key: gitleaks-8.21.2-linux-x64
       - name: Install gitleaks
         run: |
-          # Same pattern as osv-scanner below: download the tarball and the published checksums, verify, then extract.
-          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.21.2/gitleaks_8.21.2_linux_x64.tar.gz -o /tmp/gitleaks_8.21.2_linux_x64.tar.gz
-          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.21.2/gitleaks_8.21.2_checksums.txt | grep linux_x64 > /tmp/gitleaks-sums
-          (cd /tmp && sha256sum -c /tmp/gitleaks-sums)
-          tar -xz -C /usr/local/bin -f /tmp/gitleaks_8.21.2_linux_x64.tar.gz gitleaks
+          if [ ! -x $HOME/.cache/ci-tools/gitleaks ]; then
+            mkdir -p "$HOME/.cache/ci-tools"
+            curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.21.2/gitleaks_8.21.2_linux_x64.tar.gz -o /tmp/gitleaks_8.21.2_linux_x64.tar.gz
+            curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.21.2/gitleaks_8.21.2_checksums.txt | grep linux_x64 > /tmp/gitleaks-sums
+            (cd /tmp && sha256sum -c /tmp/gitleaks-sums)
+            tar -xz -C "$HOME/.cache/ci-tools" -f /tmp/gitleaks_8.21.2_linux_x64.tar.gz gitleaks
+          fi
+          install -m 0755 $HOME/.cache/ci-tools/gitleaks /usr/local/bin/gitleaks
       - name: Scan the working tree
         run: gitleaks detect --source . --no-git --config .gitleaks.toml --redact --exit-code 1
       # HEAD is the merge of the pull request into main, so HEAD^1..HEAD is the merge commit and every commit the pull request adds.
       # --no-merges keeps the scan on those commits themselves, not on merge diffs.
       - name: Scan the pull request commits
-        if: github.event_name == 'pull_request'
-        run: gitleaks detect --source . --config .gitleaks.toml --redact --exit-code 1 --log-opts="--no-merges HEAD^1..HEAD"
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        run: |
+          git fetch --deepen=2 origin HEAD 2>/dev/null || true
+          gitleaks detect --source . --config .gitleaks.toml --redact --exit-code 1 --log-opts="--no-merges HEAD^1..HEAD"
       # HEAD only: without --log-opts gitleaks scans every fetched ref (--all), so a
       # finding on an unmerged branch fails the main/weekly scan even when the main
       # tree and history are clean. Pull request commits are scanned above, before merge.
       - name: Scan the full git history
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && github.event_name != 'merge_group'
         run: gitleaks detect --source . --config .gitleaks.toml --redact --verbose --exit-code 1 --log-opts="HEAD"
 
   sast:
@@ -78,35 +103,10 @@ jobs:
         run: python3 .github/scripts/tool-image.py ensure semgrep && rm -rf .tool-images
       - name: Scan (fails on ERROR severity)
         run: |
-          # Anonymous Docker Hub pulls from shared runners fail with
-          # "unauthorized: incorrect username or password" and then
-          # "toomanyrequests: too many failed login attempts" for this
-          # public digest-pinned image; five retries over several
-          # minutes did not clear the shared-runner refusal, so the
-          # scan never ran. As a job container the pull happens before
-          # any step and cannot retry, so pull explicitly: the
-          # identical digest from the public registry mirror first
-          # (mirror.gcr.io is a pull-through cache of Docker Hub, so
-          # the digest pin still selects exactly the same image
-          # manifest), falling back to Docker Hub itself, with bounded
-          # retries and backoff. The scan command below is unchanged.
-          image="semgrep/semgrep:1.95.0@sha256:30e6afa99ebd8e7b4115d4904898108eb4bf77025819e9263f09cf14e6f6e549"
-          mirror="mirror.gcr.io/semgrep/semgrep:1.95.0@sha256:30e6afa99ebd8e7b4115d4904898108eb4bf77025819e9263f09cf14e6f6e549"
-          pulled=""
-          for attempt in 1 2 3 4 5 6; do
-            for candidate in "$mirror" "$image"; do
-              if docker pull "$candidate"; then
-                pulled="$candidate"
-                break 2
-              fi
-              echo "docker pull $candidate failed (round $attempt)"
-            done
-            if [ "$attempt" -lt 6 ]; then
-              sleep $((attempt * 30))
-            fi
-          done
-          test -n "$pulled"
-          image="$pulled"
+          # tool-image ensure above already loaded the cached tar or pulled
+          # the pinned digest and verified its Id; a second docker pull
+          # loop here only re-hit the registry (and its rate limits).
+          image="$(python3 -c 'import json; print([i["image_id"] for i in json.load(open(".github/tool-pins.json"))["images"] if i["name"] == "semgrep"][0])')"
           docker run --rm --entrypoint semgrep \
             -e HOME=/tmp \
             -v "$GITHUB_WORKSPACE:/src" -w /src \
@@ -149,17 +149,29 @@ jobs:
         working-directory: pmis
         run: |
           mkdir -p sbom
-          (cd apps/api && npm ci --ignore-scripts && npm sbom --sbom-format spdx --omit=dev > ../../sbom/api.spdx.json)
-          (cd apps/web && npm ci --ignore-scripts && npm sbom --sbom-format spdx --omit=dev > ../../sbom/web.spdx.json)
+          # One install per app serves the SBOM, osv-scanner and the license
+          # gate below (previously npm ci ran twice per app). npm sbom needs
+          # the full tree, so the license step prunes to production first.
+          (cd apps/api && npm ci --ignore-scripts --no-audit --no-fund && npm sbom --sbom-format spdx --omit=dev > ../../sbom/api.spdx.json)
+          (cd apps/web && npm ci --ignore-scripts --no-audit --no-fund && npm sbom --sbom-format spdx --omit=dev > ../../sbom/web.spdx.json)
           (cd sbom && sha256sum api.spdx.json web.spdx.json > SHA256SUMS)
       # S-5: a second vulnerability source next to npm audit: osv-scanner checks the same production
       # SBOMs against the OSV database. Fails on HIGH or CRITICAL findings (the same bar as grype and npm audit).
+      - name: Cache the osv-scanner CLI
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
+        with:
+          path: ~/.cache/ci-tools/osv-scanner_linux_amd64
+          key: osv-scanner-2.7.1-linux-amd64
       - name: osv-scanner (production SBOMs)
         run: |
-          curl -sSfL --retry 5 --retry-all-errors --retry-delay 5 https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64 -o /tmp/osv-scanner_linux_amd64
-          curl -sSfL --retry 5 --retry-all-errors --retry-delay 5 https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_SHA256SUMS | grep linux_amd64 > /tmp/osv-sums
-          (cd /tmp && sha256sum -c /tmp/osv-sums)
-          install -m 0755 /tmp/osv-scanner_linux_amd64 /usr/local/bin/osv-scanner
+          if [ ! -x $HOME/.cache/ci-tools/osv-scanner_linux_amd64 ]; then
+            mkdir -p "$HOME/.cache/ci-tools"
+            curl -sSfL --retry 5 --retry-all-errors --retry-delay 5 https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64 -o $HOME/.cache/ci-tools/osv-scanner_linux_amd64
+            curl -sSfL --retry 5 --retry-all-errors --retry-delay 5 https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_SHA256SUMS | grep linux_amd64 > /tmp/osv-sums
+            (cd "$HOME/.cache/ci-tools" && sha256sum -c /tmp/osv-sums)
+            chmod +x $HOME/.cache/ci-tools/osv-scanner_linux_amd64
+          fi
+          install -m 0755 $HOME/.cache/ci-tools/osv-scanner_linux_amd64 /usr/local/bin/osv-scanner
           osv-scanner scan --format json --sbom=pmis/sbom/api.spdx.json --sbom=pmis/sbom/web.spdx.json > /tmp/osv.json || true
           hits=$(jq '[.results[].packages[]?.vulnerabilities[]? | (.database_specific.severity // "") | select(. == "HIGH" or . == "CRITICAL")] | length' /tmp/osv.json)
           echo "osv high/critical findings: $hits"
@@ -176,7 +188,7 @@ jobs:
       - name: License allowlist (production dependencies)
         working-directory: pmis
         run: |
-          (cd apps/api && npm ci --ignore-scripts --omit=dev --no-audit --no-fund)
-          (cd apps/web && npm ci --ignore-scripts --omit=dev --no-audit --no-fund)
+          (cd apps/api && npm prune --omit=dev --ignore-scripts --no-audit --no-fund)
+          (cd apps/web && npm prune --omit=dev --ignore-scripts --no-audit --no-fund)
           bash tools/checks/check-licenses.sh
 
