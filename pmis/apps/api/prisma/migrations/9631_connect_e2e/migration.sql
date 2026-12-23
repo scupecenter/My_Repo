@@ -180,26 +180,32 @@ CREATE INDEX e2e_directory_log_thread_idx ON public.e2e_directory_log (thread_id
 -- Row-level security: the app reads only its own directory rows and the envelopes of its own threads; writes go through the doors.
 ALTER TABLE public.e2e_identity_keys ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.e2e_identity_keys FORCE ROW LEVEL SECURITY;
-CREATE POLICY rls_select ON public.e2e_identity_keys FOR SELECT USING (
+CREATE POLICY rls_select ON public.e2e_identity_keys FOR SELECT TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner USING (
   public.app_is_seeding() OR user_id = public.app_actor());
-CREATE POLICY rls_seed_write ON public.e2e_identity_keys FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
+CREATE POLICY rls_seed_write ON public.e2e_identity_keys FOR ALL TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
 ALTER TABLE public.e2e_devices ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.e2e_devices FORCE ROW LEVEL SECURITY;
-CREATE POLICY rls_select ON public.e2e_devices FOR SELECT USING (
+CREATE POLICY rls_select ON public.e2e_devices FOR SELECT TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner USING (
   public.app_is_seeding() OR user_id = public.app_actor());
-CREATE POLICY rls_seed_write ON public.e2e_devices FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
+CREATE POLICY rls_seed_write ON public.e2e_devices FOR ALL TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
 ALTER TABLE public.e2e_channel_keys ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.e2e_channel_keys FORCE ROW LEVEL SECURITY;
-CREATE POLICY rls_select ON public.e2e_channel_keys FOR SELECT USING (
+CREATE POLICY rls_select ON public.e2e_channel_keys FOR SELECT TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner USING (
   public.app_is_seeding() OR public.msg_is_participant(thread_id));
-CREATE POLICY rls_seed_write ON public.e2e_channel_keys FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
+CREATE POLICY rls_seed_write ON public.e2e_channel_keys FOR ALL TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
 ALTER TABLE public.e2e_directory_log ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.e2e_directory_log FORCE ROW LEVEL SECURITY;
-CREATE POLICY rls_select ON public.e2e_directory_log FOR SELECT USING (
+CREATE POLICY rls_select ON public.e2e_directory_log FOR SELECT TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner USING (
   public.app_is_seeding() OR actor_id = public.app_actor() OR public.app_actor_is_system_admin());
-CREATE POLICY rls_seed_write ON public.e2e_directory_log FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
+CREATE POLICY rls_seed_write ON public.e2e_directory_log FOR ALL TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
 
 GRANT SELECT, INSERT, UPDATE ON public.e2e_identity_keys, public.e2e_devices, public.e2e_channel_keys, public.e2e_directory_log TO pmis_definer;
+-- The SECURITY DEFINER doors write these tables as pmis_definer; FORCE RLS would
+-- otherwise refuse every door write (the seed policy only opens for the migrator).
+CREATE POLICY rls_definer ON public.e2e_identity_keys TO pmis_definer, pmis_identity_owner, pmis_reset_owner USING (true) WITH CHECK (true);
+CREATE POLICY rls_definer ON public.e2e_devices TO pmis_definer, pmis_identity_owner, pmis_reset_owner USING (true) WITH CHECK (true);
+CREATE POLICY rls_definer ON public.e2e_channel_keys TO pmis_definer, pmis_identity_owner, pmis_reset_owner USING (true) WITH CHECK (true);
+CREATE POLICY rls_definer ON public.e2e_directory_log TO pmis_definer, pmis_identity_owner, pmis_reset_owner USING (true) WITH CHECK (true);
 
 -- 4. Internal checks (called only from the SECURITY DEFINER doors below; no EXECUTE grant to the app).
 -- Length bounds are length() checks, never regex repetitions: PostgreSQL ARE rejects a repetition count above 255.
