@@ -9,19 +9,19 @@ import { api, type ApiError } from './client';
 const refresh = (qc: QueryClient, ...ks: string[]) =>
   ks.forEach((k) => void qc.invalidateQueries({ queryKey: [k] }));
 
-export interface Day0Settings {
+interface Day0Settings {
   enabled: boolean; show_banner: boolean; require_positions: boolean;
   require_connectors: boolean; require_initial_data: boolean;
   allow_skip_optional: boolean; require_reason: boolean;
   version: number; can_edit: boolean; updated_at: string | null; updated_by: string | null;
 }
 export type Day0StepStatus = 'pending' | 'done' | 'skipped';
-export interface Day0Step {
+interface Day0Step {
   step: string; status: Day0StepStatus; choice: string | null; detail: string | null;
   updated_at: string | null; required: boolean; link: string;
   verify: { state: 'verified' | 'not_verified' | 'manual'; detail: string };
 }
-export interface Day0Status { settings: Day0Settings; completed_at: string | null; steps: Day0Step[] }
+interface Day0Status { settings: Day0Settings; completed_at: string | null; steps: Day0Step[] }
 
 export const useDay0 = () =>
   useQuery({ queryKey: ['day0-wizard'], retry: false, queryFn: () => api.get<Day0Status>('/settings/client-setup/day0') });
@@ -47,12 +47,12 @@ export const useCompleteDay0 = () => {
   });
 };
 
-export interface BlueprintSettings {
+interface BlueprintSettings {
   enabled: boolean; require_preview: boolean; allow_register_rules: boolean;
   max_instances: number; default_enabled_on_apply: boolean; allow_delete: boolean;
   version: number; can_edit: boolean; updated_at: string | null; updated_by: string | null;
 }
-export interface BlueprintRule {
+interface BlueprintRule {
   suffix: string; kind: string; name_en: string; name_ar: string;
   trigger: string; action: string;
 }
@@ -61,13 +61,13 @@ export interface SectorBlueprint {
   name_en: string; name_ar: string; description_en: string; description_ar: string;
   needs_register: boolean; rules: BlueprintRule[];
 }
-export interface BlueprintInstance {
+interface BlueprintInstance {
   id: string; blueprint_id: string; sector: string; blueprint_version: number;
   instance_code: string; params: Record<string, unknown>; status: 'active' | 'disabled';
   version: number; created_at: string; updated_at: string;
   flows: { id: string; code: string; name_en: string; name_ar: string; enabled: boolean; version: number }[];
 }
-export interface BlueprintList {
+interface BlueprintList {
   settings: BlueprintSettings; blueprints: SectorBlueprint[];
   registers: { register_key: string; name_en: string; name_ar: string | null }[];
   instances: BlueprintInstance[];

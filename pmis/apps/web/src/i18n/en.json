@@ -4033,7 +4033,9 @@
     "section_screens_pmo-benefits": "Benefits",
     "section_data_report-catalogue": "Report catalogue",
     "section_client-setup_import": "Migration / import",
-    "section_client-setup_checklist": "Commercial checklist"
+    "section_client-setup_checklist": "Commercial checklist",
+    "section_client-setup_day0": "Day-0 wizard",
+    "section_alerts_sector-blueprints": "Sector blueprints"
   },
   "scopeMatch": {
     "title": "Team / scope match (Procurement)",
