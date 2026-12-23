@@ -3577,7 +3577,12 @@
     "saved": "Absence recorded.",
     "list": "Absences",
     "none": "No absences recorded.",
-    "open_tasks": "{{count}} open tasks"
+    "open_tasks": "{{count}} open tasks",
+    "delegation_created": "Approvals covered by {{name}}",
+    "delegation_cancelled": "Approval delegation cancelled",
+    "delegation_expired": "Approval delegation expired",
+    "delegation_no_delegate": "No approval delegate configured",
+    "delegation_disabled": "Approval delegation off"
   },
   "cover": {
     "absent": "Absent",
@@ -15816,7 +15821,15 @@
       "document": "Documents",
       "warehouse_item": "Warehouse items",
       "person": "People"
-    }
+    },
+    "manual": "Manual",
+    "manual_add": "Add a manual link",
+    "manual_kind": "Kind of the other record",
+    "manual_id": "Id of the other record",
+    "manual_reason": "Reason",
+    "manual_delete": "Delete link",
+    "manual_delete_reason": "Manual link removed from the entity page",
+    "manual_delete_reason_label": "Reason for deleting a manual link"
   },
   "related": {
     "new_linked": "New {{register}} linked to this record",

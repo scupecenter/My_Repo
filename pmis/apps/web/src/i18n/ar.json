@@ -3597,7 +3597,12 @@
     "saved": "تم تسجيل الغياب.",
     "list": "حالات الغياب",
     "none": "لا غياب مسجل.",
-    "open_tasks": "{{count}} مهام مفتوحة"
+    "open_tasks": "{{count}} مهام مفتوحة",
+    "delegation_created": "الاعتمادات بتغطية {{name}}",
+    "delegation_cancelled": "أُلغي تفويض الاعتمادات",
+    "delegation_expired": "انتهى تفويض الاعتمادات",
+    "delegation_no_delegate": "لا مفوَّض اعتمادات مضبوط",
+    "delegation_disabled": "تفويض الاعتمادات متوقف"
   },
   "cover": {
     "absent": "غائب",
@@ -15940,7 +15945,15 @@
       "document": "مستندات",
       "warehouse_item": "أصناف المستودع",
       "person": "أشخاص"
-    }
+    },
+    "manual": "يدوي",
+    "manual_add": "إضافة رابط يدوي",
+    "manual_kind": "نوع السجل الآخر",
+    "manual_id": "معرّف السجل الآخر",
+    "manual_reason": "السبب",
+    "manual_delete": "حذف الرابط",
+    "manual_delete_reason": "حُذف الرابط اليدوي من صفحة الكيان",
+    "manual_delete_reason_label": "سبب حذف رابط يدوي"
   },
   "related": {
     "new_linked": "سجل جديد في {{register}} مرتبط بهذا السجل",

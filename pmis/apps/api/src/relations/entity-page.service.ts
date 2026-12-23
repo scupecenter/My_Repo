@@ -8,7 +8,7 @@ import { ENTITY_KINDS, type RelatedGroup } from "./entity-related.rules";
 import { EntityRelatedService } from "./entity-related.service";
 import { LinkTypesService } from "./link-types.service";
 
-type LinkItem = Record<string, unknown> & { kind?: string; register_key?: string | null };
+type LinkItem = Record<string, unknown> & { kind?: string; register_key?: string | null; link_type?: string; direction?: string; id?: string; source_ref?: string };
 export interface LinkGroup { kind: string; register_key: string | null; count: number; items: LinkItem[] }
 
 /**
@@ -32,8 +32,30 @@ export class EntityPageService {
     const head = await this.dbCall.rows<{ label: string | null; state: string | null; href: string | null; name_en: string; name_ar: string | null }>(
       Prisma.sql`SELECT e.label, e.state, e.href, k.name_en, k.name_ar FROM entity_ref(${kind}::text, ${id}::uuid) e JOIN entity_kinds k ON k.kind = e.kind`);
     if (!head[0]) throw problems.notFound();
+    // 9919: hand-made links carry their row id and source so the page can
+    // offer deletion of exactly those (derived links stay read-only here).
+    const manualRows = await this.dbCall.rows<{ id: string; direction: string; other_kind: string; other_id: string; created_by: string | null }>(
+      Prisma.sql`SELECT id::text AS id,
+                        CASE WHEN from_kind = ${kind}::text AND from_id = ${id}::uuid THEN 'out' ELSE 'in' END AS direction,
+                        CASE WHEN from_kind = ${kind}::text AND from_id = ${id}::uuid THEN to_kind ELSE from_kind END AS other_kind,
+                        (CASE WHEN from_kind = ${kind}::text AND from_id = ${id}::uuid THEN to_id ELSE from_id END)::text AS other_id,
+                        created_by::text AS created_by
+                   FROM record_links
+                  WHERE link_type = 'manual'
+                    AND ((from_kind = ${kind}::text AND from_id = ${id}::uuid)
+                      OR (to_kind = ${kind}::text AND to_id = ${id}::uuid))`);
+    const manualBy = new Map(manualRows.map((r) => [`${r.direction}|${r.other_kind}|${r.other_id}`, r]));
+    const cfgRows = await this.dbCall.rows<{ j: { enabled?: boolean; allow_delete?: boolean } }>(
+      Prisma.sql`SELECT relations_manual_links_cfg() AS j`);
+    const manualCfg = cfgRows[0]?.j ?? {};
     const by = new Map<string, LinkGroup>();
     for (const it of l.items as LinkItem[]) {
+      const m = it.link_type === 'manual'
+        ? manualBy.get(`${it.direction}|${it.kind}|${it.id}`) : undefined;
+      it.source = it.link_type === 'manual' ? 'manual' : 'derived';
+      it.manual_link_id = m?.id ?? null;
+      it.created_by = m?.created_by ?? null;
+      it.can_delete = Boolean(m && manualCfg.enabled !== false && manualCfg.allow_delete !== false);
       const k = String(it.kind ?? "");
       const rk = (it.register_key as string | null | undefined) ?? null;
       const key = `${k}|${rk ?? ""}`;
@@ -49,6 +71,7 @@ export class EntityPageService {
     return {
       kind, id, kind_name_en: h.name_en, kind_name_ar: h.name_ar, label: h.label ?? id, state: h.state, href: h.href,
       link_total: l.items.length, link_groups: groups, hidden: l.hidden, related,
+      manual_links: { enabled: manualCfg.enabled !== false, allow_delete: manualCfg.allow_delete !== false },
     };
   }
 }

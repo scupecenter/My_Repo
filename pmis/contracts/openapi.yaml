@@ -2467,6 +2467,65 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /record-links/coverage:
+    get:
+      tags: [registers]
+      operationId: getRecordLinkCoverage
+      summary: Register coverage of the link store (9919)
+      description: |
+        9919. Every active register definition with its declared register_links counts (out and in) and whether it is covered: by a declared link field, by the manual link type (any register record links to any other by hand), or both. `uncovered` names the registers covered by neither, so coverage of all registers is proved, never assumed. Anyone signed in reads it; it holds no records.
+      responses:
+        '200': {description: The coverage., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /record-links/manual:
+    post:
+      tags: [registers]
+      operationId: createManualRecordLink
+      summary: Link two records by hand (9919)
+      description: |
+        9919. Creates a manual link (link type `manual`, source `manual`) between any two records of the entity catalogue. The caller must hold the edit right of both ends' modules for both ends' regions (a register record's module is its register's); a missing or uneditable end answers 404. A reason is required while the relations.manual_links setting says so, the per-record cap applies, a record never links to itself, and the create is audited. Repeating the same link returns the existing row with `already_existed`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [from_kind, from_id, to_kind, to_id]
+              properties:
+                from_kind: {type: string, pattern: '^[a-z][a-z0-9_]{1,40}$'}
+                from_id: {type: string, format: uuid}
+                to_kind: {type: string, pattern: '^[a-z][a-z0-9_]{1,40}$'}
+                to_id: {type: string, format: uuid}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '201': {description: The manual link., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /record-links/manual/{link_id}:
+    delete:
+      tags: [registers]
+      operationId: deleteManualRecordLink
+      summary: Delete a hand-made link (9919)
+      description: |
+        9919. Deletes one manual link by its row id. Derived register-field links are never deleted here (404). The caller must hold the edit right of both ends' modules for both regions, deletion must be allowed by the relations.manual_links setting, and the delete is audited with the row it removed.
+      parameters:
+      - {name: link_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200': {description: The deleted manual link., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /reports/advanced/settings:
     get:
       tags: [reports]
@@ -20917,6 +20976,16 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /absences/delegation-status:
+    get:
+      tags: [absences]
+      operationId: getAbsenceDelegationStatus
+      summary: Absence approval-delegation settings and counts (9919)
+      description: |
+        9919. The absence.delegation settings (who covers approvals during an absence, the scope, the regions and the notices; saved through the settings registry door absence_delegation_settings_save) and the absence-delegation link counts by state. Recording an absence creates the delegation these settings describe for the absence window; changing or deleting the absence cancels/replaces it, and expiry is notified by the hourly absence_delegation job.
+      responses:
+        '200': {description: The settings and counts., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
   /absences/{absence_id}:
     parameters:
     - {$ref: '#/components/parameters/AbsenceId'}
@@ -65617,6 +65686,38 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /steering-committee/proposal-mirror:
+    get:
+      tags: [steering]
+      operationId: getSteeringProposalMirror
+      summary: Orphan proposals mirrored behind steering (9919)
+      description: |
+        9919. The settings and the linked/total counts of the three proposal tables #4270 does not cover (structure_proposals, message_task_proposals, link_trigger_proposals), each mirrored into steering_submissions/steering_decisions by trigger. Needs the dashboard or reports view, like the steering screen.
+      responses:
+        '200': {description: The mirror status., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /steering-committee/proposal-mirror/backfill:
+    post:
+      tags: [steering]
+      operationId: backfillSteeringProposalMirror
+      summary: Backfill the orphan-proposal mirror (9919)
+      description: |
+        9919. Mirrors every existing structure, message-task and link-trigger proposal behind steering_* (idempotent; a source switched off in steering.proposal_mirror stays out). Settings edit, step-up and a reason; audited.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200': {description: The mirror status after the backfill., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /steering-committee/activation-test:
     post:
       tags: [pmo]
@@ -76828,6 +76929,15 @@ components:
         self_recorded: { type: boolean }
         open_task_count: { type: integer, description: 'Tasks the person holds now; drives the lead alert.' }
         version: { type: integer }
+        delegation:
+          description: '9919: the approval delegation this absence created from the absence.delegation settings, or null when none was made.'
+          type: [object, 'null']
+          properties:
+            id: { type: [string, 'null'], format: uuid }
+            state: { type: string, enum: [created, cancelled, expired, no_delegate, disabled] }
+            delegate: { $ref: '#/components/schemas/UserRef' }
+            valid_from: { type: [string, 'null'], format: date-time }
+            valid_to: { type: [string, 'null'], format: date-time }
     AbsenceInput:
       type: object
       required: [kind, from_date, to_date]
