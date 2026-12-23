@@ -1,5 +1,7 @@
 import { Body, Controller, Get, Param, Post, Put } from '@nestjs/common';
 import { AutomationFlowsService } from '../jobs/automation-flows.service';
+import type { AuthContext } from '../auth/auth.types';
+import { Auth } from '../auth/decorators';
 import { RulesController } from './rules.controller';
 
 /** The I-1 automation rules (contract tag `settings`, 0.15.4297, migration 4297): trigger + conditions + actions. The session guard is global; the database checks the rights. */
@@ -39,5 +41,16 @@ export class AutomationFlowsController extends RulesController<AutomationFlowsSe
   @Get(':id/preview')
   preview(@Param('id') id: string) {
     return this.svc.preview(id);
+  }
+}
+
+/** GET /register-records/{record_id}/automations (99982): the Automations tab of a record. The caller must read the record; the service and the database both decide. */
+@Controller('register-records')
+export class RegisterRecordAutomationsController {
+  constructor(private readonly svc: AutomationFlowsService) {}
+
+  @Get(':recordId/automations')
+  forRecord(@Auth() auth: AuthContext, @Param('recordId') recordId: string) {
+    return this.svc.forRecord(auth, recordId);
   }
 }

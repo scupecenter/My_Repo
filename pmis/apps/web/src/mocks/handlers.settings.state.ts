@@ -60,15 +60,20 @@ export const ALERT_RULES: AlertRuleRow[] = [
 /** Automation rules (I-1 stage 1, contract 0.15.4297, migration 4297): trigger + conditions + actions, kept in memory like ALERT_RULES. */
 export interface AutomationFlowRow {
   id: string; code: string; name_en: string; name_ar: string; trigger: Record<string, unknown>; conditions: Record<string, unknown> | null;
-  actions: Record<string, unknown>[]; enabled: boolean; version: number; created_at: string; updated_at: string;
+  actions: Record<string, unknown>[]; enabled: boolean; is_starter: boolean; armed_at: string | null; version: number; created_at: string; updated_at: string;
 }
 export const AUTOMATION_FLOWS: AutomationFlowRow[] = [
   {
     id: '00000000-0000-4000-8000-000000000002', code: 'issue-approved-notify', name_en: 'Issue approved', name_ar: 'اعتماد مشكلة',
     trigger: { kind: 'state_changed', register_key: 'issues', to: ['approved'] }, conditions: null,
     actions: [{ type: 'notify', audience: { type: 'system_admin' }, title_en: 'Issue approved: {{record}}', title_ar: 'تم اعتماد مشكلة: {{record}}', body_en: '{{record}} was approved.', body_ar: 'تم اعتماد {{record}}.' }],
-    enabled: false, version: 1, created_at: '2026-12-07T00:00:00.000Z', updated_at: '2026-12-07T00:00:00.000Z',
+    enabled: false, is_starter: false, armed_at: null, version: 1, created_at: '2026-12-07T00:00:00.000Z', updated_at: '2026-12-07T00:00:00.000Z',
   },
+  // 99982 starter rules, all OFF (cross-register; entry_holders on the idle draft)
+  { id: '00000000-0000-4000-8000-000000000082', code: 'starter-late-approval', name_en: 'Late approval reminder to the ball holder', name_ar: 'تذكير باعتماد متأخر لمن عليه الدور', trigger: { kind: 'record_idle', state: 'in_approval', days: 3 }, conditions: null, actions: [{ type: 'notify', audience: { type: 'ball_holder' }, title_en: 'Waiting for your approval: {{record}}', title_ar: 'بانتظار اعتمادك: {{record}}', body_en: '{{record}} ({{register}}) has waited in approval for at least {{days}} days.', body_ar: '{{record}} ({{register}}) ينتظر الاعتماد منذ {{days}} أيام على الأقل.' }], enabled: false, is_starter: true, armed_at: null, version: 1, created_at: '2026-12-23T00:00:00.000Z', updated_at: '2026-12-23T00:00:00.000Z' },
+  { id: '00000000-0000-4000-8000-000000000083', code: 'starter-idle-entry', name_en: 'Idle draft reminder to the people who enter', name_ar: 'تذكير بمسودة بلا حركة لمن يدخل البيانات', trigger: { kind: 'record_idle', state: 'entry', days: 14 }, conditions: null, actions: [{ type: 'notify', audience: { type: 'entry_holders' }, title_en: 'Draft idle for {{days}} days: {{record}}', title_ar: 'مسودة بلا حركة منذ {{days}} يوما: {{record}}', body_en: '{{record}} ({{register}}) has been a draft for at least {{days}} days. Submit it or void it.', body_ar: '{{record}} ({{register}}) مسودة منذ {{days}} يوما على الأقل. قدّمها أو ألغها.' }], enabled: false, is_starter: true, armed_at: null, version: 1, created_at: '2026-12-23T00:00:00.000Z', updated_at: '2026-12-23T00:00:00.000Z' },
+  { id: '00000000-0000-4000-8000-000000000084', code: 'starter-returned', name_en: 'Tell the people who enter when a record is returned', name_ar: 'إبلاغ من يدخل البيانات عند إعادة سجل', trigger: { kind: 'state_changed', to: ['returned'] }, conditions: null, actions: [{ type: 'notify', audience: { type: 'ball_holder' }, title_en: 'Returned to you: {{record}}', title_ar: 'أُعيد إليك: {{record}}', body_en: '{{record}} ({{register}}) is back in {{state}}.', body_ar: '{{record}} ({{register}}) عاد إلى حالة {{state}}.' }], enabled: false, is_starter: true, armed_at: null, version: 1, created_at: '2026-12-23T00:00:00.000Z', updated_at: '2026-12-23T00:00:00.000Z' },
+  { id: '00000000-0000-4000-8000-000000000085', code: 'starter-weekly-status', name_en: 'Weekly status missing', name_ar: 'التحديث الأسبوعي غير مسلّم', trigger: { kind: 'weekly_status_missing' }, conditions: null, actions: [{ type: 'notify', audience: { type: 'system_admin' }, title_en: 'Weekly status missing: {{region}}', title_ar: 'التحديث الأسبوعي غير مسلّم: {{region}}', body_en: 'No weekly status update for {{region}} for the week of {{week}}.', body_ar: 'لا يوجد تحديث أسبوعي للمنطقة {{region}} لأسبوع {{week}}.' }], enabled: false, is_starter: true, armed_at: null, version: 1, created_at: '2026-12-23T00:00:00.000Z', updated_at: '2026-12-23T00:00:00.000Z' },
 ];
 let ORCHESTRATION = { enabled: false, assign: false, transition: false, create: false, fill: false, comment: false, escalate: false, email: false, webhook: false, event_intake: false, outbox: false, outbox_max_attempts: 5, outbox_retry_minutes: 15, outbox_batch: 100, version: 0 };
 let GOVERNANCE = {
@@ -81,13 +86,13 @@ let GOVERNANCE = {
   recent_runs: [] as unknown[], doors: { contractor_merge: false, attachment_status: false, attachments_table: false },
 };
 export const AUTOMATION_CATALOGUE = {
-  triggers: [{ kind: 'state_changed', params: ['register_key', 'to'] }, { kind: 'date_reached', params: ['register_key', 'date_field', 'days_before', 'days_after'] }, { kind: 'record_idle', params: ['register_key', 'state', 'days'] }, { kind: 'weekly_status_missing', params: [] }, { kind: 'pmo_event', params: ['event'] }, { kind: 'engine_event', params: ['source', 'event'] }, { kind: 'record_event', params: ['register_key', 'event', 'field'] }, { kind: 'scheduled', params: ['every_hours'] }],
+  triggers: [{ kind: 'state_changed', params: ['register_key', 'to'] }, { kind: 'date_reached', params: ['register_key', 'date_field', 'days_before', 'days_after'] }, { kind: 'record_idle', params: ['register_key', 'state', 'days'] }, { kind: 'version_created', params: ['register_key'] }, { kind: 'weekly_status_missing', params: [] }, { kind: 'pmo_event', params: ['event'] }, { kind: 'engine_event', params: ['source', 'event'] }, { kind: 'record_event', params: ['register_key', 'event', 'field'] }, { kind: 'scheduled', params: ['every_hours'] }],
   pmo_events: ['gate_decided', 'demand_accepted'],
   record_events: ['created', 'updated', 'field_changed'],
   engine_sources: ['pmo', 'approval', 'task', 'register', 'finance', 'integration', 'notification', 'report', 'document', 'calendar'],
   states: ['submitted', 'in_review', 'approved', 'returned'],
   record_states: ['entry', 'in_review', 'in_approval', 'approved'],
-  audiences: ['system_admin', 'module', 'group', 'role', 'ball_holder', 'explicit'],
+  audiences: ['system_admin', 'module', 'group', 'role', 'ball_holder', 'entry_holders', 'explicit'],
   action_types: ['notify', 'escalate', 'email', 'webhook', 'assign', 'transition', 'create', 'fill', 'comment', 'link_proposal', 'pm_draft'],
   registers: [{ register_key: 'issues', name_en: 'Issue Log', name_ar: 'سجل البلاغات', module_key: 'sites' }],
   date_fields: [{ register_key: 'issues', code: 'target_date', label_en: 'Target Date', label_ar: 'التاريخ المستهدف' }],
