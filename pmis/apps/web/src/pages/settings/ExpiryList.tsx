@@ -67,7 +67,7 @@ export function ExpiryList() {
     { id: 'record', label: t('radar.list_record'), w: 200, cell: (r) => r.label, text: (r) => r.label },
     { id: 'field', label: t('radar.list_field'), w: 160, cell: (r) => r.fieldName, text: (r) => r.fieldName },
     { id: 'date', label: t('radar.list_date'), w: 120, cell: (r) => r.date, text: (r) => r.date },
-    { id: 'days', label: t('radar.list_days'), w: 140, cell: (r) => (r.days < 0 ? t('radar.list_overdue', { n: -r.days }) : t('radar.list_in', { n: r.days })), text: (r) => String(r.days) },
+    { id: 'days', label: t('radar.list_days'), w: 140, numeric: true, value: (r) => r.days, cell: (r) => (r.days < 0 ? t('radar.list_overdue', { n: -r.days }) : t('radar.list_in', { n: r.days })), text: (r) => String(r.days) },
   ];
   const loading = radar.isLoading || defs.isLoading || results.some((x) => x.isLoading);
   return (
