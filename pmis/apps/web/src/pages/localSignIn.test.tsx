@@ -474,7 +474,12 @@ describe('hybrid mode list', () => {
       'POST /sites', 'GET /site-drafts', 'GET /site-drafts/:id', 'PATCH /site-drafts/:id', 'DELETE /site-drafts/:id', 'POST /site-drafts/:id/submit',
       'POST /site-drafts/:id/decide', 'GET /settings/calendar-confirmation', 'PUT /settings/calendar-confirmation',
       'GET /settings/calendar/reminder-days', 'PUT /settings/calendar/reminder-days', 'GET /settings/calendar/engine',
-      'PUT /settings/calendar/engine', 'GET /settings/mail-policy', 'PUT /settings/mail-policy', 'GET /settings/approvals/limits',
+      'PUT /settings/calendar/engine', 'GET /settings/mail-policy', 'PUT /settings/mail-policy',
+      // Security completion (99985): secret registry, mail bounce, build guard, signed bounce webhook.
+      'GET /settings/secrets', 'POST /settings/secrets/:key/rotation', 'GET /settings/mail-bounce',
+      'PUT /settings/mail-bounce', 'POST /settings/mail-bounce/suppressions', 'POST /mail/bounce-webhook',
+      'GET /settings/build-guard', 'PUT /settings/build-guard', 'POST /settings/build-guard/verify-token',
+      'GET /settings/approvals/limits',
       'PUT /settings/approvals/limits', 'GET /settings/start-checklist', 'GET /settings/mail-notification-kinds',
       'PUT /settings/mail-notification-kinds', 'GET /settings/historical-waiver', 'PUT /settings/historical-waiver',
       'GET /dashboard/site-map', 'GET /dashboard/activity-calendar', 'GET /dashboard/sparklines',
