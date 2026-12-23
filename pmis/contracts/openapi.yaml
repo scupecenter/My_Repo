@@ -30311,7 +30311,7 @@ paths:
                           required: [key, page_route, sql_only]
                           properties:
                             key: {type: string}
-                            description: '{type: [string, ''null'']}'
+                            description: {type: [string, 'null']}
                             page_route: {type: [string, 'null']}
                             sql_only: {type: boolean}
                   backend:
@@ -67059,7 +67059,7 @@ components:
         id: { type: string }
         path: { type: string, description: 'The record page, or the drill-down itself for a PMO target with no record page.' }
         title: { type: string }
-        summary: '{ type: string }'
+        summary: { type: string }
         trail: { type: array, items: { $ref: '#/components/schemas/DrillTrailStep' } }
         provenance:
           type: object
@@ -67296,7 +67296,7 @@ components:
         task_code: { type: [string, 'null'] }
         photo_name: { type: [string, 'null'] }
         checklist: { type: array, items: { $ref: '#/components/schemas/AiVisualChecklistItem' } }
-        summary: '{ type: [string, ''null''] }'
+        summary: { type: [string, 'null'] }
         findings: { type: array, items: { $ref: '#/components/schemas/AiVisualFinding' } }
         diff: { type: array, items: { $ref: '#/components/schemas/AiVisualDiff' } }
         sources: { type: array, items: { $ref: '#/components/schemas/AiVisualSource' } }
@@ -72707,7 +72707,7 @@ components:
         code: { type: string }
         name_en: { type: string }
         name_ar: { type: [string, 'null'] }
-        description: '{ type: [string, ''null''] }'
+        description: { type: [string, 'null'] }
         is_active: { type: boolean }
         grants: { type: array, items: { $ref: '#/components/schemas/PermissionGrant' } }
         field_rules: { type: array, items: { $ref: '#/components/schemas/FieldRule' } }
@@ -72741,7 +72741,7 @@ components:
         - $ref: '#/components/schemas/GroupRef'
         - type: object
           properties:
-            description: '{ type: [string, ''null''] }'
+            description: { type: [string, 'null'] }
             is_active: { type: boolean }
             member_count: { type: integer }
             matrix_cell_count: { type: integer }
@@ -74728,7 +74728,7 @@ components:
       properties:
         key: { type: string, examples: [require_mfa, stepup_max_age_seconds, geofence_radius_m, parallel_run_start, legacy_master_import_until] }
         value: {}
-        description: '{ type: [string, ''null''] }'
+        description: { type: [string, 'null'] }
         updated_by: { $ref: '#/components/schemas/UserRef' }
         updated_at: { type: string, format: date-time }
     SlaStartEvent:
@@ -75941,7 +75941,7 @@ components:
         grouping_kind: { type: string, enum: [operational_site_group], description: 'Operational site grouping only; the project portfolio model is pmo_portfolios.' }
         id: { type: string, format: uuid }
         name: { type: string }
-        description: '{ type: [string, ''null''] }'
+        description: { type: [string, 'null'] }
         owner: { $ref: '#/components/schemas/UserRef' }
         site_count: { type: integer, description: 'Every member site, including ones outside the caller’s dashboard regions.' }
         latest_status: { oneOf: [{ $ref: '#/components/schemas/PortfolioStatusUpdate' }, { type: 'null' }] }
@@ -75956,7 +75956,7 @@ components:
         id: { type: string, format: uuid }
         week_start: { type: string, format: date, description: 'The Sunday that opens the working week.' }
         health: { type: string, enum: [on_track, at_risk, off_track] }
-        summary: '{ type: string }'
+        summary: { type: string }
         author: { $ref: '#/components/schemas/UserRef' }
         created_at: { type: string, format: date-time }
     PortfolioSiteRow:
@@ -76002,7 +76002,7 @@ components:
       required: [name, owner_id]
       properties:
         name: { type: string, minLength: 1, maxLength: 200 }
-        description: '{ type: string, maxLength: 2000 }'
+        description: { type: string, maxLength: 2000 }
         owner_id: { type: string, format: uuid }
     PortfolioUpdate:
       type: object
@@ -76010,7 +76010,7 @@ components:
       required: [name, owner_id]
       properties:
         name: { type: string, minLength: 1, maxLength: 200 }
-        description: '{ type: string, maxLength: 2000 }'
+        description: { type: string, maxLength: 2000 }
         owner_id: { type: string, format: uuid }
     PortfolioAddSite:
       type: object
@@ -77870,7 +77870,7 @@ components:
         entry_date: { type: string, format: date }
         amount: { type: number, description: '0.15.9613. Signed; never zero.' }
         currency: { type: string }
-        description: '{ type: [string, ''null''] }'
+        description: { type: [string, 'null'] }
         matched_total: { type: number }
         matched_count: { type: integer }
         status: { type: string, enum: [matched, partial, unmatched] }
@@ -80772,7 +80772,7 @@ components:
         code: { type: string }
         name_en: { type: string }
         name_ar: { type: [string, 'null'] }
-        description: '{ type: [string, ''null''] }'
+        description: { type: [string, 'null'] }
         critical: { type: boolean, description: 'Drives a calculation, a rule or a permission: only its own values, and approval waits until it has one.' }
         status: { type: string, enum: [pending, confirmed], description: 'pending = a draft for the owner''s review (Q104).' }
         allow_other: { type: boolean }
@@ -80800,7 +80800,7 @@ components:
         code: { type: string, pattern: '^[A-Z][A-Za-z0-9]{1,40}$' }
         name_en: { type: string, minLength: 2, maxLength: 200 }
         name_ar: { type: [string, 'null'] }
-        description: '{ type: [string, ''null''] }'
+        description: { type: [string, 'null'] }
         critical: { type: boolean }
         allow_other: { type: boolean }
         value_type: { type: string, enum: [text, number, date, person, site, vendor] }
@@ -80814,7 +80814,7 @@ components:
       properties:
         name_en: { type: string, minLength: 2, maxLength: 200 }
         name_ar: { type: [string, 'null'] }
-        description: '{ type: [string, ''null''] }'
+        description: { type: [string, 'null'] }
         critical: { type: boolean }
         status: { type: string, enum: [pending, confirmed] }
         allow_other: { type: boolean }
@@ -80894,7 +80894,7 @@ components:
             type: object
             required: [description, status]
             properties:
-              description: '{ type: string }'
+              description: { type: string }
               status: { type: string }
         unmatched:
           type: object
@@ -84822,7 +84822,7 @@ components:
         is_set: { type: boolean, description: 'True when an admin set a value for this key.' }
         owner_door: { type: [string, 'null'], description: 'The function that owns the key; null while unverified.' }
         screen: { type: [string, 'null'], description: 'The Settings page that edits the key, the literal no screen, or null while unverified.' }
-        description: '{ type: [string, ''null''] }'
+        description: { type: [string, 'null'] }
         updated_at: { type: [string, 'null'], format: date-time }
         updated_by_name: { type: [string, 'null'] }
         scopes: { type: array, items: { type: string, enum: [system, global, project, user, device] }, description: '0.15.9642: the layers this key may be set at.' }
@@ -84857,7 +84857,7 @@ components:
         default: { description: 'The default value of the key; null is a default.' }
         owner_door: { type: [string, 'null'], pattern: '^[a-z][a-z0-9_]*$', maxLength: 128 }
         screen: { type: [string, 'null'], description: 'A Settings route, or the literal no screen.' }
-        description: '{ type: [string, ''null''], maxLength: 500 }'
+        description: { type: [string, 'null'], maxLength: 500 }
         reason: { $ref: '#/components/schemas/Reason' }
     SettingsRegistryEntryInput:
       description: '0.15.9639. Change the attribution of one registered key.'
@@ -88120,7 +88120,7 @@ components:
       required: [item_id, qty]
       properties:
         item_id: { type: string, format: uuid }
-        description: '{ type: string }'
+        description: { type: string }
         uom: { type: string }
         qty_approved: { type: [number, 'null'] }
         qty: { type: number, description: 'Dispatched (DN) or returned (RN) quantity.' }
@@ -88510,7 +88510,7 @@ components:
       required: [item_id, qty]
       properties:
         item_id: { type: string, format: uuid }
-        description: '{ type: string }'
+        description: { type: string }
         uom: { type: string }
         item_code: { type: string, readOnly: true }
         qty: { type: number, description: 'Dispatched (DN), returned (RN) or received (PL, OPEN). An ADJ may be negative; every other quantity is above zero. Whole numbers for pcs and sets.' }
@@ -88818,7 +88818,7 @@ components:
         task_id: { type: [string, 'null'], format: uuid }
         snag_type: { $ref: '#/components/schemas/SnagType' }
         title: { type: string }
-        description: '{ type: [string, ''null''] }'
+        description: { type: [string, 'null'] }
         scope: { type: string, enum: [CW, TE], description: 'The stream whose PAC and FAC the open snag blocks.' }
         state: { type: string, enum: [open, fix_submitted, in_review, closed, cancelled], description: 'open: photos missing; fix_submitted: the photos meet the rules and wait for L1 to submit; in_review: waits for L2.' }
         ball_in_court: { $ref: '#/components/schemas/BallInCourt' }
@@ -88858,7 +88858,7 @@ components:
         task_id: { type: string, format: uuid }
         scope: { type: string, enum: [CW, TE], description: 'Required unless task_id names a CW or TE task.' }
         title: { type: string, minLength: 3, maxLength: 200 }
-        description: '{ type: string, maxLength: 2000 }'
+        description: { type: string, maxLength: 2000 }
         severity: { type: string, minLength: 1, maxLength: 40, description: '0.12.4 (Q109, Q233): required; an active code of GET /snag-severities (or its English name).' }
         found_by: { type: string, format: uuid, description: '0.12.4 (Q230): who found the defect, when not the caller (an active user).' }
     SnagRejectRequest:
@@ -89039,7 +89039,7 @@ components:
       minProperties: 1
       properties:
         title: { type: string, minLength: 3, maxLength: 200 }
-        description: '{ type: string, maxLength: 2000 }'
+        description: { type: string, maxLength: 2000 }
         severity: { type: string, minLength: 1, maxLength: 40 }
     # ---------------------------------------------------------- custom fields
     CustomRegister:
@@ -89623,7 +89623,7 @@ components:
         at: { type: string, format: date-time }
         rule: { $ref: '#/components/schemas/SecurityAlertRule' }
         severity: { $ref: '#/components/schemas/AlertSeverity' }
-        summary: '{ type: string }'
+        summary: { type: string }
         detail: { type: [string, 'null'], description: 'One line for the list.' }
         data: { type: [object, 'null'], additionalProperties: true, description: 'The structured facts behind the alert.' }
         status: { type: string, enum: [open, acknowledged] }
@@ -89705,7 +89705,7 @@ components:
               kind: { type: string, enum: [roles, matrix, settings, override, other] }
               reason: { type: [string, 'null'] }
               is_admin_override: { type: boolean }
-              summary: '{ type: string }'
+              summary: { type: string }
     SessionRevokeResult:
       type: object
       required: [revoked_count]
@@ -90721,7 +90721,7 @@ components:
       minProperties: 1
       properties:
         health: {$ref: '#/components/schemas/StatusHealth'}
-        summary: '{type: string, minLength: 1, maxLength: 4000}'
+        summary: {type: string, minLength: 1, maxLength: 4000}
     StatusUpdate:
       type: object
       required: [id, scope, region_id, team, week_start, week_end, health, summary, author, version, created_at, updated_at, editable]
@@ -90733,7 +90733,7 @@ components:
         week_start: {type: string, format: date, description: 'The Sunday that opens the working week.'}
         week_end: {type: string, format: date}
         health: {$ref: '#/components/schemas/StatusHealth'}
-        summary: '{type: string}'
+        summary: {type: string}
         author: {$ref: '#/components/schemas/UserRef'}
         version: {type: integer}
         created_at: {type: string, format: date-time}
@@ -90745,7 +90745,7 @@ components:
       properties:
         region_id: {type: integer, minimum: 1, maximum: 99}
         health: {type: [string, 'null'], enum: [on_track, at_risk, off_track, null]}
-        summary: '{type: [string, ''null'']}'
+        summary: {type: [string, 'null']}
         author: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
         updated_at: {type: [string, 'null'], format: date-time}
         missing_update: {type: boolean, description: 'true when the region has not posted its Weekly status update of the current working week.'}
@@ -93978,7 +93978,7 @@ components:
         id: { type: string, format: uuid }
         code: { type: string, description: 'PMO-D-0001 and up.' }
         title: { type: string }
-        description: '{ type: [string, ''null''] }'
+        description: { type: [string, 'null'] }
         site_id: { type: string, format: uuid }
         site_name: { type: string }
         region_id: { type: integer }
@@ -99916,7 +99916,7 @@ components:
         title: { type: string }
         severity: { type: string, enum: [critical, high, medium, low] }
         status: { type: string, enum: [open, in_progress, waiting, resolved, closed] }
-        description: '{ type: [string, ''null''] }'
+        description: { type: [string, 'null'] }
         response_due_at: { type: string }
         resolution_due_at: { type: string }
         opened_at: { type: string }
