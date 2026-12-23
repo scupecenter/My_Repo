@@ -7,6 +7,13 @@ name: Security extended (main and nightly)
 on:
   push:
     branches: [main]
+    paths:
+      - 'pmis/apps/api/package.json'
+      - 'pmis/apps/api/package-lock.json'
+      - 'pmis/apps/web/package.json'
+      - 'pmis/apps/web/package-lock.json'
+      - '**/Dockerfile*'
+      - '.github/workflows/**'
   schedule:
     - cron: '17 3 * * *'
   workflow_dispatch:
@@ -16,7 +23,8 @@ permissions:
 
 concurrency:
   group: security-extended-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' }}
+  # Superseded main runs cancel; the newest main head runs the full gate.
+  cancel-in-progress: true
 
 jobs:
   iac:
