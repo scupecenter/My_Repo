@@ -1,10 +1,11 @@
 import { Injectable } from "@nestjs/common";
+import { z } from "zod";
 import { Prisma } from "../generated/prisma/client";
 import { AccessService } from "../access/access.service";
 import { DbCallService } from "../db/db-call.service";
 import { CatalogService, catalogConfig, type CatalogJson } from "./catalog.service";
 
-/** PATCH /settings/link-types/{code}: only the name, the Arabic name, the active flag and the order. The types, their kinds and their source are code. */
+/** PATCH /settings/link-types/{code}: only the name, the Arabic name, the active flag, the order and the three link guards (self, duplicate, loop; LH-11). The types, their kinds and their source are code. */
 type TypeJson = CatalogJson & { code: string };
 
 /**
@@ -24,6 +25,10 @@ export class LinkTypesService extends CatalogService<TypeJson> {
       regionOf: (x) => (x.region_id as number | null) ?? null,
       isGlobal: (x) => x.is_global === true,
       stripKeys: ["module_key", "type_order", "is_global"],
+    }, {
+      block_self: z.boolean().optional(),
+      block_duplicate: z.boolean().optional(),
+      block_loop: z.boolean().optional(),
     }));
   }
 }
