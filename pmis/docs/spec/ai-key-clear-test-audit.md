@@ -43,7 +43,7 @@ through `useClearAiKey`, the mock handler and the real-API route list. EN + AR s
 
 ## Data
 
-Migration `99977_ai_key_clear_test_audit` (prisma + `pmis/db/sql` mirror, byte-identical; number reserved in
+Migration `99985_ai_key_clear_test_audit` (prisma + `pmis/db/sql` mirror, byte-identical; number reserved in
 `pmis/docs/reference/migration-reservations.md`). 99985 sorts after 1661 (`ai_provider`, `ai_state`) and after 9970
 (the last `ai_state` definition) in lexicographic order, so every referenced object exists on a fresh database.
 Functions `admin_clear_ai_key(text,text)`, `admin_ai_test_audit(text,boolean,text,integer)` and
