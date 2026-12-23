@@ -333,14 +333,14 @@ export function WideTable<R extends WideTableRow>({
               <h2 className="mb-2 font-semibold">{t(preview.kind === 'fill' ? 'tablePaste.title_fill' : 'tablePaste.title')}</h2>
               <p className="mb-2 text-sm" data-testid="wide-paste-summary">{t('tablePaste.summary', { ok: ok.length, bad: bad.length, same: preview.items.filter((x) => x.same).length })}</p>
               {over && <p role="alert" className="mb-2 text-sm text-red-600" data-testid="wide-paste-over">{t('tablePaste.too_many', { max: maxPasteCells })}</p>}
-              <table className="mb-2 w-full text-xs"><tbody>
+              <div role="table" aria-label={t(preview.kind === 'fill' ? 'tablePaste.title_fill' : 'tablePaste.title')} className="mb-2 w-full text-xs">
                 {preview.items.filter((x) => !x.same).slice(0, 200).map((x) => (
-                  <tr key={`${x.r}:${x.c}`} data-testid={`wide-paste-item-${x.row}-${cols[x.c]?.key}`} data-ok={x.ok}>
-                    <td className="pe-2 mono">{x.row}</td><td className="pe-2">{x.col}</td><td className="pe-2 text-mute">{x.before || '-'}</td><td className="pe-2">{x.raw}</td>
-                    <td className={x.ok ? 'text-green-700' : 'text-red-600'}>{x.ok ? t('tablePaste.ok') : x.error === 'rule' ? (x.reason ?? t('tablePaste.err_rule')) : `${t(`tablePaste.err_${x.error}`)}${x.suggest?.length ? ` (${t('tablePaste.closest')}: ${x.suggest.join(', ')})` : ''}`}</td>
-                  </tr>
+                  <div role="row" key={`${x.r}:${x.c}`} data-testid={`wide-paste-item-${x.row}-${cols[x.c]?.key}`} data-ok={x.ok} className="grid" style={{ gridTemplateColumns: tracks([{ px: 80 }, { px: 80 }, { px: 80 }, { px: 80 }, { px: 160 }], false) }}>
+                    <div role="cell" className={`min-w-0 break-words pe-2 mono ${rowPad('compact')}`}>{x.row}</div><div role="cell" className={`min-w-0 break-words pe-2 ${rowPad('compact')}`}>{x.col}</div><div role="cell" className={`min-w-0 break-words pe-2 text-mute ${rowPad('compact')}`}>{x.before || '-'}</div><div role="cell" className={`min-w-0 break-words pe-2 ${rowPad('compact')}`}>{x.raw}</div>
+                    <div role="cell" className={`min-w-0 break-words ${rowPad('compact')} ${x.ok ? 'text-green-700' : 'text-red-600'}`}>{x.ok ? t('tablePaste.ok') : x.error === 'rule' ? (x.reason ?? t('tablePaste.err_rule')) : `${t(`tablePaste.err_${x.error}`)}${x.suggest?.length ? ` (${t('tablePaste.closest')}: ${x.suggest.join(', ')})` : ''}`}</div>
+                  </div>
                 ))}
-              </tbody></table>
+              </div>
               {preview.error && <p role="alert" className="mb-2 text-sm text-red-600" data-testid="wide-paste-error">{preview.error}</p>}
               <div className="flex justify-end gap-2">
                 <button type="button" className="btn" disabled={preview.saving} data-testid="wide-paste-cancel" onClick={() => setPreview(null)}>{t('common.cancel')}</button>
