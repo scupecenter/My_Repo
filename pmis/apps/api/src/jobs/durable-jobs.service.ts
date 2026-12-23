@@ -302,11 +302,25 @@ export class DurableJobsService implements OnApplicationBootstrap, OnModuleDestr
     return this.adminDoor(Prisma.sql`SELECT durable_job_monitor() AS j`);
   }
 
-  /** PUT /settings/durable-jobs/settings: the full settings save (reason, If-Match version, audited). */
-  saveSettings(raw: unknown): Promise<Record<string, unknown>> {
+  /**
+   * PUT /settings/durable-jobs/settings: the full settings save (reason,
+   * If-Match version, audited) through the one settings engine door
+   * (admin_save_setting, decision 520 guardrail 2) — jobs.durable is
+   * declared in settings_registry (99982) and never gets a
+   * per-key write door. The strict schema above validates every knob range
+   * before the call; the engine checks the registry declaration, the
+   * admin.settings edit right, the reason and the version, and writes the
+   * one audit row. The answer is the settings in force read back in the
+   * same transaction, version included.
+   */
+  async saveSettings(raw: unknown): Promise<Record<string, unknown>> {
     const b = parse(settingsBody, raw);
-    return this.adminDoor(Prisma.sql`SELECT admin_set_durable_job_settings(
-      ${JSON.stringify(b.settings)}::jsonb, ${b.reason}::text, ${b.version ?? null}::integer) AS j`);
+    await this.adminDoor(Prisma.sql`SELECT admin_save_setting(
+      'jobs.durable'::text, 'global'::text, NULL::text, NULL::uuid, NULL::text,
+      ${JSON.stringify(b.settings)}::jsonb, ${b.reason}::text,
+      ${b.version ?? null}::integer) AS j,
+      pg_notify('durable_jobs', 'settings') AS n`);
+    return this.adminDoor(Prisma.sql`SELECT durable_job_settings() AS j`);
   }
 
   /** POST /settings/durable-jobs/dead/{id}/requeue: audited dead-letter requeue from the screen. */

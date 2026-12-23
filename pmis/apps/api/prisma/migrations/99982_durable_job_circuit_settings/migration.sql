@@ -23,7 +23,11 @@
 --     settings. Defaults are exactly the 99981 compiled-in values, so an
 --     install that never opens the screen behaves as before. Saved by an
 --     admin.settings editor with a reason, If-Match version and one audit
---     row (admin_set_durable_job_settings).
+--     row through the one settings engine door (admin_save_setting,
+--     decision 520 guardrail 2): this key contributes its registry
+--     declaration only, never a per-key admin_set_* write door. The
+--     version is the settings engine version (epoch seconds of the
+--     settings row), read back by durable_job_settings/monitor.
 --   * Admin monitor door durable_job_monitor: settings in force, loop state,
 --     live counts per queue/status, every circuit and the dead letter, for
 --     the Logs > Job runs screen (GET /settings/durable-jobs). Dead-letter
@@ -35,7 +39,7 @@
 
 -- The settings row, seeded with the 99981 compiled-in values.
 INSERT INTO public.settings (key, value, description, updated_at) VALUES
-  ('jobs.durable', '{"enabled": true, "concurrency": 4, "poll_ms": 1000, "lease_seconds": 60, "retention_days": 30, "default_max_attempts": 5, "backoff_base_seconds": 5, "backoff_cap_seconds": 3600, "circuit": {"enabled": true, "failure_threshold": 5, "open_seconds": 60, "half_open_probes": 1, "success_threshold": 1, "alert": true}, "version": 0}'::jsonb,
+  ('jobs.durable', '{"enabled": true, "concurrency": 4, "poll_ms": 1000, "lease_seconds": 60, "retention_days": 30, "default_max_attempts": 5, "backoff_base_seconds": 5, "backoff_cap_seconds": 3600, "circuit": {"enabled": true, "failure_threshold": 5, "open_seconds": 60, "half_open_probes": 1, "success_threshold": 1, "alert": true}}'::jsonb,
    'Durable job engine (99981/99982): automation switch, concurrency, poll, lease, retention, retry backoff and the per-kind circuit breaker. Edited from Logs > Job runs.', now())
 ON CONFLICT (key) DO NOTHING;
 
@@ -43,8 +47,15 @@ ON CONFLICT (key) DO NOTHING;
 SELECT set_config('app.region_ids', '*', true);
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
-  ('jobs.durable', 'automation', 'object', '{"enabled": true, "concurrency": 4, "poll_ms": 1000, "lease_seconds": 60, "retention_days": 30, "default_max_attempts": 5, "backoff_base_seconds": 5, "backoff_cap_seconds": 3600, "circuit": {"enabled": true, "failure_threshold": 5, "open_seconds": 60, "half_open_probes": 1, "success_threshold": 1, "alert": true}, "version": 0}'::jsonb, 'admin_set_durable_job_settings', '/logs/job-runs', 'Durable job engine (migrations 99981/99982): PostgreSQL SKIP LOCKED queue automation switch, concurrency, poll interval, lease, retention, default attempts, retry backoff and the per-kind circuit breaker (threshold, open seconds, half-open probes, success threshold, alert).', 'settings registry durable jobs key (99982): key seeded by the durable job engine carrier, declared with its complete seed default', now(), ARRAY['global'], '{"required_keys":["enabled","concurrency","poll_ms","lease_seconds","retention_days","default_max_attempts","backoff_base_seconds","backoff_cap_seconds","circuit","version"]}'::jsonb, '{"control":"json","section":"logs/job-runs","label_en":"Durable job engine","label_ar":"محرك المهام المتين","order":102}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/logs/job-runs","en":"Job runs screen","ar":"شاشة تشغيل المهام"}]'::jsonb)
+  ('jobs.durable', 'automation', 'object', '{"enabled": true, "concurrency": 4, "poll_ms": 1000, "lease_seconds": 60, "retention_days": 30, "default_max_attempts": 5, "backoff_base_seconds": 5, "backoff_cap_seconds": 3600, "circuit": {"enabled": true, "failure_threshold": 5, "open_seconds": 60, "half_open_probes": 1, "success_threshold": 1, "alert": true}}'::jsonb, 'admin_save_setting', '/logs/job-runs', 'Durable job engine (migrations 99981/99982): PostgreSQL SKIP LOCKED queue automation switch, concurrency, poll interval, lease, retention, default attempts, retry backoff and the per-kind circuit breaker (threshold, open seconds, half-open probes, success threshold, alert).', 'settings registry durable jobs key (99982): key seeded by the durable job engine carrier, declared with its complete seed default', now(), ARRAY['global'], '{"required_keys":["enabled","concurrency","poll_ms","lease_seconds","retention_days","default_max_attempts","backoff_base_seconds","backoff_cap_seconds","circuit"]}'::jsonb, '{"control":"json","section":"logs/job-runs","label_en":"Durable job engine","label_ar":"محرك المهام المتين","order":102}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/logs/job-runs","en":"Job runs screen","ar":"شاشة تشغيل المهام"}]'::jsonb)
 ON CONFLICT (key) DO NOTHING;
+UPDATE public.settings_registry SET
+  owner_door = 'admin_save_setting',
+  default_value = '{"enabled": true, "concurrency": 4, "poll_ms": 1000, "lease_seconds": 60, "retention_days": 30, "default_max_attempts": 5, "backoff_base_seconds": 5, "backoff_cap_seconds": 3600, "circuit": {"enabled": true, "failure_threshold": 5, "open_seconds": 60, "half_open_probes": 1, "success_threshold": 1, "alert": true}}'::jsonb,
+  validation = '{"required_keys":["enabled","concurrency","poll_ms","lease_seconds","retention_days","default_max_attempts","backoff_base_seconds","backoff_cap_seconds","circuit"]}'::jsonb,
+  updated_at = now()
+WHERE key = 'jobs.durable';
+DROP FUNCTION IF EXISTS public.admin_set_durable_job_settings(jsonb, text, integer);
 
 CREATE TABLE IF NOT EXISTS public.durable_job_circuits (
   queue                text NOT NULL CHECK (queue ~ '^[a-z][a-z0-9_.-]{0,79}$'),
@@ -84,10 +95,10 @@ END $$;
 -- circuit object merged key by key so a partial save can never drop a knob.
 CREATE OR REPLACE FUNCTION public.durable_job_settings_json() RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT defaults || stored
+  SELECT defaults || (stored - 'version')
          || jsonb_build_object('circuit',
               (defaults -> 'circuit') || coalesce(stored -> 'circuit', '{}'::jsonb))
-    FROM (SELECT '{"enabled": true, "concurrency": 4, "poll_ms": 1000, "lease_seconds": 60, "retention_days": 30, "default_max_attempts": 5, "backoff_base_seconds": 5, "backoff_cap_seconds": 3600, "circuit": {"enabled": true, "failure_threshold": 5, "open_seconds": 60, "half_open_probes": 1, "success_threshold": 1, "alert": true}, "version": 0}'::jsonb AS defaults,
+    FROM (SELECT '{"enabled": true, "concurrency": 4, "poll_ms": 1000, "lease_seconds": 60, "retention_days": 30, "default_max_attempts": 5, "backoff_base_seconds": 5, "backoff_cap_seconds": 3600, "circuit": {"enabled": true, "failure_threshold": 5, "open_seconds": 60, "half_open_probes": 1, "success_threshold": 1, "alert": true}}'::jsonb AS defaults,
                  coalesce((SELECT value FROM public.settings WHERE key = 'jobs.durable'), '{}'::jsonb) AS stored) s
 $$;
 
@@ -102,78 +113,20 @@ BEGIN
   END IF;
   cfg := public.durable_job_settings_json();
   RETURN cfg || jsonb_build_object(
+    'version', coalesce((SELECT floor(extract(epoch FROM updated_at))::int
+                            FROM public.settings WHERE key = 'jobs.durable'), 0),
     'loop_on', coalesce((SELECT is_active FROM public.job_registry WHERE code = 'durable_jobs'), true));
 END $$;
 
--- Admin save: every knob validated to its range, unknown keys refused, the
--- version moves once, one audit row. A stale If-Match version is refused.
-CREATE OR REPLACE FUNCTION public.admin_set_durable_job_settings(
-  p_cfg jsonb, p_reason text, p_version integer DEFAULT NULL
-) RETURNS jsonb
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE before jsonb; after jsonb; k text; errs jsonb := '[]'::jsonb;
-BEGIN
-  PERFORM public.durable_job_require_admin();
-  PERFORM public.calc_require_reason(p_reason);
-  IF p_cfg IS NULL OR jsonb_typeof(p_cfg) <> 'object' THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/', 'code', 'invalid', 'message', 'Durable job settings is an object.'))));
-  END IF;
-  IF jsonb_typeof(p_cfg -> 'enabled') IS DISTINCT FROM 'boolean' THEN
-    errs := errs || jsonb_build_object('path', '/enabled', 'code', 'invalid', 'message', 'enabled is true or false.');
-  END IF;
-  FOREACH k IN ARRAY ARRAY['concurrency:1:100', 'poll_ms:100:60000', 'lease_seconds:5:3600',
-                           'retention_days:1:3650', 'default_max_attempts:1:100',
-                           'backoff_base_seconds:1:3600', 'backoff_cap_seconds:1:86400'] LOOP
-    IF jsonb_typeof(p_cfg -> split_part(k, ':', 1)) IS DISTINCT FROM 'number'
-       OR (p_cfg ->> split_part(k, ':', 1))::numeric <> trunc((p_cfg ->> split_part(k, ':', 1))::numeric)
-       OR (p_cfg ->> split_part(k, ':', 1))::numeric < split_part(k, ':', 2)::numeric
-       OR (p_cfg ->> split_part(k, ':', 1))::numeric > split_part(k, ':', 3)::numeric THEN
-      errs := errs || jsonb_build_object('path', '/' || split_part(k, ':', 1), 'code', 'invalid',
-        'message', split_part(k, ':', 1) || ' is a whole number from ' || split_part(k, ':', 2) || ' to ' || split_part(k, ':', 3) || '.');
-    END IF;
-  END LOOP;
-  IF jsonb_typeof(p_cfg -> 'circuit') IS DISTINCT FROM 'object' THEN
-    errs := errs || jsonb_build_object('path', '/circuit', 'code', 'invalid', 'message', 'circuit is an object.');
-  ELSE
-    FOREACH k IN ARRAY ARRAY['enabled', 'alert'] LOOP
-      IF jsonb_typeof(p_cfg -> 'circuit' -> k) IS DISTINCT FROM 'boolean' THEN
-        errs := errs || jsonb_build_object('path', '/circuit/' || k, 'code', 'invalid', 'message', k || ' is true or false.');
-      END IF;
-    END LOOP;
-    FOREACH k IN ARRAY ARRAY['failure_threshold:1:100', 'open_seconds:5:86400',
-                             'half_open_probes:1:10', 'success_threshold:1:10'] LOOP
-      IF jsonb_typeof(p_cfg -> 'circuit' -> split_part(k, ':', 1)) IS DISTINCT FROM 'number'
-         OR (p_cfg -> 'circuit' ->> split_part(k, ':', 1))::numeric <> trunc((p_cfg -> 'circuit' ->> split_part(k, ':', 1))::numeric)
-         OR (p_cfg -> 'circuit' ->> split_part(k, ':', 1))::numeric < split_part(k, ':', 2)::numeric
-         OR (p_cfg -> 'circuit' ->> split_part(k, ':', 1))::numeric > split_part(k, ':', 3)::numeric THEN
-        errs := errs || jsonb_build_object('path', '/circuit/' || split_part(k, ':', 1), 'code', 'invalid',
-          'message', split_part(k, ':', 1) || ' is a whole number from ' || split_part(k, ':', 2) || ' to ' || split_part(k, ':', 3) || '.');
-      END IF;
-    END LOOP;
-    IF (p_cfg -> 'circuit') - 'enabled' - 'failure_threshold' - 'open_seconds'
-         - 'half_open_probes' - 'success_threshold' - 'alert' <> '{}'::jsonb THEN
-      errs := errs || jsonb_build_object('path', '/circuit', 'code', 'unknown_key', 'message', 'Unknown circuit setting.');
-    END IF;
-  END IF;
-  IF p_cfg - 'enabled' - 'concurrency' - 'poll_ms' - 'lease_seconds' - 'retention_days'
-       - 'default_max_attempts' - 'backoff_base_seconds' - 'backoff_cap_seconds' - 'circuit' <> '{}'::jsonb THEN
-    errs := errs || jsonb_build_object('path', '/', 'code', 'unknown_key', 'message', 'Unknown durable job setting.');
-  END IF;
-  IF jsonb_array_length(errs) > 0 THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs));
-  END IF;
-  SELECT value INTO before FROM public.settings WHERE key = 'jobs.durable' FOR UPDATE;
-  IF p_version IS NOT NULL AND p_version <> coalesce((before ->> 'version')::int, 0) THEN
-    PERFORM public.wf_err('precondition_failed', jsonb_build_object('detail', 'The durable job settings changed since you read them. Reload and try again.'));
-  END IF;
-  after := p_cfg || jsonb_build_object('version', coalesce((before ->> 'version')::int, 0) + 1);
-  INSERT INTO public.settings (key, value, description, updated_at)
-  VALUES ('jobs.durable', after, 'Durable job engine (99981/99982): automation switch, concurrency, poll, lease, retention, retry backoff and the per-kind circuit breaker. Edited from Logs > Job runs.', now())
-  ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now();
-  PERFORM public.log_audit_write('durable_job_settings_update', 'setting', 'jobs.durable', before, after, btrim(p_reason));
-  PERFORM pg_notify('durable_jobs', 'settings');
-  RETURN public.durable_job_settings();
-END $$;
+-- No per-key save door: jobs.durable is written only through the one
+-- settings engine door admin_save_setting('jobs.durable', 'global', ...)
+-- (9640), which checks the registry declaration above (global scope,
+-- required keys), the admin.settings edit right, the reason and the
+-- If-Match version, and writes the one setting_update audit row. Every
+-- knob range is validated by the API schema before that call
+-- (durable-jobs.service settingsBody, the same ranges this carrier
+-- shipped), and the worker merge above keeps a partial stored value
+-- from ever dropping a knob.
 
 -- Record one outcome on the (queue, kind) circuit. Mirrors circuitRecord in
 -- integrations/framework/circuit-breaker.ts (99994): a success closes (after
@@ -475,13 +428,15 @@ END $$;
 -- (half-open derived past the cooldown) and the dead letter, one read.
 CREATE OR REPLACE FUNCTION public.durable_job_monitor() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE cfg jsonb := public.durable_job_settings_json(); ccfg jsonb;
+DECLARE cfg jsonb := public.durable_job_settings_json(); ccfg jsonb; ver int;
 BEGIN
   PERFORM public.durable_job_require_admin();
   ccfg := cfg -> 'circuit';
+  ver := coalesce((SELECT floor(extract(epoch FROM updated_at))::int
+                      FROM public.settings WHERE key = 'jobs.durable'), 0);
   RETURN jsonb_build_object(
-    'settings', cfg,
-    'version', coalesce((cfg ->> 'version')::int, 0),
+    'settings', cfg || jsonb_build_object('version', ver),
+    'version', ver,
     'loop_on', coalesce((SELECT is_active FROM public.job_registry WHERE code = 'durable_jobs'), true),
     'can_edit', true,
     'stats', public.durable_job_stats(),
@@ -508,7 +463,6 @@ BEGIN
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.durable_job_circuits TO %I', definer_role);
     FOREACH f IN ARRAY ARRAY[
       'durable_job_settings_json()', 'durable_job_settings()',
-      'admin_set_durable_job_settings(jsonb,text,integer)',
       'durable_job_circuit_record(text,text,boolean,text)',
       'durable_job_circuit_reset(text,text,text)',
       'durable_job_enqueue(text,text,jsonb,text,timestamptz,integer,integer)',
