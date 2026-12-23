@@ -1,4 +1,4 @@
-import { generateKeyPairSync, randomUUID, verify } from 'node:crypto';
+import { createHash, generateKeyPairSync, randomUUID, verify } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -191,6 +191,9 @@ describe('connect mobile server (9732)', () => {
   async function resetBuildGuard() {
     await db.query(`DELETE FROM mobile_build_attempts WHERE door = 'exchange'`);
     await db.query(
+      `DELETE FROM connect_mobile_build_tokens
+        WHERE run_id LIKE '9985-run%' OR run_id LIKE 'prev51-run%'`);
+    await db.query(
       `INSERT INTO settings (key, value, description, updated_at)
        VALUES ('mobile.build_guard',
          '{"dispatch_per_hour":100,"exchange_per_15min":500,"release_per_hour":500,"token_ttl_minutes":30,"server_url_allowlist":[],"build_repository":"","pat_expires_at":null}'::jsonb,
@@ -198,6 +201,24 @@ describe('connect mobile server (9732)', () => {
        ON CONFLICT (key) DO UPDATE
          SET value = settings.value || '{"dispatch_per_hour":100,"exchange_per_15min":500,"release_per_hour":500}'::jsonb,
              updated_at = now()`);
+  }
+
+  async function buildDiag(token: string): Promise<string> {
+    const hash = createHash('sha256').update(token).digest('hex');
+    const rows = await db.query(
+      `SELECT
+         (SELECT value FROM settings WHERE key = 'mobile.build') AS build_cfg,
+         (SELECT value FROM settings WHERE key = 'mobile.build_guard') AS guard_cfg,
+         (SELECT count(*)::int FROM mobile_build_attempts
+           WHERE door = 'exchange' AND outcome IN ('refused', 'rate_limited')
+             AND created_at > now() - interval '15 minutes') AS refused,
+         (SELECT jsonb_agg(jsonb_build_object('platform', platform, 'used', used_at IS NOT NULL,
+             'expired', expires_at <= now(), 'run_id', run_id))
+            FROM connect_mobile_build_tokens WHERE token_hash = $1) AS token_row,
+         (SELECT count(*)::int FROM connect_mobile_build_tokens
+           WHERE run_id LIKE '9985-run%' OR run_id LIKE 'prev51-run%') AS run_rows`,
+      [hash]);
+    return JSON.stringify(rows.rows[0]);
   }
 
   it('mobile.features is declared in the settings registry when the registry has landed', async () => {
@@ -465,7 +486,7 @@ describe('connect mobile server (9732)', () => {
       inv = await admin.api.call('post', '/connect-mobile/build-inventory',
         { token: fresh, platform: 'android', oidc_token: 'fake-oidc-token-1234567890' });
     }
-    expect(inv.status).toBe(200);
+    expect(inv.status, await buildDiag(dispatched.inputs?.build_token ?? oneTime)).toBe(200);
     expect(inv.body.google_services_json).toContain('connect-mobile-test');
     expect(inv.body.version_name).toBeTruthy();
     expect(typeof inv.body.version_code).toBe('number');
@@ -603,7 +624,7 @@ describe('connect mobile server (9732)', () => {
       inv = await admin.api.call('post', '/connect-mobile/build-inventory',
         { token: dispatched.inputs?.build_token ?? '', platform: 'android', oidc_token: 'fake-oidc-token-1234567890' });
     }
-    expect(inv.status).toBe(200);
+    expect(inv.status, await buildDiag(dispatched.inputs?.build_token ?? '')).toBe(200);
     const apk = Buffer.from(`fake-apk-${U}`);
     const registered = await svc.buildRelease({
       'x-build-platform': 'android', 'x-build-oidc-token': 'fake-oidc-token-1234567890',
