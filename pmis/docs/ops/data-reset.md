@@ -447,6 +447,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | ai_semantic_state | DELETE | Semantic index (9735): the per-source ingestion watermarks and last-run state - wiped on every reset; the ticks re-seed the rows on their next run. |
 | ai_visual_inspections | DELETE | AI visual-inspection requests and drafts (12234, ISDP-09): working review data, wiped on every reset; the quality photos themselves are untouched. Door table, no app grant. |
 | register_links | KEEP | Declared links between registers (configuration, 0409): one row per link field. |
+| link_types | KEEP | The kinds of link between two records (0922, FR-2): configuration, edited in Settings through admin_save_link_type, with a reason and an audit row. |
+| record_links | KEEP | The record-to-record link mirror (0922, FR-2): derived from the declared register links and kept current by a trigger; a reset deletes register records and the trigger drops their links, so nothing is cleared here. |
 | alert_rule_fires | LOG | Alert-rule firing journal: one row per rule, period and target (0342). |
 | pmo_dashboards | KEEP | Dashboards created from a PMO template (10285). |
 | pmo_user_prefs | KEEP | Per-user PMO prefs: favourite dashboard, PMO role, last filter (10286). |
