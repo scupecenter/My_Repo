@@ -34,8 +34,8 @@ export async function pickFilterField(u: UserEvent, key: string) {
  *  native element it replaced: by value, by option index, by accessible
  *  name, or the first non-empty option. A multiple listbox is toggled to
  *  exactly the requested set. */
-export type SelectPick = string | string[] | number | { name: string | RegExp } | { firstNonEmpty: true };
-export type PickUser = { click: (el: Element) => Promise<unknown>; keyboard: (text: string) => Promise<unknown> };
+type SelectPick = string | string[] | number | { name: string | RegExp } | { firstNonEmpty: true };
+type PickUser = { click: (el: Element) => Promise<unknown>; keyboard: (text: string) => Promise<unknown> };
 export async function pickSelect(u: PickUser, el: HTMLElement, pick: SelectPick) {
   const values = Array.isArray(pick) ? pick : null;
   if (el.getAttribute('aria-multiselectable') === 'true') {
