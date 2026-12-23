@@ -197,6 +197,10 @@ function DurableJobsPanel() {
           </button>
         </div>
       </div>
+    </div>
+  );
+}
+
 /** 99984: safe activation for the four fail-closed loops — prerequisites, a recorded test, then guarded activation. */
 function LoopActivationPanel() {
   const { t, i18n } = useTranslation();

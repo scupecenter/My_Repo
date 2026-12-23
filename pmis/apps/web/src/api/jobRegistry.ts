@@ -70,6 +70,9 @@ export function useResetDurableCircuit() {
     mutationFn: ({ queue, kind, reason }) =>
       api.post('/settings/durable-jobs/circuits/reset', { body: { queue, kind, reason } }),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['durable-jobs'] }); },
+  });
+}
+
 /** 99984: the four fail-closed loops — prerequisites, activation test, guarded activation. */
 type LoopActivationCheck = { key: string; ok: boolean };
 type LoopActivationItem = {

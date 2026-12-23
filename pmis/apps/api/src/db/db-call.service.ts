@@ -102,6 +102,7 @@ export class DbCallService {
       await prepare(tx as Tx);
       return tx.$queryRaw<T[]>(sql);
     });
+  }
 }
 
 /** A database handle whose transaction can run the raw door call below. */

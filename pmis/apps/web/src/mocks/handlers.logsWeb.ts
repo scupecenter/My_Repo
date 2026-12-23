@@ -202,6 +202,7 @@ export const logsWebHandlers = [
     if (!c) return HttpResponse.json({ applied: false });
     Object.assign(c, { state: 'closed', consecutive_failures: 0, half_open_successes: 0, opened_at: null, last_error: null });
     return HttpResponse.json({ applied: true, queue: b.queue, kind: b.kind, state: 'closed' });
+  }),
   // 99984: the four fail-closed loops — prerequisites, recorded test, guarded activation (mock mirrors the refusal).
   http.get(`${B}/settings/loop-activation`, () => {
     const g = guard(); if (g) return g;
