@@ -43,6 +43,7 @@ DO $$ DECLARE f text; BEGIN
       'steering_route_submission_to_legacy(uuid)','steering_route_decision_to_legacy(uuid)',
       'steering_route_vote_to_legacy(uuid)','steering_route_committee_to_legacy(uuid)',
       'steering_route_member_to_legacy(uuid,uuid)','steering_unification_legacy_trigger()',
+      'steering_unification_delete_trigger()',
       'steering_unification_steering_trigger()','steering_unification_status()',
       'steering_unification_backfill(text)','steering_unification_settings_save(jsonb,text)',
       'steering_route_proposal(jsonb,text)','steering_route_decision(jsonb,text)'] LOOP

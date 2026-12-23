@@ -12,6 +12,15 @@ let db: PgClient;
 beforeAll(async () => {
   app = await startApp();
   db = await superDb();
+});
+afterAll(async () => {
+  await db.end();
+  await app.close();
+});
+
+const one = async (sql: string, params: unknown[] = []) => (await db.query(sql, params)).rows[0];
+
+describe('PMO unification committees and decisions (12623)', () => {
   it('within PMO delegation the PMO decides with conditions, effects and central notice', async () => {
     const TAG = randomBytes(3).toString('hex').toLowerCase();
     const presenter = (await makeUser(db)).id;
@@ -72,15 +81,6 @@ beforeAll(async () => {
     await db.query('COMMIT');
   });
 
-});
-afterAll(async () => {
-  await db.end();
-  await app.close();
-});
-
-const one = async (sql: string, params: unknown[] = []) => (await db.query(sql, params)).rows[0];
-
-describe('PMO unification committees and decisions (12623)', () => {
   it('mirrors all nine legacy tables into steering_* and links every row', async () => {
     const TAG = randomBytes(3).toString('hex').toUpperCase();
     const chair = (await makeUser(db)).id;
@@ -448,6 +448,117 @@ describe('PMO unification committees and decisions (12623)', () => {
       [submission])).n).toBe(1);
     expect((await one(
       `SELECT count(*)::int AS n FROM plc_decision_votes WHERE decision_id = $1`, [plc])).n).toBe(1);
+  });
+
+  it('replays routed proposals and decisions idempotently, keeps full fields, and mirrors deletes softly', async () => {
+    const TAG = randomBytes(3).toString('hex').toLowerCase();
+    const presenter = (await makeUser(db)).id;
+    const chair = (await makeUser(db)).id;
+    const pmo = (await makeUser(db)).id;
+    const committee = (await one(
+      `INSERT INTO steering_committees (code, name_en) VALUES ($1, $2) RETURNING id`,
+      [`w5i-${TAG}`, `Wave5a idempotency ${TAG}`])).id;
+    await db.query(
+      `INSERT INTO steering_committee_members (committee_id, user_id, role) VALUES
+       ($1, $2, 'chair'), ($1, $3, 'pmo_secretary')`, [committee, chair, pmo]);
+    await db.query('BEGIN');
+    await beginAs(db, presenter);
+    const body = {
+      committee_id: committee, kind: 'plan', title: `Idempotent plan ${TAG}`,
+      deviation_summary: 'Deviation stated', risks_summary: 'Risks stated',
+      options_summary: 'Options stated', recommendation: 'Approve the plan',
+      baseline_ref: `base-${TAG}`, change_request_ref: `cr-${TAG}`,
+      milestone_code: `ms-${TAG}`, proposed_baseline_date: '2027-01-15',
+      idempotency_key: `w5i-proposal-${TAG}`,
+      evidence: [{ kind: 'plan', ref: `plan-${TAG}`, content_text: `evidence ${TAG}` }],
+    };
+    const first = (await one(
+      `SELECT steering_route_proposal($1::jsonb, 'wave 5a idempotent proposal') AS j`,
+      [JSON.stringify(body)])).j;
+    const replay = (await one(
+      `SELECT steering_route_proposal($1::jsonb, 'wave 5a idempotent proposal replay') AS j`,
+      [JSON.stringify(body)])).j;
+    expect(replay.submission_id).toBe(first.submission_id);
+    expect(replay.idempotent_replay).toBe(true);
+    const stored = await one(
+      `SELECT baseline_ref, change_request_ref, milestone_code,
+              proposed_baseline_date::text AS proposed_baseline_date, summary
+         FROM steering_submissions WHERE id = $1`, [first.submission_id]);
+    expect(stored).toMatchObject({
+      baseline_ref: `base-${TAG}`, change_request_ref: `cr-${TAG}`,
+      milestone_code: `ms-${TAG}`, proposed_baseline_date: '2027-01-15',
+    });
+    expect(stored.summary).toContain('Deviation stated');
+    expect((await one(
+      `SELECT count(*)::int AS n FROM steering_submissions WHERE idempotency_key = $1`,
+      [`w5i-proposal-${TAG}`])).n).toBe(1);
+
+    // Within-delegation decision replay returns the same decision, not a second.
+    await beginAs(db, pmo);
+    const decisionBody = {
+      submission_id: first.submission_id, outcome: 'approved',
+      rationale: 'Approved within delegation', idempotency_key: `w5i-decision-${TAG}`,
+    };
+    const decision = (await one(
+      `SELECT steering_route_decision($1::jsonb, 'wave 5a idempotent decision') AS j`,
+      [JSON.stringify(decisionBody)])).j;
+    const decisionReplay = (await one(
+      `SELECT steering_route_decision($1::jsonb, 'wave 5a idempotent decision replay') AS j`,
+      [JSON.stringify(decisionBody)])).j;
+    expect(decisionReplay.decision_id).toBe(decision.decision_id);
+    expect(decisionReplay.idempotent_replay).toBe(true);
+    expect((await one(
+      `SELECT count(*)::int AS n FROM steering_decisions WHERE idempotency_key = $1`,
+      [`w5i-decision-${TAG}`])).n).toBe(1);
+    await db.query('COMMIT');
+
+    // Delete lifecycle: a deleted legacy proposal withdraws the steering
+    // file (history kept), and a deleted steering vote removes its mirrors.
+    const submission = (await one(
+      `INSERT INTO steering_submissions (committee_id, kind, title, presenter_id, stage)
+       VALUES ($1, 'plan', $2, $3, 'committee') RETURNING id`,
+      [committee, `Delete lifecycle ${TAG}`, presenter])).id;
+    const plc = (await one(
+      `SELECT id FROM plc_decisions WHERE steering_submission_id = $1`, [submission])).id;
+    const vote = (await one(
+      `INSERT INTO steering_votes (submission_id, seat_user_id, voter_id, choice)
+       VALUES ($1, $2, $2, 'approve') RETURNING id`, [submission, chair])).id;
+    expect((await one(
+      `SELECT count(*)::int AS n FROM plc_decision_votes WHERE steering_vote_id = $1`,
+      [vote])).n).toBe(1);
+    await db.query(`DELETE FROM steering_votes WHERE id = $1`, [vote]);
+    expect((await one(
+      `SELECT count(*)::int AS n FROM plc_decision_votes WHERE steering_vote_id = $1`,
+      [vote])).n).toBe(0);
+    await db.query(`DELETE FROM plc_decisions WHERE id = $1`, [plc]);
+    expect((await one(
+      `SELECT stage FROM steering_submissions WHERE id = $1`, [submission])).stage)
+      .toBe('withdrawn');
+
+    // A deleted legacy committee disables its steering committee; the member
+    // seat ends instead of being resurrected by the mirror.
+    const pkg = (await one(
+      `INSERT INTO plc22_initiation_packages (code, created_by) VALUES ($1, $2) RETURNING id`,
+      [`W5I-${TAG.toUpperCase()}`, chair])).id;
+    const legacyCommittee = (await one(
+      `INSERT INTO plc22_steering_committees (package_id, status, chair_user_id)
+       VALUES ($1, 'active', $2) RETURNING id`, [pkg, chair])).id;
+    const steeringCommittee = (await one(
+      `SELECT steering_committee_id FROM plc22_steering_committees WHERE id = $1`,
+      [legacyCommittee])).steering_committee_id as string;
+    await db.query(
+      `INSERT INTO plc22_steering_members (committee_id, user_id, interest, voting)
+       VALUES ($1, $2, 'finance', true)`, [legacyCommittee, presenter]);
+    await db.query(
+      `DELETE FROM plc22_steering_members WHERE committee_id = $1 AND user_id = $2`,
+      [legacyCommittee, presenter]);
+    expect((await one(
+      `SELECT status FROM steering_committee_members WHERE committee_id = $1 AND user_id = $2`,
+      [steeringCommittee, presenter])).status).toBe('ended');
+    await db.query(`DELETE FROM plc22_steering_committees WHERE id = $1`, [legacyCommittee]);
+    expect((await one(
+      `SELECT enabled FROM steering_committees WHERE id = $1`, [steeringCommittee])).enabled)
+      .toBe(false);
   });
 
 });

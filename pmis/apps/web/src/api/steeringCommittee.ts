@@ -139,6 +139,17 @@ export interface SteeringUnification {
   links: number;
   sources: Record<string, { total: number; linked: number }>;
 }
+export interface SteeringRoutedProposal {
+  submission_id: string; committee_id: string; plc_decision_id: string | null;
+  stage: string; next_level: string; exceeds_pmo_delegation: boolean;
+  delegation_calc: Record<string, unknown>; idempotent_replay?: boolean;
+}
+export interface SteeringRoutedDecision {
+  decision_id: string; decision_ref: string; submission_id: string; stage: string;
+  returned_to_id: string; ack_deadline: string | null;
+  pmo_register_id: string | null; plc_decision_id: string | null;
+  initiation_decision_id: string | null; idempotent_replay?: boolean;
+}
 const KEY = ['steering-committee'] as const;
 export const useSteeringUnification = () => useQuery({
   queryKey: [...KEY, 'unification'] as const, retry: false,
@@ -194,5 +205,9 @@ export function useSteeringOps() {
       mutationFn: (body) => api.put('/steering-committee/unification/settings', { body }), ...opts }),
     unificationBackfill: useMutation<SteeringUnification, ApiError, { reason: string }>({
       mutationFn: (body) => api.post('/steering-committee/unification/backfill', { body }), ...opts }),
+    routeProposal: useMutation<SteeringRoutedProposal, ApiError, Record<string, unknown>>({
+      mutationFn: (body) => api.post('/steering-committee/unification/proposals', { body }), ...opts }),
+    routeDecision: useMutation<SteeringRoutedDecision, ApiError, Record<string, unknown>>({
+      mutationFn: (body) => api.post('/steering-committee/unification/decisions', { body }), ...opts }),
   };
 }

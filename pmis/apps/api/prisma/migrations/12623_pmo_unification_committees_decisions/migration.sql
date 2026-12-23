@@ -74,6 +74,9 @@ ALTER TABLE public.steering_submissions ADD COLUMN IF NOT EXISTS origin_source t
 ALTER TABLE public.steering_submissions ADD COLUMN IF NOT EXISTS origin_ref text;
 ALTER TABLE public.steering_decisions   ADD COLUMN IF NOT EXISTS origin_source text;
 ALTER TABLE public.steering_decisions   ADD COLUMN IF NOT EXISTS origin_ref text;
+ALTER TABLE public.steering_submissions ADD COLUMN IF NOT EXISTS idempotency_key text;
+CREATE UNIQUE INDEX IF NOT EXISTS steering_submissions_idempotency_uq
+  ON public.steering_submissions (idempotency_key) WHERE idempotency_key IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS steering_committees_origin_uq
   ON public.steering_committees (origin_source, origin_ref) WHERE origin_source IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS steering_submissions_origin_uq
@@ -877,6 +880,11 @@ CREATE OR REPLACE FUNCTION public.steering_unification_legacy_trigger() RETURNS 
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
 DECLARE cfg jsonb := public.steering_unification_cfg();
 BEGIN
+  -- A delete-lifecycle write on the opposite side must never resurrect the
+  -- deleted row through the mirror; the delete trigger raises this guard.
+  IF coalesce(current_setting('app.steering_unification_delete', true), '') = '1' THEN
+    RETURN NEW;
+  END IF;
   IF NOT (cfg ->> 'enabled')::boolean OR NOT (cfg ->> 'mirror_legacy_to_steering')::boolean THEN
     RETURN NEW;
   END IF;
@@ -898,6 +906,9 @@ CREATE OR REPLACE FUNCTION public.steering_unification_steering_trigger() RETURN
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
 DECLARE cfg jsonb := public.steering_unification_cfg();
 BEGIN
+  IF coalesce(current_setting('app.steering_unification_delete', true), '') = '1' THEN
+    RETURN NEW;
+  END IF;
   IF NOT (cfg ->> 'enabled')::boolean OR NOT (cfg ->> 'mirror_steering_to_legacy')::boolean THEN
     RETURN NEW;
   END IF;
@@ -924,6 +935,113 @@ DO $$ DECLARE t text; BEGIN
     EXECUTE format('DROP TRIGGER IF EXISTS steering_unification_route ON public.%I', t);
     EXECUTE format('CREATE TRIGGER steering_unification_route AFTER INSERT OR UPDATE ON public.%I '
                    'FOR EACH ROW EXECUTE FUNCTION public.steering_unification_steering_trigger()', t);
+  END LOOP;
+END $$;
+
+-- Delete lifecycle, both directions, soft where history must survive: a
+-- deleted legacy committee disables its steering committee, a deleted
+-- proposal withdraws (never erases) the steering file, a deleted decision
+-- supersedes the steering verdict, a deleted vote removes the mirrored vote,
+-- and the same in reverse. Nothing is hard-deleted beyond the mirrored vote
+-- and acknowledgement rows whose source row is already gone. The guard GUC
+-- stops the opposite update trigger from resurrecting the deleted row.
+CREATE OR REPLACE FUNCTION public.steering_unification_delete_trigger() RETURNS trigger
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
+-- grant-gate: internal unification helper; invoked only by the 12623 delete triggers, never a direct caller surface.
+
+DECLARE cfg jsonb := public.steering_unification_cfg(); legacy_side boolean;
+BEGIN
+  IF NOT (cfg ->> 'enabled')::boolean THEN RETURN OLD; END IF;
+  legacy_side := TG_TABLE_NAME IN ('plc22_steering_committees','plc22_steering_members',
+    'plc22_steering_meetings','plc22_steering_attendance','plc22_steering_votes',
+    'plc22_initiation_decisions','plc_decisions','pmo_decision_register','plc_decision_votes');
+  IF legacy_side AND NOT (cfg ->> 'mirror_legacy_to_steering')::boolean THEN RETURN OLD; END IF;
+  IF NOT legacy_side AND NOT (cfg ->> 'mirror_steering_to_legacy')::boolean THEN RETURN OLD; END IF;
+  PERFORM set_config('app.steering_unification_delete', '1', true);
+  CASE TG_TABLE_NAME
+    WHEN 'plc22_steering_committees' THEN
+      UPDATE public.steering_committees SET enabled = false, updated_at = now()
+       WHERE id = OLD.steering_committee_id AND enabled;
+    WHEN 'plc22_steering_members' THEN
+      IF NOT EXISTS (SELECT 1 FROM public.plc22_steering_members
+                      WHERE committee_id = OLD.committee_id AND user_id = OLD.user_id) THEN
+        UPDATE public.steering_committee_members SET status = 'ended', updated_at = now()
+         WHERE committee_id = OLD.steering_committee_id AND user_id = OLD.user_id
+           AND status <> 'ended';
+      END IF;
+    WHEN 'plc22_steering_meetings' THEN
+      UPDATE public.steering_submissions
+         SET stage = 'withdrawn', version = version + 1, updated_at = now()
+       WHERE id = OLD.steering_submission_id AND origin_source = 'plc22_steering_meetings'
+         AND stage <> 'decided';
+    WHEN 'plc22_steering_attendance' THEN
+      DELETE FROM public.steering_acknowledgements a
+       USING public.steering_origin_links l
+       WHERE l.source_table = 'plc22_steering_attendance'
+         AND l.source_id = OLD.meeting_id::text || ':' || OLD.seat_user_id::text
+         AND l.target_kind = 'acknowledgement' AND a.id = l.target_id;
+      DELETE FROM public.steering_origin_links
+       WHERE source_table = 'plc22_steering_attendance'
+         AND source_id = OLD.meeting_id::text || ':' || OLD.seat_user_id::text
+         AND target_kind = 'acknowledgement';
+    WHEN 'plc22_steering_votes' THEN
+      DELETE FROM public.steering_votes WHERE id = OLD.steering_vote_id;
+    WHEN 'plc22_initiation_decisions' THEN
+      UPDATE public.steering_decisions SET status = 'superseded'
+       WHERE id = OLD.steering_decision_id AND status IN ('active','suspended');
+    WHEN 'plc_decisions' THEN
+      UPDATE public.steering_submissions
+         SET stage = 'withdrawn', version = version + 1, updated_at = now()
+       WHERE id = OLD.steering_submission_id AND stage <> 'decided';
+    WHEN 'pmo_decision_register' THEN
+      UPDATE public.steering_decisions SET status = 'superseded'
+       WHERE id = OLD.steering_decision_id AND status IN ('active','suspended');
+    WHEN 'plc_decision_votes' THEN
+      DELETE FROM public.steering_votes WHERE id = OLD.steering_vote_id;
+    WHEN 'steering_committees' THEN
+      UPDATE public.plc22_steering_committees
+         SET status = 'dissolved', updated_at = now()
+       WHERE steering_committee_id = OLD.id AND status IN ('formed','active');
+    WHEN 'steering_committee_members' THEN
+      UPDATE public.plc22_steering_members SET status = 'ended', updated_at = now()
+       WHERE steering_committee_id = OLD.committee_id AND user_id = OLD.user_id
+         AND status <> 'ended';
+      UPDATE public.plc22_steering_committees
+         SET chair_user_id = CASE WHEN chair_user_id = OLD.user_id THEN NULL ELSE chair_user_id END,
+             secretary_user_id = CASE WHEN secretary_user_id = OLD.user_id THEN NULL ELSE secretary_user_id END,
+             updated_at = now()
+       WHERE steering_committee_id = OLD.committee_id
+         AND (chair_user_id = OLD.user_id OR secretary_user_id = OLD.user_id);
+    WHEN 'steering_submissions' THEN
+      UPDATE public.plc_decisions
+         SET status = 'blocked', version = version + 1, updated_at = now()
+       WHERE steering_submission_id = OLD.id AND status IN ('open','escalated');
+    WHEN 'steering_decisions' THEN
+      UPDATE public.plc_decisions
+         SET status = 'open', steering_decision_id = NULL, decided_at = NULL,
+             version = version + 1, updated_at = now()
+       WHERE steering_decision_id = OLD.id;
+      DELETE FROM public.pmo_decision_register
+       WHERE steering_decision_id = OLD.id AND subject_key = 'SC-' || OLD.id::text;
+      DELETE FROM public.plc22_initiation_decisions
+       WHERE steering_decision_id = OLD.id AND subject_ref = 'SC-' || OLD.id::text;
+    WHEN 'steering_votes' THEN
+      DELETE FROM public.plc_decision_votes WHERE steering_vote_id = OLD.id;
+      DELETE FROM public.plc22_steering_votes WHERE steering_vote_id = OLD.id;
+  END CASE;
+  PERFORM set_config('app.steering_unification_delete', '', true);
+  RETURN OLD;
+END $$;
+
+DO $$ DECLARE t text; BEGIN
+  FOREACH t IN ARRAY ARRAY['plc22_steering_committees','plc22_steering_members','plc22_steering_meetings',
+    'plc22_steering_attendance','plc22_steering_votes','plc22_initiation_decisions',
+    'plc_decisions','pmo_decision_register','plc_decision_votes',
+    'steering_committees','steering_committee_members','steering_submissions',
+    'steering_decisions','steering_votes'] LOOP
+    EXECUTE format('DROP TRIGGER IF EXISTS steering_unification_delete ON public.%I', t);
+    EXECUTE format('CREATE TRIGGER steering_unification_delete AFTER DELETE ON public.%I '
+                   'FOR EACH ROW EXECUTE FUNCTION public.steering_unification_delete_trigger()', t);
   END LOOP;
 END $$;
 
@@ -1044,6 +1162,7 @@ CREATE OR REPLACE FUNCTION public.steering_route_proposal(p_body jsonb, p_reason
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
 DECLARE a uuid := public.app_actor(); cid uuid; sid uuid; lid uuid; e jsonb;
         resolved jsonb; cfg jsonb; calc jsonb; stg text; v_kind text;
+        existing public.steering_submissions%ROWTYPE;
         proj_id uuid := nullif(p_body ->> 'project_id', '')::uuid;
         site_id_v uuid := nullif(p_body ->> 'site_id', '')::uuid;
         proj_code text; site_proj uuid;
@@ -1053,8 +1172,34 @@ BEGIN
   IF NOT coalesce((public.steering_unification_cfg() ->> 'enabled')::boolean, true) THEN
     RAISE EXCEPTION 'steering unification is off' USING ERRCODE = 'invalid_parameter_value';
   END IF;
+  -- Idempotent replay: the same key returns the same routed proposal, never
+  -- a second file; a key owned by another presenter is refused.
+  IF nullif(btrim(coalesce(p_body ->> 'idempotency_key', '')), '') IS NOT NULL THEN
+    SELECT * INTO existing FROM public.steering_submissions
+     WHERE idempotency_key = btrim(p_body ->> 'idempotency_key');
+    IF FOUND THEN
+      IF existing.presenter_id <> a THEN
+        RAISE EXCEPTION 'idempotency_key_belongs_to_another_presenter'
+          USING ERRCODE = 'invalid_parameter_value';
+      END IF;
+      SELECT id INTO lid FROM public.plc_decisions WHERE steering_submission_id = existing.id;
+      RETURN jsonb_build_object('submission_id', existing.id, 'committee_id', existing.committee_id,
+        'plc_decision_id', lid, 'stage', existing.stage,
+        'next_level', CASE existing.stage WHEN 'within_delegation' THEN 'pmo'
+                        WHEN 'pmo_review' THEN 'pmo' WHEN 'sponsor_review' THEN 'sponsor'
+                        ELSE 'committee' END,
+        'exceeds_pmo_delegation', existing.exceeds_pmo_delegation,
+        'delegation_calc', existing.delegation_calc, 'idempotent_replay', true);
+    END IF;
+  END IF;
   cid := coalesce(nullif(p_body ->> 'committee_id', '')::uuid,
                   public.steering_unification_default_committee());
+  IF nullif(p_body ->> 'parent_submission_id', '') IS NOT NULL
+     AND NOT EXISTS (SELECT 1 FROM public.steering_submissions
+                      WHERE id = (p_body ->> 'parent_submission_id')::uuid
+                        AND committee_id = cid) THEN
+    RAISE EXCEPTION 'parent_submission_not_in_committee' USING ERRCODE = 'invalid_parameter_value';
+  END IF;
   IF NOT EXISTS (SELECT 1 FROM public.steering_committees WHERE id = cid AND enabled) THEN
     RAISE EXCEPTION 'no such enabled committee' USING ERRCODE = 'no_data_found';
   END IF;
@@ -1105,11 +1250,17 @@ BEGIN
      presenter_id, sponsor_id, amount, currency, schedule_delta_days, stage, raised_by_level, due_at,
      deviation_summary, risks_summary, options_summary, recommendation,
      exceeds_pmo_delegation, delegation_basis, delegation_calc, gate_ref,
+     quorum_policy_id, baseline_ref, previous_baseline_ref, change_request_ref,
+     baseline_version_id, board_id, milestone_code, proposed_baseline_date,
+     previous_baseline_date, parent_submission_id, idempotency_key,
      settings_snapshot, settings_sources, meeting_mode)
   VALUES (cid, proj_code, nullif(p_body ->> 'party_key', ''),
           nullif(p_body ->> 'portfolio_id', '')::uuid, proj_id, site_id_v, v_kind,
           left(coalesce(nullif(btrim(p_body ->> 'title'), ''), 'Proposal'), 300),
-          left(coalesce(p_body ->> 'summary', ''), 8000), a,
+          left(coalesce(nullif(btrim(coalesce(p_body ->> 'summary', '')), ''),
+            btrim(concat_ws(E'\n', nullif(p_body ->> 'deviation_summary', ''),
+              nullif(p_body ->> 'risks_summary', ''), nullif(p_body ->> 'options_summary', ''),
+              nullif(p_body ->> 'recommendation', '')))), 8000), a,
           nullif(p_body ->> 'sponsor_id', '')::uuid,
           nullif(p_body ->> 'amount', '')::numeric, nullif(p_body ->> 'currency', ''),
           nullif(p_body ->> 'schedule_delta_days', '')::numeric, stg,
@@ -1124,7 +1275,17 @@ BEGIN
           left(coalesce(p_body ->> 'recommendation', ''), 8000),
           (calc ->> 'exceeds_pmo_delegation')::boolean,
           left(coalesce(nullif(p_body ->> 'delegation_basis', ''), calc ->> 'basis'), 2000), calc,
-          nullif(p_body ->> 'gate_ref', ''), cfg, resolved -> 'sources',
+          nullif(p_body ->> 'gate_ref', ''),
+          nullif(p_body ->> 'quorum_policy_id', '')::uuid,
+          nullif(p_body ->> 'baseline_ref', ''), nullif(p_body ->> 'previous_baseline_ref', ''),
+          nullif(p_body ->> 'change_request_ref', ''),
+          nullif(p_body ->> 'baseline_version_id', '')::uuid,
+          nullif(p_body ->> 'board_id', '')::uuid, nullif(p_body ->> 'milestone_code', ''),
+          nullif(p_body ->> 'proposed_baseline_date', '')::date,
+          nullif(p_body ->> 'previous_baseline_date', '')::date,
+          nullif(p_body ->> 'parent_submission_id', '')::uuid,
+          nullif(btrim(coalesce(p_body ->> 'idempotency_key', '')), ''),
+          cfg, resolved -> 'sources',
           coalesce(nullif(p_body ->> 'meeting_mode', ''), cfg ->> 'meeting_mode', 'async'))
   RETURNING id INTO sid;
   FOR e IN SELECT * FROM jsonb_array_elements(coalesce(p_body -> 'evidence', '[]'::jsonb)) LOOP
@@ -1205,6 +1366,27 @@ BEGIN
   SELECT * INTO s FROM public.steering_submissions WHERE id = sid;
   IF sid IS NULL OR NOT FOUND THEN
     RAISE EXCEPTION 'no such submission' USING ERRCODE = 'no_data_found';
+  END IF;
+  -- Idempotent replay: the same key returns the recorded decision and every
+  -- routed id, even though the stage has already descended to decided.
+  IF nullif(btrim(coalesce(p_body ->> 'idempotency_key', '')), '') IS NOT NULL THEN
+    SELECT id INTO did FROM public.steering_decisions
+     WHERE idempotency_key = btrim(p_body ->> 'idempotency_key');
+    IF did IS NOT NULL THEN
+      IF NOT EXISTS (SELECT 1 FROM public.steering_decisions
+                      WHERE id = did AND submission_id = sid) THEN
+        RAISE EXCEPTION 'idempotency_key_belongs_to_another_submission'
+          USING ERRCODE = 'invalid_parameter_value';
+      END IF;
+      SELECT id INTO v_pmo FROM public.pmo_decision_register WHERE steering_decision_id = did;
+      SELECT id INTO v_plc FROM public.plc_decisions WHERE steering_decision_id = did;
+      SELECT id INTO v_init FROM public.plc22_initiation_decisions WHERE steering_decision_id = did;
+      RETURN jsonb_build_object('decision_id', did, 'decision_ref', 'SC-' || did::text,
+        'submission_id', sid, 'stage', s.stage, 'returned_to_id', s.presenter_id,
+        'ack_deadline', s.ack_deadline, 'pmo_register_id', v_pmo,
+        'plc_decision_id', v_plc, 'initiation_decision_id', v_init,
+        'idempotent_replay', true);
+    END IF;
   END IF;
   IF s.stage NOT IN ('committee','within_delegation') THEN
     RAISE EXCEPTION 'decision only at committee stage or within PMO delegation (stage %)', s.stage
@@ -1366,6 +1548,7 @@ DO $$ DECLARE f text; BEGIN
     'steering_route_submission_to_legacy(uuid)','steering_route_decision_to_legacy(uuid)',
     'steering_route_vote_to_legacy(uuid)','steering_route_committee_to_legacy(uuid)',
     'steering_route_member_to_legacy(uuid,uuid)','steering_unification_legacy_trigger()',
+    'steering_unification_delete_trigger()',
     'steering_unification_steering_trigger()','steering_unification_status()',
     'steering_unification_backfill(text)','steering_unification_settings_save(jsonb,text)',
     'steering_route_proposal(jsonb,text)','steering_route_decision(jsonb,text)'] LOOP
