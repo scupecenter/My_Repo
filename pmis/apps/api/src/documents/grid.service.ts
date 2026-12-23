@@ -124,6 +124,26 @@ export class DocsGridService {
     if (codes.length > MAX_SITE_CODES) throw problems.validation([{ path: '/site_code', code: 'too_many', message: `At most ${MAX_SITE_CODES} Site IDs.` }]);
     const regionIds = (Array.isArray(q.region_id) ? (q.region_id as unknown[]) : q.region_id !== undefined ? [q.region_id] : []).map((x) => Number(x));
     if (regionIds.some((x) => !Number.isInteger(x))) throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'region_id is an integer.' }]);
+    // One register, two perspectives (9492): `pmo` is the read-only portfolio rollup over the
+    // same grid, `pmis` is the project/site records and names its project. Row security and the
+    // region/register scopes apply in both; the project filter only narrows further.
+    const perspParam = oneParam(q, 'perspective');
+    const projectId = oneParam(q, 'project_id');
+    if (perspParam !== undefined && perspParam !== 'pmo' && perspParam !== 'pmis') {
+      throw problems.validation([{ path: '/perspective', code: 'invalid', message: 'pmo (read-only portfolio) or pmis (project/site records).' }]);
+    }
+    if (projectId !== undefined && !uuidSchema.safeParse(projectId).success) {
+      throw problems.validation([{ path: '/project_id', code: 'invalid', message: 'Not a uuid.' }]);
+    }
+    if (perspParam === 'pmis' && projectId === undefined) {
+      throw problems.validation([{ path: '/project_id', code: 'required', message: 'The project perspective names its project.' }]);
+    }
+    const perspective = {
+      perspective: perspParam ?? 'pmis',
+      scope: perspParam === 'pmo' ? 'portfolio' : 'project-site',
+      writes: perspParam !== 'pmo',
+      project_id: projectId ?? null,
+    };
 
     const columns = await this.columns(stage, docCodes);
     const out: { site_id: string; site_code: string; site_name: string | null; region_id: number; download_allowed: boolean; cells: Record<string, unknown> }[] = [];
@@ -133,6 +153,7 @@ export class DocsGridService {
       const sites = await this.db.tx.$queryRaw<{ id: string; site_code: string; name: string | null; region_id: number }[]>(Prisma.sql`
         SELECT s.id::text AS id, s.site_code, s.name, s.region_id FROM sites s
         WHERE s.is_active
+          AND (${projectId ?? null}::uuid IS NULL OR s.project_id = ${projectId ?? null}::uuid)
           AND (${regions}::int[] IS NULL OR s.region_id = ANY(${regions}::int[]))
           AND (${regionIds.length === 0}::boolean OR s.region_id = ANY(${regionIds}::int[]))
           AND (${codes.length === 0}::boolean OR s.site_code = ANY(${codes}::text[]))
@@ -160,6 +181,7 @@ export class DocsGridService {
       }),
       rows: out,
       page: { limit, next_cursor: nextCursor },
+      perspective,
     };
   }
 

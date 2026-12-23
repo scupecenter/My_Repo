@@ -6,6 +6,9 @@ name: Performance budgets
 on:
   push:
     branches: [main]
+    paths:
+      - 'pmis/apps/web/**'
+      - '.github/workflows/perf-budgets.yml'
   schedule:
     - cron: '37 2 * * *'
   workflow_dispatch:
@@ -15,7 +18,8 @@ permissions:
 
 concurrency:
   group: perf-budgets-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' }}
+  # Superseded main runs cancel; the newest main head runs the full gate.
+  cancel-in-progress: true
 
 env:
   NODE_VERSION: '24'

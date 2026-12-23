@@ -8,6 +8,7 @@ import { DbDoorService } from '../platform/db-door';
 import { Ai48Store, backgroundJobsAllowed, claimBackgroundTick, rejectForgedScope, releaseBackgroundTick } from './persisted';
 import { AI_AUTOMATION_OPS_DEFAULTS, BACKGROUND_SERVICES } from '../automation-ops/ai-automation-ops.rules';
 import { AUTOMATION_OPS, runAutomation } from './automation.dispatch';
+import { AI_GOVERNANCE_LAYER } from './governance-layer';
 
 const AUTOMATION_ITEMS = ["AI-05.01", "AI-05.02", "AI-05.05", "AI-05.09", "AI-05.11", "SYS-09", "INT-05", "SURF-01", "SURF-02", "AI-05.03", "AI-05.04", "AI-05.06", "AI-05.07", "AI-05.08", "AI-05.10", "PLATREV-28", "APPROVED-05", "APPROVED-06"] as const;
 const AUTOMATION_SETTINGS_KEY = 'ai48.automation';
@@ -77,7 +78,7 @@ export class Design48AutomationService implements OnModuleInit, OnModuleDestroy 
       scope: { user_id: ctx.scope.user_id, roles: ctx.scope.roles, regions: ctx.scope.regions, is_admin: ctx.scope.is_admin },
       grants: ctx.grants, settings, settingsLayers: resolved.layers ?? [],
       settingsScopes: ['global', 'tenant', 'project', 'role', 'user'],
-      operations: AUTOMATION_OPS, outOfScope: AUTOMATION_OUT_OF_SCOPE,
+      operations: AUTOMATION_OPS, outOfScope: AUTOMATION_OUT_OF_SCOPE, decisionLayer: AI_GOVERNANCE_LAYER,
       automationOps: { defaults: AI_AUTOMATION_OPS_DEFAULTS, backgroundServices: BACKGROUND_SERVICES },
     };
   }

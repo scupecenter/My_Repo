@@ -1,5 +1,7 @@
 import { Body, Controller, Get, Header, HttpCode, Param, Post, Put } from '@nestjs/common';
 import { IntegrationFrameworkService } from '../integrations/framework/integration-framework.service';
+import { Auth } from '../common/decorators';
+import type { AuthContext } from '../common/auth.types';
 
 /**
  * Generic Connect framework (migration 9991): Settings > Integrations >
@@ -58,6 +60,27 @@ export class IntegrationFrameworkController {
     return this.svc.smoke(key, body);
   }
 
+  /** Smoke Test Gate run: real test + scopes + expiry + webhook checks. */
+  @Post(':key/smoke-test')
+  @HttpCode(200)
+  smokeTest(@Param('key') key: string, @Body() body: unknown) {
+    return this.svc.smokeTest(key, body);
+  }
+
+  /** Enable immediately, only when the Smoke Test Gate passes. */
+  @Post(':key/activation')
+  @HttpCode(200)
+  enable(@Param('key') key: string, @Body() body: unknown) {
+    return this.svc.enable(key, body);
+  }
+
+  /** Register or renew the webhook subscription with the provider. */
+  @Post(':key/webhook/renew')
+  @HttpCode(200)
+  webhookRenew(@Param('key') key: string, @Body() body: unknown) {
+    return this.svc.webhookRenew(key, body);
+  }
+
   @Get(':key/events')
   @Header('Cache-Control', 'no-store')
   events(@Param('key') key: string) {
@@ -78,20 +101,20 @@ export class IntegrationFrameworkController {
 
   @Post(':key/rotate-secret')
   @HttpCode(200)
-  rotate(@Param('key') key: string, @Body() body: unknown) {
-    return this.svc.rotate(key, body);
+  rotate(@Param('key') key: string, @Body() body: unknown, @Auth() auth: AuthContext) {
+    return this.svc.rotate(key, body, auth);
   }
 
   @Post(':key/clear-secret')
   @HttpCode(200)
-  clearSecret(@Param('key') key: string, @Body() body: unknown) {
-    return this.svc.clearSecret(key, body);
+  clearSecret(@Param('key') key: string, @Body() body: unknown, @Auth() auth: AuthContext) {
+    return this.svc.clearSecret(key, body, auth);
   }
 
   @Post(':key/delete')
   @HttpCode(200)
-  deleteConnection(@Param('key') key: string, @Body() body: unknown) {
-    return this.svc.deleteConnection(key, body);
+  deleteConnection(@Param('key') key: string, @Body() body: unknown, @Auth() auth: AuthContext) {
+    return this.svc.deleteConnection(key, body, auth);
   }
 
   @Post(':key/disable')

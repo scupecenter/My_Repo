@@ -2964,6 +2964,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/integrations/connections/{key}/smoke-test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run the Smoke Test Gate (real test, scopes, expiry, webhook) without enabling
+         * @description Unified activation framework (points 11-12).
+         */
+        post: operations["smokeTestIntegrationConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/connections/{key}/activation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enable immediately, only when the Smoke Test Gate passes
+         * @description Unified activation framework (points 11-12).
+         */
+        post: operations["enableIntegrationConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/connections/{key}/webhook/renew": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register or renew the webhook subscription with the provider
+         * @description Unified activation framework (points 11-12).
+         */
+        post: operations["renewIntegrationConnectionWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/integrations/external/teams/subscriptions": {
         parameters: {
             query?: never;
@@ -23386,6 +23446,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/entities/{kind}/{id}/page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The page of any kind of record in the entity catalogue (0.15.1194)
+         * @description 0.15.1194 (LH-9). Read only. Needs the view right and region of the record's own module (404 otherwise). `link_groups` are the links of the link store grouped by the kind (and register) of the other end, only links whose two ends the caller can read and whose module and region the caller holds; `hidden` counts the ends left out. `related` is the same as `GET /entities/{kind}/{id}/related` and is empty for a kind that has none.
+         */
+        get: operations["getEntityPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/entities/{kind}/{id}/related": {
         parameters: {
             query?: never;
@@ -25085,6 +25165,30 @@ export interface paths {
          */
         get: operations["getResolvedSetting"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/state-kind-colours": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The state-kind colour overrides (L4-4, 0.15.99996)
+         * @description 0.15.99996. Every signed-in user. The `state_kinds.colours` setting: one colour per kind, or null for the shared default tone. The eight reconciled kinds default to null; the ten PMO kinds carry their named colours.
+         */
+        get: operations["getStateKindColours"];
+        /**
+         * Save the state-kind colour overrides (L4-4, 0.15.99996)
+         * @description 0.15.99996. System Admin (403 `action_forbidden` otherwise), reason, If-Match on the version, audited `state_kind_colours_update`. Partial: a kind left out keeps its colour. An unknown kind is a field error; a colour that is not #RRGGBB or null is a field error; saving the same values is 409 `invalid_transition`.
+         */
+        put: operations["saveStateKindColours"];
         post?: never;
         delete?: never;
         options?: never;
@@ -31811,7 +31915,7 @@ export interface paths {
         };
         /**
          * Library > Forms, every approved document form (0.15.70, W5)
-         * @description 0.15.70 (migration 0151). Anyone who may view site documents (`sites.documents` view). The approved form templates (one per code, the version in force) and the Document Library types with an uploaded blank form (download only, `kind` `blank_form`). `can_configure` is true for a System Admin or an all-regions delegate of `document_types` edit (the page links to Settings > Documents).
+         * @description 0.15.70 (migration 0151). Anyone who may view site documents (`sites.documents` view). The approved form templates (one per code, the version in force) and the Document Library types with an uploaded blank form (download only, `kind` `blank_form`). `can_configure` is true for a System Admin or an all-regions delegate of `document_types` edit (the page links to Settings > Documents). 12618: `perspective=pmo` is the read-only portfolio view; `perspective=pmis&project_id=…` sees the central forms and that project's linked forms only.
          */
         get: operations["listLibraryForms"];
         put?: never;
@@ -31901,7 +32005,7 @@ export interface paths {
         put?: never;
         /**
          * Void a wrong generated document with a reason (the number stays issued)
-         * @description 0.15.70. The person who generated it, anyone who may generate it, or a System Admin. Step-up. Audited (`library_document_void`, before and after).
+         * @description 0.15.70. The person who generated it, anyone who may generate it, or a System Admin. Step-up. Audited (`library_document_void`, before and after). A write declaring `perspective: pmo` is refused (403, 12618).
          */
         post: operations["voidLibraryDocument"];
         delete?: never;
@@ -31919,7 +32023,7 @@ export interface paths {
         };
         /**
          * Library > Archive, one card per document type with a file or a generated document, grouped by stream
-         * @description 0.15.70. `sites.documents` view; counted inside the caller's regions (B3, row security) and, for documents of a register record, the register's own module (as `GET /documents`). A card shows a document type that has at least one file or one generated document; `approved`, `waiting_review` (uploaded or in review) and `missing` (due, generated or rejected) count the document slots. Groups follow the stream of the task the document sits on (Design & Acquisition, Civil Works, Installation (TE), O&M for the tasks of a work view that is not a stream, Handover & Closure, Dismantle, Registers). The setting `library.archive` hides and orders cards; a caller who may change it (`can_configure`) also receives the hidden cards with `hidden` true.
+         * @description 0.15.70. `sites.documents` view; counted inside the caller's regions (B3, row security) and, for documents of a register record, the register's own module (as `GET /documents`). A card shows a document type that has at least one file or one generated document; `approved`, `waiting_review` (uploaded or in review) and `missing` (due, generated or rejected) count the document slots. Groups follow the stream of the task the document sits on (Design & Acquisition, Civil Works, Installation (TE), O&M for the tasks of a work view that is not a stream, Handover & Closure, Dismantle, Registers). The setting `library.archive` hides and orders cards; a caller who may change it (`can_configure`) also receives the hidden cards with `hidden` true. 12618: `perspective=pmo` counts the whole allowed portfolio; `perspective=pmis&project_id=…` counts that project only.
          */
         get: operations["getLibraryArchive"];
         put?: never;
@@ -51881,10 +51985,31 @@ export interface components {
             numbering_pattern?: string | null;
             /** Format: uuid */
             blank_form_file_id?: string | null;
+            linkage: components["schemas"]["PmoLinkage"];
             /** @description Who approved the version in force. */
             owner?: components["schemas"]["UserRef"] | null;
             /** Format: date-time */
             updated_at?: string | null;
+        };
+        /** @description 9492: the mandatory PMO linkage, all five together or null (unlinked central record). */
+        PmoLinkage: {
+            /** @description The project code. */
+            project_ref: string;
+            plan_item_ref: string;
+            pmo_request_ref: string;
+            responsible_ref: string;
+            /** Format: date */
+            due_date: string | null;
+        } | null;
+        /** @description 9492: one register, two perspectives. pmo never writes. */
+        DocumentsPerspective: {
+            /** @enum {string} */
+            perspective: "pmo" | "pmis";
+            /** @enum {string} */
+            scope: "portfolio" | "project-site";
+            writes: boolean;
+            /** Format: uuid */
+            project_id: string | null;
         };
         /** @description The multipart fields of `POST /library/form-templates`: the HTML as the `file` part, the other fields as text (`bindings` as JSON text). */
         LibraryFormTemplateInput: {
@@ -51910,6 +52035,18 @@ export interface components {
             numbering_reset: "never" | "yearly";
             /** @description JSON object: extra placeholders `fields.<name>`, name to a data path such as `site.tower_owner`. */
             bindings?: string;
+            /** @description 9492 PMO linkage (all five together or none): the project code. */
+            project_ref?: string;
+            plan_item_ref?: string;
+            pmo_request_ref?: string;
+            responsible_ref?: string;
+            /** Format: date */
+            due_date?: string;
+            /**
+             * @description A write declaring pmo is refused (403): the PMO perspective is read only.
+             * @enum {string}
+             */
+            perspective?: "pmo" | "pmis";
         };
         LibraryFormTemplate: {
             /** Format: uuid */
@@ -51985,6 +52122,7 @@ export interface components {
             /** Format: date-time */
             voided_at?: string | null;
             warnings?: string[];
+            linkage?: components["schemas"]["PmoLinkage"];
         };
         LibraryArchiveCard: {
             doc_code: string;
@@ -52004,6 +52142,7 @@ export interface components {
         };
         LibraryArchive: {
             can_configure: boolean;
+            perspective: components["schemas"]["DocumentsPerspective"];
             groups: {
                 /** @description The stream code, OM for a work view that is not a stream, DISMANTLE or REGISTERS. */
                 key: string;
@@ -52071,6 +52210,7 @@ export interface components {
              * @description The approved form that produces this document type on this task, if any.
              */
             form_id?: string | null;
+            linkage?: components["schemas"]["PmoLinkage"];
         };
         LibraryArchiveConfig: {
             hidden: string[];
@@ -62431,10 +62571,10 @@ export interface components {
                 /** @description 0.15.244. The colour set for the value in Settings, Lists (#RRGGBB); null when none. Display only. */
                 colour?: string | null;
                 /**
-                 * @description 0.15.1382 (FR-4). The state kind of the list value; drives the shared state chip. Display only.
+                 * @description 0.15.1382 (FR-4), widened by 0.15.99995. The state kind of the list value; drives the shared state chip. Display only.
                  * @enum {string}
                  */
-                kind?: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral";
+                kind?: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral" | "lock";
             }[];
         };
         /** @description 0.12.5 (Q104). The list catalogue a list field reads. */
@@ -62512,12 +62652,12 @@ export interface components {
             groups: string[];
             sort_order: number;
             is_active: boolean;
+            colour?: string | null;
             /**
-             * @description 0.15.1382 (FR-4). The state kind of the value: drives the shared state chip. A fixed set; default neutral.
+             * @description The reconciled state kind (0.15.99995); lock stays lock with its distinct colour.
              * @enum {string}
              */
-            kind: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral";
-            colour?: string | null;
+            kind: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral" | "lock";
             is_default?: boolean;
             parent_code?: string | null;
             deactivate_reason?: string | null;
@@ -62589,13 +62729,10 @@ export interface components {
             sort_order?: number;
             is_active?: boolean;
             colour?: string | null;
+            /** @enum {string} */
+            kind?: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral" | "lock";
             is_default?: boolean;
             parent_code?: string | null;
-            /**
-             * @description 0.15.1382 (FR-4). Absent = neutral.
-             * @enum {string}
-             */
-            kind?: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral";
             reason: string;
         };
         ListValuePatch: {
@@ -62606,13 +62743,10 @@ export interface components {
             sort_order?: number;
             is_active?: boolean;
             colour?: string | null;
+            /** @enum {string} */
+            kind?: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral" | "lock";
             is_default?: boolean;
             parent_code?: string | null;
-            /**
-             * @description 0.15.1382 (FR-4). Absent = unchanged.
-             * @enum {string}
-             */
-            kind?: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral";
             reason: string;
         };
         LegacyConversionProposal: {
@@ -68312,6 +68446,25 @@ export interface components {
             value: unknown;
             /** @enum {string|null} */
             scope: "user" | "device" | "project" | "global" | "system" | null;
+        };
+        StateKindColours: {
+            /** @description One colour per kind (#RRGGBB) or null for the shared default tone. The eight reconciled kinds (open, progress, waiting, done, late, rejected, neutral, lock) plus the ten PMO kinds (pmo_on_track, pmo_at_risk, pmo_late, pmo_gate_pass, pmo_gate_conditional, pmo_gate_kill, pmo_risk_low, pmo_risk_medium, pmo_risk_high, pmo_risk_critical). */
+            colours: {
+                [key: string]: string | null;
+            };
+            /** @description ETag (If-Match). */
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            /** Format: uuid */
+            updated_by?: string | null;
+        };
+        StateKindColoursInput: {
+            colours: {
+                [key: string]: string | null;
+            };
+            reason: string;
+            version: number;
         };
         /** @description 0.15.9152 (P-18). The rows of one settings list. */
         ScopedSettingsList: {
@@ -83658,96 +83811,6 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-        };
-    };
-    saveIntegrationConnection: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    key: string;
-                    provider: string;
-                    display_name: string;
-                    /** @default false */
-                    enabled?: boolean;
-                    /**
-                     * @default api_key
-                     * @enum {string}
-                     */
-                    auth_type?: "api_key" | "oauth2" | "webhook" | "none";
-                    config?: {
-                        base_url?: string;
-                        test_path?: string;
-                        field_map?: {
-                            source: string;
-                            target: string;
-                            /** @default false */
-                            required?: boolean;
-                        }[];
-                        auth_header?: string;
-                        client_id?: string;
-                        authorize_url?: string;
-                        token_url?: string;
-                        redirect_uri?: string;
-                        scopes?: string[];
-                        tenant?: string;
-                        channel?: string;
-                        team_name?: string;
-                    };
-                    secret?: string;
-                    /** @default false */
-                    clear_secret?: boolean;
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    listIntegrationConnectionEvents: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                key: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The events. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
@@ -83899,6 +83962,108 @@ export interface operations {
         };
     };
     runConnectorSmokeGate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    smokeTestIntegrationConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    enableIntegrationConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    renewIntegrationConnectionWebhook: {
         parameters: {
             query?: never;
             header?: never;
@@ -84148,6 +84313,96 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    saveIntegrationConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    key: string;
+                    provider: string;
+                    display_name: string;
+                    /** @default false */
+                    enabled?: boolean;
+                    /**
+                     * @default api_key
+                     * @enum {string}
+                     */
+                    auth_type?: "api_key" | "oauth2" | "webhook" | "none";
+                    config?: {
+                        base_url?: string;
+                        test_path?: string;
+                        field_map?: {
+                            source: string;
+                            target: string;
+                            /** @default false */
+                            required?: boolean;
+                        }[];
+                        auth_header?: string;
+                        client_id?: string;
+                        authorize_url?: string;
+                        token_url?: string;
+                        redirect_uri?: string;
+                        scopes?: string[];
+                        tenant?: string;
+                        channel?: string;
+                        team_name?: string;
+                    };
+                    secret?: string;
+                    /** @default false */
+                    clear_secret?: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listIntegrationConnectionEvents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The events. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -87724,6 +87979,11 @@ export interface operations {
                         };
                         period?: string | null;
                         locale?: string;
+                        /**
+                         * Format: uuid
+                         * @description PMO39 project scope: the caller must be a member of this project (or a System Admin) and only that project records are read or cited; global records are excluded and the deterministic portfolio engines never run under a scope. 403 for a non-member.
+                         */
+                        project_id?: string;
                     };
                     /** @description 0.15.9939: prior turns of this conversation for follow-ups. */
                     history?: {
@@ -90967,6 +91227,11 @@ export interface operations {
                     /** Format: uuid */
                     thread_id?: string | null;
                     question: string;
+                    /**
+                     * Format: uuid
+                     * @description PMO39 project scope, as on POST /ask: membership checked before queueing (403 for a non-member) and the answer reads only that project records.
+                     */
+                    project_id?: string;
                 };
             };
         };
@@ -98889,6 +99154,10 @@ export interface operations {
                 status?: "missing" | "pending" | "approved" | "expired" | "rejected" | "not_required" | "generatable" | "blocked" | "not_applicable";
                 uploaded_from?: string;
                 uploaded_to?: string;
+                /** @description 9492: pmo is the read-only portfolio rollup over the same register; pmis is the project/site records and requires project_id. Omitted keeps the existing list. */
+                perspective?: "pmo" | "pmis";
+                /** @description 9492: only the records of this project (required with perspective=pmis; row security still applies). */
+                project_id?: string;
                 limit?: components["parameters"]["Limit"];
                 /** @description Opaque cursor from `page.next_cursor`. */
                 cursor?: components["parameters"]["Cursor"];
@@ -98938,6 +99207,7 @@ export interface operations {
                             };
                         }[];
                         page: components["schemas"]["PageInfo"];
+                        perspective?: components["schemas"]["DocumentsPerspective"];
                     };
                 };
             };
@@ -112279,7 +112549,7 @@ export interface operations {
                      * @description 0.15.9734: continue this ask session (needs the ask_memory switch); without it the ask is stateless. The last 10 turns (6000 characters at most, oldest dropped first) are prepended to the prompt; the turn is stored on success.
                      */
                     session_id?: string;
-                    /** @description AI-02/ASK/QAL-03 structured context envelope {surface, selection[{kind,id}], filters, period{from,to}, language}; the server validates it, caps the selection by ai.config memory.context_max_selection and re-reads every selected record as the caller - forged or hidden ids never enter the state, plan or prompt. Filters and period narrow the records read and stay visible in the bundle state. */
+                    /** @description AI-02/ASK/QAL-03 structured context envelope {surface, selection[{kind,id}], filters, period{from,to}, language, project_id}; PMO39: project_id scopes the question to one project the caller is a member of (403 otherwise) and only that project records are read or cited, global kinds excluded; the server validates it, caps the selection by ai.config memory.context_max_selection and re-reads every selected record as the caller - forged or hidden ids never enter the state, plan or prompt. Filters and period narrow the records read and stay visible in the bundle state. */
                     context?: {
                         [key: string]: unknown;
                     };
@@ -119035,6 +119305,34 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getEntityPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     listEntityRelated: {
         parameters: {
             query?: never;
@@ -122097,6 +122395,54 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getStateKindColours: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The colour overrides. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StateKindColours"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    saveStateKindColours: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StateKindColoursInput"];
+            };
+        };
+        responses: {
+            /** @description The saved overrides. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StateKindColours"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
     };
@@ -133299,7 +133645,12 @@ export interface operations {
     };
     listLibraryForms: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 9492: pmo is the read-only portfolio rollup over the same register; pmis is the project/site records and requires project_id. Omitted keeps the existing list. */
+                perspective?: "pmo" | "pmis";
+                /** @description 9492: only the records of this project (required with perspective=pmis; row security still applies). */
+                project_id?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -133315,6 +133666,7 @@ export interface operations {
                     "application/json": {
                         items: components["schemas"]["LibraryForm"][];
                         can_configure: boolean;
+                        perspective?: components["schemas"]["DocumentsPerspective"];
                     };
                 };
             };
@@ -133373,6 +133725,21 @@ export interface operations {
                     /** Format: uuid */
                     site_id: string;
                     remarks?: string | null;
+                    /** @description 9492: the mandatory PMO linkage, all five together; set in the same transaction, a partial linkage refuses the generation. */
+                    linkage?: {
+                        /** @description The project code (or id). */
+                        project_ref: string;
+                        plan_item_ref: string;
+                        pmo_request_ref: string;
+                        responsible_ref: string;
+                        /** Format: date */
+                        due_date: string;
+                    };
+                    /**
+                     * @description A write declaring pmo is refused (403): the PMO perspective is read only.
+                     * @enum {string}
+                     */
+                    perspective?: "pmo" | "pmis";
                 };
             };
         };
@@ -133432,7 +133799,11 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["WithReason"];
+                "application/json": {
+                    reason: components["schemas"]["Reason"];
+                    /** @enum {string} */
+                    perspective?: "pmo" | "pmis";
+                };
             };
         };
         responses: {
@@ -133454,7 +133825,12 @@ export interface operations {
     };
     getLibraryArchive: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 9492: pmo is the read-only portfolio rollup over the same register; pmis is the project/site records and requires project_id. Omitted keeps the existing list. */
+                perspective?: "pmo" | "pmis";
+                /** @description 9492: only the records of this project (required with perspective=pmis; row security still applies). */
+                project_id?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -133485,6 +133861,10 @@ export interface operations {
                 q?: components["parameters"]["SiteSearch"];
                 /** @description JSON of the filter tree (`FilterTree`). */
                 filter?: string;
+                /** @description 9492: pmo is the read-only portfolio rollup over the same register; pmis is the project/site records and requires project_id. Omitted keeps the existing list. */
+                perspective?: "pmo" | "pmis";
+                /** @description 9492: only the records of this project (required with perspective=pmis; row security still applies). */
+                project_id?: string;
                 limit?: components["parameters"]["Limit"];
                 /** @description Opaque cursor from `page.next_cursor`. */
                 cursor?: components["parameters"]["Cursor"];
@@ -133504,6 +133884,7 @@ export interface operations {
                     "application/json": components["schemas"]["PageEnvelope"] & {
                         items?: components["schemas"]["LibraryArchiveRow"][];
                         counts: components["schemas"]["ListCounts"];
+                        perspective?: components["schemas"]["DocumentsPerspective"];
                         search?: components["schemas"]["PastedSearch"];
                     };
                 };
@@ -133532,6 +133913,10 @@ export interface operations {
                     include_superseded?: boolean;
                     q?: string;
                     filter?: string;
+                    /** @enum {string} */
+                    perspective?: "pmo" | "pmis";
+                    /** Format: uuid */
+                    project_id?: string;
                 };
             };
         };

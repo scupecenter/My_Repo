@@ -1128,7 +1128,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     // completeness is about the Graph data, never about the enable toggle, so an admin can
     // prove the tenant/app/organizer/channel before anything goes live.
     const missing = teamsGraphMissing(s.config, env);
-    const checks: Json[] = [
+    const checks: { name: string; ok: boolean; detail: string }[] = [
       { name: 'settings_complete', ok: missing.length === 0, detail: missing.join(', ') || 'complete' },
       { name: 'activation_state', ok: true, detail: s.enabled ? 'enabled' : 'not yet enabled (pre-activation test)' },
     ];
@@ -1872,10 +1872,10 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     try {
       const token = await this.zoomAccessToken(s);
       checks.push({ name: 'oauth_token', ok: true, detail: 'token issued' });
-      const granted = (this.zoomTokenCache?.scope ?? '').split(/\s+/).filter(Boolean);
+      const granted = ((this.zoomTokenCache as { scope?: string } | null)?.scope ?? '').split(/\s+/).filter(Boolean);
       const required = ['meeting:write', 'meeting:read', 'user:read'];
       const missingScopes = granted.length
-        ? required.filter((r) => !granted.some((g) => g === r || g.startsWith(`${r}:`))) : [];
+        ? required.filter((r) => !granted.some((g: string) => g === r || g.startsWith(`${r}:`))) : [];
       checks.push({ name: 'scopes', ok: missingScopes.length === 0,
         detail: granted.length ? (missingScopes.length ? `missing scopes: ${missingScopes.join(', ')}` : granted.join(' '))
           : 'provider did not state scopes; account read proves access' });

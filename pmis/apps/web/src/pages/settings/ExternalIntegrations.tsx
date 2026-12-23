@@ -379,7 +379,7 @@ function TeamsActivity({ ar }: { ar: boolean }) {
   return (
     <ChannelActivity kind="teams" ar={ar} list={list} notify={notify}
       testConnection={testConnection} testReason="Teams connection test from settings."
-      extraAction={(
+      extraAction={(<>
         <button type="button" className="btn text-sm" data-testid="extint-teams-subscriptions" disabled={subscriptions.isPending}
           onClick={() => subscriptions.mutate({ reason: 'Register/renew Teams webhook subscriptions from settings.' }, {
             onSuccess: (r) => toast(r.subscriptions.map((x) => `${x.event}=${x.ok ? 'ok' : x.detail ?? 'failed'}`).join(' · ')),
@@ -390,7 +390,7 @@ function TeamsActivity({ ar }: { ar: boolean }) {
             onSuccess: (r) => toast(`${t('extint.dispatch')}: ${r.messages_sent}/${r.messages_sent + r.messages_failed} · ${r.meetings_created}`),
             onError: (e) => toast(errText(e, t)),
           })}>{t('extint.dispatch')}</button>
-      )} />
+      </>)} />
   );
 }
 

@@ -6,7 +6,8 @@ import { useMe } from '@/api/hooks';
 import { useSettingChanges } from '@/api/logs';
 import { useSettingsStars } from '@/lib/settingsStars';
 import { fmtDateTime } from '@/lib/time';
-import { SETTINGS_GOALS } from './settingsGroups';
+import { SETTINGS_GOALS, SETTINGS_GROUPS } from './settingsGroups';
+import { useSecurityPagesAccess } from '@/api/settings';
 import { SETTINGS_TABS } from './settingsTabs';
 import { SettingsSearch } from './SettingsSearch';
 import { buildSettingDeepLink, deepLinkForSectionId } from './settingsDeepLink';
@@ -34,6 +35,7 @@ export function SettingsHome() {
   const lang = i18n.language === 'ar' ? 'ar' : 'en';
   const me = useMe(true);
   const isAdmin = !!me.data?.is_system_admin;
+  const secVisible = useSecurityPagesAccess().data?.may_view !== false;
   const [stars] = useSettingsStars();
   const [now] = useState(() => Date.now());
   const log = useSettingChanges('');
@@ -53,7 +55,7 @@ export function SettingsHome() {
             if (targets.length === 0) return null;
             return (
               <div key={g.key} className="card sui-card-link space-y-1 p-3" data-testid={`settings-goal-${g.key}`}>
-                <h3 className="text-sm font-bold">{t(`settings.goal_${g.key}`)}</h3>
+                <h3 className="text-sm font-bold">{t(`settings.goals_${g.key}`)}</h3>
                 <ul className="space-y-0.5 text-sm">
                   {targets.map(({ id, info }) => <li key={id}><Link className="text-accentText hover:underline" to={info!.to} data-testid={`settings-goal-link-${id.replace('/', '-')}`}>{name(info!.tab, info!.section)}</Link></li>)}
                 </ul>
@@ -62,6 +64,27 @@ export function SettingsHome() {
           })}
         </div>
         <p className="mt-2 text-xs text-mute">{t('settings.goals_note')} <Link className="underline" to="/admin/settings/all" data-testid="settings-goals-all">{t('settings.tab_all')}</Link></p>
+      </section>
+
+      <section aria-labelledby="sh-hubs" data-testid="settings-hubs">
+        <h2 id="sh-hubs" className="mb-2 font-bold">{t('settings.hubs_title')}</h2>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {SETTINGS_GROUPS.map((g) => {
+            const tabs = g.tabs.map((k) => SETTINGS_TABS.find((x) => x.key === k)).filter((x) => x && (x.key !== 'security' || secVisible));
+            const sections = tabs.reduce((n, x) => n + x!.sections.filter((sec) => !sec.adminOnly || isAdmin).length, 0);
+            return (
+              <div key={g.key} className="card sui-card-link space-y-1 p-3" data-testid={`settings-hub-${g.key}`}>
+                <h3 className="flex items-center justify-between gap-2 text-sm font-bold">
+                  <Link className="hover:underline" to={`/admin/settings/group/${g.key}`} data-testid={`settings-hub-link-${g.key}`}>{t(`settings.group_${g.key}`)}</Link>
+                  <span className="rounded-full border border-line bg-card2 px-1.5 text-xs tabular-nums text-mute" data-testid={`settings-hub-count-${g.key}`}>{sections}</span>
+                </h3>
+                <ul className="space-y-0.5 text-sm">
+                  {tabs.map((x) => <li key={x!.key}><Link className="text-accentText hover:underline" to={buildSettingDeepLink(x!.key, null)} data-testid={`settings-hub-tab-${x!.key}`}>{t(`settings.tab_${x!.key}`)}</Link></li>)}
+                </ul>
+              </div>
+            );
+          })}
+        </div>
       </section>
       <section aria-labelledby="sh-stars" data-testid="settings-stars">
         <h2 id="sh-stars" className="mb-2 flex items-center gap-1 font-bold"><Star size={14} aria-hidden />{t('settings.stars_title')}</h2>

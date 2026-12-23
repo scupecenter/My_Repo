@@ -6,6 +6,9 @@ import { makeVault } from '../src/integrations/framework/secret-vault';
 import { authorizeUrl, exchangeCode, hashState, newPkce, newState, OAuthError, refreshTokens, tokenExpired } from '../src/integrations/framework/oauth';
 import { runConnectionTest } from '../src/integrations/framework/connection-test';
 import { previewFieldMap } from '../src/integrations/framework/integration-framework.service';
+import {
+  applyTemplateDefaults, CONNECTOR_TEMPLATES, evaluateActivation, webhookRenewalDue,
+} from '../src/integrations/framework/activation';
 import { ExternalIntegrationsService } from '../src/integrations/external-integrations.service';
 import { signInbound, timestampFresh, verifyInbound } from '../src/integrations/inbound.signing';
 
@@ -149,6 +152,106 @@ describe('generic connection test (9991)', () => {
       .rejects.toMatchObject({ failure: 'unreachable' });
     await expect(refreshTokens({ authorizeUrl: 'https://provider.example/a', tokenUrl: 'https://169.254.169.254/token', clientId: 'c1', scopes: [], redirectUri: 'https://app.example/cb' }, 'client-secret', 'rt'))
       .rejects.toMatchObject({ failure: 'unreachable' });
+  });
+});
+
+describe('unified connector activation framework (points 11-12)', () => {
+  const now = new Date('2026-12-22T12:00:00.000Z');
+  const teams = {
+    key: 'teams-main', provider: 'microsoft-teams', enabled: true, auth_type: 'oauth2',
+    config: {
+      template: 'microsoft-teams', hosting_mode: 'cloud', smoke_gate: 'enforce',
+      base_url: 'https://graph.microsoft.com', test_path: '/v1.0/me',
+      tenant_id: 'tenant-1', client_id: 'client-1', cloud_type: 'global',
+      scopes: ['Calendars.ReadWrite', 'OnlineMeetings.ReadWrite', 'ChannelMessage.Send'],
+      webhook: { callback_url: 'https://app.example/webhooks/teams', subscription_id: 'sub-1', expires_at: '2026-12-25T12:00:00.000Z' },
+    },
+    has_secret: true, oauth_connected: true,
+    oauth_expires_at: '2027-01-22T12:00:00.000Z',
+    oauth_scope: 'Calendars.ReadWrite OnlineMeetings.ReadWrite ChannelMessage.Send',
+    last_test_status: 'ok', last_test_at: '2026-12-22T11:00:00.000Z', last_test_detail: null,
+  };
+
+  it('ships one template for each of the fourteen connectors with hosting modes and provider probes', () => {
+    expect(CONNECTOR_TEMPLATES).toHaveLength(14);
+    expect(CONNECTOR_TEMPLATES.map((t) => t.id)).toEqual([
+      'microsoft-teams', 'zoom', 'google-meet', 'connect', 'livekit', 'e2e-encryption',
+      'ai-assistant', 'ai-providers', 'voice-translation', 'sharepoint-onedrive',
+      'push-notifications', 'smtp-email', 'calendar-sync', 'background-jobs',
+    ]);
+    for (const t of CONNECTOR_TEMPLATES) {
+      expect(t.hostingModes.length).toBeGreaterThan(0);
+      expect(t.testPath.startsWith('/')).toBe(true);
+    }
+    const filled = applyTemplateDefaults({ template: 'zoom', account_id: 'acc-1', client_id: 'c-1' });
+    expect(filled).toMatchObject({
+      hosting_mode: 'cloud', smoke_gate: 'enforce',
+      base_url: 'https://api.zoom.us', test_path: '/v2/users/me',
+    });
+    expect(filled.scopes).toContain('meeting:write');
+    // Admin values are never overwritten by template defaults.
+    expect(applyTemplateDefaults({ template: 'zoom', base_url: 'https://zoom.example' }).base_url)
+      .toBe('https://zoom.example');
+  });
+
+  it('smoke gate passes a healthy connector and reports healthy with no expiry alerts', () => {
+    const v = evaluateActivation(teams, now);
+    expect(v.smoke.passed).toBe(true);
+    expect(v.scopes.missing).toEqual([]);
+    expect(v.expiry_alerts).toEqual([]);
+    expect(v.webhook.renewal_due).toBe(false);
+    expect(v.health.status).toBe('healthy');
+  });
+
+  it('smoke gate fails on missing scopes, a failed test, expired secrets and an open circuit', () => {
+    const v = evaluateActivation({
+      ...teams,
+      oauth_scope: 'Calendars.ReadWrite',
+      last_test_status: 'auth_failed', last_test_detail: 'The provider rejected the stored secret.',
+      config: { ...teams.config, secret_expires_at: '2026-12-01T00:00:00.000Z' },
+      circuit: { state: 'open', consecutive_failures: 5, last_error: 'provider down' },
+    }, now);
+    expect(v.smoke.passed).toBe(false);
+    expect(v.scopes.missing).toEqual(['OnlineMeetings.ReadWrite', 'ChannelMessage.Send']);
+    expect(v.expiry_alerts).toContainEqual(expect.objectContaining({ field: 'secret_expires_at', level: 'expired' }));
+    expect(v.health.status).toBe('unhealthy');
+    expect(v.health.last_error).toContain('rejected');
+    const failed = v.smoke.checks.filter((c) => c.status === 'fail').map((c) => c.id);
+    expect(failed).toEqual(expect.arrayContaining(['connection_test', 'scopes', 'expiry', 'circuit']));
+  });
+
+  it('warns before keys and subscriptions expire and plans automatic webhook renewal', () => {
+    const cfg = {
+      ...teams.config,
+      subscription_expires_at: '2027-01-05T12:00:00.000Z',
+      webhook: { callback_url: 'https://app.example/webhooks/teams', subscription_id: 'sub-1', expires_at: '2026-12-22T18:00:00.000Z' },
+    };
+    const v = evaluateActivation({ ...teams, config: cfg }, now);
+    expect(v.expiry_alerts).toContainEqual(
+      expect.objectContaining({ field: 'subscription_expires_at', level: 'warning', days_left: 14 }));
+    expect(v.webhook.renewal_due).toBe(true);
+    expect(webhookRenewalDue(cfg, null, now)).toBe(true);
+    expect(webhookRenewalDue({ webhook: { callback_url: 'https://app.example/hook' } }, null, now)).toBe(true);
+    expect(webhookRenewalDue({}, null, now)).toBe(false);
+    expect(v.health.status).toBe('degraded');
+  });
+
+  it('embedded connectors need no address or secret; OAuth ready-to-connect only warns', () => {
+    const embedded = evaluateActivation({
+      key: 'connect-main', provider: 'connect', enabled: true, auth_type: 'none',
+      config: { template: 'connect', hosting_mode: 'embedded', smoke_gate: 'enforce' },
+      has_secret: false, oauth_connected: false,
+      last_test_status: 'ok', last_test_at: '2026-12-22T11:30:00.000Z',
+    }, now);
+    expect(embedded.smoke.passed).toBe(true);
+    expect(embedded.health.status).toBe('healthy');
+    const pending = evaluateActivation({
+      ...teams, enabled: false, oauth_connected: false, oauth_scope: null,
+      last_test_status: null, last_test_at: null,
+    }, now);
+    expect(pending.smoke.passed).toBe(true);
+    expect(pending.smoke.checks.find((c) => c.id === 'credential')?.status).toBe('warn');
+    expect(pending.health.status).toBe('disabled');
   });
 });
 
@@ -649,6 +752,62 @@ describe('integration framework doors (9991, database)', () => {
       });
       expect(connOff.status).toBe(200);
     }
+  });
+
+  it('points 11-12: template save is smoke-gated, enable is immediate, health carries sync/errors/audit', async () => {
+    const { api } = await adminApi(app, db);
+    const v = await viewer();
+    const akey = `${KEY}-act`;
+    const templates = await api.call('get', '/settings/integrations/connections/templates');
+    expect(templates.status).toBe(200);
+    expect(templates.body.items).toHaveLength(14);
+    // The gate refuses to save a brand-new template connection as enabled.
+    const gated = await api.call('put', '/settings/integrations/connections', {
+      key: akey, provider: 'connect', display_name: 'Connect', enabled: true,
+      auth_type: 'none', config: { template: 'connect' }, reason,
+    });
+    expect(gated.status).toBe(422);
+    const saved = await api.call('put', '/settings/integrations/connections', {
+      key: akey, provider: 'connect', display_name: 'Connect', enabled: false,
+      auth_type: 'none', config: { template: 'connect' }, reason,
+    });
+    expect(saved.status).toBe(200);
+    expect(saved.body.enabled).toBe(false);
+    expect(saved.body.config).toMatchObject({
+      template: 'connect', hosting_mode: 'embedded', smoke_gate: 'enforce',
+    });
+    const smoke = await api.call('post', `/settings/integrations/connections/${akey}/smoke-test`, { reason });
+    expect(smoke.status).toBe(200);
+    expect(smoke.body.passed).toBe(true);
+    expect(smoke.body.test.status).toBe('ok');
+    const enabled = await api.call('post', `/settings/integrations/connections/${akey}/activation`, { reason });
+    expect(enabled.status).toBe(200);
+    expect(enabled.body).toMatchObject({ key: akey, enabled: true, effective: 'immediate' });
+    expect(enabled.body.connection.enabled).toBe(true);
+    const health = await api.call('get', `/settings/integrations/connections/${akey}/health`);
+    expect(health.status).toBe(200);
+    expect(health.body.status).toBe('healthy');
+    expect(health.body.last_successful_sync_at).toBeTruthy();
+    expect(health.body.activation.smoke.passed).toBe(true);
+    expect(Array.isArray(health.body.audit_trail)).toBe(true);
+    expect(health.body.audit_trail.length).toBeGreaterThan(0);
+    expect(JSON.stringify(health.body)).not.toContain('secret_enc');
+    // Re-saving the exact enabled configuration passes the gate unchanged.
+    const list = await api.call('get', '/settings/integrations/connections');
+    const mine = (list.body.items as { key: string; config: unknown; activation: { health: { status: string } } }[])
+      .find((c) => c.key === akey);
+    expect(mine?.activation.health.status).toBe('healthy');
+    expect(list.body.templates).toHaveLength(14);
+    const resaved = await api.call('put', '/settings/integrations/connections', {
+      key: akey, provider: 'connect', display_name: 'Connect', enabled: true,
+      auth_type: 'none', config: mine?.config, reason,
+    });
+    expect(resaved.status).toBe(200);
+    // Webhook renewal without a callback/provider support is a plain refusal.
+    expect((await api.call('post', `/settings/integrations/connections/${akey}/webhook/renew`, { reason })).status).toBe(422);
+    expect((await v.call('get', `/settings/integrations/connections/${akey}/health`)).status).toBe(403);
+    expect((await v.call('post', `/settings/integrations/connections/${akey}/activation`, { reason })).status).toBe(403);
+    expect((await api.call('get', '/settings/integrations/connections/no-such-key/health')).status).toBe(404);
   });
 });
 
