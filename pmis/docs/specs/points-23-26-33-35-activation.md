@@ -85,3 +85,18 @@ activation is immediate; nothing needs a server environment edit or code.
   schedule/alerts (`src/health/heartbeat.ts`): ping due, silence beyond
   interval + grace alerts, restore test due weekly and alerts on failure or
   twice-overdue. Ping URL, interval and switches are settings data.
+
+## Acceptance proof (Cold Start / Live Test Connection / Round-Trip)
+- Closed registry of all 29 connectors (`src/integrations/framework/connector-acceptance.ts`):
+  the 11 external kinds, the generic framework connection, mail SMTP/Resend/SendGrid/Mailgun,
+  Web Push, WhatsApp/SMS/Telegram/custom channels, outbound webhooks, inbound sources, AI,
+  Google Maps, GitHub, email-in, the external-monitor heartbeat and Report Center external sources.
+- Per connector: the Settings screen, the IT-supplied data (screen only, sealed secret, no
+  server environment, no code), the cold-start step, the recorded Live Test Connection
+  endpoint/action, and one round-trip operation with cleanup.
+- Runner `tools/acceptance/connector-acceptance.mjs` signs the admin in interactively, calls
+  the same recorded test endpoints the screens call, attests screen-only steps with --record,
+  and appends evidence JSON. The verdict is fail-closed: missing, failed, out-of-order or
+  stale (30 days) evidence blocks acceptance and names every blocker; runbook
+  `docs/ops/connector-acceptance.md`. Tests `connector-acceptance.test.ts` prove registry
+  completeness against EXT_KINDS, mail providers, channels and connector templates.
