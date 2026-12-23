@@ -356,7 +356,6 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
     kind: CalendarKind, dryRun: boolean, reasonText: string, viaJob: boolean,
   ): Promise<Json> {
     const ctx = await this.context(kind, viaJob);
-    const provider = calendarProviderOf(kind);
     const now = Date.now();
     const from = new Date(now - (ctx.cfg.sync_window_past_days ?? 30) * 86_400_000);
     const to = new Date(now + (ctx.cfg.sync_window_future_days ?? 180) * 86_400_000);

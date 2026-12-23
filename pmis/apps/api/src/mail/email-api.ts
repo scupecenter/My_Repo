@@ -115,7 +115,7 @@ export async function emailApiSend(
       const j = JSON.parse(body) as Record<string, unknown>;
       id = typeof j.id === 'string' ? j.id : typeof j.message === 'string' ? j.message : '';
     } catch {
-      id = '';
+      // Non-JSON success body: fall through to the provider-status message id.
     }
     return { messageId: id || `${cfg.provider}-${res.status}` };
   }

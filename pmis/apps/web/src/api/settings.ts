@@ -1039,7 +1039,7 @@ export const useTeamsNotify = () => {
   });
 };
 
-export type ProviderCalendar = { id: string; name: string; primary: boolean; can_edit: boolean; selected: boolean };
+type ProviderCalendar = { id: string; name: string; primary: boolean; can_edit: boolean; selected: boolean };
 export const useCalendarSyncStatus = (kind: string) => useQuery({ queryKey: ['calendar-sync-status', kind], retry: false, queryFn: () => api.get<{ kind: string; enabled: boolean; links: number; last_run: { status: string; created_at: string } | null }>(`/settings/integrations/external/${kind}/calendar/status`) });
 export const useCalendarSyncCalendars = (kind: string, enabled: boolean) => useQuery({ queryKey: ['calendar-sync-calendars', kind], retry: false, enabled, queryFn: () => api.get<{ kind: string; selected: string[]; items: ProviderCalendar[] }>(`/settings/integrations/external/${kind}/calendar/calendars`) });
 export const useCalendarSyncTest = (kind: string) => {

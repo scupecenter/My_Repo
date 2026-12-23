@@ -35,7 +35,7 @@ export function keyBytes(b64: string): Uint8Array {
 export const pushSupported = (): boolean => typeof navigator !== 'undefined' && 'serviceWorker' in navigator && typeof window !== 'undefined' && 'PushManager' in window && 'Notification' in window;
 
 /** Point 23: admin subscription management (masked list, test push, audited remove). */
-export interface PushSubscriptionRow {
+interface PushSubscriptionRow {
   id: string; user_id: string; user_name: string; endpoint_host: string;
   user_agent: string | null; created_at: string; last_pushed_at: string | null;
   failed_count: number; mine: boolean;

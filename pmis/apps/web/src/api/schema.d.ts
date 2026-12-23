@@ -5100,6 +5100,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/web-push/subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Web Push subscriptions, masked (System Admin, point 23)
+         * @description 0.15.99983. Person, endpoint host, browser, created/last-pushed and failure count per subscription; endpoint and keys never leave the server.
+         */
+        get: operations["getAdminWebPushSubscriptions"];
+        put?: never;
+        /**
+         * Test push or audited subscription removal (System Admin, point 23)
+         * @description 0.15.99983. Body action test (own browsers, or one subscription id) sends the fixed test payload; action remove deletes one subscription with a reason, audited.
+         */
+        post: operations["actAdminWebPushSubscription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/web-push/transport": {
         parameters: {
             query?: never;
@@ -28951,6 +28975,34 @@ export interface paths {
         get: operations["listMyPendingDecisions"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/job-monitor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Background-job monitor and operator controls (System Admin, point 26)
+         * @description 0.15.99983. Outcome counts for 24 hours, running now, per-code health, the four activation loops, retry preview and the controls row.
+         */
+        get: operations["getJobMonitor"];
+        /**
+         * Save job monitor controls (System Admin, reason, version, audited)
+         * @description 0.15.99983. Automation switch, concurrency ceiling, retry base/attempt ceiling and job_runs retention days.
+         */
+        put: operations["saveJobMonitorControls"];
+        /**
+         * Bulk retry dead mail or replay dead automation events (System Admin, point 26)
+         * @description 0.15.99983. Body action retry_dead_mail or replay_dead_events with ids and a reason; bounded by the stored concurrency ceiling and refused while automation is off.
+         */
+        post: operations["actJobMonitor"];
         delete?: never;
         options?: never;
         head?: never;
@@ -87422,6 +87474,62 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    getAdminWebPushSubscriptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The masked subscription list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    actAdminWebPushSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The action result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getWebPushTransportSetting: {
         parameters: {
             query?: never;
@@ -128607,6 +128715,93 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getJobMonitor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The monitor read model. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    saveJobMonitorControls: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The saved controls. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    actJobMonitor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Per-id results. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
         };
     };

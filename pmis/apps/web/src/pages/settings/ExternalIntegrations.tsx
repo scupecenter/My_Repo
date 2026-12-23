@@ -544,7 +544,8 @@ function GoogleMeetActivity() {
 
 
 function CalendarActivity({ item }: { item: ExtIntegrationSetting }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const ar = i18n.language === 'ar';
   const toast = useToast();
   const kind = item.kind;
   const status = useCalendarSyncStatus(kind);
@@ -571,7 +572,7 @@ function CalendarActivity({ item }: { item: ExtIntegrationSetting }) {
       <p className="text-sm text-mute">{t(`extint.desc_${kind}`)}</p>
       <p className="mt-1 text-sm text-mute">
         {t('extint.cal_links')}: {status.data?.links ?? 0}
-        {status.data?.last_run ? ` · ${t('extint.cal_last_run')}: ${status.data.last_run.status} ${fmtDateTime(status.data.last_run.created_at)}` : ''}
+        {status.data?.last_run ? ` · ${t('extint.cal_last_run')}: ${status.data.last_run.status} ${fmtDateTime(status.data.last_run.created_at, ar ? 'ar' : 'en')}` : ''}
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <button className="btn" disabled={busy} onClick={() => setAction('link')}>{t('extint.cal_link_account')}</button>
@@ -601,12 +602,12 @@ function CalendarActivity({ item }: { item: ExtIntegrationSetting }) {
       {(links.data?.items.length ?? 0) > 0 && (
         <ul className="mt-3 space-y-1 text-sm">
           {links.data?.items.slice(0, 10).map((l) => (
-            <li key={l.id} className="flex justify-between gap-2"><span>{l.external_id}</span><span className="text-mute">{l.status} · {fmtDateTime(l.last_synced_at)}</span></li>
+            <li key={l.id} className="flex justify-between gap-2"><span>{l.external_id}</span><span className="text-mute">{l.status} · {fmtDateTime(l.last_synced_at, ar ? 'ar' : 'en')}</span></li>
           ))}
         </ul>
       )}
       {(runs.data?.items.length ?? 0) > 0 && (
-        <p className="mt-2 text-sm text-mute">{runs.data?.items.slice(0, 5).map((r) => `${r.status} ${fmtDateTime(r.created_at)}`).join(' · ')}</p>
+        <p className="mt-2 text-sm text-mute">{runs.data?.items.slice(0, 5).map((r) => `${r.status} ${fmtDateTime(r.created_at, ar ? 'ar' : 'en')}`).join(' · ')}</p>
       )}
       {err && <p className="mt-2 text-sm text-danger" role="alert">{errText(err, t)}</p>}
       <FormDialog open={callbackOpen} onClose={() => setCallbackOpen(false)} title={t('extint.cal_complete_link')} testid={`extint-${kind}-oauth-callback`} onSubmit={async (reason) => {

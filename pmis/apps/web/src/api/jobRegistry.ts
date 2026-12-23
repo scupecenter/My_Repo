@@ -17,11 +17,11 @@ export function useSaveJobRegistry() {
 }
 
 /** Point 26: the background-job monitor and its operator controls. */
-export interface JobMonitorControls {
+interface JobMonitorControls {
   automation_enabled: boolean; concurrency: number; retry_base_minutes: number;
   retry_max_attempts: number; retention_days: number; version: number; updated_at: string;
 }
-export interface JobMonitor {
+interface JobMonitor {
   controls: JobMonitorControls;
   counts_24h: { running: number; ok: number; failed: number; skipped: number };
   running_now: { name: string; started_at: string; host: string | null }[];
