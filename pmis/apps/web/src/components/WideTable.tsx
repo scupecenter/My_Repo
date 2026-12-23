@@ -1,5 +1,5 @@
 import { Pencil } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { errText } from '@/components/FormDialog';
@@ -12,6 +12,7 @@ import { useExtra } from '@/lib/uiExtras';
 import type { Display } from '@/lib/tablePrefs';
 import { DateInput } from '@/components/DateInput';
 import { Select } from '@/components/ui/Select';
+import { useEngineVirtualizer } from '@/components/TableEngine';
 
 /** The editor of one cell of the wide table. */
 export type WideInput = 'date' | 'number' | 'list' | 'text' | 'boolean';
@@ -100,6 +101,9 @@ export function WideTable<R extends WideTableRow>({
 }) {
   const { t } = useTranslation();
   const [editing, setEditing] = useState<{ row: string; col: string; draft: string; error: string | null; pending: boolean } | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  // TanStack Virtual past 150 rows (never while a cell editor is open, so the editor cannot unmount under the person)
+  const virt = useEngineVirtualizer({ count: rows.length, scrollRef, density: display?.density, enabled: !editing });
   const cols = columns;
   const levels = depth ?? (cols.some((c) => c.mid?.trim()) ? 3 : cols.some((c) => c.top?.trim()) ? 2 : 1);
   // W8 item 2: up to three header rows: the section (row 1), the group (row 2), the column name only (row 3). Adjacent equal headers merge; a
@@ -156,7 +160,7 @@ export function WideTable<R extends WideTableRow>({
   return (
     <div className="card overflow-hidden" data-testid={testid} {...(display ? displayAttrs(display) : {})}>
       {/* dir=ltr on the scroller too: in the Arabic UI an RTL scroller would open the LTR table at its right end (the last columns) */}
-      <div dir="ltr" className="overflow-auto focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-accent" style={{ maxHeight: height }} data-testid={scrollTestid} role="region" tabIndex={0} aria-label={label}>
+      <div ref={scrollRef} dir="ltr" className="overflow-auto focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-accent" style={{ maxHeight: height }} data-testid={scrollTestid} role="region" tabIndex={0} aria-label={label}>
         <div dir="ltr" role="table" aria-label={label} aria-colcount={cols.length + 2} className="text-sm" style={{ minWidth: width }} data-menu={dataMenu} data-depth={levels} data-testid={tableTestid}>
           <div role="rowgroup" className="sticky top-0 z-sticky-hi grid" style={{ gridTemplateColumns: template, gridTemplateRows: `repeat(${levels}, ${HEAD}px)` }}>
             <div role="row" style={{ display: 'contents' }}>
@@ -182,7 +186,9 @@ export function WideTable<R extends WideTableRow>({
             )}
           </div>
           <div role="rowgroup">
-            {rows.map((r, i) => {
+            {virt.padTop > 0 && <div role="presentation" data-testid={`${tableTestid}-pad-top`} style={{ height: virt.padTop }} />}
+            {rows.slice(virt.start, virt.end).map((r, vi) => {
+              const i = virt.start + vi;
               const k = r.key ?? r.code;
               const cur = !!sel && sel === k;
               const bg = cur ? 'bg-accentSoft' : i % 2 && display?.zebra !== false ? 'bg-card2' : 'bg-card';
@@ -241,6 +247,7 @@ export function WideTable<R extends WideTableRow>({
                 </div>
               );
             })}
+            {virt.padBottom > 0 && <div role="presentation" data-testid={`${tableTestid}-pad-bottom`} style={{ height: virt.padBottom }} />}
           </div>
           {numericCols.length > 0 && totals && (
             <div role="rowgroup" className="sticky bottom-0 z-sticky-hi border-t-2 border-line bg-card" data-testid={`${tableTestid}-totals`}>

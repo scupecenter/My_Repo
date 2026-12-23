@@ -27,6 +27,8 @@ interface SelectProps {
   value?: string | number | readonly string[];
   defaultValue?: string | number | readonly string[];
   onChange?: (e: ChangeEvent<HTMLSelectElement>) => void;
+  /** Fires with the same synthetic event just before onChange, as the native input event precedes change. */
+  onInput?: (e: ChangeEvent<HTMLSelectElement>) => void;
   onBlur?: (e: FocusEvent<HTMLSelectElement>) => void;
   onFocus?: (e: FocusEvent<HTMLSelectElement>) => void;
   onClick?: (e: MouseEvent<HTMLSelectElement>) => void;
@@ -89,7 +91,7 @@ function nodesFromChildren(children: ReactNode): SelectNode[] {
 
 export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select(props, ref) {
   const {
-    options, children, value, defaultValue, onChange, onBlur, onFocus, onClick, onKeyDown,
+    options, children, value, defaultValue, onChange, onInput, onBlur, onFocus, onClick, onKeyDown,
     placeholder, disabled, required, multiple, size, id, name, className = '', title, style,
     dir, 'aria-label': ariaLabel, 'aria-describedby': describedBy,
     'aria-invalid': ariaInvalid, 'aria-required': ariaRequired, 'data-testid': testId,
@@ -116,10 +118,12 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
       value: next, name: name ?? '',
       selectedOptions: nextSelected.map((v) => ({ value: v })),
     } as unknown as HTMLSelectElement;
-    onChange?.({
+    const event = {
       target, currentTarget: target,
       preventDefault: () => undefined, stopPropagation: () => undefined,
-    } as ChangeEvent<HTMLSelectElement>);
+    } as ChangeEvent<HTMLSelectElement>;
+    onInput?.(event);
+    onChange?.(event);
   };
   const pick = (next: string) => {
     if (!controlled) setInternal(next);
