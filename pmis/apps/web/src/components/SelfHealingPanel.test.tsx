@@ -5,8 +5,8 @@ import { join } from 'node:path';
 /** 12702 panel contract: mounted on both screens, full settings, reasoned actions. */
 const here = join(__dirname);
 const panel = readFileSync(join(here, 'SelfHealingPanel.tsx'), 'utf8');
-const outbound = readFileSync(join(here, 'OutboundSettings.tsx'), 'utf8');
-const intfw = readFileSync(join(here, 'IntegrationFramework.tsx'), 'utf8');
+const outbound = readFileSync(join(here, '..', 'pages', 'settings', 'OutboundSettings.tsx'), 'utf8');
+const intfw = readFileSync(join(here, '..', 'pages', 'settings', 'IntegrationFramework.tsx'), 'utf8');
 
 describe('SelfHealingPanel (12702)', () => {
   it('is mounted on the outbound and connections screens', () => {

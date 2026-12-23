@@ -9,6 +9,7 @@ import { decryptSecret, encryptSecret, parseEncKey } from '../../common/totp';
 import { parse, uuidSchema } from '../../common/zod';
 import { APP_CONFIG, AppConfig } from '../../config/config';
 import { DbService } from '../../db/db.service';
+import { DbDoorService } from '../../platform/db-door';
 import { JobRunsService } from '../../jobs/job-runs.service';
 import { gated } from '../../jobs/job-gate';
 import { IntegrationFrameworkService } from '../framework/integration-framework.service';
@@ -65,6 +66,7 @@ export class SelfHealingService implements OnApplicationBootstrap, OnModuleDestr
 
   constructor(
     private readonly db: DbService,
+    private readonly doorSvc: DbDoorService,
     private readonly access: AccessService,
     private readonly runs: JobRunsService,
     private readonly framework: IntegrationFrameworkService,
@@ -93,7 +95,7 @@ export class SelfHealingService implements OnApplicationBootstrap, OnModuleDestr
   }
 
   private async settings(): Promise<{ suppression: ReturnType<typeof suppressionSettings>; healing: ReturnType<typeof selfHealingSettings> }> {
-    const rows = await this.db.client.$queryRaw<{ key: string; value: unknown }[]>(
+    const rows = await this.doorSvc.clientRows<{ key: string; value: unknown }>(
       Prisma.sql`SELECT key, value FROM settings WHERE key IN ('outbound.suppression', 'integrations.self_healing')`);
     const by = new Map(rows.map((r) => [r.key, r.value]));
     return {
@@ -102,22 +104,19 @@ export class SelfHealingService implements OnApplicationBootstrap, OnModuleDestr
     };
   }
 
-  /** One job-context door call in its own transaction. */
+  /** One job-context door call in its own transaction, through the one database door (decision 520 area 4). */
   private async jobDoor<T>(job: string, sql: Prisma.Sql): Promise<T> {
-    return this.db.client.$transaction(async (tx) => {
-      await applyContext(tx, jobContext(job));
-      const rows = await tx.$queryRaw<{ j: T }[]>(sql);
-      return rows[0]!.j;
-    });
+    return this.doorSvc.rawDoorJInOwnTransaction<T>(
+      (tx) => applyContext(tx, jobContext(job)), sql);
   }
 
   // ------------------------------------------------------------- admin doors
   async overview(_auth: AuthContext): Promise<Json> {
     await this.access.requireAdmin('admin.integrations', 'view')
       .catch(() => this.access.requireAdmin('admin.settings', 'view'));
-    const r = await this.db.tx.$queryRaw<{ j: Json }[]>`SELECT outbound_suppression_overview() AS j`;
-    const h = await this.db.tx.$queryRaw<{ j: Json }[]>`SELECT connector_health_overview() AS j`;
-    return { ...r[0]!.j, health: h[0]!.j };
+    const r = await this.doorSvc.doorJ<Json>(Prisma.sql`SELECT outbound_suppression_overview() AS j`);
+    const h = await this.doorSvc.doorJ<Json>(Prisma.sql`SELECT connector_health_overview() AS j`);
+    return { ...r, health: h };
   }
 
   async saveSettings(_auth: AuthContext, raw: unknown): Promise<Json> {
@@ -132,16 +131,16 @@ export class SelfHealingService implements OnApplicationBootstrap, OnModuleDestr
       } else if (b.clear_feedback_secret) {
         value.feedback_secret_enc = '';
       }
-      const r = await this.db.tx.$queryRaw<{ j: Json }[]>(Prisma.sql`
+      const r = await this.doorSvc.doorJ<Json>(Prisma.sql`
         SELECT admin_save_suppression_settings('outbound.suppression'::text, ${JSON.stringify(value)}::jsonb,
           ${b.reason}::text, ${b.version ?? null}::int) AS j`);
-      out = { ...out, suppression: r[0]!.j };
+      out = { ...out, suppression: r };
     }
     if (b.self_healing) {
-      const r = await this.db.tx.$queryRaw<{ j: Json }[]>(Prisma.sql`
+      const r = await this.doorSvc.doorJ<Json>(Prisma.sql`
         SELECT admin_save_suppression_settings('integrations.self_healing'::text,
           ${JSON.stringify(b.self_healing)}::jsonb, ${b.reason}::text, ${null}::int) AS j`);
-      out = { ...out, self_healing: r[0]!.j };
+      out = { ...out, self_healing: r };
     }
     return out;
   }
@@ -162,12 +161,12 @@ export class SelfHealingService implements OnApplicationBootstrap, OnModuleDestr
       channel: b.channel, kind: b.kind as FeedbackKind, identity,
       provider: 'manual', providerMessageId: null, detail: b.reason,
     };
-    const r = await this.db.tx.$queryRaw<{ j: Json }[]>(Prisma.sql`
+    const r = await this.doorSvc.doorJ<Json>(Prisma.sql`
       SELECT outbound_record_feedback(${b.channel}::text, ${b.kind}::text, ${identity}::text,
         ${maskIdentity(b.channel, identity)}::text, 'manual'::text, ${null}::text,
         ${b.reason}::text, ${feedbackDedupKey(event, `${Date.now()}|${b.reason}`)}::text,
         'manual'::text) AS j`);
-    return r[0]!.j;
+    return r;
   }
 
   async release(_auth: AuthContext, id: string, raw: unknown): Promise<Json> {
@@ -175,27 +174,27 @@ export class SelfHealingService implements OnApplicationBootstrap, OnModuleDestr
       .catch(() => this.access.requireAdmin('admin.settings', 'edit'));
     const sid = parse(uuidSchema, id);
     const b = parse(reasonBody, raw);
-    const r = await this.db.tx.$queryRaw<{ j: Json }[]>(Prisma.sql`
+    const r = await this.doorSvc.doorJ<Json>(Prisma.sql`
       SELECT admin_release_suppression(${sid}::uuid, ${b.reason}::text) AS j`);
-    return r[0]!.j;
+    return r;
   }
 
   async replayDlq(_auth: AuthContext, raw: unknown): Promise<Json> {
     await this.access.requireAdmin('admin.integrations', 'edit')
       .catch(() => this.access.requireAdmin('admin.settings', 'edit'));
     const b = parse(replayBody, raw);
-    const r = await this.db.tx.$queryRaw<{ j: Json }[]>(Prisma.sql`
+    const r = await this.doorSvc.doorJ<Json>(Prisma.sql`
       SELECT admin_dlq_replay(${b.limit}::int, ${b.reason}::text) AS j`);
-    return r[0]!.j;
+    return r;
   }
 
   async resetCircuit(_auth: AuthContext, raw: unknown): Promise<Json> {
     await this.access.requireAdmin('admin.integrations', 'edit')
       .catch(() => this.access.requireAdmin('admin.settings', 'edit'));
     const b = parse(z.object({ key: z.string().trim().min(3).max(200), reason }).strict(), raw);
-    const r = await this.db.tx.$queryRaw<{ j: Json }[]>(Prisma.sql`
+    const r = await this.doorSvc.doorJ<Json>(Prisma.sql`
       SELECT admin_integration_circuit_reset(${b.key}::text, ${b.reason}::text) AS j`);
-    return r[0]!.j;
+    return r;
   }
 
   /** Run one self-healing pass now (admin override; same code as the tick). */
@@ -371,10 +370,10 @@ export class SelfHealingService implements OnApplicationBootstrap, OnModuleDestr
 
   /** Per-connector health snapshot from live state (circuit + test + DLQ). */
   private async snapshotHealth(threshold: number): Promise<void> {
-    const rows = await this.db.client.$queryRaw<{
+    const rows = await this.doorSvc.clientRows<{
       key: string; enabled: boolean; last_test_status: string | null;
-    }[]>(Prisma.sql`SELECT key, enabled, last_test_status FROM intfw_connections`).catch(() => []);
-    const dead = await this.db.client.$queryRaw<{ n: number }[]>(
+    }>(Prisma.sql`SELECT key, enabled, last_test_status FROM intfw_connections`).catch(() => []);
+    const dead = await this.doorSvc.clientRows<{ n: number }>(
       Prisma.sql`SELECT count(*)::int AS n FROM outbound_deliveries WHERE status = 'dead'`)
       .then((r) => Number(r[0]?.n ?? 0)).catch(() => 0);
     for (const c of rows) {

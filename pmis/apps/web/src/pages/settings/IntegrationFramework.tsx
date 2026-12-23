@@ -6,7 +6,7 @@ import { errText } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
-import { SelfHealingPanel } from './SelfHealingPanel';
+import { SelfHealingPanel } from '@/components/SelfHealingPanel';
 
 /**
  * Generic Connect framework settings (migration 9991): admin data entry +
