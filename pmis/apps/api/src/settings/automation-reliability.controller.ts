@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put } from '@nest
 import { AutomationReliabilityService } from '../jobs/automation-reliability.service';
 
 /**
- * OPS-01..OPS-05 (migration 12704): Settings > Alerts > Automation
+ * OPS-01..OPS-05 (migration 99980): Settings > Alerts > Automation
  * reliability. Echo/ping-pong guard, field-conflict policies + manual
  * review queue, saga/compensation ledger, scoped service identities +
  * ownership transfer, and dry-run before activation. The session guard

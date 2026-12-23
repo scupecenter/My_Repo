@@ -8,7 +8,7 @@ import { G } from './reg-helpers';
 import { type Actor, actor, plainAdmin } from './wf-helpers';
 
 /**
- * OPS-01..OPS-05 (migration 12704): echo/ping-pong guard on the one event
+ * OPS-01..OPS-05 (migration 99980): echo/ping-pong guard on the one event
  * intake, field-conflict policy + manual review queue, saga/compensation
  * ledger, scoped service identities + ownership transfer, and dry-run
  * before activation. HTTP surface plus the database doors connectors call.
@@ -27,10 +27,10 @@ beforeAll(async () => {
   plain = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [5], modules: null });
 });
 beforeEach(async () => {
-  await db.query('SELECT pg_advisory_lock(77012704)');
+  await db.query('SELECT pg_advisory_lock(77099980)');
 });
 afterEach(async () => {
-  await db.query('SELECT pg_advisory_unlock(77012704)');
+  await db.query('SELECT pg_advisory_unlock(77099980)');
 });
 afterAll(async () => {
   await db.end();
@@ -45,7 +45,7 @@ const settings = {
   dry_run_required_before_activation: false, dry_run_valid_hours: 24,
 };
 
-describe('automation reliability OPS-01..05 (12704)', () => {
+describe('automation reliability OPS-01..05 (99980)', () => {
   it('board + complete settings from the screen, non-admins refused', async () => {
     const board = await admin.api.call('get', PATH);
     expect(board.status, JSON.stringify(board.body)).toBe(200);

@@ -1,4 +1,4 @@
-# Automation reliability OPS-01..OPS-05 (migration 12704)
+# Automation reliability OPS-01..OPS-05 (migration 99980)
 
 - OPS-01: echo/ping-pong guard on the one event intake
   (`origin_actor`/`correlation_id`/`hop_depth`/`max_hop_depth` envelope,
@@ -17,5 +17,5 @@
 
 Complete settings on Settings > Alerts > Automation reliability
 (`automation.reliability` key, registry-declared). API
-`/settings/automation-reliability`, contract `0.15.12704`. No new
+`/settings/automation-reliability`, contract `0.15.99980`. No new
 permission key. Spec: `docs/spec/automation-reliability-ops01-05.md`.
