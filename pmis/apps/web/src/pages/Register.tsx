@@ -319,7 +319,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       ? [{ key: "record_type", label: t("registers.record_type"), group: "fields", kind: "enum" as const, options: def.record_types.map((x) => ({ value: x, label: x.toUpperCase() })), value: f.record_type, set: set("record_type") }]
       : []),
   ];
-  const items = list.data?.pages.flatMap((p) => p.items) ?? [];
+  const items = useMemo(() => list.data?.pages.flatMap((p) => p.items) ?? [], [list.data]);
   // the board and the map show every record of the filters (their column counts and sites must not depend on paging), up to ALL_CAP records
   const needAll = view === "vertical" && (layout === "board" || layout === "map" || layout === "gallery" || layout === "timeline" || layout === "feed" || layout === "matrix");
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = list;
@@ -518,7 +518,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   const listScrollRef = useRef<HTMLDivElement>(null);
   const listVirt = useEngineVirtualizer({ count: sortedItems.length, scrollRef: listScrollRef, density: tbl.density });
   const numericVisible = tbl.cols.filter((c) => engineCols.find((x) => x.id === c.id)?.numeric);
-  const listTotals = numericVisible.length ? engine.totals("sum") : {};
+  const listTotals = useMemo(() => (numericVisible.length ? engine.totals("sum") : {}), [numericVisible.length, engine.totals]);
   // N-059: "Select all N matching rows": load the remaining pages of the filters (up to Settings > Screens > Tables > select-all limit) and pick them all, so
   // the bulk actions and the export run on the whole filtered set through the same loops as a hand-made selection
   const selectAllMax = useSelectAllMax();
@@ -1556,7 +1556,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                 )}
               </div>
               {numericVisible.length > 0 && (
-                <div role="row" data-testid="register-totals" title={t("table.totals_loaded")} className="sticky bottom-0 z-20 grid items-center border-t-2 border-line bg-card text-sm font-semibold" style={{ gridTemplateColumns: tracks(tbl.cols, true), minWidth: W }}>
+                <div role="row" data-testid="register-totals" title={t("table.totals_loaded")} className="grid items-center border-t-2 border-line bg-card text-sm font-semibold" style={{ gridTemplateColumns: tracks(tbl.cols, true), minWidth: W }}>
                   <div role="cell" className="sticky start-0 z-10 bg-inherit" />
                   {tbl.cols.map((c, i) => {
                     const p = pin(c, true, tbl.cols);

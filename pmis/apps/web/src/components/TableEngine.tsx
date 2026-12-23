@@ -146,12 +146,40 @@ export function useTableEngine<T>(opts: TableEngineOptions<T>) {
   );
 
   // TableKit prefs are the single store for columns: mirror, never duplicate.
-  const columnOrder = tbl?.menuCols.map((c) => c.id);
-  const columnVisibility = tbl
-    ? Object.fromEntries(tbl.menuCols.map((c) => [c.id, !!c.pinned || !tbl.prefs.hidden.includes(c.id)]))
-    : undefined;
-  const columnSizing = tbl ? Object.fromEntries(tbl.cols.map((c) => [c.id, c.px])) : undefined;
-  const columnPinning = tbl ? { left: tbl.cols.filter((c) => c.pinned).map((c) => c.id) } : undefined;
+  // The mirror objects are keyed by their content signature, so a re-render
+  // of the host screen does not hand TanStack new state slices (and does not
+  // recompute the row models) when nothing about the columns changed.
+  const orderSig = tbl?.menuCols.map((c) => c.id).join(',') ?? '';
+  const hiddenSig = tbl?.prefs.hidden.join(',') ?? '';
+  const pinnedSig = tbl?.cols.filter((c) => c.pinned).map((c) => c.id).join(',') ?? '';
+  const sizingSig = tbl?.cols.map((c) => `${c.id}:${c.px}`).join(',') ?? '';
+  const hasTbl = !!tbl;
+  const columnOrder = useMemo(() => (hasTbl ? orderSig.split(',').filter(Boolean) : undefined), [hasTbl, orderSig]);
+  const columnVisibility = useMemo(() => {
+    if (!hasTbl) return undefined;
+    const hidden = new Set(hiddenSig.split(',').filter(Boolean));
+    const pinned = new Set(pinnedSig.split(',').filter(Boolean));
+    return Object.fromEntries(orderSig.split(',').filter(Boolean).map((id) => [id, pinned.has(id) || !hidden.has(id)]));
+  }, [hasTbl, orderSig, hiddenSig, pinnedSig]);
+  const columnSizing = useMemo(
+    () =>
+      hasTbl
+        ? Object.fromEntries(
+            sizingSig
+              .split(',')
+              .filter(Boolean)
+              .map((kv) => {
+                const i = kv.lastIndexOf(':');
+                return [kv.slice(0, i), Number(kv.slice(i + 1))];
+              }),
+          )
+        : undefined,
+    [hasTbl, sizingSig],
+  );
+  const columnPinning = useMemo(
+    () => (hasTbl ? { left: pinnedSig.split(',').filter(Boolean) } : undefined),
+    [hasTbl, pinnedSig],
+  );
 
   // The table instance is created once and re-optioned each render (the same
   // boundary useReactTable provides): all state above is controlled React
@@ -215,21 +243,24 @@ export function useTableEngine<T>(opts: TableEngineOptions<T>) {
   );
 
   /** Totals of the numeric columns over the filtered (not just paged) rows. */
-  const totals = (fn: TotalFn = 'sum'): Record<string, number | null> =>
-    Object.fromEntries(
-      cols
-        .filter((c) => c.numeric && !c.action)
-        .map((c) => [
-          c.id,
-          computeTotal(
-            filteredRows.map((r) => {
-              const v = c.value?.(r.original);
-              return typeof v === 'number' ? v : v === null || v === undefined || v === '' ? null : Number(v);
-            }),
-            fn,
-          ),
-        ]),
-    );
+  const totals = useCallback(
+    (fn: TotalFn = 'sum'): Record<string, number | null> =>
+      Object.fromEntries(
+        cols
+          .filter((c) => c.numeric && !c.action)
+          .map((c) => [
+            c.id,
+            computeTotal(
+              filteredRows.map((r) => {
+                const v = c.value?.(r.original);
+                return typeof v === 'number' ? v : v === null || v === undefined || v === '' ? null : Number(v);
+              }),
+              fn,
+            ),
+          ]),
+      ),
+    [cols, filteredRows],
+  );
 
   /** Head + rows of the visible, non-action columns over the filtered + sorted rows: the export scope. The screen downloads it through its existing gated export button. */
   const exportData = (onlySelected = false): { head: string[]; rows: string[][] } => {
@@ -313,7 +344,11 @@ export function useEngineVirtualizer(opts: {
   const [virtualizer] = useState(() => new Virtualizer<HTMLElement, Element>(virtualizerOptions));
   virtualizer.setOptions(virtualizerOptions);
   useLayoutEffect(() => virtualizer._didMount(), [virtualizer]);
-  useLayoutEffect(() => virtualizer._willUpdate());
+  // A disabled virtualizer (small table) has no scroll element to observe:
+  // skip its update entirely instead of running it on every host render.
+  useLayoutEffect(() => {
+    if (on || virtualizer.scrollElement) virtualizer._willUpdate();
+  });
   const items = on ? virtualizer.getVirtualItems() : [];
   // When the scroller has no measured size (jsdom, or before first layout)
   // the virtualizer reports no window; fall back to the same arithmetic the

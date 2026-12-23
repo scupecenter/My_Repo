@@ -443,7 +443,7 @@ export function HeaderRow({
                 onClick={(e) => { e.stopPropagation(); onSort!(c.id, e.shiftKey); }}
                 onDragStart={(e) => e.preventDefault()}
               >
-                <Trunc text={label(c.id)} />
+                <span className="block truncate">{label(c.id)}</span>
                 {sorted && <span aria-hidden data-testid={`col-sort-dir-${c.id}`} className="shrink-0 text-xs">{sorted.desc ? "↓" : "↑"}{sortState!.length > 1 ? rank + 1 : ""}</span>}
               </button>
             ) : (
