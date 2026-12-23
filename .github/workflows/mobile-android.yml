@@ -24,10 +24,11 @@ on:
         description: 'Production server origin, e.g. https://pmis.example.com (blank = CONNECT_SERVER_URL variable)'
         required: false
         type: string
-  # Pull requests that touch the native shell, the Capacitor config or the
-  # Connect Mobile package prove the build before merge (no base-branch
-  # filter, so stacked carriers are covered); ordinary web changes do not
-  # queue a native build. Not a required check: see .github/BRANCH_PROTECTION.md.
+  # Pull requests and pushes that touch the native shell, the Capacitor
+  # config, the Connect Mobile package or shared packages prove the build
+  # (no base-branch filter, so stacked carriers are covered); ordinary web
+  # changes do not queue a native build. Not a required check: see
+  # .github/BRANCH_PROTECTION.md.
   pull_request:
     paths:
       - '.github/workflows/mobile-android.yml'
@@ -35,12 +36,26 @@ on:
       - 'pmis/apps/web/capacitor.config.ts'
       - 'pmis/apps/web/package.json'
       - 'pmis/apps/web/package-lock.json'
+      - 'pmis/apps/web/vite.config.ts'
+      - 'pmis/apps/web/tsconfig.json'
+      - 'pmis/apps/web/tsconfig.check.json'
       - 'pmis/apps/connectmobile/**'
+      - 'pmis/packages/**'
+      - 'pmis/tools/checks/server-url-allowlist.sh'
   push:
     branches: [main, build/siteconnect-foundation]
     paths:
       - '.github/workflows/mobile-android.yml'
-      - 'pmis/apps/web/**'
+      - 'pmis/apps/web/android/**'
+      - 'pmis/apps/web/capacitor.config.ts'
+      - 'pmis/apps/web/package.json'
+      - 'pmis/apps/web/package-lock.json'
+      - 'pmis/apps/web/vite.config.ts'
+      - 'pmis/apps/web/tsconfig.json'
+      - 'pmis/apps/web/tsconfig.check.json'
+      - 'pmis/apps/connectmobile/**'
+      - 'pmis/packages/**'
+      - 'pmis/tools/checks/server-url-allowlist.sh'
 
 permissions:
   contents: read
@@ -69,6 +84,19 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+
+      # Gradle user home (dependency + wrapper caches). Exact key over every
+      # Gradle build file, the wrapper properties and the web lockfile
+      # (Capacitor plugin dependencies come from node_modules); a partial
+      # restore-key only seeds the cache, Gradle revalidates by checksum.
+      - name: Cache Gradle
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('pmis/apps/web/android/**/*.gradle', 'pmis/apps/web/android/gradle.properties', 'pmis/apps/web/android/gradle/wrapper/gradle-wrapper.properties', 'pmis/apps/web/package-lock.json') }}
+          restore-keys: gradle-${{ runner.os }}-
 
       - name: Install web dependencies
         working-directory: pmis/apps/web
