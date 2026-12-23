@@ -7,7 +7,9 @@ info:
     - 0.15.99995 (2026-12-22, migration 99981, mirror `db/sql/99981_durable_job_queue.sql`): the one durable job engine on PostgreSQL, no Redis: `durable_jobs` queue with atomic FOR UPDATE SKIP LOCKED claim across worker processes, transactional enqueue with a unique (queue, idempotency_key), lease + heartbeat + claim-token fencing, restart recovery on lease expiry, exponential-backoff retry, dead letter with audit, admin alert and audited requeue, pg_notify wake-up with polling fallback, job_registry code durable_jobs seeded ON. No new path, operation, permission key or role; the existing loops keep their doors.
     - 0.15.99996 (2026-12-22, migration 99982, mirror `db/sql/99982_durable_job_circuit_settings.sql`): the durable job engine completed: a circuit breaker per (queue, kind) shared in the database (failure threshold opens it, the claim skips that kind without burning an attempt for the open seconds, half-open probes, success threshold closes it, audited and alerted transitions, admin reset), the full engine settings in the settings store under `jobs.durable` declared in the central registry (automation switch, concurrency, poll, lease, retention, default attempts, retry backoff base/cap and the circuit settings; defaults are the 99981 compiled-in values), and the admin monitor on Logs > Job runs. New paths: `GET /settings/durable-jobs` (`getDurableJobs`), `PUT /settings/durable-jobs/settings` (`setDurableJobSettings`, reason, version, audited `durable_job_settings_update`), `POST /settings/durable-jobs/dead/{id}/requeue` (`requeueDurableDeadJob`, reason, audited) and `POST /settings/durable-jobs/circuits/reset` (`resetDurableJobCircuit`, reason, audited). `admin.settings` edit in the database doors; no new permission key or role.
     - 0.15.99977 (2026-12-23, migration 99977, mirror `db/sql/99977_automation_flows_entry_holders_cross_register.sql`): the three proven differences of #4127 inside the existing automation_flows engine (4297/4298), no second engine and #4127 untouched. Audience `entry_holders` beside the six (resolved through `reg_entry_holders(register, region)` of the record); cross-register rules (`register_key` optional for `state_changed`/`record_idle`/`record_event` and the new `version_created`, still required for `date_reached`; a cross-register rule takes no conditions tree) with `armed_at` anti-flood (switching a rule on arms it then, off clears it; state/version triggers only see versions changed/created at or after `armed_at`, already-enabled rules armed at migration time); four seeded OFF starter rules (`starter-late-approval`, `starter-idle-entry`, `starter-returned`, `starter-weekly-status`, `is_starter` true, listed first). Preview now truly simulates a switched-off rule as if armed now and writes nothing. New `GET /register-records/{record_id}/automations` (`getRecordAutomations`): the record Automations tab, fired (any version of the entity) and watching (enabled rules of its register), for any reader of the record; a record the caller cannot read answers 404. No new table, permission, setting or mail kind.
+    - 0.15.12702 (2026-12-23, items 03 + AUTO-01, migration 12702, mirror `db/sql/12702_outbound_suppression_self_healing.sql`): unified bounce/suppression for every outbound channel (in_app, email, sms, whatsapp, telegram, web_push, webhook, chat, custom_*) — one list, one policy (hard/complaint/dropped/invalid/blocked/unsubscribed/gone at once, soft after a threshold), signed provider feedback `POST /integrations/feedback/{channel}` (HMAC, off until enabled with a sealed secret), enqueue triggers plus claim-time checks on the outbound/mail/push workers, permanent send failures fed back automatically, and the #4375 mail-suppression list bridged in when present. Connector self-healing: the registered `connector_self_healing` job refreshes expiring OAuth tokens before use, probes open circuits, sweeps dead letters and expired suppressions and records health with audit/alert; 429/503 answers defer by bounded Retry-After/exponential backoff without burning attempts. Admin doors under `/settings/integrations/self-healing` (overview, settings, manual suppress/release, DLQ replay, circuit reset, run now), `admin.integrations` or `admin.settings`, reason, audited; new delegable right `integrations.edit`.
     - 0.15.99985 (2026-12-23, migration 99985, mirror `db/sql/99985_security_completion.sql`): security completion. Additive, off by default where a switch exists. Secret registry: `GET /settings/secrets` (only the secrets the caller may view, never a value) and `POST /settings/secrets/{key}/rotation` (step-up plus the secret's own edit permission, reason, audited `secret_rotated`; rewrap, generate-once for the bounce signing secret, or 409 `invalid_transition` for replace-on-its-own-screen). Mail bounce: `GET`/`PUT /settings/mail-bounce` and `POST /settings/mail-bounce/suppressions` (step-up, reason, audited), plus the public signed `POST /mail/bounce-webhook` (HMAC-SHA256 `x-mail-signature` over `<x-mail-timestamp>.<raw body>`, 5-minute window, rate-limited, one uniform 401 refusal). Build guard: `GET`/`PUT /settings/build-guard` (dispatch/exchange/release ceilings, token TTL, exact `server_url` origin allowlist, the one build repository) and `POST /settings/build-guard/verify-token` (step-up; proves the stored token is a fine-grained Actions-only PAT on that one repository, 422 with findings otherwise, every verdict audited as a build attempt).
+    - 0.15.99983 (2026-12-23, migration 99983, mirror `db/sql/99983_paste_cap_display.sql`): E4 table paste rebuilt from #1993 on the merged table engine. Additive. `TableDisplay` (GET/PUT `/settings/table-display`) gains the optional integer `pastemax` (10 to 5000, default 500; 422 `invalid` at `/defaults/pastemax` otherwise), the most cells one paste or fill-down may write. Same setting row, same rights (System Admin or all-regions `admin.settings` delegate), reason, If-Match and audit as the other Display defaults; the wide table's range copy, paste preview and fill down save every accepted cell through the screen's existing one-cell edit, so its validation, version check and audit apply. No table, grant, role or permission change; info.version stays 0.15.99994.
     - 0.15.99974 (2026-12-23, migration 99974, mirror `db/sql/99974_day0_sector_blueprints.sql`): Day-0 onboarding wizard (Settings > Client Setup > Day-0) over the 9962 setup steps plus positions/permissions, connectors with recorded connection tests, initial data and activation, with live verification, resumable state, full settings (`client.day0_wizard`), reason and audit, screen-only with no code or manual environment file; sector automation blueprints (Settings > Alerts > Sector blueprints, telecom first then general sectors) as rule/loop/escalation/report templates previewed before apply and applied as ordinary automation flows, with enable/disable/delete, full settings (`automation.sector_blueprints`, off by default) and audit, and no forced programme layer. Additive.
     - 0.15.99994 (2026-12-22, migration 99984, mirror `db/sql/99984_loop_activation_guard.sql`): safe activation for the four fail-closed scheduler loops (sales_readiness, ext_sync, jira_sync, approval_escalation), seeded OFF and never switched by the migration. `GET /settings/loop-activation` lists each loop with its prerequisites, missing keys, latest recorded test and can_activate; `POST /settings/loop-activation/{code}/tests` runs and records the activation test (reason, audited `loop_activation_test`, switches nothing); `PUT /settings/loop-activation/{code}` activates only with every prerequisite holding, a passing test in the last 24 hours, a reason, If-Match and a step-up (audited `loop_activation_update`), and refuses safely naming each missing condition otherwise; deactivation is always allowed with a reason. The generic `PUT /settings/job-registry` can no longer switch one of the four on. The approval_escalation tick now runs on the hourly step behind its registry switch.
     - 0.15.12612 (2026-12-22, migration 12612, mirror `db/sql/12612_client_branding_font_theme.sql`): client branding (white-label, Settings > Client Setup > Branding) gains `font_family` (`default`|`arabic_first`|`system`|`serif`, curated stacks shipped with the product, no external font fetched) and `default_theme` (`user`|`light`|`dark`|`system`, the theme a person with no choice of their own starts in; an explicit personal choice wins) inside the existing guarded `client.branding` setting. Both are optional on `PUT /settings/client-setup/branding` input (old clients keep saving; the database stores the defaults) and always present on the branding read and on the public `GET /ui/public/client-branding` fingerprint while it is served. Same door as 10860: System Admin or an all-regions delegate of `settings` edit, reason, step-up and If-Match, one `client_branding_update` audit row; reset to the built-in look is the same audited save with the defaults. No new table, key, permission or route. Additive, off by default.
@@ -194,6 +196,8 @@ info:
     - 0.15.9612 (2026-12-13): server-side API performance measurement (migration 9612, mirror `db/sql/9612_api_perf_measurement.sql`). Additive. Per request: total time, database time inside calls through the request transaction client, query count per route template, safe labels only (method, route template, status class, timings, counts, query fingerprint; never ids, query strings, bodies or argument values). Setting `observability.api_perf` with sampling, retention, flush/buffer/refresh cadences, query budget (count and database time, warn or enforce in-flight; total time alert-only), N+1 threshold, aggregated alerts with channels, regression thresholds and excluded routes. New `GET`/`PUT /settings/api-perf` (settings view/edit, reason, audited; the GET answers per-route p50/p95/p99 with split database time and the aggregated alerts) and `POST /settings/api-perf/alerts/{id}/ack`. New tables `api_perf_samples` and `api_perf_alerts` (FORCE RLS, definer doors only, KEEP in the data reset). No permission key or role change.
     - 0.15.9364 (2026-12-08): Report2 client error receiver and settings coverage, one carrier, ordered fixes: (1) migration 9113 the receiver store and alert doors, (2) migration 9126 the daily quota per signed-in user, (3) migration 9337 the log text of a client error, (4) migration 9364 `client_error_purge()` runs only as the signed background job named `client_error_purge` (mirror `db/sql/9364_client_error_purge_job_only.sql`, identical; plan `docs/plans/2026-12-06-portfolio-merge-order.md`). Contract-visible change: new `GET /settings/coverage` (`getSettingsCoverage`, admin only). Additive, no table or key removed.
     - 0.15.11711 (2026-12-13): report governance (migration 11711, mirror `db/sql/11711_report_governance.sql`). Additive. Definition versioning with an approval workflow (`GET/POST /reports/source-index/versions/{reportKey}`, submit/approve/reject, diff, rollback into a new draft; an approval supersedes the previous approved version), approval publishes the version (`published_at`), certification binds to the exact published version and hash and is flagged stale when a newer version is published, certification can require an approved version when the admin enables it, a quality monitor over source quality history (`GET /reports/source-index/quality-monitor`: trend, changes, flapping, critical-since and stale-measurement alerts), and the full governance settings (`GET/PUT /reports/source-index/governance/settings`, System Admin, reason, If-Match, audit). Certification, lineage and current quality status (10321) are not rebuilt.
+    - 0.15.10425 (2026-12-12, C3-4): selection status bar and export totals (no migration; device settings only). Additive. `ExportView.include_totals` (boolean, default false): a view export appends a totals block under the exported rows — a scope line naming the exported filtered rows, then sum, average, count, min and max per numeric column, over exactly the rows and permitted columns the sheet writes; a column the caller cannot read contributes nothing. A full or partial Master export never carries the block. The register screen shows a live status bar over the selected rows (local, loaded page only, and it says so) beside the server total over the filtered set, which is the reference figure and, on PMO registers, the decision reference; the selected-rows CSV carries the same totals block labelled with its selected-rows scope. No new path, table, grant, role or permission key.
+    - 0.15.10183 (2026-12-12, G3-2 carried into C3-4 by package I): `GET /registers/{register_key}/records/totals` (`getRegisterRecordTotals`) — totals of the numeric columns (count, sum, average, min, max) server-side over the permitted, filtered, latest-version records, sharing the list filter (`recordConds`) so the figure can never disagree with the page; at most 20 columns, unknown/non-numeric/derived/duplicate column answers 422, no `view` answers 403. One totals carrier: this PR; the duplicate totals PR is closed as carried. No table, grant or permission key change.
     - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
     - 0.15.9677 (2026-12-11): PMO bundle J-2, the PMO path settings and metrics (migration 9677, mirror `db/sql/9677_pmo_path_settings.sql`; spec `docs/specs/pmo-bundle-j2-path-automation.md`). The `pmo.path` settings document (demand intake limits, gate notification and due defaults, automation switch, tick parameters, governance board seat default, approval-area switch) with a Settings > Data > PMO path page (System Admin, reason, audited, deep merge so a partial save never drops sibling keys) and live path metrics (`GET /settings/pmo-path`, `PUT /settings/pmo-path`, `GET /pmo/path/metrics`; `admin_save_pmo_path_settings`, `pmo_path_metrics`).
     - 0.15.9676 (2026-12-11): PMO bundle J-2, the PMO decision areas and the funding quorum (migration 9676, mirror `db/sql/9676_pmo_approval_areas.sql`; spec `docs/specs/pmo-bundle-j2-path-automation.md`). Four PMO areas in `approval_areas()` (`pmo_demand`, `pmo_stage_gate`, `pmo_allocation`, `pmo_contract`) that reuse the quorum engine (9120): a funding decision is blocked until its `pmo_demand` quorum policy is approved, and the deciders follow the governance route (`GET /pmo/approval-areas`, `GET /pmo/demands/{id}/funding-quorum`, `GET /pmo/demands/{id}/funding-deciders`; `pmo_approval_areas_json`, `pmo_funding_quorum_check`, `pmo_funding_deciders`).
@@ -36900,6 +36904,130 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
+  /settings/integrations/self-healing:
+    get:
+      tags: [settings]
+      operationId: getSelfHealing
+      summary: Unified suppression list, settings and connector health board (0.15.12702)
+      description: 0.15.12702. `admin.integrations` or `admin.settings` view. Identities are masked; no secret is returned.
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/self-healing/settings:
+    put:
+      tags: [settings]
+      operationId: saveSelfHealingSettings
+      summary: Save suppression and self-healing settings (reason, audited)
+      description: "0.15.12702. `admin.integrations` or `admin.settings` edit. Body: suppression and/or self_healing objects, optional write-only feedback_secret, reason. Audited `outbound_suppression_settings_saved` / `self_healing_settings_saved`."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/self-healing/suppressions:
+    post:
+      tags: [settings]
+      operationId: suppressRecipient
+      summary: Suppress one recipient manually (reason, audited)
+      description: "0.15.12702. `admin.integrations` or `admin.settings` edit. Body: channel, identity, kind, reason."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/self-healing/suppressions/{id}/release:
+    post:
+      tags: [settings]
+      operationId: releaseSuppression
+      summary: Release one suppression (reason, audited)
+      description: 0.15.12702. `admin.integrations` or `admin.settings` edit, audited `outbound_suppression_released`.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/integrations/self-healing/dlq/replay:
+    post:
+      tags: [settings]
+      operationId: replayDeadLetters
+      summary: Replay dead outbound deliveries, bounded (reason, audited)
+      description: 0.15.12702. `admin.integrations` or `admin.settings` edit, audited `outbound_dlq_replayed`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/self-healing/circuit-resets:
+    post:
+      tags: [settings]
+      operationId: resetSelfHealingCircuit
+      summary: Reset one circuit breaker (reason, audited)
+      description: "0.15.12702. `admin.integrations` or `admin.settings` edit. Body: key, reason."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/integrations/self-healing/runs:
+    post:
+      tags: [settings]
+      operationId: runSelfHealing
+      summary: Run one self-healing pass now (reason)
+      description: 0.15.12702. `admin.integrations` or `admin.settings` edit. OAuth refresh, circuit probe, DLQ sweep, suppression expiry, health snapshot.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /integrations/feedback/{channel}:
+    post:
+      tags: [settings]
+      operationId: outboundFeedback
+      summary: Signed provider bounce/feedback intake for one channel (0.15.12702)
+      description: "0.15.12702. Public route; proof is `x-feedback-signature: sha256=<HMAC>` over `<x-feedback-timestamp>.<raw body>` with the sealed secret from Settings, 5-minute window, rate-limited, off until enabled. Unknown payload shapes are refused 422."
+      parameters:
+      - {name: channel, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: Recorded.}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/integrations/inbound:
     get:
       tags: [settings]
@@ -40319,6 +40447,51 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/{register_key}/records/totals:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterKeyPath'}
+    get:
+      tags: [registers]
+      operationId: getRegisterRecordTotals
+      summary: Totals of the numeric columns of a register
+      description: 'G3-2 (0.15.10183): the totals of the numeric columns (count, sum, average, min, max) computed server-side over the permitted, filtered, latest-version records — the same rows the list shows. `columns` (comma-separated, at most 20; left out = every numeric non-derived column, in field order). An unknown, non-numeric or derived column, a duplicated column, or more than 20 columns answers 422 `validation_failed`. A caller without `view` on the register''s module answers 403. `count` counts filled numeric values only; `sum` of no values is 0; average, min and max of no values are null.'
+      parameters:
+      - $ref: '#/components/parameters/FilterTree'
+      - name: site_id
+        in: query
+        schema: {type: string, format: uuid}
+      - name: region_id
+        in: query
+        schema: {$ref: '#/components/schemas/RegionId'}
+      - name: state
+        in: query
+        schema: {$ref: '#/components/schemas/RegisterRecordState'}
+      - name: record_type
+        in: query
+        schema: {type: string}
+      - name: triage
+        in: query
+        description: '0.15.240: only records whose intake triage is in this state (triage-enabled registers).'
+        schema: {$ref: '#/components/schemas/TriageState'}
+      - name: entity_id
+        in: query
+        description: All versions of one logical record.
+        schema: {type: string, format: uuid}
+      - name: columns
+        in: query
+        description: 'Comma-separated field codes to total, at most 20. Left out = every numeric non-derived column, in field order.'
+        schema: {type: string}
+      - $ref: '#/components/parameters/SiteSearch'
+      responses:
+        '200':
+          description: 'The filtered row count and one entry per totalled column.'
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RegisterTotals'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /registers/{register_key}/records/{record_id}:
     parameters:
@@ -67111,6 +67284,551 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '429': {$ref: '#/components/responses/TooManyRequests'}
 
+  /document-engine/catalogue:
+    get:
+      tags: [document-engine]
+      operationId: getDocumentEngineCatalogue
+      summary: 'The unified engine catalogue: register templates, import profiles, template kinds, export kinds, legacy doors and lifecycle (12703).'
+      description: 'The unified engine catalogue: register templates, import profiles, template kinds, export kinds, legacy doors and lifecycle (12703).'
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/templates/{templateId}/download:
+    get:
+      tags: [document-engine]
+      operationId: generateDocumentEngineTemplate
+      summary: 'Generate the system template for a register, stream or Master: signed identity and structure, values-only return (12703).'
+      description: 'Generate the system template for a register, stream or Master: signed identity and structure, values-only return (12703).'
+      parameters:
+      - name: templateId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/imports:
+    post:
+      tags: [document-engine]
+      operationId: uploadDocumentEngineImport
+      summary: 'Upload a filled template: security check, staged preview diff, unified job record (12703).'
+      description: 'Upload a filled template: security check, staged preview diff, unified job record (12703).'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '202':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/imports/{id}:
+    get:
+      tags: [document-engine]
+      operationId: previewDocumentEngineImport
+      summary: Preview/diff of a staged import batch with the diff summary (12703).
+      description: Preview/diff of a staged import batch with the diff summary (12703).
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/imports/{id}/submit:
+    post:
+      tags: [document-engine]
+      operationId: submitDocumentEngineImport
+      summary: Submit a staged batch for approval in the normal entry/review flow (12703).
+      description: Submit a staged batch for approval in the normal entry/review flow (12703).
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/imports/{id}/decisions:
+    post:
+      tags: [document-engine]
+      operationId: decideDocumentEngineImport
+      summary: 'Approve or reject rows of a submitted batch: the transactional apply step (12703).'
+      description: 'Approve or reject rows of a submitted batch: the transactional apply step (12703).'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/imports/{id}/rollback:
+    post:
+      tags: [document-engine]
+      operationId: rollbackDocumentEngineImport
+      summary: Roll back an applied import batch through the undo door (12703).
+      description: Roll back an applied import batch through the undo door (12703).
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/master-imports:
+    post:
+      tags: [document-engine]
+      operationId: uploadDocumentEngineMasterImport
+      summary: Upload a Master file for comparison through the unified engine (12703).
+      description: Upload a Master file for comparison through the unified engine (12703).
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/master-imports/{id}:
+    get:
+      tags: [document-engine]
+      operationId: getDocumentEngineMasterRun
+      summary: One Master import run through the unified engine (12703).
+      description: One Master import run through the unified engine (12703).
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/master-imports/{id}/diffs:
+    get:
+      tags: [document-engine]
+      operationId: listDocumentEngineMasterDiffs
+      summary: Master comparison diffs with the diff summary (12703).
+      description: Master comparison diffs with the diff summary (12703).
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/master-imports/{id}/apply:
+    post:
+      tags: [document-engine]
+      operationId: applyDocumentEngineMasterImport
+      summary: Apply a Master import run transactionally (12703).
+      description: Apply a Master import run transactionally (12703).
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/mapping-preview:
+    post:
+      tags: [document-engine]
+      operationId: previewDocumentEngineMapping
+      summary: 'Column-mapping wizard preview: exact, alias, then similar headers (12703).'
+      description: 'Column-mapping wizard preview: exact, alias, then similar headers (12703).'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/cleanup-preview:
+    post:
+      tags: [document-engine]
+      operationId: previewDocumentEngineCleanup
+      summary: Cell-cleanup wizard preview with every fix named (12703).
+      description: Cell-cleanup wizard preview with every fix named (12703).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/templates/{templateId}/wizard:
+    post:
+      tags: [document-engine]
+      operationId: runDocumentEngineImportWizard
+      summary: FR-16 import wizard on a register template - analyse an .xlsx or download the cleaned file (12703).
+      description: >-
+        Multipart form with the file and mode. mode=analyse answers the column
+        mapping proposal (exact, alias from import_aliases, then similar at the
+        configured score, header row scanned within the first 10 rows), fix
+        counts with examples and unmatched list values with suggestions; the
+        person's edited mapping (JSON object of column code to source index or
+        null) is accepted and re-analysed. mode=file answers the cleaned .xlsx
+        in the approved template's own form with the selected fix_kinds
+        (whitespace, date, number, yes_no, list) applied. The file is checked
+        by the Excel package guard and read in the isolated reader; nothing is
+        stored and no batch is started, so the cleaned file goes through the
+        normal guarded upload. Needs import on templates; both modes are
+        audited (import_wizard.analyse / import_wizard.file).
+      parameters:
+      - name: templateId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, mode]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                mode:
+                  type: string
+                  enum: [analyse, file]
+                mapping:
+                  type: string
+                  description: JSON object of template column code to source column index (0-based) or null.
+                fix_kinds:
+                  type: string
+                  description: Comma-separated fix kinds for mode=file; absent means every kind switched on.
+      responses:
+        '200':
+          description: The analysis (mode=analyse) or the cleaned workbook (mode=file).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentEngineWizardAnalysis'
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission (import on templates) or an engine switch.
+        '404':
+          description: The template does not exist or is not active.
+        '422':
+          description: The file is not accepted, has no header row, or the template is not a register template.
+  /document-engine/exports:
+    post:
+      tags: [document-engine]
+      operationId: startDocumentEngineExport
+      summary: Start any export kind through the one export door (12703).
+      description: Start any export kind through the one export door (12703).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+    get:
+      tags: [document-engine]
+      operationId: listDocumentEngineExports
+      summary: The caller's export jobs across kinds (12703).
+      description: The caller's export jobs across kinds (12703).
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/exports/{id}/download:
+    get:
+      tags: [document-engine]
+      operationId: downloadDocumentEngineExport
+      summary: Download a finished export job (12703).
+      description: Download a finished export job (12703).
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/schedules:
+    get:
+      tags: [document-engine]
+      operationId: listDocumentEngineSchedules
+      summary: The caller's scheduled exports plus the legacy export schedules (12703).
+      description: The caller's scheduled exports plus the legacy export schedules (12703).
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+    post:
+      tags: [document-engine]
+      operationId: createDocumentEngineSchedule
+      summary: Create a scheduled export of any export kind (12703).
+      description: Create a scheduled export of any export kind (12703).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '201':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/schedules/{id}:
+    put:
+      tags: [document-engine]
+      operationId: updateDocumentEngineSchedule
+      summary: Update a scheduled export (12703).
+      description: Update a scheduled export (12703).
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+    delete:
+      tags: [document-engine]
+      operationId: deleteDocumentEngineSchedule
+      summary: Delete a scheduled export; audited (12703).
+      description: Delete a scheduled export; audited (12703).
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/schedules/{id}/run:
+    post:
+      tags: [document-engine]
+      operationId: runDocumentEngineSchedule
+      summary: Run a scheduled export now as its owner (12703).
+      description: Run a scheduled export now as its owner (12703).
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '202':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/jobs:
+    get:
+      tags: [document-engine]
+      operationId: listDocumentEngineJobs
+      summary: The caller's unified jobs across templates, imports and exports (12703).
+      description: The caller's unified jobs across templates, imports and exports (12703).
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/audit:
+    get:
+      tags: [document-engine]
+      operationId: listDocumentEngineAudit
+      summary: The caller's unified audit trail (12703).
+      description: The caller's unified audit trail (12703).
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /settings/document-engine:
+    get:
+      tags: [document-engine]
+      operationId: getDocumentEngineSettings
+      summary: The complete Unified Document & Template Engine settings with version and can_edit (12703).
+      description: The complete Unified Document & Template Engine settings with version and can_edit (12703).
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+    put:
+      tags: [document-engine]
+      operationId: putDocumentEngineSettings
+      summary: Change the document engine settings. System Admin, reason, step-up and If-Match; audited (12703).
+      description: Change the document engine settings. System Admin, reason, step-up and If-Match; audited (12703).
+      parameters:
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentEngineSettingsUpdate'
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+
 components:
   securitySchemes:
     cookieAuth:
@@ -71938,6 +72656,30 @@ components:
       type: object
       additionalProperties: true
       description: '0.15.10460 (package I). {ok, cycle (closed path or null), order, criticalPath, criticalLength, errors, impact?[{id, depth}]}.'
+    RegisterTotals:
+      type: object
+      additionalProperties: false
+      required: [key, filtered, columns]
+      description: 'G3-2 (0.15.10183). The totals of the numeric columns of a register over the permitted, filtered, latest-version records. `filtered` is the count of those records; `columns` holds one entry per totalled column, in the requested (or field) order.'
+      properties:
+        key: { type: string, description: 'The register key.' }
+        filtered: { type: integer, minimum: 0, description: 'The filtered row count — the same number the list shows.' }
+        columns:
+          type: array
+          maxItems: 20
+          items: { $ref: '#/components/schemas/RegisterTotalsColumn' }
+    RegisterTotalsColumn:
+      type: object
+      additionalProperties: false
+      required: [code, count, sum, avg, min, max]
+      description: 'G3-2 (0.15.10183). The five functions over one numeric column. `count` counts filled numeric values only; `sum` of no values is 0; `avg`, `min` and `max` of no values are null.'
+      properties:
+        code: { type: string, description: 'The field code.' }
+        count: { type: integer, minimum: 0, description: 'How many of the filtered records hold a numeric value in this column.' }
+        sum: { type: number, description: 'The sum of the numeric values (0 when none).' }
+        avg: { type: [number, 'null'], description: 'The average of the numeric values (null when none).' }
+        min: { type: [number, 'null'], description: 'The smallest numeric value (null when none).' }
+        max: { type: [number, 'null'], description: 'The largest numeric value (null when none).' }
     PageInfo:
       type: object
       required: [limit, next_cursor]
@@ -72222,6 +72964,7 @@ components:
         filters: { type: object, additionalProperties: true, description: 'The list query parameters of the screen, as sent to its list endpoint. Applied together with B3 scope.' }
         columns: { type: array, minItems: 1, uniqueItems: true, items: { $ref: '#/components/schemas/ExportColumnCode' }, description: 'Column codes of `source` from `GET /exports/parts?include_columns=true`, in screen order (the visible columns of the screen). A code that does not belong to `source` is 422 `validation_failed` with the path of the item; a column the caller cannot read is omitted.' }
         sort: { type: string, description: 'Sort expression of the list endpoint.' }
+        include_totals: { type: boolean, description: '0.15.10425 (C3-4). Append the totals block (scope line, then sum, average, count, min, max per numeric column) under the exported filtered rows. Default false; only the columns the caller may read are totalled.' }
     MasterExport:
       type: object
       description: The export applied the same field-level rules as the read paths (custom fields and restricted staff fields the caller cannot read are omitted or nulled; System Admin is the only exception).
@@ -78931,6 +79674,7 @@ components:
         groupbar: { type: boolean, description: '0.15.561 (0652). The count and status distribution bar on the header of each group of a grouped table (My Work). Optional in a PUT (an older client that does not send it keeps working); the GET always returns it (default true).' }
         select_all_max: { type: integer, minimum: 100, maximum: 5000, description: '0.15.852 (0852). The most rows one select-all may take on a register table. Optional in a PUT (an older client keeps working); the GET always returns it (default 2000).' }
         rangeedit: { type: boolean, description: '0.15.832 (0832). Range copy, paste and fill-down on the Site Master grid. Optional in a PUT (an older client that does not send it keeps working); the GET always returns it (default true).' }
+        pastemax: { type: integer, minimum: 10, maximum: 5000, description: '0.15.99983 (99983). The most cells one paste or fill-down may write, a whole number from 10 to 5000. Optional in a PUT (an older client keeps working); the GET always returns it (default 500). Organization default only, not part of a saved view.' }
     TableDisplaySetting:
       type: object
       required: [defaults, version]
@@ -94629,6 +95373,85 @@ components:
         requested_by: { type: [object, 'null'], additionalProperties: true }
         mine: { type: boolean }
         second_approved: { type: boolean }
+    DocumentEngineWizardAnalysis:
+      type: object
+      properties:
+        template_id:
+          type: string
+        sheet:
+          type: string
+        header_row:
+          type: integer
+        rows:
+          type: integer
+        settings:
+          type: object
+          additionalProperties: true
+        mapping:
+          type: array
+          items:
+            type: object
+            properties:
+              code:
+                type: string
+              header:
+                type: string
+              source:
+                type: [integer, 'null']
+              source_header:
+                type: [string, 'null']
+              how:
+                type: [string, 'null']
+                enum: [exact, alias, similar, null]
+              score:
+                type: number
+        source_headers:
+          type: array
+          items:
+            type: string
+        unmapped_source:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        fixes:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        unmatched_values:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+    DocumentEngineSettingsUpdate:
+      type: object
+      required: [reason, enabled, template_generation, import_enabled, master_import_enabled, export_enabled, scheduled_exports_enabled, unattended_schedules, require_preview_before_apply, require_approval, allow_rollback, rollback_window_hours, mapping_wizard_enabled, mapping_min_score_percent, cleanup_whitespace, cleanup_dates, cleanup_lists, max_preview_rows, max_schedules_per_user, schedule_min_interval_hours, audit_retention_days, job_retention_days, notify_on_done, notify_on_failure]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+        enabled: { type: boolean }
+        template_generation: { type: boolean }
+        import_enabled: { type: boolean }
+        master_import_enabled: { type: boolean }
+        export_enabled: { type: boolean }
+        scheduled_exports_enabled: { type: boolean }
+        unattended_schedules: { type: boolean }
+        require_preview_before_apply: { type: boolean }
+        require_approval: { type: boolean }
+        allow_rollback: { type: boolean }
+        rollback_window_hours: { type: integer, minimum: 1, maximum: 8760 }
+        mapping_wizard_enabled: { type: boolean }
+        mapping_min_score_percent: { type: integer, minimum: 50, maximum: 100 }
+        cleanup_whitespace: { type: boolean }
+        cleanup_dates: { type: boolean }
+        cleanup_lists: { type: boolean }
+        max_preview_rows: { type: integer, minimum: 1, maximum: 1000 }
+        max_schedules_per_user: { type: integer, minimum: 1, maximum: 500 }
+        schedule_min_interval_hours: { type: integer, minimum: 1, maximum: 720 }
+        audit_retention_days: { type: integer, minimum: 30, maximum: 3650 }
+        job_retention_days: { type: integer, minimum: 7, maximum: 3650 }
+        notify_on_done: { type: boolean }
+        notify_on_failure: { type: boolean }
     EnginesSettingsUpdate:
       type: object
       required:

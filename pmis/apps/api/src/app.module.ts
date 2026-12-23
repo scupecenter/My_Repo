@@ -189,6 +189,8 @@ import { IntegrationOAuthCallbackController } from './integrations/framework/int
 import { IntegrationFrameworkService } from './integrations/framework/integration-framework.service'; // 9991 (own line)
 import { GithubController } from './integrations/github.controller'; // FT-14 (4263: GitHub inbound)
 import { OutboundService } from './integrations/outbound.service';
+import { SelfHealingService } from './integrations/self-healing/self-healing.service'; // 12702 (own line)
+import { FeedbackController } from './integrations/self-healing/feedback.controller'; // 12702 (own line)
 import { GithubService } from './integrations/github.service'; // FT-14 (4263: GitHub inbound)
 import { InboundReceiveController } from './integrations/inbound.controller';
 import { InboundService } from './integrations/inbound.service';
@@ -444,6 +446,9 @@ import { BoardPackController } from './board-pack/board-pack.controller';
 import { BoardPackService } from './board-pack/board-pack.service';
 import { ExportKindRegistry } from './exports/kinds'; // 0.15.10900
 import { EnginesController as TemplateEnginesController } from './template-engine/engines.controller'; // 0.15.10900
+import { DocumentEngineController } from './document-engine/document-engine.controller'; // 12703 unified document & template engine
+import { DocumentEngineService } from './document-engine/document-engine.service'; // 12703
+import { DocumentEngineSettingsController } from './settings/document-engine-settings.controller'; // 12703
 import { ReportDesignerController } from './reports/report-designer.controller';
 import { ReportDesignerService } from './reports/report-designer.service';
 import { ReportSettingsInsightsService } from './reports/report-settings-insights.service';
@@ -557,6 +562,7 @@ GuestAccessController,
       ZoomWebhookController, // zoom (own line)
       // google_meet 99989 (own line)
       IntegrationOAuthCallbackController, // 9991 (own line)
+      FeedbackController, // 12702 (own line)
       // 0.15.474 (own line)
       // 0.15.1190 (own line)
       DashboardFlowController, ProgressCurveController, // 0.15.1190 (own line)
@@ -604,7 +610,7 @@ GuestAccessController,
       EnginesController, // engine package H (own line)
       ExportsController, // 0.15.34: Master-format export
       ...PMO_EXPORTS_CONTROLLERS, // PMO-10: site PDF package + bulk export
-      ExportDoorController, TemplateEnginesController, // 0.15.10900 engine unification G
+      ExportDoorController, TemplateEnginesController, DocumentEngineController, DocumentEngineSettingsController, // 0.15.10900 engine unification G; 12703 document engine
       BoardPackController, // 0.15.11722 telecom compute + board pack (own line)
       ReportDesignerController, // C1-5 (10280): report layout designer settings panel
       // 10301 (C1-10): report settings impact preview, where-used and header preview
@@ -678,6 +684,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       RagThresholdsService, // 0.15.4918 (own line)
       ChangeLogService, // 0.15.433 (own line)
       OutboundService, // 0.15.475 (own line)
+      SelfHealingService, // 12702 (own line)
       GithubService, // FT-14 (4263: GitHub inbound, own line)
       InboundService, // 0.15.4084 (own line)
       ErpIntegrationService, // 0.15.9569 (own line)
@@ -725,7 +732,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       RecordTemplatesService, // 0.15.621
       WikiService, // 0.15.4250
       SearchService, // 0.15.17 (F4)
-      MasterExportService, ExportSchedulesService, WeeklyPackService, DrillDownService, ReportLayoutService, ReportExternalSourceService, PdfService, ExportDoorService, BoardPackService, ExportKindRegistry, ImportProfileRegistry, PackVersionsService, ReportDesignerService, ReportSettingsInsightsService, // 0.15.10900 // dashboard item 7 (0.15.861) // 0.15.34
+      MasterExportService, ExportSchedulesService, WeeklyPackService, DrillDownService, ReportLayoutService, ReportExternalSourceService, PdfService, ExportDoorService, BoardPackService, ExportKindRegistry, ImportProfileRegistry, DocumentEngineService, PackVersionsService, ReportDesignerService, ReportSettingsInsightsService, // 0.15.10900 // dashboard item 7 (0.15.861) // 0.15.34
       EnginesService, // dashboard item 7 (0.15.861) // 0.15.34
       ...PMO_EXPORTS_PROVIDERS, // PMO-10 export kinds (10900)
       AbsencesService, ReassignmentService, // 0.15.54 (migration 0140)

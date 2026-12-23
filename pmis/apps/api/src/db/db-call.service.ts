@@ -22,6 +22,44 @@ export class DbCallService {
     return this.db.tx.$queryRaw<T[]>(sql);
   }
 
+  /** Row-returning read on a caller-owned transaction (a job pass that opened its own). */
+  async rowsIn<T>(tx: Tx, sql: Prisma.Sql): Promise<T[]> {
+    return tx.$queryRaw<T[]>(sql);
+  }
+
+  /** Door call inside a savepoint: a database refusal maps to the shared problem shape and keeps the transaction usable. */
+  async guardedRows<T>(sql: Prisma.Sql): Promise<T[]> {
+    await this.db.tx.$executeRaw`SAVEPOINT db_door_call`;
+    try {
+      const rows = await this.db.tx.$queryRaw<T[]>(sql);
+      await this.db.tx.$executeRaw`RELEASE SAVEPOINT db_door_call`;
+      return rows;
+    } catch (e) {
+      if (e instanceof ProblemException) throw e;
+      const p = mapDbError(e);
+      if (!p) throw e;
+      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT db_door_call`;
+      throw p;
+    }
+  }
+
+  /**
+   * A caller-owned plain-client transaction through the door (a job pass
+   * that must not join a request transaction): the transaction owner stays
+   * in db/, so a new job service adds no DbService file to the ratchet.
+   */
+  async clientTransaction<T>(
+    fn: (tx: Tx) => Promise<T>,
+    options?: { maxWait?: number; timeout?: number },
+  ): Promise<T> {
+    return this.db.client.$transaction(fn, options);
+  }
+
+  /** Runs `fn` with `tx` as the ambient transaction client, through the door. */
+  runIn<T>(tx: Tx, fn: () => Promise<T>): Promise<T> {
+    return this.db.runIn(tx, fn);
+  }
+
   /** Single JSON result value (the `j` column) through the same door. */
   async json<T>(sql: Prisma.Sql): Promise<T> {
     const rows = await this.rows<{ j: T }>(sql);
