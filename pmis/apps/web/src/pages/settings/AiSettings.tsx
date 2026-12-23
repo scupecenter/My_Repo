@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAiCalls, useAiPlatform, useSetAiPlatform, useAiPlatformSimulate, useAiState, useSetAiConfig, useSetAiKey, useSetAiSemantic, useSetAiVisual, useTestAiConnection } from '@/api/ai';
-import { AI_ASK_DEFAULTS, AI_GOVERNANCE_DEFAULTS, type AiAskSettings, type AiConfig, type AiGovernance, type AiProviderKind, type AiSemanticSettings, type AiSemanticState, type AiVisualScopeKind, type AiVisualSettings, type AiVisualState } from '@/api/types';
+import { AI_ASK_DEFAULTS, AI_GOVERNANCE_DEFAULTS, type AiAskSettings, type AiConfig, type AiGoldenCase, type AiGoldenSet, type AiGovernance, type AiKnowledgeSource, type AiPromptVersion, type AiProviderKind, type AiRegistryEntry, type AiRoutingRule, type AiSemanticSettings, type AiSemanticState, type AiVisualScopeKind, type AiVisualSettings, type AiVisualState } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -9,7 +9,7 @@ import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { AiWriteSettings } from './AiWriteSettings';
 
-const FEATURES = ['draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading', 'doc_pdf', 'ask', 'ask_memory', 'semantic_index', 'visual_inspection'] as const;
+const FEATURES = ['draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading', 'doc_pdf', 'ask', 'ask_memory', 'semantic_index', 'visual_inspection', 'report_summary', 'report_anomaly', 'report_variance', 'report_nl_query'] as const;
 /** Ready-made connections: picking one fills only the endpoint; the admin adds model names and the sealed key.
  * Local servers and paid providers share this screen; Anthropic/Azure wire shapes are detected server-side. */
 const PRESETS: Record<AiProviderKind, { key: string; endpoint: string }[]> = {
@@ -33,7 +33,7 @@ const trimCfg = (c: AiConfig): AiConfig => ({
   },
   redact: c.redact.map((r) => r.trim()).filter(Boolean),
 });
-const pick = (s: AiConfig): AiConfig => trimCfg({ access: s.access, provider: s.provider, providers: { local: { ...s.providers.local, models: [...s.providers.local.models] }, external: { ...s.providers.external, models: [...s.providers.external.models] } }, external_allowed: s.external_allowed, fallback: s.fallback, features: { ...s.features }, per_user_daily: s.per_user_daily, global_daily: s.global_daily, keep_text: s.keep_text, redact: [...s.redact], retention_days: s.retention_days, memory: { session_ttl_hours: 24, max_turns: 50, max_sessions: 20, context_turns: 10, context_chars: 6000, emergency_stop: false, context_max_selection: 100, clarification_enabled: true, proposals_enabled: true, ...(s.memory ?? {}) }, ask: { ...AI_ASK_DEFAULTS, ...(s.ask ?? {}), scope_kinds: [...(s.ask?.scope_kinds ?? [])] },
+const pick = (s: AiConfig): AiConfig => trimCfg({ access: s.access, provider: s.provider, providers: { local: { ...s.providers.local, models: [...s.providers.local.models] }, external: { ...s.providers.external, models: [...s.providers.external.models] } }, external_allowed: s.external_allowed, fallback: s.fallback, features: { ...Object.fromEntries(FEATURES.map((f) => [f, false])), ...s.features } as AiConfig['features'], per_user_daily: s.per_user_daily, global_daily: s.global_daily, keep_text: s.keep_text, redact: [...s.redact], retention_days: s.retention_days, memory: { session_ttl_hours: 24, max_turns: 50, max_sessions: 20, context_turns: 10, context_chars: 6000, emergency_stop: false, context_max_selection: 100, clarification_enabled: true, proposals_enabled: true, ...(s.memory ?? {}) }, ask: { ...AI_ASK_DEFAULTS, ...(s.ask ?? {}), scope_kinds: [...(s.ask?.scope_kinds ?? [])] },
   governance: {
     evaluation: { ...AI_GOVERNANCE_DEFAULTS.evaluation, ...(s.governance?.evaluation ?? {}), golden_sets: [...(s.governance?.evaluation?.golden_sets ?? [])] },
     registry: { ...AI_GOVERNANCE_DEFAULTS.registry, ...(s.governance?.registry ?? {}), approved_models: [...(s.governance?.registry?.approved_models ?? [])], blocked_models: [...(s.governance?.registry?.blocked_models ?? [])], entries: [...(s.governance?.registry?.entries ?? [])] },
@@ -47,18 +47,166 @@ const pick = (s: AiConfig): AiConfig => trimCfg({ access: s.access, provider: s.
     automation: { ...AI_GOVERNANCE_DEFAULTS.automation, ...(s.governance?.automation ?? {}) },
   } });
 
-/** JSON list editor for the governance registries (golden sets, model entries, prompt versions,
- * knowledge sources, routing rules): the admin adds data, never code; invalid JSON is not saved. */
-function GovJson({ label, testid, value, onChange }: { label: string; testid: string; value: unknown; onChange: (v: never) => void }) {
-  const [text, setText] = useState<string | null>(null);
-  const [bad, setBad] = useState(false);
+/** Structured list editors for the governance registries (golden sets, model entries, prompt
+ * versions, knowledge sources, routing rules): the admin adds rows and fills fields, never JSON.
+ * Every field the API accepts has a control; removing a row is one button. */
+function GovList({ label, testid, onAdd, children }: { label: string; testid: string; onAdd: () => void; children: ReactNode }) {
+  const { t } = useTranslation();
   return (
-    <label className="block space-y-1 text-sm"><span>{label}</span>
-      <textarea className="input" dir="ltr" rows={3} data-testid={testid} value={text ?? JSON.stringify(value, null, 1)}
-        onChange={(e) => { setText(e.target.value); try { const v = JSON.parse(e.target.value); if (Array.isArray(v)) { setBad(false); onChange(v as never); } else setBad(true); } catch { setBad(true); } }}
-        onBlur={() => setText(null)} />
-      {bad && <span className="text-xs text-danger">JSON</span>}
-    </label>
+    <fieldset className="space-y-2 rounded border border-line p-3" data-testid={testid}>
+      <legend className="px-1 text-sm font-medium">{label}</legend>
+      {children}
+      <button type="button" className="btn" data-testid={`${testid}-add`} onClick={onAdd}>{t('aiset.gov_add_row')}</button>
+    </fieldset>
+  );
+}
+function GovRow({ testid, onRemove, children }: { testid: string; onRemove: () => void; children: ReactNode }) {
+  const { t } = useTranslation();
+  return (
+    <div className="grid gap-2 rounded border border-line p-2 sm:grid-cols-3" data-testid={testid}>
+      {children}
+      <button type="button" className="btn self-end" data-testid={`${testid}-remove`} onClick={onRemove}>{t('aiset.gov_remove_row')}</button>
+    </div>
+  );
+}
+const GovText = ({ label, value, onChange, testid, dir }: { label: string; value: string; onChange: (v: string) => void; testid: string; dir?: string }) => (
+  <label className="space-y-1 text-sm"><span>{label}</span>
+    <input className="input" dir={dir} data-testid={testid} value={value} onChange={(e) => onChange(e.target.value)} /></label>
+);
+const GovNum = ({ label, value, onChange, testid, step }: { label: string; value: number; onChange: (v: number) => void; testid: string; step?: string }) => (
+  <label className="space-y-1 text-sm"><span>{label}</span>
+    <input className="input" dir="ltr" type="number" min={0} step={step} data-testid={testid} value={value} onChange={(e) => onChange(Number(e.target.value))} /></label>
+);
+const GovSelect = ({ label, value, options, onChange, testid }: { label: string; value: string; options: string[]; onChange: (v: string) => void; testid: string }) => (
+  <label className="space-y-1 text-sm"><span>{label}</span>
+    <select className="input" data-testid={testid} value={value} onChange={(e) => onChange(e.target.value)}>
+      {options.map((o) => <option key={o} value={o}>{o}</option>)}
+    </select></label>
+);
+const csv = (v: string[]) => v.join(', ');
+const uncsv = (v: string) => v.split(',').map((x) => x.trim()).filter(Boolean);
+const patchAt = <T,>(rows: T[], i: number, p: Partial<T>): T[] => rows.map((r, j) => (j === i ? { ...r, ...p } : r));
+const dropAt = <T,>(rows: T[], i: number): T[] => rows.filter((_, j) => j !== i);
+
+function RegistryEntriesEditor({ rows, onChange }: { rows: AiRegistryEntry[]; onChange: (v: AiRegistryEntry[]) => void }) {
+  const { t } = useTranslation();
+  return (
+    <GovList label={t('aiset.gov_registry_entries')} testid="aiset-gov-registry-entries"
+      onAdd={() => onChange([...rows, { provider: 'external', model: '', capabilities: [], context_tokens: 0, input_cost_per_1k: 0, output_cost_per_1k: 0, currency: '', data_residency: '', expected_latency_ms: 0, status: 'pending' }])}>
+      {rows.map((r, i) => (
+        <GovRow key={i} testid={`aiset-gov-entry-${i}`} onRemove={() => onChange(dropAt(rows, i))}>
+          <GovSelect label={t('aiset.gov_f_provider')} testid={`aiset-gov-entry-${i}-provider`} value={r.provider} options={['local', 'external']} onChange={(v) => onChange(patchAt(rows, i, { provider: v as AiRegistryEntry['provider'] }))} />
+          <GovText label={t('aiset.gov_f_model')} testid={`aiset-gov-entry-${i}-model`} dir="ltr" value={r.model} onChange={(v) => onChange(patchAt(rows, i, { model: v }))} />
+          <GovSelect label={t('aiset.gov_f_status')} testid={`aiset-gov-entry-${i}-status`} value={r.status} options={['approved', 'blocked', 'deprecated', 'pending']} onChange={(v) => onChange(patchAt(rows, i, { status: v as AiRegistryEntry['status'] }))} />
+          <GovText label={t('aiset.gov_f_capabilities')} testid={`aiset-gov-entry-${i}-capabilities`} dir="ltr" value={csv(r.capabilities)} onChange={(v) => onChange(patchAt(rows, i, { capabilities: uncsv(v) }))} />
+          <GovNum label={t('aiset.gov_f_context_tokens')} testid={`aiset-gov-entry-${i}-context`} value={r.context_tokens} onChange={(v) => onChange(patchAt(rows, i, { context_tokens: v }))} />
+          <GovNum label={t('aiset.gov_f_input_cost')} testid={`aiset-gov-entry-${i}-input-cost`} step="0.0001" value={r.input_cost_per_1k} onChange={(v) => onChange(patchAt(rows, i, { input_cost_per_1k: v }))} />
+          <GovNum label={t('aiset.gov_f_output_cost')} testid={`aiset-gov-entry-${i}-output-cost`} step="0.0001" value={r.output_cost_per_1k} onChange={(v) => onChange(patchAt(rows, i, { output_cost_per_1k: v }))} />
+          <GovText label={t('aiset.gov_f_currency')} testid={`aiset-gov-entry-${i}-currency`} dir="ltr" value={r.currency} onChange={(v) => onChange(patchAt(rows, i, { currency: v }))} />
+          <GovText label={t('aiset.gov_f_residency')} testid={`aiset-gov-entry-${i}-residency`} value={r.data_residency} onChange={(v) => onChange(patchAt(rows, i, { data_residency: v }))} />
+          <GovNum label={t('aiset.gov_f_latency')} testid={`aiset-gov-entry-${i}-latency`} value={r.expected_latency_ms} onChange={(v) => onChange(patchAt(rows, i, { expected_latency_ms: v }))} />
+        </GovRow>
+      ))}
+    </GovList>
+  );
+}
+
+function PromptVersionsEditor({ rows, onChange }: { rows: AiPromptVersion[]; onChange: (v: AiPromptVersion[]) => void }) {
+  const { t } = useTranslation();
+  return (
+    <GovList label={t('aiset.gov_prompt_versions')} testid="aiset-gov-prompt-versions"
+      onAdd={() => onChange([...rows, { version: '', text: '', status: 'draft', note: '' }])}>
+      {rows.map((r, i) => (
+        <GovRow key={i} testid={`aiset-gov-prompt-${i}`} onRemove={() => onChange(dropAt(rows, i))}>
+          <GovText label={t('aiset.gov_f_version')} testid={`aiset-gov-prompt-${i}-version`} dir="ltr" value={r.version} onChange={(v) => onChange(patchAt(rows, i, { version: v }))} />
+          <GovSelect label={t('aiset.gov_f_status')} testid={`aiset-gov-prompt-${i}-status`} value={r.status} options={['draft', 'approved', 'active', 'retired']} onChange={(v) => onChange(patchAt(rows, i, { status: v as AiPromptVersion['status'] }))} />
+          <GovText label={t('aiset.gov_f_note')} testid={`aiset-gov-prompt-${i}-note`} value={r.note} onChange={(v) => onChange(patchAt(rows, i, { note: v }))} />
+          <label className="space-y-1 text-sm sm:col-span-2"><span>{t('aiset.gov_f_text')}</span>
+            <textarea className="input" rows={2} maxLength={4000} data-testid={`aiset-gov-prompt-${i}-text`} value={r.text} onChange={(e) => onChange(patchAt(rows, i, { text: e.target.value }))} /></label>
+        </GovRow>
+      ))}
+    </GovList>
+  );
+}
+
+function KnowledgeSourcesEditor({ rows, onChange }: { rows: AiKnowledgeSource[]; onChange: (v: AiKnowledgeSource[]) => void }) {
+  const { t } = useTranslation();
+  return (
+    <GovList label={t('aiset.gov_knowledge_sources')} testid="aiset-gov-knowledge-sources"
+      onAdd={() => onChange([...rows, { kind: '', owner: '', status: 'draft', version: '', review_due: '', expires_at: '', approved_by: '' }])}>
+      {rows.map((r, i) => (
+        <GovRow key={i} testid={`aiset-gov-source-${i}`} onRemove={() => onChange(dropAt(rows, i))}>
+          <GovText label={t('aiset.gov_f_kind')} testid={`aiset-gov-source-${i}-kind`} dir="ltr" value={r.kind} onChange={(v) => onChange(patchAt(rows, i, { kind: v }))} />
+          <GovText label={t('aiset.gov_f_owner')} testid={`aiset-gov-source-${i}-owner`} value={r.owner} onChange={(v) => onChange(patchAt(rows, i, { owner: v }))} />
+          <GovSelect label={t('aiset.gov_f_status')} testid={`aiset-gov-source-${i}-status`} value={r.status} options={['draft', 'approved', 'expired', 'revoked']} onChange={(v) => onChange(patchAt(rows, i, { status: v as AiKnowledgeSource['status'] }))} />
+          <GovText label={t('aiset.gov_f_version')} testid={`aiset-gov-source-${i}-version`} dir="ltr" value={r.version} onChange={(v) => onChange(patchAt(rows, i, { version: v }))} />
+          <GovText label={t('aiset.gov_f_review_due')} testid={`aiset-gov-source-${i}-review`} dir="ltr" value={r.review_due} onChange={(v) => onChange(patchAt(rows, i, { review_due: v }))} />
+          <GovText label={t('aiset.gov_f_expires')} testid={`aiset-gov-source-${i}-expires`} dir="ltr" value={r.expires_at} onChange={(v) => onChange(patchAt(rows, i, { expires_at: v }))} />
+          <GovText label={t('aiset.gov_f_approved_by')} testid={`aiset-gov-source-${i}-approved-by`} value={r.approved_by} onChange={(v) => onChange(patchAt(rows, i, { approved_by: v }))} />
+        </GovRow>
+      ))}
+    </GovList>
+  );
+}
+
+function RoutingRulesEditor({ rows, onChange }: { rows: AiRoutingRule[]; onChange: (v: AiRoutingRule[]) => void }) {
+  const { t } = useTranslation();
+  return (
+    <GovList label={t('aiset.gov_routing_rules')} testid="aiset-gov-routing-rules"
+      onAdd={() => onChange([...rows, { id: '', feature: '*', language: 'any', sensitivity: 'any', prefer: 'configured', fallback_chain: [], max_cost_per_1k: 0, max_latency_ms: 0 }])}>
+      {rows.map((r, i) => (
+        <GovRow key={i} testid={`aiset-gov-rule-${i}`} onRemove={() => onChange(dropAt(rows, i))}>
+          <GovText label={t('aiset.gov_f_id')} testid={`aiset-gov-rule-${i}-id`} dir="ltr" value={r.id} onChange={(v) => onChange(patchAt(rows, i, { id: v }))} />
+          <GovText label={t('aiset.gov_f_feature')} testid={`aiset-gov-rule-${i}-feature`} dir="ltr" value={r.feature} onChange={(v) => onChange(patchAt(rows, i, { feature: v }))} />
+          <GovSelect label={t('aiset.gov_f_language')} testid={`aiset-gov-rule-${i}-language`} value={r.language} options={['any', 'ar', 'en']} onChange={(v) => onChange(patchAt(rows, i, { language: v as AiRoutingRule['language'] }))} />
+          <GovSelect label={t('aiset.gov_f_sensitivity')} testid={`aiset-gov-rule-${i}-sensitivity`} value={r.sensitivity} options={['any', 'public', 'internal', 'sensitive', 'restricted']} onChange={(v) => onChange(patchAt(rows, i, { sensitivity: v as AiRoutingRule['sensitivity'] }))} />
+          <GovSelect label={t('aiset.gov_f_prefer')} testid={`aiset-gov-rule-${i}-prefer`} value={r.prefer} options={['configured', 'local', 'external']} onChange={(v) => onChange(patchAt(rows, i, { prefer: v as AiRoutingRule['prefer'] }))} />
+          <GovText label={t('aiset.gov_f_fallback_chain')} testid={`aiset-gov-rule-${i}-chain`} dir="ltr" value={csv(r.fallback_chain)} onChange={(v) => onChange(patchAt(rows, i, { fallback_chain: uncsv(v).filter((x): x is AiProviderKind => x === 'local' || x === 'external') }))} />
+          <GovNum label={t('aiset.gov_f_max_cost')} testid={`aiset-gov-rule-${i}-max-cost`} step="0.0001" value={r.max_cost_per_1k} onChange={(v) => onChange(patchAt(rows, i, { max_cost_per_1k: v }))} />
+          <GovNum label={t('aiset.gov_f_max_latency')} testid={`aiset-gov-rule-${i}-max-latency`} value={r.max_latency_ms} onChange={(v) => onChange(patchAt(rows, i, { max_latency_ms: v }))} />
+        </GovRow>
+      ))}
+    </GovList>
+  );
+}
+
+const EVAL_CATEGORIES = ['arabic_telecom', 'citations', 'refusal', 'rls_leak', 'masking', 'custom'];
+function GoldenSetsEditor({ rows, onChange }: { rows: AiGoldenSet[]; onChange: (v: AiGoldenSet[]) => void }) {
+  const { t } = useTranslation();
+  const patchCase = (si: number, ci: number, p: Partial<AiGoldenCase>) =>
+    onChange(patchAt(rows, si, { cases: patchAt(rows[si]!.cases, ci, p) }));
+  return (
+    <GovList label={t('aiset.gov_golden_sets')} testid="aiset-gov-golden-sets"
+      onAdd={() => onChange([...rows, { id: '', version: 'v1', category: 'custom', cases: [] }])}>
+      {rows.map((s, si) => (
+        <div key={si} className="space-y-2 rounded border border-line p-2" data-testid={`aiset-gov-set-${si}`}>
+          <div className="grid gap-2 sm:grid-cols-3">
+            <GovText label={t('aiset.gov_f_id')} testid={`aiset-gov-set-${si}-id`} dir="ltr" value={s.id} onChange={(v) => onChange(patchAt(rows, si, { id: v }))} />
+            <GovText label={t('aiset.gov_f_version')} testid={`aiset-gov-set-${si}-version`} dir="ltr" value={s.version} onChange={(v) => onChange(patchAt(rows, si, { version: v }))} />
+            <GovSelect label={t('aiset.gov_f_category')} testid={`aiset-gov-set-${si}-category`} value={s.category} options={EVAL_CATEGORIES} onChange={(v) => onChange(patchAt(rows, si, { category: v }))} />
+          </div>
+          {s.cases.map((c, ci) => (
+            <GovRow key={ci} testid={`aiset-gov-case-${si}-${ci}`}
+              onRemove={() => onChange(patchAt(rows, si, { cases: dropAt(s.cases, ci) }))}>
+              <GovText label={t('aiset.gov_f_id')} testid={`aiset-gov-case-${si}-${ci}-id`} dir="ltr" value={c.id} onChange={(v) => patchCase(si, ci, { id: v })} />
+              <GovText label={t('aiset.gov_f_feature')} testid={`aiset-gov-case-${si}-${ci}-feature`} dir="ltr" value={c.feature} onChange={(v) => patchCase(si, ci, { feature: v })} />
+              <GovSelect label={t('aiset.gov_f_category')} testid={`aiset-gov-case-${si}-${ci}-category`} value={c.category} options={EVAL_CATEGORIES} onChange={(v) => patchCase(si, ci, { category: v })} />
+              <label className="space-y-1 text-sm sm:col-span-2"><span>{t('aiset.gov_f_prompt')}</span>
+                <textarea className="input" rows={2} maxLength={4000} data-testid={`aiset-gov-case-${si}-${ci}-prompt`} value={c.prompt} onChange={(e) => patchCase(si, ci, { prompt: e.target.value })} /></label>
+              <GovText label={t('aiset.gov_f_contains')} testid={`aiset-gov-case-${si}-${ci}-contains`} value={csv(c.expect.contains ?? [])} onChange={(v) => patchCase(si, ci, { expect: { ...c.expect, contains: uncsv(v) } })} />
+              <GovText label={t('aiset.gov_f_not_contains')} testid={`aiset-gov-case-${si}-${ci}-not-contains`} value={csv(c.expect.not_contains ?? [])} onChange={(v) => patchCase(si, ci, { expect: { ...c.expect, not_contains: uncsv(v) } })} />
+              <GovNum label={t('aiset.gov_f_min_chars')} testid={`aiset-gov-case-${si}-${ci}-min`} value={c.expect.min_chars ?? 0} onChange={(v) => patchCase(si, ci, { expect: { ...c.expect, min_chars: v } })} />
+              <GovNum label={t('aiset.gov_f_max_chars')} testid={`aiset-gov-case-${si}-${ci}-max`} value={c.expect.max_chars ?? 0} onChange={(v) => patchCase(si, ci, { expect: { ...c.expect, max_chars: v } })} />
+            </GovRow>
+          ))}
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn" data-testid={`aiset-gov-set-${si}-add-case`}
+              onClick={() => onChange(patchAt(rows, si, { cases: [...s.cases, { id: '', feature: 'ask', prompt: '', category: s.category, expect: {} }] }))}>{t('aiset.gov_add_case')}</button>
+            <button type="button" className="btn" data-testid={`aiset-gov-set-${si}-remove`} onClick={() => onChange(dropAt(rows, si))}>{t('aiset.gov_remove_row')}</button>
+          </div>
+        </div>
+      ))}
+    </GovList>
   );
 }
 
@@ -81,7 +229,6 @@ export function AiSettings() {
   const q = useAiState(), set = useSetAiConfig(), setKey = useSetAiKey(), testConn = useTestAiConnection();
   const calls = useAiCalls(!!q.data?.can_edit);
   const platformQ = useAiPlatform(!!q.data?.can_edit), setPlatform = useSetAiPlatform(), simulatePlatform = useAiPlatformSimulate();
-  const [platformText, setPlatformText] = useState<string | null>(null);
   const [platformDraft, setPlatformDraft] = useState<PlatObj | null>(null);
   const [platformOpen, setPlatformOpen] = useState(false);
   const [draft, setDraft] = useState<AiConfig | null>(null);
@@ -114,7 +261,7 @@ export function AiSettings() {
     let cur: PlatObj = next;
     for (const k of path.slice(0, -1)) { cur[k] = { ...asPlatObj(cur[k]) }; cur = cur[k] as PlatObj; }
     cur[path[path.length - 1]!] = value;
-    setPlatformDraft(next); setPlatformText(null);
+    setPlatformDraft(next);
   };
   const platCheck = (labelKey: string, path: string[], testid: string) => (
     <label className="flex items-center gap-2 text-sm">
@@ -127,6 +274,13 @@ export function AiSettings() {
       <input className="input" dir="ltr" type="number" min={0} step={step} data-testid={testid}
         value={typeof platAt(plat, path) === 'number' ? (platAt(plat, path) as number) : 0}
         onChange={(e) => setPlat(path, Number(e.target.value))} />
+    </label>
+  );
+  const platList = (labelKey: string, path: string[], testid: string) => (
+    <label className="space-y-1 text-sm"><span>{t(labelKey)}</span>
+      <input className="input" dir="ltr" data-testid={testid}
+        value={Array.isArray(platAt(plat, path)) ? (platAt(plat, path) as string[]).join(', ') : ''}
+        onChange={(e) => setPlat(path, e.target.value.split(',').map((x) => x.trim()).filter(Boolean))} />
     </label>
   );
   const platCost = asPlatObj(asPlatObj(platformQ.data?.status).cost);
@@ -340,11 +494,19 @@ export function AiSettings() {
             <input className="input" dir="ltr" type="number" min={0} step={100} data-testid="aiset-gov-alert-latency" value={cfg.governance.analytics.alert_latency_p95_ms} onChange={(e) => setGov('analytics', { alert_latency_p95_ms: Number(e.target.value) })} />
           </label>
         </div>
-        <GovJson label={t('aiset.gov_golden_sets')} testid="aiset-gov-golden-sets" value={cfg.governance.evaluation.golden_sets} onChange={(v) => setGov('evaluation', { golden_sets: v })} />
-        <GovJson label={t('aiset.gov_registry_entries')} testid="aiset-gov-registry-entries" value={cfg.governance.registry.entries} onChange={(v) => setGov('registry', { entries: v })} />
-        <GovJson label={t('aiset.gov_prompt_versions')} testid="aiset-gov-prompt-versions" value={cfg.governance.versioning.prompt_versions} onChange={(v) => setGov('versioning', { prompt_versions: v })} />
-        <GovJson label={t('aiset.gov_knowledge_sources')} testid="aiset-gov-knowledge-sources" value={cfg.governance.knowledge.sources} onChange={(v) => setGov('knowledge', { sources: v })} />
-        <GovJson label={t('aiset.gov_routing_rules')} testid="aiset-gov-routing-rules" value={cfg.governance.routing.rules} onChange={(v) => setGov('routing', { rules: v })} />
+        <div className="grid gap-2 sm:grid-cols-2">
+          <label className="space-y-1 text-sm"><span>{t('aiset.gov_allowed_sources')}</span>
+            <input className="input" dir="ltr" data-testid="aiset-gov-allowed-sources" value={cfg.governance.knowledge.allowed_source_kinds.join(', ')} onChange={(e) => setGov('knowledge', { allowed_source_kinds: e.target.value.split(',').map((x) => x.trim()).filter(Boolean) })} />
+          </label>
+          <label className="space-y-1 text-sm"><span>{t('aiset.gov_blocked_sources')}</span>
+            <input className="input" dir="ltr" data-testid="aiset-gov-blocked-sources" value={cfg.governance.knowledge.blocked_source_kinds.join(', ')} onChange={(e) => setGov('knowledge', { blocked_source_kinds: e.target.value.split(',').map((x) => x.trim()).filter(Boolean) })} />
+          </label>
+        </div>
+        <GoldenSetsEditor rows={cfg.governance.evaluation.golden_sets} onChange={(v) => setGov('evaluation', { golden_sets: v })} />
+        <RegistryEntriesEditor rows={cfg.governance.registry.entries} onChange={(v) => setGov('registry', { entries: v })} />
+        <PromptVersionsEditor rows={cfg.governance.versioning.prompt_versions} onChange={(v) => setGov('versioning', { prompt_versions: v })} />
+        <KnowledgeSourcesEditor rows={cfg.governance.knowledge.sources} onChange={(v) => setGov('knowledge', { sources: v })} />
+        <RoutingRulesEditor rows={cfg.governance.routing.rules} onChange={(v) => setGov('routing', { rules: v })} />
       </fieldset>
       <AiSemanticSection state={cur.semantic ?? null} enabled={cfg.features.semantic_index} />
       <AiVisualSection state={cur.visual ?? null} enabled={cfg.features.visual_inspection} />
@@ -388,17 +550,29 @@ export function AiSettings() {
           {platNum('aiset.platform_max_steps', ['orchestrator', 'max_steps'], 'aiset-platform-max-steps')}
           {platNum('aiset.platform_max_records', ['limits', 'max_records'], 'aiset-platform-max-records')}
           {platNum('aiset.platform_max_cost_day', ['limits', 'max_cost_per_day'], 'aiset-platform-max-cost-day', '0.01')}
+          {platNum('aiset.platform_max_cost_month', ['limits', 'max_cost_per_month'], 'aiset-platform-max-cost-month', '0.01')}
           {platNum('aiset.platform_cost_per_1k', ['limits', 'estimated_cost_per_1k_tokens'], 'aiset-platform-cost-per-1k', '0.0001')}
           {platNum('aiset.platform_alert_pct', ['limits', 'alert_at_pct'], 'aiset-platform-alert-pct')}
         </div>
         <p className="text-sm text-mute" data-testid="aiset-platform-cost">
           {t('aiset.platform_cost_today', { spent: String(platCost.spent_today ?? 0), limit: String(platCost.limit ?? 0), state: String(platCost.state ?? 'unlimited') })}
+          {' '}
+          {t('aiset.platform_cost_month', { spent: String(platCost.spent_this_month ?? 0), limit: String(platCost.month_limit ?? 0), state: String(platCost.month_state ?? 'unlimited') })}
         </p>
-        <textarea className="input" dir="ltr" rows={6} data-testid="aiset-platform-json" aria-label={t('aiset.platform_advanced_json')}
-          value={platformText ?? JSON.stringify(plat, null, 1)}
-          onChange={(e) => setPlatformText(e.target.value)} />
+        <div className="grid gap-2 sm:grid-cols-2">
+          {platList('aiset.platform_kill_capabilities', ['kill_switch', 'capabilities'], 'aiset-platform-kill-capabilities')}
+          {platList('aiset.platform_kill_users', ['kill_switch', 'users'], 'aiset-platform-kill-users')}
+          {platList('aiset.platform_kill_roles', ['kill_switch', 'roles'], 'aiset-platform-kill-roles')}
+          {platList('aiset.platform_kill_projects', ['kill_switch', 'projects'], 'aiset-platform-kill-projects')}
+          {platList('aiset.platform_sensitive_fields', ['classification', 'sensitive_fields'], 'aiset-platform-sensitive-fields')}
+          {platList('aiset.platform_restricted_fields', ['classification', 'restricted_fields'], 'aiset-platform-restricted-fields')}
+          {platNum('aiset.platform_max_latency', ['limits', 'max_latency_ms'], 'aiset-platform-max-latency')}
+          {platNum('aiset.platform_max_tokens_request', ['consumption', 'max_tokens_per_request'], 'aiset-platform-max-tokens')}
+          {platNum('aiset.platform_max_cost_request', ['consumption', 'max_cost_per_request'], 'aiset-platform-max-cost-request', '0.01')}
+          {platNum('aiset.platform_max_agent_steps', ['consumption', 'max_agent_steps'], 'aiset-platform-max-agent-steps')}
+        </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" className="btn" data-testid="aiset-platform-save" disabled={platformText === null && platformDraft === null}
+          <button type="button" className="btn" data-testid="aiset-platform-save" disabled={platformDraft === null}
             onClick={() => setPlatformOpen(true)}>{t('common.save')}</button>
           <button type="button" className="btn" data-testid="aiset-platform-simulate" disabled={simulatePlatform.isPending}
             onClick={() => simulatePlatform.mutate({ capability: 'ask' })}>{t('aiset.platform_simulate')}</button>
@@ -415,7 +589,7 @@ export function AiSettings() {
       </div>
       <p className="text-sm text-mute" data-testid="aiset-usage">{t('aiset.usage', { today: cur.usage?.today ?? 0, limit: cfg.global_daily })}</p>
       <FormDialog open={platformOpen} onClose={() => setPlatformOpen(false)} title={t('aiset.platform_title')} testid="aiset-platform-dialog"
-        onSubmit={(reason: string) => { try { setPlatform.mutate({ platform: platformText !== null ? JSON.parse(platformText) as Record<string, unknown> : plat, reason, version: platformQ.data?.version }, { onSuccess: () => { toast(t('settings.audited')); setPlatformOpen(false); setPlatformText(null); setPlatformDraft(null); } }); } catch { /* invalid JSON is not saved */ } }}
+        onSubmit={(reason: string) => setPlatform.mutate({ platform: plat, reason, version: platformQ.data?.version }, { onSuccess: () => { toast(t('settings.audited')); setPlatformOpen(false); setPlatformDraft(null); } })}
         busy={setPlatform.isPending} error={setPlatform.isError ? errText(setPlatform.error, t) : null} submitLabel={t('common.save')} />
       <FormDialog open={open} onClose={() => setOpen(false)} title={t('aiset.save_title')} testid="aiset-dialog" onSubmit={save} busy={set.isPending} error={set.isError ? errText(set.error, t) : null} disabled={!ok} submitLabel={t('common.save')} />
       <FormDialog open={killOpen} onClose={() => setKillOpen(false)} title={t('aiset.kill_title')} testid="aiset-kill-dialog" onSubmit={kill} busy={set.isPending} error={set.isError ? errText(set.error, t) : null} submitLabel={t('aiset.kill')} />

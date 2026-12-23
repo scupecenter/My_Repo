@@ -576,6 +576,8 @@ export const OPS_CATALOGUE: { key: string; group: string; unit: string; default:
   { key: 'rate.export_per_minute', group: 'rates', unit: 'per_minute', default: 10, min: 0, max: 600 },
   { key: 'rate.import_per_minute', group: 'rates', unit: 'per_minute', default: 10, min: 0, max: 600 },
   { key: 'rate.search_per_minute', group: 'rates', unit: 'per_minute', default: 60, min: 0, max: 6000 },
+  { key: 'rate.global_per_minute', group: 'rates', unit: 'per_minute', default: 1200, min: 0, max: 60000 },
+  { key: 'rate.global_ip_per_minute', group: 'rates', unit: 'per_minute', default: 6000, min: 0, max: 300000 },
   { key: 'registers.custom_max', group: 'registers', unit: 'registers', default: 20, min: 1, max: 100 },
   { key: 'jobs.alert_lookback_hours', group: 'system', unit: 'hours', default: 24, min: 1, max: 168 },
 ];

@@ -47,6 +47,23 @@ describe('Settings, Limits', () => {
     await waitFor(() => expect(screen.queryByTestId('oplimits-stepup_seconds-custom')).toBeNull());
   });
 
+  it('shows the general rate limits and lets an admin remove one with 0 (ARCH46-25)', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    page();
+    expect(await screen.findByTestId('oplimits-group-rates')).toBeInTheDocument();
+    expect(screen.getByTestId('oplimits-rate_global_per_minute')).toHaveValue('1200');
+    expect(screen.getByTestId('oplimits-rate_global_ip_per_minute')).toHaveValue('6000');
+    await u.clear(screen.getByTestId('oplimits-rate_global_per_minute'));
+    await u.type(screen.getByTestId('oplimits-rate_global_per_minute'), '0');
+    await u.click(screen.getByTestId('oplimits-save'));
+    await api.post('/__mock/step-up');
+    await u.type(await screen.findByTestId('oplimits-dialog-reason'), 'Remove the general per-person limit');
+    await u.click(screen.getByTestId('oplimits-dialog-submit'));
+    expect(await screen.findByTestId('oplimits-rate_global_per_minute-custom')).toBeInTheDocument();
+    expect(screen.getByTestId('oplimits-rate_global_per_minute')).toHaveValue('0');
+  });
+
   it('refuses an absolute session shorter than the idle sign-out', async () => {
     await signIn('pm');
     const u = userEvent.setup();
