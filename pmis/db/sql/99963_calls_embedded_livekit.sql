@@ -1,4 +1,4 @@
--- 99990: embedded LiveKit mode for Connect calls (8064 completion). The deployment ships a LiveKit server and a
+-- 99963: embedded LiveKit mode for Connect calls (8064 completion). The deployment ships a LiveKit server and a
 -- coturn TURN relay (infra/docker/docker-compose.yml) whose keys the installer generates; with mode 'embedded'
 -- (the default) an admin only enables calls in Settings and no URL/key/secret is typed. Mode 'cloud' keeps the
 -- 8064 behaviour: URL, API key and the sealed secret entered on the settings screen (LiveKit Cloud or any
