@@ -27,14 +27,24 @@ export function AutomationSuite() {
   const [runs, setRuns] = useState<ReconciliationRun[]>([]);
   const [gate, setGate] = useState({ gate_key: '', subject_id: '', title: '', due_at: '' });
 
-  const load = async () => {
-    const s = await getAutomationSuite();
+  const applyLoaded = (s: Awaited<ReturnType<typeof getAutomationSuite>>,
+    a: Awaited<ReturnType<typeof listAutoAlerts>>,
+    pk: Awaited<ReturnType<typeof listCompliancePacks>>,
+    rn: Awaited<ReturnType<typeof listReconciliationRuns>>) => {
     setCfg(s.config); setVersion(s.version); setHasToken(s.has_jira_token);
-    setAlerts((await listAutoAlerts()).alerts);
-    setPacks((await listCompliancePacks()).packs);
-    setRuns((await listReconciliationRuns()).runs);
+    setAlerts(a.alerts); setPacks(pk.packs); setRuns(rn.runs);
   };
-  useEffect(() => { void load().catch(() => setMsg('Could not load.')); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const load = async () => {
+    applyLoaded(await getAutomationSuite(), await listAutoAlerts(),
+      await listCompliancePacks(), await listReconciliationRuns());
+  };
+  useEffect(() => {
+    let live = true;
+    Promise.all([getAutomationSuite(), listAutoAlerts(), listCompliancePacks(), listReconciliationRuns()])
+      .then(([s, a, pk, rn]) => { if (live) applyLoaded(s, a, pk, rn); })
+      .catch(() => { if (live) setMsg('Could not load.'); });
+    return () => { live = false; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!cfg) return <section className="card p-4" data-testid="page-automation-suite">{msg || L('Loading…', 'جارٍ التحميل…')}</section>;
   const set = (patch: Partial<AutomationSuiteConfig>) => setCfg({ ...cfg, ...patch });

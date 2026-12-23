@@ -1493,8 +1493,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
    * signed slack_dispatch job; a provider failure marks the row failed with the error. */
   async slackDispatchQueued(): Promise<{ sent: number; failed: number }> {
     let s: { enabled: boolean; config: Json; secret: string | null };
-    let webhookUrl = '';
-    let botToken = '';
+    let webhookUrl: string;
+    let botToken: string;
     try {
       ({ s, webhookUrl, botToken } = await this.slackSetting());
     } catch {

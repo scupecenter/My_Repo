@@ -67995,7 +67995,7 @@ components:
       required: [config, reason]
       properties:
         config: {type: object, additionalProperties: true}
-        jira_token: {type: [string, 'null'], description: Write-only; sealed at rest, never returned.}
+        jira_token: {type: [string, 'null'], description: 'Write-only; sealed at rest, never returned.'}
         clear_jira_token: {type: boolean}
         reason: {type: string, minLength: 3, maxLength: 1000}
     StageGateSettings:
