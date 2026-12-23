@@ -1,7 +1,8 @@
 import { Injectable } from "@nestjs/common";
+import { Prisma } from "../generated/prisma/client";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
-import { DbService } from "../db/db.service";
+import { DbCallService } from "../db/db-call.service";
 import { parse } from "../common/zod";
 import { changeLogQuerySchema } from "./change-log.schema";
 
@@ -12,7 +13,7 @@ import { changeLogQuerySchema } from "./change-log.schema";
 @Injectable()
 export class ChangeLogService {
   constructor(
-    private readonly db: DbService,
+    private readonly db: DbCallService,
     private readonly access: AccessService,
   ) {}
 
@@ -20,9 +21,7 @@ export class ChangeLogService {
   async get(auth: AuthContext, q: Record<string, unknown>) {
     await this.access.requireModuleView(auth, "admin.settings");
     const { scope, limit = 50 } = parse(changeLogQuerySchema, q);
-    const r = await this.db.tx.$queryRaw<
-      { j: unknown[] }[]
-    >`SELECT settings_change_log(${scope}::text, ${limit}::int) AS j`;
+    const r = await this.db.rows<{ j: unknown[] }>(Prisma.sql`SELECT settings_change_log(${scope}::text, ${limit}::int) AS j`);
     return { scope, items: r[0]!.j };
   }
 }
