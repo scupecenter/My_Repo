@@ -9,6 +9,7 @@ import {
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { useUnsavedGuard } from '@/lib/unsavedGuard';
 
 /**
  * Day-0 onboarding wizard (Settings > Client Setup > Day-0) and sector automation
@@ -29,6 +30,7 @@ export function Day0Wizard() {
   const [completing, setCompleting] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [draft, setDraft] = useState<Record<string, boolean> | null>(null);
+  useUnsavedGuard({ scope: 'settings', dirty: draft !== null, label: t('day0.title') });
   if (!q.data) return <section className="card p-4" data-testid="page-day0"><QueryFallback queries={[q]} testid="day0-loading" /></section>;
   const { settings, steps, completed_at } = q.data;
   const done = steps.filter((s) => s.status === 'done').length;
@@ -151,6 +153,10 @@ export function SectorBlueprints() {
   const [instancePick, setInstancePick] = useState<{ id: string; action: 'enable' | 'disable' | 'delete'; version: number } | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [draft, setDraft] = useState<Record<string, boolean | number> | null>(null);
+  const paramsEdited = pick !== null && (params.instance_code !== pick.id.slice(0, 40)
+    || params.register_key !== null || params.idle_days !== 7
+    || params.report_every_hours !== 168 || params.audience_module !== null);
+  useUnsavedGuard({ scope: 'settings', dirty: draft !== null || paramsEdited, label: t('blueprints.title') });
   if (!q.data) return <section className="card p-4" data-testid="page-blueprints"><QueryFallback queries={[q]} testid="bp-loading" /></section>;
   const { settings, blueprints, registers, instances } = q.data;
   const cur = draft ?? {
