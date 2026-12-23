@@ -63,7 +63,16 @@ export async function answerAnnouncements(page: Page, decision: 'agree' | 'disag
   let n = 0;
   for (;;) {
     const popup = page.getByTestId('ann-popup');
-    try { await popup.waitFor({ state: 'visible', timeout: n === 0 ? 5_000 : 1_500 }); } catch { return n; }
+    // Wait until the pending list has actually settled: either the pop-up is
+    // showing or the component's settled-none marker is present. A fixed
+    // short wait races the fetch under parallel-shard load and returns 0
+    // just before the blocking dialog lands (2026-12-23 #4375 Web e2e).
+    try {
+      await expect.poll(async () =>
+        (await popup.isVisible().catch(() => false)) || (await page.getByTestId('ann-popup-none').count()) > 0,
+      { timeout: 30_000 }).toBe(true);
+    } catch { return n; }
+    if (!(await popup.isVisible().catch(() => false))) return n;
     const title = await page.getByTestId('ann-popup-title').textContent();
     if (decision === 'agree') await page.getByTestId('ann-popup-agree').click();
     else { await page.getByTestId('ann-popup-disagree').click(); await page.getByTestId('ann-popup-note').fill(note); await page.getByTestId('ann-popup-submit').click(); }

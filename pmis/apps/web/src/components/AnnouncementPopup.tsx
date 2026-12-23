@@ -19,7 +19,17 @@ export function AnnouncementPopup() {
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [err, setErr] = useState<{ id: string; text: string } | null>(null);
   const item = q.data?.[0];
-  if (!item) return null;
+  if (!item) {
+    // Settled-none marker: without it, "no announcement" and "the pending
+    // list has not loaded yet" render identically (nothing), so a caller
+    // waiting to answer the pop-up cannot tell them apart and may move on
+    // before the blocking dialog lands (2026-12-23 #4375 Web e2e: the
+    // helper's 5s wait expired under 4-shard load, then the overlay
+    // intercepted the next click in 4 tests). Withheld while a fetch is in
+    // flight, so a stale cached empty list from a previous account on the
+    // same page never reads as settled either.
+    return q.isSuccess && !q.isFetching ? <span hidden data-testid="ann-popup-none" /> : null;
+  }
 
   const draft = drafts[item.id] ?? { mode: 'ask', note: '' };
   const set = (d: Partial<Draft>) => setDrafts((x) => ({ ...x, [item.id]: { ...draft, ...d } }));
