@@ -181,6 +181,7 @@ describe('migration 12702 contract', () => {
     expect(migration).toContain("to_regclass('public.outbound_deliveries')");
     expect(migration).toContain("'hourly', true)");
     expect(migration).not.toContain("'every 5 minutes'");
+    expect(migration).not.toContain('intfw_connections%ROWTYPE');
     expect(guard).toContain('CREATE TRIGGER z_outbound_suppression_guard BEFORE INSERT ON public.outbound_deliveries');
     expect(guard).toContain("('outbound.suppression', 'integrations'");
     expect(guard).toContain("('integrations.self_healing', 'integrations'");

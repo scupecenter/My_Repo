@@ -915,10 +915,13 @@ END $$;
 
 -- Automatic circuit-probe test record (AUTO-01): same write as
 -- intfw_test_record (9991) but proof is the signed self-healing job.
+-- cur is a plain record, not intfw_connections%ROWTYPE: that table is
+-- created by 9991, after 12702 in lexicographic order, and plpgsql
+-- resolves a %ROWTYPE declaration at CREATE FUNCTION time.
 CREATE OR REPLACE FUNCTION public.intfw_test_record_auto(p_key text, p_status text, p_detail text)
 RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE cur public.intfw_connections%ROWTYPE;
+DECLARE cur record;
 BEGIN
   IF public.app_ctx_get('job_name') NOT IN ('connector_self_healing', 'ext_verify') THEN
     RAISE EXCEPTION 'permission denied: automatic test record runs only as a signed self-healing job'
