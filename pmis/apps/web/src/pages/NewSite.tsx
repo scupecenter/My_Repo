@@ -1,5 +1,5 @@
 import { Check, FilePlus2, Pencil, Send, Trash2, Undo2 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { ApiError } from '@/api/client';
@@ -53,12 +53,11 @@ export function NewSite() {
   // D49: the live workflow version's lock mode preselects the Workflow Locks column of a NEW site (Strict stays the default; the person can change it on the form).
   const versions = useWorkflowVersions();
   const modeDefault = ((versions.data?.items ?? []).find((v) => v.is_current) as { lock_mode?: string } | undefined)?.lock_mode === 'open' ? 'Open' : '';
-  const seeded = useRef(false);
-  useEffect(() => {
-    if (seeded.current || !versions.data) return;
-    seeded.current = true;
-    if (modeDefault) setF((p) => (p.workflow_locks === '' && !p.site_code ? { ...p, workflow_locks: modeDefault } : p));
-  }, [versions.data, modeDefault]);
+  const [seeded, setSeeded] = useState(false);
+  if (!seeded && versions.data) {
+    setSeeded(true);
+    if (modeDefault && f.workflow_locks === '' && !f.site_code) setF((p) => ({ ...p, workflow_locks: modeDefault }));
+  }
   const [editing, setEditing] = useState<SiteDraft | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);

@@ -10,7 +10,7 @@ import { snagError } from '@/components/SiteSnags';
 import { db, save } from '@/mocks/db';
 import { resetQcMocks } from '@/mocks/handlers.qc';
 import { siteIdOf } from '@/mocks/sites';
-import { renderApp, signIn, pickSelect } from '@/test/utils';
+import { renderApp, signIn, pickSelect, selectHasOption } from '@/test/utils';
 import { Site } from './Site';
 
 /**
@@ -85,7 +85,7 @@ describe('P6: QC snags', () => {
     renderApp(<SiteAt />, { route: `/sites/${SITE}?tab=snags`, locale: 'ar' });
     const u = userEvent.setup();
     await u.click(await screen.findByTestId('snag-raise'));
-    expect(await screen.findByRole('option', { name: 'رئيسية' })).toBeInTheDocument();
+    expect(await selectHasOption(u, screen.getByTestId('snag-raise-severity'), 'رئيسية')).toBe(true);
     expect(screen.getByText('الخطورة')).toBeInTheDocument();
   });
 

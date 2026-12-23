@@ -1,10 +1,10 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { API_BASE } from '@/api/client';
 import { server } from '@/mocks/server';
-import { renderApp, signIn, pickSelect } from '@/test/utils';
+import { renderApp, signIn, pickSelect, selectHasOption } from '@/test/utils';
 import { RecordLinkSelect } from './P4cPanels';
 
 describe('RecordLinkSelect (D60, generic link picker)', () => {
@@ -17,7 +17,7 @@ describe('RecordLinkSelect (D60, generic link picker)', () => {
     let v: string | null = null;
     renderApp(<RecordLinkSelect registerKey="invoices" field="payment_ref_id" siteId="s1" value="" onChange={(n) => { v = n; }} editable targetLabel="procurement" />);
     const sel = await screen.findByTestId('reg-field-payment_ref_id');
-    await screen.findByText('PO-1 · PR-9');
+    await waitFor(async () => expect(await selectHasOption(userEvent, sel, 'PO-1 · PR-9')).toBe(true));
     await pickSelect(userEvent, sel, 'e2');
     expect(v).toBe('e2');
   });

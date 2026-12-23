@@ -9,7 +9,7 @@ import { isHidden, sectionsFor, validateRecord, visibleData } from '@/lib/regist
 import { recId, REGISTER_DEFS } from '@/mocks/registersData';
 import { siteIdOf } from '@/mocks/sites';
 import { db, save } from '@/mocks/db';
-import { renderApp, signIn, pickSelect } from '@/test/utils';
+import { renderApp, signIn, pickSelect, selectHasOption } from '@/test/utils';
 import { RegisterPage } from './Register';
 import { SettingsRoutes } from './settings/Settings';
 
@@ -93,7 +93,7 @@ describe('Q114: the Dismantle contractor comes from the Procurement order', () =
     const u = userEvent.setup();
     await pickSelect(u, await screen.findByTestId('reg-field-execution_mode', {}, { timeout: 15000 }), 'Outsourced');
     const sel = await screen.findByTestId('reg-field-procurement_order_id');
-    await waitFor(() => expect(within(sel).getByText(/WO-2026-061 · Desert Lift Services/)).toBeInTheDocument());
+    await waitFor(async () => expect(await selectHasOption(u, sel, /WO-2026-061 · Desert Lift Services/)).toBe(true));
     await pickSelect(u, sel, recId(16));
     expect(screen.getByTestId('reg-dismantle-contractor')).toHaveTextContent('Desert Lift Services');
     await u.click(screen.getByTestId('reg-save'));

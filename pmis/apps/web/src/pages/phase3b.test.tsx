@@ -459,8 +459,10 @@ describe('SLA rule sets', () => {
     await reasonAndSave(u, 'sla-create-dialog', 'Tighten A2');
     expect(await screen.findByTestId('sla-editor-status')).toHaveTextContent('Draft');
     // The start event is a picker of the workflow's task, milestone and gate codes.
-    const start = (await screen.findByTestId('sla-start-A2')) as HTMLSelectElement;
-    await waitFor(() => expect(within(start).getAllByRole('group').map((g) => g.getAttribute('label'))).toEqual(['Tasks', 'Milestones', 'Gates']));
+    const start = await screen.findByTestId('sla-start-A2');
+    await u.click(start);
+    await waitFor(() => expect([...document.querySelectorAll('.ui-select-group-label')].map((g) => g.textContent)).toEqual(['Tasks', 'Milestones', 'Gates']));
+    await u.keyboard('{Escape}');
     await setNum(u, 'sla-min-D14', '9');
     expect(screen.getByTestId('sla-err-D14')).toHaveTextContent('minimum must not exceed');
     expect(screen.getByTestId('sla-save')).toBeDisabled();
@@ -543,7 +545,7 @@ describe('weight sets', () => {
     const u = userEvent.setup();
     settings('weights');
     await u.click(await screen.findByTestId('weights-create-draft'));
-    expect(within(screen.getByTestId('weights-base')).getByText(/v2/)).toBeInTheDocument();
+    expect((await readSelectOptions(u, screen.getByTestId('weights-base'))).some((o) => /v2/.test(o.label))).toBe(true);
     await reasonAndSave(u, 'weights-create-dialog', 'Shift 1 point to CW');
     await setNum(u, 'weights-weight-a3', '6');
     expect(await screen.findByTestId('weights-sum-activities')).toHaveTextContent('101%');

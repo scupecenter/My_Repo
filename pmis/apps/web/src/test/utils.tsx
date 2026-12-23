@@ -50,7 +50,7 @@ export async function pickSelect(u: PickUser, el: HTMLElement, pick: SelectPick)
   const opts = Array.from(document.querySelectorAll<HTMLElement>('[role="option"]'));
   let target: HTMLElement | undefined;
   if (typeof pick === 'number') target = opts[pick];
-  else if (typeof pick === 'string') target = opts.find((o) => o.getAttribute('data-value') === pick);
+  else if (typeof pick === 'string') target = opts.find((o) => o.getAttribute('data-value') === pick) ?? opts.find((o) => (o.textContent ?? '').trim() === pick);
   else if (values) target = opts.find((o) => o.getAttribute('data-value') === values[0]);
   else if ('firstNonEmpty' in pick) target = opts.find((o) => (o.getAttribute('data-value') ?? '') !== '');
   else if ('name' in pick) {

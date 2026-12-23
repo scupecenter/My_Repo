@@ -156,9 +156,11 @@ describe('M4 Attendance', () => {
     const assign = screen.getByTestId('atts-linkage-assign') as HTMLButtonElement;
     expect(assign.disabled).toBe(true);
     const project = screen.getByTestId('atts-linkage-project');
-    await pickSelect(u, project, { firstNonEmpty: true });
+    if (project.getAttribute('role') === 'combobox') await pickSelect(u, project, { firstNonEmpty: true });
+    else await u.type(project, '00000000-0000-4000-8000-000000000101');
     const planItem = screen.getByTestId('atts-linkage-plan');
-    await pickSelect(u, planItem, { firstNonEmpty: true });
+    if (planItem.getAttribute('role') === 'combobox') await pickSelect(u, planItem, { firstNonEmpty: true });
+    else await u.type(planItem, '00000000-0000-4000-8000-000000000102');
     await u.type(screen.getByTestId('atts-linkage-request'), 'REQ-2499');
     fireEvent.change(screen.getByTestId('atts-linkage-due'), { target: { value: '2027-01-15' } });
     await waitFor(() => expect(assign.disabled).toBe(false));

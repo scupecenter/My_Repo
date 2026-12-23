@@ -84,6 +84,20 @@ describe('Radix Select native contracts (migration)', () => {
   });
 });
 
+describe('Radix Select re-pick', () => {
+  it('choosing the already-chosen value reports it again', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<Select aria-label="View" data-testid="repick" value="a" onChange={onChange}>
+      <option value="">Default</option><option value="a">A</option>
+    </Select>);
+    await user.click(screen.getByTestId('repick'));
+    await user.click(screen.getByRole('option', { name: 'A' }));
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange.mock.calls[0][0].target.value).toBe('a');
+  });
+});
+
 describe('Radix Tabs in RTL', () => {
   it('arrow keys follow the reading direction', async () => {
     document.documentElement.dir = 'rtl';

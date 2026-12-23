@@ -17,9 +17,10 @@ import { uiDir } from './dir';
  *  Home/End, typeahead, Escape), focus and the listbox semantics come from
  *  Radix; `dir` mirrors the panel and chevron in Arabic RTL. The empty value
  *  is the placeholder choice and round-trips as '' to the caller.
- *  `onBlur` fires when focus truly leaves the control, not when the panel
+ *  Choosing the already-chosen value again still reports it, so a saved
+ *  view can be re-applied. `onBlur` fires when focus truly leaves the control, not when the panel
  *  opens and takes focus, so inline editors can commit on blur as before. */
-export interface SelectOption { value: string; label: ReactNode; disabled?: boolean }
+export interface SelectOption { value: string; label: ReactNode; disabled?: boolean; title?: string; dataAttrs?: Record<string, string | undefined> }
 interface SelectProps {
   options?: SelectOption[];
   children?: ReactNode;
@@ -69,12 +70,14 @@ function nodesFromChildren(children: ReactNode): SelectNode[] {
     if (Array.isArray(node)) { node.forEach(walk); return; }
     if (!isValidElement(node)) return;
     const p = node.props as {
-      value?: string | number; label?: ReactNode; disabled?: boolean; children?: ReactNode;
+      value?: string | number; label?: ReactNode; disabled?: boolean; title?: string;
+      children?: ReactNode; [key: string]: unknown;
     };
     if (node.type === Fragment) { walk(p.children); return; }
     if (node.type === 'option') {
       // A native option without a value submits its text.
-      out.push({ kind: 'option', option: { value: String(p.value ?? textOf(p.children)), label: p.children ?? p.value, disabled: p.disabled } });
+      const dataAttrs = Object.fromEntries(Object.entries(p).filter(([k]) => k.startsWith('data-'))) as Record<string, string | undefined>;
+      out.push({ kind: 'option', option: { value: String(p.value ?? textOf(p.children)), label: p.children ?? p.value, disabled: p.disabled, title: p.title, dataAttrs } });
     } else if (node.type === 'optgroup') {
       const inner = nodesFromChildren(p.children);
       out.push({ kind: 'group', label: p.label, options: inner.flatMap((n) => (n.kind === 'option' ? [n.option] : n.options)) });
@@ -203,7 +206,7 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
     const renderOption = (o: SelectOption) => {
       const on = selected.includes(o.value);
       return (
-        <button key={o.value} type="button" role="option" aria-selected={on} data-value={o.value}
+        <button key={o.value} type="button" role="option" aria-selected={on} data-value={o.value} title={o.title} {...o.dataAttrs}
           disabled={disabled || o.disabled} tabIndex={on || o.value === firstEnabled ? 0 : -1}
           className="ui-select-item ui-select-multiple-item" onClick={() => toggle(o.value)}>
           <span>{o.label}</span>
@@ -234,7 +237,9 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
 
   const renderItem = (o: SelectOption) => (
     <RadixSelect.Item key={o.value} value={toRadix(o.value) as string} disabled={o.disabled}
-      data-value={o.value} className="ui-select-item">
+      data-value={o.value} title={o.title} {...o.dataAttrs} className="ui-select-item"
+      onPointerUp={() => { if (o.value === current) emit(o.value, [o.value]); }}
+      onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && o.value === current) emit(o.value, [o.value]); }}>
       <RadixSelect.ItemText>{o.label}</RadixSelect.ItemText>
       <RadixSelect.ItemIndicator className="ui-select-check"><Check aria-hidden="true" size={14} /></RadixSelect.ItemIndicator>
     </RadixSelect.Item>
@@ -256,7 +261,8 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
           <RadixSelect.Icon asChild><ChevronDown aria-hidden="true" size={16} className="ui-select-chevron" /></RadixSelect.Icon>
         </RadixSelect.Trigger>
         <RadixSelect.Portal>
-          <RadixSelect.Content position="popper" sideOffset={4} collisionPadding={8} className="ui-select-content pop">
+          <RadixSelect.Content position="popper" sideOffset={4} collisionPadding={8} className="ui-select-content pop"
+            onEscapeKeyDown={(e) => e.stopPropagation()}>
             <RadixSelect.Viewport className="ui-select-viewport">
               {nodes.map((n, i) => (n.kind === 'option' ? renderItem(n.option) : (
                 <RadixSelect.Group key={i}>

@@ -58,7 +58,7 @@ describe('Site Master wide table: bulk edit', () => {
     const dlg = await screen.findByTestId('bulk-edit');
     await pickSelect(userEvent, within(dlg).getByTestId('bulk-edit-field'), '33');
     const sel = within(dlg).getByTestId('bulk-edit-value');
-    expect(sel.tagName).toBe('SELECT');
+    expect(sel).toHaveAttribute('role', 'combobox');
     // S360-001 is outsourced and S360-002 internal: choosing "internal" changes only the first
     await pickSelect(userEvent, sel, 'internal');
     expect(within(dlg).getByTestId('bulk-edit-preview')).toHaveTextContent('1 sites will change, 1 skipped');

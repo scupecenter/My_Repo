@@ -8,7 +8,7 @@ import { api, API_BASE } from '@/api/client';
 import { AnnouncementPopup } from '@/components/AnnouncementPopup';
 import { uid } from '@/mocks/ids';
 import { server } from '@/mocks/server';
-import { renderApp, signIn, pickSelect } from '@/test/utils';
+import { renderApp, signIn, pickSelect, readSelectOptions } from '@/test/utils';
 import { AnnouncementResults } from './AnnouncementResults';
 import { Announcements } from './Announcements';
 import { Messages } from './Messages';
@@ -104,9 +104,13 @@ describe('messages', () => {
     const { unmount } = messagesAt();
     await u.click(await screen.findByTestId('messages-new'));
     const dlg = await screen.findByTestId('new-message');
-    await waitFor(() => expect(within(dlg).getByTestId('new-message-opt-1001')).toBeInTheDocument()); // my manager
-    expect(within(dlg).getByTestId('new-message-opt-1103')).toBeInTheDocument(); // my report
-    expect(within(dlg).queryByTestId('new-message-opt-1204')).toBeNull(); // not my contact
+    const recipients = await waitFor(async () => {
+      const opts = await readSelectOptions(u, within(dlg).getByTestId('new-message-to'));
+      expect(opts.map((o) => o.value)).toContain(uid('1001')); // my manager
+      return opts;
+    });
+    expect(recipients.map((o) => o.value)).toContain(uid('1103')); // my report
+    expect(recipients.map((o) => o.value)).not.toContain(uid('1204')); // not my contact
     expect(screen.getByTestId('new-message-submit')).toBeDisabled();
     await pickSelect(u, within(dlg).getByTestId('new-message-to'), uid('1001'));
     await u.type(within(dlg).getByTestId('new-message-subject'), 'Leave plan');
