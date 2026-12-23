@@ -449,14 +449,25 @@ BEGIN
 END $$;
 
 DO $$
-DECLARE t text; f text;
+DECLARE t text; f text; roles text;
 BEGIN
+  -- Role list built from pg_roles (as in 12526): at this lexicographic point
+  -- only some sham_*/pmis_* roles exist, and CREATE POLICY naming a missing
+  -- role fails the fresh-database gate.
+  SELECT string_agg(quote_ident(rolname), ', ' ORDER BY ord) INTO roles
+    FROM unnest(ARRAY['sham_app', 'pmis_app', 'sham_migrator', 'pmis_migrator',
+                      'sham_reset_owner', 'pmis_reset_owner', 'sham_definer', 'pmis_definer',
+                      'sham_identity_owner', 'pmis_identity_owner']) WITH ORDINALITY AS want(rolname, ord)
+   WHERE EXISTS (SELECT 1 FROM pg_roles WHERE pg_roles.rolname = want.rolname);
+  IF roles IS NULL THEN
+    RAISE EXCEPTION 'no application/owner role exists; refusing to create RLS policies without a TO clause';
+  END IF;
   FOREACH t IN ARRAY ARRAY['automation_suite_settings', 'auto_gate_watches', 'auto_sla_alerts',
                            'auto_compliance_packs', 'auto_reconciliation_runs'] LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format('DROP POLICY IF EXISTS rls_seed_write ON public.%I', t);
-    EXECUTE format('CREATE POLICY rls_seed_write ON public.%I FOR ALL TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding())', t);
+    EXECUTE format('CREATE POLICY rls_seed_write ON public.%I FOR ALL TO %s USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding())', t, roles);
     EXECUTE format('ALTER TABLE public.%I OWNER TO pmis_definer', t);
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO pmis_definer', t);
