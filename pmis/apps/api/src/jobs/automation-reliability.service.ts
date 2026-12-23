@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import { problems } from '../common/problem';
 import { parse, reasonSchema, uuidSchema } from '../common/zod';
-import { DbService } from '../db/db.service';
+import { DbCallService } from '../db/db-call.service';
 
 /**
  * OPS-01..OPS-05 automation/integration reliability (migration 99980).
@@ -87,7 +87,7 @@ function uuidParam(id: string, path = '/id'): string {
 @Injectable()
 export class AutomationReliabilityService {
   constructor(
-    private readonly db: DbService,
+    private readonly dbCall: DbCallService,
     private readonly access: AccessService,
   ) {}
 
@@ -106,8 +106,8 @@ export class AutomationReliabilityService {
   }
 
   private async door<T>(sql: Prisma.Sql): Promise<T> {
-    const rows = await this.db.tx.$queryRaw<{ j: T }[]>(sql);
-    return rows[0]!.j;
+    // The one SQL door (decision 520 area 4): no raw query in this file.
+    return this.dbCall.json<T>(sql);
   }
 
   /** GET /settings/automation-reliability: settings, counts, journal, policies, review queue, sagas, identities, ownership, dry-runs, catalogues. */
@@ -122,7 +122,7 @@ export class AutomationReliabilityService {
     const b = parse(settingsSchema, raw);
     const { reason: r, ...cfg } = b;
     return this.door(Prisma.sql`
-      SELECT admin_set_automation_reliability_settings(${JSON.stringify(cfg)}::jsonb, ${r}::text) AS j`);
+      SELECT admin_save_automation_reliability_settings(${JSON.stringify(cfg)}::jsonb, ${r}::text) AS j`);
   }
 
   /** OPS-01 adapter: decide one envelope before emitting. Suppression is a result, never a throw. */

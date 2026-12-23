@@ -6854,6 +6854,7 @@
     "t_the_project_data_reset_is_waiting_before_it_can_run": "إعادة ضبط بيانات المشروع تنتظر قبل أن تُنفَّذ",
     "t_a_running_order_no_longer_matches_its_team_or_contract": "أمر جارٍ لم يعد يطابق فريقه أو عقده",
     "t_an_email_could_not_be_delivered": "تعذّر تسليم رسالة بريد",
+    "p_email_address_suppressed": "تم كبح عنوان بريد إلكتروني ({{x}})",
     "t_assignment_requested": "طُلب إسناد",
     "t_access_requested": "طلب صلاحية",
     "t_access_granted": "مُنحت الصلاحية",

@@ -10,6 +10,11 @@ import { HYBRID, isRealJob } from '@/lib/hybrid';
 export const REAL_API_AUTH_USERS = [
   // Steering committee (migration 12340): the unified screen and its decision doors pass through to the real server.
   ['get', '/steering-committee'],
+  ['get', '/steering-committee/unification'],
+  ['put', '/steering-committee/unification/settings'],
+  ['post', '/steering-committee/unification/backfill'],
+  ['post', '/steering-committee/unification/proposals'],
+  ['post', '/steering-committee/unification/decisions'],
   ['put', '/steering-committee'],
   ['put', '/steering-committee/settings'],
   ['post', '/steering-committee/activation-wipe'],
@@ -916,6 +921,16 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/calendar/engine'],
   ['get', '/settings/mail-policy'],
   ['put', '/settings/mail-policy'],
+  // Security completion (99985): secret registry, mail bounce, build guard, signed bounce webhook.
+  ['get', '/settings/secrets'],
+  ['post', '/settings/secrets/:key/rotation'],
+  ['get', '/settings/mail-bounce'],
+  ['put', '/settings/mail-bounce'],
+  ['post', '/settings/mail-bounce/suppressions'],
+  ['post', '/mail/bounce-webhook'],
+  ['get', '/settings/build-guard'],
+  ['put', '/settings/build-guard'],
+  ['post', '/settings/build-guard/verify-token'],
   ['get', '/settings/approvals/limits'],
   ['put', '/settings/approvals/limits'],
   // Contract 0.15.660: project start checklist

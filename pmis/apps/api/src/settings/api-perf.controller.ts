@@ -2,7 +2,8 @@ import { Body, Controller, Get, HttpCode, Param, Post, Put, Query } from '@nestj
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { problems } from '../common/problem';
-import { DbService } from '../db/db.service';
+import { Prisma } from '../generated/prisma/client';
+import { DbCallService } from '../db/db-call.service';
 
 /**
  * API performance measurement settings, per-route percentiles and aggregated
@@ -13,7 +14,7 @@ import { DbService } from '../db/db.service';
  */
 @Controller('settings/api-perf')
 export class ApiPerfController {
-  constructor(private readonly db: DbService) {}
+  constructor(private readonly db: DbCallService) {}
 
   private guard(auth: AuthContext): void {
     if (auth.apiToken || auth.state.guest) throw problems.forbidden();
@@ -32,8 +33,8 @@ export class ApiPerfController {
   async summary(@Auth() auth: AuthContext, @Query('window_hours') windowHours?: string) {
     this.guard(auth);
     const hours = Math.min(2160, Math.max(1, Math.trunc(Number(windowHours)) || 24));
-    const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
-      SELECT perf_summary_json(${hours}::integer) AS j`;
+    const rows = await this.db.rows<{ j: Record<string, unknown> }>(Prisma.sql`
+      SELECT perf_summary_json(${hours}::integer) AS j`);
     return rows[0]?.j ?? { settings: {}, routes: [], alerts: [] };
   }
 
@@ -41,8 +42,8 @@ export class ApiPerfController {
   async saveSettings(@Auth() auth: AuthContext, @Body() body: unknown) {
     this.guard(auth);
     const { reason, settings } = this.reasonOf(body);
-    const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
-      SELECT admin_set_perf_settings(${JSON.stringify(settings)}::jsonb, ${reason}::text) AS j`;
+    const rows = await this.db.rows<{ j: Record<string, unknown> }>(Prisma.sql`
+      SELECT admin_set_perf_settings(${JSON.stringify(settings)}::jsonb, ${reason}::text) AS j`);
     return rows[0]?.j ?? {};
   }
 
@@ -51,8 +52,8 @@ export class ApiPerfController {
   async ack(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
     this.guard(auth);
     const { reason } = this.reasonOf(body);
-    const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
-      SELECT perf_ack_alert(${id}::uuid, ${reason}::text) AS j`;
+    const rows = await this.db.rows<{ j: Record<string, unknown> }>(Prisma.sql`
+      SELECT perf_ack_alert(${id}::uuid, ${reason}::text) AS j`);
     return rows[0]?.j ?? { alerts: [] };
   }
 }

@@ -40,6 +40,18 @@ export class DbCallService {
     return rows[0]!.r;
   }
 
+  /**
+   * Single result value (the `r` column) on the plain client, outside any
+   * request transaction: the session-less doors (the signed mail bounce
+   * webhook, its configuration and secret reads) and audit writes that must
+   * survive the request transaction rolling back (a refused build attempt).
+   * The definer function itself is the guard; no session context is carried.
+   */
+  async clientResult<T>(sql: Prisma.Sql): Promise<T> {
+    const rows = await this.db.client.$queryRaw<{ r: T }[]>(sql);
+    return rows[0]!.r;
+  }
+
   async call<T>(auth: AuthContext, sql: Prisma.Sql, claimedRef?: (id: string) => Promise<unknown>): Promise<T> {
     // In deferred mode (@ExternalCall: no request transaction is open) the
     // savepoint, the call and its release/rollback must still run in ONE

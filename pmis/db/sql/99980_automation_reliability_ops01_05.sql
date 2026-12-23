@@ -73,10 +73,18 @@ ON CONFLICT (key) DO NOTHING;
 INSERT INTO public.settings_registry (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at) VALUES
   ('automation.reliability', 'automation', 'object',
    '{"enabled": true, "echo_guard_enabled": true, "default_max_hop_depth": 8, "max_hop_depth_ceiling": 32, "conflict_default_strategy": "manual_review", "conflict_review_sla_hours": 72, "saga_max_attempts_default": 3, "saga_retry_minutes": 15, "saga_compensation_alert": true, "ownership_transfer_enabled": true, "dry_run_max_targets": 500, "dry_run_required_before_activation": false, "dry_run_valid_hours": 24, "version": 0}'::jsonb,
-   'admin_set_automation_reliability_settings', '/settings/automation-reliability',
+   'admin_save_automation_reliability_settings', '/settings/automation-reliability',
    'Automation reliability OPS-01..05 settings (echo guard, conflict default, saga retries, ownership transfer, dry-run gate).',
    '99980_automation_reliability_ops01_05', now())
 ON CONFLICT (key) DO NOTHING;
+
+-- Repeat-safe on a database that already ran the earlier draft of this
+-- migration: the registry names the current owner door (decision 520
+-- guardrail 2: no new admin_set_* door; the settings write door is
+-- admin_save_* like admin_save_setting).
+UPDATE public.settings_registry
+   SET owner_door = 'admin_save_automation_reliability_settings', updated_at = now()
+ WHERE key = 'automation.reliability';
 
 -- ------------------------------------------------------------------ tables
 CREATE TABLE IF NOT EXISTS public.automation_event_journal (
@@ -322,7 +330,8 @@ BEGIN
 END $$;
 
 -- ------------------------------------------------------------------ settings door
-CREATE OR REPLACE FUNCTION public.admin_set_automation_reliability_settings(p_cfg jsonb, p_reason text) RETURNS jsonb
+DROP FUNCTION IF EXISTS public.admin_set_automation_reliability_settings(jsonb, text);
+CREATE OR REPLACE FUNCTION public.admin_save_automation_reliability_settings(p_cfg jsonb, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE before jsonb; after jsonb;
 BEGIN
@@ -1166,7 +1175,7 @@ BEGIN
     'automation_reliability_cfg()', 'automation_reliability_alert(text,text)',
     'automation_reliability_require_view()', 'automation_reliability_require_edit()',
     'automation_reliability_require_actor()',
-    'admin_set_automation_reliability_settings(jsonb,text)',
+    'admin_save_automation_reliability_settings(jsonb,text)',
     'automation_event_guard(jsonb)',
     'automation_emit_event(text,text,jsonb,text)',
     'admin_save_conflict_policy(jsonb,text,uuid,integer)',
@@ -1190,7 +1199,7 @@ BEGIN
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     FOREACH f IN ARRAY ARRAY[
-      'automation_reliability_cfg()', 'admin_set_automation_reliability_settings(jsonb,text)',
+      'automation_reliability_cfg()', 'admin_save_automation_reliability_settings(jsonb,text)',
       'automation_event_guard(jsonb)', 'automation_emit_event(text,text,jsonb,text)',
       'admin_save_conflict_policy(jsonb,text,uuid,integer)', 'admin_delete_conflict_policy(uuid,text)',
       'integration_conflict_evaluate(jsonb)', 'admin_conflict_review_decide(uuid,jsonb,text)',
@@ -1206,7 +1215,7 @@ BEGIN
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
     FOREACH f IN ARRAY ARRAY[
-      'automation_reliability_cfg()', 'admin_set_automation_reliability_settings(jsonb,text)',
+      'automation_reliability_cfg()', 'admin_save_automation_reliability_settings(jsonb,text)',
       'automation_event_guard(jsonb)', 'automation_emit_event(text,text,jsonb,text)',
       'admin_save_conflict_policy(jsonb,text,uuid,integer)', 'admin_delete_conflict_policy(uuid,text)',
       'integration_conflict_evaluate(jsonb)', 'admin_conflict_review_decide(uuid,jsonb,text)',
