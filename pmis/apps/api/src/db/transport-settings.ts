@@ -5,7 +5,7 @@ import type { MailConfig, WebPushConfig } from '../config/config';
 import type { AppConfig } from '../config/config';
 import type { DbService } from './db.service';
 import { mapDbError } from '../common/db-errors';
-import { problems } from '../common/problem';
+import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
 
 /**
@@ -76,6 +76,18 @@ export async function saveTransport(
   raw: unknown,
 ): Promise<Record<string, unknown>> {
   const b = parse(saveSchema(channel), raw);
+  // 99985: one permission per secret — saving the SMTP/VAPID secret needs that
+  // secret's own edit right (System Admins pass), not settings admin alone.
+  // Guarded so a database that has not applied 99985 yet keeps today's door.
+  const can = await db.tx.$queryRaw<{ ok: boolean }[]>(
+    Prisma.sql`SELECT CASE WHEN to_regprocedure('public.secret_can(text,text)') IS NULL THEN true
+                          ELSE public.secret_can(${'transport.' + channel}::text, 'edit') END AS ok`)
+    .then((r) => r[0]?.ok === true).catch(() => true);
+  if (!can) {
+    throw new ProblemException(403, 'action_forbidden', {
+      detail: `You do not hold the permission for the ${channel} secret.`,
+    });
+  }
   if (channel === 'vapid' && b.secret && !/^[A-Za-z0-9_-]{40,50}$/.test(b.secret)) {
     throw problems.validation([{ path: '/secret', code: 'invalid', message: 'The VAPID private key.' }]);
   }
