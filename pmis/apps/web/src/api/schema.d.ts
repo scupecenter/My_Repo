@@ -2484,7 +2484,9 @@ export interface paths {
          * Enable and configure one external integration (reason, audited)
          * @description 0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `kind` is `scim`, `esign`, `erp`, `jira`, `release`, `teams`, `slack`, `zoom` or `google_meet` (404 `not_found`
          *     otherwise). `enabled`, a `config` object for the kind (https URLs only), an optional `secret` (16 to 2000 characters; leaving it out keeps the
-         *     stored one, `clear_secret` true drops it) and `reason` (3 to 1000 characters).
+         *     stored one, `clear_secret` true drops it) and `reason` (3 to 1000 characters). For `jira`, enabling (or changing base_url, project_key or the
+         *     secret while enabled) additionally requires a sealed secret and a successful POST .../jira/test of exactly those values less than 10 minutes
+         *     earlier; otherwise 422 and nothing is saved.
          */
         put: operations["saveExternalIntegration"];
         post?: never;
@@ -2547,13 +2549,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        get?: never;
+        put?: never;
         /**
          * Run one Jira sync pass now (reason, audited)
          * @description 0.15.9625. System Admin (403 `action_forbidden` otherwise). Runs one sync pass on the stored direction and conflict policy; a pass already running answers with due false. `reason` 3 to 1000 characters.
          */
         post: operations["jiraSyncNow"];
-        put?: never;
-        get?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2587,12 +2589,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Test the Jira connection before activation (reason, audited)
-         * @description 0.15.9625. System Admin (403 `action_forbidden` otherwise). Tests the draft config/secret from the settings screen when given, else the stored ones, against the Jira project endpoint over pinned https with the public-address check. The secret is never returned; a provider failure answers 200 with ok false and the reason. Missing base_url, project_key or secret is 422. `reason` 3 to 1000 characters.
-         */
         get?: never;
         put?: never;
+        /**
+         * Test the Jira connection before activation (reason, audited)
+         * @description 0.15.9625. System Admin (403 `action_forbidden` otherwise). Tests the draft config/secret from the settings screen when given, else the stored ones, against the Jira project endpoint over pinned https with the public-address check. The secret is never returned; a provider failure answers 200 with ok false and the reason and revokes any earlier proof for that exact connection. A success stores a server-only activation proof bound to the tested base_url, project_key and secret for 10 minutes and answers activation_proof_expires_at; enabling Jira without such a fresh proof is refused. Missing base_url, project_key or secret is 422. `reason` 3 to 1000 characters.
+         */
         post: operations["jiraTestConnection"];
         delete?: never;
         options?: never;
@@ -2607,13 +2609,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        get?: never;
+        put?: never;
+        post?: never;
         /**
          * Delete the Jira connection and wipe its secret (reason, audited)
          * @description 0.15.9625. System Admin (403 `action_forbidden` otherwise). Disables Jira, empties its config and wipes the sealed secret in one audited save; sync links and run history stay as records. `reason` 3 to 1000 characters.
          */
-        get?: never;
-        put?: never;
-        post?: never;
         delete: operations["jiraDeleteConnection"];
         options?: never;
         head?: never;
@@ -2647,12 +2649,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        get?: never;
+        put?: never;
         /**
          * Import Jira links from the system template (reason, audited)
          * @description 0.15.9625. System Admin (403 `action_forbidden` otherwise). Only template jira-import version 1 is accepted; a wrong identity or version is refused whole (422). Valid rows are imported through the link door; refused rows return with row number and reason, never a silent partial. `reason` 3 to 1000 characters.
          */
-        get?: never;
-        put?: never;
         post: operations["jiraImportLinks"];
         delete?: never;
         options?: never;
@@ -79106,77 +79108,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
-    getJiraSyncStatus: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The sync state. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["JiraSyncStatus"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    getJiraIssues: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The mirrored issues. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["JiraIssueList"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    runJiraSync: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["JiraRunInput"];
-            };
-        };
-        responses: {
-            /** @description The run outcome. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["JiraRunResult"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
     savePmiUncertaintySettings: {
         parameters: {
             query?: never;
@@ -83267,44 +83198,6 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    teamsNotify: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** @enum {string} */
-                    event_type: "task_created" | "task_completed" | "task_overdue" | "record_submitted" | "record_approved" | "sla_breach" | "release_published" | "meeting_created" | "meeting_cancelled" | "meeting_decision" | "minutes_ready" | "recording_ready" | "transcript_ready";
-                    /** @enum {string} */
-                    entity_type?: "task" | "record" | "site" | "contractor" | "invoice" | "document";
-                    local_id?: string;
-                    title: string;
-                    text?: string;
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Posted (or recorded failed). */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
     jiraSyncNow: {
         parameters: {
             query?: never;
@@ -83456,7 +83349,9 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** @enum {string} */
                     template: "jira-import";
+                    /** @enum {integer} */
                     version: 1;
                     rows: {
                         [key: string]: unknown;
@@ -83467,6 +83362,44 @@ export interface operations {
         };
         responses: {
             /** @description Imported and rejected counts with per-row errors. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    teamsNotify: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    event_type: "task_created" | "task_completed" | "task_overdue" | "record_submitted" | "record_approved" | "sla_breach" | "release_published" | "meeting_created" | "meeting_cancelled" | "meeting_decision" | "minutes_ready" | "recording_ready" | "transcript_ready";
+                    /** @enum {string} */
+                    entity_type?: "task" | "record" | "site" | "contractor" | "invoice" | "document";
+                    local_id?: string;
+                    title: string;
+                    text?: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Posted (or recorded failed). */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -142495,6 +142428,77 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getJiraSyncStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sync state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JiraSyncStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getJiraIssues: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The mirrored issues. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JiraIssueList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    runJiraSync: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JiraRunInput"];
+            };
+        };
+        responses: {
+            /** @description The run outcome. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JiraRunResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
     };
