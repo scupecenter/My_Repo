@@ -348,8 +348,8 @@ CREATE OR REPLACE FUNCTION public.automation_event_guard(p jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
   cfg jsonb := public.automation_reliability_cfg();
-  origin text := left(coalesce(nullif(btrim(p ->> 'origin_actor'), ''), nullif(btrim(p ->> 'actor'), ''), 'unknown'), 160);
-  actor text := left(coalesce(nullif(btrim(p ->> 'actor'), ''), origin), 160);
+  v_origin text := left(coalesce(nullif(btrim(p ->> 'origin_actor'), ''), nullif(btrim(p ->> 'actor'), ''), 'unknown'), 160);
+  v_actor text := left(coalesce(nullif(btrim(p ->> 'actor'), ''), v_origin), 160);
   corr uuid;
   hop int := least(greatest(coalesce((p ->> 'hop_depth')::int, 0), 0), 1000);
   max_hop int := least(
@@ -370,12 +370,12 @@ BEGIN
     decision := 'suppressed_hop'; why := 'hop_depth ' || hop || ' exceeds max_hop_depth ' || max_hop;
   ELSE
     SELECT min(j.hop_depth) INTO first_hop FROM public.automation_event_journal j
-     WHERE j.correlation_id = corr AND j.actor = actor AND j.decision = 'accepted';
+     WHERE j.correlation_id = corr AND j.actor = v_actor AND j.decision = 'accepted';
     IF first_hop IS NOT NULL AND hop > first_hop THEN
       decision := 'suppressed_echo';
-      why := 'actor ' || actor || ' re-enters correlation at hop ' || hop || ' (first hop ' || first_hop || ')';
+      why := 'actor ' || v_actor || ' re-enters correlation at hop ' || hop || ' (first hop ' || first_hop || ')';
     ELSIF EXISTS (SELECT 1 FROM public.automation_event_journal j
-                   WHERE j.correlation_id = corr AND j.actor = actor AND j.decision = 'accepted'
+                   WHERE j.correlation_id = corr AND j.actor = v_actor AND j.decision = 'accepted'
                      AND j.source = coalesce(p ->> 'source', '') AND j.event = coalesce(p ->> 'event', '')
                      AND j.subject_key = coalesce(p ->> 'subject_key', '') AND j.hop_depth = hop) THEN
       decision := 'duplicate'; why := 'same envelope already accepted';
@@ -385,10 +385,10 @@ BEGIN
   END IF;
   INSERT INTO public.automation_event_journal
     (correlation_id, origin_actor, actor, source, event, subject_key, hop_depth, max_hop_depth, decision, reason)
-  VALUES (corr, origin, actor, left(coalesce(p ->> 'source', ''), 120), left(coalesce(p ->> 'event', ''), 120),
+  VALUES (corr, v_origin, v_actor, left(coalesce(p ->> 'source', ''), 120), left(coalesce(p ->> 'event', ''), 120),
           left(coalesce(p ->> 'subject_key', ''), 240), hop, max_hop, decision, why);
   RETURN jsonb_build_object('decision', decision, 'accepted', decision IN ('accepted', 'duplicate'),
-    'correlation_id', corr, 'origin_actor', origin, 'actor', actor,
+    'correlation_id', corr, 'origin_actor', v_origin, 'actor', v_actor,
     'hop_depth', hop, 'max_hop_depth', max_hop, 'reason', why);
 END $$;
 

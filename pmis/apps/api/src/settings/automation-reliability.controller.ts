@@ -100,6 +100,7 @@ export class AutomationReliabilityController {
   }
 
   @Post('dry-runs')
+  @HttpCode(200)
   dryRun(@Body() body: unknown) {
     return this.svc.dryRun(body);
   }
