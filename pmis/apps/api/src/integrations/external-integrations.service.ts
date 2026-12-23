@@ -936,6 +936,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     if (system === 'erp') {
       const provider = erpProviderFromConfig(s.config);
       if (isNativeErpProvider(provider)) {
+        if (!s.secret || erpAuthFromConfig(s.config).type === 'none') {
+          return 'integration is not fully configured: the native ERP adapter requires a sealed credential';
+        }
         return pushNativeErpPayload(erpNativeConfig(s.config, provider), s.config.base_url as string, authHeaders, payload);
       }
     }

@@ -106,6 +106,13 @@ describe('native probe, health and wiring', () => {
     expect(client).toContain('x-csrf-token');
     expect(client).toContain('if-match');
     expect(client).not.toContain("'/sync'");
+    // A native adapter never passes or runs anonymously, and a failed page
+    // fails the whole read instead of storing a truncated item master.
+    expect(sync).toContain('can never pass the native connection test');
+    expect(sync).toContain('cfg.authType === "none") return null');
+    expect(ext).toContain('the native ERP adapter requires a sealed credential');
+    expect(client).not.toContain('out.length ? out : null');
+    expect(client).toContain('descEtag');
   });
 
   it('invalid native settings fall back to provider defaults, never to a free URL', () => {

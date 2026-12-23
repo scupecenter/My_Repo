@@ -86,7 +86,10 @@ export async function fetchNativeErpItems(
       ? sapItemsUrl(baseUrl, cfg, pageSize, offset, sinceIso)
       : oracleItemsUrl(baseUrl, cfg, pageSize, offset, sinceIso);
     const payload = jsonOf(await nativeRequest(url, "GET", authHeaders));
-    if (payload === null) return out.length ? out : null;
+    // Any failed page fails the whole read: a partial item master must never
+    // be stored as a successful sync (it would advance the delta watermark
+    // past items that were never read). The caller dead-letters and retries.
+    if (payload === null) return null;
     const page = cfg.provider === "sap" ? parseSapItems(payload, cfg) : parseOracleItems(payload);
     out.push(...page);
     if (page.length < pageSize) break;
@@ -130,15 +133,21 @@ async function pushSapItem(
   const patched = await nativeRequest(sapItemUrl(baseUrl, cfg, item.item_code), "PATCH", authHeaders,
     { ...writeHeaders, ...(typeof etag === "string" ? { "if-match": etag } : {}) }, sapUpdatePayload(item));
   if (!patched || !ok2xx(patched.status)) return `SAP update ${item.item_code} answered ${patched?.status ?? "unreachable"}`;
-  const desc = await nativeRequest(sapDescriptionUrl(baseUrl, cfg, item.item_code), "PATCH", authHeaders,
-    writeHeaders, { ProductDescription: item.name });
-  if (desc && desc.status === 404) {
+  const descRead = await nativeRequest(sapDescriptionUrl(baseUrl, cfg, item.item_code), "GET", authHeaders, writeHeaders);
+  if (!descRead) return `SAP description ${item.item_code} unreachable`;
+  if (descRead.status === 404) {
     const made = await nativeRequest(
       sapDescriptionSetUrl(baseUrl, cfg),
       "POST", authHeaders, writeHeaders, sapDescriptionPayload(item, cfg));
     if (!made || !ok2xx(made.status)) return `SAP description ${item.item_code} answered ${made?.status ?? "unreachable"}`;
-  } else if (!desc || !ok2xx(desc.status)) {
-    return `SAP description ${item.item_code} answered ${desc?.status ?? "unreachable"}`;
+  } else if (descRead.status === 200) {
+    const descEtag = descRead.headers.etag;
+    const desc = await nativeRequest(sapDescriptionUrl(baseUrl, cfg, item.item_code), "PATCH", authHeaders,
+      { ...writeHeaders, ...(typeof descEtag === "string" ? { "if-match": descEtag } : {}) },
+      { ProductDescription: item.name });
+    if (!desc || !ok2xx(desc.status)) return `SAP description ${item.item_code} answered ${desc?.status ?? "unreachable"}`;
+  } else {
+    return `SAP description ${item.item_code} answered ${descRead.status}`;
   }
   return null;
 }

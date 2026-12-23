@@ -149,9 +149,13 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     // Native adapters prove the credential through the provider protocol itself
     // (SAP OData $metadata, Oracle Fusion items page): a wrong secret answers
     // 401/403 and the test fails, even before any item read.
-    const probe = cfg && isNativeErpProvider(cfg.provider) && cfg.baseUrl && cfg.secret
-      ? await probeNativeErp(cfg.native, cfg.baseUrl,
-          erpAuthHeaders({ type: cfg.authType, header: cfg.authHeader, prefix: cfg.authPrefix }, cfg.secret))
+    const probe = cfg && isNativeErpProvider(cfg.provider)
+      ? cfg.baseUrl && cfg.secret && cfg.authType !== "none"
+        ? await probeNativeErp(cfg.native, cfg.baseUrl,
+            erpAuthHeaders({ type: cfg.authType, header: cfg.authHeader, prefix: cfg.authPrefix }, cfg.secret))
+        : { ok: false, status: "not_configured", http_status: null,
+            detail: "SAP S/4HANA OData and Oracle Fusion REST require a sealed credential; auth type none or a missing secret can never pass the native connection test.",
+            protocol: cfg.native.protocol }
       : null;
     const fetched = probe && !probe.ok ? null : await this.fetchRaw(false);
     const items = fetched?.items ?? null;
@@ -217,6 +221,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     const cfg = known ?? (await this.ext.erpConnection(job).catch(() => null));
     if (!cfg?.baseUrl || (cfg.authType !== "none" && !cfg.secret)) return null;
     if (isNativeErpProvider(cfg.provider)) {
+      if (!cfg.secret || cfg.authType === "none") return null;
       // SAP OData / Oracle Fusion REST paged read; delta mode filters from the
       // last successful sync recorded in job_runs (erp_sync_info_json).
       let since: string | null = null;
@@ -266,6 +271,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     Promise<{ ok: boolean; pushed: number; errors: string[] }> {
     if (!cfg.baseUrl || (cfg.authType !== "none" && !cfg.secret)) return { ok: false, pushed: 0, errors: ["ERP not configured"] };
     if (isNativeErpProvider(cfg.provider)) {
+      if (!cfg.secret || cfg.authType === "none") return { ok: false, pushed: 0, errors: ["Native ERP adapter requires a sealed credential"] };
       const r = await pushNativeErpItems(cfg.native, cfg.baseUrl,
         erpAuthHeaders({ type: cfg.authType, header: cfg.authHeader, prefix: cfg.authPrefix }, cfg.secret), items);
       return { ok: r.failed === 0, pushed: r.pushed, errors: r.errors };
@@ -341,7 +347,8 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
       fetched: 0, stored: 0, skipped: 0, conflicts: 0, pushed: 0, push_status: "skipped",
     };
     const run = await this.runs.start("erp_sync");
-    if (!cfg || !erpRunAllowed(cfg.enabled, cfg.baseUrl, cfg.secret, cfg.authType)) {
+    if (!cfg || !erpRunAllowed(cfg.enabled, cfg.baseUrl, cfg.secret, cfg.authType)
+      || (isNativeErpProvider(cfg.provider) && (!cfg.secret || cfg.authType === "none"))) {
       await this.runs.finish(run, "failed", 0, cfg && !cfg.enabled ? "ERP integration is off" : "ERP not configured or not reachable", { ...out });
       return out;
     }
