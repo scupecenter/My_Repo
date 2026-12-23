@@ -3265,7 +3265,7 @@ export interface paths {
         put?: never;
         /**
          * Test the SharePoint/OneDrive connection now (reason, audited)
-         * @description 0.15.99985. System Admin. `kind` is `sharepoint` or `onedrive`, off until an admin enables and configures it; the outcome is recorded. `reason` 3 to 1000 characters.
+         * @description 0.15.99977. System Admin. `kind` is `sharepoint` or `onedrive`, off until an admin enables and configures it; the outcome is recorded. `reason` 3 to 1000 characters.
          */
         post: operations["testM365FilesConnection"];
         delete?: never;
@@ -3283,7 +3283,7 @@ export interface paths {
         };
         /**
          * The SharePoint/OneDrive connection status
-         * @description 0.15.99985. System Admin. `Cache-Control: no-store`.
+         * @description 0.15.99977. System Admin. `Cache-Control: no-store`.
          */
         get: operations["getM365FilesStatus"];
         put?: never;
@@ -3303,7 +3303,7 @@ export interface paths {
         };
         /**
          * List files and folders of the configured drive or site
-         * @description 0.15.99985. System Admin. Optional `path` or `parent_item_id`; `Cache-Control: no-store`.
+         * @description 0.15.99977. System Admin. Optional `path` or `parent_item_id`; `Cache-Control: no-store`.
          */
         get: operations["listM365FilesItems"];
         put?: never;
@@ -3323,21 +3323,21 @@ export interface paths {
         };
         /**
          * One file or folder item
-         * @description 0.15.99985. System Admin. 404 `not_found` for an unknown item. `Cache-Control: no-store`.
+         * @description 0.15.99977. System Admin. 404 `not_found` for an unknown item. `Cache-Control: no-store`.
          */
         get: operations["getM365FilesItem"];
         put?: never;
         post?: never;
         /**
          * Delete one item (reason, audited)
-         * @description 0.15.99985. System Admin. `reason` 3 to 1000 characters.
+         * @description 0.15.99977. System Admin. `reason` 3 to 1000 characters.
          */
         delete: operations["deleteM365FilesItem"];
         options?: never;
         head?: never;
         /**
          * Rename or move one item (reason, audited)
-         * @description 0.15.99985. System Admin. A new `name` or a target `parent_item_id` is required; `reason` 3 to 1000 characters.
+         * @description 0.15.99977. System Admin. A new `name` or a target `parent_item_id` is required; `reason` 3 to 1000 characters.
          */
         patch: operations["patchM365FilesItem"];
         trace?: never;
@@ -3353,7 +3353,7 @@ export interface paths {
         put?: never;
         /**
          * Create a folder (reason, audited)
-         * @description 0.15.99985. System Admin. `name` without path characters, optional `parent_path` or `parent_item_id`; `reason` 3 to 1000 characters.
+         * @description 0.15.99977. System Admin. `name` without path characters, optional `parent_path` or `parent_item_id`; `reason` 3 to 1000 characters.
          */
         post: operations["createM365FilesFolder"];
         delete?: never;
@@ -3373,7 +3373,7 @@ export interface paths {
         put?: never;
         /**
          * Upload a file (reason, audited)
-         * @description 0.15.99985. System Admin. `name` and base64 `content_base64`, optional folder, content type, conflict behaviour and entity link; `reason` 3 to 1000 characters.
+         * @description 0.15.99977. System Admin. `name` and base64 `content_base64`, optional folder, content type, conflict behaviour and entity link; `reason` 3 to 1000 characters.
          */
         post: operations["uploadM365FilesItem"];
         delete?: never;
@@ -3391,7 +3391,7 @@ export interface paths {
         };
         /**
          * The download URL of one item
-         * @description 0.15.99985. System Admin. 404 `not_found` for an unknown item. `Cache-Control: no-store`.
+         * @description 0.15.99977. System Admin. 404 `not_found` for an unknown item. `Cache-Control: no-store`.
          */
         get: operations["downloadM365FilesItem"];
         put?: never;
@@ -3413,7 +3413,7 @@ export interface paths {
         put?: never;
         /**
          * Copy one item to a folder (reason, audited)
-         * @description 0.15.99985. System Admin. Optional target folder and `new_name`; the Graph copy is polled to completion. `reason` 3 to 1000 characters.
+         * @description 0.15.99977. System Admin. Optional target folder and `new_name`; the Graph copy is polled to completion. `reason` 3 to 1000 characters.
          */
         post: operations["copyM365FilesItem"];
         delete?: never;
@@ -3431,7 +3431,7 @@ export interface paths {
         };
         /**
          * The permissions of one item
-         * @description 0.15.99985. System Admin. `Cache-Control: no-store`.
+         * @description 0.15.99977. System Admin. `Cache-Control: no-store`.
          */
         get: operations["listM365FilesPermissions"];
         put?: never;
@@ -3453,7 +3453,7 @@ export interface paths {
         put?: never;
         /**
          * Invite people to one item (reason, audited)
-         * @description 0.15.99985. System Admin. `recipients` (1 to 50 emails), `roles` read/write, sign-in and invitation switches, optional message; `reason` 3 to 1000 characters.
+         * @description 0.15.99977. System Admin. `recipients` (1 to 50 emails), `roles` read/write, sign-in and invitation switches, optional message; `reason` 3 to 1000 characters.
          */
         post: operations["inviteM365FilesItem"];
         delete?: never;
@@ -3473,7 +3473,7 @@ export interface paths {
         put?: never;
         /**
          * Create a sharing link for one item (reason, audited)
-         * @description 0.15.99985. System Admin. Optional `type` (view, edit or embed), `scope` (anonymous, organization or users), `password` and `expiration`; `reason` 3 to 1000 characters.
+         * @description 0.15.99977. System Admin. Optional `type` (view, edit or embed), `scope` (anonymous, organization or users), `password` and `expiration`; `reason` 3 to 1000 characters.
          */
         post: operations["shareLinkM365FilesItem"];
         delete?: never;
@@ -3494,7 +3494,7 @@ export interface paths {
         post?: never;
         /**
          * Remove one permission from an item (reason, audited)
-         * @description 0.15.99985. System Admin. `reason` 3 to 1000 characters.
+         * @description 0.15.99977. System Admin. `reason` 3 to 1000 characters.
          */
         delete: operations["deleteM365FilesPermission"];
         options?: never;
@@ -3511,13 +3511,13 @@ export interface paths {
         };
         /**
          * The record links of this file integration
-         * @description 0.15.99985. System Admin. `Cache-Control: no-store`.
+         * @description 0.15.99977. System Admin. `Cache-Control: no-store`.
          */
         get: operations["listM365FilesLinks"];
         put?: never;
         /**
          * Link a file item to a local record (reason, audited)
-         * @description 0.15.99985. System Admin. `entity_type`, `local_id` and `item_id`, optional `relation`; `reason` 3 to 1000 characters.
+         * @description 0.15.99977. System Admin. `entity_type`, `local_id` and `item_id`, optional `relation`; `reason` 3 to 1000 characters.
          */
         post: operations["linkM365FilesItem"];
         delete?: never;
@@ -3538,7 +3538,7 @@ export interface paths {
         post?: never;
         /**
          * Remove one record link (reason, audited)
-         * @description 0.15.99985. System Admin. `reason` 3 to 1000 characters.
+         * @description 0.15.99977. System Admin. `reason` 3 to 1000 characters.
          */
         delete: operations["unlinkM365FilesItem"];
         options?: never;
@@ -3557,7 +3557,7 @@ export interface paths {
         put?: never;
         /**
          * Upload and link the decision document (reason, audited)
-         * @description 0.15.99985. System Admin. Optional `file_name`; `reason` 3 to 1000 characters.
+         * @description 0.15.99977. System Admin. Optional `file_name`; `reason` 3 to 1000 characters.
          */
         post: operations["linkM365DecisionDocument"];
         delete?: never;
@@ -3577,7 +3577,7 @@ export interface paths {
         put?: never;
         /**
          * Process the decision-document queue now (reason, audited)
-         * @description 0.15.99985. System Admin. The automatic m365_files worker is the normal path; this is the manual override. `reason` 3 to 1000 characters.
+         * @description 0.15.99977. System Admin. The automatic m365_files worker is the normal path; this is the manual override. `reason` 3 to 1000 characters.
          */
         post: operations["processM365DecisionQueue"];
         delete?: never;
@@ -3597,7 +3597,7 @@ export interface paths {
         put?: never;
         /**
          * Start delegated Microsoft Graph OAuth (reason, audited)
-         * @description 0.15.99985. System Admin. Answers the authorize URL; `reason` 3 to 1000 characters.
+         * @description 0.15.99977. System Admin. Answers the authorize URL; `reason` 3 to 1000 characters.
          */
         post: operations["startM365FilesOauth"];
         delete?: never;
@@ -3617,7 +3617,7 @@ export interface paths {
         put?: never;
         /**
          * Complete delegated Microsoft Graph OAuth (reason, audited)
-         * @description 0.15.99985. System Admin. The `code` and single-use `state` from the provider redirect; tokens are stored encrypted, never returned. `reason` 3 to 1000 characters.
+         * @description 0.15.99977. System Admin. The `code` and single-use `state` from the provider redirect; tokens are stored encrypted, never returned. `reason` 3 to 1000 characters.
          */
         post: operations["callbackM365FilesOauth"];
         delete?: never;
@@ -3635,7 +3635,7 @@ export interface paths {
         };
         /**
          * The file event log of this integration
-         * @description 0.15.99985. System Admin. `Cache-Control: no-store`.
+         * @description 0.15.99977. System Admin. `Cache-Control: no-store`.
          */
         get: operations["listM365FilesEvents"];
         put?: never;
@@ -3655,7 +3655,7 @@ export interface paths {
         };
         /**
          * Document libraries of the configured site or owner, for the admin to pick one
-         * @description 0.15.99985. System Admin. The picked library id is stored as `drive_id` with its
+         * @description 0.15.99977. System Admin. The picked library id is stored as `drive_id` with its
          *     `library_name` in Settings; `selected` marks the current one. `Cache-Control: no-store`.
          */
         get: operations["listM365FilesLibraries"];
@@ -3678,7 +3678,7 @@ export interface paths {
         put?: never;
         /**
          * Create the default folder chain for a project, record or register (reason, audited)
-         * @description 0.15.99985. System Admin. The folder path comes from the Settings template for the
+         * @description 0.15.99977. System Admin. The folder path comes from the Settings template for the
          *     entity type (`project_folder_template`, `record_folder_template`,
          *     `register_folder_template`; placeholders `{name}` `{local_id}` `{register}` `{year}`),
          *     the standard subfolders are created inside it, and the folder is linked to the entity.
@@ -3702,7 +3702,7 @@ export interface paths {
         put?: never;
         /**
          * Run one two-way synchronization pass now (reason, audited)
-         * @description 0.15.99985. System Admin. Direction, conflict policy, interval, delete propagation,
+         * @description 0.15.99977. System Admin. Direction, conflict policy, interval, delete propagation,
          *     sync folder and item cap are Settings rules; `dry_run` returns the plan and writes
          *     nothing. The scheduled pass runs on the same rules as the signed job. `reason` 3 to
          *     1000 characters.
@@ -3725,7 +3725,7 @@ export interface paths {
         put?: never;
         /**
          * Live upload and download test of the configured library (reason, audited)
-         * @description 0.15.99985. System Admin. Uploads a probe file, downloads it back through Graph,
+         * @description 0.15.99977. System Admin. Uploads a probe file, downloads it back through Graph,
          *     verifies byte equality by SHA-256, then deletes the probe unless `keep_file` is true.
          *     `reason` 3 to 1000 characters.
          */

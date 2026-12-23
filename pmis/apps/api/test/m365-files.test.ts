@@ -11,7 +11,7 @@ import {
 const root = join(__dirname, '..', '..', '..');
 const read = (p: string) => readFileSync(join(root, p), 'utf8');
 
-describe('SharePoint / OneDrive Graph helpers (migration 99985)', () => {
+describe('SharePoint / OneDrive Graph helpers (migration 99977)', () => {
   it('activation only: a complete admin config has nothing missing, an empty one lists every value', () => {
     const sp = m365Config({
       tenant_id: 'tenant-1', client_id: 'client-1', site_hostname: 'contoso.sharepoint.com',
@@ -162,9 +162,9 @@ describe('SharePoint libraries, default folders and two-way sync rules (point 22
   });
 });
 
-describe('SharePoint / OneDrive wiring (migration 99985)', () => {
-  const migration = read('apps/api/prisma/migrations/99985_m365_files_sharepoint_onedrive/migration.sql');
-  const mirror = read('db/sql/99985_m365_files_sharepoint_onedrive.sql');
+describe('SharePoint / OneDrive wiring (migration 99977)', () => {
+  const migration = read('apps/api/prisma/migrations/99977_m365_files_sharepoint_onedrive/migration.sql');
+  const mirror = read('db/sql/99977_m365_files_sharepoint_onedrive.sql');
   const service = read('apps/api/src/integrations/m365-files.service.ts');
   const controller = read('apps/api/src/settings/m365-files-settings.controller.ts');
   const settingsProviders = read('apps/api/src/settings/settings-controllers.providers.ts');
@@ -204,7 +204,7 @@ describe('SharePoint / OneDrive wiring (migration 99985)', () => {
 import { afterEach, vi } from 'vitest';
 import { M365FilesService } from '../src/integrations/m365-files.service';
 
-describe('SharePoint / OneDrive journey with a mock Graph provider (migration 99985)', () => {
+describe('SharePoint / OneDrive journey with a mock Graph provider (migration 99977)', () => {
   afterEach(() => { vi.unstubAllGlobals(); });
 
   function harness(enabled = true) {

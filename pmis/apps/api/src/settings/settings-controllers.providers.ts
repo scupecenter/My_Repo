@@ -71,7 +71,7 @@ import { SlackSettingsController } from './slack-settings.controller';
 import { TeamsSettingsController } from './teams-settings.controller';
 import { ZoomSettingsController } from './zoom-settings.controller';
 import { GoogleMeetSettingsController } from './google-meet-settings.controller';
-import { M365FilesController } from './m365-files-settings.controller'; // 99985 sharepoint/onedrive (own line)
+import { M365FilesController } from './m365-files-settings.controller'; // 99977 sharepoint/onedrive (own line)
 import { IntegrationFrameworkController } from './integration-framework.controller';
 import { ForecastMethodController } from './forecast-method.controller';
 import { CurveSourceController } from './curve-source.controller';
