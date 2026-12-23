@@ -1,7 +1,7 @@
--- 99990_steering_unification_registry_guard (carrier #4270): late binding for migration 12623.
+-- 99970_steering_unification_registry_guard (carrier #4270): late binding for migration 12623.
 -- Renumbered from 99997 on the union with main 823613693785: 99997 is
--- ai_governance_default_on on main; 99990 is free and sorts after 9639/12623.
--- Mirror: db/sql/99990_steering_unification_registry_guard.sql (kept byte-identical).
+-- ai_governance_default_on on main; 99970 is free and sorts after 9639/12623.
+-- Mirror: db/sql/99970_steering_unification_registry_guard.sql (kept byte-identical).
 -- 12623 replays before 9639 (settings registry) in lexicographic migration order, so the
 -- settings-registry declaration for steering.unification (seeded by 12623) is bound here,
 -- after the registry exists; the data-reset grant and policy for steering_origin_links are
@@ -12,7 +12,7 @@ SELECT set_config('app.region_ids', '*', true);
 
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
-  ('steering.unification', 'steering', 'object', '{"enabled":true,"mirror_legacy_to_steering":true,"mirror_steering_to_legacy":true,"default_committee_code":"unified-steering","default_committee_name_en":"Unified Steering Committee","default_committee_name_ar":"اللجنة التوجيهية الموحدة","route_proposals_to_plc_decisions":true,"route_decisions_to_pmo_register":true,"route_decisions_to_initiation":true,"route_votes_to_plc22":true,"route_votes_to_plc_decisions":true,"version":0}'::jsonb, 'steering_unification_settings_save', '/steering-committee', 'Committee/decision unification (migration 12623, wave 5a): steering_* is the one actual reference; the nine legacy committee/decision tables mirror into it and native steering proposals/decisions/votes route back, both directions, no data or function lost.', 'steering unification registry guard (99990): key seeded by 12623 before the settings registry, declared with its seed default', now(), ARRAY['global'], '{"required_keys":["enabled","version"]}'::jsonb, '{"control":"json","section":"steering","label_en":"Committee and decision unification","label_ar":"توحيد اللجان والقرارات","order":110}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/steering-committee","en":"Steering committee screen","ar":"شاشة اللجنة التوجيهية"}]'::jsonb)
+  ('steering.unification', 'steering', 'object', '{"enabled":true,"mirror_legacy_to_steering":true,"mirror_steering_to_legacy":true,"default_committee_code":"unified-steering","default_committee_name_en":"Unified Steering Committee","default_committee_name_ar":"اللجنة التوجيهية الموحدة","route_proposals_to_plc_decisions":true,"route_decisions_to_pmo_register":true,"route_decisions_to_initiation":true,"route_votes_to_plc22":true,"route_votes_to_plc_decisions":true,"version":0}'::jsonb, 'steering_unification_settings_save', '/steering-committee', 'Committee/decision unification (migration 12623, wave 5a): steering_* is the one actual reference; the nine legacy committee/decision tables mirror into it and native steering proposals/decisions/votes route back, both directions, no data or function lost.', 'steering unification registry guard (99970): key seeded by 12623 before the settings registry, declared with its seed default', now(), ARRAY['global'], '{"required_keys":["enabled","version"]}'::jsonb, '{"control":"json","section":"steering","label_en":"Committee and decision unification","label_ar":"توحيد اللجان والقرارات","order":110}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/steering-committee","en":"Steering committee screen","ar":"شاشة اللجنة التوجيهية"}]'::jsonb)
 ON CONFLICT (key) DO NOTHING;
 
 DO $$ DECLARE r text; BEGIN
@@ -58,6 +58,6 @@ END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 SELECT 'steering_unification_registry_guard_applied', 'setting', 'steering.unification',
-        jsonb_build_object('guard', 99990),
-        'Migration 99990: steering.unification settings-registry declaration and steering_origin_links data-reset grant bound after the registry exists.'
+        jsonb_build_object('guard', 99970),
+        'Migration 99970: steering.unification settings-registry declaration and steering_origin_links data-reset grant bound after the registry exists.'
 WHERE NOT EXISTS (SELECT 1 FROM audit_log WHERE action = 'steering_unification_registry_guard_applied');

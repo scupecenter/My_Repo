@@ -112,7 +112,7 @@ VALUES ('steering.unification',
 ON CONFLICT (key) DO NOTHING;
 
 -- Guarded: migration folders run in name order, so 12623 replays before the
--- settings registry (9639) on a fresh install; 99990 declares the key there,
+-- settings registry (9639) on a fresh install; 99970 declares the key there,
 -- and on an existing install this insert runs.
 DO $$
 BEGIN
