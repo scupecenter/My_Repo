@@ -1,6 +1,6 @@
--- 99977_m365_files_sharepoint_onedrive: SharePoint and OneDrive as external integration kinds (off by default).
--- Mirror: db/sql/99977_m365_files_sharepoint_onedrive.sql (kept identical to
--- prisma/migrations/99977_m365_files_sharepoint_onedrive/migration.sql).
+-- 99966_m365_files_sharepoint_onedrive: SharePoint and OneDrive as external integration kinds (off by default).
+-- Mirror: db/sql/99966_m365_files_sharepoint_onedrive.sql (kept identical to
+-- prisma/migrations/99966_m365_files_sharepoint_onedrive/migration.sql).
 --
 -- WHAT THIS CHANGES. SharePoint and OneDrive join the external integrations (migration 4296) as kinds
 -- 'sharepoint' (display order 22) and 'onedrive' (display order 23), after Teams (9619), Slack (9986), Zoom (99988) and Google Meet (99989).
