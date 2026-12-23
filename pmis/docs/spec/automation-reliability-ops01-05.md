@@ -1,8 +1,8 @@
 # Automation reliability OPS-01..OPS-05
 
-Migration `99990_automation_reliability_ops01_05` (mirror
-`db/sql/99990_automation_reliability_ops01_05.sql`), contract
-`0.15.99990`, screen Settings > Alerts > Automation reliability
+Migration `12704_automation_reliability_ops01_05` (mirror
+`db/sql/12704_automation_reliability_ops01_05.sql`), contract
+`0.15.12704`, screen Settings > Alerts > Automation reliability
 (`/admin/settings/alerts/automation-reliability`), API
 `/settings/automation-reliability`.
 
