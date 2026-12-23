@@ -1,0 +1,212 @@
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Prisma } from '../generated/prisma/client';
+import { z } from 'zod';
+import { AccessService } from '../access/access.service';
+import type { AuthContext } from '../auth/auth.types';
+import { APP_CONFIG, type AppConfig } from '../config/config';
+import { problems } from '../common/problem';
+import { parse } from '../common/zod';
+import { DbService } from '../db/db.service';
+import { AutomationFlowsService } from '../jobs/automation-flows.service';
+import { gated } from '../jobs/job-gate';
+import { JobRegistryService } from '../jobs/job-registry.service';
+import { JobRunsService } from '../jobs/job-runs.service';
+import { JobsService } from '../jobs/jobs.service';
+import { classifyConnector, classifyJob, healthWord, type JobSubject } from './silent-failure';
+import {
+  normalizeRule, normalizeTowerSettings, orderedEngines, RULE_ENGINE_ADAPTERS,
+  type RuleEngineKey, type TowerSettings,
+} from './rules-engine';
+
+const reason = z.string().trim().min(3).max(1000);
+const settingsBody = z.object({
+  reason,
+  settings: z.object({
+    enabled: z.boolean().optional(), silent_enabled: z.boolean().optional(), notify_admins: z.boolean().optional(),
+    heartbeat_stale_minutes: z.number().int().min(5).max(10080).optional(),
+    success_stale_hours: z.number().int().min(1).max(720).optional(),
+    connector_stale_hours: z.number().int().min(1).max(720).optional(),
+    alert_repeat_hours: z.number().int().min(1).max(720).optional(),
+    scan_interval_minutes: z.number().int().min(1).max(1440).optional(),
+    engines: z.record(z.enum(['automation_flows', 'alert_rules', 'derive_rules', 'link_triggers']),
+      z.object({ enabled: z.boolean().optional(), priority: z.number().int().min(1).max(999).optional() }).strict()).optional(),
+  }).strict(),
+}).strict();
+const toggleBody = z.object({ reason, code: z.string().regex(/^[a-z][a-z0-9_]{1,60}$/), is_active: z.boolean() }).strict();
+const retryBody = z.object({ reason, code: z.string().regex(/^[a-z][a-z0-9_]{1,60}$/) }).strict();
+
+/** Codes the tower can really re-run now, through their existing runners. */
+export const RETRYABLE_CODES = [
+  'daily', 'automation_flows', 'security_alerts', 'backup_check', 'log_purge',
+  'daily_plan', 'historical_waiver_expire', 'silent_failure_monitor',
+] as const;
+
+/**
+ * Automation Control Tower (100000): one read model over loops, jobs,
+ * connectors, escalation, health and the four rule engines, plus the unified
+ * settings door, the existing job-registry switch, and audited retry through
+ * the existing runners. It owns no second store: settings, alerts and audit
+ * live in the database doors of migration 100000; rule saves stay on each
+ * engine's own door (see rules-engine.ts adapters).
+ */
+@Injectable()
+export class AutomationTowerService {
+  private readonly log = new Logger('AutomationTower');
+  private timer: NodeJS.Timeout | undefined;
+  private lastScanAt = 0;
+
+  constructor(
+    private readonly db: DbService,
+    private readonly access: AccessService,
+    private readonly registry: JobRegistryService,
+    private readonly runs: JobRunsService,
+    private readonly jobs: JobsService,
+    private readonly flows: AutomationFlowsService,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
+  ) {}
+
+  onApplicationBootstrap(): void {
+    if (!this.config.jobsEnabled) return;
+    // Tick every minute; the settings interval decides when a scan is due, so
+    // an admin change applies without a restart. gated() enforces the registry
+    // switch and the single-operation lock, like every other loop.
+    this.timer = setInterval(() => void this.maybeScan(), 60_000);
+    this.timer.unref();
+  }
+
+  onModuleDestroy(): void {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = undefined;
+  }
+
+  private async maybeScan(): Promise<void> {
+    try {
+      const cfg = await this.cfg();
+      if (!cfg.enabled || !cfg.silent_enabled) return;
+      if (Date.now() - this.lastScanAt < cfg.scan_interval_minutes * 60_000) return;
+      this.lastScanAt = Date.now();
+      await gated(this.db, 'silent_failure_monitor', () => this.scanNow());
+    } catch (e) {
+      this.log.warn(`silent failure scan failed: ${e instanceof Error ? e.message.split('\n')[0] : 'unknown'}`);
+    }
+  }
+
+  /** One recorded scan pass; the database function owns alerting and audit. */
+  scanNow(): Promise<number | null> {
+    return this.runs.run('silent_failure_monitor', async (tx) =>
+      Number((await tx.$queryRaw<{ n: bigint }[]>`SELECT silent_failure_scan() AS n`)[0]?.n ?? 0));
+  }
+
+  async cfg(): Promise<TowerSettings> {
+    const rows = await this.db.client.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT automation_tower_cfg() AS j`);
+    return normalizeTowerSettings(rows[0]?.j);
+  }
+
+  private async engineRules(key: RuleEngineKey, settings: TowerSettings) {
+    const adapter = RULE_ENGINE_ADAPTERS.find((a) => a.key === key)!;
+    try {
+      const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+        Prisma.sql`SELECT ${Prisma.raw(adapter.list_sql)} AS j`);
+      const j = (rows[0]?.j ?? {}) as Record<string, unknown>;
+      const list = (Array.isArray(j) ? j : (j.rules ?? j.items ?? [])) as Record<string, unknown>[];
+      const rules = (Array.isArray(list) ? list : []).map((r) => normalizeRule(key, r ?? {}, settings));
+      return { ...adapter, setting: settings.engines[key], rules, total: rules.length,
+               effective: rules.filter((r) => r.effective_enabled).length, error: null as string | null };
+    } catch {
+      return { ...adapter, setting: settings.engines[key], rules: [], total: 0, effective: 0, error: 'unavailable' };
+    }
+  }
+
+  async tower(auth: AuthContext) {
+    await this.access.requireAnyModuleView(auth, ['admin.settings']);
+    const settings = await this.cfg();
+    const now = new Date();
+    const registry = await this.registry.list() as { version?: number; can_edit?: boolean; items?: Record<string, unknown>[] };
+    const runRows = await this.db.tx.$queryRaw<{
+      name: string; last_heartbeat: Date | null; last_success: Date | null; last_outcome: string | null;
+    }[]>(Prisma.sql`
+      SELECT r.code AS name,
+             (SELECT max(started_at) FROM job_runs x WHERE x.name = r.code) AS last_heartbeat,
+             (SELECT max(finished_at) FROM job_runs x WHERE x.name = r.code AND x.outcome = 'ok') AS last_success,
+             (SELECT outcome FROM job_runs x WHERE x.name = r.code ORDER BY started_at DESC LIMIT 1) AS last_outcome
+        FROM job_registry r ORDER BY r.code`);
+    const runsByCode = new Map(runRows.map((r) => [r.name, r]));
+    const jobs = (registry.items ?? []).map((item) => {
+      const subject: JobSubject = {
+        code: String(item.code), is_active: item.is_active !== false, cadence: String(item.cadence ?? ''),
+        last_heartbeat: runsByCode.get(String(item.code))?.last_heartbeat?.toISOString() ?? null,
+        last_success: runsByCode.get(String(item.code))?.last_success?.toISOString() ?? null,
+        last_outcome: runsByCode.get(String(item.code))?.last_outcome ?? null,
+      };
+      return { ...item, ...subject, ...classifyJob(subject, settings, now),
+               retryable: (RETRYABLE_CODES as readonly string[]).includes(subject.code) };
+    });
+    const connectors = (await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
+      SELECT key, kind, display_name_en, display_name_ar, state, health, error_code, last_seen_at, error_since
+        FROM pmo_connectors ORDER BY sort_order, key`).catch(() => [] as Record<string, unknown>[]))
+      .map((c) => ({ ...c, last_seen_at: c.last_seen_at instanceof Date ? c.last_seen_at.toISOString() : c.last_seen_at,
+                      freshness: classifyConnector(
+                        c.last_seen_at instanceof Date ? c.last_seen_at.toISOString() : (c.last_seen_at as string | null), settings, now) }));
+    const escalation = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
+      SELECT coalesce((SELECT value FROM settings WHERE key = 'notifications.escalation'), '[]'::jsonb) AS j`)
+      .then((r) => r[0]?.j ?? []).catch(() => []);
+    const alerts = await this.db.tx.$queryRaw<{ j: { open: number; items: unknown[] } }[]>(
+      Prisma.sql`SELECT automation_silent_alerts_json() AS j`).then((r) => r[0]!.j).catch(() => ({ open: 0, items: [] }));
+    const engines = [];
+    for (const a of orderedEngines(settings)) engines.push(await this.engineRules(a.key, settings));
+    return {
+      settings, can_edit: registry.can_edit === true, registry_version: registry.version ?? null,
+      health: healthWord(settings, alerts.open),
+      engines, jobs, connectors, escalation, silent_alerts: alerts,
+      summary: {
+        jobs_total: jobs.length, jobs_active: jobs.filter((j) => j.is_active).length,
+        jobs_stale: jobs.filter((j) => j.alerts.length > 0).length,
+        connectors_total: connectors.length, connectors_stale: connectors.filter((c) => c.freshness === 'stale').length,
+        rules_total: engines.reduce((n, e) => n + e.total, 0),
+        rules_effective: engines.reduce((n, e) => n + e.effective, 0),
+        open_silent_alerts: alerts.open,
+      },
+    };
+  }
+
+  async setSettings(raw: unknown) {
+    await this.access.requireAdmin('settings', 'edit');
+    const b = parse(settingsBody, raw);
+    const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
+      SELECT admin_set_automation_tower_settings(${JSON.stringify(b.settings)}::jsonb, ${b.reason}::text) AS j`);
+    return rows[0]!.j;
+  }
+
+  /** Enable/disable one loop through the existing audited registry door. */
+  async toggleJob(auth: AuthContext, raw: unknown) {
+    const b = parse(toggleBody, raw);
+    const current = await this.registry.list() as { version?: number; items?: { code: string; is_active: boolean }[] };
+    const items = (current.items ?? []).map((i) => ({
+      code: i.code, is_active: i.code === b.code ? b.is_active : i.is_active,
+    }));
+    if (!items.some((i) => i.code === b.code)) throw problems.notFound('The job code does not exist.');
+    return this.registry.save(auth, undefined, { jobs: items, reason: b.reason, version: current.version });
+  }
+
+  /** Audited retry through the existing runner of the code; never a fake run. */
+  async retry(auth: AuthContext, raw: unknown) {
+    await this.access.requireAdmin('settings', 'edit');
+    const b = parse(retryBody, raw);
+    if (!(RETRYABLE_CODES as readonly string[]).includes(b.code)) {
+      throw problems.validation([{ path: '/code', code: 'invalid',
+        message: `Retry is available for: ${RETRYABLE_CODES.join(', ')}.` }]);
+    }
+    await this.db.tx.$queryRaw(Prisma.sql`
+      SELECT log_audit_write('automation_tower_retry', 'job', ${b.code}::text, NULL,
+        ${JSON.stringify({ code: b.code, by: auth.user.id })}::jsonb, ${b.reason}::text) AS j`);
+    const result = b.code === 'daily' ? await this.jobs.runOnce()
+      : b.code === 'automation_flows' ? await this.runs.run('automation_flows', (tx) => this.flows.runDaily(tx))
+      : b.code === 'security_alerts' ? await this.runs.evaluateAlerts()
+      : b.code === 'backup_check' ? await this.runs.backupMissingCheck()
+      : b.code === 'log_purge' ? await this.runs.purgeAll().then(() => 1)
+      : b.code === 'daily_plan' ? await this.runs.dailyPlanTick()
+      : b.code === 'historical_waiver_expire' ? await this.runs.expireHistoricalWaiver()
+      : await this.scanNow();
+    return { code: b.code, result: result ?? null, ok: result !== null && result !== undefined };
+  }
+}

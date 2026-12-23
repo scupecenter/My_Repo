@@ -1,0 +1,42 @@
+import { Body, Controller, Get, Post, Put } from '@nestjs/common';
+import type { AuthContext } from '../auth/auth.types';
+import { Auth } from '../auth/decorators';
+import { AutomationTowerService } from './automation-tower.service';
+
+/**
+ * Automation Control Tower (100000): loops/jobs/connectors/escalation/health
+ * and the four rule engines on one screen. Reads need admin.settings view;
+ * settings, toggle and retry need admin.settings edit (database doors and the
+ * existing registry door enforce it again), every write carries a reason and
+ * is audited. The session guard is global.
+ */
+@Controller('settings/automation-tower')
+export class AutomationTowerController {
+  constructor(private readonly svc: AutomationTowerService) {}
+
+  @Get()
+  tower(@Auth() auth: AuthContext) {
+    return this.svc.tower(auth);
+  }
+
+  @Put('settings')
+  setSettings(@Body() body: unknown) {
+    return this.svc.setSettings(body);
+  }
+
+  @Post('jobs/toggle')
+  toggleJob(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.toggleJob(auth, body);
+  }
+
+  @Post('jobs/retry')
+  retry(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.retry(auth, body);
+  }
+
+  /** Run the silent-failure scan now: the monitor's retry, same audit/reason. */
+  @Post('silent-scan')
+  silentScan(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.retry(auth, { ...(body as Record<string, unknown>), code: 'silent_failure_monitor' });
+  }
+}

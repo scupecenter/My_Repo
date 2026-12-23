@@ -1,0 +1,172 @@
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import {
+  useAutomationTower, useRetryTowerJob, useSaveTowerSettings, useSilentScan, useToggleTowerJob,
+} from '@/api/automationTower';
+import { QueryFallback } from '@/components/States';
+import { useToast } from '@/components/Toast';
+import { fmtDateTime } from '@/lib/time';
+
+/**
+ * Automation Control Tower (100000): loops, jobs, connectors, escalation,
+ * health and the four rule engines on one screen, with enable/disable and
+ * retry (admin.settings edit, reason required, audited in the database).
+ * Arabic/English through the automationTower i18n namespace.
+ */
+export function AutomationControlTower() {
+  const { t, i18n } = useTranslation();
+  const toast = useToast();
+  const tower = useAutomationTower();
+  const save = useSaveTowerSettings();
+  const toggle = useToggleTowerJob();
+  const retry = useRetryTowerJob();
+  const scan = useSilentScan();
+  const [reason, setReason] = useState('');
+  const [draft, setDraft] = useState<Record<string, number | boolean>>({});
+  const ar = i18n.language === 'ar';
+  if (!tower.data) {
+    return <section className="card p-4" data-testid="page-automation-tower"><QueryFallback queries={[tower]} testid="at-loading" /></section>;
+  }
+  const d = tower.data;
+  const s = d.settings;
+  const num = (k: string, v: number) => (typeof draft[k] === 'number' ? (draft[k] as number) : v);
+  const bool = (k: string, v: boolean) => (typeof draft[k] === 'boolean' ? (draft[k] as boolean) : v);
+  const act = (fn: () => Promise<unknown>) => {
+    if (reason.trim().length < 3) { toast(t('automationTower.reason')); return; }
+    fn().then(() => toast(t('automationTower.done'))).catch(() => toast(t('automationTower.failed')));
+  };
+  const fresh = (v: string) => t(`automationTower.${v === 'stale' ? 'stale' : v === 'fresh' ? 'fresh' : v === 'disabled' ? 'off' : 'unknown'}`);
+  const when = (v: string | null) => (v ? fmtDateTime(v, i18n.language) : t('automationTower.unknown'));
+  const numField = (k: string, label: string, v: number) => (
+    <label className="text-sm">{t(`automationTower.${label}`)}
+      <input className="input ms-2 w-24" type="number" data-testid={`at-${k}`} value={num(k, v)}
+        onChange={(e) => setDraft({ ...draft, [k]: Number(e.target.value) })} />
+    </label>
+  );
+  const boolField = (k: string, label: string, v: boolean) => (
+    <label className="text-sm">
+      <input type="checkbox" data-testid={`at-${k}`} checked={bool(k, v)}
+        onChange={(e) => setDraft({ ...draft, [k]: e.target.checked })} /> {t(`automationTower.${label}`)}
+    </label>
+  );
+  return (
+    <section className="space-y-4" data-testid="page-automation-tower">
+      <header className="card space-y-1 p-4">
+        <h2 className="text-lg font-bold">{t('automationTower.title')}</h2>
+        <p className="text-sm text-mute">{t('automationTower.note')}</p>
+        <p className="text-sm" data-testid="at-health">
+          {t('automationTower.health')}: <strong>{d.health}</strong>
+          {' · '}{t('automationTower.open_alerts')}: {d.silent_alerts.open}
+          {' · '}{d.summary.jobs_active}/{d.summary.jobs_total} {t('automationTower.jobs')}
+          {' · '}{d.summary.rules_effective}/{d.summary.rules_total} {t('automationTower.rules')}
+        </p>
+        <label className="block text-sm">{t('automationTower.reason')}
+          <input className="input ms-2 w-96 max-w-full" data-testid="at-reason" value={reason}
+            onChange={(e) => setReason(e.target.value)} />
+        </label>
+        {d.can_edit && (
+          <button className="btn" data-testid="at-scan"
+            onClick={() => act(() => scan.mutateAsync({ reason }))}>{t('automationTower.scan')}</button>
+        )}
+      </header>
+
+      <div className="card space-y-2 p-4" data-testid="at-engines">
+        <h3 className="font-semibold">{t('automationTower.engines')}</h3>
+        <ul className="grid gap-2 md:grid-cols-2">
+          {d.engines.map((e) => (
+            <li key={e.key} className="rounded border p-3 text-sm" data-testid={`at-engine-${e.key}`}>
+              <strong>{ar ? e.label_ar : e.label_en}</strong>
+              {' · '}{e.setting.enabled ? t('automationTower.on') : t('automationTower.off')}
+              {' · '}{t('automationTower.priority')} {e.setting.priority}
+              {' · '}{e.effective}/{e.total} {t('automationTower.effective')} {t('automationTower.rules')}
+              {e.error ? ` · ${t('automationTower.failed')}` : ''}
+              {d.can_edit && (
+                <button className="btn ms-2" data-testid={`at-engine-toggle-${e.key}`}
+                  onClick={() => act(() => save.mutateAsync({ reason, settings: { engines: { [e.key]: { enabled: !e.setting.enabled } } } }))}>
+                  {e.setting.enabled ? t('automationTower.disable') : t('automationTower.enable')}
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className="card space-y-2 p-4" data-testid="at-jobs">
+        <h3 className="font-semibold">{t('automationTower.jobs')}</h3>
+        <ul className="space-y-1 text-sm">
+          {d.jobs.map((j) => (
+            <li key={j.code} className="flex flex-wrap items-center gap-2" data-testid={`at-job-${j.code}`}>
+              <strong>{ar ? j.label_ar : j.label_en}</strong><span className="text-mute">{j.code} · {j.cadence}</span>
+              <span>{j.is_active ? t('automationTower.on') : t('automationTower.off')}</span>
+              <span>{t('automationTower.last_heartbeat')}: {when(j.last_heartbeat)} ({fresh(j.heartbeat)})</span>
+              <span>{t('automationTower.last_success')}: {when(j.last_success)} ({fresh(j.success)})</span>
+              {j.alerts.length > 0 && <span className="text-danger">{t('automationTower.stale')}: {j.alerts.join(', ')}</span>}
+              {d.can_edit && (
+                <>
+                  <button className="btn" data-testid={`at-toggle-${j.code}`}
+                    onClick={() => act(() => toggle.mutateAsync({ reason, code: j.code, is_active: !j.is_active }))}>
+                    {j.is_active ? t('automationTower.disable') : t('automationTower.enable')}
+                  </button>
+                  {j.retryable && (
+                    <button className="btn" data-testid={`at-retry-${j.code}`}
+                      onClick={() => act(() => retry.mutateAsync({ reason, code: j.code }))}>
+                      {t('automationTower.retry')}
+                    </button>
+                  )}
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className="card space-y-2 p-4" data-testid="at-connectors">
+        <h3 className="font-semibold">{t('automationTower.connectors')}</h3>
+        {d.connectors.length === 0 && <p className="text-sm text-mute">{t('automationTower.empty')}</p>}
+        <ul className="space-y-1 text-sm">
+          {d.connectors.map((c) => (
+            <li key={c.key} data-testid={`at-connector-${c.key}`}>
+              <strong>{ar ? c.display_name_ar : c.display_name_en}</strong>
+              {' · '}{c.state} · {c.health} · {t('automationTower.last_seen')}: {when(c.last_seen_at)} ({fresh(c.freshness)})
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className="card space-y-2 p-4" data-testid="at-escalation">
+        <h3 className="font-semibold">{t('automationTower.escalation')}</h3>
+        <pre className="overflow-auto text-xs">{JSON.stringify(d.escalation, null, 2)}</pre>
+      </div>
+
+      <div className="card space-y-2 p-4" data-testid="at-silent">
+        <h3 className="font-semibold">{t('automationTower.silent')}</h3>
+        {d.silent_alerts.items.length === 0 && <p className="text-sm text-mute">{t('automationTower.empty')}</p>}
+        <ul className="space-y-1 text-sm">
+          {d.silent_alerts.items.map((a) => (
+            <li key={a.id}>{a.kind} · {a.subject_key} · {a.state} · {when(a.last_seen_at)}</li>
+          ))}
+        </ul>
+      </div>
+
+      {d.can_edit && (
+        <div className="card space-y-3 p-4" data-testid="at-settings">
+          <h3 className="font-semibold">{t('automationTower.settings')}</h3>
+          <div className="flex flex-wrap gap-4">
+            {boolField('enabled', 'enable', s.enabled)}
+            {boolField('silent_enabled', 'silent_on', s.silent_enabled)}
+            {boolField('notify_admins', 'notify', s.notify_admins)}
+            {numField('heartbeat_stale_minutes', 'heartbeat_minutes', s.heartbeat_stale_minutes)}
+            {numField('success_stale_hours', 'success_hours', s.success_stale_hours)}
+            {numField('connector_stale_hours', 'connector_hours', s.connector_stale_hours)}
+            {numField('alert_repeat_hours', 'repeat_hours', s.alert_repeat_hours)}
+            {numField('scan_interval_minutes', 'scan_minutes', s.scan_interval_minutes)}
+          </div>
+          <button className="btn" data-testid="at-save"
+            onClick={() => act(() => save.mutateAsync({ reason, settings: draft }))}>
+            {t('automationTower.save')}
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
