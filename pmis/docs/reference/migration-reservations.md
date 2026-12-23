@@ -404,8 +404,6 @@ historical exceptions so the gate can run on any tree.
 | 9632 | sso_oidc_saml_scim | #4058 |
 | 9633 | sso_identity_completion | #4058 (the seven unique items of #853/#3600 transferred into the one SSO stack) |
 | 9634 | sso_identity_gaps | #4058 (the ten gaps of the deleted #853/#3600 slices over the 9633 schema: full Identity editing, per-IdP test connection and single logout, state-bound ACS, Arabic label/order/certificate fingerprint and expiry/first-last-name attributes, domain/JIT semantics, notifications and guards, consent screen, already-linked consent refused; sorts after 9633 and before the 9997/9998 sweeps) |
-
-| 9997 | rls_policy_roles | #4065 (Strix 2026-12-18: no RLS policy applies to PUBLIC; 9997 sorts after every migration open at triage time except 9998 definer doors and 9999 catalogue-only, neither of which creates a policy, so the ALTER POLICY sweep is final in lexicographic order and app_grants.sql re-runs it at every deploy) |
 | 12312 | assignment_project_scope | #1257 |
 | 9981 | assignment_project_scope_late_binding | #1257 (renumbered from 9997 on 2026-12-20 because main #4065 claimed 9997 for rls_policy_roles and the duplicate-number gate refuses two 9997s; 9981 was free and sorts after 2640/7226 and before 9982; lexicographic order: 12312 replays before 2640 creates projects/sites.project_id, so its project FKs, grants and notification backfill bind here on a fresh install) |
 | 9910 | site_hub_registry_guard | #1156 (registry declaration for the site_hub section of ui.features seeded by 0997, which replays before 9639 in lexical order; description and consumers only, value untouched; number verified free in main, this carrier and this registry 2026-12-19) |
