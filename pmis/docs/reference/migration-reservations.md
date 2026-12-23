@@ -65,6 +65,7 @@ migrations are documented exceptions below, not renames.
 
 | Number | Migration | Owner |
 | --- | --- | --- |
+| 9492 | pmo_unification_documents | #2038 (PMO register unification, documents/library register, decision 397 item 27 (item 28 forms/media/knowledge is #1313/12634, decision 433); within the 100; renumbered from 12618: lexical order after its last dependency 9432/9445/9487 and before the 9979 blanket-force, so its functions and grants on projects/project_members apply on a fresh database; below the 9600 registry range, row kept so the number stays claimed in the one ledger) |
 | 9610 | ai_stack_force_rls | main |
 | 9611 | no_site_caps | main |
 | 9612 | pmo_demand_intake_scoring | #3863 |
@@ -433,3 +434,7 @@ historical exceptions so the gate can run on any tree.
 | 12622 | identity_rls_real | #4079 (ARCH46-22: fail-closed party-scoped read policies on the eleven identity/delegation tables, replacing the nominal USING (true) SELECT policy from 12315; group_members.ends_on ensured idempotently because 4731 sorts after 12622 in lexicographic order) |
 | 4298 | automation_event_bus_order | #4068 (architecture audit item 17: ordered event bus over the 4297 outbox — seq + subject_key head-of-line drain, dead-letter visibility/replay, seeded-OFF hourly automation_event_bus tick; sorts after 4297, number free on main and in this registry 2026-12-21) |
 | 12612 | client_branding_font_theme | white-label completion: client font_family + default_theme inside client.branding (extends 10860; replays after 10860_client_setup, before the 99xx sweeps) |
+| 99987 | ai_cost_ledger | #4059 (renumbered from 9986 on 2026-12-19: 9986 keeper is external_integrations_slack in #3883; 99987 verified free on main and reserved here before the renumber) |
+| 99997 | ai_governance_default_on | #4059 (ARCH46-32: ai_cfg governance defaults on in the database too, stored exact-old-default sections move on, customised sections untouched; renumbered from 99993 on 2026-12-22, 99993 is committee_policy_links_guard on main; sorts after 9984/99987 so the default-on patch is final) |
+| 99998 | arch46_global_rate_ai_month_cap | #4059 (ARCH46-25: rate.global_per_minute + rate.global_ip_per_minute join the ops.limits catalogue and ai_cost_month() sums the 99987 est_cost ledger for limits.max_cost_per_month; renumbered from 99994 on 2026-12-22, 99994 is integration_circuit_deadletter on main; sorts after 99987 whose column it reads) |
+| 99999 | arch46_upload_ai_memory | #4059 (ARCH46-24: upload.* parser ceilings + heavy-payload memory budget join the ops.limits catalogue; renumbered from 99996 on 2026-12-22 to keep the 99997/99998/99999 order after main took 99993/99994; sorts after 99998 whose catalogue patch it extends) |
