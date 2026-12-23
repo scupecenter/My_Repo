@@ -95,11 +95,14 @@ which is worse than the gate being advisory for one more merge cycle:
 
 ## Deliberately not per-pull-request required
 
-- SonarQube and OWASP Dependency-Check run nightly, on every push to `main` and on manual
-  dispatch (owner decision 2026-12-22; no longer on labelled pull requests). They are post-merge/scheduled gates by design: Sonar re-runs
-  both full test suites for coverage and OWASP downloads the NVD feed; requiring either on
-  every pull request would duplicate the API/Web jobs and couple merging to an external feed.
-  A red run on `main` is a repair item, exactly like a red required check.
+- SonarQube and OWASP Dependency-Check run nightly, on manual dispatch and after CI
+  completes on `main` (owner decision 2026-12-22; no longer on labelled pull requests).
+  They are post-merge/scheduled gates by design: OWASP downloads the NVD feed, and
+  SonarQube measures coverage from the per-commit lcov artifacts the CI API/Web jobs
+  upload on `main` (2026-12-23; it re-runs both suites only when no artifact or cache
+  entry exists for that exact commit). Requiring either on every pull request would
+  duplicate the API/Web jobs and couple merging to an external feed. A red run on
+  `main` is a repair item, exactly like a red required check.
 - Performance budgets stay warn-first (separate measured topic), so they are not required here.
 - Mobile Android/iOS builds are dispatch/push builds for the in-system App Marketplace and
   are not required checks. They do run on pull requests that touch the native shell
@@ -126,3 +129,6 @@ Superseded workflow runs (an older pull-request head, merge-queue group, or
 main head) cancel automatically; the newest head always runs the full 8
 required checks, so cancellation never hides a failure on the head that
 merges.
+Closing a pull request (merged or not) also cancels its still-queued or
+in-progress `pull_request` runs (`cancel-closed-pr.yml`, 2026-12-23); a merge
+gets its own push-to-main runs, and no open pull request is affected.
