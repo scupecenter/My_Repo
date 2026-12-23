@@ -1344,6 +1344,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/record-links/coverage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Register coverage of the link store (9919)
+         * @description 9919. Every active register definition with its declared register_links counts (out and in) and whether it is covered: by a declared link field, by the manual link type (any register record links to any other by hand), or both. `uncovered` names the registers covered by neither, so coverage of all registers is proved, never assumed. Anyone signed in reads it; it holds no records.
+         */
+        get: operations["getRecordLinkCoverage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/record-links/manual": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link two records by hand (9919)
+         * @description 9919. Creates a manual link (link type `manual`, source `manual`) between any two records of the entity catalogue. The caller must hold the edit right of both ends' modules for both ends' regions (a register record's module is its register's); a missing or uneditable end answers 404. A reason is required while the relations.manual_links setting says so, the per-record cap applies, a record never links to itself, and the create is audited. Repeating the same link returns the existing row with `already_existed`.
+         */
+        post: operations["createManualRecordLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/record-links/manual/{link_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a hand-made link (9919)
+         * @description 9919. Deletes one manual link by its row id. Derived register-field links are never deleted here (404). The caller must hold the edit right of both ends' modules for both regions, deletion must be allowed by the relations.manual_links setting, and the delete is audited with the row it removed.
+         */
+        delete: operations["deleteManualRecordLink"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reports/advanced/settings": {
         parameters: {
             query?: never;
@@ -13827,9 +13887,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Day-0 wizard settings (client.day0_wizard) */
+        /**
+         * Day-0 wizard settings (client.day0_wizard)
+         * @description 0.15.99974 (migration 99974). Day-0 onboarding wizard (identity/white-label, positions and permissions, connectors with connection tests, initial data, activation; resumable and audited, screen-only) and sector automation blueprints (telecom first, then general sectors; rule/loop/escalation/report templates, preview before apply, enable/disable/delete, audited, no forced programme). Admin settings only; writes carry a reason, settings writes If-Match.
+         */
         get: operations["getDay0WizardSettings"];
-        /** Change Day-0 wizard settings (reason, If-Match, audited) */
+        /**
+         * Change Day-0 wizard settings (reason, If-Match, audited)
+         * @description 0.15.99974 (migration 99974). Day-0 onboarding wizard (identity/white-label, positions and permissions, connectors with connection tests, initial data, activation; resumable and audited, screen-only) and sector automation blueprints (telecom first, then general sectors; rule/loop/escalation/report templates, preview before apply, enable/disable/delete, audited, no forced programme). Admin settings only; writes carry a reason, settings writes If-Match.
+         */
         put: operations["setDay0WizardSettings"];
         post?: never;
         delete?: never;
@@ -13845,7 +13911,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Day-0 onboarding wizard state with live verification */
+        /**
+         * Day-0 onboarding wizard state with live verification
+         * @description 0.15.99974 (migration 99974). Day-0 onboarding wizard (identity/white-label, positions and permissions, connectors with connection tests, initial data, activation; resumable and audited, screen-only) and sector automation blueprints (telecom first, then general sectors; rule/loop/escalation/report templates, preview before apply, enable/disable/delete, audited, no forced programme). Admin settings only; writes carry a reason, settings writes If-Match.
+         */
         get: operations["getDay0Wizard"];
         put?: never;
         post?: never;
@@ -13862,10 +13931,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Record one Day-0 step (reason, audited) */
-        post: operations["recordDay0WizardStep"];
         get?: never;
         put?: never;
+        /**
+         * Record one Day-0 step (reason, audited)
+         * @description 0.15.99974 (migration 99974). Day-0 onboarding wizard (identity/white-label, positions and permissions, connectors with connection tests, initial data, activation; resumable and audited, screen-only) and sector automation blueprints (telecom first, then general sectors; rule/loop/escalation/report templates, preview before apply, enable/disable/delete, audited, no forced programme). Admin settings only; writes carry a reason, settings writes If-Match.
+         */
+        post: operations["recordDay0WizardStep"];
         delete?: never;
         options?: never;
         head?: never;
@@ -13879,10 +13951,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Complete Day-0 activation (required steps done, reason, audited) */
-        post: operations["completeDay0Wizard"];
         get?: never;
         put?: never;
+        /**
+         * Complete Day-0 activation (required steps done, reason, audited)
+         * @description 0.15.99974 (migration 99974). Day-0 onboarding wizard (identity/white-label, positions and permissions, connectors with connection tests, initial data, activation; resumable and audited, screen-only) and sector automation blueprints (telecom first, then general sectors; rule/loop/escalation/report templates, preview before apply, enable/disable/delete, audited, no forced programme). Admin settings only; writes carry a reason, settings writes If-Match.
+         */
+        post: operations["completeDay0Wizard"];
         delete?: never;
         options?: never;
         head?: never;
@@ -13896,9 +13971,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Sector blueprint settings (automation.sector_blueprints) */
+        /**
+         * Sector blueprint settings (automation.sector_blueprints)
+         * @description 0.15.99974 (migration 99974). Day-0 onboarding wizard (identity/white-label, positions and permissions, connectors with connection tests, initial data, activation; resumable and audited, screen-only) and sector automation blueprints (telecom first, then general sectors; rule/loop/escalation/report templates, preview before apply, enable/disable/delete, audited, no forced programme). Admin settings only; writes carry a reason, settings writes If-Match.
+         */
         get: operations["getSectorBlueprintSettings"];
-        /** Change sector blueprint settings (reason, If-Match, audited) */
+        /**
+         * Change sector blueprint settings (reason, If-Match, audited)
+         * @description 0.15.99974 (migration 99974). Day-0 onboarding wizard (identity/white-label, positions and permissions, connectors with connection tests, initial data, activation; resumable and audited, screen-only) and sector automation blueprints (telecom first, then general sectors; rule/loop/escalation/report templates, preview before apply, enable/disable/delete, audited, no forced programme). Admin settings only; writes carry a reason, settings writes If-Match.
+         */
         put: operations["setSectorBlueprintSettings"];
         post?: never;
         delete?: never;
@@ -13914,7 +13995,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Sector blueprint catalogue, registers and applied instances */
+        /**
+         * Sector blueprint catalogue, registers and applied instances
+         * @description 0.15.99974 (migration 99974). Day-0 onboarding wizard (identity/white-label, positions and permissions, connectors with connection tests, initial data, activation; resumable and audited, screen-only) and sector automation blueprints (telecom first, then general sectors; rule/loop/escalation/report templates, preview before apply, enable/disable/delete, audited, no forced programme). Admin settings only; writes carry a reason, settings writes If-Match.
+         */
         get: operations["listSectorBlueprints"];
         put?: never;
         post?: never;
@@ -13931,10 +14015,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Preview a sector blueprint without writing */
-        post: operations["previewSectorBlueprint"];
         get?: never;
         put?: never;
+        /**
+         * Preview a sector blueprint without writing
+         * @description 0.15.99974 (migration 99974). Day-0 onboarding wizard (identity/white-label, positions and permissions, connectors with connection tests, initial data, activation; resumable and audited, screen-only) and sector automation blueprints (telecom first, then general sectors; rule/loop/escalation/report templates, preview before apply, enable/disable/delete, audited, no forced programme). Admin settings only; writes carry a reason, settings writes If-Match.
+         */
+        post: operations["previewSectorBlueprint"];
         delete?: never;
         options?: never;
         head?: never;
@@ -13948,10 +14035,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Apply a sector blueprint as automation flows (reason, audited) */
-        post: operations["applySectorBlueprint"];
         get?: never;
         put?: never;
+        /**
+         * Apply a sector blueprint as automation flows (reason, audited)
+         * @description 0.15.99974 (migration 99974). Day-0 onboarding wizard (identity/white-label, positions and permissions, connectors with connection tests, initial data, activation; resumable and audited, screen-only) and sector automation blueprints (telecom first, then general sectors; rule/loop/escalation/report templates, preview before apply, enable/disable/delete, audited, no forced programme). Admin settings only; writes carry a reason, settings writes If-Match.
+         */
+        post: operations["applySectorBlueprint"];
         delete?: never;
         options?: never;
         head?: never;
@@ -13967,10 +14057,13 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Enable a blueprint instance and its flows (reason, audited) */
-        post: operations["enableSectorBlueprintInstance"];
         get?: never;
         put?: never;
+        /**
+         * Enable a blueprint instance and its flows (reason, audited)
+         * @description 0.15.99974 (migration 99974). Day-0 onboarding wizard (identity/white-label, positions and permissions, connectors with connection tests, initial data, activation; resumable and audited, screen-only) and sector automation blueprints (telecom first, then general sectors; rule/loop/escalation/report templates, preview before apply, enable/disable/delete, audited, no forced programme). Admin settings only; writes carry a reason, settings writes If-Match.
+         */
+        post: operations["enableSectorBlueprintInstance"];
         delete?: never;
         options?: never;
         head?: never;
@@ -13986,10 +14079,13 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Disable a blueprint instance and its flows (reason, audited) */
-        post: operations["disableSectorBlueprintInstance"];
         get?: never;
         put?: never;
+        /**
+         * Disable a blueprint instance and its flows (reason, audited)
+         * @description 0.15.99974 (migration 99974). Day-0 onboarding wizard (identity/white-label, positions and permissions, connectors with connection tests, initial data, activation; resumable and audited, screen-only) and sector automation blueprints (telecom first, then general sectors; rule/loop/escalation/report templates, preview before apply, enable/disable/delete, audited, no forced programme). Admin settings only; writes carry a reason, settings writes If-Match.
+         */
+        post: operations["disableSectorBlueprintInstance"];
         delete?: never;
         options?: never;
         head?: never;
@@ -14005,10 +14101,13 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Delete a blueprint instance and its flows (reason, audited) */
-        post: operations["deleteSectorBlueprintInstance"];
         get?: never;
         put?: never;
+        /**
+         * Delete a blueprint instance and its flows (reason, audited)
+         * @description 0.15.99974 (migration 99974). Day-0 onboarding wizard (identity/white-label, positions and permissions, connectors with connection tests, initial data, activation; resumable and audited, screen-only) and sector automation blueprints (telecom first, then general sectors; rule/loop/escalation/report templates, preview before apply, enable/disable/delete, audited, no forced programme). Admin settings only; writes carry a reason, settings writes If-Match.
+         */
+        post: operations["deleteSectorBlueprintInstance"];
         delete?: never;
         options?: never;
         head?: never;
@@ -15234,6 +15333,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/absences/delegation-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Absence approval-delegation settings and counts (9919)
+         * @description 9919. The absence.delegation settings (who covers approvals during an absence, the scope, the regions and the notices; saved through the settings registry door absence_delegation_settings_save) and the absence-delegation link counts by state. Recording an absence creates the delegation these settings describe for the absence window; changing or deleting the absence cancels/replaces it, and expiry is notified by the hourly absence_delegation job.
+         */
+        get: operations["getAbsenceDelegationStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/absences/{absence_id}": {
         parameters: {
             query?: never;
@@ -15577,7 +15696,7 @@ export interface paths {
         };
         /**
          * What an alert rule would send now, nothing is sent (0.15.1478)
-         * @description 0.15.1478 (migration 1478): System Admin. Evaluates the rule as the daily run would today inside a sub-transaction that is always rolled back, so nothing is sent and no journal row stays. Works for a switched-off rule too. Targets already notified in the current period are not counted again.
+         * @description 0.15.1478 (migration 1478): System Admin. Evaluates the rule as the daily run would today inside a sub-transaction that is always rolled back, so nothing is sent and no journal row stays. Works for a switched-off rule too: it is simulated as if armed now (0.15.99977), so old records do not flood the preview. Targets already notified in the current period are not counted again.
          */
         get: operations["getAlertRuleDryRun"];
         put?: never;
@@ -15681,13 +15800,13 @@ export interface paths {
         };
         /**
          * The automation rules, the reused alert rules and link triggers, and the form catalogues
-         * @description 0.15.4297 (migration 4297): System Admin. `rules` are the saved automation rules (code, name_en, name_ar, trigger, conditions, actions, enabled, is_starter, armed_at, version; starters first, 0.15.99982); `alert_rules` are the alert rules of the two kinds the triggers reuse (`weekly_status_missing`, `record_idle`), read through; `link_triggers` are the link triggers (`links`, `triggers`), read through. `catalogue` lists the closed triggers with their params, the audiences, the action types, the active registers and their date fields, the active groups and roles, and the PM schedules a `pm_draft` action picks from. The database owns the validation.
+         * @description 0.15.4297 (migration 4297): System Admin. `rules` are the saved automation rules (code, name_en, name_ar, trigger, conditions, actions, enabled, is_starter, armed_at, version; starters first, 0.15.99977); `alert_rules` are the alert rules of the two kinds the triggers reuse (`weekly_status_missing`, `record_idle`), read through; `link_triggers` are the link triggers (`links`, `triggers`), read through. `catalogue` lists the closed triggers with their params, the audiences, the action types, the active registers and their date fields, the active groups and roles, and the PM schedules a `pm_draft` action picks from. The database owns the validation.
          */
         get: operations["getAutomationFlows"];
         put?: never;
         /**
          * Create an automation rule (starts OFF)
-         * @description 0.15.4297 (migration 4297): System Admin, a reason. Closed body (`unknown_key`): `code` (lowercase letters, digits and dashes, fixed once the rule exists, unique), `name_en`, `name_ar`, `trigger` (closed per kind, field errors at `/trigger/<key>`), `conditions` (a filter tree on screen `register-<key>`, compiled server-side; a weekly rule and a cross-register rule without `register_key` take none, 0.15.99982), `actions` (1 to 10: `notify`, `escalate`, `email`, `webhook`, `assign`, `transition`, `create`, `fill`, `comment`, `link_proposal`, `pm_draft`; new actions and event intake OFF in `automation.orchestration` until a System Admin enables master + per-type), `enabled` (default false). Audited (`automation_flow_create`). A rule never writes an approved record in place.
+         * @description 0.15.4297 (migration 4297): System Admin, a reason. Closed body (`unknown_key`): `code` (lowercase letters, digits and dashes, fixed once the rule exists, unique), `name_en`, `name_ar`, `trigger` (closed per kind, field errors at `/trigger/<key>`), `conditions` (a filter tree on screen `register-<key>`, compiled server-side; a weekly rule and a cross-register rule without `register_key` take none, 0.15.99977), `actions` (1 to 10: `notify`, `escalate`, `email`, `webhook`, `assign`, `transition`, `create`, `fill`, `comment`, `link_proposal`, `pm_draft`; new actions and event intake OFF in `automation.orchestration` until a System Admin enables master + per-type), `enabled` (default false). Audited (`automation_flow_create`). A rule never writes an approved record in place.
          */
         post: operations["createAutomationFlow"];
         delete?: never;
@@ -15864,8 +15983,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The Automations tab of a record — what fired and what is watching (0.15.99982)
-         * @description 0.15.99982 (migration 99982): any reader of the record (view on the register's module, in its region and project scope, as the register record door decides). `fired` lists the last 50 firings for any version of the record's entity; `watching` lists the enabled rules whose trigger is a record trigger for this register or cross-register (code, names, trigger, enabled, is_starter, armed_at — never actions or conditions). A record that does not exist or is not visible to the caller answers 404; a malformed id answers 422.
+         * The Automations tab of a record — what fired and what is watching (0.15.99977)
+         * @description 0.15.99977 (migration 99977): any reader of the record (view on the register's module, in its region and project scope, as the register record door decides). `fired` lists the last 50 firings for any version of the record's entity; `watching` lists the enabled rules whose trigger is a record trigger for this register or cross-register (code, names, trigger, enabled, is_starter, armed_at — never actions or conditions). A record that does not exist or is not visible to the caller answers 404; a malformed id answers 422.
          */
         get: operations["getRecordAutomations"];
         put?: never;
@@ -29574,6 +29693,29 @@ export interface paths {
          * @description Create a record (state `entry`)
          */
         post: operations["createRegisterRecord"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/{register_key}/records/totals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Totals of the numeric columns of a register
+         * @description G3-2 (0.15.10183): the totals of the numeric columns (count, sum, average, min, max) computed server-side over the permitted, filtered, latest-version records — the same rows the list shows. `columns` (comma-separated, at most 20; left out = every numeric non-derived column, in field order). An unknown, non-numeric or derived column, a duplicated column, or more than 20 columns answers 422 `validation_failed`. A caller without `view` on the register's module answers 403. `count` counts filled numeric values only; `sum` of no values is 0; average, min and max of no values are null.
+         */
+        get: operations["getRegisterRecordTotals"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -47866,6 +48008,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/steering-committee/proposal-mirror": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Orphan proposals mirrored behind steering (9919)
+         * @description 9919. The settings and the linked/total counts of the three proposal tables #4270 does not cover (structure_proposals, message_task_proposals, link_trigger_proposals), each mirrored into steering_submissions/steering_decisions by trigger. Needs the dashboard or reports view, like the steering screen.
+         */
+        get: operations["getSteeringProposalMirror"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/steering-committee/proposal-mirror/backfill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Backfill the orphan-proposal mirror (9919)
+         * @description 9919. Mirrors every existing structure, message-task and link-trigger proposal behind steering_* (idempotent; a source switched off in steering.proposal_mirror stays out). Settings edit, step-up and a reason; audited.
+         */
+        post: operations["backfillSteeringProposalMirror"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/steering-committee/activation-test": {
         parameters: {
             query?: never;
@@ -48735,10 +48917,389 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/document-engine/catalogue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getDocumentEngineCatalogue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/document-engine/templates/{templateId}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["generateDocumentEngineTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/document-engine/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["uploadDocumentEngineImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/document-engine/imports/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["previewDocumentEngineImport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/document-engine/imports/{id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["submitDocumentEngineImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/document-engine/imports/{id}/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["decideDocumentEngineImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/document-engine/imports/{id}/rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["rollbackDocumentEngineImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/document-engine/master-imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["uploadDocumentEngineMasterImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/document-engine/master-imports/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getDocumentEngineMasterRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/document-engine/master-imports/{id}/diffs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listDocumentEngineMasterDiffs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/document-engine/master-imports/{id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["applyDocumentEngineMasterImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/document-engine/mapping-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["previewDocumentEngineMapping"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/document-engine/cleanup-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["previewDocumentEngineCleanup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/document-engine/templates/{templateId}/wizard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["runDocumentEngineImportWizard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/document-engine/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listDocumentEngineExports"];
+        put?: never;
+        post: operations["startDocumentEngineExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/document-engine/exports/{id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["downloadDocumentEngineExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/document-engine/schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listDocumentEngineSchedules"];
+        put?: never;
+        post: operations["createDocumentEngineSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/document-engine/schedules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateDocumentEngineSchedule"];
+        post?: never;
+        delete: operations["deleteDocumentEngineSchedule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/document-engine/schedules/{id}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["runDocumentEngineSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/document-engine/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listDocumentEngineJobs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/document-engine/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listDocumentEngineAudit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/document-engine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getDocumentEngineSettings"];
+        put: operations["putDocumentEngineSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        DocumentEngineWizardAnalysis: {
+            template_id?: string;
+            sheet?: string;
+            header_row?: number;
+            rows?: number;
+            settings?: {
+                [key: string]: unknown;
+            };
+            mapping?: {
+                code?: string;
+                header?: string;
+                source?: number | null;
+                source_header?: string | null;
+                how?: "exact" | "alias" | "similar" | null;
+                score?: number;
+            }[];
+            source_headers?: string[];
+            unmapped_source?: {
+                [key: string]: unknown;
+            }[];
+            fixes?: {
+                [key: string]: unknown;
+            }[];
+            unmatched_values?: {
+                [key: string]: unknown;
+            }[];
+        };
         DrillTrailStep: {
             label: string;
             path: string;
@@ -53230,6 +53791,29 @@ export interface components {
         GraphValidateResult: {
             [key: string]: unknown;
         };
+        /** @description G3-2 (0.15.10183). The totals of the numeric columns of a register over the permitted, filtered, latest-version records. `filtered` is the count of those records; `columns` holds one entry per totalled column, in the requested (or field) order. */
+        RegisterTotals: {
+            /** @description The register key. */
+            key: string;
+            /** @description The filtered row count — the same number the list shows. */
+            filtered: number;
+            columns: components["schemas"]["RegisterTotalsColumn"][];
+        };
+        /** @description G3-2 (0.15.10183). The five functions over one numeric column. `count` counts filled numeric values only; `sum` of no values is 0; `avg`, `min` and `max` of no values are null. */
+        RegisterTotalsColumn: {
+            /** @description The field code. */
+            code: string;
+            /** @description How many of the filtered records hold a numeric value in this column. */
+            count: number;
+            /** @description The sum of the numeric values (0 when none). */
+            sum: number;
+            /** @description The average of the numeric values (null when none). */
+            avg: number | null;
+            /** @description The smallest numeric value (null when none). */
+            min: number | null;
+            /** @description The largest numeric value (null when none). */
+            max: number | null;
+        };
         PageInfo: {
             limit: number;
             next_cursor: string | null;
@@ -53497,6 +54081,8 @@ export interface components {
             columns: components["schemas"]["ExportColumnCode"][];
             /** @description Sort expression of the list endpoint. */
             sort?: string;
+            /** @description 0.15.10425 (C3-4). Append the totals block (scope line, then sum, average, count, min, max per numeric column) under the exported filtered rows. Default false; only the columns the caller may read are totalled. */
+            include_totals?: boolean;
         };
         /** @description The export applied the same field-level rules as the read paths (custom fields and restricted staff fields the caller cannot read are omitted or nulled; System Admin is the only exception). */
         MasterExport: {
@@ -59451,6 +60037,18 @@ export interface components {
             /** @description Tasks the person holds now; drives the lead alert. */
             open_task_count?: number;
             version: number;
+            /** @description 9919: the approval delegation this absence created from the absence.delegation settings, or null when none was made. */
+            delegation?: {
+                /** Format: uuid */
+                id?: string | null;
+                /** @enum {string} */
+                state?: "created" | "cancelled" | "expired" | "no_delegate" | "disabled";
+                delegate?: components["schemas"]["UserRef"];
+                /** Format: date-time */
+                valid_from?: string | null;
+                /** Format: date-time */
+                valid_to?: string | null;
+            } | null;
         };
         AbsenceInput: {
             /**
@@ -61265,7 +61863,7 @@ export interface components {
             code: string;
             name_en: string;
             name_ar: string;
-            /** @description Closed per kind (0.15.99982: register_key optional = cross-register except date_reached): state_changed {register_key?, to [submitted, in_review, approved, returned]}, date_reached {register_key, date_field, days_before 0..365, days_after 0..365}, record_idle {register_key?, state, days 1..3650}, version_created {register_key?}, weekly_status_missing {}, pmo_event {event gate_decided|demand_accepted}, engine_event {source, event}, record_event {register_key?, event created|updated|field_changed, field?}, scheduled {every_hours 1..720}, settings_changed {setting_key?, key_prefix?}. Event triggers fire through automation_emit_event intake. */
+            /** @description Closed per kind (0.15.99977: register_key optional = cross-register except date_reached): state_changed {register_key?, to [submitted, in_review, approved, returned]}, date_reached {register_key, date_field, days_before 0..365, days_after 0..365}, record_idle {register_key?, state, days 1..3650}, version_created {register_key?}, weekly_status_missing {}, pmo_event {event gate_decided|demand_accepted}, engine_event {source, event}, record_event {register_key?, event created|updated|field_changed, field?}, scheduled {every_hours 1..720}, settings_changed {setting_key?, key_prefix?}. Event triggers fire through automation_emit_event intake. */
             trigger: {
                 [key: string]: unknown;
             };
@@ -61279,11 +61877,11 @@ export interface components {
             }[];
             /** @description Rules start OFF. */
             enabled: boolean;
-            /** @description 0.15.99982: a seeded starter rule (all four start OFF). */
+            /** @description 0.15.99977: a seeded starter rule (all four start OFF). */
             is_starter: boolean;
             /**
              * Format: date-time
-             * @description 0.15.99982: when the rule was switched on; state/version triggers only see versions changed/created at or after it. Null while OFF.
+             * @description 0.15.99977: when the rule was switched on; state/version triggers only see versions changed/created at or after it. Null while OFF.
              */
             armed_at: string | null;
             /** @description The If-Match of PUT /settings/automation-flows/{id}. */
@@ -61549,7 +62147,7 @@ export interface components {
                 target: string;
             }[];
         };
-        /** @description 0.15.99982: the Automations tab of a record. */
+        /** @description 0.15.99977: the Automations tab of a record. */
         RecordAutomations: {
             /** Format: uuid */
             record_id: string;
@@ -81688,6 +82286,101 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RecordLinkList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getRecordLinkCoverage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The coverage. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createManualRecordLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    from_kind: string;
+                    /** Format: uuid */
+                    from_id: string;
+                    to_kind: string;
+                    /** Format: uuid */
+                    to_id: string;
+                    reason?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The manual link. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteManualRecordLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                link_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    reason?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The deleted manual link. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -102567,43 +103260,62 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": { [key: string]: unknown };
-            };
-        };
+        requestBody?: never;
         responses: {
+            /** @description Done. */
             200: {
-                headers: { [name: string]: unknown };
+                headers: {
+                    [name: string]: unknown;
+                };
                 content: {
-                    "application/json": { [key: string]: unknown };
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     setDay0WizardSettings: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": { [key: string]: unknown };
+                "application/json": {
+                    [key: string]: unknown;
+                };
             };
         };
         responses: {
+            /** @description Done. */
             200: {
-                headers: { [name: string]: unknown };
+                headers: {
+                    [name: string]: unknown;
+                };
                 content: {
-                    "application/json": { [key: string]: unknown };
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     getDay0Wizard: {
@@ -102613,20 +103325,25 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": { [key: string]: unknown };
-            };
-        };
+        requestBody?: never;
         responses: {
+            /** @description Done. */
             200: {
-                headers: { [name: string]: unknown };
+                headers: {
+                    [name: string]: unknown;
+                };
                 content: {
-                    "application/json": { [key: string]: unknown };
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     recordDay0WizardStep: {
@@ -102636,20 +103353,31 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": { [key: string]: unknown };
+                "application/json": {
+                    [key: string]: unknown;
+                };
             };
         };
         responses: {
+            /** @description Done. */
             200: {
-                headers: { [name: string]: unknown };
+                headers: {
+                    [name: string]: unknown;
+                };
                 content: {
-                    "application/json": { [key: string]: unknown };
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     completeDay0Wizard: {
@@ -102659,20 +103387,31 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": { [key: string]: unknown };
+                "application/json": {
+                    [key: string]: unknown;
+                };
             };
         };
         responses: {
+            /** @description Done. */
             200: {
-                headers: { [name: string]: unknown };
+                headers: {
+                    [name: string]: unknown;
+                };
                 content: {
-                    "application/json": { [key: string]: unknown };
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     getSectorBlueprintSettings: {
@@ -102682,43 +103421,62 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": { [key: string]: unknown };
-            };
-        };
+        requestBody?: never;
         responses: {
+            /** @description Done. */
             200: {
-                headers: { [name: string]: unknown };
+                headers: {
+                    [name: string]: unknown;
+                };
                 content: {
-                    "application/json": { [key: string]: unknown };
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     setSectorBlueprintSettings: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": { [key: string]: unknown };
+                "application/json": {
+                    [key: string]: unknown;
+                };
             };
         };
         responses: {
+            /** @description Done. */
             200: {
-                headers: { [name: string]: unknown };
+                headers: {
+                    [name: string]: unknown;
+                };
                 content: {
-                    "application/json": { [key: string]: unknown };
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     listSectorBlueprints: {
@@ -102728,20 +103486,25 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": { [key: string]: unknown };
-            };
-        };
+        requestBody?: never;
         responses: {
+            /** @description Done. */
             200: {
-                headers: { [name: string]: unknown };
+                headers: {
+                    [name: string]: unknown;
+                };
                 content: {
-                    "application/json": { [key: string]: unknown };
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     previewSectorBlueprint: {
@@ -102751,20 +103514,31 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": { [key: string]: unknown };
+                "application/json": {
+                    [key: string]: unknown;
+                };
             };
         };
         responses: {
+            /** @description Done. */
             200: {
-                headers: { [name: string]: unknown };
+                headers: {
+                    [name: string]: unknown;
+                };
                 content: {
-                    "application/json": { [key: string]: unknown };
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     applySectorBlueprint: {
@@ -102774,89 +103548,139 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": { [key: string]: unknown };
+                "application/json": {
+                    [key: string]: unknown;
+                };
             };
         };
         responses: {
-            200: {
-                headers: { [name: string]: unknown };
+            /** @description Done. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
                 content: {
-                    "application/json": { [key: string]: unknown };
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     enableSectorBlueprintInstance: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": { [key: string]: unknown };
+                "application/json": {
+                    [key: string]: unknown;
+                };
             };
         };
         responses: {
+            /** @description Done. */
             200: {
-                headers: { [name: string]: unknown };
+                headers: {
+                    [name: string]: unknown;
+                };
                 content: {
-                    "application/json": { [key: string]: unknown };
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     disableSectorBlueprintInstance: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": { [key: string]: unknown };
+                "application/json": {
+                    [key: string]: unknown;
+                };
             };
         };
         responses: {
+            /** @description Done. */
             200: {
-                headers: { [name: string]: unknown };
+                headers: {
+                    [name: string]: unknown;
+                };
                 content: {
-                    "application/json": { [key: string]: unknown };
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     deleteSectorBlueprintInstance: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": { [key: string]: unknown };
+                "application/json": {
+                    [key: string]: unknown;
+                };
             };
         };
         responses: {
+            /** @description Done. */
             200: {
-                headers: { [name: string]: unknown };
+                headers: {
+                    [name: string]: unknown;
+                };
                 content: {
-                    "application/json": { [key: string]: unknown };
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     getClientSetupMigrationImport: {
@@ -105003,6 +105827,29 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getAbsenceDelegationStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings and counts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     getAbsence: {
@@ -130277,6 +131124,48 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getRegisterRecordTotals: {
+        parameters: {
+            query?: {
+                /** @description 0.15.31 (F3): a `FilterTree` as one JSON string (at most 8000 characters), compiled on the server against the whitelist of this list. 422 `validation_failed` with `unknown_field` (also for a field hidden from the caller by a field rule), `invalid_operator`, `invalid_value`, `too_deep` or `too_many`. The caller's regions and row security still apply. */
+                filter?: components["parameters"]["FilterTree"];
+                site_id?: string;
+                region_id?: components["schemas"]["RegionId"];
+                state?: components["schemas"]["RegisterRecordState"];
+                record_type?: string;
+                /** @description 0.15.240: only records whose intake triage is in this state (triage-enabled registers). */
+                triage?: components["schemas"]["TriageState"];
+                /** @description All versions of one logical record. */
+                entity_id?: string;
+                /** @description Comma-separated field codes to total, at most 20. Left out = every numeric non-derived column, in field order. */
+                columns?: string;
+                /** @description 0.15.68 (W8 item 5). The search box of a site-data list. One token: contains, ignoring case, on the Site ID, the Site Owner ID and the name (and the other text columns the list names). Two or more tokens separated by spaces, new lines, tabs, commas or semicolons (cells copied from Excel): a pasted list, each token matches the Site ID or the Site Owner ID exactly, ignoring case, one row per site, duplicates ignored. At most 1000 distinct codes: 422 `validation_failed` with `too_many_codes` at `/q`. The caller's regions and row security still apply; the answer carries `search` for a list. */
+                q?: components["parameters"]["SiteSearch"];
+            };
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The filtered row count and one entry per totalled column. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterTotals"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };
@@ -161289,6 +162178,61 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getSteeringProposalMirror: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The mirror status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    backfillSteeringProposalMirror: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The mirror status after the backfill. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     steeringActivationTest: {
         parameters: {
             query?: never;
@@ -162899,6 +163843,456 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getDocumentEngineCatalogue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: { [name: string]: unknown };
+                content: { "application/json": Record<string, never> };
+            };
+        };
+    };
+    generateDocumentEngineTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: { [name: string]: unknown };
+                content: { "application/json": Record<string, never> };
+            };
+        };
+    };
+    uploadDocumentEngineImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: { [name: string]: unknown };
+                content: { "application/json": Record<string, never> };
+            };
+        };
+    };
+    previewDocumentEngineImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: { [name: string]: unknown };
+                content: { "application/json": Record<string, never> };
+            };
+        };
+    };
+    submitDocumentEngineImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: { [name: string]: unknown };
+                content: { "application/json": Record<string, never> };
+            };
+        };
+    };
+    decideDocumentEngineImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: { [name: string]: unknown };
+                content: { "application/json": Record<string, never> };
+            };
+        };
+    };
+    rollbackDocumentEngineImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: { [name: string]: unknown };
+                content: { "application/json": Record<string, never> };
+            };
+        };
+    };
+    uploadDocumentEngineMasterImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: { [name: string]: unknown };
+                content: { "application/json": Record<string, never> };
+            };
+        };
+    };
+    getDocumentEngineMasterRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: { [name: string]: unknown };
+                content: { "application/json": Record<string, never> };
+            };
+        };
+    };
+    listDocumentEngineMasterDiffs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: { [name: string]: unknown };
+                content: { "application/json": Record<string, never> };
+            };
+        };
+    };
+    applyDocumentEngineMasterImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: { [name: string]: unknown };
+                content: { "application/json": Record<string, never> };
+            };
+        };
+    };
+    previewDocumentEngineMapping: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: { [name: string]: unknown };
+                content: { "application/json": Record<string, never> };
+            };
+        };
+    };
+    previewDocumentEngineCleanup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: { [name: string]: unknown };
+                content: { "application/json": Record<string, never> };
+            };
+        };
+    };
+    runDocumentEngineImportWizard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    file: string;
+                    mode: "analyse" | "file";
+                    mapping?: string;
+                    fix_kinds?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The analysis (mode=analyse) or the cleaned workbook (mode=file). */
+            200: {
+                headers: { [name: string]: unknown };
+                content: {
+                    "application/json": components["schemas"]["DocumentEngineWizardAnalysis"];
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            /** @description A signed-in user is required. */
+            401: {
+                headers: { [name: string]: unknown };
+                content?: never;
+            };
+            /** @description Forbidden by permission (import on templates) or an engine switch. */
+            403: {
+                headers: { [name: string]: unknown };
+                content?: never;
+            };
+            /** @description The template does not exist or is not active. */
+            404: {
+                headers: { [name: string]: unknown };
+                content?: never;
+            };
+            /** @description The file is not accepted, has no header row, or the template is not a register template. */
+            422: {
+                headers: { [name: string]: unknown };
+                content?: never;
+            };
+        };
+    };
+    startDocumentEngineExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: { [name: string]: unknown };
+                content: { "application/json": Record<string, never> };
+            };
+        };
+    };
+    listDocumentEngineExports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: { [name: string]: unknown };
+                content: { "application/json": Record<string, never> };
+            };
+        };
+    };
+    downloadDocumentEngineExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: { [name: string]: unknown };
+                content: { "application/json": Record<string, never> };
+            };
+        };
+    };
+    listDocumentEngineSchedules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: { [name: string]: unknown };
+                content: { "application/json": Record<string, never> };
+            };
+        };
+    };
+    createDocumentEngineSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: { [name: string]: unknown };
+                content: { "application/json": Record<string, never> };
+            };
+        };
+    };
+    updateDocumentEngineSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: { [name: string]: unknown };
+                content: { "application/json": Record<string, never> };
+            };
+        };
+    };
+    deleteDocumentEngineSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: { [name: string]: unknown };
+                content: { "application/json": Record<string, never> };
+            };
+        };
+    };
+    runDocumentEngineSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: { [name: string]: unknown };
+                content: { "application/json": Record<string, never> };
+            };
+        };
+    };
+    listDocumentEngineJobs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: { [name: string]: unknown };
+                content: { "application/json": Record<string, never> };
+            };
+        };
+    };
+    listDocumentEngineAudit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: { [name: string]: unknown };
+                content: { "application/json": Record<string, never> };
+            };
+        };
+    };
+    getDocumentEngineSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: { [name: string]: unknown };
+                content: { "application/json": Record<string, never> };
+            };
+        };
+    };
+    putDocumentEngineSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: { [name: string]: unknown };
+                content: { "application/json": Record<string, never> };
+            };
         };
     };
 }

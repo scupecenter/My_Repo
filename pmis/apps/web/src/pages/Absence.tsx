@@ -130,6 +130,13 @@ export function Absence() {
                 <span className="chip bg-lateBg text-lateInk" data-testid={`absent-badge-${a.user.employee_id}`}>{t('cover.absent')} · {t(`absence.kind_${a.kind}`)}</span>
                 <span className="mono text-xs">{a.from_date} → {a.to_date}</span>
                 {!!a.open_task_count && <span className="text-mute">{t('absence.open_tasks', { count: a.open_task_count })}</span>}
+                {a.delegation && (
+                  <span className="chip bg-card2 text-mute" data-testid={`absence-delegation-${a.user.employee_id}`}>
+                    {a.delegation.state === 'created' && a.delegation.delegate
+                      ? t('absence.delegation_created', { name: a.delegation.delegate.display_name })
+                      : t(`absence.delegation_${a.delegation.state}`, { defaultValue: a.delegation.state })}
+                  </span>
+                )}
                 <span className="flex-1" />
                 <button className="btn" aria-label={t('common.remove')} data-testid={`absence-delete-${a.user.employee_id}`} onClick={() => del.mutate(a, { onError: (e) => toast(errText(e, t), 'err') })}><Trash2 size={14} /></button>
               </li>
