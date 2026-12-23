@@ -14,13 +14,13 @@ android {
         // Bundle/application id from Settings > Connect > Mobile
         // (distribution.bundleId via the build inventory); the literal is
         // only the local/PR test-build default, like the version below.
-        applicationId System.getenv('CONNECT_BUNDLE_ID') ?: "app.sham.connect"
+        applicationId = System.getenv('CONNECT_BUNDLE_ID') ?: "app.sham.connect"
         minSdkVersion rootProject.ext.minSdkVersion
         // Version governance comes from Settings > Connect > Mobile through the
         // build inventory (CONNECT_VERSION_NAME / CONNECT_VERSION_CODE); the
         // literals are only the local/PR test-build defaults.
-        versionCode (System.getenv('CONNECT_VERSION_CODE') ?: '1').toInteger()
-        versionName System.getenv('CONNECT_VERSION_NAME') ?: '1.0' 
+        versionCode = (System.getenv('CONNECT_VERSION_CODE') ?: '1').toInteger()
+        versionName = System.getenv('CONNECT_VERSION_NAME') ?: '1.0' 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

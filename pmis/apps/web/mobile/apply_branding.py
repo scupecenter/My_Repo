@@ -32,7 +32,7 @@ import os
 import plistlib
 import re
 import sys
-import xml.etree.ElementTree as ET
+from html import unescape
 from xml.sax.saxutils import escape
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
@@ -86,9 +86,14 @@ def apply_android(bundle_id, name_en, name_ar, colors):
     # only the identity strings are restamped.
     kept = []
     if os.path.exists(strings_path):
-        for el in ET.parse(strings_path).getroot():
-            if el.get("name") in ("host", "asset_statements"):
-                kept.append((el.get("name"), el.text or ""))
+        with open(strings_path, encoding="utf-8") as fh:
+            existing = fh.read()
+        if "<!DOCTYPE" in existing or "<!ENTITY" in existing:
+            fail("strings.xml carries a DOCTYPE/ENTITY; refusing to parse it")
+        for name, value in re.findall(
+                r'<string name="(host|asset_statements)"[^>]*>(.*?)</string>',
+                existing, re.DOTALL):
+            kept.append((name, unescape(value)))
     write(strings_path, strings_xml([
         ("app_name", name_en),
         ("title_activity_main", name_en),

@@ -1,7 +1,7 @@
 import { CapgoCapacitorDataStorageSqlite as Sqlite } from '@capgo/capacitor-data-storage-sqlite';
 import {
   deviceFieldKey, openFieldAction, openFieldSnapshot, sealFieldAction, sealFieldSnapshot,
-  type EncryptedFieldRecord, type FieldAction, type FieldSnapshot, type FieldStore,
+  type EncryptedFieldRecord, type FieldAction, type FieldStore,
 } from './fieldOutbox';
 
 /**
