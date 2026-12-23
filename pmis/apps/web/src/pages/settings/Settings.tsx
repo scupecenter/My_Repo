@@ -149,6 +149,7 @@ import { LinkTriggers } from './LinkTriggers';
 import { AutomationCentre } from './AutomationCentre';
 import { Orchestration } from './Orchestration';
 import { AutomationFlows } from './AutomationFlows';
+import { AutomationReliability } from './AutomationReliability';
 import { AlertSettingsPanel } from './AlertSettings';
 import { PEOPLE_TABS, peopleTabAllowed } from '@/lib/peopleTabs';
 import { TemplateMappingPanel } from '../TemplateMapping';
@@ -562,6 +563,7 @@ export function SettingsRoutes() {
           <Route path="expiry" element={<ExpiryRadar />} />
           <Route path="automation" element={<AutomationCentre />} />
           <Route path="automation-flows" element={<AutomationFlows />} />
+          <Route path="automation-reliability" element={<AutomationReliability />} />
           <Route path="orchestration" element={<Orchestration />} />
           <Route path="outbound" element={<OutboundSettings />} />
           <Route path="inbound" element={<InboundSettings />} />

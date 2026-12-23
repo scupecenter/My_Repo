@@ -276,6 +276,11 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     // switches. Ordered, deduped, dead-letter visible (4297 + 4298).
     const bus = await this.automationEventBusTick();
     if (bus > 0) result.automationEventBus = bus;
+    // 99990 (OPS-03/OPS-02): saga due retries, stale compensations and
+    // overdue conflict reviews on the hourly step; its own registry row
+    // (automation_reliability) is seeded OFF, the activation lock.
+    const reliability = await this.automationReliabilityTick();
+    if (reliability > 0) result.automationReliability = reliability;
     return result;
   }
 
@@ -402,6 +407,27 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     if (n === null) {
       this.log.warn('automation event bus tick failed');
       await this.syslog.write('error', 'automation event bus tick failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 99990 (OPS-01..05): one hourly reliability tick (due saga retries,
+   * stale compensations, overdue conflict reviews; alerts only, the
+   * ledger doors own every state change). Seeded OFF. Never throws. */
+  private async automationReliabilityTick(): Promise<number> {
+    let n: number | null = 0;
+    const ran = await gated(this.db, 'automation_reliability', async () => {
+      n = await this.runs.run('automation_reliability', async (tx) => {
+        const r = await tx.$queryRaw<{ j: { due_retries?: number; stale_compensations?: number; overdue_reviews?: number } }[]>`SELECT automation_reliability_tick() AS j`;
+        const j = r[0]?.j ?? {};
+        return Number(j.due_retries ?? 0) + Number(j.stale_compensations ?? 0) + Number(j.overdue_reviews ?? 0);
+      });
+    }, (code) => this.jobEnabled(code));
+    if (!ran) return 0;
+    if (n === null) {
+      this.log.warn('automation reliability tick failed');
+      await this.syslog.write('error', 'automation reliability tick failed', {});
       return 0;
     }
     return n;

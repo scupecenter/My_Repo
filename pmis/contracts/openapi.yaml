@@ -4,6 +4,7 @@ info:
   version: 0.15.99994
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.99990 (2026-12-23, migration 99990, mirror `db/sql/99990_automation_reliability_ops01_05.sql`): automation/integration reliability OPS-01..OPS-05 over the 4297/4298 event bus and the integration framework. OPS-01 echo/ping-pong guard: every event through automation_emit_event carries origin_actor/correlation_id/hop_depth/max_hop_depth, journalled, cycles and over-hop events suppressed with the decision returned. OPS-02 field-conflict policy per connector/record type/field (pmis_wins/external_wins/manual_review) with a manual review queue and screen. OPS-03 saga/compensation step ledger with retry limits, reverse compensation and admin alerts. OPS-04 scoped expiring service identities for scheduled work and automatic ownership transfer on departure/disable without widening scopes. OPS-05 dry-run before activation showing affected records and would-send notifications without executing. New `/settings/automation-reliability` routes; complete settings on Settings > Alerts > Automation reliability; no new permission key (admin.settings/admin.integrations).
     - 0.15.12612 (2026-12-22, migration 12612, mirror `db/sql/12612_client_branding_font_theme.sql`): client branding (white-label, Settings > Client Setup > Branding) gains `font_family` (`default`|`arabic_first`|`system`|`serif`, curated stacks shipped with the product, no external font fetched) and `default_theme` (`user`|`light`|`dark`|`system`, the theme a person with no choice of their own starts in; an explicit personal choice wins) inside the existing guarded `client.branding` setting. Both are optional on `PUT /settings/client-setup/branding` input (old clients keep saving; the database stores the defaults) and always present on the branding read and on the public `GET /ui/public/client-branding` fingerprint while it is served. Same door as 10860: System Admin or an all-regions delegate of `settings` edit, reason, step-up and If-Match, one `client_branding_update` audit row; reset to the built-in look is the same audited save with the defaults. No new table, key, permission or route. Additive, off by default.
     - 0.15.99996 (2026-12-12): state-kind colour overrides (L4-4, v2 wave 0, migrations 99995 and 99996). Additive. The setting `state_kinds.colours` (one colour per kind, or null for the shared default tone): `GET /settings/state-kind-colours` (every signed-in user) and `PUT /settings/state-kind-colours` (System Admin, reason, If-Match, audited `state_kind_colours_update`). The eight reconciled kinds default to null; the ten PMO kinds (project health on-track/at-risk/late, gate outcome pass/conditional/kill, risk low/medium/high/critical) carry their named colours. No new notification type, no grant change beyond the new functions.
     - 0.15.99995 (2026-12-12): state kinds reconciled to the closed eight (L4-4, v2 wave 0, migration 99995). Additive. `list_values.kind` (open, progress, waiting, done, late, rejected, neutral, lock; default neutral), backfilled from the value names (wait becomes waiting; progress and rejected re-inferred; lock stays lock with its distinct colour). `ListValue`, `ListValueInput` and `ListValuePatch` gain `kind`; `admin_save_list_value` accepts it. Settings > Registers > Lists shows the kind and lets it be picked per value (suggested from the label).
@@ -21688,6 +21689,332 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
 
+  /settings/automation-reliability:
+    get:
+      tags: [settings]
+      operationId: getAutomationReliability
+      summary: 'Automation reliability board: settings, journal, policies, review queue, sagas, identities, ownership, dry-runs (OPS-01..05)'
+      description: 'Automation reliability board: settings, journal, policies, review queue, sagas, identities, ownership, dry-runs (OPS-01..05) Migration 99990; the database door checks admin.settings/admin.integrations and audits writes.'
+      x-db-path: automation_reliability_json
+      responses:
+        '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+
+  /settings/automation-reliability/settings:
+    put:
+      tags: [settings]
+      operationId: setAutomationReliabilitySettings
+      summary: Save complete automation reliability settings with reason, audited (OPS-01..05)
+      description: Save complete automation reliability settings with reason, audited (OPS-01..05) Migration 99990; the database door checks admin.settings/admin.integrations and audits writes.
+      x-db-path: admin_set_automation_reliability_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AutomationReliabilityInput'}
+      responses:
+        '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+
+  /settings/automation-reliability/event-guard/checks:
+    post:
+      tags: [settings]
+      operationId: checkAutomationEventGuard
+      summary: Decide one event envelope against the echo/ping-pong guard (OPS-01)
+      description: Decide one event envelope against the echo/ping-pong guard (OPS-01) Migration 99990; the database door checks admin.settings/admin.integrations and audits writes.
+      x-db-path: automation_event_guard
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AutomationReliabilityInput'}
+      responses:
+        '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+
+  /settings/automation-reliability/conflict-policies:
+    post:
+      tags: [settings]
+      operationId: createConflictPolicy
+      summary: Create a field-conflict policy per connector/record type/field (OPS-02)
+      description: Create a field-conflict policy per connector/record type/field (OPS-02) Migration 99990; the database door checks admin.settings/admin.integrations and audits writes.
+      x-db-path: admin_save_conflict_policy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AutomationReliabilityInput'}
+      responses:
+        '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+
+  /settings/automation-reliability/conflict-policies/{id}:
+    put:
+      tags: [settings]
+      operationId: updateConflictPolicy
+      summary: Update a field-conflict policy (OPS-02)
+      description: Update a field-conflict policy (OPS-02) Migration 99990; the database door checks admin.settings/admin.integrations and audits writes.
+      x-db-path: admin_save_conflict_policy
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AutomationReliabilityInput'}
+      responses:
+        '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [settings]
+      operationId: deleteConflictPolicy
+      summary: Delete a field-conflict policy with reason, audited (OPS-02)
+      description: Delete a field-conflict policy with reason, audited (OPS-02) Migration 99990; the database door checks admin.settings/admin.integrations and audits writes.
+      x-db-path: admin_delete_conflict_policy
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AutomationReliabilityInput'}
+      responses:
+        '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+
+  /settings/automation-reliability/conflicts:
+    post:
+      tags: [settings]
+      operationId: evaluateIntegrationConflict
+      summary: Evaluate differing fields against the conflict policy; manual fields queue for review (OPS-02)
+      description: Evaluate differing fields against the conflict policy; manual fields queue for review (OPS-02) Migration 99990; the database door checks admin.settings/admin.integrations and audits writes.
+      x-db-path: integration_conflict_evaluate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AutomationReliabilityInput'}
+      responses:
+        '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+
+  /settings/automation-reliability/conflict-review/{id}/decisions:
+    post:
+      tags: [settings]
+      operationId: decideConflictReview
+      summary: Decide one queued field conflict; the caller applies the chosen value (OPS-02)
+      description: Decide one queued field conflict; the caller applies the chosen value (OPS-02) Migration 99990; the database door checks admin.settings/admin.integrations and audits writes.
+      x-db-path: admin_conflict_review_decide
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AutomationReliabilityInput'}
+      responses:
+        '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+
+  /settings/automation-reliability/sagas:
+    post:
+      tags: [settings]
+      operationId: startAutomationSaga
+      summary: Start a saga with its ordered steps and compensation keys (OPS-03)
+      description: Start a saga with its ordered steps and compensation keys (OPS-03) Migration 99990; the database door checks admin.settings/admin.integrations and audits writes.
+      x-db-path: automation_saga_start
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AutomationReliabilityInput'}
+      responses:
+        '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+
+  /settings/automation-reliability/sagas/{id}/step-results:
+    post:
+      tags: [settings]
+      operationId: recordSagaStepResult
+      summary: Record a saga step outcome; retry, then compensate in reverse past the limit (OPS-03)
+      description: Record a saga step outcome; retry, then compensate in reverse past the limit (OPS-03) Migration 99990; the database door checks admin.settings/admin.integrations and audits writes.
+      x-db-path: automation_saga_step_result
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AutomationReliabilityInput'}
+      responses:
+        '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+
+  /settings/automation-reliability/sagas/{id}/compensation-results:
+    post:
+      tags: [settings]
+      operationId: recordSagaCompensationResult
+      summary: Record a saga compensation outcome (OPS-03)
+      description: Record a saga compensation outcome (OPS-03) Migration 99990; the database door checks admin.settings/admin.integrations and audits writes.
+      x-db-path: automation_saga_compensation_result
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AutomationReliabilityInput'}
+      responses:
+        '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+
+  /settings/automation-reliability/service-identities:
+    post:
+      tags: [settings]
+      operationId: createServiceIdentity
+      summary: Create a scoped service identity for scheduled work (OPS-04)
+      description: Create a scoped service identity for scheduled work (OPS-04) Migration 99990; the database door checks admin.settings/admin.integrations and audits writes.
+      x-db-path: admin_save_service_identity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AutomationReliabilityInput'}
+      responses:
+        '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+
+  /settings/automation-reliability/service-identities/{id}:
+    put:
+      tags: [settings]
+      operationId: updateServiceIdentity
+      summary: Update a scoped service identity (OPS-04)
+      description: Update a scoped service identity (OPS-04) Migration 99990; the database door checks admin.settings/admin.integrations and audits writes.
+      x-db-path: admin_save_service_identity
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AutomationReliabilityInput'}
+      responses:
+        '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+
+  /settings/automation-reliability/service-identities/{code}/authorizations:
+    post:
+      tags: [settings]
+      operationId: authorizeServiceIdentity
+      summary: May this service identity use this scope now, fail closed (OPS-04)
+      description: May this service identity use this scope now, fail closed (OPS-04) Migration 99990; the database door checks admin.settings/admin.integrations and audits writes.
+      x-db-path: automation_service_identity_authorize
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AutomationReliabilityInput'}
+      responses:
+        '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+
+  /settings/automation-reliability/job-ownership:
+    put:
+      tags: [settings]
+      operationId: saveJobOwnership
+      summary: Save scheduled-job ownership, fallback and service identity (OPS-04)
+      description: Save scheduled-job ownership, fallback and service identity (OPS-04) Migration 99990; the database door checks admin.settings/admin.integrations and audits writes.
+      x-db-path: admin_save_job_ownership
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AutomationReliabilityInput'}
+      responses:
+        '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+
+  /settings/automation-reliability/ownership-transfers:
+    post:
+      tags: [settings]
+      operationId: transferAutomationOwnership
+      summary: Transfer one user's job/identity ownership without widening any scope (OPS-04)
+      description: Transfer one user's job/identity ownership without widening any scope (OPS-04) Migration 99990; the database door checks admin.settings/admin.integrations and audits writes.
+      x-db-path: automation_ownership_transfer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AutomationReliabilityInput'}
+      responses:
+        '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+
+  /settings/automation-reliability/dry-runs:
+    post:
+      tags: [settings]
+      operationId: createAutomationDryRun
+      summary: 'Dry-run a saved or draft rule: affected records and would-send notifications, nothing executes (OPS-05)'
+      description: 'Dry-run a saved or draft rule: affected records and would-send notifications, nothing executes (OPS-05) Migration 99990; the database door checks admin.settings/admin.integrations and audits writes.'
+      x-db-path: automation_dry_run
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AutomationReliabilityInput'}
+      responses:
+        '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+
+  /settings/automation-reliability/rules/{id}/activation-check:
+    get:
+      tags: [settings]
+      operationId: getAutomationRuleActivationCheck
+      summary: May this rule be activated under the dry-run gate (OPS-05)
+      description: May this rule be activated under the dry-run gate (OPS-05) Migration 99990; the database door checks admin.settings/admin.integrations and audits writes.
+      x-db-path: automation_flow_activation_check
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+
   /settings/automation-flows/event-bus:
     get:
       tags: [settings]
@@ -25034,7 +25361,7 @@ paths:
                   items:
                     type: array
                     items: {$ref: '#/components/schemas/Holiday'}
-                  summary: {$ref: '#/components/schemas/HolidaySummary'}
+                  summary: '{$ref: ''#/components/schemas/HolidaySummary''}'
         '401': {$ref: '#/components/responses/Unauthorized'}
     post:
       tags: [calendar]
@@ -29965,7 +30292,7 @@ paths:
                           required: [key, on, badge_en, badge_ar, default]
                           properties:
                             key: {type: string}
-                            description: {type: [string, 'null']}
+                            description: '{type: [string, ''null'']}'
                             'on': {type: boolean}
                             badge_en: {type: string}
                             badge_ar: {type: string}
@@ -29983,7 +30310,7 @@ paths:
                           required: [key, page_route, sql_only]
                           properties:
                             key: {type: string}
-                            description: {type: [string, 'null']}
+                            description: '{type: [string, ''null'']}'
                             page_route: {type: [string, 'null']}
                             sql_only: {type: boolean}
                   backend:
@@ -66650,7 +66977,7 @@ components:
         id: { type: string }
         path: { type: string, description: 'The record page, or the drill-down itself for a PMO target with no record page.' }
         title: { type: string }
-        summary: { type: string }
+        summary: '{ type: string }'
         trail: { type: array, items: { $ref: '#/components/schemas/DrillTrailStep' } }
         provenance:
           type: object
@@ -66887,7 +67214,7 @@ components:
         task_code: { type: [string, 'null'] }
         photo_name: { type: [string, 'null'] }
         checklist: { type: array, items: { $ref: '#/components/schemas/AiVisualChecklistItem' } }
-        summary: { type: [string, 'null'] }
+        summary: '{ type: [string, ''null''] }'
         findings: { type: array, items: { $ref: '#/components/schemas/AiVisualFinding' } }
         diff: { type: array, items: { $ref: '#/components/schemas/AiVisualDiff' } }
         sources: { type: array, items: { $ref: '#/components/schemas/AiVisualSource' } }
@@ -68925,7 +69252,7 @@ components:
               from: {type: [object, 'null'], additionalProperties: true}
               blocked: {type: [string, 'null'], enum: [invalid_code, new_column_incomplete, system_column, conversion_blocked, unknown_section, unknown_list, null]}
               impact: {type: [object, 'null'], additionalProperties: true}
-        summary: {type: object, additionalProperties: {type: integer}}
+        summary: '{type: object, additionalProperties: {type: integer}}'
         blocked_count: {type: integer}
         needs_two_people: {type: boolean}
         reverts_id: {type: [string, 'null'], format: uuid}
@@ -72298,7 +72625,7 @@ components:
         code: { type: string }
         name_en: { type: string }
         name_ar: { type: [string, 'null'] }
-        description: { type: [string, 'null'] }
+        description: '{ type: [string, ''null''] }'
         is_active: { type: boolean }
         grants: { type: array, items: { $ref: '#/components/schemas/PermissionGrant' } }
         field_rules: { type: array, items: { $ref: '#/components/schemas/FieldRule' } }
@@ -72313,7 +72640,7 @@ components:
         code: { type: string, pattern: '^[A-Z][A-Z0-9_]{1,40}$' }
         name_en: { type: string }
         name_ar: { type: string }
-        description: { type: string }
+        description: '{ type: string }'
         is_active: { type: boolean, default: true }
         grants: { type: array, items: { $ref: '#/components/schemas/PermissionGrant' } }
         field_rules: { type: array, items: { $ref: '#/components/schemas/FieldRule' } }
@@ -72332,7 +72659,7 @@ components:
         - $ref: '#/components/schemas/GroupRef'
         - type: object
           properties:
-            description: { type: [string, 'null'] }
+            description: '{ type: [string, ''null''] }'
             is_active: { type: boolean }
             member_count: { type: integer }
             matrix_cell_count: { type: integer }
@@ -74319,7 +74646,7 @@ components:
       properties:
         key: { type: string, examples: [require_mfa, stepup_max_age_seconds, geofence_radius_m, parallel_run_start, legacy_master_import_until] }
         value: {}
-        description: { type: [string, 'null'] }
+        description: '{ type: [string, ''null''] }'
         updated_by: { $ref: '#/components/schemas/UserRef' }
         updated_at: { type: string, format: date-time }
     SlaStartEvent:
@@ -75295,7 +75622,7 @@ components:
         url_hash: { type: string, pattern: '^[0-9a-f]{64}$', description: 'The cache key: sha256 of the normalized URL. The sender hide names it.' }
         state: { type: string, enum: [pending, ready, failed, refused] }
         title: { type: [string, 'null'] }
-        description: { type: [string, 'null'] }
+        description: '{ type: [string, ''null''] }'
         image_url: { type: [string, 'null'], description: 'Hotlinked from the source host when the reader shows images.' }
         site_name: { type: [string, 'null'] }
         fetched_at: { type: [string, 'null'], format: date-time }
@@ -75532,7 +75859,7 @@ components:
         grouping_kind: { type: string, enum: [operational_site_group], description: 'Operational site grouping only; the project portfolio model is pmo_portfolios.' }
         id: { type: string, format: uuid }
         name: { type: string }
-        description: { type: [string, 'null'] }
+        description: '{ type: [string, ''null''] }'
         owner: { $ref: '#/components/schemas/UserRef' }
         site_count: { type: integer, description: 'Every member site, including ones outside the caller’s dashboard regions.' }
         latest_status: { oneOf: [{ $ref: '#/components/schemas/PortfolioStatusUpdate' }, { type: 'null' }] }
@@ -75547,7 +75874,7 @@ components:
         id: { type: string, format: uuid }
         week_start: { type: string, format: date, description: 'The Sunday that opens the working week.' }
         health: { type: string, enum: [on_track, at_risk, off_track] }
-        summary: { type: string }
+        summary: '{ type: string }'
         author: { $ref: '#/components/schemas/UserRef' }
         created_at: { type: string, format: date-time }
     PortfolioSiteRow:
@@ -75593,7 +75920,7 @@ components:
       required: [name, owner_id]
       properties:
         name: { type: string, minLength: 1, maxLength: 200 }
-        description: { type: string, maxLength: 2000 }
+        description: '{ type: string, maxLength: 2000 }'
         owner_id: { type: string, format: uuid }
     PortfolioUpdate:
       type: object
@@ -75601,7 +75928,7 @@ components:
       required: [name, owner_id]
       properties:
         name: { type: string, minLength: 1, maxLength: 200 }
-        description: { type: string, maxLength: 2000 }
+        description: '{ type: string, maxLength: 2000 }'
         owner_id: { type: string, format: uuid }
     PortfolioAddSite:
       type: object
@@ -75623,7 +75950,7 @@ components:
       required: [health, summary]
       properties:
         health: { type: string, enum: [on_track, at_risk, off_track] }
-        summary: { type: string, minLength: 1, maxLength: 4000 }
+        summary: '{ type: string, minLength: 1, maxLength: 4000 }'
     MessageThread:
       type: object
       required: [id, subject, participants, original, replies]
@@ -77461,7 +77788,7 @@ components:
         entry_date: { type: string, format: date }
         amount: { type: number, description: '0.15.9613. Signed; never zero.' }
         currency: { type: string }
-        description: { type: [string, 'null'] }
+        description: '{ type: [string, ''null''] }'
         matched_total: { type: number }
         matched_count: { type: integer }
         status: { type: string, enum: [matched, partial, unmatched] }
@@ -77488,7 +77815,7 @@ components:
         entry_date: { type: string, format: date }
         amount: { type: number, description: '0.15.9613. Signed; never zero.' }
         currency: { type: string, pattern: '^[A-Z]{3}$' }
-        description: { type: string, maxLength: 1000 }
+        description: '{ type: string, maxLength: 1000 }'
     PmoLedgerMatchInput:
       type: object
       required: [reason, invoice_entity_id, amount]
@@ -78849,6 +79176,14 @@ components:
       properties:
         id: { type: string, format: uuid }
         version: { type: integer }
+    AutomationReliabilityInput:
+      type: object
+      additionalProperties: true
+      description: OPS-01..05 request body (migration 99990); fields are validated by the API schema and the database door for the operation.
+    AutomationReliabilityResult:
+      type: object
+      additionalProperties: true
+      description: OPS-01..05 result (migration 99990); shape depends on the operation (board, settings, guard decision, conflict evaluation, saga state, identity, dry-run report).
     AutomationEventBus:
       type: object
       required: [ordering, enabled, outbox, counts, blocked, oldest_pending_at, dead_letters]
@@ -80355,7 +80690,7 @@ components:
         code: { type: string }
         name_en: { type: string }
         name_ar: { type: [string, 'null'] }
-        description: { type: [string, 'null'] }
+        description: '{ type: [string, ''null''] }'
         critical: { type: boolean, description: 'Drives a calculation, a rule or a permission: only its own values, and approval waits until it has one.' }
         status: { type: string, enum: [pending, confirmed], description: 'pending = a draft for the owner''s review (Q104).' }
         allow_other: { type: boolean }
@@ -80383,7 +80718,7 @@ components:
         code: { type: string, pattern: '^[A-Z][A-Za-z0-9]{1,40}$' }
         name_en: { type: string, minLength: 2, maxLength: 200 }
         name_ar: { type: [string, 'null'] }
-        description: { type: [string, 'null'] }
+        description: '{ type: [string, ''null''] }'
         critical: { type: boolean }
         allow_other: { type: boolean }
         value_type: { type: string, enum: [text, number, date, person, site, vendor] }
@@ -80397,7 +80732,7 @@ components:
       properties:
         name_en: { type: string, minLength: 2, maxLength: 200 }
         name_ar: { type: [string, 'null'] }
-        description: { type: [string, 'null'] }
+        description: '{ type: [string, ''null''] }'
         critical: { type: boolean }
         status: { type: string, enum: [pending, confirmed] }
         allow_other: { type: boolean }
@@ -80477,7 +80812,7 @@ components:
             type: object
             required: [description, status]
             properties:
-              description: { type: string }
+              description: '{ type: string }'
               status: { type: string }
         unmatched:
           type: object
@@ -84364,7 +84699,7 @@ components:
         is_set: { type: boolean, description: 'True when an admin set a value for this key.' }
         owner_door: { type: [string, 'null'], description: 'The function that owns the key; null while unverified.' }
         screen: { type: [string, 'null'], description: 'The Settings page that edits the key, the literal no screen, or null while unverified.' }
-        description: { type: [string, 'null'] }
+        description: '{ type: [string, ''null''] }'
         updated_at: { type: [string, 'null'], format: date-time }
         updated_by_name: { type: [string, 'null'] }
         scopes: { type: array, items: { type: string, enum: [system, global, project, user, device] }, description: '0.15.9642: the layers this key may be set at.' }
@@ -84399,7 +84734,7 @@ components:
         default: { description: 'The default value of the key; null is a default.' }
         owner_door: { type: [string, 'null'], pattern: '^[a-z][a-z0-9_]*$', maxLength: 128 }
         screen: { type: [string, 'null'], description: 'A Settings route, or the literal no screen.' }
-        description: { type: [string, 'null'], maxLength: 500 }
+        description: '{ type: [string, ''null''], maxLength: 500 }'
         reason: { $ref: '#/components/schemas/Reason' }
     SettingsRegistryEntryInput:
       description: '0.15.9639. Change the attribution of one registered key.'
@@ -84408,7 +84743,7 @@ components:
       properties:
         owner_door: { type: [string, 'null'], pattern: '^[a-z][a-z0-9_]*$', maxLength: 128 }
         screen: { type: [string, 'null'], description: 'A Settings route, or the literal no screen.' }
-        description: { type: [string, 'null'], maxLength: 500 }
+        description: '{ type: [string, ''null''], maxLength: 500 }'
         reason: { $ref: '#/components/schemas/Reason' }
     MailPolicyInput:
       type: object
@@ -86559,7 +86894,7 @@ components:
         key: {type: string}
         value: {description: "The value: boolean, integer, or string."}
         type: {type: string}
-        description: {type: string}
+        description: '{type: string}'
       required: [key, value]
     PmoBaselineSettings:
       type: object
@@ -87662,7 +87997,7 @@ components:
       required: [item_id, qty]
       properties:
         item_id: { type: string, format: uuid }
-        description: { type: string }
+        description: '{ type: string }'
         uom: { type: string }
         qty_approved: { type: [number, 'null'] }
         qty: { type: number, description: 'Dispatched (DN) or returned (RN) quantity.' }
@@ -88052,7 +88387,7 @@ components:
       required: [item_id, qty]
       properties:
         item_id: { type: string, format: uuid }
-        description: { type: string }
+        description: '{ type: string }'
         uom: { type: string }
         item_code: { type: string, readOnly: true }
         qty: { type: number, description: 'Dispatched (DN), returned (RN) or received (PL, OPEN). An ADJ may be negative; every other quantity is above zero. Whole numbers for pcs and sets.' }
@@ -88360,7 +88695,7 @@ components:
         task_id: { type: [string, 'null'], format: uuid }
         snag_type: { $ref: '#/components/schemas/SnagType' }
         title: { type: string }
-        description: { type: [string, 'null'] }
+        description: '{ type: [string, ''null''] }'
         scope: { type: string, enum: [CW, TE], description: 'The stream whose PAC and FAC the open snag blocks.' }
         state: { type: string, enum: [open, fix_submitted, in_review, closed, cancelled], description: 'open: photos missing; fix_submitted: the photos meet the rules and wait for L1 to submit; in_review: waits for L2.' }
         ball_in_court: { $ref: '#/components/schemas/BallInCourt' }
@@ -88400,7 +88735,7 @@ components:
         task_id: { type: string, format: uuid }
         scope: { type: string, enum: [CW, TE], description: 'Required unless task_id names a CW or TE task.' }
         title: { type: string, minLength: 3, maxLength: 200 }
-        description: { type: string, maxLength: 2000 }
+        description: '{ type: string, maxLength: 2000 }'
         severity: { type: string, minLength: 1, maxLength: 40, description: '0.12.4 (Q109, Q233): required; an active code of GET /snag-severities (or its English name).' }
         found_by: { type: string, format: uuid, description: '0.12.4 (Q230): who found the defect, when not the caller (an active user).' }
     SnagRejectRequest:
@@ -88581,7 +88916,7 @@ components:
       minProperties: 1
       properties:
         title: { type: string, minLength: 3, maxLength: 200 }
-        description: { type: string, maxLength: 2000 }
+        description: '{ type: string, maxLength: 2000 }'
         severity: { type: string, minLength: 1, maxLength: 40 }
     # ---------------------------------------------------------- custom fields
     CustomRegister:
@@ -89165,7 +89500,7 @@ components:
         at: { type: string, format: date-time }
         rule: { $ref: '#/components/schemas/SecurityAlertRule' }
         severity: { $ref: '#/components/schemas/AlertSeverity' }
-        summary: { type: string }
+        summary: '{ type: string }'
         detail: { type: [string, 'null'], description: 'One line for the list.' }
         data: { type: [object, 'null'], additionalProperties: true, description: 'The structured facts behind the alert.' }
         status: { type: string, enum: [open, acknowledged] }
@@ -89247,7 +89582,7 @@ components:
               kind: { type: string, enum: [roles, matrix, settings, override, other] }
               reason: { type: [string, 'null'] }
               is_admin_override: { type: boolean }
-              summary: { type: string }
+              summary: '{ type: string }'
     SessionRevokeResult:
       type: object
       required: [revoked_count]
@@ -90256,14 +90591,14 @@ components:
         region_id: {type: integer, minimum: 1, maximum: 99, description: 'Required for a region update; optional for a team update (omitted = all regions).'}
         team: {type: string, maxLength: 50, description: 'Required for a team update: a code of the StatusUpdateTeam list (Settings > Registers > Lists).'}
         health: {$ref: '#/components/schemas/StatusHealth'}
-        summary: {type: string, minLength: 1, maxLength: 4000}
+        summary: '{type: string, minLength: 1, maxLength: 4000}'
     StatusUpdatePatch:
       type: object
       additionalProperties: false
       minProperties: 1
       properties:
         health: {$ref: '#/components/schemas/StatusHealth'}
-        summary: {type: string, minLength: 1, maxLength: 4000}
+        summary: '{type: string, minLength: 1, maxLength: 4000}'
     StatusUpdate:
       type: object
       required: [id, scope, region_id, team, week_start, week_end, health, summary, author, version, created_at, updated_at, editable]
@@ -90275,7 +90610,7 @@ components:
         week_start: {type: string, format: date, description: 'The Sunday that opens the working week.'}
         week_end: {type: string, format: date}
         health: {$ref: '#/components/schemas/StatusHealth'}
-        summary: {type: string}
+        summary: '{type: string}'
         author: {$ref: '#/components/schemas/UserRef'}
         version: {type: integer}
         created_at: {type: string, format: date-time}
@@ -90287,7 +90622,7 @@ components:
       properties:
         region_id: {type: integer, minimum: 1, maximum: 99}
         health: {type: [string, 'null'], enum: [on_track, at_risk, off_track, null]}
-        summary: {type: [string, 'null']}
+        summary: '{type: [string, ''null'']}'
         author: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
         updated_at: {type: [string, 'null'], format: date-time}
         missing_update: {type: boolean, description: 'true when the region has not posted its Weekly status update of the current working week.'}
@@ -93128,7 +93463,7 @@ components:
               related_party_type: { type: string, enum: [supplier, user, organisation] }
               related_party_id: { type: [string, 'null'], format: uuid }
               related_party_ref: { type: [string, 'null'], maxLength: 300 }
-              description: { type: string, minLength: 3, maxLength: 1000 }
+              description: '{ type: string, minLength: 3, maxLength: 1000 }'
               declared: { type: boolean }
               discovered_via: { type: [string, 'null'], maxLength: 300 }
               severity: { type: string, enum: [low, medium, high, critical] }
@@ -93520,7 +93855,7 @@ components:
         id: { type: string, format: uuid }
         code: { type: string, description: 'PMO-D-0001 and up.' }
         title: { type: string }
-        description: { type: [string, 'null'] }
+        description: '{ type: [string, ''null''] }'
         site_id: { type: string, format: uuid }
         site_name: { type: string }
         region_id: { type: integer }
@@ -93547,7 +93882,7 @@ components:
       required: [title, site_id, requested_amount]
       properties:
         title: { type: string, minLength: 3, maxLength: 200 }
-        description: { type: [string, 'null'], maxLength: 4000 }
+        description: '{ type: [string, ''null''], maxLength: 4000 }'
         site_id: { type: string, format: uuid }
         requested_amount: { type: number, exclusiveMinimum: 0 }
     PmoDemandScoreInput:
@@ -99458,7 +99793,7 @@ components:
         title: { type: string }
         severity: { type: string, enum: [critical, high, medium, low] }
         status: { type: string, enum: [open, in_progress, waiting, resolved, closed] }
-        description: { type: [string, 'null'] }
+        description: '{ type: [string, ''null''] }'
         response_due_at: { type: string }
         resolution_due_at: { type: string }
         opened_at: { type: string }
@@ -99472,7 +99807,7 @@ components:
       properties:
         title: { type: string, minLength: 1, maxLength: 200 }
         severity: { type: string, enum: [critical, high, medium, low] }
-        description: { type: string, maxLength: 2000 }
+        description: '{ type: string, maxLength: 2000 }'
         reason: { type: string, minLength: 3, maxLength: 500 }
     SalesReadinessSetCaseStatusInput:
       type: object
