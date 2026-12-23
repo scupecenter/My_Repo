@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { useTranslation } from 'react-i18next';
-import { useAdminWebPush } from '@/api/push';
+import { useAdminPushSubscriptions, useAdminWebPush, usePushSubscriptionAction } from '@/api/push';
 import { useSaveTransportSetting, useTransportSetting } from '@/api/transportSettings';
 import { errText } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
@@ -13,6 +13,53 @@ import { QueryFallback } from '@/components/States';
  * below — public key, private key (sealed write-only in the dormant store), subject — all present and OFF.
  * Nothing is activated here: web push stays dormant until the activation gate is lifted.
  */
+
+/** Point 23: subscription management — masked list, test push, audited remove. */
+function PushSubscriptionsPanel() {
+  const { t, i18n } = useTranslation();
+  const subs = useAdminPushSubscriptions();
+  const act = usePushSubscriptionAction();
+  const toast = useToast();
+  const [removeReason, setRemoveReason] = useState('');
+  if (!subs.data) return null;
+  const items = subs.data.items;
+  const run = (body: { action: 'test' | 'remove'; id?: string; reason?: string }) =>
+    act.mutate(body, {
+      onSuccess: (r) => toast(r.action === 'test'
+        ? t('wps.subs_sent', { sent: r.sent ?? 0, targets: r.targets ?? 0 })
+        : t('wps.subs_removed')),
+      onError: (err) => toast(errText(err, t)),
+    });
+  return (
+    <fieldset className="card max-w-xl space-y-2 p-4" data-testid="wps-subscriptions">
+      <legend className="px-1 text-sm font-semibold">{t('wps.subs_title')}</legend>
+      <p className="text-xs text-mute">{t('wps.subs_note')}</p>
+      <button className="btn" data-testid="wps-test-mine" disabled={act.isPending}
+        onClick={() => run({ action: 'test' })}>{t('wps.subs_test_mine')}</button>
+      {items.length === 0 && <p className="text-sm text-mute" data-testid="wps-subs-empty">{t('wps.subs_empty')}</p>}
+      <ul className="space-y-1">
+        {items.map((s) => (
+          <li key={s.id} className="flex flex-wrap items-center gap-2 text-sm" data-testid={`wps-sub-${s.id}`}>
+            <span className="font-medium">{s.user_name}</span>
+            <span className="mono text-xs text-mute" dir="ltr">{s.endpoint_host}</span>
+            <span className="text-xs text-mute">{s.last_pushed_at ? new Date(s.last_pushed_at).toLocaleString(i18n.language) : t('wps.never')}</span>
+            {s.failed_count > 0 && <span className="text-xs text-danger">{t('wps.subs_failed_count', { n: s.failed_count })}</span>}
+            <button className="btn" data-testid={`wps-sub-test-${s.id}`} disabled={act.isPending}
+              onClick={() => run({ action: 'test', id: s.id })}>{t('wps.subs_test_one')}</button>
+            <button className="btn" data-testid={`wps-sub-remove-${s.id}`}
+              disabled={act.isPending || removeReason.trim().length < 3}
+              onClick={() => run({ action: 'remove', id: s.id, reason: removeReason.trim() })}>{t('wps.subs_remove')}</button>
+          </li>
+        ))}
+      </ul>
+      <label className="block text-sm">{t('wps.subs_remove_reason')}
+        <input className="input mt-1 w-full" data-testid="wps-sub-remove-reason" value={removeReason} maxLength={500}
+          onChange={(e) => setRemoveReason(e.target.value)} />
+      </label>
+    </fieldset>
+  );
+}
+
 export function WebPushSettings() {
   const { t, i18n } = useTranslation();
   const q = useAdminWebPush();
@@ -26,6 +73,7 @@ export function WebPushSettings() {
   const [enabled, setEnabled] = useState(false);
   const [reason, setReason] = useState('');
   const [clearSecret, setClearSecret] = useState(false);
+  const [generate, setGenerate] = useState(false);
   const [seeded, setSeeded] = useState(false);
   // Seed the form once from the stored values: adjusting state during render is the
   // React-recommended alternative to an effect for this.
@@ -38,9 +86,9 @@ export function WebPushSettings() {
   if (!q.data) return <QueryFallback queries={[q]} />;
   const d = q.data;
   const errs: Record<string, string> = {};
-  if (!/^[A-Za-z0-9_-]{80,100}$/.test(publicKey.trim())) errs.publicKey = 'wps.err_public_key';
+  if (!generate && !/^[A-Za-z0-9_-]{80,100}$/.test(publicKey.trim())) errs.publicKey = 'wps.err_public_key';
   if (privateKey.trim() && !/^[A-Za-z0-9_-]{40,50}$/.test(privateKey.trim())) errs.privateKey = 'wps.err_private_key';
-  if (!privateKey.trim() && !stored.data?.has_secret) errs.privateKey = 'wps.err_private_key';
+  if (!generate && !privateKey.trim() && !stored.data?.has_secret) errs.privateKey = 'wps.err_private_key';
   if (!/^(mailto:[^\s@]+@[^\s@]+|https:\/\/[^\s]+)$/.test(subject.trim())) errs.subject = 'wps.err_subject';
   const bad = Object.keys(errs).length > 0;
   return (
@@ -69,6 +117,11 @@ export function WebPushSettings() {
           {errs.subject && <span className="text-xs text-danger">{t(errs.subject)}</span>}
         </label>
         <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" data-testid="wps-generate" checked={generate} onChange={(e) => setGenerate(e.target.checked)} />
+          {t('wps.generate')}
+        </label>
+        <p className="text-xs text-mute">{t('wps.generate_note')}</p>
+        <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" data-testid="wps-enabled" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
           {t('wps.enabled')}
         </label>
@@ -84,8 +137,10 @@ export function WebPushSettings() {
         <button className="btn" data-testid="wps-check" disabled={bad || reason.trim().length < 3 || saveStored.isPending}
           onClick={() => saveStored.mutate(
             { enabled, reason: reason.trim(), version: stored.data?.version, clear_secret: clearSecret,
-              ...(privateKey.trim() ? { secret: privateKey.trim() } : {}),
-              config: { public_key: publicKey.trim(), subject: subject.trim() } },
+              ...(!generate && privateKey.trim() ? { secret: privateKey.trim() } : {}),
+              config: generate
+                ? { subject: subject.trim(), generate_vapid: true }
+                : { public_key: publicKey.trim(), subject: subject.trim() } },
             { onSuccess: () => { setChecked(true); setPrivateKey(''); toast(t('wps.saved')); },
               onError: (err) => toast(errText(err, t)) })}>{t('wps.save')}</button>
         {saveStored.isError && <p className="text-xs text-danger" data-testid="wps-save-error">{errText(saveStored.error, t)}</p>}
@@ -96,6 +151,7 @@ export function WebPushSettings() {
           </div>
         )}
       </fieldset>
+      <PushSubscriptionsPanel />
     </div>
   );
 }

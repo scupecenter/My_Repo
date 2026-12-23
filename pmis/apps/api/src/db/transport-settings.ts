@@ -7,6 +7,8 @@ import type { DbService } from './db.service';
 import { mapDbError } from '../common/db-errors';
 import { problems } from '../common/problem';
 import { parse } from '../common/zod';
+import { generateVapidKeys } from '../common/vapid-keys';
+import type { EmailApiConfig, EmailApiProvider } from '../mail/email-api';
 
 /**
  * The sealed SMTP and VAPID settings store (migration 12225; activation gate lifted by
@@ -32,12 +34,19 @@ const smtpConfig = z
     timeout_ms: z.number().int().min(1000).max(120000).optional(),
     helo_name: z.string().regex(/^[A-Za-z0-9.-]{1,253}$/).optional(),
     allow_plain_auth: z.boolean().optional(),
+    // Point 24: the same sealed store carries the email API providers beside SMTP.
+    provider: z.enum(['smtp', 'resend', 'sendgrid', 'mailgun']).optional(),
+    from_name: z.string().max(120).optional(),
+    api_domain: z.string().regex(/^[A-Za-z0-9.-]{1,253}$/).optional(),
+    api_host: z.enum(['api.mailgun.net', 'api.eu.mailgun.net']).optional(),
   })
   .strict();
 const vapidConfig = z
   .object({
     public_key: z.string().regex(/^[A-Za-z0-9_-]{80,100}$/).optional(),
     subject: z.string().regex(/^(mailto:[^@\s]+@[^@\s]+|https:\/\/[^\s]+)$/).max(320).optional(),
+    // Point 23: generate the VAPID pair on the server at first activation.
+    generate_vapid: z.boolean().optional(),
   })
   .strict();
 const saveSchema = (channel: TransportChannel) =>
@@ -76,6 +85,14 @@ export async function saveTransport(
   raw: unknown,
 ): Promise<Record<string, unknown>> {
   const b = parse(saveSchema(channel), raw);
+  // Point 23: one click generates the VAPID pair; the private half is sealed
+  // below exactly like a typed secret and never returned over HTTP.
+  if (channel === 'vapid' && (b.config as { generate_vapid?: boolean }).generate_vapid === true) {
+    const keys = generateVapidKeys();
+    (b.config as Record<string, unknown>).public_key = keys.publicKey;
+    delete (b.config as Record<string, unknown>).generate_vapid;
+    b.secret = keys.privateKey;
+  }
   if (channel === 'vapid' && b.secret && !/^[A-Za-z0-9_-]{40,50}$/.test(b.secret)) {
     throw problems.validation([{ path: '/secret', code: 'invalid', message: 'The VAPID private key.' }]);
   }
@@ -135,6 +152,7 @@ const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 export function smtpFromTransport(rt: TransportRuntime | null): MailConfig | null {
   if (!rt) return null;
   const c = rt.config;
+  if (typeof c.provider === 'string' && c.provider !== 'smtp') return null;
   const host = str(c.host);
   const from = str(c.from);
   const port = typeof c.port === 'number' ? c.port : Number(c.port);
@@ -165,4 +183,25 @@ export function vapidFromTransport(rt: TransportRuntime | null): WebPushConfig |
   const subject = str(rt.config.subject);
   if (!publicKey || !subject || !rt.secret) return null;
   return { enabled: true, publicKey, privateKey: rt.secret, subject };
+}
+
+/** Stored email-API row (point 24) -> the provider config, or null when SMTP is chosen or a field is missing. */
+export function emailApiFromTransport(rt: TransportRuntime | null): EmailApiConfig | null {
+  if (!rt) return null;
+  const c = rt.config;
+  const provider = c.provider;
+  if (provider !== 'resend' && provider !== 'sendgrid' && provider !== 'mailgun') return null;
+  const from = str(c.from);
+  if (!from || !rt.secret) return null;
+  const domain = str(c.api_domain);
+  if (provider === 'mailgun' && !domain) return null;
+  return {
+    provider: provider as EmailApiProvider,
+    apiKey: rt.secret,
+    fromAddress: from,
+    fromName: str(c.from_name) || undefined,
+    domain: domain || undefined,
+    apiHost: c.api_host === 'api.eu.mailgun.net' ? 'api.eu.mailgun.net' : undefined,
+    timeoutMs: typeof c.timeout_ms === 'number' ? c.timeout_ms : 15_000,
+  };
 }

@@ -6,7 +6,7 @@ describe('External integrations settings fields', () => {
   const keys = (kind: string) => KIND_FIELDS[kind].map((f) => f.key);
 
   it('covers every kind the server knows', () => {
-    expect(Object.keys(KIND_FIELDS).sort()).toEqual(['erp', 'esign', 'google_meet', 'jira', 'release', 'scim', 'slack', 'teams', 'zoom']);
+    expect(Object.keys(KIND_FIELDS).sort()).toEqual(['erp', 'esign', 'google_calendar', 'google_meet', 'jira', 'outlook_calendar', 'release', 'scim', 'slack', 'teams', 'zoom']);
   });
 
   it('exposes the fields the server requires to enable each kind', () => {
@@ -22,6 +22,14 @@ describe('External integrations settings fields', () => {
     expect(keys('google_meet')).toEqual(expect.arrayContaining(['client_id', 'calendar_id', 'organizer_email', 'timezone', 'send_updates']));
     expect(keys('slack')).toContain('channel');
     expect(keys('zoom')).toEqual(expect.arrayContaining(['auth_mode', 'account_id', 'client_id']));
+    // Calendar sync (99990): account linking, calendar choice, direction and schedule on the card.
+    for (const kind of ['google_calendar', 'outlook_calendar']) {
+      expect(keys(kind)).toEqual(expect.arrayContaining(['client_id', 'account_email', 'oauth_redirect_uri',
+        'calendar_ids', 'direction', 'sync_enabled', 'sync_interval_minutes', 'sync_window_past_days',
+        'sync_window_future_days', 'sync_max_events', 'timezone']));
+    }
+    expect(keys('outlook_calendar')).toContain('tenant_id');
+    expect(keys('google_calendar')).toContain('send_updates');
   });
 
   it('exposes provider and sync options exactly as the server schema allows', () => {

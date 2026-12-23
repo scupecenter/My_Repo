@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest';
+import { JobMonitorService } from '../src/jobs/job-monitor.service';
+import { PushService } from '../src/push/push.service';
+
+/** Points 23 and 26 completion (migration 99983): subscription actions, job monitor controls and bulk retry. */
+
+function fakeDb(answers: Record<string, unknown>[]) {
+  const calls: string[] = [];
+  let i = 0;
+  return {
+    calls,
+    tx: {
+      $queryRaw: async (sql: { strings?: string[] }) => {
+        calls.push((sql.strings ?? []).join('?'));
+        const j = answers[Math.min(i, answers.length - 1)];
+        i++;
+        return [{ j }];
+      },
+    },
+  };
+}
+
+describe('job monitor service (26)', () => {
+  it('adds a retry preview from the stored base', async () => {
+    const db = fakeDb([{ controls: { retry_base_minutes: 15, concurrency: 4 }, counts_24h: { ok: 1 } }]);
+    const svc = new JobMonitorService(db as never);
+    const out = await svc.monitor();
+    expect(out.retry_preview).toHaveLength(5);
+    expect((out.retry_preview as { delay_minutes: number }[])[0]!.delay_minutes).toBeGreaterThanOrEqual(15);
+  });
+
+  it('refuses bulk retry while automation is off', async () => {
+    const db = fakeDb([{ controls: { automation_enabled: false, concurrency: 2 } }]);
+    const svc = new JobMonitorService(db as never);
+    await expect(svc.act({ action: 'retry_dead_mail', ids: ['123e4567-e89b-12d3-a456-426614174000'], reason: 'operator retry' }))
+      .rejects.toMatchObject({ code: 'invalid_transition' });
+  });
+
+  it('retries dead mail through the existing carrier and reports per-id results', async () => {
+    const db = fakeDb([{ controls: { automation_enabled: true, concurrency: 2 } }, {}, {}]);
+    const svc = new JobMonitorService(db as never);
+    const out = await svc.act({
+      action: 'retry_dead_mail',
+      ids: ['123e4567-e89b-12d3-a456-426614174000', 'not-a-uuid'],
+      reason: 'operator retry',
+    });
+    expect(out.ok).toBe(1);
+    expect(out.failed).toBe(1);
+    expect(db.calls.some((c) => c.includes('mail_retry'))).toBe(true);
+  });
+
+  it('validates the controls before saving', async () => {
+    const svc = new JobMonitorService(fakeDb([{}]) as never);
+    await expect(svc.saveControls({
+      automation_enabled: true, concurrency: 99, retry_base_minutes: 15,
+      retry_max_attempts: 5, retention_days: 180, reason: 'too wide',
+    })).rejects.toBeTruthy();
+  });
+});
+
+describe('push subscription actions (23)', () => {
+  it('removing a subscription needs an id and a reason', async () => {
+    const svc = Object.create(PushService.prototype) as PushService;
+    await expect(svc.adminSubscriptionAction({} as never, { action: 'remove' }))
+      .rejects.toMatchObject({ code: 'validation_failed' });
+  });
+});

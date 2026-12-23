@@ -4,7 +4,7 @@ import { Prisma } from '../generated/prisma/client';
 import webpush from 'web-push';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
-import { ProblemException } from '../common/problem';
+import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig, type WebPushConfig } from '../config/config';
 import { DbService } from '../db/db.service';
@@ -103,6 +103,46 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
   /** The sealed VAPID store (migration 12225, gate lifted 9982): entered and switched on in Settings, read at send time. */
   transport() { return getTransport(this.db, 'vapid'); }
   saveTransport(raw: unknown) { return saveTransport(this.db, this.config, 'vapid', raw); }
+
+  /** Point 23: the admin subscription list, masked in the door (host only, never endpoint or keys). */
+  async adminSubscriptions(auth: AuthContext): Promise<Record<string, unknown>> {
+    await this.refreshTransport();
+    const r = await this.registers.call<Record<string, unknown>>(auth, Prisma.sql`SELECT push_admin_subscriptions_json() AS r`);
+    return { enabled: this.enabled, ...r };
+  }
+
+  /**
+   * Point 23: subscription management actions from Settings. `test` sends the
+   * fixed test payload to the admin's own browsers, or to one chosen
+   * subscription; `remove` deletes one subscription with a reason (audited
+   * in the door). Targets come from the server-only door and are never
+   * returned over HTTP.
+   */
+  async adminSubscriptionAction(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(z.object({
+      action: z.enum(['test', 'remove']),
+      id: z.string().uuid().optional(),
+      reason: z.string().trim().min(3).max(500).optional(),
+    }).strict(), raw);
+    if (b.action === 'remove') {
+      if (!b.id || !b.reason) throw problems.validation([{ path: '/id', code: 'invalid', message: 'Removing a subscription needs its id and a reason.' }]);
+      return this.registers.call<Record<string, unknown>>(auth, Prisma.sql`SELECT push_admin_subscription_remove(${b.id}::uuid, ${b.reason}::text) AS r`);
+    }
+    await this.refreshTransport();
+    if (!this.enabled) throw new ProblemException(409, 'invalid_transition', { detail: 'Web Push is not configured: generate or enter the VAPID settings in Settings and switch the channel on first.' });
+    const r = await this.registers.call<{ items: { id: string; endpoint: string; p256dh: string; auth: string }[] }>(
+      auth, Prisma.sql`SELECT push_test_targets_json(${b.id ?? null}::uuid) AS r`);
+    const targets = r.items ?? [];
+    if (targets.length === 0) throw new ProblemException(409, 'invalid_transition', { detail: 'No subscription to test: turn device alerts on for this browser first, or choose a subscription.' });
+    let sent = 0, failed = 0;
+    for (const s of targets) {
+      try {
+        await this.send({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, PUSH_PAYLOAD);
+        sent++;
+      } catch { failed++; }
+    }
+    return { action: 'test', targets: targets.length, sent, failed };
+  }
 
   async adminStatus(auth: AuthContext): Promise<Record<string, unknown>> {
     await this.refreshTransport();

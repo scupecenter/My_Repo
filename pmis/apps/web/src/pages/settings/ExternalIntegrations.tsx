@@ -1,14 +1,14 @@
 import { PlugZap } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useExternalIntegrations, useGoogleMeetTest, useSaveExternalIntegration, useSlackMessages, useSlackNotify, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting } from '@/api/settings';
+import { useCalendarSynchronization, useCalendarSyncCalendars, useCalendarSyncLinks, useCalendarSyncOAuthCallback, useCalendarSyncOAuthStart, useCalendarSyncRuns, useCalendarSyncStatus, useCalendarSyncTest, useExternalIntegrations, useGoogleMeetTest, useSaveExternalIntegration, useSlackMessages, useSlackNotify, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { IntegrationFramework } from './IntegrationFramework'; // 9991 (own line)
 
-type FieldDef = { key: string; label: string; type: 'text' | 'number' | 'select' | 'multi' | 'bool' | 'boolean'; options?: { value: string; label: string }[] };
+type FieldDef = { key: string; label: string; type: 'text' | 'number' | 'select' | 'multi' | 'bool' | 'boolean' | 'csv'; options?: { value: string; label: string }[] };
 const NOTIFY_EVENTS = ['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published', 'meeting_created', 'meeting_cancelled', 'meeting_decision', 'minutes_ready', 'recording_ready', 'transcript_ready'] as const;
 const ENTITY_TYPES = ['task', 'record', 'site', 'contractor', 'invoice', 'document'] as const;
 
@@ -122,6 +122,38 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'mute_upon_entry', label: 'extint.zoom_mute_upon_entry', type: 'boolean' },
     { key: 'registration_required', label: 'extint.zoom_registration', type: 'boolean' },
   ],
+  google_calendar: [
+    { key: 'client_id', label: 'extint.client_id', type: 'text' },
+    { key: 'account_email', label: 'extint.account_email', type: 'text' },
+    { key: 'oauth_redirect_uri', label: 'extint.oauth_redirect_uri', type: 'text' },
+    { key: 'calendar_ids', label: 'extint.calendar_ids', type: 'csv' },
+    { key: 'direction', label: 'extint.direction', type: 'select', options: DIRECTION_OPTIONS },
+    { key: 'sync_enabled', label: 'extint.sync_enabled', type: 'bool' },
+    { key: 'sync_interval_minutes', label: 'extint.sync_interval_minutes', type: 'number' },
+    { key: 'sync_window_past_days', label: 'extint.sync_window_past_days', type: 'number' },
+    { key: 'sync_window_future_days', label: 'extint.sync_window_future_days', type: 'number' },
+    { key: 'sync_max_events', label: 'extint.sync_max_events', type: 'number' },
+    { key: 'timezone', label: 'extint.timezone', type: 'text' },
+    { key: 'send_updates', label: 'extint.send_updates', type: 'select', options: [
+      { value: 'all', label: 'extint.send_all' },
+      { value: 'externalOnly', label: 'extint.send_external' },
+      { value: 'none', label: 'extint.send_none' },
+    ] },
+  ],
+  outlook_calendar: [
+    { key: 'tenant_id', label: 'extint.tenant_id', type: 'text' },
+    { key: 'client_id', label: 'extint.client_id', type: 'text' },
+    { key: 'account_email', label: 'extint.account_email', type: 'text' },
+    { key: 'oauth_redirect_uri', label: 'extint.oauth_redirect_uri', type: 'text' },
+    { key: 'calendar_ids', label: 'extint.calendar_ids', type: 'csv' },
+    { key: 'direction', label: 'extint.direction', type: 'select', options: DIRECTION_OPTIONS },
+    { key: 'sync_enabled', label: 'extint.sync_enabled', type: 'bool' },
+    { key: 'sync_interval_minutes', label: 'extint.sync_interval_minutes', type: 'number' },
+    { key: 'sync_window_past_days', label: 'extint.sync_window_past_days', type: 'number' },
+    { key: 'sync_window_future_days', label: 'extint.sync_window_future_days', type: 'number' },
+    { key: 'sync_max_events', label: 'extint.sync_max_events', type: 'number' },
+    { key: 'timezone', label: 'extint.timezone', type: 'text' },
+  ],
 };
 
 // Kinds whose sealed secret is a JSON envelope entered part by part: one password field per
@@ -131,6 +163,8 @@ const SECRET_PARTS: Record<string, string[]> = {
   teams: ['webhook_url', 'security_token', 'client_secret'],
   slack: ['webhook_url', 'bot_token', 'signing_secret'],
   zoom: ['client_secret', 'webhook_secret_token'],
+  google_calendar: ['client_secret', 'refresh_token'],
+  outlook_calendar: ['client_secret', 'refresh_token'],
 };
 /** Empty fields are omitted, never sent: the server config schema rejects '' for URL/enum/pattern keys. */
 export function pruneConfig(config: Record<string, unknown>): Record<string, unknown> {
@@ -175,6 +209,9 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
             <span className="mb-1 block font-medium">{t(f.label)}</span>
             {f.type === 'text' && (
               <input className="input w-full" data-testid={`extint-field-${item.kind}-${f.key}`} value={typeof config[f.key] === 'string' ? (config[f.key] as string) : ''} onChange={(e) => setField(f.key, e.target.value)} />
+            )}
+            {f.type === 'csv' && (
+              <input className="input w-full" data-testid={`extint-field-${item.kind}-${f.key}`} value={Array.isArray(config[f.key]) ? (config[f.key] as string[]).join(', ') : ''} onChange={(e) => setField(f.key, e.target.value.split(',').map((v) => v.trim()).filter(Boolean))} />
             )}
             {f.type === 'number' && (
               <input className="input w-full" type="number" min={5} max={1440} data-testid={`extint-field-${item.kind}-${f.key}`} value={typeof config[f.key] === 'number' ? (config[f.key] as number) : ''} onChange={(e) => setField(f.key, e.target.value === '' ? '' : Number(e.target.value))} />
@@ -505,11 +542,114 @@ function GoogleMeetActivity() {
   );
 }
 
-function KindActivity({ kind, ar }: { kind: string; ar: boolean }) {
+
+function CalendarActivity({ item }: { item: ExtIntegrationSetting }) {
+  const { t, i18n } = useTranslation();
+  const ar = i18n.language === 'ar';
+  const toast = useToast();
+  const kind = item.kind;
+  const status = useCalendarSyncStatus(kind);
+  const test = useCalendarSyncTest(kind);
+  const oauthStart = useCalendarSyncOAuthStart(kind);
+  const oauthCallback = useCalendarSyncOAuthCallback(kind);
+  const sync = useCalendarSynchronization(kind);
+  const links = useCalendarSyncLinks(kind);
+  const runs = useCalendarSyncRuns(kind);
+  const save = useSaveExternalIntegration();
+  const [showCalendars, setShowCalendars] = useState(false);
+  const calendars = useCalendarSyncCalendars(kind, showCalendars);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [action, setAction] = useState<'test' | 'link' | 'sync' | 'dry' | 'save-calendars' | null>(null);
+  const [result, setResult] = useState('');
+  const [code, setCode] = useState('');
+  const [state, setState] = useState('');
+  const [callbackOpen, setCallbackOpen] = useState(false);
+  const busy = test.isPending || oauthStart.isPending || oauthCallback.isPending || sync.isPending || save.isPending;
+  const err = test.error ?? oauthStart.error ?? oauthCallback.error ?? sync.error ?? save.error ?? calendars.error;
+  return (
+    <div className="rounded border border-border p-3" data-testid={`extint-activity-${kind}`}>
+      <h3 className="font-semibold">{t(`extint.kind_${kind}`)}</h3>
+      <p className="text-sm text-mute">{t(`extint.desc_${kind}`)}</p>
+      <p className="mt-1 text-sm text-mute">
+        {t('extint.cal_links')}: {status.data?.links ?? 0}
+        {status.data?.last_run ? ` · ${t('extint.cal_last_run')}: ${status.data.last_run.status} ${fmtDateTime(status.data.last_run.created_at, ar ? 'ar' : 'en')}` : ''}
+      </p>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <button className="btn" disabled={busy} onClick={() => setAction('link')}>{t('extint.cal_link_account')}</button>
+        <button className="btn" disabled={busy} onClick={() => setCallbackOpen(true)}>{t('extint.cal_complete_link')}</button>
+        <button className="btn" disabled={busy} onClick={() => setAction('test')}>{t('extint.test_connection')}</button>
+        <button className="btn" disabled={busy} onClick={() => { setShowCalendars(true); setPicked(Array.isArray(item.config.calendar_ids) ? (item.config.calendar_ids as string[]) : []); }}>{t('extint.cal_pick')}</button>
+        <button className="btn" disabled={busy} onClick={() => setAction('dry')}>{t('extint.cal_preview')}</button>
+        <button className="btn btn-primary" disabled={busy} onClick={() => setAction('sync')}>{t('extint.cal_sync_now')}</button>
+        {result && <span className="text-sm" role="status">{result}</span>}
+      </div>
+      {showCalendars && calendars.data && (
+        <div className="mt-3">
+          <ul className="space-y-1 text-sm">
+            {calendars.data.items.map((c) => (
+              <li key={c.id}>
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" checked={picked.includes(c.id)} onChange={(e) => setPicked((p) => e.target.checked ? [...p, c.id] : p.filter((v) => v !== c.id))} />
+                  <span>{c.name}{c.primary ? ` (${t('extint.cal_primary')})` : ''}</span>
+                  <span className="text-mute">{c.can_edit ? t('extint.cal_editable') : t('extint.cal_read_only')}</span>
+                </label>
+              </li>
+            ))}
+          </ul>
+          <button className="btn mt-2" disabled={busy} onClick={() => setAction('save-calendars')}>{t('extint.cal_save_selection')}</button>
+        </div>
+      )}
+      {(links.data?.items.length ?? 0) > 0 && (
+        <ul className="mt-3 space-y-1 text-sm">
+          {links.data?.items.slice(0, 10).map((l) => (
+            <li key={l.id} className="flex justify-between gap-2"><span>{l.external_id}</span><span className="text-mute">{l.status} · {fmtDateTime(l.last_synced_at, ar ? 'ar' : 'en')}</span></li>
+          ))}
+        </ul>
+      )}
+      {(runs.data?.items.length ?? 0) > 0 && (
+        <p className="mt-2 text-sm text-mute">{runs.data?.items.slice(0, 5).map((r) => `${r.status} ${fmtDateTime(r.created_at, ar ? 'ar' : 'en')}`).join(' · ')}</p>
+      )}
+      {err && <p className="mt-2 text-sm text-danger" role="alert">{errText(err, t)}</p>}
+      <FormDialog open={callbackOpen} onClose={() => setCallbackOpen(false)} title={t('extint.cal_complete_link')} testid={`extint-${kind}-oauth-callback`} onSubmit={async (reason) => {
+        await oauthCallback.mutateAsync({ code, state, reason });
+        setResult(t('extint.cal_connected'));
+        toast(t('settings.audited'));
+        setCallbackOpen(false);
+      }}>
+        <label className="block text-sm"><span className="mb-1 block font-medium">{t('extint.cal_oauth_code')}</span>
+          <input className="input w-full" value={code} onChange={(e) => setCode(e.target.value)} /></label>
+        <label className="block text-sm"><span className="mb-1 block font-medium">{t('extint.cal_oauth_state')}</span>
+          <input className="input w-full" value={state} onChange={(e) => setState(e.target.value)} /></label>
+      </FormDialog>
+      <FormDialog open={action !== null} onClose={() => setAction(null)} title={t(`extint.kind_${kind}`)} testid={`extint-${kind}-action`} onSubmit={async (reason) => {
+        if (action === 'test') {
+          const r = await test.mutateAsync({ reason });
+          setResult(`${t('extint.test_ok')} · ${r.calendars} ${t('extint.cal_calendars')} · ${r.selected} ${t('extint.cal_selected')}`);
+        } else if (action === 'link') {
+          const r = await oauthStart.mutateAsync({ reason });
+          window.open(r.authorize_url, '_blank', 'noopener,noreferrer');
+          setResult(t('extint.cal_link_opened'));
+        } else if (action === 'save-calendars') {
+          await save.mutateAsync({ kind, enabled: item.enabled, config: pruneConfig({ ...item.config, calendar_ids: picked }), reason });
+          setResult(t('extint.cal_selection_saved'));
+        } else if (action === 'sync' || action === 'dry') {
+          const r = await sync.mutateAsync({ dry_run: action === 'dry', reason });
+          setResult(`${t('extint.cal_applied')}: ${r.applied} · ${t('extint.cal_failed')}: ${r.failed} · ${Object.entries(r.counts).map(([k, v]) => `${k}=${v}`).join(' ')}`);
+        }
+        toast(t('settings.audited'));
+        setAction(null);
+      }} />
+    </div>
+  );
+}
+
+function KindActivity({ item, ar }: { item: ExtIntegrationSetting; ar: boolean }) {
+  const kind = item.kind;
   if (kind === 'teams') return <TeamsActivity ar={ar} />;
   if (kind === 'zoom') return <ZoomActivity ar={ar} />;
   if (kind === 'slack') return <SlackActivity ar={ar} />;
   if (kind === 'google_meet') return <GoogleMeetActivity />;
+  if (kind === 'google_calendar' || kind === 'outlook_calendar') return <CalendarActivity item={item} />;
   // __MORE_ACTIVITIES__
   return null;
 }
@@ -527,7 +667,7 @@ export function ExternalIntegrations() {
         <p className="text-sm text-mute">{t('extint.note')}</p>
       </div>
       {list.data.items.map((item) => <IntegrationCard key={item.kind} item={item} />)}
-      {list.data.items.map((item) => <KindActivity key={`act-${item.kind}`} kind={item.kind} ar={ar} />)}
+      {list.data.items.map((item) => <KindActivity key={`act-${item.kind}`} item={item} ar={ar} />)}
       <IntegrationFramework />
     </section>
   );

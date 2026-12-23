@@ -545,7 +545,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/scoped'],
   ['put', '/settings/scoped'],
   ['delete', '/settings/scoped'],
-  // L4-4 state kinds and colours (migrations 99995-99996; apps/api: settings)
+  // L4-4 state kinds and colours (migrations 99995-99990; apps/api: settings)
   ['get', '/settings/state-kind-colours'],
   ['put', '/settings/state-kind-colours'],
   ['get', '/settings/company-score'],
@@ -1985,6 +1985,15 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/integrations/external/google-meet/meetings/:id/update'],
   ['post', '/settings/integrations/external/google-meet/meetings/:id/cancel'],
   ['get', '/settings/integrations/external/google-meet/meetings/:id'],
+  // Google/Outlook calendar sync (migration 99990).
+  ['get', '/settings/integrations/external/:kind/calendar/status'],
+  ['post', '/settings/integrations/external/:kind/calendar/connection-test'],
+  ['get', '/settings/integrations/external/:kind/calendar/calendars'],
+  ['post', '/settings/integrations/external/:kind/calendar/oauth/authorization'],
+  ['post', '/settings/integrations/external/:kind/calendar/oauth/callback'],
+  ['post', '/settings/integrations/external/:kind/calendar/synchronization'],
+  ['get', '/settings/integrations/external/:kind/calendar/links'],
+  ['get', '/settings/integrations/external/:kind/calendar/runs'],
   // Generic Connect framework (migration 9991).
   ['get', '/settings/integrations/connections'],
   ['put', '/settings/integrations/connections'],
