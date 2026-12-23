@@ -57,7 +57,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 |---|---|---|
 | `export` | 31 | `GET /ai/design48/ask29/settings/export` |
 | `import` | 11 | `GET /engines/import/profiles` |
-| `download` | 15 | `GET /audit-log/archive/exports/:id/download`, `GET /connect-mobile/app-releases/:platform/download` (mobile app file) |
+| `download` | 17 | `GET /audit-log/archive/exports/:id/download`, `GET /connect-mobile/app-releases/:platform/download` (mobile app file) |
 | `upload` | 1 | `POST /structure-proposals/upload` |
 
 ## Auth, session and switches
@@ -155,3 +155,14 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | `unmatch` | 1 | `POST /pmo-finance/ledger/matches/:matchId/unmatch` |
 | `unregister` | 1 | `POST /connect-mobile/push/unregister` |
 
+## Unified Document & Template Engine additions (12703, 2026-12-23)
+
+The document-engine facade reuses the classified workflow-transition and
+file-transfer segments of the doors it fronts, on its own resources:
+`submit` 8 -> 9 (`POST /document-engine/imports/:id/submit`), `apply` 7 -> 8
+(`POST /document-engine/master-imports/:id/apply`), `rollback` 25 -> 26
+(`POST /document-engine/imports/:id/rollback`), `download` 14 -> 17 with the mobile app download on carrier #4066
+(`GET /document-engine/templates/:templateId/download`,
+`GET /document-engine/exports/:id/download`) and `run` 26 -> 27
+(`POST /document-engine/schedules/:id/run`). The gate baseline was raised to
+the measured counts in the same change, as the gate prescribes.
