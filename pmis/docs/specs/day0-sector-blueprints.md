@@ -1,4 +1,4 @@
-# Day-0 onboarding wizard and sector automation blueprints (migration 99980, contract 0.15.99980)
+# Day-0 onboarding wizard and sector automation blueprints (migration 99974, contract 0.15.99974)
 
 ## Day-0 onboarding wizard
 
