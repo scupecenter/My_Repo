@@ -82,11 +82,40 @@ install -d -m 700 -o "$SERVICE_USER" -g "$SERVICE_USER" "$STAGING"
 echo "==> Timer: every night at 02:30"
 install -d -m 750 -o root -g "$SERVICE_USER" $SYSTEM_LIB_DIR
 install -m 750 -o root -g "$SERVICE_USER" "$SCRIPT" $SYSTEM_LIB_DIR/files-backup.sh   # a copy, so the timer does not depend on the checkout
+install -m 750 -o root -g "$SERVICE_USER" "$(dirname "$SCRIPT")/files-restore-test.sh" $SYSTEM_LIB_DIR/files-restore-test.sh
 . "$SYSTEM_DIR/tools/install/lib-render.sh"
 render_template "$SYSTEM_DIR/infra/templates/files-backup.service.tpl" /etc/systemd/system/$SYSTEM_FILES_BACKUP_UNIT.service \
   SERVICE_USER="$SERVICE_USER" CONF="$CONF" BACKUP_ENV="$BACKUP_ENV" SYSTEM_DESCRIPTION="$SYSTEM_DESCRIPTION" SYSTEM_API_UNIT="$SYSTEM_API_UNIT" SYSTEM_LIB_DIR="$SYSTEM_LIB_DIR" SYSTEM_CONF_DIR="$SYSTEM_CONF_DIR" SYSTEM_STAGING_DIR="$SYSTEM_STAGING_DIR" SYSTEM_STATE_DIR="$SYSTEM_STATE_DIR"
 render_template "$SYSTEM_DIR/infra/templates/files-backup.timer.tpl" /etc/systemd/system/$SYSTEM_FILES_BACKUP_UNIT.timer SYSTEM_DESCRIPTION="$SYSTEM_DESCRIPTION"
+# Weekly restore test (Sundays 05:00): newest snapshot is recent, the repository reads, a sample of files restores with the listed size.
+cat >/etc/systemd/system/$SYSTEM_FILES_BACKUP_UNIT-restore-test.service <<EOF
+[Unit]
+Description=$SYSTEM_DESCRIPTION weekly restore test of the stored-files backup
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=$SERVICE_USER
+Group=$SERVICE_USER
+EnvironmentFile=$CONF
+EnvironmentFile=$BACKUP_ENV
+ExecStart=/bin/bash $SYSTEM_LIB_DIR/files-restore-test.sh
+PrivateTmp=false
+Nice=10
+IOSchedulingClass=idle
+EOF
+cat >/etc/systemd/system/$SYSTEM_FILES_BACKUP_UNIT-restore-test.timer <<EOF
+[Unit]
+Description=Weekly restore test of the $SYSTEM_DESCRIPTION stored-files backup
+
+[Timer]
+OnCalendar=Sun *-*-* 05:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
 systemctl daemon-reload
-systemctl enable -q --now $SYSTEM_FILES_BACKUP_UNIT.timer
+systemctl enable -q --now $SYSTEM_FILES_BACKUP_UNIT.timer $SYSTEM_FILES_BACKUP_UNIT-restore-test.timer
 echo "Backup timer is on. Run once by hand: sudo systemctl start $SYSTEM_FILES_BACKUP_UNIT.service; logs: journalctl -u $SYSTEM_FILES_BACKUP_UNIT"
 echo "Retention: 14 daily, 8 weekly, 12 monthly. Restore: infra/RUNBOOK.md (Restore drill)."

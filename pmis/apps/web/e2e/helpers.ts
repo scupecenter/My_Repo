@@ -62,8 +62,14 @@ export async function withStepUp(page: Page, act: () => Promise<void>, account: 
 export async function answerAnnouncements(page: Page, decision: 'agree' | 'disagree' = 'agree', note = 'Cannot comply with this') {
   let n = 0;
   for (;;) {
-    const popup = page.getByTestId('ann-popup');
-    try { await popup.waitFor({ state: 'visible', timeout: n === 0 ? 5_000 : 1_500 }); } catch { return n; }
+    // Wait for the settled state (a pop-up showing, or the settled-empty marker), never a
+    // fixed silence window: under CI load the pending-announcements read can land after
+    // 5s, and returning early lets the pop-up intercept the caller's next click for the
+    // whole test budget (2026-12-23 #841 Web, field-capture ar). The 30s bound is the
+    // suite's existing expect budget, not a raise.
+    await page.locator('[data-testid="ann-popup"], [data-testid="ann-popup-none"]').first()
+      .waitFor({ state: 'attached', timeout: 30_000 });
+    if (await page.getByTestId('ann-popup-none').count()) return n;
     const title = await page.getByTestId('ann-popup-title').textContent();
     if (decision === 'agree') await page.getByTestId('ann-popup-agree').click();
     else { await page.getByTestId('ann-popup-disagree').click(); await page.getByTestId('ann-popup-note').fill(note); await page.getByTestId('ann-popup-submit').click(); }

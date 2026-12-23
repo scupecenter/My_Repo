@@ -19,7 +19,14 @@ export function AnnouncementPopup() {
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [err, setErr] = useState<{ id: string; text: string } | null>(null);
   const item = q.data?.[0];
-  if (!item) return null;
+  if (!item) {
+    // Settled-empty marker: the pending read has answered and nothing blocks the page.
+    // Without it a caller cannot tell "none pending" from "not loaded yet", and a fixed
+    // silence window races the fetch under load (2026-12-23 #841 Web: the e2e helper
+    // returned after 5s, the pop-up landed during the next click and intercepted it
+    // for the whole 60s test budget). Hidden and aria-hidden: no visual or a11y change.
+    return q.isPending ? null : <span hidden aria-hidden="true" data-testid="ann-popup-none" />;
+  }
 
   const draft = drafts[item.id] ?? { mode: 'ask', note: '' };
   const set = (d: Partial<Draft>) => setDrafts((x) => ({ ...x, [item.id]: { ...draft, ...d } }));

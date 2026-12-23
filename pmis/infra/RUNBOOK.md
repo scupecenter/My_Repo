@@ -287,6 +287,22 @@ cluster `pmisbk` on port 55440 and the scratch restore on port 55441:
 sudo bash pmis/infra/backup/test-db-backup.sh
 ```
 
+### 8.7a Automatic weekly restore tests and the monthly drill circuit
+
+When the nightly `pg_dump` copy is set up (`DB_DUMP_RESTIC_REPOSITORY`), the installer also adds the database restore-test timer (Sundays 04:00).
+`db-restore-test.sh` restores the newest `db-dump` snapshot into a scratch database `drill_*`, checks that the dump is not older than `BACKUP_LATE_HOURS`
+(26), that migrations are recorded, that `users`, `groups` and `audit_log` exist and that the copy has no more migrations than the live database, then
+drops the scratch database. It writes a job run `db_restore_test` (Logs > Job runs). A failure is a System Log error (source `backup`) and the
+`backup_late` alert; a pass is an info row. It never touches the live database.
+The stored files have the same: the files restore-test timer (Sundays 05:00, added by `install-file-backup.sh`) runs `files-restore-test.sh` as the
+service user: the newest restic snapshot must be at most 30 hours old (`FILES_BACKUP_LATE_HOURS`), `restic check --read-data-subset=5%` must pass, and up to
+20 files spread over the snapshot are restored into a scratch folder and compared with the listed size (the folder is removed). It writes a job run
+`files_restore_test`; a failed run raises the failed-job alert.
+The monthly restore drill (`restore-drill.sh`) carries a circuit breaker and a dead letter: every failure parks the audit line in
+`restore-drill.dead-letter` beside the drill log and counts in `restore-drill.state`; after 3 consecutive failures (`DRILL_CIRCUIT_THRESHOLD`) the
+circuit opens for 7 days (`DRILL_CIRCUIT_OPEN_DAYS`) and scheduled runs fail fast without the heavy restore — still audited, alerted and exit 1, never
+silent. Fix the backup chain, then probe with `DRILL_CIRCUIT_FORCE=1`; a pass closes the circuit, clears the dead letter and resets the count.
+
 ### 8.7b Optional encrypted copy in a private Drive folder (DRIVE-1)
 
 Off by default. It adds one more copy of the database, kept outside the building, and never replaces 8.1 to 8.7.

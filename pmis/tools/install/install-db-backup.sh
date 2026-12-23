@@ -252,9 +252,12 @@ mv "$ENV_FILE.new" "$ENV_FILE"
 
 echo "==> Scripts in $LIB"
 install -d -m 755 "$LIB"
-for f in db-common.sh db-backup.sh db-backup-check.sh db-dump.sh db-restore.sh; do
+for f in db-common.sh db-backup.sh db-backup-check.sh db-dump.sh db-restore.sh db-restore-test.sh; do
   install -m 755 "$SRC/$f" "$LIB/$f"   # copies, so the timers do not depend on the checkout
 done
+# ARCH46-20261221-40: the monthly restore drill runs from the same lib dir; it sources the identifier registry beside itself.
+install -m 755 "$SYSTEM_DIR/tools/install/restore-drill.sh" "$LIB/restore-drill.sh"
+install -m 644 "$SYSTEM_DIR/tools/install/lib-system-identifier.sh" "$LIB/lib-system-identifier.sh"
 
 echo "==> PostgreSQL: WAL archiving (archive_mode, wal_level, archive_timeout, archive_command)"
 psql_su() { sudo -u postgres psql -p "$SHAM_DB_PORT" "${PSQL_OPTS[@]}" -d postgres "$@"; }
@@ -294,6 +297,8 @@ unit_timer() { # unit_timer NAME ONCALENDAR DESCRIPTION EXEC_ARG
 }
 unit_timer $SYSTEM_DB_JOB_PREFIX-basebackup '*-*-* 02:00:00' "nightly full database backup (pgBackRest)" "db-backup.sh full"
 unit_timer $SYSTEM_DB_JOB_PREFIX-check '*:0/15' "database backup and WAL archive check (every 15 minutes)" "db-backup-check.sh"
+unit_timer $SYSTEM_DB_JOB_PREFIX-restore-drill '*-*-01 03:30:00' "monthly restore drill (newest dump restores into a scratch database)" "restore-drill.sh"
+unit_timer $SYSTEM_DB_JOB_PREFIX-restore-test 'Sun *-*-* 04:00:00' "weekly restore test of the nightly database copy" "db-restore-test.sh"
 sed -i 's/^Persistent=true$/Persistent=false/' /etc/systemd/system/$SYSTEM_DB_JOB_PREFIX-check.timer
 if [[ -n $DB_BACKUP_WEEKLY_REPO ]]; then
   unit_timer $SYSTEM_DB_JOB_PREFIX-basebackup-weekly 'Sun *-*-* 02:10:00' "weekly full copy of the database (pgBackRest)" "db-backup.sh weekly"
@@ -311,7 +316,7 @@ else
   rm -f /etc/systemd/system/$SYSTEM_DB_JOB_PREFIX-dump.{service,timer}
 fi
 systemctl daemon-reload
-for t in $SYSTEM_DB_JOB_PREFIX-basebackup $SYSTEM_DB_JOB_PREFIX-check $SYSTEM_DB_JOB_PREFIX-basebackup-weekly $SYSTEM_DB_JOB_PREFIX-basebackup-monthly $SYSTEM_DB_JOB_PREFIX-dump; do
+for t in $SYSTEM_DB_JOB_PREFIX-basebackup $SYSTEM_DB_JOB_PREFIX-check $SYSTEM_DB_JOB_PREFIX-restore-drill $SYSTEM_DB_JOB_PREFIX-restore-test $SYSTEM_DB_JOB_PREFIX-basebackup-weekly $SYSTEM_DB_JOB_PREFIX-basebackup-monthly $SYSTEM_DB_JOB_PREFIX-dump; do
   if [[ -f /etc/systemd/system/$t.timer ]]; then
     systemctl enable -q --now "$t.timer"
   else
