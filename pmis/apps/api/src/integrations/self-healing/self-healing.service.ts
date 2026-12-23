@@ -230,7 +230,7 @@ export class SelfHealingService implements OnApplicationBootstrap, OnModuleDestr
     const enc = await this.jobDoor<string | null>('ext_verify',
       Prisma.sql`SELECT outbound_feedback_secret_enc() AS j`).catch(() => null);
     if (!enc) throw problems.notFound();
-    let secret = '';
+    let secret: string;
     try {
       secret = decryptSecret(this.key(), 'outbound-feedback', enc).toString('utf8');
     } catch {
