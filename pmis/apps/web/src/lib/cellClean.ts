@@ -1,7 +1,8 @@
 /**
- * The cell cleaning rules, pure (no database, no file, no import). ONE source for paste and fill-down into a table (E4, pmis/apps/web) and for the API
- * side of the same rules (pmis/apps/api, rebuilt from #1993 on the merged table engine). The web copy `pmis/apps/web/src/lib/cellClean.ts` is byte-identical to this file and tools/checks/check-cell-clean.sh
- * (run by CI and by the API test) fails when they differ: change this file, then copy it.
+ * The cell cleaning rules, pure (no database, no file, no import): the ONE
+ * source for paste and fill-down into a table (E4, pmis/apps/web). The API
+ * keeps its own wizard cleaning in document-engine.rules; there is no second
+ * copy of this file.
  *   cleanCell  suggested cleanup of one value: whitespace, dates, numbers, yes/no, and a label that is a variant of a list value;
  *   closest    the list values nearest to a value that matches none.
  * Nothing here decides a right or a rule: the screen decides what is written.
