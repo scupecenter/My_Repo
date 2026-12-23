@@ -12,8 +12,10 @@ const executablePath = process.env.PW_CHROMIUM_PATH ?? '/opt/pw-browsers/chromiu
 // Local runs keep the dev server. PERF_PREVIEW=1 keeps reusing the perf job's own preview server.
 const serveBuiltApp = Boolean(process.env.CI) && process.env.PERF_PREVIEW !== '1';
 // CI shards: each shard serves the one prebuilt mock bundle on its own port
-// (PW_PORT/PW_PREBUILT set by ci.yml), so 4 shards run in parallel without
-// rebuilding the app or colliding on one preview port.
+// (PW_PORT/PW_PREBUILT set by ci.yml), so the shards run in parallel without
+// rebuilding the app or colliding on one preview port. ci.yml runs 2 shards:
+// 4 oversubscribed the 4-vCPU runner and inflated per-test times past the
+// 60s test budget (2026-12-23 #4365 Web).
 const port = Number(process.env.PW_PORT ?? 5174);
 const prebuilt = process.env.PW_PREBUILT === '1';
 
