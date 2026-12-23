@@ -100,7 +100,7 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE cfg jsonb := public.integration_circuit_cfg(p_cfg); b public.integration_circuit_breakers%ROWTYPE;
   retry_after int;
 BEGIN
-  IF public.app_ctx_get('job_name') NOT IN ('integration_send', 'outbound_send', 'ext_verify')
+  IF public.app_ctx_get('job_name') NOT IN ('integration_send', 'outbound_send', 'ext_verify', 'erp_sync', 'external_monitor')
      AND NOT public.app_actor_is_admin('admin.settings', 'edit')
      AND NOT public.app_actor_is_admin('admin.integrations', 'edit') THEN
     RAISE EXCEPTION 'permission denied: circuit doors run only as a signed send job or an integrations admin' USING ERRCODE = 'insufficient_privilege';
@@ -143,7 +143,7 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE cfg jsonb := public.integration_circuit_cfg(p_cfg); b public.integration_circuit_breakers%ROWTYPE;
   was text; now_state text;
 BEGIN
-  IF public.app_ctx_get('job_name') NOT IN ('integration_send', 'outbound_send', 'ext_verify')
+  IF public.app_ctx_get('job_name') NOT IN ('integration_send', 'outbound_send', 'ext_verify', 'erp_sync', 'external_monitor')
      AND NOT public.app_actor_is_admin('admin.settings', 'edit')
      AND NOT public.app_actor_is_admin('admin.integrations', 'edit') THEN
     RAISE EXCEPTION 'permission denied: circuit doors run only as a signed send job or an integrations admin' USING ERRCODE = 'insufficient_privilege';

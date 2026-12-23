@@ -148,6 +148,7 @@ migrations are documented exceptions below, not renames.
 | 9780 | integration_field_ownership | #3862 |
 | 9787 | deliverables_acceptance_document | main |
 | 9788 | integration_health_lag | main |
+| 9789 | bi_odata_datasets | #4272 union of #3849 (per-dataset OData allowlist of the BI feed; admin lists dataset keys in Settings, empty means every dataset off) |
 | 9792 | integration_value_maps_definer_delete | main |
 | 9793 | integration_silence_enforcement | #3862 |
 | 9794 | pmo_cross_project_risk | #3869 |
@@ -415,7 +416,6 @@ historical exceptions so the gate can run on any tree.
 | 99991 | steering_connect_bridge_guard | #4050 (Connect-bridge FK/triggers for 12340; 12340 replays before 2120_meetings in lexicographic order so connect_meetings does not exist yet; guard also declares steering.committee in the settings registry, registers the steering_committee job and grants the reset role on the steering tables; it defines no function or table and no policy applies to PUBLIC, so the 9997 policy sweep and 9998 definer patch stay final) |
 | 99993 | committee_policy_links_guard | #3980 (late binding for 10602: project_register_links projects FK and settings-registry declarations for committee.policy_links and projects.register_links; 10602 replays before 9643 projects and 9639 settings registry in lexicographic order; defines no function or table and no policy applies to PUBLIC, so the 9997 policy sweep and 9998 definer patch stay final) |
 | 99994 | integration_circuit_deadletter | #4068 (architecture audit item 45: circuit breaker per integration with threshold/open/half-open settings, automated dead-letter requeue with audit + alert on the event bus, ERP and outbound queues, visible OAuth refresh-token expiry; sorts after 9991/9576/4298 so every table it touches exists) |
-| 99995 | circuit_doors_erp_monitor | #4272 (circuit doors 99994 also run as the signed erp_sync and external_monitor jobs; in-place guard patch, sorts after 99994) |
 | 99995 | state_kind_column | #3923 (renumbered from 10021 on rebase: 1382 already added list_values.kind with a seven-kind CHECK; this late migration widens it to the closed eight incl. lock) |
 | 99996 | state_kind_colours | #3923 (renumbered from 10022 on rebase; sorts after the 9639 settings registry so the state_kinds.colours declaration lands in the same carrier) |
 
@@ -439,7 +439,7 @@ historical exceptions so the gate can run on any tree.
 | 12622 | identity_rls_real | #4079 (ARCH46-22: fail-closed party-scoped read policies on the eleven identity/delegation tables, replacing the nominal USING (true) SELECT policy from 12315; group_members.ends_on ensured idempotently because 4731 sorts after 12622 in lexicographic order) |
 | 4298 | automation_event_bus_order | #4068 (architecture audit item 17: ordered event bus over the 4297 outbox — seq + subject_key head-of-line drain, dead-letter visibility/replay, seeded-OFF hourly automation_event_bus tick; sorts after 4297, number free on main and in this registry 2026-12-21) |
 | 99983 | erp_item_mirror | #4272 union of #3336 (ERP item-master mirror, off by default; admin enters base URL and secret in Settings > External integrations and enables it; renumbered from 12316 because 12316 replays before 5067/9569 in lexicographic order and its data-reset anchors and ext_integration_settings rowtype do not exist yet) |
-| 99987 | integration_value_maps_read | #4272 union of #3784 (ERP linkage Mapping reads; renumbered from 12318 because it patches 9573/9433 doors that replay after 12318 in lexicographic order) |
+| 99984 | integration_value_maps_read | #4272 union of #3784 (ERP linkage Mapping reads; renumbered from 12318 because it patches 9573/9433 doors that replay after 12318 in lexicographic order; 99987 is ai_cost_ledger on main) |
 | 9902 | integration_outbox_reliability | #3784 (plan 14 / decision 430: dedupe_key, attempts, last_error, dead-letter and audited requeue for the 9572 outbox; sorts after 9572-9581/9780 and before the 9998 definer-door patch; renumbered from 9995 (deviation_alerts in #3990 on main) via 9986 (external_integrations_slack keeper) to 9902 on the union with main d10611b8f3) |
 | 12612 | client_branding_font_theme | white-label completion: client font_family + default_theme inside client.branding (extends 10860; replays after 10860_client_setup, before the 99xx sweeps) |
 | 99987 | ai_cost_ledger | #4059 (renumbered from 9986 on 2026-12-19: 9986 keeper is external_integrations_slack in #3883; 99987 verified free on main and reserved here before the renumber) |

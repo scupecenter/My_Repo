@@ -1142,7 +1142,7 @@ export const useSetBiFeedSetting = () => {
   });
 };
 /** ERP-SET-Odata-001 (migration 9789): the per-dataset OData allowlist of the feed (empty = every dataset off). System Admin only, a reason and a fresh step-up to change. */
-export interface BiOdataSettingView { datasets: string[]; updated_at: string | null; updated_by: { id: string; display_name: string } | null; version: number; can_edit: boolean }
+interface BiOdataSettingView { datasets: string[]; updated_at: string | null; updated_by: { id: string; display_name: string } | null; version: number; can_edit: boolean }
 export const useBiOdataSetting = () => useQuery({ queryKey: ['bi-odata-setting'], retry: false, queryFn: () => api.get<BiOdataSettingView>('/settings/bi-odata') });
 export const useSetBiOdataSetting = () => {
   const qc = useQueryClient();
