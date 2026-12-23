@@ -19,13 +19,16 @@ export function AnnouncementPopup() {
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [err, setErr] = useState<{ id: string; text: string } | null>(null);
   const item = q.data?.[0];
-  // Settled marker: the pending list has loaded (or failed), nothing is in flight and no
-  // answer is being recorded, so no pop-up is about to appear. The e2e helper waits for
-  // the pop-up or this marker instead of guessing a delay — under parallel CI shards the
-  // lazy chunk plus query can land after an arbitrary wait, and the late overlay then
-  // intercepts the next click (2026-12-23 #4267 Web run 51275488144: field-capture ar,
-  // phase4b ar, messages helper returned 0).
-  if (!item) return q.isFetched && !q.isFetching && !respond.isPending ? <span hidden data-testid="ann-popup-settled" /> : null;
+  // Deterministic state marker for the end-to-end helper: 'loading' until the pending list
+  // has actually been fetched and no refetch is in flight, 'open' while a pop-up shows,
+  // 'settled' when the fetched list is empty. Without it a caller can only guess with a
+  // fixed wait, and under CI load the pop-up landed after that guess expired and its
+  // overlay intercepted the next click for the whole test budget (#4371 Web, shard 3).
+  const state = item ? 'open' : q.isFetched && !q.isFetching ? 'settled' : 'loading';
+  const marker = <span hidden data-testid="ann-popup-state" data-state={state} />;
+  // Settled marker (#4267): the pending list has loaded (or failed), nothing is in flight
+  // and no answer is being recorded, so no pop-up is about to appear.
+  if (!item) return <>{marker}{q.isFetched && !q.isFetching && !respond.isPending ? <span hidden data-testid="ann-popup-settled" /> : null}</>;
 
   const draft = drafts[item.id] ?? { mode: 'ask', note: '' };
   const set = (d: Partial<Draft>) => setDrafts((x) => ({ ...x, [item.id]: { ...draft, ...d } }));
@@ -44,6 +47,7 @@ export function AnnouncementPopup() {
   return (
     <Dialog.Root open modal>
       <Dialog.Portal>
+        {marker}
         <Dialog.Overlay className="fixed inset-0 z-[100] bg-scrim/70 backdrop-blur-[2px]" />
         <Dialog.Content data-testid="ann-popup" key={item.id}
           onEscapeKeyDown={(e) => e.preventDefault()} onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()} onFocusOutside={(e) => e.preventDefault()}
