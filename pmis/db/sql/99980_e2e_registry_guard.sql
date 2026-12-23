@@ -1,5 +1,5 @@
--- 99984_e2e_registry_guard (carrier #4264): late binding for migration 9631.
--- Mirror: db/sql/99984_e2e_registry_guard.sql (kept byte-identical).
+-- 99980_e2e_registry_guard (carrier #4264): late binding for migration 9631.
+-- Mirror: db/sql/99980_e2e_registry_guard.sql (kept byte-identical).
 -- 9631 replays before 9639 (settings registry) in lexicographic migration order, so the
 -- connect.features.e2e key is seeded in settings without a registry declaration and the
 -- completeness gate flags it. Declared here, after the registry exists, with the 9631 seed
@@ -11,13 +11,13 @@ SELECT set_config('app.region_ids', '*', true);
 
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
-  ('connect.features.e2e', 'connect', 'object', '{"enabled": false, "default_for_new_threads": false, "allow_plain_threads": true}'::jsonb, 'admin_set_e2e_settings', '/settings/connect/e2e', 'End-to-end encryption for Connect messages (migration 9631). Off by default; scope and key-recovery policy are set on the screen.', 'e2e registry guard (99984): key seeded by 9631 before the settings registry, declared with its seed default', now(), ARRAY['global'], '{"required_keys":["enabled"]}'::jsonb, '{"control":"json","section":"connect/e2e","label_en":"End-to-end encryption","label_ar":"التشفير الطرفي","order":114}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/connect/e2e","en":"End-to-end encryption settings screen","ar":"شاشة إعدادات التشفير الطرفي"}]'::jsonb)
+  ('connect.features.e2e', 'connect', 'object', '{"enabled": false, "default_for_new_threads": false, "allow_plain_threads": true}'::jsonb, 'admin_set_e2e_settings', '/settings/connect/e2e', 'End-to-end encryption for Connect messages (migration 9631). Off by default; scope and key-recovery policy are set on the screen.', 'e2e registry guard (99980): key seeded by 9631 before the settings registry, declared with its seed default', now(), ARRAY['global'], '{"required_keys":["enabled"]}'::jsonb, '{"control":"json","section":"connect/e2e","label_en":"End-to-end encryption","label_ar":"التشفير الطرفي","order":114}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/connect/e2e","en":"End-to-end encryption settings screen","ar":"شاشة إعدادات التشفير الطرفي"}]'::jsonb)
 ON CONFLICT (key) DO NOTHING;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 SELECT 'e2e_registry_guard_applied', 'setting', 'connect.features.e2e',
-        jsonb_build_object('guard', 99984),
-        'Migration 99984: settings-registry declaration for the 9631 connect.features.e2e key bound after the registry exists.'
+        jsonb_build_object('guard', 99980),
+        'Migration 99980: settings-registry declaration for the 9631 connect.features.e2e key bound after the registry exists.'
 WHERE NOT EXISTS (SELECT 1 FROM audit_log WHERE action = 'e2e_registry_guard_applied');
 
 -- Read doors for the key directory (9631 completion): e2e_identity_keys, e2e_devices and
