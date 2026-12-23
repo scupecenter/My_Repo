@@ -153,5 +153,7 @@ export function notificationTitle(title: string, lang: string, t: TFunction): st
 export function isMappedTitleLiteral(lit: string): boolean {
   const l = lit.trim();
   if (EXACT[l]) return true;
-  return PATTERNS.some(([re]) => re.test(`${l} x`) || re.test(`${l}x`) || re.test(l));
+  // The fixed part may end inside a parenthesised capture ('... suppressed ('),
+  // so also try completing the parenthesis, not only appending the value.
+  return PATTERNS.some(([re]) => re.test(`${l} x`) || re.test(`${l}x`) || re.test(`${l}x)`) || re.test(l));
 }
