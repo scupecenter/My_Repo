@@ -79,17 +79,43 @@ export function checkUnification(root, baseline, archBaseline) {
   }
 
   // 2a. Single Owner: decisions/proposals tables live in steering_* only.
+  // Only an actual table reference counts: a SQL table position
+  // (FROM/JOIN/INTO/UPDATE/TABLE/REFERENCES), a quoted table name, or a
+  // CREATE TABLE in a migration. A bare identifier is not a table: settings
+  // fields and config keys such as route_proposals_to_plc_decisions (a
+  // boolean routing flag naming the already-baselined plc_decisions table,
+  // migration 12623) and function names must not fail this gate, and no
+  // baseline row is added for them. Table creation stays gated without
+  // exception: a CREATE TABLE with a routing-style name still fails, as
+  // does any SQL reference to a non-baselined table.
   const tableAllow = new Set(baseline.proposalDecisionTables);
-  const tableRe = /\b([a-z][a-z0-9_]*_(?:proposals|decisions|change_requests))\b/g;
+  const tableName = '[a-z][a-z0-9_]*_(?:proposals|decisions|change_requests)';
+  const sqlTableRe = new RegExp(
+    `\\b(?:from|join|into|update|table|references)\\s+(?:if\\s+(?:not\\s+)?exists\\s+)?(?:[a-z][a-z0-9_]*\\.)?"?(${tableName})\\b`,
+    'gi',
+  );
+  const quotedTableRe = new RegExp(`["'\`](?:public\\.)?(${tableName})["'\`]`, 'g');
   const seenTables = new Set();
+  const quotedTables = new Set();
   for (const f of [...apiFiles, ...apiTestFiles]) {
-    for (const m of read(f).matchAll(tableRe)) seenTables.add(m[1]);
+    const text = read(f);
+    for (const m of text.matchAll(sqlTableRe)) seenTables.add(m[1].toLowerCase());
+    for (const m of text.matchAll(quotedTableRe)) quotedTables.add(m[1]);
   }
   const migrations = walk(join(root, 'pmis/apps/api/prisma/migrations'), ['.sql']);
   for (const f of migrations) {
     for (const m of read(f).matchAll(/CREATE TABLE(?: IF NOT EXISTS)?\s+(?:public\.)?"?([a-z0-9_]+)"?/gi)) {
       if (/_(proposals|decisions|change_requests)$/.test(m[1])) seenTables.add(m[1]);
     }
+  }
+  // A quoted routing key (…_to_<table>) whose target is the steering_*
+  // owner or an already-baselined table names that existing table; it does
+  // not create or reference a new one. SQL and CREATE TABLE matches above
+  // get no such exemption.
+  for (const t of quotedTables) {
+    const target = t.split('_to_').pop();
+    if (target !== t && (target.startsWith('steering_') || tableAllow.has(target))) continue;
+    seenTables.add(t);
   }
   for (const t of seenTables) {
     if (!t.startsWith('steering_') && !tableAllow.has(t)) {

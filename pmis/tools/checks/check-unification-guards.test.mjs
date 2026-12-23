@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { checkUnification } from './check-unification-guards.mjs';
 
 const baseline = {
-  proposalDecisionTables: ['structure_proposals'],
+  proposalDecisionTables: ['structure_proposals', 'plc_decisions'],
   ruleEngineFiles: ['pmis/apps/api/src/settings/alert-rules.service.ts'],
   tableComponents: ['TableEngine.tsx', 'StandardTable.tsx'],
   channelAdapterFiles: ['pmis/apps/api/src/notifications/channel-registry.ts'],
@@ -54,6 +54,36 @@ test('new PMO direct DbService import fails (area 4)', () => {
 test('new proposals table outside steering_* fails (guardrail 1)', () => {
   const root = fixture({ ...clean, 'pmis/apps/api/src/x/x.service.ts': 'const t = "budget_proposals";' });
   assert.match(checkUnification(root, baseline, arch)[0], /budget_proposals/);
+});
+
+test('routing config keys naming a baselined table are not tables (guardrail 1)', () => {
+  const root = fixture({
+    ...clean,
+    'pmis/apps/api/src/steering-committee/s.service.ts':
+      'const schema = { route_proposals_to_plc_decisions: z.boolean(), route_votes_to_plc_decisions: z.boolean() };'
+      + ' const body = { "route_proposals_to_plc_decisions": true };',
+  });
+  assert.deepEqual(checkUnification(root, baseline, arch), []);
+});
+
+test('SQL reference to a new decisions table fails (guardrail 1)', () => {
+  const root = fixture({
+    ...clean,
+    'pmis/apps/api/src/db/q.ts': 'const q = `SELECT * FROM budget_decisions JOIN public.vote_proposals ON true`;',
+  });
+  const f = checkUnification(root, baseline, arch);
+  assert.equal(f.length, 2);
+  assert.match(f.join('\n'), /budget_decisions/);
+  assert.match(f.join('\n'), /vote_proposals/);
+});
+
+test('CREATE TABLE with a routing-style name still fails (guardrail 1)', () => {
+  const root = fixture({
+    ...clean,
+    'pmis/apps/api/prisma/migrations/9999_routing/migration.sql':
+      'CREATE TABLE IF NOT EXISTS public.route_proposals_to_plc_decisions (id int);',
+  });
+  assert.match(checkUnification(root, baseline, arch)[0], /route_proposals_to_plc_decisions/);
 });
 
 test('new rule-engine file fails (guardrail 1)', () => {

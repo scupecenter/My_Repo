@@ -12,4 +12,8 @@ and every pmo* folder assigned to exactly one of the four PMO facades
 pmis/tools/checks/unification-baseline.json are shrink-only. The three
 raw-SQL files that had drifted past the architecture baseline
 (client-errors, api-perf, state-kind-colours) now go through the one
-DbCallService door.
+DbCallService door. The decisions/proposals table guard matches actual
+table references only (SQL table positions, quoted table names, and
+CREATE TABLE in migrations), so routing config keys naming an existing
+baselined table, such as route_proposals_to_plc_decisions, are not
+mistaken for new tables; no baseline row was added for them.
