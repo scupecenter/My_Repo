@@ -5,6 +5,8 @@ info:
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.12612 (2026-12-22, migration 12612, mirror `db/sql/12612_client_branding_font_theme.sql`): client branding (white-label, Settings > Client Setup > Branding) gains `font_family` (`default`|`arabic_first`|`system`|`serif`, curated stacks shipped with the product, no external font fetched) and `default_theme` (`user`|`light`|`dark`|`system`, the theme a person with no choice of their own starts in; an explicit personal choice wins) inside the existing guarded `client.branding` setting. Both are optional on `PUT /settings/client-setup/branding` input (old clients keep saving; the database stores the defaults) and always present on the branding read and on the public `GET /ui/public/client-branding` fingerprint while it is served. Same door as 10860: System Admin or an all-regions delegate of `settings` edit, reason, step-up and If-Match, one `client_branding_update` audit row; reset to the built-in look is the same audited save with the defaults. No new table, key, permission or route. Additive, off by default.
+    - 0.15.99996 (2026-12-12): state-kind colour overrides (L4-4, v2 wave 0, migrations 99995 and 99996). Additive. The setting `state_kinds.colours` (one colour per kind, or null for the shared default tone): `GET /settings/state-kind-colours` (every signed-in user) and `PUT /settings/state-kind-colours` (System Admin, reason, If-Match, audited `state_kind_colours_update`). The eight reconciled kinds default to null; the ten PMO kinds (project health on-track/at-risk/late, gate outcome pass/conditional/kill, risk low/medium/high/critical) carry their named colours. No new notification type, no grant change beyond the new functions.
+    - 0.15.99995 (2026-12-12): state kinds reconciled to the closed eight (L4-4, v2 wave 0, migration 99995). Additive. `list_values.kind` (open, progress, waiting, done, late, rejected, neutral, lock; default neutral), backfilled from the value names (wait becomes waiting; progress and rejected re-inferred; lock stays lock with its distinct colour). `ListValue`, `ListValueInput` and `ListValuePatch` gain `kind`; `admin_save_list_value` accepts it. Settings > Registers > Lists shows the kind and lets it be picked per value (suggested from the label).
     - 0.15.99994 (2026-12-21, architecture audit item 45, migration 99994, mirror `db/sql/99994_integration_circuit_deadletter.sql`, carrier #4068): circuit breaker per integration (ERP link, outbound destination, messenger channel, Connect connection) with per-integration failure-threshold/open-seconds/half-open-probe/success-threshold settings, fail-fast deferral without burning delivery attempts, audited and alerted open/close transitions; `GET /integration/circuits` and `POST /integration/circuits/{key}/reset`. Automated dead-letter requeue with audit and alert: automation event bus (`outbox_dead_letter_auto` off by default, delay and max-replay settings on OrchestrationSettings), ERP deliveries (link dlq policy measured from dead_at) and outbound deliveries (`integrations.global.dead_letter`). OAuth refresh-token status/expiry/failure recorded, audited, alerted and returned on the Connect connection list — never silent; Connect config gains `circuit_breaker`, link policies gain `circuit`.
     - 0.15.9985 (2026-12-19, migration 9985, mirror `db/sql/9985_connect_mobile_activation.sql`): Connect Mobile activation-only completion. Additive, off by default. The push-keys state gains `google_services_configured`, `ios_certificate_configured` and `ios_profile_configured`; new write-only doors `PUT /settings/connect-mobile-google-services` and `PUT /settings/connect-mobile-ios-signing` enter google-services.json and the iOS distribution certificate/provisioning profile from Settings > Connect > Mobile, sealed AES-256-GCM, reason + step-up, audited `connect_mobile_build_secret_update`, non-secret metadata mirrored into the contract (`notifications.googleServices`, `release.ios`). The push sender reads only the APNs/FCM keys.
     - 0.15.12312 (2026-12-19, migration 12312, mirror `db/sql/12312_assignment_project_scope.sql`): assignment project scope. `Assignment.project_ids` is required: `all` (explicit delegated portfolio authority: exactly the projects of the portfolios the person is an explicit member of, refused without that delegation and never inferred from a role name), a list of project ids (one project or several named projects), or an empty list (no project, fail closed). `AssignmentPatch.project_ids` and `BulkAssignRequest.defaults.project_ids` accept `all` or a non-empty list of 1 to 500 project ids; an empty list is refused. Rights are independent per project: the same position on project A and project B are separate rows whose rights never union.
@@ -34542,6 +34544,41 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/state-kind-colours:
+    get:
+      tags: [settings]
+      operationId: getStateKindColours
+      summary: The state-kind colour overrides (L4-4, 0.15.99996)
+      description: |
+        0.15.99996. Every signed-in user. The `state_kinds.colours` setting: one colour per kind, or null for the shared default tone. The eight reconciled kinds default to null; the ten PMO kinds carry their named colours.
+      responses:
+        '200':
+          description: The colour overrides.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StateKindColours'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: saveStateKindColours
+      summary: Save the state-kind colour overrides (L4-4, 0.15.99996)
+      description: |
+        0.15.99996. System Admin (403 `action_forbidden` otherwise), reason, If-Match on the version, audited `state_kind_colours_update`. Partial: a kind left out keeps its colour. An unknown kind is a field error; a colour that is not #RRGGBB or null is a field error; saving the same values is 409 `invalid_transition`.
+      x-db-path: admin_save_state_kind_colours
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/StateKindColoursInput'}
+      responses:
+        '200':
+          description: The saved overrides.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StateKindColours'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/scoped:
     get:
@@ -80596,7 +80633,7 @@ components:
               label_ar: { type: [string, 'null'] }
               groups: { type: array, items: { type: string }, description: '0.12.5. Functional groups of the value (for example CW, TE; closed for an action status).' }
               colour: { type: [string, 'null'], description: '0.15.244. The colour set for the value in Settings, Lists (#RRGGBB); null when none. Display only.' }
-              kind: { type: string, enum: [open, progress, waiting, done, late, rejected, neutral], description: '0.15.1382 (FR-4). The state kind of the list value; drives the shared state chip. Display only.' }
+              kind: { type: string, enum: [open, progress, waiting, done, late, rejected, neutral, lock], description: '0.15.1382 (FR-4), widened by 0.15.99995. The state kind of the list value; drives the shared state chip. Display only.' }
     ListRef:
       type: object
       description: '0.12.5 (Q104). The list catalogue a list field reads.'
@@ -80665,8 +80702,8 @@ components:
         groups: { type: array, items: { type: string } }
         sort_order: { type: integer }
         is_active: { type: boolean }
-        kind: { type: string, enum: [open, progress, waiting, done, late, rejected, neutral], description: '0.15.1382 (FR-4). The state kind of the value: drives the shared state chip. A fixed set; default neutral.' }
         colour: { type: [string, 'null'], pattern: '^#[0-9A-Fa-f]{6}$' }
+        kind: { type: string, enum: [open, progress, waiting, done, late, rejected, neutral, lock], description: 'The reconciled state kind (0.15.99995); lock stays lock with its distinct colour.' }
         is_default: { type: boolean }
         parent_code: { type: [string, 'null'] }
         deactivate_reason: { type: [string, 'null'] }
@@ -80742,9 +80779,9 @@ components:
         sort_order: { type: integer, minimum: 0 }
         is_active: { type: boolean }
         colour: { type: [string, 'null'], pattern: '^#[0-9A-Fa-f]{6}$' }
+        kind: { type: string, enum: [open, progress, waiting, done, late, rejected, neutral, lock] }
         is_default: { type: boolean }
         parent_code: { type: [string, 'null'], maxLength: 80 }
-        kind: { type: string, enum: [open, progress, waiting, done, late, rejected, neutral], description: '0.15.1382 (FR-4). Absent = neutral.' }
         reason: { type: string, minLength: 3 }
     ListValuePatch:
       type: object
@@ -80758,9 +80795,9 @@ components:
         sort_order: { type: integer, minimum: 0 }
         is_active: { type: boolean }
         colour: { type: [string, 'null'], pattern: '^#[0-9A-Fa-f]{6}$' }
+        kind: { type: string, enum: [open, progress, waiting, done, late, rejected, neutral, lock] }
         is_default: { type: boolean }
         parent_code: { type: [string, 'null'], maxLength: 80 }
-        kind: { type: string, enum: [open, progress, waiting, done, late, rejected, neutral], description: '0.15.1382 (FR-4). Absent = unchanged.' }
         reason: { type: string, minLength: 3 }
     LegacyConversionProposal:
       type: object
@@ -86661,6 +86698,27 @@ components:
         found: {type: boolean}
         value: {}
         scope: {type: [string, 'null'], enum: [user, device, project, global, system, null]}
+    StateKindColours:
+      type: object
+      required: [colours, version]
+      properties:
+        colours:
+          type: object
+          description: 'One colour per kind (#RRGGBB) or null for the shared default tone. The eight reconciled kinds (open, progress, waiting, done, late, rejected, neutral, lock) plus the ten PMO kinds (pmo_on_track, pmo_at_risk, pmo_late, pmo_gate_pass, pmo_gate_conditional, pmo_gate_kill, pmo_risk_low, pmo_risk_medium, pmo_risk_high, pmo_risk_critical).'
+          additionalProperties: { type: [string, 'null'], pattern: '^#[0-9A-Fa-f]{6}$' }
+        version: { type: integer, description: 'ETag (If-Match).' }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { type: [string, 'null'], format: uuid }
+    StateKindColoursInput:
+      type: object
+      required: [colours, reason, version]
+      additionalProperties: false
+      properties:
+        colours:
+          type: object
+          additionalProperties: { type: [string, 'null'], pattern: '^#[0-9A-Fa-f]{6}$' }
+        reason: { type: string, minLength: 2, maxLength: 200 }
+        version: { type: integer, minimum: 0 }
     ScopedSettingsList:
       description: '0.15.9152 (P-18). The rows of one settings list.'
       type: object

@@ -9,7 +9,7 @@ import { mapDbError } from '../common/db-errors';
 import { parse } from '../common/zod';
 import { ProblemException } from '../common/problem';
 import { APP_CONFIG, AppConfig } from '../config/config';
-import { DbService } from '../db/db.service';
+import { DbCallService } from '../db/db-call.service';
 import {
   apnsProviderToken, fcmOAuthAssertion, normalisePem, openPushKey, parseFcmServiceAccount, sealPushKey,
 } from './push-crypto';
@@ -362,7 +362,7 @@ export interface BuildOidcClaims {
 @Injectable()
 export class ConnectMobileService {
   constructor(
-    private readonly db: DbService,
+    private readonly db: DbCallService,
     private readonly stepUp: StepUpService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly push: MobilePushService,
@@ -371,7 +371,7 @@ export class ConnectMobileService {
 
   async featuresState(): Promise<Record<string, unknown>> {
     try {
-      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>`SELECT mobile_features_state() AS r`;
+      const rows = await this.db.rows<{ r: Record<string, unknown> }>(Prisma.sql`SELECT mobile_features_state() AS r`);
       return rows[0]!.r;
     } catch (e) {
       throw mapDbError(e) ?? e;
@@ -399,7 +399,7 @@ export class ConnectMobileService {
         }
       : b.value;
     try {
-      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(
+      const rows = await this.db.rows<{ r: Record<string, unknown> }>(
         Prisma.sql`SELECT admin_set_mobile_features(${JSON.stringify(value)}::jsonb, ${b.reason}::text, ${etag}::int) AS r`);
       return rows[0]!.r;
     } catch (e) {
@@ -408,7 +408,7 @@ export class ConnectMobileService {
   }
   private async call<T>(sql: Prisma.Sql): Promise<T> {
     try {
-      const rows = await this.db.tx.$queryRaw<{ r: T }[]>(sql);
+      const rows = await this.db.rows<{ r: T }>(sql);
       return rows[0]!.r;
     } catch (e) {
       throw mapDbError(e) ?? e;
