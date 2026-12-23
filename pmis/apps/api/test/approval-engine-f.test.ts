@@ -74,14 +74,15 @@ describe('approval engine (9920)', () => {
     )).rows.map((r: { code: string }) => r.code);
     expect(codes).toEqual(['approval_escalation', 'client_setup_overdue', 'ext_sync', 'jira_sync', 'pmo_report_schedules', 'pmo_ticks', 'task_due']);
     // P0-5: the one registry registers the new PMO loops OFF by default;
-    // approval_escalation is seeded ON since 99983 (its tick is a no-op
-    // while approvals.engine is off, so the engine is the activation lock).
+    // approval_escalation is seeded OFF since 99985 (fail-closed like the
+    // other three loops: activation only through the loop-activation
+    // screen 99984, with approvals.engine as the second lock).
     const off = (await db.query(
       "SELECT code FROM job_registry WHERE code IN ('pmo_ticks','approval_escalation','pmo_report_schedules','ext_sync','jira_sync') AND is_active = false ORDER BY code")).rows.map((r: { code: string }) => r.code);
-    expect(off).toEqual(['ext_sync', 'jira_sync', 'pmo_report_schedules', 'pmo_ticks']);
-    const on = (await db.query(
+    expect(off).toEqual(['approval_escalation', 'ext_sync', 'jira_sync', 'pmo_report_schedules', 'pmo_ticks']);
+    const seeded = (await db.query(
       "SELECT is_active FROM job_registry WHERE code = 'approval_escalation'")).rows[0];
-    expect(on.is_active).toBe(true);
+    expect(seeded.is_active).toBe(false);
     // The one inbox names every approval area, PMO areas included.
     const inbox2 = await admin.api.call('get', '/approval-engine/inbox');
     const areaKeys = (inbox2.body.areas as { key: string }[]).map((a) => a.key);
@@ -185,7 +186,7 @@ describe('approval engine (9920)', () => {
     expect(contract).toContain('escalate_workdays');
   });
 
-  it('escalation E2E: engine off is a no-op, engine on notifies the holder once, scheduled loop runs it (99983)', async () => {
+  it('escalation E2E: engine off is a no-op, engine on notifies the holder once, scheduled loop runs it after guarded activation (99985)', async () => {
     const holder = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [5], modules: null });
     const site = await makeSite(db, 5);
     const taskId = await makeTask(db, site, 'A2', 'in_review');
@@ -215,12 +216,18 @@ describe('approval engine (9920)', () => {
       const again = await admin.api.call('post', '/approval-engine/escalation-tick', {});
       expect(again.status).toBe(200);
       expect(await notes()).toBe(1);
-      // The scheduled hourly loop (gated approval_escalation) runs the same tick.
+      // The scheduled hourly loop is fail-closed while the registry row is
+      // OFF, then runs the same tick after activation (the loop-activation
+      // screen 99984 is the admin door; here the row is flipped directly to
+      // prove the gate, and restored OFF in the finally below).
       const task2 = await makeTask(db, site, 'A4', 'in_approval');
       await db.query(
         `UPDATE task_instances SET ball_in_court_user_id = $1, updated_at = now() - interval '30 days' WHERE id = $2`,
         [holder.user.id, task2],
       );
+      const closedResult = await app.get(JobsService).runPolicyTick();
+      expect(closedResult?.approvalEscalation ?? 0).toBe(0);
+      await db.query("UPDATE job_registry SET is_active = true WHERE code = 'approval_escalation'");
       const result = await app.get(JobsService).runPolicyTick();
       expect(result?.approvalEscalation ?? 0).toBeGreaterThanOrEqual(1);
       const n2 = (await db.query(
@@ -229,6 +236,7 @@ describe('approval engine (9920)', () => {
       )).rows[0].n as number;
       expect(n2).toBe(1);
     } finally {
+      await db.query("UPDATE job_registry SET is_active = false WHERE code = 'approval_escalation'");
       const back = await admin.api.call('put', '/approval-engine',
         { enabled: false, escalate_workdays: cur.body.escalate_workdays, stages: cur.body.stages, separation_of_duties: cur.body.separation_of_duties, reason: 'Restore engine off after E2E' },
         { 'If-Match': `"${put.body.version}"` });

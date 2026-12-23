@@ -263,11 +263,9 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     // OFF, so this costs one gate read until an admin activates it.
     const sales = await this.salesReadinessTick();
     if (sales > 0) result.salesReadiness = sales;
-    // 99983: approval escalation on the hourly step, independent of the
-    // notification_policy switch; its registry row (approval_escalation) is
-    // seeded ON, and the tick itself is a no-op (returns 0) while the
-    // approvals.engine switch is off, so enabling the engine is the one
-    // activation decision and no second switch can silently stop it.
+    // 99984: approval escalation on the hourly step, independent of the
+    // notification_policy switch; its own registry row (approval_escalation)
+    // is seeded OFF and activates only through its test and prerequisites.
     const approvalEscalation = await this.approvalEscalationTick();
     if (approvalEscalation > 0) result.approvalEscalation = approvalEscalation;
     // 12340: steering committee automation (voting/ack deadlines, reminders,
@@ -364,10 +362,10 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     return n;
   }
 
-  /** 99983: one pass of the approval-escalation tick (9920) through the
-   * central hourly step; gated by the approval_escalation registry row
-   * (seeded ON) with the single-operation lock, and the SQL tick returns 0
-   * while approvals.engine is off. Never throws. */
+  /** 99984: one pass of the approval-escalation tick (9920) through the
+   * central hourly step; the approval_escalation registry switch is seeded
+   * OFF (fail-closed) and the single-operation lock keeps replicated
+   * workers to one pass. Never throws. */
   private async approvalEscalationTick(): Promise<number> {
     let n: number | null = 0;
     const ran = await gated(this.db, 'approval_escalation', async () => {
