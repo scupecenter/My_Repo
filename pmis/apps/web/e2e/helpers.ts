@@ -62,8 +62,17 @@ export async function withStepUp(page: Page, act: () => Promise<void>, account: 
 export async function answerAnnouncements(page: Page, decision: 'agree' | 'disagree' = 'agree', note = 'Cannot comply with this') {
   let n = 0;
   for (;;) {
+    // Wait on the pop-up's deterministic state marker (AnnouncementPopup) instead of
+    // guessing with a fixed wait: 'settled' proves the pending list was fetched and is
+    // empty, 'open' proves a pop-up is showing. The old 5s guess expired under CI shard
+    // load before the pop-up landed, and its overlay then intercepted the caller's next
+    // click until the 60s test budget ran out (#4371 Web, phase4b en light).
+    const marker = page.getByTestId('ann-popup-state');
+    await expect(marker).toBeAttached();
+    await expect(marker).not.toHaveAttribute('data-state', 'loading');
+    if ((await marker.getAttribute('data-state')) !== 'open') return n;
     const popup = page.getByTestId('ann-popup');
-    try { await popup.waitFor({ state: 'visible', timeout: n === 0 ? 5_000 : 1_500 }); } catch { return n; }
+    if (!(await popup.isVisible().catch(() => false))) continue;
     const title = await page.getByTestId('ann-popup-title').textContent();
     if (decision === 'agree') await page.getByTestId('ann-popup-agree').click();
     else { await page.getByTestId('ann-popup-disagree').click(); await page.getByTestId('ann-popup-note').fill(note); await page.getByTestId('ann-popup-submit').click(); }
