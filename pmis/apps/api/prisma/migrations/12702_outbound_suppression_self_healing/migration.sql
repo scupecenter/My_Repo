@@ -19,8 +19,18 @@
 -- soft after a threshold in a window), and enforcement happens twice:
 -- BEFORE INSERT triggers on outbound_deliveries and mail_outbox at
 -- enqueue, and the worker claim-time check in the API. The email-only
--- list of #4375 (mail_suppressions) is bridged in when it exists; this
--- list is the one enforcement point, never a second email list.
+-- list of #4375 (mail_suppressions) is kept in CONTINUOUS two-way sync
+-- with this list (triggers below, not a one-time bridge copy): every
+-- suppression or release written by the signed mail-bounce webhook, the
+-- mail admin door, the unified feedback door or the release/expiry doors
+-- lands in both lists in the same transaction, whichever carrier merges
+-- or applies first. 12702 replays before 99985 on a fresh database, so
+-- this migration also creates mail_suppressions with the identical
+-- definition 99985 declares (CREATE TABLE IF NOT EXISTS there then
+-- no-ops and its policy/settings/doors apply unchanged); on a database
+-- where 99985 already applied, the table exists and only the sync
+-- triggers plus a last-writer reconcile are installed. This list stays
+-- the one enforcement point, never a second email list.
 -- AUTO-01: the connector_self_healing job tick (seeded ON; the settings
 -- switch is the admin lock) refreshes expiring OAuth tokens before use,
 -- sweeps dead letters and expired suppressions, records a health
@@ -109,6 +119,57 @@ ALTER TABLE public.outbound_feedback_events FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.connector_health_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.connector_health_events FORCE ROW LEVEL SECURITY;
 
+-- The email-only list of #4375, created here with the identical definition
+-- 99985_security_completion declares, because 12702 replays before 99985
+-- in lexicographic order: the sync triggers below must exist before the
+-- first mail-bounce webhook can write, on a fresh database and in either
+-- merge order. When 99985 later applies, its CREATE TABLE IF NOT EXISTS
+-- no-ops and its policy, settings and doors land unchanged; when 99985
+-- applied first, this block is a no-op apart from re-asserting the same
+-- closed RLS shape. No settings, permission or audit of its own: the
+-- mail.bounce settings, secret_can permission and mail audit stay owned
+-- by 99985, the outbound.suppression settings and ext_audit by this file.
+CREATE TABLE IF NOT EXISTS public.mail_suppressions (
+  address text PRIMARY KEY CHECK (address = lower(address) AND address ~ '^[^@\s]+@[^@\s.]+\.[^@\s]+$'),
+  reason text NOT NULL CHECK (reason IN ('hard_bounce', 'soft_bounce', 'complaint', 'dropped', 'manual')),
+  provider text NOT NULL DEFAULT 'generic',
+  detail text NOT NULL DEFAULT '',
+  active boolean NOT NULL DEFAULT true,
+  hits integer NOT NULL DEFAULT 1,
+  first_at timestamptz NOT NULL DEFAULT now(),
+  last_at timestamptz NOT NULL DEFAULT now(),
+  expires_at timestamptz,
+  released_by uuid,
+  released_at timestamptz
+);
+DO $$
+BEGIN
+  EXECUTE 'REVOKE ALL ON public.mail_suppressions FROM PUBLIC';
+  EXECUTE 'ALTER TABLE public.mail_suppressions ENABLE ROW LEVEL SECURITY';
+  EXECUTE 'ALTER TABLE public.mail_suppressions FORCE ROW LEVEL SECURITY';
+  EXECUTE 'DROP POLICY IF EXISTS rls_definer ON public.mail_suppressions';
+  EXECUTE 'CREATE POLICY rls_definer ON public.mail_suppressions '
+       || 'TO pmis_definer, pmis_reset_owner USING (true) WITH CHECK (true)';
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    EXECUTE 'REVOKE ALL ON public.mail_suppressions FROM pmis_app';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    EXECUTE 'REVOKE ALL ON public.mail_suppressions FROM sham_app';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
+    EXECUTE 'GRANT SELECT, UPDATE ON public.mail_suppressions TO pmis_reset_owner';
+  END IF;
+  -- The sync trigger functions run as the definer (see grants at the end);
+  -- they are the only writers that cross between the two lists.
+  EXECUTE 'GRANT SELECT, INSERT, UPDATE, DELETE ON public.mail_suppressions TO pmis_definer';
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+    EXECUTE 'GRANT SELECT, INSERT, UPDATE, DELETE ON public.mail_suppressions TO sham_definer';
+  END IF;
+END $$;
+-- Explicit forced RLS (static coverage gate reads these lines).
+ALTER TABLE public.mail_suppressions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.mail_suppressions FORCE ROW LEVEL SECURITY;
+
 -- ------------------------------------------------------------- settings
 INSERT INTO public.settings (key, value, description, updated_at) VALUES
   ('outbound.suppression',
@@ -165,9 +226,15 @@ BEGIN
   IF coalesce((cfg -> 'channels' ->> p_channel)::boolean, true) = false THEN RETURN false; END IF;
   ident := public.outbound_identity(p_channel, p_raw);
   IF ident IS NULL THEN RETURN false; END IF;
+  -- The mail list is read too, so a mail-bounce suppression enforces even
+  -- if its sync row were ever missing; the triggers below keep the two
+  -- lists identical, this is the belt to their braces.
   RETURN EXISTS (SELECT 1 FROM public.outbound_suppressions s
     WHERE s.channel = p_channel AND s.identity_hash = public.outbound_identity_hash(p_channel, ident)
-      AND s.active AND (s.expires_at IS NULL OR s.expires_at > now()));
+      AND s.active AND (s.expires_at IS NULL OR s.expires_at > now()))
+    OR (p_channel = 'email' AND EXISTS (SELECT 1 FROM public.mail_suppressions m
+      WHERE m.address = ident AND m.active
+        AND (m.expires_at IS NULL OR m.expires_at > now())));
 END $$;
 
 CREATE OR REPLACE FUNCTION public.outbound_suppression_alert(p_title text, p_body text) RETURNS integer
@@ -320,23 +387,222 @@ BEGIN
   END IF;
 END $$;
 
--- Bridge the email-only list of #4375 when it is present: one list wins.
-DO $$
+-- ------------------------------------------- continuous mail<->outbound sync
+-- One list wins, continuously: AFTER INSERT/UPDATE/DELETE triggers mirror
+-- every suppression and every release between mail_suppressions (#4375)
+-- and the email rows of outbound_suppressions, in the same transaction as
+-- the originating write (signed mail-bounce webhook, mail admin door,
+-- unified feedback door, release door, expiry sweep). A delete on either
+-- side deactivates the other side instead of erasing its history. The
+-- app.suppression_sync GUC marks a sync write so the mirror trigger does
+-- not bounce it back; it is reset before the trigger returns, so a later
+-- genuine write in the same transaction still syncs. No audit row is
+-- written here: the originating door already audits (log_audit_write /
+-- log_system_write in 99985, ext_audit here), and a second row would
+-- double-count one act. Kinds the mail list cannot name map onto its
+-- closed reason set (invalid_recipient/gone -> hard_bounce, blocked ->
+-- dropped, unsubscribed -> manual); syncing back keeps the richer
+-- outbound kind when it maps to the same mail reason, so nothing is lost.
+CREATE OR REPLACE FUNCTION public.outbound_kind_to_mail_reason(p_kind text) RETURNS text
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, public AS $$
+  SELECT CASE p_kind
+    WHEN 'hard_bounce' THEN 'hard_bounce'
+    WHEN 'soft_bounce' THEN 'soft_bounce'
+    WHEN 'complaint' THEN 'complaint'
+    WHEN 'dropped' THEN 'dropped'
+    WHEN 'invalid_recipient' THEN 'hard_bounce'
+    WHEN 'gone' THEN 'hard_bounce'
+    WHEN 'blocked' THEN 'dropped'
+    ELSE 'manual' END
+$$;
+
+CREATE OR REPLACE FUNCTION public.mail_suppression_sync_trg() RETURNS trigger
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
-  IF to_regclass('public.mail_suppressions') IS NOT NULL THEN
-    EXECUTE $bridge$
-      INSERT INTO public.outbound_suppressions
-        (channel, identity, identity_hash, identity_masked, kind, provider, detail, active, hits, first_at, last_at, expires_at)
-      SELECT 'email', lower(address),
-             public.outbound_identity_hash('email', lower(address)),
-             left(split_part(address, '@', 1), 2) || '…@' || split_part(address, '@', 2),
-             CASE WHEN reason IN ('hard_bounce','soft_bounce','complaint','dropped','manual') THEN reason ELSE 'manual' END,
-             provider, detail, active, hits, first_at, last_at, expires_at
-        FROM public.mail_suppressions
-      ON CONFLICT (channel, identity_hash) DO NOTHING
-    $bridge$;
+  IF coalesce(current_setting('app.suppression_sync', true), '') = '1' THEN
+    RETURN coalesce(NEW, OLD);
   END IF;
+  PERFORM set_config('app.suppression_sync', '1', true);
+  IF TG_OP = 'DELETE' THEN
+    UPDATE public.outbound_suppressions
+       SET active = false, released_at = coalesce(released_at, now()),
+           last_at = greatest(last_at, now())
+     WHERE channel = 'email'
+       AND identity_hash = public.outbound_identity_hash('email', OLD.address)
+       AND active;
+  ELSIF char_length(NEW.address) <= 500 THEN
+    INSERT INTO public.outbound_suppressions
+      (channel, identity, identity_hash, identity_masked, kind, provider, detail,
+       active, hits, first_at, last_at, expires_at, released_by, released_at)
+    VALUES ('email', NEW.address, public.outbound_identity_hash('email', NEW.address),
+      left(split_part(NEW.address, '@', 1), 2) || '…@' || split_part(NEW.address, '@', 2),
+      NEW.reason, NEW.provider, NEW.detail, NEW.active, greatest(NEW.hits, 1),
+      NEW.first_at, NEW.last_at, NEW.expires_at,
+      CASE WHEN NEW.active THEN NULL ELSE NEW.released_by END,
+      CASE WHEN NEW.active THEN NULL ELSE coalesce(NEW.released_at, now()) END)
+    ON CONFLICT (channel, identity_hash) DO UPDATE SET
+      identity = EXCLUDED.identity,
+      identity_masked = CASE WHEN public.outbound_suppressions.identity_masked = ''
+                             THEN EXCLUDED.identity_masked
+                             ELSE public.outbound_suppressions.identity_masked END,
+      kind = CASE WHEN public.outbound_kind_to_mail_reason(public.outbound_suppressions.kind) = EXCLUDED.kind
+                  THEN public.outbound_suppressions.kind ELSE EXCLUDED.kind END,
+      provider = EXCLUDED.provider, detail = EXCLUDED.detail,
+      active = EXCLUDED.active,
+      hits = greatest(public.outbound_suppressions.hits, EXCLUDED.hits),
+      first_at = least(public.outbound_suppressions.first_at, EXCLUDED.first_at),
+      last_at = greatest(public.outbound_suppressions.last_at, EXCLUDED.last_at),
+      expires_at = EXCLUDED.expires_at,
+      released_by = EXCLUDED.released_by, released_at = EXCLUDED.released_at;
+  END IF;
+  PERFORM set_config('app.suppression_sync', '', true);
+  RETURN coalesce(NEW, OLD);
 END $$;
+
+CREATE OR REPLACE FUNCTION public.outbound_suppression_sync_trg() RETURNS trigger
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE addr text;
+BEGIN
+  IF coalesce(current_setting('app.suppression_sync', true), '') = '1' THEN
+    RETURN coalesce(NEW, OLD);
+  END IF;
+  IF coalesce(NEW.channel, OLD.channel) <> 'email' THEN
+    RETURN coalesce(NEW, OLD);
+  END IF;
+  addr := lower(coalesce(NEW.identity, OLD.identity));
+  IF addr !~ '^[^@\s]+@[^@\s.]+\.[^@\s]+$' THEN
+    RETURN coalesce(NEW, OLD);
+  END IF;
+  PERFORM set_config('app.suppression_sync', '1', true);
+  IF TG_OP = 'DELETE' THEN
+    UPDATE public.mail_suppressions
+       SET active = false, released_at = coalesce(released_at, now()),
+           last_at = greatest(last_at, now())
+     WHERE address = addr AND active;
+  ELSE
+    INSERT INTO public.mail_suppressions
+      (address, reason, provider, detail, active, hits, first_at, last_at,
+       expires_at, released_by, released_at)
+    VALUES (addr, public.outbound_kind_to_mail_reason(NEW.kind), NEW.provider,
+      NEW.detail, NEW.active, greatest(NEW.hits, 1), NEW.first_at, NEW.last_at,
+      NEW.expires_at,
+      CASE WHEN NEW.active THEN NULL ELSE NEW.released_by END,
+      CASE WHEN NEW.active THEN NULL ELSE coalesce(NEW.released_at, now()) END)
+    ON CONFLICT (address) DO UPDATE SET
+      reason = EXCLUDED.reason, provider = EXCLUDED.provider,
+      detail = EXCLUDED.detail, active = EXCLUDED.active,
+      hits = greatest(public.mail_suppressions.hits, EXCLUDED.hits),
+      first_at = least(public.mail_suppressions.first_at, EXCLUDED.first_at),
+      last_at = greatest(public.mail_suppressions.last_at, EXCLUDED.last_at),
+      expires_at = EXCLUDED.expires_at,
+      released_by = EXCLUDED.released_by, released_at = EXCLUDED.released_at;
+  END IF;
+  PERFORM set_config('app.suppression_sync', '', true);
+  RETURN coalesce(NEW, OLD);
+END $$;
+
+-- Reconcile pre-existing divergence (rows written before the triggers
+-- existed, in either carrier): the newer last_at wins per address, and
+-- on a tie an active suppression wins over a release (fail-closed).
+-- Runs once here at install and then on every connector_self_healing
+-- tick through the guarded door below, so the lists can never drift
+-- apart silently even if a trigger is dropped by hand.
+CREATE OR REPLACE FUNCTION public.suppression_sync_reconcile_internal() RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE n_mail int := 0; n_out int := 0;
+BEGIN
+  PERFORM set_config('app.suppression_sync', '1', true);
+  INSERT INTO public.outbound_suppressions
+    (channel, identity, identity_hash, identity_masked, kind, provider, detail,
+     active, hits, first_at, last_at, expires_at, released_by, released_at)
+  SELECT 'email', m.address, public.outbound_identity_hash('email', m.address),
+    left(split_part(m.address, '@', 1), 2) || '…@' || split_part(m.address, '@', 2),
+    m.reason, m.provider, m.detail, m.active, greatest(m.hits, 1),
+    m.first_at, m.last_at, m.expires_at,
+    CASE WHEN m.active THEN NULL ELSE m.released_by END,
+    CASE WHEN m.active THEN NULL ELSE coalesce(m.released_at, now()) END
+  FROM public.mail_suppressions m
+  LEFT JOIN public.outbound_suppressions o
+    ON o.channel = 'email'
+   AND o.identity_hash = public.outbound_identity_hash('email', m.address)
+  WHERE char_length(m.address) <= 500
+    AND (o.id IS NULL OR m.last_at > o.last_at
+         OR (m.last_at = o.last_at AND m.active AND NOT o.active))
+  ON CONFLICT (channel, identity_hash) DO UPDATE SET
+    identity = EXCLUDED.identity,
+    identity_masked = CASE WHEN public.outbound_suppressions.identity_masked = ''
+                           THEN EXCLUDED.identity_masked
+                           ELSE public.outbound_suppressions.identity_masked END,
+    kind = CASE WHEN public.outbound_kind_to_mail_reason(public.outbound_suppressions.kind) = EXCLUDED.kind
+                THEN public.outbound_suppressions.kind ELSE EXCLUDED.kind END,
+    provider = EXCLUDED.provider, detail = EXCLUDED.detail,
+    active = EXCLUDED.active,
+    hits = greatest(public.outbound_suppressions.hits, EXCLUDED.hits),
+    first_at = least(public.outbound_suppressions.first_at, EXCLUDED.first_at),
+    last_at = greatest(public.outbound_suppressions.last_at, EXCLUDED.last_at),
+    expires_at = EXCLUDED.expires_at,
+    released_by = EXCLUDED.released_by, released_at = EXCLUDED.released_at;
+  GET DIAGNOSTICS n_mail = ROW_COUNT;
+  INSERT INTO public.mail_suppressions
+    (address, reason, provider, detail, active, hits, first_at, last_at,
+     expires_at, released_by, released_at)
+  SELECT lower(o.identity), public.outbound_kind_to_mail_reason(o.kind),
+    o.provider, o.detail, o.active, greatest(o.hits, 1), o.first_at, o.last_at,
+    o.expires_at,
+    CASE WHEN o.active THEN NULL ELSE o.released_by END,
+    CASE WHEN o.active THEN NULL ELSE coalesce(o.released_at, now()) END
+  FROM public.outbound_suppressions o
+  LEFT JOIN public.mail_suppressions m ON m.address = lower(o.identity)
+  WHERE o.channel = 'email'
+    AND lower(o.identity) ~ '^[^@\s]+@[^@\s.]+\.[^@\s]+$'
+    AND (m.address IS NULL OR o.last_at > m.last_at
+         OR (o.last_at = m.last_at AND o.active AND NOT m.active))
+  ON CONFLICT (address) DO UPDATE SET
+    reason = EXCLUDED.reason, provider = EXCLUDED.provider,
+    detail = EXCLUDED.detail, active = EXCLUDED.active,
+    hits = greatest(public.mail_suppressions.hits, EXCLUDED.hits),
+    first_at = least(public.mail_suppressions.first_at, EXCLUDED.first_at),
+    last_at = greatest(public.mail_suppressions.last_at, EXCLUDED.last_at),
+    expires_at = EXCLUDED.expires_at,
+    released_by = EXCLUDED.released_by, released_at = EXCLUDED.released_at;
+  GET DIAGNOSTICS n_out = ROW_COUNT;
+  PERFORM set_config('app.suppression_sync', '', true);
+  RETURN jsonb_build_object('mail_to_outbound', n_mail, 'outbound_to_mail', n_out);
+END $$;
+
+-- Guarded door for the self-healing tick (signed job) and admins; the
+-- existing admin.integrations/admin.settings permission, no new one.
+CREATE OR REPLACE FUNCTION public.suppression_sync_reconcile() RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE r jsonb;
+BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'connector_self_healing'
+     AND NOT (public.app_actor_is_admin('admin.integrations', 'edit')
+              OR public.app_actor_is_admin('admin.settings', 'edit')) THEN
+    RAISE EXCEPTION 'permission denied: suppression sync runs only as the signed self-healing job or an admin'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  r := public.suppression_sync_reconcile_internal();
+  IF (r ->> 'mail_to_outbound')::int + (r ->> 'outbound_to_mail')::int > 0 THEN
+    PERFORM public.ext_audit('suppression_sync_reconciled', 'outbound_suppression', NULL,
+      NULL, r, 'mail/outbound suppression lists reconciled');
+  END IF;
+  RETURN r;
+END $$;
+
+DROP TRIGGER IF EXISTS z_mail_suppression_sync ON public.mail_suppressions;
+CREATE TRIGGER z_mail_suppression_sync
+  AFTER INSERT OR UPDATE OR DELETE ON public.mail_suppressions
+  FOR EACH ROW EXECUTE FUNCTION public.mail_suppression_sync_trg();
+DROP TRIGGER IF EXISTS z_outbound_suppression_sync ON public.outbound_suppressions;
+CREATE TRIGGER z_outbound_suppression_sync
+  AFTER INSERT OR UPDATE OR DELETE ON public.outbound_suppressions
+  FOR EACH ROW EXECUTE FUNCTION public.outbound_suppression_sync_trg();
+
+-- Install-time reconcile: pre-existing rows of either list (written
+-- before these triggers existed) converge now; later writes sync by
+-- trigger, and the self-healing tick re-runs the reconcile as a net.
+SELECT public.suppression_sync_reconcile_internal();
 
 -- ------------------------------------------------------------- admin doors
 CREATE OR REPLACE FUNCTION public.outbound_suppression_overview() RETURNS jsonb
@@ -671,6 +937,9 @@ BEGIN
     'outbound_is_suppressed(text,text)', 'outbound_suppression_alert(text,text)',
     'outbound_record_feedback(text,text,text,text,text,text,text,text,text)',
     'outbound_suppression_guard()', 'mail_suppression_guard()',
+    'outbound_kind_to_mail_reason(text)', 'mail_suppression_sync_trg()',
+    'outbound_suppression_sync_trg()', 'suppression_sync_reconcile_internal()',
+    'suppression_sync_reconcile()',
     'outbound_suppression_overview()',
     'admin_save_suppression_settings(text,jsonb,text,integer)',
     'admin_release_suppression(uuid,text)',
@@ -689,7 +958,7 @@ BEGIN
       'outbound_record_feedback(text,text,text,text,text,text,text,text,text)',
       'outbound_suppression_overview()',
       'admin_save_suppression_settings(text,jsonb,text,integer)',
-      'admin_release_suppression(uuid,text)',
+      'admin_release_suppression(uuid,text)', 'suppression_sync_reconcile()',
       'outbound_defer_adaptive(uuid,integer,text)', 'outbound_mark_suppressed(uuid)',
       'self_healing_oauth_due(integer,integer)', 'connector_health_overview()',
       'connector_health_record(text,text,jsonb)', 'admin_dlq_replay(integer,text)',
@@ -704,7 +973,7 @@ BEGIN
       'outbound_record_feedback(text,text,text,text,text,text,text,text,text)',
       'outbound_suppression_overview()',
       'admin_save_suppression_settings(text,jsonb,text,integer)',
-      'admin_release_suppression(uuid,text)',
+      'admin_release_suppression(uuid,text)', 'suppression_sync_reconcile()',
       'outbound_defer_adaptive(uuid,integer,text)', 'outbound_mark_suppressed(uuid)',
       'self_healing_oauth_due(integer,integer)', 'connector_health_overview()',
       'connector_health_record(text,text,jsonb)', 'admin_dlq_replay(integer,text)',
@@ -720,7 +989,9 @@ BEGIN
     FOREACH f IN ARRAY ARRAY[
       'outbound_record_feedback(text,text,text,text,text,text,text,text,text)',
       'admin_release_suppression(uuid,text)', 'connector_health_record(text,text,jsonb)',
-      'outbound_suppression_expire()', 'intfw_test_record_auto(text,text,text)'] LOOP
+      'outbound_suppression_expire()', 'intfw_test_record_auto(text,text,text)',
+      'mail_suppression_sync_trg()', 'outbound_suppression_sync_trg()',
+      'suppression_sync_reconcile_internal()', 'suppression_sync_reconcile()'] LOOP
       EXECUTE format('ALTER FUNCTION %s OWNER TO sham_definer', f);
     END LOOP;
   END IF;
@@ -732,6 +1003,11 @@ DO $$
 DECLARE def text;
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''mail_suppressions''' IN def) = 0
+     AND position('''region_aliases''' IN def) > 0 THEN
+    def := replace(def, '''region_aliases''',
+      '''region_aliases'', ''mail_suppressions''');
+  END IF;
   IF position('''outbound_suppressions''' IN def) = 0 THEN
     IF position('''outbound_destinations'', ' IN def) = 0 THEN
       RAISE EXCEPTION 'data_reset_plan: outbound_destinations anchor was not found';

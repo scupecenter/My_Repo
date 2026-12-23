@@ -308,7 +308,7 @@ export class SelfHealingService implements OnApplicationBootstrap, OnModuleDestr
     if (!force && now - this.lastTickAt < healing.tick_minutes * 60_000) return { skipped: 'interval' };
     this.lastTickAt = now;
     const run = await this.runs.start('connector_self_healing');
-    const out: Json = { oauth_refreshed: 0, oauth_failed: 0, probed: 0, dlq_requeued: 0, expired: 0 };
+    const out: Json = { oauth_refreshed: 0, oauth_failed: 0, probed: 0, dlq_requeued: 0, expired: 0, suppression_synced: 0 };
     try {
       if (healing.oauth_auto_refresh) {
         const due = await this.jobDoor<Json>('connector_self_healing', Prisma.sql`
@@ -344,6 +344,13 @@ export class SelfHealingService implements OnApplicationBootstrap, OnModuleDestr
       }
       out.expired = await this.jobDoor<number>('connector_self_healing',
         Prisma.sql`SELECT outbound_suppression_expire() AS j`).catch(() => 0);
+      // Continuous mail<->outbound suppression sync is trigger-driven in
+      // the database; this reconcile is the safety net that converges any
+      // row written before the triggers existed (either carrier order).
+      const synced = await this.jobDoor<Json>('connector_self_healing',
+        Prisma.sql`SELECT suppression_sync_reconcile() AS j`).catch(() => ({}) as Json);
+      out.suppression_synced = Number(synced.mail_to_outbound ?? 0)
+        + Number(synced.outbound_to_mail ?? 0);
       await this.snapshotHealth(healing.health_degraded_threshold);
       await this.runs.finish(run, Number(out.oauth_failed) > 0 ? 'failed' : 'ok',
         Number(out.oauth_refreshed) + Number(out.probed) + Number(out.dlq_requeued),

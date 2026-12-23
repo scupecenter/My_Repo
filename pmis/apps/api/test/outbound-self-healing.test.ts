@@ -185,6 +185,38 @@ describe('migration 12702 contract', () => {
     expect(migration).toContain('outbound_is_suppressed');
     expect(migration).toContain('outbound_record_feedback');
   });
+  it('mail<->outbound sync is continuous after activation, not a one-time bridge copy', () => {
+    // 12702 replays before 99985, so the mail table is created here with
+    // the identical definition and the triggers exist before the first
+    // signed mail-bounce webhook can write.
+    expect(migration).toContain('CREATE TABLE IF NOT EXISTS public.mail_suppressions');
+    expect(migration).toContain(
+      "CHECK (reason IN ('hard_bounce', 'soft_bounce', 'complaint', 'dropped', 'manual'))");
+    // Both directions, every write shape: suppress, release, delete.
+    expect(migration).toContain('CREATE TRIGGER z_mail_suppression_sync');
+    expect(migration).toContain('AFTER INSERT OR UPDATE OR DELETE ON public.mail_suppressions');
+    expect(migration).toContain('EXECUTE FUNCTION public.mail_suppression_sync_trg()');
+    expect(migration).toContain('CREATE TRIGGER z_outbound_suppression_sync');
+    expect(migration).toContain('AFTER INSERT OR UPDATE OR DELETE ON public.outbound_suppressions');
+    expect(migration).toContain('EXECUTE FUNCTION public.outbound_suppression_sync_trg()');
+    // Loop guard is set for the mirror write and reset afterwards, so a
+    // later genuine write in the same transaction still syncs.
+    expect(migration).toContain("set_config('app.suppression_sync', '1', true)");
+    expect(migration).toContain("set_config('app.suppression_sync', '', true)");
+    // Kinds the mail list cannot name map onto its closed reason set.
+    expect(migration).toContain('outbound_kind_to_mail_reason');
+    expect(migration).toContain("WHEN 'invalid_recipient' THEN 'hard_bounce'");
+    expect(migration).toContain("WHEN 'unsubscribed' THEN 'manual'");
+    // Pre-existing divergence converges at install and on every tick.
+    expect(migration).toContain('suppression_sync_reconcile_internal()');
+    expect(migration).toContain('suppression_sync_reconcile()');
+    const service = readFileSync(join(__dirname, '..', 'src', 'integrations',
+      'self-healing', 'self-healing.service.ts'), 'utf8');
+    expect(service).toContain('suppression_sync_reconcile()');
+    expect(service).toContain('suppression_synced');
+    // Enforcement reads the mail list too (belt to the triggers' braces).
+    expect(migration).toContain('EXISTS (SELECT 1 FROM public.mail_suppressions m');
+  });
   it('self-healing doors, job seed, settings and audit', () => {
     expect(migration).toContain('connector_self_healing');
     expect(migration).toContain('self_healing_oauth_due');

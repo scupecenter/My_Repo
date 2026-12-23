@@ -33,9 +33,21 @@ Enforcement twice: BEFORE INSERT triggers on `outbound_deliveries`
 (status `blocked`) and `mail_outbox` (status `suppressed`) at enqueue,
 and the claim-time check in the outbound/mail/push workers. Queued work
 to a newly suppressed recipient is stopped immediately. The email-only
-list of #4375 (`mail_suppressions`) is bridged into this list when that
-table exists; this list is the single enforcement point and the #4375
-mail-bounce webhook is not rebuilt or broken.
+list of #4375 (`mail_suppressions`) is kept in continuous two-way sync
+with this list by AFTER INSERT/UPDATE/DELETE triggers in both
+directions: a suppression or release from the signed mail-bounce
+webhook, the mail admin door, the unified feedback door, the release
+door or the expiry sweep lands in both lists in the same transaction,
+and a delete deactivates the other side. 12702 replays before 99985,
+so it creates `mail_suppressions` with the identical definition 99985
+declares (that migration then no-ops on the table and applies its
+policy, settings and doors unchanged); a last-writer reconcile runs at
+install and on every `connector_self_healing` tick, and
+`outbound_is_suppressed` reads the mail list too. This list is the
+single enforcement point and the #4375 mail-bounce webhook is not
+rebuilt or broken; no new settings, permission or audit is added (the
+originating door audits, `suppression_sync_reconciled` only when the
+reconcile actually moves a row).
 
 Admin: Settings > Integrations (outbound and connections screens) —
 counts, settings, manual suppress, release with reason, feedback and
