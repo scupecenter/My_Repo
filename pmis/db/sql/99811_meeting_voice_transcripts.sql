@@ -41,6 +41,9 @@ BEGIN
   EXECUTE format('CREATE POLICY rls_select ON public.connect_meeting_voice_transcripts FOR SELECT TO %s USING (public.app_is_seeding() OR public.meeting_is_participant(meeting_id))', roles);
   EXECUTE format('CREATE POLICY rls_seed_write ON public.connect_meeting_voice_transcripts FOR ALL TO %s USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding())', roles);
 END $$;
+-- The SECURITY DEFINER doors write this table as pmis_definer; FORCE RLS would
+-- otherwise refuse every door write (the seed policy only opens for the migrator).
+CREATE POLICY rls_definer ON public.connect_meeting_voice_transcripts TO pmis_definer, pmis_identity_owner, pmis_reset_owner USING (true) WITH CHECK (true);
 
 CREATE OR REPLACE FUNCTION public.meeting_voice_transcript_record(
   p_meeting uuid, p_body text, p_language text, p_translated text,
