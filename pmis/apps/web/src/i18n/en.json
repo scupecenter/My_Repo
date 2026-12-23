@@ -18376,11 +18376,9 @@
     "sem_st_status": "Status",
     "sem_min_score": "Minimum semantic score (0-1)",
     "sem_emergency_stop": "Semantic emergency stop",
-<<<<<<< HEAD
     "key_clear": "Clear the provider key",
     "key_clear_title": "Clear the provider key",
-    "key_clear_note": "The saved key is deleted. Calls to this provider go without a key until a new one is set."
-=======
+    "key_clear_note": "The saved key is deleted. Calls to this provider go without a key until a new one is set.",
     "f_report_summary": "Report summary",
     "f_report_summary_tip": "AI summary of a report, reviewed by a person before use.",
     "f_report_anomaly": "Report anomaly hints",
@@ -18436,7 +18434,6 @@
     "platform_max_tokens_request": "Max tokens per request (0 = none)",
     "platform_max_cost_request": "Max cost per request (0 = none)",
     "platform_max_agent_steps": "Max agent steps"
->>>>>>> origin/main
   },
   "ai": {
     "record": {
