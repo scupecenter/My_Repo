@@ -191,8 +191,13 @@ describe('connect mobile server (9732)', () => {
   async function resetBuildGuard() {
     await db.query(`DELETE FROM mobile_build_attempts WHERE door = 'exchange'`);
     await db.query(
-      `UPDATE settings SET value = value || '{"exchange_per_15min":500}'::jsonb, updated_at = now()
-        WHERE key = 'mobile.build_guard'`);
+      `INSERT INTO settings (key, value, description, updated_at)
+       VALUES ('mobile.build_guard',
+         '{"dispatch_per_hour":100,"exchange_per_15min":500,"release_per_hour":500,"token_ttl_minutes":30,"server_url_allowlist":[],"build_repository":"","pat_expires_at":null}'::jsonb,
+         'Mobile build trigger rate limits (99985).', now())
+       ON CONFLICT (key) DO UPDATE
+         SET value = settings.value || '{"dispatch_per_hour":100,"exchange_per_15min":500,"release_per_hour":500}'::jsonb,
+             updated_at = now()`);
   }
 
   it('mobile.features is declared in the settings registry when the registry has landed', async () => {
@@ -440,8 +445,10 @@ describe('connect mobile server (9732)', () => {
     // dispatching android supersedes this unused token (99985 keeps one live
     // token per platform), so re-dispatch and retry with a fresh run identity.
     svc.oidcVerifyImpl = async () => claims();
+    await resetBuildGuard();
     let inv = await exchange('android');
     for (let attempt = 1; inv.status !== 200 && attempt <= 5; attempt++) {
+      await resetBuildGuard();
       const d = await admin.api.call('post', '/settings/connect-mobile-build/dispatch',
         { platform: 'android', reason: 'connect mobile build test' });
       expect(d.body).toMatchObject({ platform: 'android', dispatched: true });
@@ -481,8 +488,11 @@ describe('connect mobile server (9732)', () => {
                      WHERE used_at IS NULL`);
     expect((await exchangeWith(expired, '9985-run-expired')).status).toBe(403);
     await setMobile({ flat: { push_fcm_enabled: false } });
-    const fcmOff = await dispatchAgain();
-    const fcmOffInv = await exchangeWith(fcmOff, '9985-run-fcm-off');
+    let fcmOffInv = await exchangeWith(await dispatchAgain(), '9985-run-fcm-off');
+    for (let attempt = 1; fcmOffInv.status !== 200 && attempt <= 5; attempt++) {
+      await resetBuildGuard();
+      fcmOffInv = await exchangeWith(await dispatchAgain(), `9985-run-fcm-off-${attempt}`);
+    }
     expect(fcmOffInv.status).toBe(200);
     expect(fcmOffInv.body.google_services_json).toBeNull();
     const buildOff = await dispatchAgain();
@@ -561,10 +571,12 @@ describe('connect mobile server (9732)', () => {
       workflow_ref: 'scupecenter/My_Repo/.github/workflows/mobile-android.yml@refs/heads/main',
       ref: 'refs/heads/main', run_id: runId, event_name: 'workflow_dispatch',
     });
+    await resetBuildGuard();
     let inv = await admin.api.call('post', '/connect-mobile/build-inventory',
       { token: dispatched.inputs?.build_token ?? '', platform: 'android', oidc_token: 'fake-oidc-token-1234567890' });
     // A parallel android dispatch supersedes the unused token (99985); retry fresh.
     for (let attempt = 1; inv.status !== 200 && attempt <= 5; attempt++) {
+      await resetBuildGuard();
       expect((await admin.api.call('post', '/settings/connect-mobile-build/dispatch',
         { platform: 'android', reason: 'prev51 build registration test' })).body)
         .toMatchObject({ dispatched: true });
