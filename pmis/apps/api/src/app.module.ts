@@ -400,7 +400,7 @@ import { UsersService } from './users/users.service';
 import { AuditLogController, LogsAdminController, SecurityLogController } from './logs/logs.controller';
 import { LogsService } from './logs/logs.service';
 import { SecurityLogService } from './auth/security-log.service';
-import { HealthChecks } from './health/health-checks';
+import { ExternalMonitorService, HealthChecks } from './health/health-checks';
 import { JobRunsService } from './jobs/job-runs.service';
 import { SiteApplicabilityController } from './scenario/scenario.controller';
 import { ScenarioService } from './scenario/scenario.service';
@@ -648,7 +648,7 @@ StartChecklistService,
       JobRegistryService, LinkFillsService, ...APPROVAL_ENGINE_PROVIDERS, LinkDeriveService,
       WeeklyDraftService, 
 LinkTriggersService, 
-GuestAccessService, PmoAllocationService, HealthChecks,
+GuestAccessService, PmoAllocationService, HealthChecks, ExternalMonitorService,
       LegalHoldService,
       PartialCreditService, // 0.15.269 progress standards
       EmailInService, // email-in (own line)

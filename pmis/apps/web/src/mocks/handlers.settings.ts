@@ -123,6 +123,8 @@ import {
   secPages,
   secPagesView,
   emailIn,
+  externalMonitor,
+  externalMonitorView,
   emailInView,
   emailInDrafts,
   dlocks,
@@ -3162,6 +3164,35 @@ export const settingsHandlers = [
     Object.assign(opsLimits, { stored: clean, version: opsLimits.version + 1, updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
     const j = opsView();
     return HttpResponse.json(j, tag(j.version));
+  }),
+
+  http.get(`${B}/settings/external-monitor`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(externalMonitorView()); }),
+  http.put(`${B}/settings/external-monitor`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ enabled?: unknown; url?: unknown; interval_minutes?: unknown; timeout_ms?: unknown; reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['enabled', 'url', 'interval_minutes', 'timeout_ms', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').trim().length > 1000) errs.push({ path: '/reason', code: 'required' });
+    const next = { ...externalMonitor };
+    if ('enabled' in b) { if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'invalid' }); else next.enabled = b.enabled; }
+    if ('url' in b) {
+      const url = typeof b.url === 'string' ? b.url.trim() : '';
+      if (typeof b.url !== 'string' || url.length > 500 || (url !== '' && !/^https:\/\/[^/@\s]+(\/[^\s]*)?$/.test(url))) errs.push({ path: '/url', code: 'invalid' });
+      else next.url = url;
+    }
+    if ('interval_minutes' in b) { if (typeof b.interval_minutes !== 'number' || !Number.isInteger(b.interval_minutes) || b.interval_minutes < 1 || b.interval_minutes > 1440) errs.push({ path: '/interval_minutes', code: 'out_of_range' }); else next.interval_minutes = b.interval_minutes; }
+    if ('timeout_ms' in b) { if (typeof b.timeout_ms !== 'number' || !Number.isInteger(b.timeout_ms) || b.timeout_ms < 1000 || b.timeout_ms > 30000) errs.push({ path: '/timeout_ms', code: 'out_of_range' }); else next.timeout_ms = b.timeout_ms; }
+    if (next.enabled && next.url === '') errs.push({ path: '/url', code: 'required' });
+    if (errs.length) return fields(...errs);
+    Object.assign(externalMonitor, next);
+    save();
+    return HttpResponse.json(externalMonitorView());
+  }),
+  http.post(`${B}/settings/external-monitor/ping`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    const ok = externalMonitor.url !== '';
+    return HttpResponse.json({ ok, status: ok ? 'ok' : 'not_configured', http_status: ok ? 200 : null, latency_ms: 0, checked_at: new Date().toISOString(), detail: ok ? 'The monitor accepted the test ping.' : 'Save an https monitor URL first, then send the test ping.' });
   }),
 
   // ------------------------------------------------------------------ 0.15.1: the shared layout of the side menu

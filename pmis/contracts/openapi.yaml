@@ -4,6 +4,8 @@ info:
   version: 0.15.99994
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.12433 (2026-12-23, migration 12433, mirror `db/sql/12433_external_monitor_heartbeat.sql`): settings-activated external monitoring heartbeat, off by default; `GET /settings/external-monitor` and `PUT /settings/external-monitor` (admin, reason, audited, https URL without credentials, interval and timeout bounds) configure the outbound status/version/uptime heartbeat, circuit-gated with dead-letter parking and a system-log alert on failure. Additive.
+    - 0.15.4007 (2026-12-04): the password reset and self-service attempt caps join the operational limits (migration 4007, mirror `db/sql/4007_ops_limits_self_service.sql`). Additive. `OpsLimitItem.key` gains `reset.request_per_ip`, `reset.request_per_identifier`, `reset.confirm_per_ip`, `reset.window_minutes` and six `self.*_per_minute` keys, with the old numbers as defaults.
     - 0.15.12612 (2026-12-22, migration 12612, mirror `db/sql/12612_client_branding_font_theme.sql`): client branding (white-label, Settings > Client Setup > Branding) gains `font_family` (`default`|`arabic_first`|`system`|`serif`, curated stacks shipped with the product, no external font fetched) and `default_theme` (`user`|`light`|`dark`|`system`, the theme a person with no choice of their own starts in; an explicit personal choice wins) inside the existing guarded `client.branding` setting. Both are optional on `PUT /settings/client-setup/branding` input (old clients keep saving; the database stores the defaults) and always present on the branding read and on the public `GET /ui/public/client-branding` fingerprint while it is served. Same door as 10860: System Admin or an all-regions delegate of `settings` edit, reason, step-up and If-Match, one `client_branding_update` audit row; reset to the built-in look is the same audited save with the defaults. No new table, key, permission or route. Additive, off by default.
     - 0.15.99996 (2026-12-12): state-kind colour overrides (L4-4, v2 wave 0, migrations 99995 and 99996). Additive. The setting `state_kinds.colours` (one colour per kind, or null for the shared default tone): `GET /settings/state-kind-colours` (every signed-in user) and `PUT /settings/state-kind-colours` (System Admin, reason, If-Match, audited `state_kind_colours_update`). The eight reconciled kinds default to null; the ten PMO kinds (project health on-track/at-risk/late, gate outcome pass/conditional/kill, risk low/medium/high/critical) carry their named colours. No new notification type, no grant change beyond the new functions.
     - 0.15.99995 (2026-12-12): state kinds reconciled to the closed eight (L4-4, v2 wave 0, migration 99995). Additive. `list_values.kind` (open, progress, waiting, done, late, rejected, neutral, lock; default neutral), backfilled from the value names (wait becomes waiting; progress and rejected re-inferred; lock stays lock with its distinct colour). `ListValue`, `ListValueInput` and `ListValuePatch` gain `kind`; `admin_save_list_value` accepts it. Settings > Registers > Lists shows the kind and lets it be picked per value (suggested from the label).
@@ -30024,6 +30026,40 @@ paths:
         content: {application/json: {schema: {type: object, required: [reason], properties: {enabled: {type: boolean}, alert_threshold: {type: integer, minimum: 1, maximum: 1000}, alert_window_minutes: {type: integer, minimum: 1, maximum: 1440}, daily_quota: {type: integer, minimum: 1, maximum: 1000}, per_user_per_minute: {type: integer, minimum: 1, maximum: 600}, per_ip_per_minute: {type: integer, minimum: 1, maximum: 6000}, retention_days: {type: [integer, 'null'], minimum: 90, maximum: 3650}, notify_admins_on_alert: {type: boolean}, escalation_enabled: {type: boolean}, escalation_after_minutes: {type: integer, minimum: 5, maximum: 10080}, escalation_repeat_minutes: {type: integer, minimum: 15, maximum: 10080}, escalation_max_repeats: {type: integer, minimum: 0, maximum: 20}, reason: {type: string, minLength: 3, maxLength: 1000}}}}}
       responses:
         '200': {description: The saved settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/external-monitor:
+    get:
+      tags: [settings]
+      operationId: getExternalMonitorSettings
+      summary: External monitoring heartbeat settings (12433, off by default)
+      description: External monitoring heartbeat settings (12433, off by default; payload is status/version/uptime only)
+      responses:
+        '200': {description: The settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: putExternalMonitorSettings
+      summary: Save external monitoring heartbeat settings (admin, reason, audited; https URL without credentials; omitted fields keep current values)
+      description: Save external monitoring heartbeat settings (admin, reason, audited; https URL without credentials; omitted fields keep current values)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [reason], properties: {enabled: {type: boolean}, url: {type: string, maxLength: 500}, interval_minutes: {type: integer, minimum: 1, maximum: 1440}, timeout_ms: {type: integer, minimum: 1000, maximum: 30000}, reason: {type: string, minLength: 3, maxLength: 1000}}}}}
+      responses:
+        '200': {description: The saved settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/external-monitor/ping:
+    post:
+      tags: [settings]
+      operationId: pingExternalMonitor
+      summary: Send one test ping to the saved external monitor URL (12433)
+      description: Admin edit and reason. Sends the same status/version/uptime payload right now, whether or not the heartbeat switch is on, so the monitor and its alert can be proved before activation. The outcome is recorded like a scheduled heartbeat; the URL is never returned.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [reason], properties: {reason: {type: string, minLength: 3, maxLength: 1000}}}}}
+      responses:
+        '200': {description: The test ping outcome., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/health-checks:
@@ -84180,9 +84216,9 @@ components:
       description: '0.15.312. One operational limit.'
       required: [key, group, unit, default, min, max, value, is_default]
       properties:
-        key: { type: string, enum: [users.return_claims_on_deactivation, session.idle_hours, session.absolute_hours, stepup.seconds, assignments.max_rows, import.max_rows, master_import.max_rows, register_import.max_rows, prefill.max_rows, prefill.max_sites, export.max_rows, idempotency.max_entries, idempotency.retention_hours, login.ip_attempts, login.ip_window_seconds, login.ip_base_seconds, login.ip_max_seconds, login.identifier_attempts, media.thumbnails_per_minute, jobs.alert_lookback_hours] }
-        group: { type: string, enum: [sessions, rows, exports, media, system] }
-        unit: { type: string, enum: [hours, seconds, rows, sites, entries, attempts, per_minute, switch] }
+        key: { type: string, enum: [users.return_claims_on_deactivation, session.idle_hours, session.absolute_hours, stepup.seconds, assignments.max_rows, import.max_rows, master_import.max_rows, register_import.max_rows, prefill.max_rows, prefill.max_sites, export.max_rows, idempotency.max_entries, idempotency.retention_hours, login.ip_attempts, login.ip_window_seconds, login.ip_base_seconds, login.ip_max_seconds, login.identifier_attempts, media.thumbnails_per_minute, jobs.alert_lookback_hours, reset.request_per_ip, reset.request_per_identifier, reset.confirm_per_ip, reset.window_minutes, self.password_change_per_minute, self.email_change_per_minute, self.phone_change_per_minute, self.email_verify_resend_per_minute, self.email_verify_per_minute, self.two_factor_per_minute, reset.link_minutes, reset.cooldown_minutes, outbound.lease_minutes, outbound.retry_first_minutes, outbound.retry_later_minutes, backup.alert_hours] }
+        group: { type: string, enum: [sessions, rows, exports, media, system, rates, registers] }
+        unit: { type: string, enum: [hours, seconds, rows, sites, entries, attempts, per_minute, switch, minutes] }
         default: { type: integer }
         min: { type: integer }
         max: { type: integer }

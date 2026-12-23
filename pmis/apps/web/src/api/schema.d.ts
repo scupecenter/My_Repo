@@ -21673,6 +21673,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/external-monitor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * External monitoring heartbeat settings (12433, off by default)
+         * @description External monitoring heartbeat settings (12433, off by default; payload is status/version/uptime only)
+         */
+        get: operations["getExternalMonitorSettings"];
+        /**
+         * Save external monitoring heartbeat settings (admin, reason, audited; https URL without credentials; omitted fields keep current values)
+         * @description Save external monitoring heartbeat settings (admin, reason, audited; https URL without credentials; omitted fields keep current values)
+         */
+        put: operations["putExternalMonitorSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/external-monitor/ping": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send one test ping to the saved external monitor URL (12433)
+         * @description Admin edit and reason. Sends the same status/version/uptime payload right now, whether or not the heartbeat switch is on, so the monitor and its alert can be proved before activation. The outcome is recorded like a scheduled heartbeat; the URL is never returned.
+         */
+        post: operations["pingExternalMonitor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/health-checks": {
         parameters: {
             query?: never;
@@ -66193,11 +66237,11 @@ export interface components {
         /** @description 0.15.312. One operational limit. */
         OpsLimitItem: {
             /** @enum {string} */
-            key: "users.return_claims_on_deactivation" | "session.idle_hours" | "session.absolute_hours" | "stepup.seconds" | "assignments.max_rows" | "import.max_rows" | "master_import.max_rows" | "register_import.max_rows" | "prefill.max_rows" | "prefill.max_sites" | "export.max_rows" | "idempotency.max_entries" | "idempotency.retention_hours" | "login.ip_attempts" | "login.ip_window_seconds" | "login.ip_base_seconds" | "login.ip_max_seconds" | "login.identifier_attempts" | "media.thumbnails_per_minute" | "jobs.alert_lookback_hours";
+            key: "users.return_claims_on_deactivation" | "session.idle_hours" | "session.absolute_hours" | "stepup.seconds" | "assignments.max_rows" | "import.max_rows" | "master_import.max_rows" | "register_import.max_rows" | "prefill.max_rows" | "prefill.max_sites" | "export.max_rows" | "idempotency.max_entries" | "idempotency.retention_hours" | "login.ip_attempts" | "login.ip_window_seconds" | "login.ip_base_seconds" | "login.ip_max_seconds" | "login.identifier_attempts" | "media.thumbnails_per_minute" | "jobs.alert_lookback_hours" | "reset.request_per_ip" | "reset.request_per_identifier" | "reset.confirm_per_ip" | "reset.window_minutes" | "self.password_change_per_minute" | "self.email_change_per_minute" | "self.phone_change_per_minute" | "self.email_verify_resend_per_minute" | "self.email_verify_per_minute" | "self.two_factor_per_minute" | "reset.link_minutes" | "reset.cooldown_minutes" | "outbound.lease_minutes" | "outbound.retry_first_minutes" | "outbound.retry_later_minutes" | "backup.alert_hours";
             /** @enum {string} */
-            group: "sessions" | "rows" | "exports" | "media" | "system";
+            group: "sessions" | "rows" | "exports" | "media" | "system" | "rates" | "registers";
             /** @enum {string} */
-            unit: "hours" | "seconds" | "rows" | "sites" | "entries" | "attempts" | "per_minute" | "switch";
+            unit: "hours" | "seconds" | "rows" | "sites" | "entries" | "attempts" | "per_minute" | "switch" | "minutes";
             default: number;
             min: number;
             max: number;
@@ -116054,6 +116098,93 @@ export interface operations {
         };
         responses: {
             /** @description The saved settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getExternalMonitorSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putExternalMonitorSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled?: boolean;
+                    url?: string;
+                    interval_minutes?: number;
+                    timeout_ms?: number;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The saved settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pingExternalMonitor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The test ping outcome. */
             200: {
                 headers: {
                     [name: string]: unknown;

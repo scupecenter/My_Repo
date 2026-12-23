@@ -37,6 +37,26 @@ export interface HealthCheckSettings {
   jobs_failed_window_hours: number; jobs_failed_threshold: number; integrity_unknown_degraded: boolean;
   alert_cadence_minutes: number; backup_check_hours: number; purge_interval_hours: number; can_edit: boolean;
 }
+export interface ExternalMonitorSettings {
+  enabled: boolean; url: string; interval_minutes: number; timeout_ms: number; can_edit: boolean;
+}
+export const useExternalMonitorSettings = () =>
+  useQuery({ queryKey: ['external-monitor-settings'], retry: false, queryFn: () => api.get<ExternalMonitorSettings>('/settings/external-monitor') });
+export function useSaveExternalMonitorSettings() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Partial<ExternalMonitorSettings> & { reason: string }) =>
+      api.put<ExternalMonitorSettings>('/settings/external-monitor', { body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['external-monitor-settings'] }),
+  });
+}
+
+export interface ExternalMonitorPing { ok: boolean; status: string; http_status: number | null; latency_ms: number; checked_at: string; detail: string }
+export function usePingExternalMonitor() {
+  return useMutation({
+    mutationFn: (body: { reason: string }) => api.post<ExternalMonitorPing>('/settings/external-monitor/ping', { body }),
+  });
+}
 export const useHealthCheckSettings = () =>
   useQuery({ queryKey: ['health-check-settings'], retry: false, queryFn: () => api.get<HealthCheckSettings>('/settings/health-checks') });
 export function useSaveHealthCheckSettings() {

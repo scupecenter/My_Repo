@@ -32,6 +32,18 @@ export class ClientErrorsService {
     return rows[0]?.j ?? {};
   }
 
+  /** External monitor heartbeat settings (12433): off by default; the door checks settings view/edit + reason and audits. */
+  async externalMonitorSettings(): Promise<Record<string, unknown>> {
+    const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`SELECT external_monitor_settings_json() AS j`;
+    return rows[0]?.j ?? {};
+  }
+
+  async saveExternalMonitorSettings(settings: Record<string, unknown>, reason: string): Promise<Record<string, unknown>> {
+    const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      SELECT admin_set_external_monitor_settings(${JSON.stringify(settings)}::jsonb, ${reason}::text) AS j`;
+    return rows[0]?.j ?? {};
+  }
+
   async alerts(): Promise<Record<string, unknown>> {
     const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`SELECT client_error_alerts_json() AS j`;
     return rows[0]?.j ?? { items: [] };
