@@ -305,13 +305,11 @@ BEGIN
   EXECUTE 'INSERT INTO public.projects (code, name_en, created_by) VALUES ($1, $1, $2)
            ON CONFLICT (code) DO UPDATE SET code = EXCLUDED.code RETURNING id'
     INTO pr USING btrim(p_project_key), a;
+  -- The set door is authoritative for the pair it names: a project belongs to exactly
+  -- one portfolio, so naming it here moves it to this portfolio (audited below).
   EXECUTE 'INSERT INTO public.pmo_portfolio_projects (portfolio_id, project_id, created_by)
-           VALUES ($1, $2, $3) ON CONFLICT (project_id) DO NOTHING' USING pf, pr, a;
-  IF NOT EXISTS (SELECT 1 FROM public.pmo_portfolio_projects pp
-                  WHERE pp.portfolio_id = pf AND pp.project_id = pr) THEN
-    PERFORM public.wf_err('invalid_transition', jsonb_build_object(
-      'detail', 'The project already belongs to another portfolio.'));
-  END IF;
+           VALUES ($1, $2, $3) ON CONFLICT (project_id) DO UPDATE SET portfolio_id = EXCLUDED.portfolio_id'
+    USING pf, pr, a;
   EXECUTE 'INSERT INTO public.pmo_portfolio_members (portfolio_id, user_id, level, created_by)
            VALUES ($1, $2, $3, $4)
            ON CONFLICT (portfolio_id, user_id) DO UPDATE SET level = EXCLUDED.level'
