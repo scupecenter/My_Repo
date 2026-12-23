@@ -1,4 +1,4 @@
-# Durable job engine (migrations 99995/99996, contract 0.15.99996)
+# Durable job engine (migrations 99981/99982, contract 0.15.99996)
 
 One generic queue on PostgreSQL for work that must survive a restart and
 must not run twice. No Redis, no new dependency: the claim is
@@ -54,7 +54,7 @@ draining 20 jobs with no duplicate execution, heartbeat and fencing,
 restart recovery after lease expiry, backoff then dead letter then admin
 requeue, non-retryable dead letter, stats.
 
-## Circuit breaker, settings and monitor (migration 99996, contract 0.15.99996)
+## Circuit breaker, settings and monitor (migration 99982, contract 0.15.99996)
 
 - **Circuit breaker per (queue, kind)** in `durable_job_circuits`, shared by
   every worker process, with the 99994 integration-breaker state machine and

@@ -11,7 +11,7 @@ import { applyContext, jobContext } from '../common/context';
 import { parse } from '../common/zod';
 
 /**
- * The one durable job engine (migrations 99995/99996): a PostgreSQL queue
+ * The one durable job engine (migrations 99981/99982): a PostgreSQL queue
  * claimed with FOR UPDATE SKIP LOCKED, no Redis and no new dependency. Work
  * that must survive a restart and must not run twice is enqueued here
  * instead of a new per-feature queue:
@@ -29,14 +29,14 @@ import { parse } from '../common/zod';
  * database computes from the settings; exhausted jobs land in the dead
  * letter, audited and alerted, for an admin to requeue.
  *
- * Circuit breaker (99996): per (queue, kind), shared in the database.
+ * Circuit breaker (99982): per (queue, kind), shared in the database.
  * failure_threshold consecutive failures open the circuit and the claim
  * skips that kind without burning an attempt for open_seconds; half-open
  * admits at most half_open_probes concurrent probes, success_threshold
  * probe successes close it, one probe failure re-opens it. Transitions are
  * audited and an open circuit alerts System Admins.
  *
- * Full settings (99996) live in the settings store under jobs.durable and
+ * Full settings (99982) live in the settings store under jobs.durable and
  * are edited from Logs > Job runs with the monitor, the dead letter and
  * the circuits: automation master switch, concurrency, poll interval,
  * lease, retention, default attempts, retry backoff and the circuit
@@ -105,7 +105,7 @@ export interface DurableJobSettings {
   loop_on: boolean;
 }
 
-/** The shipped defaults: exactly the 99995 compiled-in values. */
+/** The shipped defaults: exactly the 99981 compiled-in values. */
 export const DURABLE_JOB_DEFAULTS: DurableJobSettings = {
   enabled: true, concurrency: 4, poll_ms: 1000, lease_seconds: 60,
   retention_days: 30, default_max_attempts: 5, backoff_base_seconds: 5,

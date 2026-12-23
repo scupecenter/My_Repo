@@ -1,8 +1,8 @@
--- 99996_durable_job_circuit_settings (contract 0.15.99996): circuit breaker,
--- full settings and the admin monitor for the durable job engine (99995).
--- Mirror: db/sql/99996_durable_job_circuit_settings.sql (kept byte-identical).
+-- 99982_durable_job_circuit_settings (contract 0.15.99982): circuit breaker,
+-- full settings and the admin monitor for the durable job engine (99981).
+-- Mirror: db/sql/99982_durable_job_circuit_settings.sql (kept byte-identical).
 --
--- 99995 shipped the queue (SKIP LOCKED claim, lease/fencing, backoff, dead
+-- 99981 shipped the queue (SKIP LOCKED claim, lease/fencing, backoff, dead
 -- letter) with the worker numbers compiled in and no circuit breaker. This
 -- migration completes the engine without changing its guarantees:
 --   * Circuit breaker per (queue, kind), shared by every worker process in
@@ -20,30 +20,30 @@
 --     claiming, never enqueue, beside the job_registry durable_jobs loop
 --     switch), concurrency, poll interval, lease seconds, retention days,
 --     default max attempts, retry backoff base/cap and the circuit breaker
---     settings. Defaults are exactly the 99995 compiled-in values, so an
+--     settings. Defaults are exactly the 99981 compiled-in values, so an
 --     install that never opens the screen behaves as before. Saved by an
 --     admin.settings editor with a reason, If-Match version and one audit
 --     row (admin_set_durable_job_settings).
 --   * Admin monitor door durable_job_monitor: settings in force, loop state,
 --     live counts per queue/status, every circuit and the dead letter, for
 --     the Logs > Job runs screen (GET /settings/durable-jobs). Dead-letter
---     requeue keeps the 99995 door; circuit reset is audited.
--- Doors keep the 99995 caller rules: worker doors only as the signed
+--     requeue keeps the 99981 door; circuit reset is audited.
+-- Doors keep the 99981 caller rules: worker doors only as the signed
 -- durable_jobs job, admin doors need admin.settings edit. The circuits table
 -- is guarded, forced RLS, definer-only, data-reset KEEP. Additive, SAFE TO
 -- REPEAT.
 
--- The settings row, seeded with the 99995 compiled-in values.
+-- The settings row, seeded with the 99981 compiled-in values.
 INSERT INTO public.settings (key, value, description, updated_at) VALUES
   ('jobs.durable', '{"enabled": true, "concurrency": 4, "poll_ms": 1000, "lease_seconds": 60, "retention_days": 30, "default_max_attempts": 5, "backoff_base_seconds": 5, "backoff_cap_seconds": 3600, "circuit": {"enabled": true, "failure_threshold": 5, "open_seconds": 60, "half_open_probes": 1, "success_threshold": 1, "alert": true}, "version": 0}'::jsonb,
-   'Durable job engine (99995/99996): automation switch, concurrency, poll, lease, retention, retry backoff and the per-kind circuit breaker. Edited from Logs > Job runs.', now())
+   'Durable job engine (99981/99982): automation switch, concurrency, poll, lease, retention, retry backoff and the per-kind circuit breaker. Edited from Logs > Job runs.', now())
 ON CONFLICT (key) DO NOTHING;
 
 -- Declared once in the central settings registry (9639), like 9658.
 SELECT set_config('app.region_ids', '*', true);
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
-  ('jobs.durable', 'automation', 'object', '{"enabled": true, "concurrency": 4, "poll_ms": 1000, "lease_seconds": 60, "retention_days": 30, "default_max_attempts": 5, "backoff_base_seconds": 5, "backoff_cap_seconds": 3600, "circuit": {"enabled": true, "failure_threshold": 5, "open_seconds": 60, "half_open_probes": 1, "success_threshold": 1, "alert": true}, "version": 0}'::jsonb, 'admin_set_durable_job_settings', '/logs/job-runs', 'Durable job engine (migrations 99995/99996): PostgreSQL SKIP LOCKED queue automation switch, concurrency, poll interval, lease, retention, default attempts, retry backoff and the per-kind circuit breaker (threshold, open seconds, half-open probes, success threshold, alert).', 'settings registry durable jobs key (99996): key seeded by the durable job engine carrier, declared with its complete seed default', now(), ARRAY['global'], '{"required_keys":["enabled","concurrency","poll_ms","lease_seconds","retention_days","default_max_attempts","backoff_base_seconds","backoff_cap_seconds","circuit","version"]}'::jsonb, '{"control":"json","section":"logs/job-runs","label_en":"Durable job engine","label_ar":"محرك المهام المتين","order":102}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/logs/job-runs","en":"Job runs screen","ar":"شاشة تشغيل المهام"}]'::jsonb)
+  ('jobs.durable', 'automation', 'object', '{"enabled": true, "concurrency": 4, "poll_ms": 1000, "lease_seconds": 60, "retention_days": 30, "default_max_attempts": 5, "backoff_base_seconds": 5, "backoff_cap_seconds": 3600, "circuit": {"enabled": true, "failure_threshold": 5, "open_seconds": 60, "half_open_probes": 1, "success_threshold": 1, "alert": true}, "version": 0}'::jsonb, 'admin_set_durable_job_settings', '/logs/job-runs', 'Durable job engine (migrations 99981/99982): PostgreSQL SKIP LOCKED queue automation switch, concurrency, poll interval, lease, retention, default attempts, retry backoff and the per-kind circuit breaker (threshold, open seconds, half-open probes, success threshold, alert).', 'settings registry durable jobs key (99982): key seeded by the durable job engine carrier, declared with its complete seed default', now(), ARRAY['global'], '{"required_keys":["enabled","concurrency","poll_ms","lease_seconds","retention_days","default_max_attempts","backoff_base_seconds","backoff_cap_seconds","circuit","version"]}'::jsonb, '{"control":"json","section":"logs/job-runs","label_en":"Durable job engine","label_ar":"محرك المهام المتين","order":102}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/logs/job-runs","en":"Job runs screen","ar":"شاشة تشغيل المهام"}]'::jsonb)
 ON CONFLICT (key) DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS public.durable_job_circuits (
@@ -168,7 +168,7 @@ BEGIN
   END IF;
   after := p_cfg || jsonb_build_object('version', coalesce((before ->> 'version')::int, 0) + 1);
   INSERT INTO public.settings (key, value, description, updated_at)
-  VALUES ('jobs.durable', after, 'Durable job engine (99995/99996): automation switch, concurrency, poll, lease, retention, retry backoff and the per-kind circuit breaker. Edited from Logs > Job runs.', now())
+  VALUES ('jobs.durable', after, 'Durable job engine (99981/99982): automation switch, concurrency, poll, lease, retention, retry backoff and the per-kind circuit breaker. Edited from Logs > Job runs.', now())
   ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now();
   PERFORM public.log_audit_write('durable_job_settings_update', 'setting', 'jobs.durable', before, after, btrim(p_reason));
   PERFORM pg_notify('durable_jobs', 'settings');
@@ -274,8 +274,8 @@ BEGIN
   RETURN jsonb_build_object('applied', true, 'queue', p_queue, 'kind', p_kind, 'state', 'closed');
 END $$;
 
--- Enqueue (99995) with the settings default for max attempts when the caller
--- does not name one; everything else is the 99995 door unchanged.
+-- Enqueue (99981) with the settings default for max attempts when the caller
+-- does not name one; everything else is the 99981 door unchanged.
 CREATE OR REPLACE FUNCTION public.durable_job_enqueue(
   p_queue text, p_kind text, p_payload jsonb DEFAULT '{}',
   p_idempotency_key text DEFAULT NULL, p_run_at timestamptz DEFAULT NULL,
@@ -315,7 +315,7 @@ BEGIN
                             'status', r.status, 'deduplicated', false);
 END $$;
 
--- Claim (99995) plus the circuit breaker: a kind whose circuit is open and
+-- Claim (99981) plus the circuit breaker: a kind whose circuit is open and
 -- still cooling down is skipped without burning an attempt; a half-open
 -- kind (cooldown elapsed) admits at most half_open_probes concurrent probes.
 -- The automation master switch and the loop switch pause claiming here too,
@@ -376,7 +376,7 @@ BEGIN
             j.attempts, j.max_attempts, j.claim_token, j.lease_expires_at;
 END $$;
 
--- Complete (99995) plus the circuit success record.
+-- Complete (99981) plus the circuit success record.
 CREATE OR REPLACE FUNCTION public.durable_job_complete(
   p_id uuid, p_claim_token uuid, p_result jsonb DEFAULT NULL
 ) RETURNS boolean
@@ -395,7 +395,7 @@ BEGIN
   RETURN true;
 END $$;
 
--- Fail (99995) with the settings backoff base/cap, the circuit failure
+-- Fail (99981) with the settings backoff base/cap, the circuit failure
 -- record on both paths, and the monitor link on the dead-letter alert.
 CREATE OR REPLACE FUNCTION public.durable_job_fail(
   p_id uuid, p_claim_token uuid, p_error text, p_retryable boolean DEFAULT true
@@ -442,7 +442,7 @@ BEGIN
                             'backoff_seconds', round(delay_s::numeric, 3), 'circuit', circuit);
 END $$;
 
--- Recover (99995): an exhausted lease expiry is also a circuit failure, so a
+-- Recover (99981): an exhausted lease expiry is also a circuit failure, so a
 -- kind that crashes every worker opens its circuit instead of looping.
 CREATE OR REPLACE FUNCTION public.durable_job_recover() RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -498,7 +498,7 @@ BEGIN
     'generated_at', now());
 END $$;
 
--- Ownership and EXECUTE, the 99995 pattern.
+-- Ownership and EXECUTE, the 99981 pattern.
 DO $$
 DECLARE definer_role text; f text;
 BEGIN
@@ -540,5 +540,5 @@ END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('durable_job_circuit_settings_applied', 'workflow', NULL,
-        jsonb_build_object('migration', 99996, 'settings_key', 'jobs.durable'),
-        'Circuit breaker, full settings and admin monitor for the durable job engine (migration 99996, contract 0.15.99996).');
+        jsonb_build_object('migration', 99982, 'settings_key', 'jobs.durable'),
+        'Circuit breaker, full settings and admin monitor for the durable job engine (migration 99982, contract 0.15.99982).');

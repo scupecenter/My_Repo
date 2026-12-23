@@ -30,7 +30,7 @@ const jobRegistry = (): JobRegistryRow[] => {
   return d.jobRegistry;
 };
 
-// Durable job engine (99995/99996) mock state: settings, circuits and the dead letter.
+// Durable job engine (99981/99982) mock state: settings, circuits and the dead letter.
 type DurableSettings = {
   enabled: boolean; concurrency: number; poll_ms: number; lease_seconds: number;
   retention_days: number; default_max_attempts: number;
@@ -147,7 +147,7 @@ export const logsWebHandlers = [
     for (const j of b.jobs) { const r = map.get(j.code); if (!r) return fields('/jobs', 'unknown'); r.is_active = j.is_active; r.updated_at = '2026-11-30T08:00:00Z'; r.updated_by_name = 'Demo Admin'; }
     return HttpResponse.json({ version: s.registryVersion, can_edit: true, items: jobRegistry().map((r) => ({ ...r })) });
   }),
-  // Durable job engine monitor, settings, dead letter and circuits (99996).
+  // Durable job engine monitor, settings, dead letter and circuits (99982).
   http.get(`${B}/settings/durable-jobs`, () => {
     const g = needAdmin(); if (g) return g;
     const d = durable();

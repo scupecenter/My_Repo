@@ -1,5 +1,5 @@
--- 99995_durable_job_queue (contract 0.15.99995): the one durable job engine.
--- Mirror: db/sql/99995_durable_job_queue.sql (kept byte-identical).
+-- 99981_durable_job_queue (contract 0.15.99981): the one durable job engine.
+-- Mirror: db/sql/99981_durable_job_queue.sql (kept byte-identical).
 --
 -- PostgreSQL only, no Redis and no new dependency: one table, atomic claim
 -- with FOR UPDATE SKIP LOCKED, so any number of worker processes (the api

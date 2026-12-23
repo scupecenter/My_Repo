@@ -25,7 +25,7 @@ const seed9735 = readFileSync(join(root, 'db', 'sql', '9735_ai_semantic_index.sq
 const seed99901 = readFileSync(join(root, 'db', 'sql', '99901_test2_transport_activation_pmo14.sql'), 'utf8');
 const seed99991 = readFileSync(join(root, 'db', 'sql', '99991_steering_connect_bridge_guard.sql'), 'utf8');
 const seed4298 = readFileSync(join(root, 'db', 'sql', '4298_automation_event_bus_order.sql'), 'utf8');
-const seed99995 = readFileSync(join(root, 'db', 'sql', '99995_durable_job_queue.sql'), 'utf8');
+const seed99995 = readFileSync(join(root, 'db', 'sql', '99981_durable_job_queue.sql'), 'utf8');
 
 const seeded = (sql: string): string[] => {
   const block = /INSERT INTO (?:public\.)?job_registry \(code, label_en, label_ar, cadence(?:, is_active)?\) VALUES([\s\S]*?)ON CONFLICT/.exec(sql)?.[1] ?? '';

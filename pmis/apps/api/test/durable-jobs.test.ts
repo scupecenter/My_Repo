@@ -15,15 +15,15 @@ import { superDb, testConfig } from './helpers';
  * lost lease, retry backoff and the dead letter with admin requeue.
  */
 const root = join(__dirname, '..', '..', '..');
-const migration = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '99995_durable_job_queue', 'migration.sql'), 'utf8');
-const mirror = readFileSync(join(root, 'db', 'sql', '99995_durable_job_queue.sql'), 'utf8');
-const migration96 = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '99996_durable_job_circuit_settings', 'migration.sql'), 'utf8');
-const mirror96 = readFileSync(join(root, 'db', 'sql', '99996_durable_job_circuit_settings.sql'), 'utf8');
+const migration = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '99981_durable_job_queue', 'migration.sql'), 'utf8');
+const mirror = readFileSync(join(root, 'db', 'sql', '99981_durable_job_queue.sql'), 'utf8');
+const migration96 = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '99982_durable_job_circuit_settings', 'migration.sql'), 'utf8');
+const mirror96 = readFileSync(join(root, 'db', 'sql', '99982_durable_job_circuit_settings.sql'), 'utf8');
 
 // One queue per run: suites share the database and run in parallel.
 const queue = `test_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
 
-describe('durable job engine (99995)', () => {
+describe('durable job engine (99981)', () => {
   let db: DbService;
   let workerA: DurableJobsService;
   let workerB: DurableJobsService;

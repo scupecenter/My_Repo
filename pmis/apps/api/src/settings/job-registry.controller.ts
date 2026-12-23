@@ -8,7 +8,7 @@ import { DurableJobsService } from '../jobs/durable-jobs.service';
 
 type Json = Record<string, unknown>;
 
-/** FR-8 (migration 1097): the scheduler registry (the named ticks of the one scheduler loop) and the settings registry (read only). The durable job engine monitor, settings, dead letter and circuits (99995/99996) live here too, under settings. */
+/** FR-8 (migration 1097): the scheduler registry (the named ticks of the one scheduler loop) and the settings registry (read only). The durable job engine monitor, settings, dead letter and circuits (99981/99982) live here too, under settings. */
 @Controller('settings')
 export class JobRegistryController {
   constructor(private readonly svc: JobRegistryService, private readonly durable: DurableJobsService) {}

@@ -16,7 +16,7 @@ export function useSaveJobRegistry() {
   });
 }
 
-/** Durable job engine (99995/99996): monitor, full settings, dead letter and circuits from Logs > Job runs. */
+/** Durable job engine (99981/99982): monitor, full settings, dead letter and circuits from Logs > Job runs. */
 type DurableCircuitSettings = {
   enabled: boolean; failure_threshold: number; open_seconds: number;
   half_open_probes: number; success_threshold: number; alert: boolean;

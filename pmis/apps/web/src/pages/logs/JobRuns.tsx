@@ -67,7 +67,7 @@ const DURABLE_NUMBERS = [
 ] as const;
 const CIRCUIT_NUMBERS = ['failure_threshold', 'open_seconds', 'half_open_probes', 'success_threshold'] as const;
 
-/** Durable job engine (99995/99996): live counts, circuits, dead letter and the full settings, from Logs > Job runs. Admin only in the database door; everyone else sees no panel. */
+/** Durable job engine (99981/99982): live counts, circuits, dead letter and the full settings, from Logs > Job runs. Admin only in the database door; everyone else sees no panel. */
 function DurableJobsPanel() {
   const { t } = useTranslation();
   const q = useDurableJobs();
