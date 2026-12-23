@@ -5,7 +5,6 @@ import type { components } from "./schema";
 /** Dashboard site health: the list colour is the thresholds store (contract 0.15.9999); the detail factors and weights are the score reading (0.15.0884, migration 0884). */
 type S = components["schemas"];
 export type SiteHealthList = S["SiteHealthList"];
-type SiteHealthItem = S["SiteHealthItem"];
 export type SiteHealthDetail = S["SiteHealthDetail"];
 export type SiteHealthWeights = S["SiteHealthWeights"];
 export type SiteHealthBand = S["SiteHealthBand"];
