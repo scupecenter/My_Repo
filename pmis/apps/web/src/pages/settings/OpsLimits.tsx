@@ -10,7 +10,9 @@ import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 
-const GROUPS = ['sessions', 'rows', 'exports', 'media', 'registers', 'system'] as const;
+// ARCH46-25: 'rates' renders too -- the general per-person/per-address rate limits (and the
+// export/import/search windows) are editable here, raisable and removable (0), not hidden rows.
+const GROUPS = ['sessions', 'rates', 'rows', 'exports', 'media', 'registers', 'system'] as const;
 const id = (key: string): string => key.replace(/\./g, '_');
 
 /**
