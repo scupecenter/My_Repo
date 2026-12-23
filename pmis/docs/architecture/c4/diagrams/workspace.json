@@ -682,7 +682,7 @@
             "technology": "S3 / MinIO"
           },
           {
-            "description": "pmis/contracts/openapi.yaml: 2216 paths, 2771 operations, 5.52 MB",
+            "description": "pmis/contracts/openapi.yaml: 2217 paths, 2772 operations, 5.52 MB",
             "documentation": {},
             "id": "39",
             "name": "OpenAPI Contract",
