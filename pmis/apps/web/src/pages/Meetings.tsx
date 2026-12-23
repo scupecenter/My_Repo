@@ -126,7 +126,7 @@ function MeetingDetail({ id, onClose }: { id: string; onClose: () => void }) {
           )}
         </div>
       )}
-      {!cancelled && <MeetingVoiceControls />}
+      {!cancelled && <MeetingVoiceControls meetingId={id} />}
       {m.join_url && safeHref(m.join_url) && (
         <a href={m.join_url} target="_blank" rel="noreferrer" className="btn inline-flex items-center gap-1 text-sm" data-testid="meet-join">
           <ExternalLink size={14} aria-hidden />{t('meet.join')}

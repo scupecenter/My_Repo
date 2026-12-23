@@ -26436,7 +26436,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Meeting voice settings (captions, translation, transcription)
+         * Meeting voice settings (captions, translation, transcription, voice-over)
          * @description 0.15.12424. Admin settings view. Provider (browser, OpenAI, Azure, Deepgram, Google or custom https), languages and switches; the key is sealed and never returned.
          */
         get: operations["getVoiceMeetingSettings"];
@@ -26526,6 +26526,30 @@ export interface paths {
          * @description 0.15.12424. Sends the line to the configured provider translation door; the target language must be enabled in Settings.
          */
         post: operations["translateVoiceMeeting"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/voice-meeting/transcript": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stored transcript lines of one meeting
+         * @description 0.15.12424. Meeting participants only; lines older than the retention setting are purged first. Readable while meeting voice is off so history survives a switch-off.
+         */
+        get: operations["listVoiceMeetingTranscript"];
+        put?: never;
+        /**
+         * Store one transcript line on its meeting
+         * @description 0.15.12424. Meeting participants only, and only while store_transcript is on in Settings; lines older than the retention setting are purged first and the audit row carries lengths only.
+         */
+        post: operations["recordVoiceMeetingTranscript"];
         delete?: never;
         options?: never;
         head?: never;
@@ -68046,6 +68070,8 @@ export interface components {
             captions_enabled: boolean;
             translation_enabled: boolean;
             transcription_enabled: boolean;
+            voiceover_enabled: boolean;
+            voiceover_rate: number;
             /** @enum {string} */
             provider: "browser" | "openai" | "azure" | "deepgram" | "google" | "custom";
             base_url: string;
@@ -68064,6 +68090,8 @@ export interface components {
             captions_enabled?: boolean;
             translation_enabled?: boolean;
             transcription_enabled?: boolean;
+            voiceover_enabled?: boolean;
+            voiceover_rate?: number;
             /** @enum {string} */
             provider?: "browser" | "openai" | "azure" | "deepgram" | "google" | "custom";
             base_url?: string;
@@ -68083,6 +68111,9 @@ export interface components {
             captions_enabled: boolean;
             translation_enabled: boolean;
             transcription_enabled: boolean;
+            voiceover_enabled: boolean;
+            voiceover_rate: number;
+            store_transcript: boolean;
             /** @enum {string} */
             provider: "browser" | "openai" | "azure" | "deepgram" | "google" | "custom";
             source_language: string;
@@ -68108,6 +68139,39 @@ export interface components {
             source_language: string | null;
             target_language: string;
             provider: string;
+        };
+        VoiceTranscriptInput: {
+            /** Format: uuid */
+            meeting_id: string;
+            text: string;
+            language?: string;
+            translated_text?: string;
+            target_language?: string;
+        };
+        VoiceTranscriptRecorded: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            meeting_id: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        VoiceTranscriptLine: {
+            /** Format: uuid */
+            id: string;
+            body: string;
+            language: string | null;
+            translated_body: string | null;
+            target_language: string | null;
+            /** Format: uuid */
+            author_id: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        VoiceTranscriptList: {
+            /** Format: uuid */
+            meeting_id: string;
+            items: components["schemas"]["VoiceTranscriptLine"][];
         };
         /** @description 0.15.12424 (activation). The payment gateway as stored; the secret is sealed and never returned. */
         PaymentSettings: {
@@ -125194,6 +125258,58 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listVoiceMeetingTranscript: {
+        parameters: {
+            query: {
+                meeting_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stored transcript lines, oldest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceTranscriptList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    recordVoiceMeetingTranscript: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoiceTranscriptInput"];
+            };
+        };
+        responses: {
+            /** @description The stored line id and time. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceTranscriptRecorded"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
     };

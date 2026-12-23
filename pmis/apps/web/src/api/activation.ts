@@ -123,6 +123,7 @@ export const useWipeLanguage = () => {
 export type VoiceMeetingSettings = {
   enabled: boolean; captions_enabled: boolean; translation_enabled: boolean;
   transcription_enabled: boolean;
+  voiceover_enabled: boolean; voiceover_rate: number;
   provider: 'browser' | 'openai' | 'azure' | 'deepgram' | 'google' | 'custom';
   base_url: string; region: string; model: string; translation_model: string;
   source_language: string; target_languages: string[];
@@ -147,7 +148,27 @@ export const useTestVoiceMeeting = () =>
   });
 export type VoiceMeetingRuntime = Pick<VoiceMeetingSettings,
   'enabled' | 'captions_enabled' | 'translation_enabled' | 'transcription_enabled'
+  | 'voiceover_enabled' | 'voiceover_rate' | 'store_transcript'
   | 'provider' | 'source_language' | 'target_languages'>;
+export type VoiceTranscriptLine = {
+  id: string; body: string; language: string | null;
+  translated_body: string | null; target_language: string | null;
+  author_id: string; created_at: string };
+export const useVoiceTranscripts = (meetingId: string | undefined, enabled: boolean) =>
+  useQuery({ queryKey: ['voice-transcript', meetingId], retry: false,
+    enabled: enabled && Boolean(meetingId),
+    queryFn: () => api.get<{ meeting_id: string; items: VoiceTranscriptLine[] }>(
+      `/settings/voice-meeting/transcript?meeting_id=${encodeURIComponent(meetingId ?? '')}`) });
+export const useRecordVoiceTranscript = () => {
+  const qc = useQueryClient();
+  return useMutation<{ id: string; meeting_id: string; created_at: string }, ApiError,
+    { meeting_id: string; text: string; language?: string;
+      translated_text?: string; target_language?: string }>({
+    mutationFn: (body) => api.post('/settings/voice-meeting/transcript', { body }),
+    onSettled: (_r, _e, body) => qc.invalidateQueries(
+      { queryKey: ['voice-transcript', body.meeting_id] }),
+  });
+};
 export const useVoiceMeetingRuntime = () =>
   useQuery({ queryKey: ['voice-meeting-runtime'], retry: false,
     queryFn: () => api.get<VoiceMeetingRuntime>('/settings/voice-meeting/runtime') });

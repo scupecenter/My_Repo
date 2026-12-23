@@ -266,9 +266,11 @@ function VoiceMeetingSection() {
   const f = form ?? { provider: cur.provider, base_url: cur.base_url, region: cur.region,
     model: cur.model, translation_model: cur.translation_model,
     source_language: cur.source_language, target_languages: cur.target_languages.join(', '),
-    retention_days: String(cur.retention_days), secret: '' };
+    retention_days: String(cur.retention_days),
+    voiceover_rate: String(cur.voiceover_rate), secret: '' };
   const fl = flags ?? { enabled: cur.enabled, captions_enabled: cur.captions_enabled,
     translation_enabled: cur.translation_enabled, transcription_enabled: cur.transcription_enabled,
+    voiceover_enabled: cur.voiceover_enabled,
     store_transcript: cur.store_transcript };
   const set = (k: string, v: string) => setForm({ ...f, [k]: v });
   const body = { provider: f.provider as typeof cur.provider,
@@ -277,7 +279,10 @@ function VoiceMeetingSection() {
     target_languages: f.target_languages.split(/[\\s,]+/).map((x) => x.trim()).filter(Boolean),
     retention_days: Number(f.retention_days) || 30,
     captions_enabled: fl.captions_enabled, translation_enabled: fl.translation_enabled,
-    transcription_enabled: fl.transcription_enabled, store_transcript: fl.store_transcript,
+    transcription_enabled: fl.transcription_enabled,
+    voiceover_enabled: fl.voiceover_enabled,
+    voiceover_rate: Math.min(2, Math.max(0.5, Number(f.voiceover_rate) || 1)),
+    store_transcript: fl.store_transcript,
     secret: f.secret || undefined };
   const err = (e: { problem?: { detail?: string; code?: string } }) =>
     setResult(e.problem?.detail ?? e.problem?.code ?? 'error');
@@ -323,6 +328,8 @@ function VoiceMeetingSection() {
       {check('captions_enabled', t('activation.voice_captions'), 'voice-captions')}
       {check('translation_enabled', t('activation.voice_translation'), 'voice-translation')}
       {check('transcription_enabled', t('activation.voice_transcription'), 'voice-transcription')}
+      {check('voiceover_enabled', t('activation.voice_voiceover'), 'voice-voiceover')}
+      {field('voiceover_rate', t('activation.voice_voiceover_rate'), 'voice-voiceover-rate', 'number')}
       {check('store_transcript', t('activation.voice_store_transcript'), 'voice-store-transcript')}
       {field('retention_days', t('activation.voice_retention_days'), 'voice-retention-days', 'number')}
       <label className="block text-sm">{t('activation.reason')}

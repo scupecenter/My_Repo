@@ -120,6 +120,8 @@ const voiceObject = z.object({
   captions_enabled: z.boolean().default(true),
   translation_enabled: z.boolean().default(true),
   transcription_enabled: z.boolean().default(true),
+  voiceover_enabled: z.boolean().default(false),
+  voiceover_rate: z.number().min(0.5).max(2).default(1),
   provider: z.enum(VOICE_PROVIDERS).default('browser'),
   base_url: httpsUrl.optional().or(z.literal('')),
   region: z.string().trim().max(60).optional(),
@@ -146,6 +148,36 @@ const voiceTranslateSchema = z.object({
   source_language: voiceLang.optional(),
   target_language: voiceLang,
 }).strict();
+const voiceTranscriptSchema = z.object({
+  meeting_id: z.string().uuid(),
+  text: z.string().trim().min(1).max(5000),
+  language: voiceLang.optional(),
+  translated_text: z.string().trim().min(1).max(5000).optional(),
+  target_language: voiceLang.optional(),
+}).strict();
+
+/** Why these voice switches cannot be enabled together, or null when they can.
+ * Translation needs a provider with a translation door (browser and Deepgram
+ * have none) and at least one target language, and enabling with every switch
+ * off would turn on nothing. Checked before the connection test so a setting
+ * that can never work is refused at save time, not discovered in a meeting. */
+export function voiceEnableProblem(b: {
+  captions_enabled: boolean; translation_enabled: boolean;
+  transcription_enabled: boolean; voiceover_enabled: boolean;
+  provider: VoiceProvider; target_languages: string[];
+}): string | null {
+  if (!b.captions_enabled && !b.translation_enabled
+    && !b.transcription_enabled && !b.voiceover_enabled) {
+    return 'Turn on at least one of captions, translation, transcription or voice-over before enabling meeting voice.';
+  }
+  if (b.translation_enabled && (b.provider === 'browser' || b.provider === 'deepgram')) {
+    return `The ${b.provider} provider has no translation service; choose OpenAI, Azure, Google or a custom endpoint, or turn translation off.`;
+  }
+  if (b.translation_enabled && b.target_languages.length === 0) {
+    return 'Enter at least one translation target language, or turn translation off.';
+  }
+  return null;
+}
 
 /** The provider's own connection-test door. */
 export function voiceProbe(provider: VoiceProvider, baseUrl: string, secret: string, region: string):
@@ -1513,6 +1545,8 @@ export class ActivationService {
       captions_enabled: value.captions_enabled !== false,
       translation_enabled: value.translation_enabled !== false,
       transcription_enabled: value.transcription_enabled !== false,
+      voiceover_enabled: value.voiceover_enabled === true,
+      voiceover_rate: Math.min(2, Math.max(0.5, Number(value.voiceover_rate ?? 1) || 1)),
       provider: VOICE_PROVIDERS.includes(jsonStr(value.provider) as VoiceProvider)
         ? jsonStr(value.provider) : 'browser',
       base_url: jsonStr(value.base_url),
@@ -1568,6 +1602,8 @@ export class ActivationService {
   async testVoiceMeeting(raw: unknown) {
     await this.access.requireAdmin('admin.settings', 'edit');
     const { b, provider, baseUrl, secret } = await this.voiceValues(raw);
+    const enableProblem = voiceEnableProblem(b);
+    if (enableProblem) return { ok: false, detail: enableProblem };
     const problem = this.voiceProblem(provider, baseUrl, secret);
     if (problem) return { ok: false, detail: problem };
     if (provider === 'browser') {
@@ -1588,6 +1624,10 @@ export class ActivationService {
     const version = parseIfMatch(ifMatch);
     const { b, provider, baseUrl, secret } = await this.voiceValues(raw, true);
     if (b.enabled) {
+      const enableProblem = voiceEnableProblem(b);
+      if (enableProblem) throw problems.validation(
+        [{ path: '/translation_enabled', code: 'invalid', message: enableProblem }],
+        'Meeting voice was not enabled: nothing was saved.');
       const problem = this.voiceProblem(provider, baseUrl, secret);
       if (problem) throw problems.validation(
         [{ path: '/secret', code: 'invalid', message: problem }],
@@ -1602,6 +1642,8 @@ export class ActivationService {
       captions_enabled: b.captions_enabled,
       translation_enabled: b.translation_enabled,
       transcription_enabled: b.transcription_enabled,
+      voiceover_enabled: b.voiceover_enabled,
+      voiceover_rate: b.voiceover_rate,
       provider, base_url: baseUrl, region: b.region ?? '',
       model: b.model ?? '', translation_model: b.translation_model ?? '',
       source_language: b.source_language,
@@ -1620,7 +1662,10 @@ export class ActivationService {
     const d = this.voiceDto(s.value, s.version);
     return { enabled: d.enabled, captions_enabled: d.captions_enabled,
       translation_enabled: d.translation_enabled,
-      transcription_enabled: d.transcription_enabled, provider: d.provider,
+      transcription_enabled: d.transcription_enabled,
+      voiceover_enabled: d.voiceover_enabled, voiceover_rate: d.voiceover_rate,
+      store_transcript: d.store_transcript,
+      provider: d.provider,
       source_language: d.source_language, target_languages: d.target_languages };
   }
   private async voiceRuntimeValues() {
@@ -1686,6 +1731,31 @@ export class ActivationService {
       'Translation failed at the provider.');
     return { text: voiceTranslateText(provider, r.text), source_language: b.source_language ?? null,
       target_language: b.target_language, provider };
+  }
+
+  /** Store one transcript line on its meeting (store_transcript in Settings).
+   * The database door checks the caller is a meeting participant, purges lines
+   * older than retention_days and audits the write without the text. */
+  async recordVoiceTranscript(raw: unknown) {
+    const b = parse(voiceTranscriptSchema, raw);
+    const { d } = await this.voiceRuntimeValues();
+    if (!d.store_transcript) throw problems.validation(
+      [{ path: '/store_transcript', code: 'disabled', message: 'Storing the transcript is switched off in Settings.' }],
+      'Transcript storage is off.');
+    return this.door.doorJ<Json>(Prisma.sql`
+      SELECT meeting_voice_transcript_record(${b.meeting_id}::uuid, ${b.text}::text,
+        ${b.language ?? null}::text, ${b.translated_text ?? null}::text,
+        ${b.target_language ?? null}::text, ${d.retention_days}::int) AS j`);
+  }
+  /** The stored transcript lines of one meeting, oldest first. Readable while
+   * meeting voice is off so history survives a switch-off; the door checks the
+   * caller is a participant and purges lines past retention_days first. */
+  async listVoiceTranscripts(meetingId: string | undefined) {
+    const id = parse(z.string().uuid(), meetingId);
+    const s = await this.setting('voice.meeting');
+    const d = this.voiceDto(s.value, s.version);
+    return this.door.doorJ<Json>(Prisma.sql`
+      SELECT meeting_voice_transcript_list(${id}::uuid, ${d.retention_days}::int) AS j`);
   }
 
   // ---- Signed-license vendor key (entered in Settings, not a server file) ----
@@ -1966,6 +2036,12 @@ export class ActivationController {
   transcribeVoiceMeeting(@Body() body: unknown) { return this.svc.transcribeVoiceMeeting(body); }
   @Post('voice-meeting/translate') @HttpCode(200)
   translateVoiceMeeting(@Body() body: unknown) { return this.svc.translateVoiceMeeting(body); }
+  @Post('voice-meeting/transcript') @HttpCode(200)
+  async recordVoiceTranscript(@Body() body: unknown) { return this.svc.recordVoiceTranscript(body); }
+  @Get('voice-meeting/transcript')
+  async listVoiceTranscripts(@Query('meeting_id') meetingId: string | undefined) {
+    return this.svc.listVoiceTranscripts(meetingId);
+  }
 
   @Get('license-key')
   async getLicenseKey(@Res({ passthrough: true }) res: Response) {

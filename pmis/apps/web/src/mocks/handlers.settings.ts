@@ -350,8 +350,12 @@ let payState: Record<string, unknown> & { enabled: boolean; provider: string; en
   secret_generation: 0, secret_rotated_at: null, secret_revoked_at: null,
   gateways: [], default_gateway: 'stripe:production', card_storage: 'never', version: 0 };
 let licState = { enabled: false, has_key: false, fingerprint: null as string | null, version: 0 };
+let voiceTranscriptState: Array<{ id: string; meeting_id: string; body: string;
+  language: string | null; translated_body: string | null;
+  target_language: string | null; author_id: string; created_at: string }> = [];
 let voiceState = { enabled: false, captions_enabled: true, translation_enabled: true,
-  transcription_enabled: true, provider: 'browser', base_url: '', region: '', model: '',
+  transcription_enabled: true, voiceover_enabled: false, voiceover_rate: 1,
+  provider: 'browser', base_url: '', region: '', model: '',
   translation_model: '', source_language: 'auto', target_languages: [] as string[],
   store_transcript: false, retention_days: 30, has_secret: false, version: 0 };
 type LangMock = { code: string; name: string; dir: string; enabled: boolean; keys: number;
@@ -3184,6 +3188,8 @@ export const settingsHandlers = [
     voiceState = { ...voiceState, enabled: b.enabled === true,
       captions_enabled: b.captions_enabled !== false, translation_enabled: b.translation_enabled !== false,
       transcription_enabled: b.transcription_enabled !== false,
+      voiceover_enabled: b.voiceover_enabled === true,
+      voiceover_rate: Math.min(2, Math.max(0.5, Number(b.voiceover_rate ?? 1) || 1)),
       provider: String(b.provider ?? 'browser'), base_url: String(b.base_url ?? ''),
       region: String(b.region ?? ''), model: String(b.model ?? ''),
       translation_model: String(b.translation_model ?? ''),
@@ -3199,7 +3205,11 @@ export const settingsHandlers = [
   http.get(`${B}/settings/voice-meeting/runtime`, () => { const g = guard(); if (g) return g;
     return HttpResponse.json({ enabled: voiceState.enabled, captions_enabled: voiceState.captions_enabled,
       translation_enabled: voiceState.translation_enabled,
-      transcription_enabled: voiceState.transcription_enabled, provider: voiceState.provider,
+      transcription_enabled: voiceState.transcription_enabled,
+      voiceover_enabled: voiceState.voiceover_enabled,
+      voiceover_rate: voiceState.voiceover_rate,
+      store_transcript: voiceState.store_transcript,
+      provider: voiceState.provider,
       source_language: voiceState.source_language, target_languages: voiceState.target_languages }); }),
   http.post(`${B}/settings/voice-meeting/transcribe`, () => { const g = guard(); if (g) return g;
     return HttpResponse.json({ text: 'mock transcript', language: null, provider: voiceState.provider }); }),
@@ -3207,6 +3217,21 @@ export const settingsHandlers = [
     const b = (await request.json()) as Record<string, unknown>;
     return HttpResponse.json({ text: String(b.text ?? ''), source_language: null,
       target_language: String(b.target_language ?? ''), provider: voiceState.provider }); }),
+  http.get(`${B}/settings/voice-meeting/transcript`, ({ request }) => { const g = guard(); if (g) return g;
+    const meetingId = new URL(request.url).searchParams.get('meeting_id') ?? '';
+    return HttpResponse.json({ meeting_id: meetingId,
+      items: voiceTranscriptState.filter((l) => l.meeting_id === meetingId) }); }),
+  http.post(`${B}/settings/voice-meeting/transcript`, async ({ request }) => { const g = guard(); if (g) return g;
+    const b = (await request.json()) as Record<string, unknown>;
+    const line = { id: `mock-transcript-${voiceTranscriptState.length + 1}`,
+      meeting_id: String(b.meeting_id ?? ''), body: String(b.text ?? ''),
+      language: (b.language as string | undefined) ?? null,
+      translated_body: (b.translated_text as string | undefined) ?? null,
+      target_language: (b.target_language as string | undefined) ?? null,
+      author_id: 'mock-user', created_at: new Date().toISOString() };
+    voiceTranscriptState.push(line);
+    return HttpResponse.json({ id: line.id, meeting_id: line.meeting_id,
+      created_at: line.created_at }); }),
   http.get(`${B}/settings/license-key`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(licState, tag(licState.version)); }),
   http.put(`${B}/settings/license-key`, async ({ request }) => { const g = needAdmin(); if (g) return g;
     const b = (await request.json()) as Record<string, unknown>;

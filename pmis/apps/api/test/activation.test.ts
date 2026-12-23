@@ -616,4 +616,19 @@ describe('meeting voice providers (item 21)', () => {
     expect(() => voiceTranslateCall('deepgram', 'https://api.deepgram.com', 'k',
       { text: 'hi', source: 'en', target: 'ar', model: '', region: '' })).toThrow(/does not translate/);
   });
+  it('refuses voice switches that can never work together (item 21)', async () => {
+    const { voiceEnableProblem } = await import('../src/settings/activation.service');
+    const base = { captions_enabled: true, translation_enabled: true,
+      transcription_enabled: true, voiceover_enabled: true,
+      provider: 'openai' as const, target_languages: ['en'] };
+    expect(voiceEnableProblem(base)).toBeNull();
+    expect(voiceEnableProblem({ ...base, provider: 'browser' })).toMatch(/no translation service/);
+    expect(voiceEnableProblem({ ...base, provider: 'deepgram' })).toMatch(/no translation service/);
+    expect(voiceEnableProblem({ ...base, target_languages: [] })).toMatch(/target language/);
+    expect(voiceEnableProblem({ ...base, captions_enabled: false,
+      translation_enabled: false, transcription_enabled: false,
+      voiceover_enabled: false })).toMatch(/at least one/);
+    expect(voiceEnableProblem({ ...base, provider: 'browser',
+      translation_enabled: false, target_languages: [] })).toBeNull();
+  });
 });
