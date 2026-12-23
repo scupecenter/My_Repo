@@ -8,6 +8,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fieldErrors, fieldErrorId } from '@/lib/fields';
+import { Select } from '@/components/ui/Select';
 
 type Dlg =
   | { kind: 'settings' }
@@ -93,9 +94,9 @@ export function PmoFinanceSettings() {
       <h3 className="font-semibold">{t('pmf.settings_title')}</h3>
       <div className="flex flex-wrap items-end gap-4">
         <label className="text-sm font-semibold">{t('pmf.base_currency')}
-          <select className="input mt-1 font-normal" data-testid="pmf-base-currency" disabled={!can} value={baseCur} onChange={(e) => setBase(e.target.value)}>
+          <Select className="input mt-1 font-normal" data-testid="pmf-base-currency" disabled={!can} value={baseCur} onChange={(e) => setBase(e.target.value)}>
             {PMO_FINANCE_CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
-          </select></label>
+          </Select></label>
         <label className="text-sm font-semibold">{t('pmf.tolerance')}
           <input type="number" min={0} max={100} className="input mt-1 w-24 font-normal" data-testid="pmf-tolerance" disabled={!can} value={tolerance} onChange={(e) => setTol(Number(e.target.value))} /></label>
         <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" data-testid="pmf-require-match" disabled={!can} checked={requireMatch} onChange={(e) => setReq(e.target.checked)} />{t('pmf.require_match')}</label>
@@ -115,9 +116,9 @@ export function PmoFinanceSettings() {
             {can && s.status === 'active' && (
               <span className="mt-1 flex flex-wrap items-end gap-2">
                 <input type="number" min={0} step="any" className="input w-28" data-testid={`pmf-disb-amount-${s.id}`} aria-label={t('pmf.amount')} value={dAmt[s.id] ?? ''} onChange={(e) => setDAmt({ ...dAmt, [s.id]: e.target.value })} />
-                <select className="input" data-testid={`pmf-disb-currency-${s.id}`} aria-label={t('pmf.currency')} value={dCur[s.id] ?? s.currency} onChange={(e) => setDCur({ ...dCur, [s.id]: e.target.value })}>
+                <Select className="input" data-testid={`pmf-disb-currency-${s.id}`} aria-label={t('pmf.currency')} value={dCur[s.id] ?? s.currency} onChange={(e) => setDCur({ ...dCur, [s.id]: e.target.value })}>
                   {PMO_FINANCE_CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
-                </select>
+                </Select>
                 <input type="date" className="input" data-testid={`pmf-disb-date-${s.id}`} aria-label={t('pmf.received_date')} value={dDate[s.id] ?? ''} onChange={(e) => setDDate({ ...dDate, [s.id]: e.target.value })} />
                 <button className="btn" data-testid={`pmf-disb-add-${s.id}`} disabled={!dAmt[s.id] || !dDate[s.id]} onClick={() => setDlg({ kind: 'disburse', id: s.id, amount: Number(dAmt[s.id]), currency: dCur[s.id] ?? s.currency, date: dDate[s.id]! })}>{t('pmf.add_disbursement')}</button>
               </span>
@@ -133,16 +134,16 @@ export function PmoFinanceSettings() {
           <label className="text-sm font-semibold">{t('pmf.source_name')}
             <input className="input mt-1 font-normal" data-testid="pmf-add-name" value={fname} onChange={(e) => setFname(e.target.value)} /></label>
           <label className="text-sm font-semibold">{t('pmf.currency')}
-            <select className="input mt-1 font-normal" data-testid="pmf-add-currency" value={fcur} onChange={(e) => setFcur(e.target.value)}>
+            <Select className="input mt-1 font-normal" data-testid="pmf-add-currency" value={fcur} onChange={(e) => setFcur(e.target.value)}>
               {PMO_FINANCE_CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
-            </select></label>
+            </Select></label>
           <label className="text-sm font-semibold">{t('pmf.committed')}
             <input type="number" min={0} className="input mt-1 w-32 font-normal" data-testid="pmf-add-committed" value={fcommitted} onChange={(e) => setFcommitted(e.target.value)} /></label>
           <label className="text-sm font-semibold">{t('pmf.funder')}
-            <select className="input mt-1 font-normal" data-testid="pmf-add-funder" value={ffunder} onChange={(e) => setFfunder(e.target.value)}>
+            <Select className="input mt-1 font-normal" data-testid="pmf-add-funder" value={ffunder} onChange={(e) => setFfunder(e.target.value)}>
               <option value="">{t('registers.choose')}</option>
               {(companies.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select></label>
+            </Select></label>
           <div className="text-sm font-semibold">{t('pmf.site')}
             <div className="mt-1 font-normal"><SitePicker value={fsite} onChange={(s) => setFsite(s)} /></div></div>
           <label className="text-sm font-semibold">{t('pmf.contract_ref')}
@@ -161,13 +162,13 @@ export function PmoFinanceSettings() {
       {can && (
         <div className="flex flex-wrap items-end gap-4">
           <label className="text-sm font-semibold">{t('pmf.from')}
-            <select className="input mt-1 font-normal" data-testid="pmf-fx-from" value={fxFrom} onChange={(e) => setFxFrom(e.target.value)}>
+            <Select className="input mt-1 font-normal" data-testid="pmf-fx-from" value={fxFrom} onChange={(e) => setFxFrom(e.target.value)}>
               {PMO_FINANCE_CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
-            </select></label>
+            </Select></label>
           <label className="text-sm font-semibold">{t('pmf.to')}
-            <select className="input mt-1 font-normal" data-testid="pmf-fx-to" value={fxTo} onChange={(e) => setFxTo(e.target.value)}>
+            <Select className="input mt-1 font-normal" data-testid="pmf-fx-to" value={fxTo} onChange={(e) => setFxTo(e.target.value)}>
               {PMO_FINANCE_CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
-            </select></label>
+            </Select></label>
           <label className="text-sm font-semibold">{t('pmf.rate')}
             <input type="number" min={0} step="any" className="input mt-1 w-32 font-normal" data-testid="pmf-fx-rate" value={fxRate} onChange={(e) => setFxRate(e.target.value)} /></label>
           <label className="text-sm font-semibold">{t('pmf.effective_date')}
@@ -182,11 +183,11 @@ export function PmoFinanceSettings() {
         {(budget.data?.lines ?? []).map((l) => (
           <li key={`${l.scope}:${l.ref}`} className="flex flex-wrap items-center gap-2 text-sm" data-testid={`pmf-line-${l.scope}-${l.ref}`}>
             <span className="min-w-0 flex-1 truncate">{l.label}</span>
-            <select className="input font-normal" data-testid={`pmf-class-${l.scope}-${l.ref}`} disabled={!can} value={classOf(l.scope, l.ref)} onChange={(e) => { const v = e.target.value as 'capex' | 'opex'; if (v) setDlg({ kind: 'class', scope: l.scope, ref: l.ref, cost_class: v }); }}>
+            <Select className="input font-normal" data-testid={`pmf-class-${l.scope}-${l.ref}`} disabled={!can} value={classOf(l.scope, l.ref)} onChange={(e) => { const v = e.target.value as 'capex' | 'opex'; if (v) setDlg({ kind: 'class', scope: l.scope, ref: l.ref, cost_class: v }); }}>
               <option value="">{t('pmf.unclassified')}</option>
               <option value="capex">{t('pmf.capex')}</option>
               <option value="opex">{t('pmf.opex')}</option>
-            </select>
+            </Select>
           </li>
         ))}
       </ul>
@@ -216,11 +217,11 @@ export function PmoFinanceSettings() {
       {can && (
         <div className="flex flex-wrap items-end gap-4">
           <label className="text-sm font-semibold">{t('pmf.entry_source')}
-            <select className="input mt-1 font-normal" data-testid="pmf-entry-source" value={eSource} onChange={(e) => setESource(e.target.value as typeof eSource)}>
+            <Select className="input mt-1 font-normal" data-testid="pmf-entry-source" value={eSource} onChange={(e) => setESource(e.target.value as typeof eSource)}>
               <option value="manual">{t('pmf.source_manual')}</option>
               <option value="invoice">{t('pmf.source_invoice')}</option>
               <option value="advance">{t('pmf.source_advance')}</option>
-            </select></label>
+            </Select></label>
           <label className="text-sm font-semibold">{t('pmf.entry_ref')}
             <input className="input mt-1 font-normal" data-testid="pmf-entry-ref" value={eRef} onChange={(e) => setERef(e.target.value)} /></label>
           <label className="text-sm font-semibold">{t('pmf.entry_date')}
@@ -228,9 +229,9 @@ export function PmoFinanceSettings() {
           <label className="text-sm font-semibold">{t('pmf.amount')}
             <input type="number" step="any" className="input mt-1 w-32 font-normal" data-testid="pmf-entry-amount" value={eAmount} onChange={(e) => setEAmount(e.target.value)} /></label>
           <label className="text-sm font-semibold">{t('pmf.currency')}
-            <select className="input mt-1 font-normal" data-testid="pmf-entry-currency" value={eCur} onChange={(e) => setECur(e.target.value)}>
+            <Select className="input mt-1 font-normal" data-testid="pmf-entry-currency" value={eCur} onChange={(e) => setECur(e.target.value)}>
               {PMO_FINANCE_CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
-            </select></label>
+            </Select></label>
           <button className="btn btn-accent" data-testid="pmf-add-entry" disabled={!eRef.trim() || !eAmount} onClick={() => setDlg({ kind: 'entry', source: eSource, ref: eRef.trim(), date: eDate, amount: Number(eAmount), currency: eCur })}>{t('pmf.add_entry')}</button>
         </div>
       )}

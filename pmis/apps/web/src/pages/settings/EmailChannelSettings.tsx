@@ -6,6 +6,7 @@ import { useSaveTransportSetting, useTransportSetting } from '@/api/transportSet
 import { errText } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { Select } from '@/components/ui/Select';
 
 /**
  * Settings > Alerts > Mail: the COMPLETE email (SMTP) channel settings (migration 9623). Every field the activation
@@ -100,11 +101,11 @@ export function EmailChannelSettings() {
             {errs.port && <span className="text-xs text-danger">{t(errs.port)}</span>}
           </label>
           <label className="block text-sm">{t('emailchan.tls')}
-            <select className="input mt-1 w-full" dir="ltr" data-testid="emailchan-tls" value={tls} onChange={(e) => { setTls(e.target.value); setChecked(false); }}>
+            <Select className="input mt-1 w-full" dir="ltr" data-testid="emailchan-tls" value={tls} onChange={(e) => { setTls(e.target.value); setChecked(false); }}>
               <option value="starttls">STARTTLS</option>
               <option value="tls">TLS</option>
               <option value="none">{t('emailchan.tls_none')}</option>
-            </select>
+            </Select>
           </label>
           <label className="block text-sm">{t('emailchan.from')}
             <input className="input mt-1 w-full" dir="ltr" type="email" data-testid="emailchan-from" value={from} maxLength={320} onChange={(e) => { setFrom(e.target.value); setChecked(false); }} />
