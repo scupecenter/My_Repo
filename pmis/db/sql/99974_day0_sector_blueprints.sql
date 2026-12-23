@@ -1,6 +1,6 @@
--- 99980_day0_sector_blueprints: Day-0 onboarding wizard + sector automation blueprints
--- (contract 0.15.99980). Additive. Mirror: apps/api/prisma/migrations/99980_day0_sector_blueprints/migration.sql
--- (byte-identical). 99980 sorts after 99979 (connector activation, #4320) and after every door this
+-- 99974_day0_sector_blueprints: Day-0 onboarding wizard + sector automation blueprints
+-- (contract 0.15.99974). Additive. Mirror: apps/api/prisma/migrations/99974_day0_sector_blueprints/migration.sql
+-- (byte-identical). 99974 sorts before 99979 (connector activation, #4320) and after every door this
 -- migration reads (9962 setup steps, 9991 Connect framework, 10870 import/checklist, 12311 positions,
 -- 4297 automation flows, 9639 settings registry) and before the 9998 definer patch, which stays final.
 --
@@ -32,10 +32,10 @@ SELECT set_config('app.region_ids', '*', true);
 INSERT INTO public.settings (key, value, description, updated_at) VALUES
   ('client.day0_wizard',
    '{"enabled": true, "show_banner": true, "require_positions": true, "require_connectors": false, "require_initial_data": false, "allow_skip_optional": true, "require_reason": true}'::jsonb,
-   '99980: Day-0 onboarding wizard (Settings > Client Setup > Day-0). Changed only through admin_set_day0_blueprint_settings.', now()),
+   '99974: Day-0 onboarding wizard (Settings > Client Setup > Day-0). Changed only through admin_set_day0_blueprint_settings.', now()),
   ('automation.sector_blueprints',
    '{"enabled": false, "require_preview": true, "allow_register_rules": true, "max_instances": 50, "default_enabled_on_apply": false, "allow_delete": true}'::jsonb,
-   '99980: sector automation blueprints (Settings > Alerts > Sector blueprints), off by default. Changed only through admin_set_day0_blueprint_settings.', now())
+   '99974: sector automation blueprints (Settings > Alerts > Sector blueprints), off by default. Changed only through admin_set_day0_blueprint_settings.', now())
 ON CONFLICT (key) DO NOTHING;
 
 INSERT INTO public.settings_registry
@@ -43,8 +43,8 @@ INSERT INTO public.settings_registry
   ('client.day0_wizard', 'client', 'object',
    '{"enabled": true, "show_banner": true, "require_positions": true, "require_connectors": false, "require_initial_data": false, "allow_skip_optional": true, "require_reason": true}'::jsonb,
    'admin_set_day0_blueprint_settings', '/settings/client-setup/day0',
-   'Day-0 onboarding wizard settings (migration 99980).',
-   'day0 sector blueprints (99980): key seeded and declared by this migration', now(), ARRAY['global'],
+   'Day-0 onboarding wizard settings (migration 99974).',
+   'day0 sector blueprints (99974): key seeded and declared by this migration', now(), ARRAY['global'],
    '{"required_keys":["enabled","show_banner","require_positions","require_connectors","require_initial_data","allow_skip_optional","require_reason"]}'::jsonb,
    '{"control":"json","section":"client-setup/day0","label_en":"Day-0 onboarding wizard","label_ar":"معالج إعداد يوم صفر","order":90}'::jsonb,
    '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb,
@@ -52,8 +52,8 @@ INSERT INTO public.settings_registry
   ('automation.sector_blueprints', 'automation', 'object',
    '{"enabled": false, "require_preview": true, "allow_register_rules": true, "max_instances": 50, "default_enabled_on_apply": false, "allow_delete": true}'::jsonb,
    'admin_set_day0_blueprint_settings', '/settings/alerts/sector-blueprints',
-   'Sector automation blueprints settings (migration 99980), off by default.',
-   'day0 sector blueprints (99980): key seeded and declared by this migration', now(), ARRAY['global'],
+   'Sector automation blueprints settings (migration 99974), off by default.',
+   'day0 sector blueprints (99974): key seeded and declared by this migration', now(), ARRAY['global'],
    '{"required_keys":["enabled","require_preview","allow_register_rules","max_instances","default_enabled_on_apply","allow_delete"]}'::jsonb,
    '{"control":"json","section":"alerts/sector-blueprints","label_en":"Sector automation blueprints","label_ar":"مخططات الأتمتة القطاعية","order":95}'::jsonb,
    '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb,
@@ -534,7 +534,7 @@ END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('day0_sector_blueprints_applied', 'workflow', NULL,
-        jsonb_build_object('migration', 99980,
+        jsonb_build_object('migration', 99974,
           'settings', jsonb_build_array('client.day0_wizard', 'automation.sector_blueprints'),
           'steps', jsonb_build_array('positions', 'connectors', 'initial_data', 'activation')),
-        'Day-0 onboarding wizard and sector automation blueprints (migration 99980).');
+        'Day-0 onboarding wizard and sector automation blueprints (migration 99974).');
