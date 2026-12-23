@@ -68,6 +68,9 @@
   --color-state-late-fg: var(--state-late-fg);
   --color-state-late-bg: var(--state-late-bg);
   --color-state-late-border: var(--state-late-border);
+  --color-state-rejected-fg: var(--state-rejected-fg);
+  --color-state-rejected-bg: var(--state-rejected-bg);
+  --color-state-rejected-border: var(--state-rejected-border);
   --color-state-locked-fg: var(--state-locked-fg);
   --color-state-locked-bg: var(--state-locked-bg);
   --color-state-locked-border: var(--state-locked-border);
@@ -444,7 +447,8 @@ table th[data-col='rowno'],table td[data-col='rowno']{min-width:0}
 .ui-select-trigger:disabled{opacity:.5;cursor:not-allowed}
 .ui-select-trigger:focus-visible{outline:var(--ui-focus-ring-width) solid var(--surface-focus-ring);outline-offset:-2px}
 .ui-select-chevron{flex-shrink:0;color:var(--surface-text-muted)}
-.ui-select-content{overscroll-behavior:contain;z-index:var(--ui-z-dropdown);min-inline-size:var(--radix-select-trigger-width);max-height:var(--radix-select-content-available-height);overflow:hidden;border:1px solid var(--surface-border);border-radius:var(--surface-radius-raised);background:var(--surface-card-bg);color:var(--surface-text);box-shadow:var(--surface-shadow-raised)}
+/* The panel is portalled to the body, so it must clear every dialog layer (up to z-100) or the dialog overlay intercepts its clicks. */
+.ui-select-content{overscroll-behavior:contain;z-index:calc(var(--ui-z-toast) + 20);min-inline-size:var(--radix-select-trigger-width);max-height:var(--radix-select-content-available-height);overflow:hidden;border:1px solid var(--surface-border);border-radius:var(--surface-radius-raised);background:var(--surface-card-bg);color:var(--surface-text);box-shadow:var(--surface-shadow-raised)}
 .ui-select-viewport{padding:4px}
 .ui-select-item{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-block:var(--ui-menu-item-pad-block);padding-inline:12px;min-height:var(--ui-control-h);border-radius:var(--surface-radius-control);font-size:var(--text-sm);cursor:pointer;outline:none;user-select:none}
 .ui-select-item[data-highlighted]{background:var(--surface-hover-bg)}
