@@ -11,6 +11,7 @@ import type { Session } from '@/api/types';
 import { safeNext } from '@/lib/nextPath';
 import { guestAssignment } from '@/lib/guestAssignment';
 import { Login, USE_MOCKS } from '@/pages/Login';
+import { EntityPage } from '@/pages/EntityPage';
 import { ReportSettingsInsightsPage } from '@/pages/reports/ReportSettingsInsights';
 import { ReportDrillDownPage } from '@/pages/ReportDrillDown';
 import { ReportDesignerPage } from '@/pages/ReportDesigner';
@@ -339,6 +340,7 @@ function staffRoutes() {
         <Route path="sites" element={<Sites />} />
         <Route path="sites/new" element={<NewSite />} />
         <Route path="sites/:siteId" element={<Site />} />
+        <Route path="entities/:kind/:id" element={<EntityPage />} />
         <Route path="menu/:id" element={<MenuGroup />} />
         <Route path="registers/dismantle" element={<DismantleRedirect />} />
         <Route path="registers/:key" element={<RegisterPage />} />
