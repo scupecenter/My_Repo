@@ -6,14 +6,15 @@ import {
   traceFor, usageAnalytics, validateGovernance,
 } from '../src/ai/ai-governance';
 
-describe('AI governance (9937, off by default)', () => {
-  it('defaults are all off and normalize merges partial stored objects', () => {
+describe('AI governance (9937, on by default ARCH46-32)', () => {
+  it('defaults are all on and normalize merges partial stored objects', () => {
     const g = normalizeGovernance(undefined);
     expect(g).toEqual(AI_GOVERNANCE_DEFAULTS);
-    expect(Object.values(g).every((s) => s.enabled === false)).toBe(true);
+    expect(Object.values(g).every((s) => s.enabled === true)).toBe(true);
+    expect(normalizeGovernance({ analytics: { enabled: false } }).analytics.enabled).toBe(false); // an explicit admin off stays off
     expect(normalizeGovernance({ routing: { enabled: true } }).routing.strategy).toBe('configured');
   });
-  it('registry: blocked wins, approved wildcard, inert while off', () => {
+  it('registry: blocked wins, approved wildcard, no approval list means no refusal', () => {
     const g = normalizeGovernance({ registry: { enabled: true, require_approved: true, approved_models: ['llama*'], blocked_models: ['llama-bad'] } });
     expect(modelMatches('llama*', 'Llama3')).toBe(true);
     expect(registryRefusal(g, 'llama3')).toBeNull();
@@ -21,7 +22,7 @@ describe('AI governance (9937, off by default)', () => {
     expect(registryRefusal(g, 'gpt-x')).toContain('not approved');
     expect(registryRefusal(normalizeGovernance(undefined), 'anything')).toBeNull();
   });
-  it('routing: legacy order while off, strategy + chain + cap while on', () => {
+  it('routing: default-on keeps the configured-first fallback, strategy + chain + cap while on', () => {
     expect(routingOrder(normalizeGovernance(undefined), 'external', true)).toEqual(['external', 'local']);
     expect(routingOrder(normalizeGovernance(undefined), 'local', false)).toEqual(['local']);
     const g = normalizeGovernance({ routing: { enabled: true, strategy: 'local_first', fallback_chain: ['external', 'local'], max_attempts: 2 } });
@@ -30,7 +31,8 @@ describe('AI governance (9937, off by default)', () => {
     expect(routingOrder(one, 'local', true)).toEqual(['external']);
   });
   it('trace carries prompt/agent versions and a prompt hash only while observability is on', () => {
-    expect(traceFor(normalizeGovernance(undefined), 'p', 'k')).toBeNull();
+    expect(traceFor(normalizeGovernance({ observability: { enabled: false } }), 'p', 'k')).toBeNull();
+    expect(traceFor(normalizeGovernance(undefined), 'p', 'k')?.prompt_version).toBe('v1'); // observability on by default
     const g = normalizeGovernance({ observability: { enabled: true, sample_rate: 1, include_prompt_hash: true }, versioning: { enabled: true, prompt_version: 'p2', agent_version: 'a1' } });
     const t = traceFor(g, 'hello', 'k');
     expect(t?.prompt_version).toBe('p2'); expect(t?.agent_version).toBe('a1');
@@ -44,7 +46,7 @@ describe('AI governance (9937, off by default)', () => {
     expect(knowledgeRefusal(g, ['site'])).toBeNull();
     expect(knowledgeRefusal(g, ['company'])).toContain('allowlist');
     expect(evalGate(g, [{ pass: true }, { pass: false }])).toMatchObject({ total: 2, passed: 1, pass_rate: 0.5, gate: 'pass' });
-    expect(evalGate(normalizeGovernance(undefined), [])).toMatchObject({ gate: 'disabled' });
+    expect(evalGate(normalizeGovernance(undefined), [])).toMatchObject({ gate: 'fail' }); // evaluation on by default: no cases, no pass
     const a = usageAnalytics(normalizeGovernance({ analytics: { enabled: true, group_by: 'model' } }), [
       { model: 'm1', status: 'ok', request_bytes: 10, response_bytes: 5 },
       { model: 'm1', status: 'error', request_bytes: 3, response_bytes: 0 },
@@ -136,12 +138,13 @@ describe('AI governance (9937, off by default)', () => {
   });
 });
 
-describe('AI capability + automation policy (AI-04..AI-13, off by default)', () => {
+describe('AI capability + automation policy (AI-04..AI-13, on by default ARCH46-32)', () => {
   it('capability gate refuses only while enforcement is on; automation never deletes or pays', async () => {
     const { automationDecision, capabilityRefusal, imageMagicOk } = await import('../src/ai/ai-governance');
-    const off = normalizeGovernance(undefined);
+    const off = normalizeGovernance({ capabilities: { enabled: false, enforced: false }, automation: { enabled: false } });
     expect(capabilityRefusal(off, 'draft_text')).toBeNull();
-    const caps = normalizeGovernance({ capabilities: { enabled: true, enforced: true, switches: { writing: { enabled: true, approval: 'human', allow_auto_publish: false, allow_delete: false, allow_financial_approval: false } } } });
+    expect(capabilityRefusal(normalizeGovernance(undefined), 'draft_text')).toBeNull(); // enforced, switch on, human approval
+    const caps = normalizeGovernance({ capabilities: { enabled: true, enforced: true, switches: { writing: { enabled: true, approval: 'human', allow_auto_publish: false, allow_delete: false, allow_financial_approval: false }, qc: { enabled: false, approval: 'human', allow_auto_publish: false, allow_delete: false, allow_financial_approval: false } } } });
     expect(capabilityRefusal(caps, 'draft_text')).toBeNull();
     expect(capabilityRefusal(caps, 'data_quality')).toContain('capability qc is off');
     expect(automationDecision(off, 'delete').decision).toBe('deny');
@@ -161,8 +164,8 @@ describe('AI capability + automation policy (AI-04..AI-13, off by default)', () 
     expect(errs).toContain('never approves payments');
   });
   it('sensitive stays local even while routing is off', () => {
-    const off = normalizeGovernance(undefined);
-    expect(routingDecision(off, { configured: 'external', legacyFallback: true, feature: 'ask', language: 'en', sensitivity: 'sensitive' }).order).toEqual(['local']);
+    const off = normalizeGovernance({ routing: { enabled: false } });
+    expect(routingDecision(off, { configured: 'external', legacyFallback: true, feature: 'ask', language: 'ar', sensitivity: 'sensitive' }).order).toEqual(['local']);
     expect(routingDecision(off, { configured: 'external', legacyFallback: true, feature: 'ask', language: 'en', sensitivity: 'internal' }).order).toEqual(['external', 'local']);
   });
 });
