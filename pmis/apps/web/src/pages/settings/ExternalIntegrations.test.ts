@@ -22,7 +22,7 @@ describe('External integrations settings fields', () => {
     expect(keys('google_meet')).toEqual(expect.arrayContaining(['client_id', 'calendar_id', 'organizer_email', 'timezone', 'send_updates']));
     expect(keys('slack')).toContain('channel');
     expect(keys('zoom')).toEqual(expect.arrayContaining(['auth_mode', 'account_id', 'client_id']));
-    // Calendar sync (99996): account linking, calendar choice, direction and schedule on the card.
+    // Calendar sync (99990): account linking, calendar choice, direction and schedule on the card.
     for (const kind of ['google_calendar', 'outlook_calendar']) {
       expect(keys(kind)).toEqual(expect.arrayContaining(['client_id', 'account_email', 'oauth_redirect_uri',
         'calendar_ids', 'direction', 'sync_enabled', 'sync_interval_minutes', 'sync_window_past_days',

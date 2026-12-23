@@ -207,7 +207,7 @@ export function calendarListUrl(provider: CalendarProvider, calendarId: string, 
   return cursor && cursor.startsWith('https://graph.microsoft.com/') ? cursor : base;
 }
 
-/** Integration kinds for the two calendar providers (migration 99996). */
+/** Integration kinds for the two calendar providers (migration 99990). */
 export type CalendarKind = 'google_calendar' | 'outlook_calendar';
 export const CALENDAR_KINDS: readonly CalendarKind[] = ['google_calendar', 'outlook_calendar'];
 export const calendarProviderOf = (kind: CalendarKind): CalendarProvider =>

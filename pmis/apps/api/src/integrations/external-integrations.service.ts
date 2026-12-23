@@ -75,7 +75,7 @@ const configSchema = z.object({
   record_automatically: z.boolean().optional(),
   allow_transcription: z.boolean().optional(),
   lobby_bypass: z.enum(['organizer', 'organization', 'organizationAndFederated', 'everyone', 'invited']).optional(),
-  // Google/Outlook calendar sync (99996): account linking and calendar choice are data,
+  // Google/Outlook calendar sync (99990): account linking and calendar choice are data,
   // client_secret/refresh_token live in the sealed envelope.
   account_email: z.string().trim().email().max(320).optional(),
   calendar_ids: z.array(z.string().trim().min(1).max(512)).max(50).optional(),
@@ -441,7 +441,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     return this.door(Prisma.sql`SELECT ext_settings_json() AS r`);
   }
 
-  /** Stored setting for a sibling integration service (calendar sync, 99996). */
+  /** Stored setting for a sibling integration service (calendar sync, 99990). */
   integrationSetting(kind: ExtKind): Promise<{ enabled: boolean; config: Json; secret: string | null }> {
     return this.setting(kind);
   }
@@ -450,7 +450,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     return this.door(sql);
   }
 
-  /** Scheduled-job access (migration 99996): the signed calendar_sync job reads the setting
+  /** Scheduled-job access (migration 99990): the signed calendar_sync job reads the setting
    *  through its own database door; no person and no request transaction are involved. */
   async integrationSettingForJob(kind: ExtKind, job: string): Promise<{ enabled: boolean; config: Json; secret: string | null }> {
     const r = await this.doorJob(Prisma.sql`SELECT cal_sync_job_setting(${kind}::text) AS r`, job);

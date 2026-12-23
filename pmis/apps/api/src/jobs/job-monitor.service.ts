@@ -25,7 +25,7 @@ const actionBody = z.object({
 
 /**
  * Point 26: the background-job monitor. One read model over job_runs (the
- * job_monitor_json door, migration 99997) with the operator controls beside
+ * job_monitor_json door, migration 99983) with the operator controls beside
  * it: automation on/off, the concurrency ceiling for bulk retry/replay, the
  * retry base and attempt ceiling, and the job_runs retention the daily
  * log_purge job applies. Retry and replay ride the existing carriers (mail

@@ -13,7 +13,7 @@ const root = join(__dirname, '..', '..', '..');
 const read = (p: string) => readFileSync(join(root, p), 'utf8');
 const REASON = 'calendar sync activation test';
 
-describe('Calendar sync helpers (migration 99996, point 25)', () => {
+describe('Calendar sync helpers (migration 99990, point 25)', () => {
   it('activation only: complete config has nothing missing, empty lists every value', () => {
     const cfg = calendarSyncConfig({
       client_id: 'client-1', calendar_ids: ['primary', 'primary', ' team '],
@@ -81,10 +81,10 @@ describe('Calendar sync helpers (migration 99996, point 25)', () => {
   });
 });
 
-describe('Calendar sync wiring (migration 99996)', () => {
+describe('Calendar sync wiring (migration 99990)', () => {
   it('migration and mirror match; kinds, doors, RLS, job and KEEP are wired', () => {
-    const migration = read('apps/api/prisma/migrations/99996_calendar_sync_google_outlook/migration.sql');
-    expect(read('db/sql/99996_calendar_sync_google_outlook.sql')).toBe(migration);
+    const migration = read('apps/api/prisma/migrations/99990_calendar_sync_google_outlook/migration.sql');
+    expect(read('db/sql/99990_calendar_sync_google_outlook.sql')).toBe(migration);
     for (const needle of [
       "'google_calendar'", "'outlook_calendar'", 'calendar_sync_links',
       'calendar_sync_runs', 'calendar_oauth_states', 'cal_sync_job_setting',
@@ -102,7 +102,7 @@ describe('Calendar sync wiring (migration 99996)', () => {
   });
 });
 
-describe('Calendar sync journey with mock providers (migration 99996)', () => {
+describe('Calendar sync journey with mock providers (migration 99990)', () => {
   afterEach(() => { vi.unstubAllGlobals(); });
 
   function harness(enabled = true) {

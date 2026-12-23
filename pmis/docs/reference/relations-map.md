@@ -77,6 +77,7 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 | Company compliance (expired, expiring, missing) | Company documents and types | computed on read (`company_compliance`) | none stored | derived; feeds the red chip and the daily alert |
 | Daily plans, rows and columns | Entity locks (`entity_locks`, `entity_column_locks`) | lock table (0565, used by 0566) | `entity_kind`, `target_id` | set with a reason; checked by `dp_for_change` |
 | Warehouse items and movements | Entity locks (`entity_locks`, `entity_column_locks`) | lock table (0565) | `entity_kind`, `target_id` | set with a reason; System Admins exempt |
+| List values | State kind (`list_values.kind`, 99995) and colour overrides (`state_kinds.colours`, 99996) | stored kind (the closed eight) + guarded setting | `kind`, `state_kind_colours_json()` | the kind is picked per value in Settings > Lists (suggested from the label); the overrides are edited in Settings > State colours; a kind is never colour alone (icon + label) |
 | Company contacts, company documents | Contractor company (`external_parties`) | foreign key (0745) | `party_id` | chosen; hidden with `is_active`, never deleted |
 | Company documents | Company document types (`company_document_types`, Settings) | foreign key (0745) | `type_code` | chosen; "required for" company types seeded empty |
 | Company compliance (expired, expiring, missing) | Company documents and types | computed on read (`company_compliance`) | none stored | derived; feeds the red chip and the daily alert |
@@ -199,7 +200,7 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 ## 5. Appendix: every foreign key (parent, then children)
 
 <!-- generated:fk-appendix:start -->
-Generated from the 1032 migration folders under `pmis/apps/api/prisma/migrations` on main
+Generated from the 1035 migration folders under `pmis/apps/api/prisma/migrations` on main
 (722 tables, 1124 foreign keys) by
 `pmis/tools/quality/architecture/generate-diagrams.mjs`; CI regenerates it on
 every push to main and fails on drift. The part in brackets is the

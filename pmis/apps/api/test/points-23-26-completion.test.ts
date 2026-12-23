@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { JobMonitorService } from '../src/jobs/job-monitor.service';
 import { PushService } from '../src/push/push.service';
 
-/** Points 23 and 26 completion (migration 99997): subscription actions, job monitor controls and bulk retry. */
+/** Points 23 and 26 completion (migration 99983): subscription actions, job monitor controls and bulk retry. */
 
 function fakeDb(answers: Record<string, unknown>[]) {
   const calls: string[] = [];

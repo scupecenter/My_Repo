@@ -1,6 +1,6 @@
--- 99997_push_subscriptions_job_monitor: points 23 and 26 completion.
--- Mirror: db/sql/99997_push_subscriptions_job_monitor.sql (kept identical to
--- prisma/migrations/99997_push_subscriptions_job_monitor/migration.sql).
+-- 99983_push_subscriptions_job_monitor: points 23 and 26 completion.
+-- Mirror: db/sql/99983_push_subscriptions_job_monitor.sql (kept identical to
+-- prisma/migrations/99983_push_subscriptions_job_monitor/migration.sql).
 --
 -- WHAT THIS CHANGES. (23) Web Push subscription management for the System
 -- Admin: a masked subscription list (person, endpoint host only, browser,
@@ -15,7 +15,7 @@
 -- audited; the daily log_purge job applies the retention through a job-only
 -- door. No second queue engine: the SKIP LOCKED engine, mail outbox retry
 -- and automation dead-letter replay stay the carriers. Additive, guarded,
--- RLS definer-only, data-reset KEEP. Sorts after 99996 so push_subscriptions,
+-- RLS definer-only, data-reset KEEP. Sorts after 99975 so push_subscriptions,
 -- job_runs, job_registry and the data-reset objects exist.
 
 CREATE TABLE IF NOT EXISTS public.job_monitor_controls (
@@ -208,7 +208,7 @@ BEGIN
   END IF;
 END $$;
 
--- Data-reset coverage: the controls row is operator state, KEEP (99996 pattern).
+-- Data-reset coverage: the controls row is operator state, KEEP (99983 pattern).
 DO $$
 DECLARE def text; marker text := '''api_tokens'', ';
 BEGIN
@@ -223,4 +223,4 @@ INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('push_subscriptions_job_monitor_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'push_subscriptions_job_monitor',
           'tables', jsonb_build_array('job_monitor_controls')),
-        'Points 23 and 26 completion (migration 99997).');
+        'Points 23 and 26 completion (migration 99983).');

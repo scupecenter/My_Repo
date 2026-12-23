@@ -5,7 +5,7 @@ export function DashboardSkeleton() {
   const { t } = useTranslation();
   const block = (h: string, w = "w-full") => <div className={`${h} ${w} rounded bg-card2 motion-safe:animate-pulse`} aria-hidden />;
   return (
-    <div className="space-y-4" data-testid="dash-skeleton" role="status" aria-busy="true" aria-label={t("common.loading")}>
+    <div className="space-y-4" data-testid="dash-skeleton" data-surface="executive" role="status" aria-busy="true" aria-label={t("common.loading")}>
       <div className="space-y-2">{block("h-8", "w-56")}{block("h-4", "w-96 max-w-full")}</div>
       <div className="flex gap-2">{block("h-9", "w-28")}{block("h-9", "w-28")}{block("h-9", "w-28")}</div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

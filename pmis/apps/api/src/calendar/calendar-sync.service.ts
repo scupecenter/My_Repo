@@ -36,7 +36,7 @@ interface LinkRow {
 }
 
 /**
- * Google Calendar / Outlook two-way sync (migration 99996, point 25) on the
+ * Google Calendar / Outlook two-way sync (migration 99990, point 25) on the
  * external-integrations framework: off by default, a System Admin links the
  * account from Settings (OAuth authorization-code flow, refresh token sealed
  * in the secret envelope and renewed automatically), picks calendars from the

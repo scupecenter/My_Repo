@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpCode, Post, Put } from '@nestjs/common';
 import { JobMonitorService } from '../jobs/job-monitor.service';
 
 /**
- * Point 26: background-job monitoring screen doors (migration 99997).
+ * Point 26: background-job monitoring screen doors (migration 99983).
  * GET reads the monitor, PUT saves the operator controls (concurrency,
  * retry, retention, automation switch), POST retries dead mail or replays
  * dead automation events in bulk. System Admin; doors audit.

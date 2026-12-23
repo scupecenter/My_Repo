@@ -2,7 +2,7 @@ import { Body, Controller, Get, Header, HttpCode, Param, Post } from '@nestjs/co
 import { CalendarSyncService } from '../calendar/calendar-sync.service';
 
 /**
- * Google Calendar / Outlook sync (migration 99996; System Admin): account
+ * Google Calendar / Outlook sync (migration 99990; System Admin): account
  * linking, calendar choice, connection test, two-way synchronization and the
  * run log. Kind is 'google_calendar' or 'outlook_calendar'; off until an
  * admin links the account, picks calendars and enables it.

@@ -301,9 +301,9 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 | api_tokens | KEEP | The personal API tokens of Settings > Security > API tokens (migration 0890): hash, prefix, scopes, end date, who made and who ended them. Access control and evidence, never deleted by a reset; the end of a token is a flag, not a delete. |
 | google_meet_meeting_links | KEEP | Google Meet link per Connect meeting (migration 99989): status, Google event id, Meet code and join link, error. Organisation record, never deleted by a reset. |
 | google_meet_connection_tests | KEEP | Recorded Google Meet connection tests (migration 99989): ok flag and detail. Evidence, never deleted by a reset. |
-| calendar_sync_links | KEEP | Google/Outlook calendar sync links (migration 99996): Connect meeting to external event, stamps and status. Organisation record, never deleted by a reset. |
-| calendar_sync_runs | KEEP | Recorded calendar synchronization and connection-test runs (migration 99996): status, counts and error. Evidence, never deleted by a reset. |
-| calendar_oauth_states | KEEP | Single-use hashed OAuth states for calendar account linking (migration 99996). Access-control evidence, never deleted by a reset. |
+| calendar_sync_links | KEEP | Google/Outlook calendar sync links (migration 99990): Connect meeting to external event, stamps and status. Organisation record, never deleted by a reset. |
+| calendar_sync_runs | KEEP | Recorded calendar synchronization and connection-test runs (migration 99990): status, counts and error. Evidence, never deleted by a reset. |
+| calendar_oauth_states | KEEP | Single-use hashed OAuth states for calendar account linking (migration 99990). Access-control evidence, never deleted by a reset. |
 | ext_integration_settings | KEEP | External integration settings (migration 4296): SCIM, e-signature, ERP and release switches, config and encrypted secrets. Organisation configuration, off by default. |
 | intfw_connections | KEEP | Generic integration connections (migration 9991): provider config and vault-encrypted secrets. Organisation configuration, off by default, like `ext_integration_settings`. |
 | intfw_events | LOG | Integration framework event journal (migration 9991): connection test, rotation and enable/disable outcomes. |
@@ -448,6 +448,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | ai_semantic_state | DELETE | Semantic index (9735): the per-source ingestion watermarks and last-run state - wiped on every reset; the ticks re-seed the rows on their next run. |
 | ai_visual_inspections | DELETE | AI visual-inspection requests and drafts (12234, ISDP-09): working review data, wiped on every reset; the quality photos themselves are untouched. Door table, no app grant. |
 | register_links | KEEP | Declared links between registers (configuration, 0409): one row per link field. |
+| link_types | KEEP | The kinds of link between two records (0922, FR-2): configuration, edited in Settings through admin_save_link_type, with a reason and an audit row. |
+| record_links | KEEP | The record-to-record link mirror (0922, FR-2): derived from the declared register links and kept current by a trigger; a reset deletes register records and the trigger drops their links, so nothing is cleared here. |
 | alert_rule_fires | LOG | Alert-rule firing journal: one row per rule, period and target (0342). |
 | pmo_dashboards | KEEP | Dashboards created from a PMO template (10285). |
 | pmo_user_prefs | KEEP | Per-user PMO prefs: favourite dashboard, PMO role, last filter (10286). |
