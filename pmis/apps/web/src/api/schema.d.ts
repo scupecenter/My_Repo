@@ -24864,6 +24864,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/state-kind-colours": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The state-kind colour overrides (L4-4, 0.15.99996)
+         * @description 0.15.99996. Every signed-in user. The `state_kinds.colours` setting: one colour per kind, or null for the shared default tone. The eight reconciled kinds default to null; the ten PMO kinds carry their named colours.
+         */
+        get: operations["getStateKindColours"];
+        /**
+         * Save the state-kind colour overrides (L4-4, 0.15.99996)
+         * @description 0.15.99996. System Admin (403 `action_forbidden` otherwise), reason, If-Match on the version, audited `state_kind_colours_update`. Partial: a kind left out keeps its colour. An unknown kind is a field error; a colour that is not #RRGGBB or null is a field error; saving the same values is 409 `invalid_transition`.
+         */
+        put: operations["saveStateKindColours"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/scoped": {
         parameters: {
             query?: never;
@@ -62428,10 +62452,10 @@ export interface components {
                 /** @description 0.15.244. The colour set for the value in Settings, Lists (#RRGGBB); null when none. Display only. */
                 colour?: string | null;
                 /**
-                 * @description 0.15.1382 (FR-4). The state kind of the list value; drives the shared state chip. Display only.
+                 * @description 0.15.1382 (FR-4), widened by 0.15.99995. The state kind of the list value; drives the shared state chip. Display only.
                  * @enum {string}
                  */
-                kind?: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral";
+                kind?: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral" | "lock";
             }[];
         };
         /** @description 0.12.5 (Q104). The list catalogue a list field reads. */
@@ -62509,12 +62533,12 @@ export interface components {
             groups: string[];
             sort_order: number;
             is_active: boolean;
+            colour?: string | null;
             /**
-             * @description 0.15.1382 (FR-4). The state kind of the value: drives the shared state chip. A fixed set; default neutral.
+             * @description The reconciled state kind (0.15.99995); lock stays lock with its distinct colour.
              * @enum {string}
              */
-            kind: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral";
-            colour?: string | null;
+            kind: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral" | "lock";
             is_default?: boolean;
             parent_code?: string | null;
             deactivate_reason?: string | null;
@@ -62586,13 +62610,10 @@ export interface components {
             sort_order?: number;
             is_active?: boolean;
             colour?: string | null;
+            /** @enum {string} */
+            kind?: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral" | "lock";
             is_default?: boolean;
             parent_code?: string | null;
-            /**
-             * @description 0.15.1382 (FR-4). Absent = neutral.
-             * @enum {string}
-             */
-            kind?: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral";
             reason: string;
         };
         ListValuePatch: {
@@ -62603,13 +62624,10 @@ export interface components {
             sort_order?: number;
             is_active?: boolean;
             colour?: string | null;
+            /** @enum {string} */
+            kind?: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral" | "lock";
             is_default?: boolean;
             parent_code?: string | null;
-            /**
-             * @description 0.15.1382 (FR-4). Absent = unchanged.
-             * @enum {string}
-             */
-            kind?: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral";
             reason: string;
         };
         LegacyConversionProposal: {
@@ -68309,6 +68327,25 @@ export interface components {
             value: unknown;
             /** @enum {string|null} */
             scope: "user" | "device" | "project" | "global" | "system" | null;
+        };
+        StateKindColours: {
+            /** @description One colour per kind (#RRGGBB) or null for the shared default tone. The eight reconciled kinds (open, progress, waiting, done, late, rejected, neutral, lock) plus the ten PMO kinds (pmo_on_track, pmo_at_risk, pmo_late, pmo_gate_pass, pmo_gate_conditional, pmo_gate_kill, pmo_risk_low, pmo_risk_medium, pmo_risk_high, pmo_risk_critical). */
+            colours: {
+                [key: string]: string | null;
+            };
+            /** @description ETag (If-Match). */
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            /** Format: uuid */
+            updated_by?: string | null;
+        };
+        StateKindColoursInput: {
+            colours: {
+                [key: string]: string | null;
+            };
+            reason: string;
+            version: number;
         };
         /** @description 0.15.9152 (P-18). The rows of one settings list. */
         ScopedSettingsList: {
@@ -121725,6 +121762,54 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getStateKindColours: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The colour overrides. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StateKindColours"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    saveStateKindColours: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StateKindColoursInput"];
+            };
+        };
+        responses: {
+            /** @description The saved overrides. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StateKindColours"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
     };
