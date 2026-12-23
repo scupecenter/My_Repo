@@ -238,7 +238,7 @@ describe('export', () => {
     }));
     renderApp(<ExportViewButton testid="ev" source="sites" filters={{ region_id: '1' }} columns={['site_code', 'site_name']} />);
     await u.click(screen.getByTestId('ev'));
-    await waitFor(() => expect(body.view).toEqual({ source: 'sites', filters: { region_id: '1' }, columns: ['site_code', 'site_name'] }));
+    await waitFor(() => expect(body.view).toEqual({ source: 'sites', filters: { region_id: '1' }, columns: ['site_code', 'site_name'], include_totals: true }));
     expect(body.parts).toBeUndefined();
     // and the dialog surfaces a 422
     server.use(http.post(`${API_BASE}/exports/master`, () => HttpResponse.json({ type: 'x', title: 'Bad', status: 422, code: 'validation_failed', errors: [{ path: '/as_of', code: 'future_date' }] }, { status: 422 })));
