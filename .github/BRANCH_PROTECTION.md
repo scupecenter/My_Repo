@@ -113,3 +113,16 @@ which is worse than the gate being advisory for one more merge cycle:
   required check while it keeps its `paths:` filter; it runs on every push to `main`
   and on pull requests touching architecture inputs, with no base-branch filter so
   stacked carriers get the same drift gate as main-based ones.
+
+
+## Merge batches and superseded runs (2026-12-22)
+
+The 8 required checks are unchanged. `ci.yml` and `security.yml` also trigger
+on `merge_group` (`checks_requested`), so a GitHub merge queue can be enabled
+without a workflow change; until then merges run in batches: the merge owner
+takes carriers that are green 8/8 on their exact head, merges them serially,
+and only the next carrier in the batch is updated over the new `main`.
+Superseded workflow runs (an older pull-request head, merge-queue group, or
+main head) cancel automatically; the newest head always runs the full 8
+required checks, so cancellation never hides a failure on the head that
+merges.
