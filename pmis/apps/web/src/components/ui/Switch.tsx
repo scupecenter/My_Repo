@@ -24,12 +24,13 @@ interface SwitchProps {
   value?: string;
   required?: boolean;
   className?: string;
+  title?: string;
   'aria-label'?: string;
   'aria-describedby'?: string;
   'data-testid'?: string;
 }
 
-export function Switch({ label, description, saved = false, className = '', id, name, value,
+export function Switch({ label, description, saved = false, className = '', title, id, name, value,
   checked, defaultChecked, onChange, disabled, readOnly, required,
   'aria-label': ariaLabel, 'aria-describedby': describedByProp, 'data-testid': testId }: SwitchProps) {
   const { t } = useTranslation();
@@ -43,7 +44,7 @@ export function Switch({ label, description, saved = false, className = '', id, 
     onChange?.({ target, currentTarget: target } as ChangeEvent<HTMLInputElement>);
   };
   return (
-    <span dir={uiDir()} className={['flex items-start gap-3 text-sm', disabled ? 'opacity-60' : '', className].filter(Boolean).join(' ')}>
+    <span dir={uiDir()} title={title} className={['flex items-start gap-3 text-sm', disabled ? 'opacity-60' : '', className].filter(Boolean).join(' ')}>
       <RadixSwitch.Root id={rootId} name={name} value={value} required={required}
         checked={checked} defaultChecked={defaultChecked} onCheckedChange={handle}
         disabled={disabled} data-testid={testId}

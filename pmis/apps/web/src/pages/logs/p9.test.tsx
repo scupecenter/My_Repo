@@ -39,7 +39,7 @@ describe('Mail delivery screen', () => {
     await u.click(await screen.findByTestId('cols-menu'));
     expect(await screen.findByTestId('mail-th-attempts')).toBeInTheDocument();
     await u.click(await screen.findByTestId('col-row-attempts'));
-    await u.click(within(screen.getByTestId('col-row-attempts')).getByRole('checkbox'));
+    await u.click(within(screen.getByTestId('col-row-attempts')).getByRole('switch'));
     await waitFor(() => expect(screen.queryByTestId('mail-th-attempts')).toBeNull());
     localStorage.clear();
   });
