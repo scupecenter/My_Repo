@@ -514,7 +514,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     onSelectedChange: setPicked,
     enableRowSelection: (r) => !r.id.startsWith("tmp-"),
   });
-  const sortedItems = engine.sortedRows.map((r) => r.original);
+  const sortedItems = useMemo(() => engine.sortedRows.map((r) => r.original), [engine.sortedRows]);
   const listScrollRef = useRef<HTMLDivElement>(null);
   const listVirt = useEngineVirtualizer({ count: sortedItems.length, scrollRef: listScrollRef, density: tbl.density });
   const numericVisible = tbl.cols.filter((c) => engineCols.find((x) => x.id === c.id)?.numeric);
@@ -903,7 +903,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       {/* P8: the column-lock controls live in the More menu; this dialog picks the column, the reason dialog below asks why */}
       <FormDialog open={pickOpen} onClose={() => setPickOpen(false)} title={t("registers.column_lock")} description={t("registers.column_lock_select")} testid="register-column-locks" withReason={false} danger
         submitTestid="register-column-lock-continue" submitLabel={t("registers.column_lock")} disabled={!colPick} onSubmit={() => { setPickOpen(false); setColDlg({ code: colPick, locked: true }); }}>
-        <select className="input w-full" aria-label={t("registers.column_lock_select")} data-testid="register-column-lock-select" value={colPick} onChange={(e) => setColPick(e.target.value)}>
+        <select className="input w-full" aria-label={t("registers.column_lock_select")} data-testid="register-column-lock-select" value={colPick} onInput={(e) => setColPick(e.currentTarget.value)} onChange={(e) => setColPick(e.target.value)}>
           <option value="">{t("registers.column_lock_select")}</option>
           {def.fields.filter((x) => !x.read_only && !x.locked).map((x) => <option key={x.code} value={x.code}>{fieldLabel(x, i18n.language)}</option>)}
         </select>

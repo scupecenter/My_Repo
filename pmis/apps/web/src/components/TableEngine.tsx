@@ -20,7 +20,7 @@ import {
   observeElementRect,
   type VirtualizerOptions,
 } from '@tanstack/react-virtual';
-import { useLayoutEffect, useMemo, useReducer, useState, type RefObject } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useReducer, useState, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 import { computeTotal, type TotalFn } from '@/lib/columnTotals';
 import type { Density } from '@/lib/tablePrefs';
@@ -205,11 +205,14 @@ export function useTableEngine<T>(opts: TableEngineOptions<T>) {
   const sortedRows = table.getSortedRowModel().rows;
   const pageRows = pageSize ? table.getPaginationRowModel().rows : sortedRows;
 
-  const toggleSort = (id: string, multi: boolean) => {
-    const col = table.getColumn(id);
-    if (!col?.getCanSort()) return;
-    col.toggleSorting(undefined, multi);
-  };
+  const toggleSort = useCallback(
+    (id: string, multi: boolean) => {
+      const col = table.getColumn(id);
+      if (!col?.getCanSort()) return;
+      col.toggleSorting(undefined, multi);
+    },
+    [table],
+  );
 
   /** Totals of the numeric columns over the filtered (not just paged) rows. */
   const totals = (fn: TotalFn = 'sum'): Record<string, number | null> =>
