@@ -1105,7 +1105,7 @@ export const useM365OAuthStart = (kind: string) => useMutation<{ authorize_url: 
 export const useM365OAuthCallback = (kind: string) => useMutation<{ connected: boolean }, ApiError, { code: string; state: string; reason: string }>({
   mutationFn: (body) => api.post(`/settings/integrations/external/${kind}/files/oauth/callback`, { body }),
 });
-export type M365Library = { id: string; name: string; drive_type: string | null; web_url: string | null; quota_total: number | null; quota_used: number | null; selected: boolean };
+type M365Library = { id: string; name: string; drive_type: string | null; web_url: string | null; quota_total: number | null; quota_used: number | null; selected: boolean };
 export const useM365Libraries = (kind: string, enabled: boolean) => useQuery({ queryKey: ['m365-libraries', kind], retry: false, enabled, queryFn: () => api.get<{ kind: string; selected_drive_id: string | null; items: M365Library[] }>(`/settings/integrations/external/${kind}/files/libraries`) });
 export const useM365DefaultFolders = (kind: string) => {
   const qc = useQueryClient();
