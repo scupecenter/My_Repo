@@ -185,6 +185,16 @@ afterAll(async () => {
 });
 
 describe('connect mobile server (9732)', () => {
+  // The 99985 build guard closes the exchange door after a burst of refused
+  // attempts counted globally over 15 minutes; parallel test files share the
+  // database, so isolate these exchange tests from that shared counter.
+  async function resetBuildGuard() {
+    await db.query(`DELETE FROM mobile_build_attempts WHERE door = 'exchange'`);
+    await db.query(
+      `UPDATE settings SET value = value || '{"exchange_per_15min":500}'::jsonb, updated_at = now()
+        WHERE key = 'mobile.build_guard'`);
+  }
+
   it('mobile.features is declared in the settings registry when the registry has landed', async () => {
     const reg = await db.query(`SELECT to_regclass('public.settings_registry') AS t`);
     if (!reg.rows[0].t) return; // settings registry (#3907) not merged yet; 9732 declares the key when it is present
@@ -377,6 +387,7 @@ describe('connect mobile server (9732)', () => {
     svc.fetchImpl = (async () => new Response(JSON.stringify({ access_token: 'fake' }), { status: 200 })) as typeof fetch;
     const fcmTest = await admin.api.call('post', '/settings/connect-mobile-test', { provider: 'fcm' });
     expect(fcmTest.body).toMatchObject({ provider: 'fcm', ok: true });
+    await resetBuildGuard();
     // Build configuration: token write-only and sealed, never returned.
     const cfg = await admin.api.call('put', '/settings/connect-mobile-build', {
       enabled: true, owner: 'scupecenter', repo: 'My_Repo', ref: 'main',
@@ -489,6 +500,7 @@ describe('connect mobile server (9732)', () => {
     const svc = app.get(ConnectMobileService);
     const realFetch = svc.fetchImpl;
     const realOidc = svc.oidcVerifyImpl;
+    await resetBuildGuard();
     // Build configuration on, both workflows entered.
     expect((await admin.api.call('put', '/settings/connect-mobile-build', {
       enabled: true, owner: 'scupecenter', repo: 'My_Repo', ref: 'main',
