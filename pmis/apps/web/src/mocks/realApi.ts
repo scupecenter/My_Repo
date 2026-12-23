@@ -10,6 +10,11 @@ import { HYBRID, isRealJob } from '@/lib/hybrid';
 export const REAL_API_AUTH_USERS = [
   // Steering committee (migration 12340): the unified screen and its decision doors pass through to the real server.
   ['get', '/steering-committee'],
+  ['get', '/steering-committee/unification'],
+  ['put', '/steering-committee/unification/settings'],
+  ['post', '/steering-committee/unification/backfill'],
+  ['post', '/steering-committee/unification/proposals'],
+  ['post', '/steering-committee/unification/decisions'],
   ['put', '/steering-committee'],
   ['put', '/steering-committee/settings'],
   ['post', '/steering-committee/activation-wipe'],
