@@ -412,13 +412,10 @@ historical exceptions so the gate can run on any tree.
 | 99991 | steering_connect_bridge_guard | #4050 (Connect-bridge FK/triggers for 12340; 12340 replays before 2120_meetings in lexicographic order so connect_meetings does not exist yet; guard also declares steering.committee in the settings registry, registers the steering_committee job and grants the reset role on the steering tables; it defines no function or table and no policy applies to PUBLIC, so the 9997 policy sweep and 9998 definer patch stay final) |
 | 99993 | committee_policy_links_guard | #3980 (late binding for 10602: project_register_links projects FK and settings-registry declarations for committee.policy_links and projects.register_links; 10602 replays before 9643 projects and 9639 settings registry in lexicographic order; defines no function or table and no policy applies to PUBLIC, so the 9997 policy sweep and 9998 definer patch stay final) |
 | 99994 | integration_circuit_deadletter | #4068 (architecture audit item 45: circuit breaker per integration with threshold/open/half-open settings, automated dead-letter requeue with audit + alert on the event bus, ERP and outbound queues, visible OAuth refresh-token expiry; sorts after 9991/9576/4298 so every table it touches exists) |
-<<<<<<< HEAD
 | 99985 | ai_key_clear_test_audit | #4057 (clear a provider key with reason, step-up and audit; AI connection test audit; renumbered from 9981, keeper of 99985; sorts after the AI settings doors it patches and before the 9998 definer patch) |
 | 99990 | google_meet_search_path | #4057 (drop pg_temp from the google_meet definer search_paths, S1; sorts after 99989 google_meet and before the 9998 definer patch) |
-=======
 | 99995 | state_kind_column | #3923 (renumbered from 10021 on rebase: 1382 already added list_values.kind with a seven-kind CHECK; this late migration widens it to the closed eight incl. lock) |
 | 99996 | state_kind_colours | #3923 (renumbered from 10022 on rebase; sorts after the 9639 settings registry so the state_kinds.colours declaration lands in the same carrier) |
->>>>>>> origin/main
 
 | 9997 | rls_policy_roles | #4065 (Strix 2026-12-18: no RLS policy applies to PUBLIC; 9997 sorts after every migration open at triage time except 9998 definer doors and 9999 catalogue-only, neither of which creates a policy, so the ALTER POLICY sweep is final in lexicographic order and app_grants.sql re-runs it at every deploy) |
 | 10285 | pmo_dashboard_templates | #3977 (PMO dashboard templates) |

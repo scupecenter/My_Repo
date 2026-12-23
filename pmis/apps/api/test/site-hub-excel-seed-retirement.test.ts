@@ -232,8 +232,8 @@ describe('Site Hub Excel seed retirement (9911)', () => {
       const col = await one(
         `SELECT letter, header, structure_origin, site_master_sections::text AS sections FROM master_columns WHERE ord = 9911`,
       );
-            expect(col.letter).toBe('ZZ9911');
-expect(col.header).toBe('Review probe / 9911');
+      expect(col.letter).toBe('ZZ9911');
+      expect(col.header).toBe('Review probe / 9911');
       expect(col.structure_origin).toBe('review');
       expect(col.sections).toBe('{cw}');
       expect(

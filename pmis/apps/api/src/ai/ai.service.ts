@@ -442,14 +442,6 @@ export class AiService {
     const b = parse(z.object({ provider: z.enum(["local", "external"]) }).strict(), raw);
     await this.access.requireAdmin("ai", "edit");
     await this.stepUp.require(auth);
-    const { cfg, keys } = await this.connection();
-    const p = cfg.providers[b.provider];
-    const model = providerModel(p);
-    if (!p?.endpoint_url || !model) throw problems.validation([{ path: `/providers/${b.provider}`, code: "invalid", message: "Save an endpoint and a default model first." }]);
-    if (b.provider === "external" && !cfg.external_allowed) throw problems.validation([{ path: "/external_allowed", code: "invalid", message: "The external provider is locked (external_allowed is off)." }]);
-    // The hard daily cost cap binds the connection ping too (99987): a configured cap is never
-    // bypassed by testing, and an external ping with a cap but no price is refused like any call.
-    await this.hardCostGate(await this.platformSettings(), await this.governanceSettings(), b.provider, model, 64, 64);
     const started = Date.now();
     try {
       const { cfg, keys } = await this.connection();
@@ -457,6 +449,10 @@ export class AiService {
       const model = providerModel(p);
       if (!p?.endpoint_url || !model) throw problems.validation([{ path: `/providers/${b.provider}`, code: "invalid", message: "Save an endpoint and a default model first." }]);
       if (b.provider === "external" && !cfg.external_allowed) throw problems.validation([{ path: "/external_allowed", code: "invalid", message: "The external provider is locked (external_allowed is off)." }]);
+      // The hard daily cost cap binds the connection ping too (99987): a configured cap is never
+      // bypassed by testing, and an external ping with a cap but no price is refused like any call.
+      // Inside the try, so a cap refusal is audited like every other test outcome (9981).
+      await this.hardCostGate(await this.platformSettings(), await this.governanceSettings(), b.provider, model, 64, 64);
       const bounded = boundedProvider(p, Date.now() + AI_CALL_BUDGET_MS);
       if (!bounded) throw new Error("timeout budget spent");
       await callModel(b.provider, bounded, model, keys[b.provider], "Reply with the single word: OK");
