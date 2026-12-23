@@ -146,16 +146,12 @@ services:
   coturn:
     image: coturn/coturn:4.6.3@sha256:71c3c990283385567f11794ee692e3a47b66fd9b0bb39e42afbe776e331dd888
     restart: unless-stopped
-    command:
-      - --use-auth-secret
-      - --static-auth-secret=${TURN_SECRET:-}
-      - --realm=${SERVER_NAME:-localhost}
-      - --listening-port=3478
-      - --min-port=49152
-      - --max-port=49252
-      - --no-tls
-      - --no-dtls
-      - --fingerprint
+    # TURN_EXTERNAL_IP (setup.sh, optional): the public IPv4 relay candidates advertise when the host is
+    # behind NAT; empty keeps coturn on its own interface addresses (direct public host).
+    environment:
+      TURN_SECRET: ${TURN_SECRET:-}
+      TURN_EXTERNAL_IP: ${TURN_EXTERNAL_IP:-}
+    entrypoint: ["/bin/sh", "-c", "exec turnserver --use-auth-secret --static-auth-secret=$$TURN_SECRET --realm=${SERVER_NAME:-localhost} --listening-port=3478 --min-port=49152 --max-port=49252 --no-tls --no-dtls --fingerprint $${TURN_EXTERNAL_IP:+--external-ip=$$TURN_EXTERNAL_IP}"]
     ports:
       - "3478:3478"
       - "3478:3478/udp"

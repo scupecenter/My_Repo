@@ -4958,7 +4958,10 @@
     "device_mic_failed": "Microphone could not be opened. Allow microphone access in the browser and test again.",
     "device_cam_ok": "Camera is working; you should see yourself above.",
     "device_cam_failed": "Camera could not be opened. Allow camera access in the browser and test again.",
-    "device_level": "Microphone level"
+    "device_level": "Microphone level",
+    "turn_ready": "TURN relay (coturn) is part of this deployment; clients receive time-limited TURN credentials with the room token.",
+    "turn_missing": "No TURN relay in this deployment; calls behind a restrictive NAT or firewall may fail. The embedded deployment ships coturn.",
+    "turn_ports": "Ports to open: TURN 3478 UDP/TCP, TURN relay 49152-49252/udp, LiveKit media 7881/tcp and 50000-50100/udp. Signaling goes through this site at /livekit."
   },
   "metset": {
     "title": "Meetings",

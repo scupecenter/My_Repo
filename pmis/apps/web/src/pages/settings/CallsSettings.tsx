@@ -119,6 +119,10 @@ export function CallsSettings() {
         </p>
         <p className="mt-1 text-sm" data-testid="callset-mode-state">{t(cfg.data.mode === 'embedded' ? 'callset.mode_embedded' : 'callset.mode_cloud')}</p>
         {cfg.data.mode === 'embedded' && <p className="mt-1 text-sm text-mute" data-testid="callset-embedded-state">{t(cfg.data.embedded_available ? 'callset.embedded_ready' : 'callset.embedded_missing')}</p>}
+        <p className="mt-1 text-sm text-mute" data-testid="callset-turn-state">
+          {t(cfg.data.turn_available ? 'callset.turn_ready' : 'callset.turn_missing')}
+          <span className="block text-xs" data-testid="callset-turn-ports">{t('callset.turn_ports')}</span>
+        </p>
         <p className="mt-1 text-sm" data-testid="callset-health">
           {t('callset.health')}: {t(`callset.health_${cfg.data.health.status}`)}
           {cfg.data.health.last_test_at && <span className="ms-1 text-xs text-mute">{fmtDateTime(cfg.data.health.last_test_at, i18n.language === 'ar' ? 'ar' : 'en')}</span>}

@@ -40,4 +40,10 @@ for v in SYSTEM_NGINX_SSL_CACHE SYSTEM_NGINX_API_ZONE SYSTEM_NGINX_AUTH_ZONE SYS
 done
 ok "web entrypoint passes every nginx template value"
 grep -q 'limit_req_zone' "$HERE/web-entrypoint.sh" && grep -q 'limit_conn_zone' "$HERE/web-entrypoint.sh" && ok "web entrypoint defines the rate-limit zones" || bad "web entrypoint defines no zones"
+for p in '"7881:7881"' '"50000-50100:50000-50100/udp"' '"3478:3478"' '"3478:3478/udp"' '"49152-49252:49152-49252/udp"'; do
+  grep -qF "$p" "$C" || bad "compose does not publish call port $p"
+done
+ok "compose publishes LiveKit media and coturn TURN ports (7881, 50000-50100/udp, 3478, 49152-49252/udp)"
+grep -q '^TURN_EXTERNAL_IP=' "$ENV" || bad ".env has no TURN_EXTERNAL_IP line"
+ok ".env carries TURN_EXTERNAL_IP (empty unless the host is behind NAT)"
 echo "docker config: all checks passed"

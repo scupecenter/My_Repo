@@ -90,6 +90,9 @@ describe('connect calls (8064)', () => {
     // Embedded LiveKit is the default mode: ready with no cloud url/key entered (99990).
     expect(within(page).getByTestId('callset-mode-state')).toBeInTheDocument();
     expect(within(page).getByTestId('callset-embedded-state')).toBeInTheDocument();
+    expect(within(page).getByTestId('callset-turn-state')).toHaveTextContent('TURN relay (coturn)');
+    expect(within(page).getByTestId('callset-turn-ports')).toHaveTextContent('3478');
+    expect(within(page).getByTestId('callset-turn-ports')).toHaveTextContent('49152-49252');
     expect(within(page).getByTestId('callset-config-state').textContent).not.toContain('Server ,');
     await u.click(within(page).getByTestId('callset-enabled'));
     await u.click(within(page).getByTestId('callset-save'));
