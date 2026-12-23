@@ -2,11 +2,14 @@
 #   merged-system.md - merged code on main only, generated from the C4 export
 #   full-system.md   - merged + unmerged, every component tagged merged/open #PR
 # plus the relations-map foreign-key appendix, generated from the current
-# migrations. Runs on EVERY push to main (every merge, no path filter) and
-# on pull requests that touch architecture inputs (no base-branch filter:
-# stacked carriers get the same gate as main-based ones): regeneration must match
-# the committed files byte for byte and full-system tags must match live
-# GitHub carrier states, otherwise the job fails on drift.
+# migrations. Runs on push to main only when the architecture paths below
+# change (pmis/docs/architecture/**, the API migrations, the architecture
+# tooling, or this workflow), nightly, and on manual dispatch. It does not
+# run on pull requests (owner decision 2026-12-22: pull requests run only
+# the 8 required checks), so drift is caught on the main push that changes
+# those paths or on the nightly run: regeneration must match the committed
+# files byte for byte and full-system tags must match live GitHub carrier
+# states, otherwise the job fails on drift.
 name: Architecture diagrams
 
 on:
@@ -48,7 +51,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          # On a carrier, stale tags block. On main, a tag that just merged is
+          # On schedule/dispatch, stale tags block. On a main push, a tag that just merged is
           # the expected result of the merge itself: report it and regenerate
           # (artifact below) instead of failing main's exact head (audit item 7).
           if [ "${{ github.event_name }}" = "push" ]; then
