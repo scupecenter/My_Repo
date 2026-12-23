@@ -266,7 +266,12 @@ describe('signed template identity (item 4)', () => {
 
   it('unsigned legacy templates follow the settings; a required signature refuses them', () => {
     const kv = new Map<string, string>([['template_id', 'TPL-SITES'], ['version', '3']]);
-    expect(verifyTemplateIdentity(kv, ['Data']).status).toBe('legacy_unsigned');
+    // Default (12418): a signature is required, so an unsigned template is refused.
+    expect(verifyTemplateIdentity(kv, ['Data']).status).toBe('missing');
+    applyExcelSecuritySettings({ require_signed_template: false, allow_legacy_unsigned: true });
+    try {
+      expect(verifyTemplateIdentity(kv, ['Data']).status).toBe('legacy_unsigned');
+    } finally { resetExcelSecuritySettings(); }
     applyExcelSecuritySettings({ require_signed_template: true });
     try {
       expect(verifyTemplateIdentity(kv, ['Data']).status).toBe('missing');

@@ -6,6 +6,7 @@ import { memoryStorage } from 'multer';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
+import { UploadConcurrencyInterceptor } from '../common/upload-concurrency';
 import { DocumentsService, HARD_MAX_BYTES } from './documents.service';
 import { LibraryService } from './library.service';
 import { ZipService } from './zip.service';
@@ -39,7 +40,7 @@ export class DocumentsController {
 
   @Post('tasks/:id/slots/:slotId/files')
   @HttpCode(201)
-  @UseInterceptors(upload())
+  @UseInterceptors(UploadConcurrencyInterceptor, upload())
   uploadFile(@Auth() auth: AuthContext, @Param('id') id: string, @Param('slotId') slotId: string, @UploadedFile() file: Uploaded, @Body() body: Record<string, unknown> | undefined) {
     return this.docs.upload(auth, id, slotId, file, body);
   }
@@ -63,7 +64,7 @@ export class DocumentsController {
 
   @Post('registers/:key/records/:id/slots/:slotId/files')
   @HttpCode(201)
-  @UseInterceptors(upload())
+  @UseInterceptors(UploadConcurrencyInterceptor, upload())
   uploadRecordFile(
     @Auth() auth: AuthContext, @Param('key') key: string, @Param('id') id: string, @Param('slotId') slotId: string, @UploadedFile() file: Uploaded,
     @Body() body: Record<string, unknown> | undefined,
@@ -84,7 +85,7 @@ export class DocumentsController {
 
   @Post('photo-slots/daily-plan/files')
   @HttpCode(201)
-  @UseInterceptors(upload())
+  @UseInterceptors(UploadConcurrencyInterceptor, upload())
   uploadDailyPlanPhoto(@UploadedFile() file: Uploaded, @Body() body: Record<string, unknown> | undefined) {
     return this.docs.uploadDailyPlanPhoto(file, body);
   }
@@ -101,7 +102,7 @@ export class DocumentsController {
 
   @Post('photo-slots/status-update/files')
   @HttpCode(201)
-  @UseInterceptors(upload())
+  @UseInterceptors(UploadConcurrencyInterceptor, upload())
   uploadStatusUpdatePhoto(@UploadedFile() file: Uploaded, @Body() body: Record<string, unknown> | undefined) {
     return this.docs.uploadStatusUpdatePhoto(file, body);
   }

@@ -134,13 +134,12 @@ export class IntegrityService implements OnApplicationBootstrap, OnModuleDestroy
       const prev = await this.lastAnchor(r.log);
       r = await inTx(async (tx) => (await tx.$queryRaw<RunRow[]>(Prisma.sql`SELECT ${COLS} FROM log_integrity_finish(${id}::uuid, ${prev ? JSON.stringify(prev) : null}::jsonb) r`))[0]!);
       if (r.status !== 'failed' && r.head_hash && Number(r.to_seq) > 0) {
-        try {
-          const ref = await this.appendAnchor(r);
-          await inTx((tx) => tx.$executeRaw(Prisma.sql`SELECT log_integrity_set_anchor(${id}::uuid, ${ref}::text)`));
-          r.anchor_ref = ref;
-        } catch (e) {
-          this.log.warn(`anchor not written: ${e instanceof Error ? e.message.split('\n')[0] : 'unknown'}`);
-        }
+        // Fail closed (item 33): a finished run whose head could not be anchored
+        // outside the database is a failed run, never a silent ok - the catch below
+        // marks it failed through log_integrity_fail and the error propagates.
+        const ref = await this.appendAnchor(r);
+        await inTx((tx) => tx.$executeRaw(Prisma.sql`SELECT log_integrity_set_anchor(${id}::uuid, ${ref}::text)`));
+        r.anchor_ref = ref;
       }
       return runDto(r);
     } catch (e) {
@@ -165,13 +164,13 @@ export class IntegrityService implements OnApplicationBootstrap, OnModuleDestroy
     const lines = text.split('\n').filter((x) => x.trim() !== '');
     const last = lines[lines.length - 1];
     if (!last) return null;
-    try {
-      const j = JSON.parse(last) as { seq?: unknown; hash?: unknown };
-      if (typeof j.seq !== 'number' || typeof j.hash !== 'string') return null;
-      return { seq: j.seq, hash: j.hash, ref: `anchor-${l}.jsonl#${lines.length}:${sha(last).slice(0, 16)}` };
-    } catch {
-      return null;
+    // A present but unreadable anchor is tampering or corruption, not "no anchor":
+    // fail closed instead of finishing the run without the anchor check.
+    const j = JSON.parse(last) as { seq?: unknown; hash?: unknown };
+    if (typeof j.seq !== 'number' || typeof j.hash !== 'string') {
+      throw new Error(`anchor file for the ${l} log is corrupt`);
     }
+    return { seq: j.seq, hash: j.hash, ref: `anchor-${l}.jsonl#${lines.length}:${sha(last).slice(0, 16)}` };
   }
 
   private async appendAnchor(r: RunRow): Promise<string> {

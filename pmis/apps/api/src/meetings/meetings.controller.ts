@@ -1,12 +1,13 @@
 import { Body, Controller, Get, Headers, HttpCode, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
+import { IdempotencyService } from '../db/idempotency.service';
 import { MeetingDto, MeetingsService, MeetingSummaryDto, PresenceMap, SiteMeetingSummary, SiteMeetingView } from './meetings.service';
 
 // M3 (2120): meetings in Connect.
 @Controller()
 export class MeetingsController {
-  constructor(private readonly meetings: MeetingsService) {}
+  constructor(private readonly meetings: MeetingsService, private readonly idem: IdempotencyService) {}
 
   @Get('meetings/features')
   features(): Promise<Record<string, unknown>> {
@@ -40,8 +41,10 @@ export class MeetingsController {
 
   @Post('meetings')
   @HttpCode(201)
-  create(@Auth() auth: AuthContext, @Body() body: unknown): Promise<MeetingDto> {
-    return this.meetings.create(auth, body);
+  create(@Auth() auth: AuthContext, @Headers('idempotency-key') key: string | undefined, @Body() body: unknown): Promise<MeetingDto> {
+    // Item 34: a retried create replays the first meeting (one invite round);
+    // no key = unchanged.
+    return this.idem.run(auth.user.id, 'createMeeting', key, body ?? null, () => this.meetings.create(auth, body));
   }
 
   @Get('meetings/:id')
@@ -74,8 +77,8 @@ export class MeetingsController {
 
   @Post('meetings/:id/decisions')
   @HttpCode(201)
-  addDecision(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown): Promise<MeetingDto> {
-    return this.meetings.addDecision(auth, id, body);
+  addDecision(@Auth() auth: AuthContext, @Param('id') id: string, @Headers('idempotency-key') key: string | undefined, @Body() body: unknown): Promise<MeetingDto> {
+    return this.idem.run(auth.user.id, `addMeetingDecision:${id}`, key, body ?? null, () => this.meetings.addDecision(auth, id, body));
   }
 
   @Post('meetings/decisions/:id/task')

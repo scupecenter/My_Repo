@@ -1,14 +1,29 @@
-# gitleaks configuration: the default rules plus an allowlist for known synthetic values.
-# The project uses synthetic data only (pmis/owner-answers-2026-11-04.md). API test files carry fake keys and
-# passwords for throwaway test databases, and the capacity sizer uses a browser storage key name.
+# gitleaks configuration: the default rules plus a narrow allowlist for known synthetic values.
+# The project uses synthetic data only (pmis/owner-answers-2026-11-04.md). Security slice item 29:
+# the API test path is no longer allowlisted as a whole - only the named test files that carry
+# fake keys/passwords for throwaway test databases are listed, each also fingerprinted in
+# .gitleaksignore, so a secret in any other (or any new) test file is caught. The sham/ spellings
+# are the same files under their future path in the git history scan.
 [extend]
 useDefault = true
 
 [allowlist]
-description = "Synthetic test values and non-secret identifiers"
+description = "Synthetic test values in named files and non-secret identifiers"
 paths = [
-  '''sham/apps/api/test/.*\.ts''',
-  '''pmis/apps/api/test/.*\.ts''',   # the same files under their old path, in the git history scan
+  '''(pmis|sham)/apps/api/test/calc-admin\.test\.ts''',
+  '''(pmis|sham)/apps/api/test/documents-unit\.test\.ts''',
+  '''(pmis|sham)/apps/api/test/helpers\.ts''',
+  '''(pmis|sham)/apps/api/test/inbound-integrations\.test\.ts''',
+  '''(pmis|sham)/apps/api/test/log-hygiene\.test\.ts''',
+  '''(pmis|sham)/apps/api/test/session-context\.test\.ts''',
+  '''(pmis|sham)/apps/api/test/user-invitations\.test\.ts''',
+  '''(pmis|sham)/apps/api/test/users\.test\.ts''',
+  '''(pmis|sham)/apps/api/test/ai-foundation\.test\.ts''',
+  '''(pmis|sham)/apps/api/test/excel-security\.test\.ts''',
+  '''(pmis|sham)/apps/api/test/external-integrations\.test\.ts''',
+  '''(pmis|sham)/apps/api/test/inbound-extensions\.test\.ts''',
+  '''(pmis|sham)/apps/api/test/inbound-files\.test\.ts''',
+  '''(pmis|sham)/apps/api/test/sales-readiness\.test\.ts''',
 ]
 regexes = [
   '''gsdn-pmis-sizing-scenarios-v1''',

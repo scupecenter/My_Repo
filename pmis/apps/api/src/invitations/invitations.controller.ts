@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
   HttpCode,
   Param,
   Post,
@@ -12,12 +13,13 @@ import {
 import type { Request, Response } from "express";
 import { Auth, Public } from "../auth/decorators";
 import type { AuthContext } from "../auth/auth.types";
+import { IdempotencyService } from "../db/idempotency.service";
 import { InvitationDto, InvitationsService } from "./invitations.service";
 
 /** Admin side: /users/invitations. Registered before UsersController so that it is not read as /users/{user_id}. */
 @Controller("users/invitations")
 export class InvitationsController {
-  constructor(private readonly invitations: InvitationsService) {}
+  constructor(private readonly invitations: InvitationsService, private readonly idem: IdempotencyService) {}
 
   @Get()
   list(@Query() query: Record<string, unknown>) {
@@ -28,9 +30,12 @@ export class InvitationsController {
   @HttpCode(201)
   create(
     @Auth() auth: AuthContext,
+    @Headers("idempotency-key") key: string | undefined,
     @Body() body: unknown,
   ): Promise<InvitationDto> {
-    return this.invitations.create(auth, body);
+    // Item 34: a retried create replays the first invitation (one mail, one
+    // token); no key = unchanged.
+    return this.idem.run(auth.user.id, "createInvitation", key, body ?? null, () => this.invitations.create(auth, body));
   }
 
   @Post(":id/resend")
@@ -38,9 +43,10 @@ export class InvitationsController {
   resend(
     @Auth() auth: AuthContext,
     @Param("id") id: string,
+    @Headers("idempotency-key") key: string | undefined,
     @Body() body: unknown,
   ): Promise<InvitationDto> {
-    return this.invitations.resend(auth, id, body);
+    return this.idem.run(auth.user.id, `resendInvitation:${id}`, key, body ?? null, () => this.invitations.resend(auth, id, body));
   }
 
   @Post(":id/revoke")

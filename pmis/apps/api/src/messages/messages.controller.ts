@@ -1,11 +1,13 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query, Req, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Patch, Post, Put, Query, Req, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
 import type { Request, Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth, Public } from '../auth/decorators';
 import { RateLimiter } from '../auth/rate-limiter';
+import { IdempotencyService } from '../db/idempotency.service';
 import { problems } from '../common/problem';
+import { UploadConcurrencyInterceptor } from '../common/upload-concurrency';
 import { ExportAction } from '../security/export-lock';
 import { CHAT_MAX_FILE_BYTES, MessageAttachmentDto, MessageContactsDto, MessageTaskProposalDto, MessageThreadDto, MessageThreadSummaryDto, MessagesService } from './messages.service';
 import type { Query as QueryParams } from '../common/query';
@@ -16,7 +18,7 @@ type Uploaded = { buffer: Buffer; originalname: string } | undefined;
 
 @Controller('messages')
 export class MessagesController {
-  constructor(private readonly messages: MessagesService, private readonly limiter: RateLimiter) {}
+  constructor(private readonly messages: MessagesService, private readonly limiter: RateLimiter, private readonly idem: IdempotencyService) {}
 
   @Get('contacts')
   contacts(@Auth() auth: AuthContext): Promise<MessageContactsDto> {
@@ -38,8 +40,10 @@ export class MessagesController {
 
   @Post('threads')
   @HttpCode(201)
-  start(@Auth() auth: AuthContext, @Body() body: unknown): Promise<MessageThreadDto> {
-    return this.messages.start(auth, body);
+  start(@Auth() auth: AuthContext, @Headers('idempotency-key') key: string | undefined, @Body() body: unknown): Promise<MessageThreadDto> {
+    // Item 34: a retried first message replays the created thread instead of
+    // opening a duplicate; no key = unchanged.
+    return this.idem.run(auth.user.id, 'startMessageThread', key, body ?? null, () => this.messages.start(auth, body));
   }
 
   @Get('threads/:id')
@@ -49,8 +53,8 @@ export class MessagesController {
 
   @Post('threads/:id/replies')
   @HttpCode(201)
-  reply(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown): Promise<MessageThreadDto> {
-    return this.messages.reply(auth, id, body);
+  reply(@Auth() auth: AuthContext, @Param('id') id: string, @Headers('idempotency-key') key: string | undefined, @Body() body: unknown): Promise<MessageThreadDto> {
+    return this.idem.run(auth.user.id, `replyMessageThread:${id}`, key, body ?? null, () => this.messages.reply(auth, id, body));
   }
 
   @Post('threads/:id/read')
@@ -94,7 +98,7 @@ export class MessagesController {
 
   @Post('uploads')
   @HttpCode(201)
-  @UseInterceptors(attachmentUpload())
+  @UseInterceptors(UploadConcurrencyInterceptor, attachmentUpload())
   upload(@Auth() auth: AuthContext, @UploadedFile() file: Uploaded): Promise<MessageAttachmentDto> {
     return this.messages.upload(auth, file);
   }
