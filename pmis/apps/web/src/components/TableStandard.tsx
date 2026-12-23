@@ -38,27 +38,32 @@ export function TableToolbar({ testid, views, search, filter, extra, count, swit
   primary?: ReactNode;
   more?: ReactNode;
 }) {
+  const { t } = useTranslation();
   return (
-    <div role="toolbar" className="mb-3 flex flex-wrap items-center gap-2" data-testid={testid} data-table-standard={kind}
+    <div role="toolbar" className="toolbar-one-size mb-3 flex flex-wrap items-center gap-x-4 gap-y-2" data-testid={testid} data-table-standard={kind}
       data-has-search={search ? '' : undefined} data-has-filter={filter ? '' : undefined} data-has-views={views ? '' : undefined}
       data-has-columns={columns ? '' : undefined} data-has-density={density || layout ? '' : undefined} data-has-display={display || layout ? '' : undefined}
       data-has-layout={layout ? '' : undefined}
       data-has-export={exporter ? '' : undefined}>
-      {views}
-      {search}
-      {filter}
-      {extra}
-      <span className="ms-auto flex flex-wrap items-center gap-2">
+      <div role="group" aria-label={t('tstd.group_find')} data-toolbar-group="find" className="flex flex-wrap items-center gap-2">
+        {views}
+        {search}
+        {filter}
+        {extra}
+      </div>
+      <div role="group" aria-label={t('tstd.group_view')} data-toolbar-group="view" className="ms-auto flex flex-wrap items-center gap-2">
         {count}
         {switcher}
         {layout}
-        {primary}
         {columns}
         {density}
         {display}
+      </div>
+      <div role="group" aria-label={t('tstd.group_actions')} data-toolbar-group="actions" className="flex flex-wrap items-center gap-2">
+        {primary}
         {exporter}
         {more}
-      </span>
+      </div>
     </div>
   );
 }
