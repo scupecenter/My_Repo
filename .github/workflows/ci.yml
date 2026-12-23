@@ -389,6 +389,15 @@ jobs:
         run: |
           node pmis/tools/checks/check-eslint-disables.mjs
           node --test pmis/tools/checks/check-eslint-disables.test.mjs
+      # Decision 520 unification guards: database-door ratchet (no new raw SQL
+      # outside db/engines, no new PMO->DbService), Single Owner (no new
+      # decisions/proposals table, rule engine, table component or channel
+      # adapter), Schema-Driven screens (no new admin_set_* door or settings
+      # page) and the four PMO facades. Shrink-only baselines.
+      - name: Unification guards (decision 520)
+        run: |
+          node pmis/tools/checks/check-unification-guards.mjs
+          node --test pmis/tools/checks/check-unification-guards.test.mjs
 
   installer:
     name: Installer scripts (syntax and shellcheck)

@@ -1,0 +1,95 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { checkUnification } from './check-unification-guards.mjs';
+
+const baseline = {
+  proposalDecisionTables: ['structure_proposals'],
+  ruleEngineFiles: ['pmis/apps/api/src/settings/alert-rules.service.ts'],
+  tableComponents: ['TableEngine.tsx', 'StandardTable.tsx'],
+  channelAdapterFiles: ['pmis/apps/api/src/notifications/channel-registry.ts'],
+  adminSetFunctions: ['admin_set_existing'],
+  settingsPages: ['ExistingSettings.tsx'],
+  pmoFacades: { planning: ['pmo-wbs'], governance: [], risk: ['pmo-risk'], reporting: [] },
+};
+const arch = { rawSqlOutsideDbEngines: ['pmis/apps/api/src/legacy/old.service.ts'], pmoDirectDb: [] };
+
+function fixture(files) {
+  const root = mkdtempSync(join(tmpdir(), 'unify-'));
+  for (const [path, text] of Object.entries(files)) {
+    const full = join(root, path);
+    mkdirSync(join(full, '..'), { recursive: true });
+    writeFileSync(full, text);
+  }
+  return root;
+}
+const clean = {
+  'pmis/apps/api/src/settings/alert-rules.service.ts': 'export const x = "admin_set_existing structure_proposals steering_decisions";',
+  'pmis/apps/api/src/legacy/old.service.ts': 'const q = db.$queryRaw; ',
+  'pmis/apps/api/src/pmo-wbs/a.ts': 'export const a = 1;',
+  'pmis/apps/api/src/pmo-risk/b.ts': 'export const b = 1;',
+  'pmis/apps/web/src/components/TableEngine.tsx': "import { createTable } from '@tanstack/react-table';",
+  'pmis/apps/web/src/components/StandardTable.tsx': 'export const t = 1;',
+  'pmis/apps/web/src/pages/settings/ExistingSettings.tsx': 'export const s = 1;',
+};
+
+test('clean tree passes', () => {
+  assert.deepEqual(checkUnification(fixture(clean), baseline, arch), []);
+});
+
+test('new raw SQL outside db/engines fails (area 4)', () => {
+  const root = fixture({ ...clean, 'pmis/apps/api/src/orders/o.service.ts': 'db.$queryRaw`SELECT 1`;' });
+  const f = checkUnification(root, baseline, arch);
+  assert.equal(f.length, 1);
+  assert.match(f[0], /new raw SQL/);
+});
+
+test('new PMO direct DbService import fails (area 4)', () => {
+  const root = fixture({ ...clean, 'pmis/apps/api/src/pmo-wbs/c.ts': "import { DbService } from '../db/db.service';" });
+  assert.match(checkUnification(root, baseline, arch)[0], /direct PMO->DbService/);
+});
+
+test('new proposals table outside steering_* fails (guardrail 1)', () => {
+  const root = fixture({ ...clean, 'pmis/apps/api/src/x/x.service.ts': 'const t = "budget_proposals";' });
+  assert.match(checkUnification(root, baseline, arch)[0], /budget_proposals/);
+});
+
+test('new rule-engine file fails (guardrail 1)', () => {
+  const root = fixture({ ...clean, 'pmis/apps/api/src/jobs/rule-engine.service.ts': 'export const r = 1;' });
+  assert.match(checkUnification(root, baseline, arch)[0], /rule-engine file/);
+});
+
+test('new table component and stray TanStack import fail (area 6)', () => {
+  const root = fixture({
+    ...clean,
+    'pmis/apps/web/src/components/FancyTable.tsx': "import { createTable } from '@tanstack/react-table';",
+  });
+  const f = checkUnification(root, baseline, arch);
+  assert.equal(f.length, 2);
+});
+
+test('new channel adapter outside the registry fails (area 3)', () => {
+  const root = fixture({ ...clean, 'pmis/apps/api/src/mail/telegram.adapter.ts': 'export const a = 1;' });
+  assert.match(checkUnification(root, baseline, arch)[0], /channel adapter/);
+});
+
+test('new admin_set_* door and settings page fail (guardrail 2)', () => {
+  const root = fixture({
+    ...clean,
+    'pmis/apps/api/src/settings/new.service.ts': 'const fn = "admin_set_brand_new";',
+    'pmis/apps/web/src/pages/settings/BrandNewSettings.tsx': 'export const s = 1;',
+  });
+  const f = checkUnification(root, baseline, arch);
+  assert.equal(f.length, 2);
+  assert.match(f.join('\n'), /admin_set_brand_new/);
+  assert.match(f.join('\n'), /BrandNewSettings/);
+});
+
+test('PMO folder in no facade, or in two, fails (area 8)', () => {
+  const root = fixture({ ...clean, 'pmis/apps/api/src/pmo-new/d.ts': 'export const d = 1;' });
+  assert.match(checkUnification(root, baseline, arch)[0], /no facade/);
+  const dup = { ...baseline, pmoFacades: { ...baseline.pmoFacades, governance: ['pmo-wbs'] } };
+  assert.match(checkUnification(fixture(clean), dup, arch)[0], /two facades/);
+});
