@@ -20,6 +20,14 @@ VALUES ('automation.control_tower',
   'Automation Control Tower: unified rule-engine switches/priorities and silent-failure thresholds (99962). Changed only through admin_set_automation_tower_settings.', now())
 ON CONFLICT (key) DO NOTHING;
 
+-- Central settings registry (9639): declare the seeded key once with its complete
+-- seed default, owner door, screen and consumers, so completeness stays empty.
+INSERT INTO public.settings_registry
+  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+  ('automation.control_tower', 'automation', 'object', '{"enabled": true, "silent_enabled": true, "notify_admins": true, "heartbeat_stale_minutes": 180, "success_stale_hours": 48, "connector_stale_hours": 48, "alert_repeat_hours": 24, "scan_interval_minutes": 15, "engines": {"automation_flows": {"enabled": true, "priority": 10}, "alert_rules": {"enabled": true, "priority": 20}, "derive_rules": {"enabled": true, "priority": 30}, "link_triggers": {"enabled": true, "priority": 40}}}'::jsonb, 'admin_set_automation_tower_settings', '/settings/automation-tower', 'Automation Control Tower (migration 99962): unified rule-engine switches and priorities plus silent-failure thresholds for jobs, loops, connectors and automation. Defaults preserve today''s behaviour (all on).',
+   'automation control tower (99962): key seeded by this migration, declared with its complete seed default', now(), ARRAY['global'], '{"required_keys":["enabled","silent_enabled","notify_admins","heartbeat_stale_minutes","success_stale_hours","connector_stale_hours","alert_repeat_hours","scan_interval_minutes","engines"]}'::jsonb, '{"control":"json","section":"automation-tower","label_en":"Automation Control Tower","label_ar":"برج مراقبة الأتمتة","order":102}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/automation-tower","en":"Automation Control Tower screen","ar":"شاشة برج مراقبة الأتمتة"}]'::jsonb)
+ON CONFLICT (key) DO NOTHING;
+
 CREATE TABLE IF NOT EXISTS public.automation_silent_alerts (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   kind text NOT NULL CHECK (kind IN ('job_heartbeat','job_success','connector_seen','automation_success')),
@@ -282,6 +290,22 @@ BEGIN
       || 'automation_silent_alerts_json(), automation_health_word() TO sham_app';
   END IF;
 END $$;
+
+-- Data reset coverage: automation_silent_alerts is KEEP (silent-failure alert
+-- state and history, like security_alerts; a reset never deletes it).
+-- data_reset_plan() is patched in place (0361 pattern), never redefined;
+-- docs/ops/data-reset.md carries the same decision row.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''automation_silent_alerts''' IN def) = 0 THEN
+    IF position('''data_quality_alerts''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: data_quality_alerts anchor was not found'; END IF;
+    def := replace(def, '''data_quality_alerts''', '''data_quality_alerts'', ''automation_silent_alerts''');
+    EXECUTE def;
+  END IF;
+END $$;
+GRANT SELECT, UPDATE ON public.automation_silent_alerts TO pmis_reset_owner;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('automation_control_tower_applied', 'workflow', NULL,
