@@ -33,37 +33,76 @@ export async function aiPlatformCallerContext(db: DbService): Promise<AiPlatform
 }
 
 /**
- * Live estimated-cost counter for the current day (soft stop): every completed
- * model call records its estimated cost (bytes/4 tokens at the configured
- * per-1k price, or the registry price on the governance carrier); the gate
- * refuses NEW calls once the day's estimate reaches the effective daily limit,
- * while a call already in flight finishes (soft stop, never a mid-call abort).
- * In-process by design: it is the live counter, the ai_calls audit remains the
- * durable record; a restart re-zeroes the estimate, never the audit.
+ * Durable estimated-cost ledger (99987): every completed model call stamps its estimated cost on
+ * its ai_calls row (est_cost), and the day's spend is the sum of those rows. The counter therefore
+ * survives restarts and is shared by every process - it never re-zeroes. The gate refuses a new
+ * call before it starts when the spend plus this call's estimate would pass the daily hard cap.
  */
-class AiCostMeter {
-  private day = "";
-  private spent = 0;
-  private calls = 0;
-  private roll(): void {
-    const today = new Date().toISOString().slice(0, 10);
-    if (today !== this.day) { this.day = today; this.spent = 0; this.calls = 0; }
-  }
-  record(estimatedCost: number): void {
-    this.roll();
-    if (estimatedCost > 0) this.spent += estimatedCost;
-    this.calls += 1;
-  }
-  spentToday(): number { this.roll(); return this.spent; }
-  snapshot(p: AiPlatformSettings, limit: number): Record<string, unknown> {
-    this.roll();
-    return { day: this.day, calls: this.calls, ...costBudget(p, this.spent, limit) };
-  }
+export async function aiCostSpentToday(db: DbService): Promise<{ spent: number; calls: number }> {
+  // Spend and count both come through the ai_cost_today definer door: ai_calls itself is
+  // closed to the app role (REVOKE ALL in app_grants), so counting it directly would fail.
+  const rows = await db.tx.$queryRaw<{ r: { spent?: string | number; calls?: number } | null }[]>(
+    Prisma.sql`SELECT public.ai_cost_today() AS r`);
+  return { spent: Number(rows[0]?.r?.spent ?? 0), calls: Number(rows[0]?.r?.calls ?? 0) };
 }
-export const aiCostMeter = new AiCostMeter();
+
+/** ARCH46-25: the same durable ledger summed over the calendar month, behind its own definer
+ * door (99998), for the monthly hard cap. */
+export async function aiCostSpentThisMonth(db: DbService): Promise<{ spent: number; calls: number }> {
+  const rows = await db.tx.$queryRaw<{ r: { spent?: string | number; calls?: number } | null }[]>(
+    Prisma.sql`SELECT public.ai_cost_month() AS r`);
+  return { spent: Number(rows[0]?.r?.spent ?? 0), calls: Number(rows[0]?.r?.calls ?? 0) };
+}
+
+export async function aiCostSnapshot(db: DbService, p: AiPlatformSettings, limit: number): Promise<Record<string, unknown>> {
+  const { spent, calls } = await aiCostSpentToday(db);
+  // ARCH46-25: the monthly cap reads on the same snapshot as the daily one, from the same
+  // durable ledger, so every screen shows the same spend against the same two caps.
+  const month = await aiCostSpentThisMonth(db);
+  const monthBudget = costBudget(p, month.spent, p.limits.max_cost_per_month);
+  return {
+    day: new Date().toISOString().slice(0, 10), calls, durable: true, ...costBudget(p, spent, limit),
+    month: new Date().toISOString().slice(0, 7), month_calls: month.calls,
+    spent_this_month: monthBudget.spent_today, month_limit: monthBudget.limit,
+    month_remaining: monthBudget.remaining, month_state: monthBudget.state,
+  };
+}
+
+/** Worst-case estimate when fallback may try every reachable provider: the request is sent once
+ * per attempt, so it is priced at the dearest reachable provider with the request counted per
+ * attempt. An unpriced provider prices at 0 here; the caller refuses an unpriced external
+ * attempt outright while a cap is set, fallback included. Pure, so it is unit-provable. */
+export function worstCaseCallEstimate(requestBytes: number, responseAllowanceBytes: number, per1kPrices: number[]): number {
+  if (!per1kPrices.length) return 0;
+  return Math.max(...per1kPrices.map((per1k) => estimateCallCost(requestBytes * per1kPrices.length, responseAllowanceBytes, per1k)));
+}
+
+/** Settled estimated cost of a call that may have attempted several providers (fallback): the
+ * request is priced once per attempt at that attempt's own per-1k price, plus the response at
+ * the last attempt's price. Pricing every attempt at the last provider's price would drop a
+ * failed external attempt's spend from the durable ledger and let the hard cap under-count.
+ * Pure, so it is unit-provable. */
+export function settledCallCost(requestBytes: number, responseBytes: number, attemptPrices: number[]): number {
+  if (!attemptPrices.length) return 0;
+  return attemptPrices.reduce((sum, per1k) => sum + estimateCallCost(requestBytes, 0, per1k), 0)
+    + estimateCallCost(0, responseBytes, attemptPrices[attemptPrices.length - 1]!);
+}
 
 /** Estimated cost of one call from its byte sizes at a per-1k-token price (about 4 bytes per token). */
 export function estimateCallCost(requestBytes: number, responseBytes: number, costPer1kTokens: number): number {
   if (costPer1kTokens <= 0) return 0;
   return ((requestBytes + responseBytes) / 4 / 1000) * costPer1kTokens;
+}
+
+/**
+ * The hard daily cost cap, checked before a call starts: the durable spend plus this call's
+ * estimate (request + the response allowance) may not pass the limit. Null = the call may run;
+ * limit 0 = unlimited. Pure, so the refusal is unit-provable without a model.
+ */
+export function hardCostRefusal(spent: number, estimate: number, limit: number, period: "daily" | "monthly" = "daily"): string | null {
+  if (limit <= 0) return null;
+  if (spent + estimate <= limit) return null;
+  const window = period === "monthly" ? "this month" : "today";
+  const until = period === "monthly" ? "next month" : "tomorrow";
+  return `AI ${period} cost hard cap: estimated ${spent.toFixed(4)} already spent ${window} and this call is estimated at ${estimate.toFixed(4)}, over the ${period} limit of ${limit}; the call is refused until ${until} or an admin raises the limit`;
 }
