@@ -74,7 +74,7 @@ describe('approval engine (9920)', () => {
     )).rows.map((r: { code: string }) => r.code);
     expect(codes).toEqual(['approval_escalation', 'client_setup_overdue', 'ext_sync', 'jira_sync', 'pmo_report_schedules', 'pmo_ticks', 'task_due']);
     // P0-5: the one registry registers the new PMO loops OFF by default;
-    // approval_escalation is seeded OFF since 99985 (fail-closed like the
+    // approval_escalation is seeded OFF since 99972 (fail-closed like the
     // other three loops: activation only through the loop-activation
     // screen 99984, with approvals.engine as the second lock).
     const off = (await db.query(
@@ -186,7 +186,7 @@ describe('approval engine (9920)', () => {
     expect(contract).toContain('escalate_workdays');
   });
 
-  it('escalation E2E: engine off is a no-op, engine on notifies the holder once, scheduled loop runs it after guarded activation (99985)', async () => {
+  it('escalation E2E: engine off is a no-op, engine on notifies the holder once, scheduled loop runs it after guarded activation (99972)', async () => {
     const holder = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [5], modules: null });
     const site = await makeSite(db, 5);
     const taskId = await makeTask(db, site, 'A2', 'in_review');
