@@ -2816,7 +2816,8 @@
     "no": "لا",
     "soon_chip": "قريباً",
     "undo": "تراجع",
-    "error": "حدث خطأ ما. حاول مرة أخرى."
+    "error": "حدث خطأ ما. حاول مرة أخرى.",
+    "saved": "تم الحفظ."
   },
   "sites": {
     "title": "ماستر المواقع",
@@ -9824,7 +9825,9 @@
     "move_up": "تحريك {{code}} لأعلى",
     "move_down": "تحريك {{code}} لأسفل",
     "reorder_reason": "تغيير ترتيب القيم",
-    "quick_edit": "تعديل سريع {{code}} (الاسم، الإظهار أو الإخفاء)"
+    "quick_edit": "تعديل سريع {{code}} (الاسم، الإظهار أو الإخفاء)",
+    "kind": "النوع",
+    "kind_suggested": "النوع المقترح: {kind}"
   },
   "listErrors": {
     "critical_closed": "القائمة الحاسمة لا تقبل إلا خياراتها.",
@@ -21343,5 +21346,31 @@
   "meet.voice_listening": "جارٍ الاستماع…",
   "meet.voice_transcript": "التفريغ",
   "meet.voice_off": "صوت الاجتماعات معطّل في الإعدادات.",
-  "meet.voice_unsupported": "هذا المتصفح لا يدعم التعرّف على الكلام؛ اختر مزود خادم في الإعدادات."
+  "meet.voice_unsupported": "هذا المتصفح لا يدعم التعرّف على الكلام؛ اختر مزود خادم في الإعدادات.",
+  "state_colours": {
+    "title": "ألوان الحالات",
+    "note": "لون واحد لكل نوع، أو فارغ للّون الافتراضي المشترك. النوع ليس لونًا فقط أبدًا: الأيقونة والتسمية تبقيان دائمًا.",
+    "kind": "النوع",
+    "preview": "معاينة",
+    "override": "تجاوز",
+    "reset": "إعادة إلى الافتراضي",
+    "kind_open": "مفتوح",
+    "kind_progress": "قيد التنفيذ",
+    "kind_waiting": "بانتظار",
+    "kind_done": "منجز",
+    "kind_late": "متأخر",
+    "kind_rejected": "مرفوض",
+    "kind_neutral": "محايد",
+    "kind_lock": "مقفل",
+    "kind_pmo_on_track": "المشروع على المسار",
+    "kind_pmo_at_risk": "المشروع معرّض للخطر",
+    "kind_pmo_late": "المشروع متأخر",
+    "kind_pmo_gate_pass": "البوابة ناجحة",
+    "kind_pmo_gate_conditional": "البوابة مشروطة",
+    "kind_pmo_gate_kill": "البوابة مرفوضة",
+    "kind_pmo_risk_low": "خطر منخفض",
+    "kind_pmo_risk_medium": "خطر متوسط",
+    "kind_pmo_risk_high": "خطر مرتفع",
+    "kind_pmo_risk_critical": "خطر حرج"
+  }
 }

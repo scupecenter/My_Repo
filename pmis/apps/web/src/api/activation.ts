@@ -129,7 +129,7 @@ export type VoiceMeetingSettings = {
   store_transcript: boolean; retention_days: number;
   has_secret: boolean; version: number;
 };
-export type VoiceMeetingSave = Omit<VoiceMeetingSettings, 'has_secret' | 'version'> & {
+type VoiceMeetingSave = Omit<VoiceMeetingSettings, 'has_secret' | 'version'> & {
   secret?: string; clear_secret?: boolean; reason: string; version: number };
 export const useVoiceMeetingSettings = () =>
   useQuery({ queryKey: ['activation-voice-meeting'], retry: false,
