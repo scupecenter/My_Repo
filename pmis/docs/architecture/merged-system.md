@@ -107,7 +107,7 @@ flowchart TB
 | Worker | - | Same API binary, PROCESS_ROLE=worker, no HTTP port (src/main.ts) |
 | Database | - | PostgreSQL 16, RLS, definer functions, audit; 238 Prisma models, 35 enums; 1044 migrations + 1044 numbered db/sql mirrors |
 | Object Storage | - | Documents/photos; MinIO template in infra, @aws-sdk/client-s3 in api deps |
-| OpenAPI Contract | - | pmis/contracts/openapi.yaml: 2226 paths, 2782 operations, 5.55 MB |
+| OpenAPI Contract | - | pmis/contracts/openapi.yaml: 2233 paths, 2791 operations, 5.57 MB |
 | Shared Contracts Package | - | pmis/packages/contracts: 16 files, src/index.ts 11 KB |
 
 ## Relationships

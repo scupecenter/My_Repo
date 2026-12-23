@@ -16,6 +16,7 @@ import { SmtpError, smtpSend } from './smtp';
 import type { UserMailPort } from '../common/user-mail.port';
 import { renderTemplate } from '../template-engine/template-engine';
 import { getTransport, runtimeTransport, saveTransport, smtpFromTransport } from '../db/transport-settings';
+import { redactString } from '../common/redact';
 
 /** One mail. `kind` is a lower-case code (for example `identity.email_verify`); `security_alert` is reserved for the database. */
 export interface MailMessage {
@@ -141,13 +142,18 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
       try {
         await this.db.client.$transaction(async (tx) => {
           await applyContext(tx, jobContext('mail_send'));
-          await tx.$queryRaw(Prisma.sql`SELECT mail_mark(${m.id}::uuid, ${r.outcome}::text, ${r.error}::text, ${r.messageId}::text)`);
+          // 99985: a suppressed address is marked suppressed, never sent or retried.
+          if (r.outcome === 'suppressed') {
+            await tx.$queryRaw(Prisma.sql`SELECT mail_mark_suppressed(${m.id}::uuid)`);
+          } else {
+            await tx.$queryRaw(Prisma.sql`SELECT mail_mark(${m.id}::uuid, ${r.outcome}::text, ${r.error}::text, ${r.messageId}::text)`);
+          }
         });
       } catch (e) {
         this.log.warn(`mail mark failed: ${e instanceof Error ? e.message.split('\n')[0] : 'unknown'}`);
       }
       if (r.outcome === 'sent') out.sent++;
-      else if (r.outcome === 'logged') out.logged++;
+      else if (r.outcome === 'logged' || r.outcome === 'suppressed') out.logged++;
       else out.failed++;
     }
     await this.runs.finish(run, out.failed > 0 && out.sent === 0 && out.logged === 0 ? 'failed' : 'ok', out.claimed, out.failed > 0 ? `${out.failed} mail(s) not delivered` : null,
@@ -156,7 +162,17 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
   }
 
   /** One attempt. Never throws; the outcome goes to mail_mark. */
-  private async deliver(m: { id: string; kind: string; to_address: string; subject: string; body_text: string }, cfg: MailConfig = this.cfg): Promise<{ outcome: 'sent' | 'logged' | 'failed' | 'rejected'; error: string | null; messageId: string | null }> {
+  private async deliver(m: { id: string; kind: string; to_address: string; subject: string; body_text: string }, cfg: MailConfig = this.cfg): Promise<{ outcome: 'sent' | 'logged' | 'failed' | 'rejected' | 'suppressed'; error: string | null; messageId: string | null }> {
+    // 99985 suppression before sending: checked at claim time as well as at
+    // enqueue (trigger), so an address suppressed while queued never sends.
+    // A missing door (migration not yet applied) fails open to today's
+    // behaviour only until 99985 lands; the enqueue trigger then covers it.
+    const suppressed = await this.db.client.$queryRaw<{ ok: boolean }[]>(
+      Prisma.sql`SELECT mail_is_suppressed(${m.to_address}::text) AS ok`).then((r) => r[0]?.ok === true).catch(() => false);
+    if (suppressed) {
+      this.log.warn(`mail suppressed (suppression list): ${m.kind} to ${maskAddress(m.to_address)}`);
+      return { outcome: 'suppressed', error: 'suppressed: address on the suppression list', messageId: null };
+    }
     if (!cfg.enabled) {
       this.log.log(`mail not sent (SMTP not configured): ${m.kind} to ${maskAddress(m.to_address)}`);
       return { outcome: 'logged', error: null, messageId: null };
@@ -179,7 +195,7 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
 
   /** No secret in a stored error: the password and user name are blanked if a server ever echoed them. */
   private scrub(s: string, cfg: MailConfig = this.cfg): string {
-    let out = s.slice(0, 300);
+    let out = redactString(s).slice(0, 300);
     for (const secret of [cfg.pass, cfg.user, this.cfg.pass, this.cfg.user]) if (secret && secret.length >= 3) out = out.split(secret).join('***');
     return out;
   }
@@ -229,8 +245,10 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
     if (!m) throw new ProblemException(409, 'invalid_transition', { detail: 'The test mail could not be taken from the queue.' });
     const r = await this.deliver(m, cfg);
     // a failed test is final (no retry): the admin sees the error now
-    const st = (await this.db.tx.$queryRaw<{ s: string }[]>(Prisma.sql`SELECT mail_mark(${id}::uuid, ${r.outcome === 'failed' ? 'rejected' : r.outcome}::text, ${r.error}::text, ${r.messageId}::text) AS s`))[0]?.s;
-    return { mail_id: id, outcome: st === 'sent' ? 'sent' : 'failed', error: r.error, to: maskAddress(m.to_address) };
+    const st = r.outcome === 'suppressed'
+      ? (await this.db.tx.$queryRaw<{ s: string }[]>(Prisma.sql`SELECT mail_mark_suppressed(${id}::uuid) AS s`))[0]?.s
+      : (await this.db.tx.$queryRaw<{ s: string }[]>(Prisma.sql`SELECT mail_mark(${id}::uuid, ${r.outcome === 'failed' ? 'rejected' : r.outcome}::text, ${r.error}::text, ${r.messageId}::text) AS s`))[0]?.s;
+    return { mail_id: id, outcome: st === 'sent' ? 'sent' : st === 'suppressed' ? 'suppressed' : 'failed', error: r.error, to: maskAddress(m.to_address) };
   }
 
   async outbox(q: Query) {
