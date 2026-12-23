@@ -54,8 +54,8 @@ DO $$ BEGIN
   END IF;
 END $$;
 
-INSERT INTO public.job_registry (code, label_en, label_ar, cadence)
-VALUES ('silent_failure_monitor', 'Silent failure monitor (jobs, loops, connectors, automation)',
+INSERT INTO public.job_registry (code, label_en, label_ar, cadence) VALUES
+  ('silent_failure_monitor', 'Silent failure monitor (jobs, loops, connectors, automation)',
         'مراقبة الفشل الصامت (مهام وحلقات وموصلات وأتمتة)', 'minutes')
 ON CONFLICT (code) DO NOTHING;
 
