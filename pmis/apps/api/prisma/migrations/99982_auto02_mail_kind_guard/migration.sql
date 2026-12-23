@@ -1,9 +1,9 @@
--- 99985_auto02_mail_kind_guard: the AUTO-02 predictive alert kind joins
+-- 99982_auto02_mail_kind_guard: the AUTO-02 predictive alert kind joins
 -- mail_kind_catalogue() (the 9957 in-place pattern), so Settings can offer
 -- it for mail; not recommended, nothing is mailed until an admin lists it.
 -- Late guard: 12701 replays before the 824 catalogue redefinition in
 -- lexicographic order, so the kind is patched in here, after it.
--- Mirror: apps/api/prisma/migrations/99985_auto02_mail_kind_guard/migration.sql
+-- Mirror: apps/api/prisma/migrations/99982_auto02_mail_kind_guard/migration.sql
 -- (kept byte-identical).
 SELECT set_config('app.region_ids', '*', true);
 

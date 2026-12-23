@@ -5,6 +5,7 @@ info:
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.12701 (2026-12-23, migration 12701, mirror `db/sql/12701_auto02_04_automation_suite.sql`): AUTO-02 predictive SLA alerts (configurable lead hours, default 48/24, PTW/HSE/DLP/PMO-gate sources, existing Teams/Slack/in-app channels, signed single-use one-tap approval), AUTO-03 zero-touch signed compliance PDF packs on committee/stage-gate/project-closure decisions (minutes, attendance, decision, approval chain, audit), AUTO-04 nightly PMIS/ERP/Jira reconciliation reported only on difference. All off by default, settings in Settings > Alerts > Automation suite, Jira token sealed write-only. Additive.
+    - 0.15.99985 (2026-12-23, migration 99985, mirror `db/sql/99985_security_completion.sql`): security completion. Additive, off by default where a switch exists. Secret registry: `GET /settings/secrets` (only the secrets the caller may view, never a value) and `POST /settings/secrets/{key}/rotation` (step-up plus the secret's own edit permission, reason, audited `secret_rotated`; rewrap, generate-once for the bounce signing secret, or 409 `invalid_transition` for replace-on-its-own-screen). Mail bounce: `GET`/`PUT /settings/mail-bounce` and `POST /settings/mail-bounce/suppressions` (step-up, reason, audited), plus the public signed `POST /mail/bounce-webhook` (HMAC-SHA256 `x-mail-signature` over `<x-mail-timestamp>.<raw body>`, 5-minute window, rate-limited, one uniform 401 refusal). Build guard: `GET`/`PUT /settings/build-guard` (dispatch/exchange/release ceilings, token TTL, exact `server_url` origin allowlist, the one build repository) and `POST /settings/build-guard/verify-token` (step-up; proves the stored token is a fine-grained Actions-only PAT on that one repository, 422 with findings otherwise, every verdict audited as a build attempt).
     - 0.15.99994 (2026-12-22, migration 99984, mirror `db/sql/99984_loop_activation_guard.sql`): safe activation for the four fail-closed scheduler loops (sales_readiness, ext_sync, jira_sync, approval_escalation), seeded OFF and never switched by the migration. `GET /settings/loop-activation` lists each loop with its prerequisites, missing keys, latest recorded test and can_activate; `POST /settings/loop-activation/{code}/tests` runs and records the activation test (reason, audited `loop_activation_test`, switches nothing); `PUT /settings/loop-activation/{code}` activates only with every prerequisite holding, a passing test in the last 24 hours, a reason, If-Match and a step-up (audited `loop_activation_update`), and refuses safely naming each missing condition otherwise; deactivation is always allowed with a reason. The generic `PUT /settings/job-registry` can no longer switch one of the four on. The approval_escalation tick now runs on the hourly step behind its registry switch.
     - 0.15.12612 (2026-12-22, migration 12612, mirror `db/sql/12612_client_branding_font_theme.sql`): client branding (white-label, Settings > Client Setup > Branding) gains `font_family` (`default`|`arabic_first`|`system`|`serif`, curated stacks shipped with the product, no external font fetched) and `default_theme` (`user`|`light`|`dark`|`system`, the theme a person with no choice of their own starts in; an explicit personal choice wins) inside the existing guarded `client.branding` setting. Both are optional on `PUT /settings/client-setup/branding` input (old clients keep saving; the database stores the defaults) and always present on the branding read and on the public `GET /ui/public/client-branding` fingerprint while it is served. Same door as 10860: System Admin or an all-regions delegate of `settings` edit, reason, step-up and If-Match, one `client_branding_update` audit row; reset to the built-in look is the same audited save with the defaults. No new table, key, permission or route. Additive, off by default.
     - 0.15.99996 (2026-12-12): state-kind colour overrides (L4-4, v2 wave 0, migrations 99995 and 99996). Additive. The setting `state_kinds.colours` (one colour per kind, or null for the shared default tone): `GET /settings/state-kind-colours` (every signed-in user) and `PUT /settings/state-kind-colours` (System Admin, reason, If-Match, audited `state_kind_colours_update`). The eight reconciled kinds default to null; the ten PMO kinds (project health on-track/at-risk/late, gate outcome pass/conditional/kill, risk low/medium/high/critical) carry their named colours. No new notification type, no grant change beyond the new functions.
@@ -66216,6 +66217,65 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /steering-committee/unification:
+    get:
+      tags: [pmo]
+      operationId: getSteeringCommitteeUnification
+      summary: Committee and decision unification status
+      description: '0.15.12623 (wave 5a). steering_* is the one actual reference; the answer carries the steering.unification settings, the link-ledger count and linked/total rows for each of the nine legacy committee/decision tables.'
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /steering-committee/unification/settings:
+    put:
+      tags: [pmo]
+      operationId: putSteeringCommitteeUnificationSettings
+      summary: Save committee and decision unification settings
+      description: '0.15.12623 (wave 5a). Settings edit with step-up and reason; switches for both mirror directions and each routing target. Audited; the answer is the unification status.'
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /steering-committee/unification/backfill:
+    post:
+      tags: [pmo]
+      operationId: postSteeringCommitteeUnificationBackfill
+      summary: Backfill legacy committee and decision links into steering
+      description: '0.15.12623 (wave 5a). Settings edit with step-up and reason; idempotent mirror of every unlinked legacy row into steering_*, nothing moved or deleted. The answer is the unification status.'
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /steering-committee/unification/proposals:
+    post:
+      tags: [pmo]
+      operationId: postSteeringCommitteeUnificationProposal
+      summary: Route one proposal through the unified steering reference
+      description: '0.15.12623 (wave 5a). Creates the proposal on steering_submissions and routes it to plc_decisions; the answer carries submission, committee and plc decision ids.'
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '201': {description: Created., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /steering-committee/unification/decisions:
+    post:
+      tags: [pmo]
+      operationId: postSteeringCommitteeUnificationDecision
+      summary: Route one decision through the unified steering reference
+      description: '0.15.12623 (wave 5a). Records the decision on steering_decisions and routes it to pmo_decision_register, plc_decisions and the initiation register; the answer carries every id and the SC- decision reference.'
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '201': {description: Created., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo/dashboards/hubs/settings:
     get:
       operationId: getPmoHubDashboardSettings
@@ -66456,6 +66516,193 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/secrets:
+    get:
+      tags: [settings]
+      operationId: listSecrets
+      summary: The secret registry the caller may view (99985)
+      description: |
+        0.15.99985. Only secrets whose own view permission the caller holds; a value is never returned. Each item carries `has_secret`, its permission module, whether the caller may rotate it, and how rotation works (`rewrap`, `generate` or `replace` on its own screen). `catalogue` lists every registered key.
+      x-db-path: secret_inventory
+      responses:
+        '200':
+          description: The registry.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SecretRegistry'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /settings/secrets/{key}/rotation:
+    post:
+      tags: [settings]
+      operationId: rotateSecret
+      summary: Rotate one sealed secret (99985)
+      description: |
+        0.15.99985. Step-up plus the secret's own edit permission, re-checked in the database doors; reason 3 to 1000 characters, audited `secret_rotated`. `rewrap` re-seals the stored envelope under the active key inside the API process; `generate` (the mail bounce signing secret) mints a fresh secret returned once as `signing_secret_once` to the rotating admin; `replace` answers 409 `invalid_transition` naming its own screen. An unknown key is 404; nothing stored yet is 409.
+      x-db-path: secret_envelope_put
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 200}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SecretRotateInput'}
+      responses:
+        '200':
+          description: Rotated.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SecretRotateResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/mail-bounce:
+    get:
+      tags: [settings]
+      operationId: getMailBounce
+      summary: Mail bounce settings and suppression list (99985)
+      description: |
+        0.15.99985. Needs the bounce secret's view permission or mail read (403 `action_forbidden` otherwise). The `mail.bounce` settings (off by default), whether a signing secret is stored (`has_secret`, never the value), and up to 200 suppression rows, newest first.
+      x-db-path: mail_suppressions_list
+      responses:
+        '200':
+          description: The settings and suppressions.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MailBounceState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: saveMailBounce
+      summary: Save the mail bounce settings (99985)
+      description: |
+        0.15.99985. Step-up plus the bounce secret's edit permission or `admin.settings` edit (403 `action_forbidden` otherwise); reason 3 to 1000 characters, audited `mail_bounce_cfg_save`. The whole setting is replaced; the signing secret itself is rotated from the secret registry, never sent here.
+      x-db-path: mail_bounce_cfg_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MailBounceCfgInput'}
+      responses:
+        '200':
+          description: The saved settings.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MailBounceCfgSaveResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/mail-bounce/suppressions:
+    post:
+      tags: [settings]
+      operationId: setMailSuppression
+      summary: Suppress or release one mail address (99985)
+      description: |
+        0.15.99985. Step-up plus the bounce secret's edit permission (403 `action_forbidden` otherwise); reason 3 to 1000 characters, audited `mail_suppression_added` or `mail_suppression_released`. Releasing an address that is not suppressed is 404.
+      x-db-path: mail_suppression_set
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MailSuppressionInput'}
+      responses:
+        '200':
+          description: The suppression state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MailSuppressionResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/build-guard:
+    get:
+      tags: [settings]
+      operationId: getBuildGuard
+      summary: Build trigger limits and attempt audit (99985)
+      description: |
+        0.15.99985. Needs the build token secret's view permission or `admin.settings` view (403 `action_forbidden` otherwise). The `mobile.build_guard` settings and up to 200 dispatch, exchange, release and token-verify attempts, newest first.
+      x-db-path: mobile_build_attempts_list
+      responses:
+        '200':
+          description: The settings and attempts.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BuildGuardState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: saveBuildGuard
+      summary: Save the build trigger limits (99985)
+      description: |
+        0.15.99985. Step-up plus the build token secret's edit permission or `admin.settings` edit (403 `action_forbidden` otherwise); reason 3 to 1000 characters, audited `build_guard_cfg_save`. Every `server_url_allowlist` entry must be a bare https origin and `build_repository` one `owner/name` (422 `validation_failed` otherwise); an empty allowlist refuses every explicit build origin.
+      x-db-path: build_guard_cfg_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/BuildGuardCfgInput'}
+      responses:
+        '200':
+          description: The saved settings.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BuildGuardCfg'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/build-guard/verify-token:
+    post:
+      tags: [settings]
+      operationId: verifyBuildToken
+      summary: Prove the stored build token scope (99985)
+      description: |
+        0.15.99985. Step-up; reason 3 to 1000 characters. The stored token is unsealed inside the API process only, must be a fine-grained PAT, and is probed against the fixed GitHub API host: the one configured repository and its workflows answer, a dispatch against a nonexistent ref is refused for the ref, and contents, issues, pull requests, collaborators, hooks and Actions secrets are all denied. Any other answer is 422 `validation_failed` with the findings named; every verdict is audited as a `pat_verify` build attempt and the token is never returned or logged.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/BuildTokenVerifyInput'}
+      responses:
+        '200':
+          description: The verified scope.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BuildTokenVerifyResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /mail/bounce-webhook:
+    post:
+      tags: [settings]
+      operationId: mailBounceWebhook
+      summary: Provider bounce and complaint webhook (public, HMAC-signed, 99985)
+      description: |
+        0.15.99985. Public, no session: `x-mail-signature` (`sha256=<hex>`) is the HMAC-SHA256 of `<x-mail-timestamp>.<raw body>` under the sealed signing secret and the timestamp must be within 5 minutes. Off by default and rate-limited per minute; every refusal (disabled, bad signature, stale timestamp, unrecognised payload) answers the same 401 and records nothing. Generic, Resend, SendGrid, Mailgun and SES payload shapes normalise to hard or soft bounce, complaint or dropped; a redelivered event is a duplicate, not a second suppression hit. Answers carry `Cache-Control: no-store`.
+      security: []
+      parameters:
+      - {name: x-mail-signature, in: header, required: false, schema: {type: string}}
+      - {name: x-mail-timestamp, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+              - {type: object, additionalProperties: true}
+              - {type: array, items: {type: object, additionalProperties: true}}
+      responses:
+        '200':
+          description: Accepted events recorded once.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MailBounceWebhookResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+
 components:
   securitySchemes:
     cookieAuth:
@@ -100437,3 +100684,208 @@ components:
             rescue_plan: {type: [string, 'null']}
             loto: {type: [string, 'null']}
         note: {type: string, description: 'States that a person reviews and approves and the draft never approves.'}
+    SecretRegistryItem:
+      description: '0.15.99985. One sealed secret the caller may view; never a value.'
+      type: object
+      required: [key, has_secret, module_key, can_rotate, label_en, label_ar, rotation, replace_screen]
+      properties:
+        key: {type: string}
+        has_secret: {type: boolean}
+        module_key: {type: string, description: 'The permission module that guards this secret.'}
+        can_rotate: {type: boolean}
+        label_en: {type: string}
+        label_ar: {type: string}
+        rotation: {type: string, enum: [rewrap, generate, replace]}
+        replace_screen: {type: [string, 'null'], description: 'Where the value is replaced when rotation is replace.'}
+        provider: {type: [string, 'null'], description: 'Integration connections only.'}
+        key_id: {type: [string, 'null']}
+        rotated_at: {type: [string, 'null'], format: date-time}
+    SecretRegistry:
+      type: object
+      required: [items, catalogue]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/SecretRegistryItem'}
+        catalogue:
+          type: array
+          items: {type: string}
+    SecretRotateInput:
+      type: object
+      required: [reason]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+    SecretRotateResult:
+      type: object
+      required: [key, rotated]
+      properties:
+        key: {type: string}
+        rotated: {type: boolean, enum: [true]}
+        key_id: {type: [string, 'null']}
+        rotation: {type: string, enum: [rewrap, generate]}
+        signing_secret_once: {type: string, description: 'Generate rotation only: shown once to the rotating admin, to enter at the provider.'}
+    MailBounceCfg:
+      description: '0.15.99985. The mail.bounce setting; off by default.'
+      type: object
+      required: [enabled, provider, suppress_hard_bounce, suppress_complaint, suppress_dropped, soft_bounce_threshold, soft_window_days, notify_admins, exempt_mandatory, suppression_days, rate_limit_per_minute]
+      properties:
+        enabled: {type: boolean}
+        provider: {type: string, enum: [generic, resend, sendgrid, mailgun, ses]}
+        suppress_hard_bounce: {type: boolean}
+        suppress_complaint: {type: boolean}
+        suppress_dropped: {type: boolean}
+        soft_bounce_threshold: {type: integer, minimum: 1, maximum: 100}
+        soft_window_days: {type: integer, minimum: 1, maximum: 90}
+        notify_admins: {type: boolean}
+        exempt_mandatory: {type: boolean}
+        suppression_days: {type: integer, minimum: 0, maximum: 3650, description: '0 keeps a suppression until released.'}
+        rate_limit_per_minute: {type: integer, minimum: 1, maximum: 10000}
+    MailBounceCfgInput:
+      type: object
+      required: [reason, enabled, provider, suppress_hard_bounce, suppress_complaint, suppress_dropped, soft_bounce_threshold, soft_window_days, notify_admins, exempt_mandatory, suppression_days, rate_limit_per_minute]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        enabled: {type: boolean}
+        provider: {type: string, enum: [generic, resend, sendgrid, mailgun, ses]}
+        suppress_hard_bounce: {type: boolean}
+        suppress_complaint: {type: boolean}
+        suppress_dropped: {type: boolean}
+        soft_bounce_threshold: {type: integer, minimum: 1, maximum: 100}
+        soft_window_days: {type: integer, minimum: 1, maximum: 90}
+        notify_admins: {type: boolean}
+        exempt_mandatory: {type: boolean}
+        suppression_days: {type: integer, minimum: 0, maximum: 3650}
+        rate_limit_per_minute: {type: integer, minimum: 1, maximum: 10000}
+    MailBounceCfgSaveResult:
+      allOf:
+      - {$ref: '#/components/schemas/MailBounceCfg'}
+      - type: object
+        required: [has_secret]
+        properties:
+          has_secret: {type: boolean, description: 'Whether a webhook signing secret is stored; never the value.'}
+    MailSuppression:
+      type: object
+      required: [address, reason, provider, detail, active, hits, first_at, last_at, expires_at]
+      properties:
+        address: {type: string, format: email}
+        reason: {type: string}
+        provider: {type: string}
+        detail: {type: string}
+        active: {type: boolean}
+        hits: {type: integer, minimum: 0}
+        first_at: {type: string, format: date-time}
+        last_at: {type: string, format: date-time}
+        expires_at: {type: [string, 'null'], format: date-time}
+    MailBounceState:
+      type: object
+      required: [items, cfg, has_secret]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/MailSuppression'}
+        cfg: {$ref: '#/components/schemas/MailBounceCfg'}
+        has_secret: {type: boolean}
+    MailSuppressionInput:
+      type: object
+      required: [reason, address, active]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        address: {type: string, format: email, maxLength: 320}
+        active: {type: boolean, description: 'True suppresses, false releases.'}
+    MailSuppressionResult:
+      type: object
+      required: [address, active]
+      properties:
+        address: {type: string, format: email}
+        active: {type: boolean}
+    MailBounceWebhookEventResult:
+      type: object
+      required: [recorded]
+      properties:
+        recorded: {type: boolean}
+        reason: {type: string}
+        duplicate: {type: boolean}
+        suppressed: {type: boolean}
+        address: {type: string, description: 'Masked address.'}
+    MailBounceWebhookResult:
+      type: object
+      required: [accepted, results]
+      properties:
+        accepted: {type: integer, minimum: 0}
+        results:
+          type: array
+          items: {$ref: '#/components/schemas/MailBounceWebhookEventResult'}
+    BuildGuardCfg:
+      description: '0.15.99985. The mobile.build_guard setting.'
+      type: object
+      required: [dispatch_per_hour, exchange_per_15min, release_per_hour, token_ttl_minutes, server_url_allowlist, build_repository, pat_expires_at]
+      properties:
+        dispatch_per_hour: {type: integer, minimum: 1, maximum: 100}
+        exchange_per_15min: {type: integer, minimum: 1, maximum: 500}
+        release_per_hour: {type: integer, minimum: 1, maximum: 500}
+        token_ttl_minutes: {type: integer, minimum: 5, maximum: 30}
+        server_url_allowlist:
+          type: array
+          maxItems: 20
+          items: {type: string, maxLength: 300}
+          description: 'Exact bare https origins a dispatched build may bake in; empty refuses every explicit origin.'
+        build_repository: {type: string, maxLength: 140, description: 'The one owner/name repository the build token may touch, or empty while unconfigured.'}
+        pat_expires_at: {type: [string, 'null'], format: date}
+    BuildGuardCfgInput:
+      type: object
+      required: [reason, dispatch_per_hour, exchange_per_15min, release_per_hour, token_ttl_minutes]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        dispatch_per_hour: {type: integer, minimum: 1, maximum: 100}
+        exchange_per_15min: {type: integer, minimum: 1, maximum: 500}
+        release_per_hour: {type: integer, minimum: 1, maximum: 500}
+        token_ttl_minutes: {type: integer, minimum: 5, maximum: 30}
+        server_url_allowlist:
+          type: array
+          maxItems: 20
+          items: {type: string, maxLength: 300}
+        build_repository: {type: string, maxLength: 140}
+        pat_expires_at: {type: [string, 'null'], format: date, pattern: '^\d{4}-\d{2}-\d{2}$'}
+    BuildAttempt:
+      type: object
+      required: [door, platform, outcome, reason_code, actor_id, created_at]
+      properties:
+        door: {type: string}
+        platform: {type: [string, 'null']}
+        outcome: {type: string}
+        reason_code: {type: string}
+        actor_id: {type: [string, 'null'], format: uuid}
+        created_at: {type: string, format: date-time}
+    BuildGuardState:
+      type: object
+      required: [items, cfg]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/BuildAttempt'}
+        cfg: {$ref: '#/components/schemas/BuildGuardCfg'}
+    BuildTokenVerifyInput:
+      type: object
+      required: [reason]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+    BuildTokenVerifyResult:
+      type: object
+      required: [verified, repository, token_kind, scope, server_url_allowlist, pat_expires_at, recipe]
+      properties:
+        verified: {type: boolean, enum: [true]}
+        repository: {type: string}
+        token_kind: {type: string, enum: [fine_grained_pat]}
+        scope: {type: string}
+        server_url_allowlist:
+          type: array
+          items: {type: string}
+        pat_expires_at: {type: [string, 'null'], format: date}
+        recipe:
+          type: array
+          items: {type: string}
