@@ -12,6 +12,11 @@ import { APP_CONFIG, type AppConfig } from '../config/config';
 import { openPushKey, sealPushKey } from '../connect-mobile/push-crypto';
 import { DbService } from '../db/db.service';
 import { makeVault } from '../integrations/framework/secret-vault';
+import {
+  GITHUB_API_ORIGIN, PAT_FORBIDDEN_SURFACES, PAT_RECIPE, classifyBuildToken,
+  evaluatePatProbes, normaliseBuildRepository, parseServerUrlAllowlist,
+  type PatForbiddenSurface, type PatProbes,
+} from './build-dispatch-policy';
 import { bounceDedupKey, normaliseBounceEvents, verifyBounceSignature } from './mail-bounce';
 import { SECRET_DEFS, secretDef } from './secret-registry';
 
@@ -37,7 +42,13 @@ const buildGuardBody = z.object({
   exchange_per_15min: z.number().int().min(1).max(500),
   release_per_hour: z.number().int().min(1).max(500),
   token_ttl_minutes: z.number().int().min(5).max(30),
+  // The only production origins a dispatched build may bake in (exact match,
+  // fail closed when empty) and the one repository the build token may touch.
+  server_url_allowlist: z.array(z.string().trim().max(300)).max(20).default([]),
+  build_repository: z.string().trim().max(140).default(''),
+  pat_expires_at: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().default(null),
 }).strict();
+const verifyTokenBody = z.object({ reason }).strict();
 const suppressionBody = z.object({
   reason,
   address: z.string().trim().toLowerCase().max(320).regex(/^[^\s@]+@[^\s@.]+\.[^\s@]+$/),
@@ -250,7 +261,128 @@ export class SecurityCompletionService {
   async saveBuildGuardCfg(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
     const { reason: why, ...cfg } = parse(buildGuardBody, raw);
     await this.stepUp.require(auth);
-    return this.one(Prisma.sql`SELECT build_guard_cfg_save(${JSON.stringify(cfg)}::jsonb, ${why}::text) AS r`);
+    const allowlist = parseServerUrlAllowlist(cfg.server_url_allowlist);
+    if (!allowlist.ok) {
+      throw problems.validation(allowlist.invalid.map((v) => ({
+        path: '/server_url_allowlist', code: 'invalid',
+        message: `Not a bare https origin: ${v}`,
+      })));
+    }
+    const repository = normaliseBuildRepository(cfg.build_repository);
+    if (repository === null) {
+      throw problems.validation([{
+        path: '/build_repository', code: 'invalid',
+        message: 'The build repository is owner/name, or empty while unconfigured.',
+      }]);
+    }
+    const stored = { ...cfg, server_url_allowlist: allowlist.origins, build_repository: repository };
+    return this.one(Prisma.sql`SELECT build_guard_cfg_save(${JSON.stringify(stored)}::jsonb, ${why}::text) AS r`);
+  }
+
+  /**
+   * Verify the stored build token is a fine-grained PAT scoped to Actions
+   * read/write on the one configured build repository and nothing else.
+   * Step-up first; the token is unsealed only inside this process, probed
+   * against the fixed api.github.com host (no redirects, short timeout),
+   * never returned or logged, and every verdict — pass or refusal — lands
+   * in the build attempt audit. The dispatch probe targets a nonexistent
+   * ref, so proving write never creates a run.
+   */
+  async verifyBuildToken(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
+    parse(verifyTokenBody, raw);
+    await this.stepUp.require(auth);
+    const cfg = await this.buildGuardCfg();
+    const repository = normaliseBuildRepository(cfg.build_repository) ?? '';
+    const audit = (outcome: string, code: string) => this.recordBuildAttempt({
+      door: 'pat_verify', platform: null, outcome, reasonCode: code,
+      actorId: auth.user?.id ?? null, sourceHash: null,
+    });
+    const refuse = async (findings: string[]): Promise<never> => {
+      await audit('refused', 'pat_verify_refused');
+      throw new ProblemException(422, 'validation_failed', {
+        detail: `The build token does not meet the fine-grained Actions-only scope: ${findings.join('; ')}`,
+      });
+    };
+    if (!repository) {
+      return refuse(['no build repository is configured; set build_repository first']);
+    }
+    const allowlist = parseServerUrlAllowlist(cfg.server_url_allowlist);
+    if (!allowlist.ok || allowlist.origins.length === 0) {
+      return refuse(['the server_url allowlist is empty; a dispatched build would have no approved production origin']);
+    }
+    const envelope = await this.one<string | null>(
+      Prisma.sql`SELECT secret_envelope_get(${'mobile.build.github_token'}::text) AS r`);
+    if (!envelope) return refuse(['no build token is stored yet']);
+    let token: string;
+    try {
+      token = openPushKey(this.config.totpEncKey, 'github_token' as 'apns', envelope).trim();
+    } catch {
+      return refuse(['the stored build token cannot be unsealed; re-enter it']);
+    }
+    const kind = classifyBuildToken(token);
+    if (kind !== 'fine_grained_pat') {
+      return refuse([`the stored token is a ${kind.replace(/_/g, ' ')}, not a fine-grained personal access token`]);
+    }
+    const probe = async (method: string, path: string, body?: unknown): Promise<{ status: number; json: Record<string, unknown> | null }> => {
+      try {
+        const res = await fetch(`${GITHUB_API_ORIGIN}${path}`, {
+          method,
+          redirect: 'error',
+          signal: AbortSignal.timeout(10_000),
+          headers: {
+            Accept: 'application/vnd.github+json',
+            Authorization: `Bearer ${token}`,
+            'X-GitHub-Api-Version': '2022-11-28',
+            ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+          },
+          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        });
+        const json = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+        return { status: res.status, json };
+      } catch {
+        return { status: 0, json: null };
+      }
+    };
+    const repoPath = `/repos/${repository.split('/').map(encodeURIComponent).join('/')}`;
+    const repo = await probe('GET', repoPath);
+    const workflows = await probe('GET', `${repoPath}/actions/workflows?per_page=1`);
+    const dispatchProbeStatuses: number[] = [];
+    for (const workflow of ['mobile-android.yml', 'mobile-ios.yml']) {
+      const r = await probe('POST', `${repoPath}/actions/workflows/${workflow}/dispatches`,
+        { ref: `sham-pat-verify-${randomBytes(8).toString('hex')}` });
+      dispatchProbeStatuses.push(r.status);
+      if (r.status === 422) break;
+    }
+    const forbiddenPaths: Record<PatForbiddenSurface, string> = {
+      contents: `${repoPath}/contents`,
+      issues: `${repoPath}/issues?per_page=1`,
+      pull_requests: `${repoPath}/pulls?per_page=1`,
+      collaborators: `${repoPath}/collaborators?per_page=1`,
+      hooks: `${repoPath}/hooks?per_page=1`,
+      actions_secrets: `${repoPath}/actions/secrets?per_page=1`,
+    };
+    const forbidden: PatProbes['forbidden'] = {};
+    for (const surface of PAT_FORBIDDEN_SURFACES) {
+      forbidden[surface] = (await probe('GET', forbiddenPaths[surface])).status;
+    }
+    const verdict = evaluatePatProbes(repository, {
+      repoStatus: repo.status,
+      repoFullName: typeof repo.json?.full_name === 'string' ? repo.json.full_name : null,
+      workflowsStatus: workflows.status,
+      dispatchProbeStatuses,
+      forbidden,
+    });
+    if (!verdict.ok) return refuse(verdict.findings);
+    await audit('ok', 'pat_verify_ok');
+    return {
+      verified: true,
+      repository,
+      token_kind: kind,
+      scope: 'actions:write on the build repository only',
+      server_url_allowlist: allowlist.origins,
+      pat_expires_at: typeof cfg.pat_expires_at === 'string' ? cfg.pat_expires_at : null,
+      recipe: PAT_RECIPE,
+    };
   }
 
   /** Audit one build attempt in its own transaction; never throws. */

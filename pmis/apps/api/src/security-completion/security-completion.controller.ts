@@ -51,6 +51,13 @@ export class SecurityCompletionController {
     return this.svc.saveBuildGuardCfg(auth, body);
   }
 
+  /** Prove the stored build token is a fine-grained PAT, Actions-only, one repo. */
+  @Post('settings/build-guard/verify-token')
+  @HttpCode(200)
+  verifyBuildToken(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.verifyBuildToken(auth, body);
+  }
+
   /** Provider bounce/complaint webhook. No session: the HMAC signature is the proof. */
   @Public()
   @Post('mail/bounce-webhook')

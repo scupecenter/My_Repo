@@ -385,6 +385,10 @@ jobs:
           node pmis/tools/checks/hot-files.mjs --self-check
       # Shrink-only ratchet: eslint-disable comments in production sources, per rule,
       # never above tools/checks/eslint-disables-baseline.json.
+      # server_url allowlist for the mobile build workflows (99985):
+      # exact https origin, fail closed when unconfigured.
+      - name: Mobile build server_url allowlist
+        run: node --test pmis/tools/checks/server-url-allowlist.test.mjs
       - name: eslint-disable inventory (shrink-only ratchet)
         run: |
           node pmis/tools/checks/check-eslint-disables.mjs

@@ -65,7 +65,7 @@ CREATE TABLE IF NOT EXISTS public.mail_bounce_events (
 CREATE INDEX IF NOT EXISTS mail_bounce_events_address_idx ON public.mail_bounce_events (address, received_at DESC);
 CREATE TABLE IF NOT EXISTS public.mobile_build_attempts (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  door text NOT NULL CHECK (door IN ('dispatch', 'exchange', 'release')),
+  door text NOT NULL CHECK (door IN ('dispatch', 'exchange', 'release', 'pat_verify')),
   platform text CHECK (platform IS NULL OR platform IN ('android', 'ios')),
   outcome text NOT NULL CHECK (outcome IN ('ok', 'refused', 'rate_limited')),
   reason_code text NOT NULL DEFAULT '',
@@ -272,8 +272,8 @@ END $$;
 INSERT INTO public.settings (key, value, description, updated_at) VALUES
   ('mail.bounce', '{"enabled":false,"provider":"generic","suppress_hard_bounce":true,"suppress_complaint":true,"suppress_dropped":true,"soft_bounce_threshold":3,"soft_window_days":7,"notify_admins":true,"exempt_mandatory":true,"suppression_days":0,"rate_limit_per_minute":120}'::jsonb,
    'Mail bounce/complaint webhook and suppression list (99985). Off by default; the signing secret is sealed in secret_store and never shown.', now()),
-  ('mobile.build_guard', '{"dispatch_per_hour":10,"exchange_per_15min":20,"release_per_hour":20,"token_ttl_minutes":30}'::jsonb,
-   'Mobile build trigger rate limits and one-time token lifetime (99985).', now())
+  ('mobile.build_guard', '{"dispatch_per_hour":10,"exchange_per_15min":20,"release_per_hour":20,"token_ttl_minutes":30,"server_url_allowlist":[],"build_repository":"","pat_expires_at":null}'::jsonb,
+   'Mobile build trigger rate limits, one-time token lifetime, server_url allowlist and the one build repository for the fine-grained Actions-only PAT (99985).', now())
 ON CONFLICT (key) DO NOTHING;
 
 DO $$
@@ -288,9 +288,9 @@ BEGIN
        '{"control":"json","section":"alerts/mail","label_en":"Mail bounce and suppression","label_ar":"ارتداد البريد وقائمة الكبح","order":103}'::jsonb,
        '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
        '[{"surface":"web","route":"/admin/settings/alerts/mail","en":"Mail settings screen","ar":"شاشة إعدادات البريد"}]'::jsonb),
-      ('mobile.build_guard', 'mobile', 'object', '{"dispatch_per_hour":10,"exchange_per_15min":20,"release_per_hour":20,"token_ttl_minutes":30}'::jsonb,
+      ('mobile.build_guard', 'mobile', 'object', '{"dispatch_per_hour":10,"exchange_per_15min":20,"release_per_hour":20,"token_ttl_minutes":30,"server_url_allowlist":[],"build_repository":"","pat_expires_at":null}'::jsonb,
        'build_guard_cfg_save', '/settings/alerts/mail',
-       'Mobile build trigger rate limits (dispatch per hour, exchange per 15 minutes, release per hour) and one-time token lifetime in minutes, 5 to 30 (99985).',
+       'Mobile build trigger limits, server_url allowlist (exact https origins, fail closed when empty), the one build repository and PAT expiry for the fine-grained Actions-only token (99985).',
        'security completion (99985): key seeded and declared in the same migration', now(), ARRAY['global'], '{"required_keys":["dispatch_per_hour"]}'::jsonb,
        '{"control":"json","section":"alerts/mail","label_en":"Build trigger limits","label_ar":"حدود إطلاق البناء","order":104}'::jsonb,
        '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
@@ -307,7 +307,7 @@ $$;
 
 CREATE OR REPLACE FUNCTION public.build_guard_cfg() RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT '{"dispatch_per_hour":10,"exchange_per_15min":20,"release_per_hour":20,"token_ttl_minutes":30}'::jsonb
+  SELECT '{"dispatch_per_hour":10,"exchange_per_15min":20,"release_per_hour":20,"token_ttl_minutes":30,"server_url_allowlist":[],"build_repository":"","pat_expires_at":null}'::jsonb
       || coalesce((SELECT value FROM public.settings WHERE key = 'mobile.build_guard'), '{}'::jsonb)
 $$;
 
@@ -330,9 +330,26 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.build_guard_cfg_save(p_cfg jsonb, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE before jsonb := public.build_guard_cfg();
+DECLARE before jsonb := public.build_guard_cfg(); origin text;
 BEGIN
   PERFORM public.calc_require_reason(p_reason);
+  -- server_url allowlist + the one build repository, validated again here so
+  -- no door can store a free-form origin or repository (99985 completion).
+  IF p_cfg ? 'server_url_allowlist' THEN
+    IF jsonb_typeof(p_cfg -> 'server_url_allowlist') <> 'array'
+       OR jsonb_array_length(p_cfg -> 'server_url_allowlist') > 20 THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'server_url_allowlist is a list of at most 20 https origins.'));
+    END IF;
+    FOR origin IN SELECT value #>> '{}' FROM jsonb_array_elements(p_cfg -> 'server_url_allowlist') LOOP
+      IF origin !~ '^https://(\[[0-9a-f:]+\]|[a-z0-9.-]+)(:[0-9]{1,5})?$' OR origin LIKE '%..%' THEN
+        PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'Every server_url allowlist entry is a bare https origin.'));
+      END IF;
+    END LOOP;
+  END IF;
+  IF coalesce(p_cfg ->> 'build_repository', '') <> ''
+     AND (p_cfg ->> 'build_repository') !~ '^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}$' THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'build_repository is owner/name.'));
+  END IF;
   IF NOT (public.secret_can('mobile.build.github_token', 'edit')
           OR coalesce(public.app_actor_is_admin('admin.settings', 'edit'::"PermissionAction"), false)) THEN
     PERFORM public.wf_err('action_forbidden');
@@ -503,7 +520,7 @@ CREATE OR REPLACE FUNCTION public.mobile_build_attempt_record(p_door text, p_pla
   p_outcome text, p_reason_code text, p_actor uuid, p_source_hash text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
-  IF p_door NOT IN ('dispatch', 'exchange', 'release')
+  IF p_door NOT IN ('dispatch', 'exchange', 'release', 'pat_verify')
      OR p_outcome NOT IN ('ok', 'refused', 'rate_limited') THEN
     PERFORM public.wf_err('validation_failed');
   END IF;

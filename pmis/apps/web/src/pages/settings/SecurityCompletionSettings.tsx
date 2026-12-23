@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   useBuildGuard, useMailBounce, useRotateSecret, useSaveBuildGuard,
-  useSaveMailBounce, useSecrets, useSetSuppression, type BounceCfg,
+  useSaveMailBounce, useSecrets, useSetSuppression, useVerifyBuildToken,
+  type BounceCfg, type BuildGuardCfg,
 } from '@/api/securityCompletion';
 import { errText } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
@@ -32,6 +33,11 @@ const AR: Record<string, string> = {
   build_title: 'حدود إطلاق بناء الجوال والمحاولات',
   dispatch_per_hour: 'إطلاقات في الساعة', exchange_per_15min: 'تبادلات في 15 دقيقة',
   release_per_hour: 'تسجيلات إصدار في الساعة', token_ttl_minutes: 'عمر التوكن (دقائق)',
+  server_url_allowlist: 'قائمة server_url المسموحة (أصل https واحد في كل سطر، مطابقة تامة)',
+  build_repository: 'مستودع البناء الوحيد (owner/name)',
+  pat_expires_at: 'تاريخ انتهاء التوكن',
+  pat_note: 'التوكن: fine-grained PAT فقط، مستودع البناء وحده، Actions قراءة وكتابة فقط ولا شيء غيرها. التحقق يثبت ذلك عند GitHub ويُسجَّل في التدقيق.',
+  verify_token: 'التحقق من نطاق التوكن', token_verified: 'تم التحقق: Actions فقط على مستودع البناء',
 };
 
 export function SecurityCompletionSettings() {
@@ -44,6 +50,8 @@ export function SecurityCompletionSettings() {
   const setSuppression = useSetSuppression();
   const guard = useBuildGuard();
   const saveGuard = useSaveBuildGuard();
+  const verifyToken = useVerifyBuildToken();
+  const [patVerdict, setPatVerdict] = useState('');
   const [reason, setReason] = useState('');
   const [once, setOnce] = useState('');
   const [manualAddress, setManualAddress] = useState('');
@@ -52,8 +60,11 @@ export function SecurityCompletionSettings() {
   const cfg: BounceCfg | undefined = bounce.data?.cfg;
   const [draft, setDraft] = useState<BounceCfg | null>(null);
   const shown = draft ?? cfg;
-  const guardCfg = guard.data?.cfg ?? {};
-  const [guardDraft, setGuardDraft] = useState<Record<string, number> | null>(null);
+  const guardCfg: BuildGuardCfg = guard.data?.cfg ?? {
+    dispatch_per_hour: 10, exchange_per_15min: 20, release_per_hour: 20, token_ttl_minutes: 30,
+    server_url_allowlist: [], build_repository: '', pat_expires_at: null,
+  };
+  const [guardDraft, setGuardDraft] = useState<BuildGuardCfg | null>(null);
   const shownGuard = guardDraft ?? guardCfg;
   const reasonOk = reason.trim().length >= 3;
 
@@ -174,13 +185,46 @@ export function SecurityCompletionSettings() {
               onChange={(e) => setGuardDraft({ ...shownGuard, [k]: Number(e.target.value) || 0 })} />
           </label>
         ))}
-        <button className="btn" data-testid="secc-guard-save" disabled={!reasonOk || saveGuard.isPending}
-          onClick={() => saveGuard.mutate({ ...shownGuard, reason: reason.trim() }, {
-            onSuccess: () => toast(tt('secc.saved', 'Saved')),
-            onError: (err) => toast(errText(err, t)),
-          })}>
-          {tt('secc.save', 'Save')}
-        </button>
+        <label className="block text-sm">{tt('secc.server_url_allowlist', 'server_url allowlist (one bare https origin per line, exact match)')}
+          <textarea className="input mt-1 w-full" dir="ltr" rows={3} data-testid="secc-guard-server-url-allowlist"
+            value={(shownGuard.server_url_allowlist ?? []).join('\n')}
+            onChange={(e) => setGuardDraft({
+              ...shownGuard,
+              server_url_allowlist: e.target.value.split('\n').map((v) => v.trim()).filter(Boolean),
+            })} />
+        </label>
+        <label className="block text-sm">{tt('secc.build_repository', 'The one build repository (owner/name)')}
+          <input className="input mt-1 w-full" dir="ltr" data-testid="secc-guard-build-repository"
+            value={shownGuard.build_repository ?? ''}
+            onChange={(e) => setGuardDraft({ ...shownGuard, build_repository: e.target.value.trim() })} />
+        </label>
+        <label className="block text-sm">{tt('secc.pat_expires_at', 'Token expiry date')}
+          <input className="input mt-1 w-full" dir="ltr" type="date" data-testid="secc-guard-pat-expires-at"
+            value={shownGuard.pat_expires_at ?? ''}
+            onChange={(e) => setGuardDraft({ ...shownGuard, pat_expires_at: e.target.value || null })} />
+        </label>
+        <p className="text-xs text-mute">{tt('secc.pat_note',
+          'Token: a fine-grained PAT only, the build repository alone, Actions read/write and nothing else. Verification proves that scope at GitHub and is audited.')}</p>
+        <div className="flex flex-wrap gap-2">
+          <button className="btn" data-testid="secc-guard-save" disabled={!reasonOk || saveGuard.isPending}
+            onClick={() => saveGuard.mutate({ ...shownGuard, reason: reason.trim() }, {
+              onSuccess: () => toast(tt('secc.saved', 'Saved')),
+              onError: (err) => toast(errText(err, t)),
+            })}>
+            {tt('secc.save', 'Save')}
+          </button>
+          <button className="btn" data-testid="secc-guard-verify-token" disabled={!reasonOk || verifyToken.isPending}
+            onClick={() => verifyToken.mutate({ reason: reason.trim() }, {
+              onSuccess: (r) => {
+                setPatVerdict(`${tt('secc.token_verified', 'Verified: Actions only on the build repository')} — ${r.repository}`);
+                toast(tt('secc.token_verified', 'Verified: Actions only on the build repository'));
+              },
+              onError: (err) => { setPatVerdict(''); toast(errText(err, t)); },
+            })}>
+            {tt('secc.verify_token', 'Verify token scope')}
+          </button>
+        </div>
+        {patVerdict && <p className="text-sm" data-testid="secc-guard-pat-verdict">{patVerdict}</p>}
         {(guard.data?.items ?? []).slice(0, 20).map((a, i) => (
           <div key={i} className="flex flex-wrap gap-2 text-xs" data-testid="secc-build-attempt">
             <span>{new Date(a.created_at).toLocaleString(i18n.language)}</span>

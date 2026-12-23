@@ -79,16 +79,44 @@ export function useSetSuppression() {
   });
 }
 
+export interface BuildGuardCfg {
+  dispatch_per_hour: number;
+  exchange_per_15min: number;
+  release_per_hour: number;
+  token_ttl_minutes: number;
+  server_url_allowlist: string[];
+  build_repository: string;
+  pat_expires_at: string | null;
+}
+export interface PatVerdict {
+  verified: boolean;
+  repository: string;
+  token_kind: string;
+  scope: string;
+  server_url_allowlist: string[];
+  pat_expires_at: string | null;
+  recipe: string[];
+}
+
 export const useBuildGuard = () =>
   useQuery({
     queryKey: ['buildGuard'],
-    queryFn: () => api.get<{ items: BuildAttempt[]; cfg: Record<string, number> }>('/settings/build-guard'),
+    queryFn: () => api.get<{ items: BuildAttempt[]; cfg: BuildGuardCfg }>('/settings/build-guard'),
   });
 
 export function useSaveBuildGuard() {
   const qc = useQueryClient();
-  return useMutation<unknown, ApiError, Record<string, number> & { reason: string }>({
+  return useMutation<unknown, ApiError, BuildGuardCfg & { reason: string }>({
     mutationFn: (body) => api.put<unknown>('/settings/build-guard', { body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['buildGuard'] }),
+  });
+}
+
+/** Prove the stored token is a fine-grained PAT, Actions-only, one repo. */
+export function useVerifyBuildToken() {
+  const qc = useQueryClient();
+  return useMutation<PatVerdict, ApiError, { reason: string }>({
+    mutationFn: (body) => api.post<PatVerdict>('/settings/build-guard/verify-token', { body }),
     onSettled: () => void qc.invalidateQueries({ queryKey: ['buildGuard'] }),
   });
 }

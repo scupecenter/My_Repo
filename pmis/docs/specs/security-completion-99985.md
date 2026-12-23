@@ -47,6 +47,27 @@ check and the provider branch.
   interceptor on its own connection because a refusal raised in the database
   would roll its own audit row back. Attempts are listed on the settings
   screen.
+- `server_url` allowlist (exact origin, fail closed): an explicit
+  `server_url` on the dispatch door must be a bare https origin and an exact
+  member of `mobile.build_guard.server_url_allowlist` (Settings, step-up,
+  audited; validated again in `build_guard_cfg_save`); an empty allowlist
+  refuses every explicit origin. At bake time both mobile workflows enforce
+  the same rule from the `CONNECT_SERVER_URL_ALLOWLIST` repository variable
+  via `pmis/tools/checks/server-url-allowlist.sh` (tested inside the
+  mandatory RLS coverage job): an explicit input must be listed, the
+  `CONNECT_SERVER_URL` variable must be listed when an allowlist exists, and
+  blank with neither stays unset (runtime override).
+- Fine-grained PAT, Actions-only, one repository: `build_repository` and
+  `pat_expires_at` join the build-guard settings. `POST
+  /settings/build-guard/verify-token` (step-up, audited as a `pat_verify`
+  attempt) unseals the stored token inside the API process, refuses classic
+  and OAuth tokens by format, then probes the fixed `api.github.com` host:
+  the configured repository and its workflows must answer, a dispatch
+  against a nonexistent ref must be refused for the ref (422 — Actions write
+  proven, no run created), and contents, issues, pull requests,
+  collaborators, hooks and Actions secrets must all be denied (403/404).
+  Any other answer is over-privilege and fails verification with the
+  findings named; the token itself is never returned or logged.
 
 ## 3. Mail bounce / complaint completion
 
