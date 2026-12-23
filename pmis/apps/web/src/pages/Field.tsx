@@ -86,11 +86,13 @@ export function Field() {
   const mapCfg = useMapSettings();
   const online = useOnline();
   useFieldWorker(cfg.enabled);
-  const [store, setStore] = useState<FieldStore | null>(null);
+  const [storeState, setStoreState] = useState<{ userId: string; store: FieldStore | null } | null>(null);
+  const store = me && storeState?.userId === me.user.id ? storeState.store : null;
   useEffect(() => {
     let live = true;
-    if (!me) { setStore(null); return; }
-    void fieldStoreFor(me.user.id).then((s) => { if (live) setStore(s); }, () => { if (live) setStore(null); });
+    if (!me) return;
+    const userId = me.user.id;
+    void fieldStoreFor(userId).then((s) => { if (live) setStoreState({ userId, store: s }); }, () => { if (live) setStoreState({ userId, store: null }); });
     return () => { live = false; };
   }, [me]);
   const [queue, setQueue] = useState<FieldAction[]>([]);

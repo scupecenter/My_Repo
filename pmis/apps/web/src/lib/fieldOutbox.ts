@@ -556,12 +556,6 @@ export async function enqueue(store: FieldStore, a: Omit<FieldAction, 'id' | 'cr
 /** True while a snapshot is younger than the cache hours of the setting (an older one is not shown: stale data is worse than none for a site decision). */
 export const snapshotFresh = (s: FieldSnapshot | null, cacheHours: number, now: Date = new Date()): boolean => !!s && now.getTime() - new Date(s.at).getTime() <= cacheHours * 3_600_000;
 
-/** How many actions of this person still wait or need attention on this device (asked before sign-out, which wipes them). */
-export async function fieldPendingCount(userId: string | undefined): Promise<number> {
-  if (!userId || typeof indexedDB === 'undefined') return 0;
-  try { return (await indexedDbStore(userId).list()).filter((a) => a.state !== 'done').length; } catch { return 0; }
-}
-
 /**
  * The per-user device key for the native encrypted-SQLite store
  * (lib/mobileSqliteStore.ts): the same non-extractable AES-256-GCM key, kept
