@@ -164,6 +164,7 @@ info:
     - 0.15.5101 (FR-1 follow-up, migration 5101, mirror `db/sql/5101_entity_kinds_rls.sql`): row security on the `entity_kinds` catalogue of 0.15.921 — every signed-in caller reads it, only the seeding session writes it (ENABLE + FORCE RLS). No grant, role or permission change.
     - 0.15.5111 (FR-1 follow-up, migration 5111, mirror `db/sql/5111_entity_kinds_definer_write.sql`): `admin_save_entity_kind` runs as pmis_definer with its own write policy (the FORCE RLS of 0.15.5101 refused the definer, 403 where an unknown kind must answer 404).
     - 0.15.8036 (migration 8036, mirror `db/sql/8036_dash_build_cal_inline.sql`): `dash_build_cal()` builds the working-day calendar of the call inline instead of re-reading the weekend days and probing the holidays per day. No contract-visible change beyond the label.
+    - 0.15.1194 (LH-9, no migration): `GET /entities/{kind}/{id}/page` is the page of any kind of record in the entity catalogue: label, state, the records linked to it through the link store grouped by kind and register, and the related groups for the kinds that have them. Read only; the rules of `GET /record-links` and `GET /entities/{kind}/{id}/related` apply unchanged. Additive.
     - 0.15.921 + 0.15.922 + 0.15.923 (FR-1/FR-2/FR-4, migrations 0921, 0922, 0923): additive and internal. New catalogue tables and read-only doors over them (`GET /entity-kinds`, `/link-types`, `/record-links`, `/file-sources`, `/files` and their Settings lists); no existing path, grant, workflow or visibility rule changes.
     - 0.15.921 (FR-1 entity registry, migration 0921): `GET /entity-kinds` lists the kinds of record that links, watches, labels and the related panel point at (site, company, task, snag, document, warehouse item, register record, person) with where each opens; `PATCH /settings/entity-kinds/{kind}` edits the name, Arabic name, active flag and order (reason, If-Match, audited). `watches.entity_type` and `user_label_links.kind` point at the catalogue instead of a fixed CHECK. SQL `entity_ref(kind, id)` resolves one record as the caller. Additive, no permission change.
     - 0.15.922 (FR-2 record links, migration 0922): one link store `record_links` driven by the entity kinds catalogue, kept in step with the Register links fields (backfilled, then after every record change); `GET /link-types` lists the link types and `PATCH /settings/link-types/{code}` edits the name, Arabic name, active flag and order (reason, If-Match, audited); `GET /record-links?kind&id` returns both directions of one record, only links whose two ends the caller can read and whose module and region the caller holds. Additive, no permission change, the enforce switch is untouched.
@@ -31832,6 +31833,25 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/GraphValidateResult'}
         '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /entities/{kind}/{id}/page:
+    get:
+      tags: [registers]
+      operationId: getEntityPage
+      summary: The page of any kind of record in the entity catalogue (0.15.1194)
+      description: |
+        0.15.1194 (LH-9). Read only. Needs the view right and region of the record's own module (404 otherwise). `link_groups` are the links of the link store grouped by the kind (and register) of the other end, only links whose two ends the caller can read and whose module and region the caller holds; `hidden` counts the ends left out. `related` is the same as `GET /entities/{kind}/{id}/related` and is empty for a kind that has none.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_]{1,40}$'}}
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The page.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /entities/{kind}/{id}/related:
     get:

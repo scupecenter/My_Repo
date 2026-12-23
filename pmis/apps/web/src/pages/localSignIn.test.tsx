@@ -718,7 +718,7 @@ describe('hybrid mode list', () => {
       'GET /settings/link-fills', 'PUT /settings/link-fills', 'GET /settings/register-link-derive',
       'PUT /settings/register-link-derive', 'GET /settings/register-state', 'PUT /settings/register-state/:key',
       'GET /registers/issues/risk-options', 'GET /registers/risks/:entity_id/issues', 'POST /registers/risks/:entity_id/create-issues',
-      'GET /registers/procurement/:entity_id/receipts', 'GET /registers/:key/:entity_id/related', 'GET /entities/:kind/:id/related',
+      'GET /registers/procurement/:entity_id/receipts', 'GET /registers/:key/:entity_id/related', 'GET /entities/:kind/:id/related', 'GET /entities/:kind/:id/page',
       'GET /entity-kinds', 'PATCH /settings/entity-kinds/:kind', 'GET /link-types',
       'PATCH /settings/link-types/:code', 'GET /record-links', 'GET /file-sources',
       'PATCH /settings/file-sources/:source', 'GET /files', 'GET /registers/contractor-companies',
