@@ -14,7 +14,6 @@ import { ExportDoorService } from '../exports/export-door.service';
 import { ExportSchedulesService } from '../exports/export-schedules.service';
 import { ImportProfileRegistry, openWorkbook } from '../imports/import-runner';
 import { importMaxRows, type UploadedFile } from '../imports/upload.interceptor';
-import { guardXlsx } from '../imports/xlsx-guard';
 import { JobRunsService } from '../jobs/job-runs.service';
 import { MasterImportService } from '../master-import/master-import.service';
 import { TEMPLATE_KINDS } from '../template-engine/template-engine';
@@ -419,8 +418,8 @@ export class DocumentEngineService implements OnApplicationBootstrap, OnModuleDe
   }
 
   /**
-   * FR-16 prepare: templates/import permission, the package guard, then the
-   * shared isolated reader; template columns and import_aliases from the
+   * FR-16 prepare: templates/import permission, then the shared isolated
+   * reader (its package guard runs in that process, never here); template columns and import_aliases from the
    * database; the proposal at the configured score, narrowed by the person's
    * edited mapping. Stores nothing and starts no batch.
    */
@@ -436,12 +435,7 @@ export class DocumentEngineService implements OnApplicationBootstrap, OnModuleDe
     if (t.kind !== 'register') {
       throw problems.validation([{ path: '/template_id', code: 'register_only', message: 'The wizard works on register templates. Other kinds use the plain upload.' }]);
     }
-    const guard = guardXlsx(file.originalname, file.buffer);
-    if (!guard.ok) {
-      throw new ProblemException(422, 'template_rejected', {
-        detail: guard.detail ?? 'The file is not accepted.', extra: { reason: guard.reason },
-      });
-    }
+    // The package guard runs inside the isolated reader (openWorkbook), never in this process.
     const wb = await openWorkbook(file, async (code, detail) => {
       throw new ProblemException(422, 'template_rejected', { detail, extra: { reason: code } });
     }, {

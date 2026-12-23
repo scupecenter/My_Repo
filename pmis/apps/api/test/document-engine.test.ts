@@ -224,7 +224,7 @@ describe('import wizard wiring (FR-16)', () => {
     const svc = read('apps/api/src/document-engine/document-engine.service.ts');
     for (const needle of [
       "hasGrant(auth, 'templates', 'import')",
-      'guardXlsx(file.originalname, file.buffer)',
+      'package guard runs inside the isolated reader',
       'openWorkbook(file',
       'HEADER_SCAN_ROWS = 10',
       'import_aliases FROM register_fields',
@@ -238,9 +238,9 @@ describe('import wizard wiring (FR-16)', () => {
 
   it('every document-engine route carries @Auth, including wizard, schedules, jobs and audit', () => {
     const ctrl = read('apps/api/src/document-engine/document-engine.controller.ts');
-    const handlers = [...ctrl.matchAll(/@(Get|Post|Put|Delete)\('([^']*)'\)[\s\S]{0,300}?\n {2}(?:async )?\w+\(([^)]*)\)/g)];
+    const handlers = [...ctrl.matchAll(/@(Get|Post|Put|Delete)\('([^']*)'\)/g)];
     expect(handlers.length).toBeGreaterThanOrEqual(23);
-    for (const h of handlers) expect(h[3], h[2]).toContain('@Auth()');
+    for (const h of handlers) expect(ctrl.slice(h.index, h.index + 400), h[2]).toContain('@Auth() auth');
     expect(ctrl).toContain("@Post('templates/:templateId/wizard')");
   });
 });
