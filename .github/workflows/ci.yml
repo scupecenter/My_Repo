@@ -247,30 +247,23 @@ jobs:
 
       # playwright.config.ts builds the app with the mock layer on and serves it with vite preview
       # in CI; the Build step above stays the mock-free production build verification.
-      # 2 shards in parallel on one prebuilt mock bundle, one preview port
+      # 4 shards in parallel on one prebuilt mock bundle, one preview port
       # and one worker per shard; every test still runs, any shard failure
-      # fails the job. 2 is the parallelism this suite ran with before the
-      # sharding (Playwright's default of half the runner's cores): 4 shards
-      # on the one 4-vCPU runner starved every Chromium, so first-touch
-      # pages stayed on the Loading skeleton past the 60s test budget and
-      # the announcement pop-up landed after the helper's wait (2026-12-23
-      # run 51276199836, 10 failures across shards 1-3, en/ar twins alike;
-      # the same tree's other 7 checks were green). No test, assertion or
-      # per-test timeout changes.
-      - name: End-to-end tests (2 shards)
+      # fails the job.
+      - name: End-to-end tests (4 shards)
         working-directory: pmis/apps/web
         env:
           PLAYWRIGHT_HTML_OPEN: never
         run: |
           VITE_USE_MOCKS=true npx vite build
           pids=""
-          for i in 1 2; do
-            PW_PORT=$((5173 + i)) PW_PREBUILT=1 npx playwright test --shard=$i/2 --workers=1 --reporter=list --output=test-results-shard-$i > shard-$i.log 2>&1 &
+          for i in 1 2 3 4; do
+            PW_PORT=$((5173 + i)) PW_PREBUILT=1 npx playwright test --shard=$i/4 --workers=1 --reporter=list --output=test-results-shard-$i > shard-$i.log 2>&1 &
             pids="$pids $!"
           done
           fail=0
           for pid in $pids; do wait $pid || fail=1; done
-          cat shard-1.log shard-2.log
+          cat shard-1.log shard-2.log shard-3.log shard-4.log
           exit $fail
 
       - name: Upload Playwright report
