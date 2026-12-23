@@ -1,4 +1,5 @@
 import { CalendarRange } from 'lucide-react';
+import { Switch } from '@/components/ui/Switch';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -54,11 +55,8 @@ export function SitesTimeline({ query }: { query: Record<string, string | undefi
           const on = chosen.includes(c.ord);
           const i = chosen.indexOf(c.ord);
           return (
-            <label key={c.ord} className="inline-flex items-center gap-1.5 text-xs">
-              <input type="checkbox" checked={on} disabled={!on && chosen.length >= MAX_COLS} onChange={() => toggle(c.ord)} data-testid={`timeline-col-${c.ord}`} className="accent-[var(--accent)]" />
-              {on && <span aria-hidden className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: tones[i % tones.length] }} />}
-              {(ar && c.name_ar) || c.header}
-            </label>
+            <div key={c.ord} className="inline-flex items-center gap-1.5 text-xs"><Switch checked={on} disabled={!on && chosen.length >= MAX_COLS} onChange={() => toggle(c.ord)} data-testid={`timeline-col-${c.ord}`} label={<>{on && <span aria-hidden className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: tones[i % tones.length] }} />}
+              {(ar && c.name_ar) || c.header}</>} /></div>
           );
         })}
         {!dateCols.length && <span className="text-sm text-mute">{t('timeline.no_columns')}</span>}

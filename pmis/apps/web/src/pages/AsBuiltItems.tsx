@@ -1,4 +1,5 @@
 import { Plus } from 'lucide-react';
+import { Switch } from '@/components/ui/Switch';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -70,7 +71,7 @@ export function AsBuiltItems() {
         <select className="input w-auto" aria-label={t('asb.section')} data-testid="asb-filter-section" value={section} onChange={(e) => setSection(e.target.value)}>
           <option value="">{t('asb.all_sections')}</option><option value="cw">{t('asb.cw')}</option><option value="te">{t('asb.te')}</option>
         </select>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="asb-show-inactive" checked={inactive} onChange={(e) => setInactive(e.target.checked)} />{t('wh.show_inactive')}</label>
+        <div className="flex items-center gap-2 text-sm"><Switch data-testid="asb-show-inactive" checked={inactive} onChange={(e) => setInactive(e.target.checked)} label={t('wh.show_inactive')} /></div>
         <Link className="btn ms-auto" to="/registers/as_built">{t('asb.back')}</Link>
         {admin && <button className="btn btn-primary" data-testid="asb-new" onClick={() => open({ mode: 'new' })}><Plus size={16} />{t('wh.new_item')}</button>}
       </div>
