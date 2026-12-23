@@ -46,6 +46,8 @@ import { useWarrantyMonthsFor } from '@/api/warrantyMonths';
 import { RecordTemplateBar } from './RecordTemplateBar';
 import { RejectDialog } from './RejectDialog';
 import { useToast } from './Toast';
+import { useRecordAutomations } from '@/api/settings';
+import { fmtDateTime } from '@/lib/time';
 import { LoadingSkeleton } from './States';
 
 export const STATE_TONE: Record<string, string> = { entry: 'bg-lockBg text-lockInk', in_review: 'bg-waitBg text-waitInk', in_approval: 'bg-openBg text-openInk', approved: 'bg-doneBg text-doneInk', voided: 'bg-lateBg text-lateInk' };
@@ -148,6 +150,45 @@ function TriageDialog({ open, op, registerKey, selfId, onClose, onSend }: { open
 }
 
 /** The record form, tabs and actions of a register record: the body of the drawer, and (decision V5) the body of the full record page. */
+
+/** 99982: the Automations tab of a record -- enabled rules watching its register and what fired for it. */
+function RecordAutomationsPanel({ recordId }: { recordId: string }) {
+  const { t, i18n } = useTranslation();
+  const ar = i18n.language === 'ar';
+  const q = useRecordAutomations(recordId, true);
+  if (q.isLoading) return <p className="text-mute" data-testid="reg-automations-loading">{t('common.loading')}</p>;
+  if (q.isError || !q.data) return <p className="text-mute" data-testid="reg-automations-error">{t('automationFlows.record_error')}</p>;
+  const name = (r: { name_en: string; name_ar: string }) => (ar && r.name_ar ? r.name_ar : r.name_en);
+  return (
+    <div className="space-y-4" data-testid="reg-automations">
+      <section>
+        <h3 className="mb-1 font-semibold">{t('automationFlows.watching')}</h3>
+        {q.data.watching.length === 0 ? <p className="text-mute" data-testid="reg-automations-watching-empty">{t('automationFlows.watching_empty')}</p> : (
+          <ul className="space-y-1 text-sm">
+            {q.data.watching.map((r) => (
+              <li key={r.code} data-testid={`reg-automation-watching-${r.code}`}>
+                {name(r)}{r.is_starter ? ` · ${t('automationFlows.starter')}` : ''}{r.armed_at ? ` · ${t('automationFlows.armed_at', { at: fmtDateTime(r.armed_at, i18n.language) })}` : ''}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      <section>
+        <h3 className="mb-1 font-semibold">{t('automationFlows.fired')}</h3>
+        {q.data.fired.length === 0 ? <p className="text-mute" data-testid="reg-automations-fired-empty">{t('automationFlows.fired_empty')}</p> : (
+          <ul className="space-y-1 text-sm">
+            {q.data.fired.map((f, i) => (
+              <li key={`${f.code}-${f.period_key}-${i}`} data-testid={`reg-automation-fired-${f.code}`}>
+                {name(f)} · {fmtDateTime(f.fired_at, i18n.language)} · {f.period_key}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}
+
 export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = null }: { def: RegisterDefinition; record: RegisterRecord | null; onCreated: (id: string) => void; /** a new record opened as a copy of this one */ copyOf?: RegisterRecord | null }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
@@ -380,7 +421,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
         {record?.entity_id && <FollowButton target={{ kind: 'record', key, id: record.id }} entityId={record.entity_id} />}
         <Dialog.Close asChild><button className="btn px-2" aria-label={t('common.close')} data-testid="reg-close"><X size={16} /></button></Dialog.Close>
       </header>
-      {record && <DrawerTabs value={tab} onChange={setTab} tabs={[{ id: 'data', label: t('drawer.tab_data') }, { id: 'documents', label: t('docs.tab') }, { id: 'comments', label: t('drawer.comments') }, { id: 'activity', label: t('activity.title') }, { id: 'history', label: t('drawer.history') }]} />}
+      {record && <DrawerTabs value={tab} onChange={setTab} tabs={[{ id: 'data', label: t('drawer.tab_data') }, { id: 'documents', label: t('docs.tab') }, { id: 'comments', label: t('drawer.comments') }, { id: 'activity', label: t('activity.title') }, { id: 'history', label: t('drawer.history') }, { id: 'automations', label: t('automationFlows.tab_automations') }]} />}
       <div className="flex-1 space-y-4 overflow-y-auto p-4">
         <div {...panelProps('data', tab)} className="space-y-4">
         {!record && linkTo && <p role="note" className="rounded-md border border-line bg-card2 p-2 text-sm" data-testid="reg-link-banner">{t('registers.link_banner', { label: shortageSp.get('link_label') || '' })}</p>}
@@ -582,6 +623,11 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
             </ol>
             <ChangeDiff entityType="register_record" entityId={record.entity_id} />
           </section>
+        )}
+        {record && (
+          <div {...panelProps('automations', tab)}>
+            {tab === 'automations' && <RecordAutomationsPanel recordId={record.id} />}
+          </div>
         )}
       </div>
       <footer className="space-y-2 border-t border-line p-4">

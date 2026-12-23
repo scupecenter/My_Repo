@@ -200,7 +200,7 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 ## 5. Appendix: every foreign key (parent, then children)
 
 <!-- generated:fk-appendix:start -->
-Generated from the 1047 migration folders under `pmis/apps/api/prisma/migrations` on main
+Generated from the 1050 migration folders under `pmis/apps/api/prisma/migrations` on main
 (724 tables, 1125 foreign keys) by
 `pmis/tools/quality/architecture/generate-diagrams.mjs`; CI regenerates it on
 every push to main and fails on drift. The part in brackets is the
@@ -236,7 +236,7 @@ referencing column(s). Do not hand-edit between the markers.
 - **daily_plan_rows**: `daily_plan_row_needs` (plan_row_id), `document_slots` (daily_plan_row_id)
 - **daily_plans**: `daily_plan_row_needs` (plan_id), `daily_plan_rows` (plan_id), `pmo_requests` (plan_id)
 - **data_reset_requests**: `data_reset_archives` (request_id), `data_reset_request_files` (request_id)
-- **delegations**: `delegation_grants` (delegation_id), `delegation_regions` (delegation_id), `delegations` (parent_delegation_id)
+- **delegations**: `absence_delegations` (delegation_id), `delegation_grants` (delegation_id), `delegation_regions` (delegation_id), `delegations` (parent_delegation_id)
 - **departments**: `user_invitations` (department_id), `users` (department_id)
 - **doc_sequences**: `doc_number_issues` (seq_key), `doc_sequence_counters` (seq_key)
 - **document_files**: `ai_visual_inspections` (document_file_id), `document_files` (superseded_by), `document_review_stamps` (file_id), `document_texts` (file_id), `document_version_reviews` (compare_file_id), `document_version_reviews` (file_id), `kb_article_files` (file_id), `media_geo` (doc_file_id), `pmo_gate_evidence` (document_file_id)
@@ -361,8 +361,8 @@ referencing column(s). Do not hand-edit between the markers.
 - **steering_actions**: `steering_effects` (action_id)
 - **steering_committees**: `steering_committee_members` (committee_id), `steering_committee_settings` (committee_id), `steering_events` (committee_id), `steering_meeting_links` (committee_id), `steering_submissions` (committee_id)
 - **steering_connect_alerts**: `steering_connect_alert_deliveries` (alert_id)
-- **steering_decisions**: `steering_acknowledgements` (decision_id), `steering_actions` (decision_id), `steering_connect_alerts` (decision_id), `steering_effects` (decision_id)
-- **steering_submissions**: `steering_acknowledgements` (submission_id), `steering_connect_alerts` (submission_id), `steering_decisions` (submission_id), `steering_effects` (submission_id), `steering_events` (submission_id), `steering_evidence` (submission_id), `steering_meeting_links` (submission_id), `steering_notifications` (submission_id), `steering_responses` (submission_id), `steering_reviews` (submission_id), `steering_submissions` (parent_submission_id), `steering_votes` (submission_id)
+- **steering_decisions**: `steering_acknowledgements` (decision_id), `steering_actions` (decision_id), `steering_connect_alerts` (decision_id), `steering_effects` (decision_id), `steering_proposal_links` (decision_id)
+- **steering_submissions**: `steering_acknowledgements` (submission_id), `steering_connect_alerts` (submission_id), `steering_decisions` (submission_id), `steering_effects` (submission_id), `steering_events` (submission_id), `steering_evidence` (submission_id), `steering_meeting_links` (submission_id), `steering_notifications` (submission_id), `steering_proposal_links` (submission_id), `steering_responses` (submission_id), `steering_reviews` (submission_id), `steering_submissions` (parent_submission_id), `steering_votes` (submission_id)
 - **structure_proposals**: `structure_proposals` (reverts_id)
 - **support_cases**: `diagnostics_packages` (support_case_id), `support_case_events` (case_id)
 - **sync_links**: `sync_events` (link_id)
