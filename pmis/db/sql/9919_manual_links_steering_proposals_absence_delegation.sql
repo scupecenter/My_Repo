@@ -367,6 +367,37 @@ BEGIN
   RETURN before || jsonb_build_object('deleted', true);
 END $$;
 
+-- The link reader (0922) now also names a hand-made row: its source, its
+-- own id and who made it, so the entity page can offer deletion of exactly
+-- the manual rows without a second matching read. Same invoker rule, same
+-- both-ends readability, same fields otherwise; CREATE OR REPLACE keeps the
+-- owner and the EXECUTE grant of 0922.
+CREATE OR REPLACE FUNCTION public.record_links_of(p_kind text, p_id uuid) RETURNS jsonb
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path = pg_catalog, public AS $$
+  SELECT coalesce(jsonb_agg(o ORDER BY o ->> 'type_order', o ->> 'label'), '[]'::jsonb) FROM (
+    SELECT jsonb_build_object(
+      'link_type', t.code, 'link_name_en', t.name_en, 'link_name_ar', t.name_ar, 'type_order', lpad(t.sort_order::text, 6, '0'),
+      'direction', CASE WHEN l.from_kind = p_kind AND l.from_id = p_id THEN 'out' ELSE 'in' END,
+      'source_ref', l.source_ref, 'source', t.source,
+      'manual_link_id', CASE WHEN l.link_type = 'manual' THEN l.id END,
+      'created_by', l.created_by,
+      'kind', e.kind, 'id', e.id, 'label', e.label, 'state', e.state, 'site_id', e.site_id, 'region_id', e.region_id,
+      'register_key', rr.register_key, 'is_global', coalesce(rr.is_global, false),
+      'module_key', coalesce(d.module_key, k.module_key),
+      'href', CASE WHEN e.href IS NULL THEN NULL ELSE replace(e.href, '{register_key}', coalesce(rr.register_key, '')) END) AS o
+    FROM public.record_links l
+    JOIN public.link_types t ON t.code = l.link_type AND t.is_active
+    JOIN LATERAL (SELECT CASE WHEN l.from_kind = p_kind AND l.from_id = p_id THEN l.to_kind ELSE l.from_kind END AS ok,
+                          CASE WHEN l.from_kind = p_kind AND l.from_id = p_id THEN l.to_id ELSE l.from_id END AS oid) x ON true
+    JOIN public.entity_kinds k ON k.kind = x.ok AND k.is_active
+    JOIN LATERAL public.entity_ref(x.ok, x.oid) e ON true
+    LEFT JOIN LATERAL (SELECT r.register_key, r.is_global FROM public.register_records r WHERE x.ok = 'register_record' AND r.entity_id = x.oid
+                        ORDER BY r.is_current DESC, r.version_no DESC LIMIT 1) rr ON true
+    LEFT JOIN public.register_definitions d ON d.register_key = rr.register_key
+    WHERE (l.from_kind = p_kind AND l.from_id = p_id) OR (l.to_kind = p_kind AND l.to_id = p_id)
+    LIMIT 500) s
+$$;
+
 -- Coverage proof of the registers in the link store: an active register is
 -- covered when a record of it can link and be linked -- by a declared
 -- register_links field (source or target) or by the manual type, which joins
@@ -703,8 +734,8 @@ CREATE TABLE IF NOT EXISTS public.absence_delegations (
 CREATE INDEX IF NOT EXISTS absence_delegations_delegation ON public.absence_delegations (delegation_id);
 CREATE INDEX IF NOT EXISTS absence_delegations_expiry ON public.absence_delegations (state, valid_to);
 
-INSERT INTO public.job_registry (code, label_en, label_ar, cadence)
-VALUES ('absence_delegation', 'Absence approval delegation (expiry notices and backfill)',
+INSERT INTO public.job_registry (code, label_en, label_ar, cadence) VALUES
+  ('absence_delegation', 'Absence approval delegation (expiry notices and backfill)',
         'تفويض اعتمادات الغياب (إشعارات الانتهاء والاستكمال)', 'hourly')
 ON CONFLICT (code) DO NOTHING;
 
@@ -863,6 +894,26 @@ BEGIN
   RETURN public.notify_emit(recipients, 'absence_alert', ttl, body, '/absence');
 END $$;
 
+-- One audit row for an absence-delegation event, whoever drove it: a
+-- signed-in recorder through log_audit_write, the hourly tick or a
+-- seed/migration absence write (no signed-in actor) directly as the definer
+-- owner with the recorder as actor and the job stamped when there is one.
+CREATE OR REPLACE FUNCTION public.absence_delegation_audit(
+  p_action text, p_absence uuid, p_before jsonb, p_after jsonb, p_reason text,
+  p_fallback_actor uuid) RETURNS void
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+-- grant-gate: internal audit helper; invoked only by the 9919 absence sync/cancel, never a direct caller surface.
+BEGIN
+  IF public.app_actor() IS NOT NULL THEN
+    PERFORM public.log_audit_write(p_action, 'absence', p_absence::text, p_before, p_after, p_reason);
+  ELSE
+    INSERT INTO public.audit_log (action, entity_type, entity_id, before, after, reason, actor_id, via, job_name)
+    VALUES (p_action, 'absence', p_absence::text, p_before, p_after, p_reason, p_fallback_actor,
+            CASE WHEN public.app_ctx_get('via') = 'job' THEN 'job' END,
+            public.app_ctx_get('job_name'));
+  END IF;
+END $$;
+
 -- Cancel the live delegation of one absence link, with notice and audit.
 CREATE OR REPLACE FUNCTION public.absence_delegation_cancel(
   p_link uuid, p_reason text, p_event text DEFAULT 'cancelled') RETURNS void
@@ -884,10 +935,10 @@ BEGIN
   SELECT * INTO ab FROM public.absences WHERE id = lk.absence_id;
   PERFORM public.absence_delegation_notify(lk.absence_id, p_event, lk.from_user_id, lk.delegate_user_id,
     ab.recorded_by, coalesce(ab.from_date, lk.valid_from::date), coalesce(ab.to_date, (lk.valid_to - interval '1 day')::date));
-  PERFORM public.log_audit_write('absence_delegation_' || p_event, 'absence', lk.absence_id::text,
+  PERFORM public.absence_delegation_audit('absence_delegation_' || p_event, lk.absence_id,
     jsonb_build_object('delegation_id', lk.delegation_id, 'delegate_user_id', lk.delegate_user_id,
                        'valid_from', lk.valid_from, 'valid_to', lk.valid_to),
-    NULL, p_reason);
+    NULL, p_reason, lk.from_user_id);
 END $$;
 
 -- Make the delegation of one absence match the settings now. Idempotent: an
@@ -925,9 +976,9 @@ BEGIN
     ON CONFLICT (absence_id) DO UPDATE SET state = 'no_delegate', delegate_user_id = NULL,
       valid_from = EXCLUDED.valid_from, valid_to = EXCLUDED.valid_to, scope = EXCLUDED.scope, updated_at = now()
       WHERE public.absence_delegations.state <> 'created';
-    PERFORM public.log_audit_write('absence_delegation_no_delegate', 'absence', ab.id::text, NULL,
+    PERFORM public.absence_delegation_audit('absence_delegation_no_delegate', ab.id, NULL,
       jsonb_build_object('user_id', ab.user_id, 'from_date', ab.from_date, 'to_date', ab.to_date),
-      'Absence delegation is on but no delegate resolves from the settings.');
+      'Absence delegation is on but no delegate resolves from the settings.', ab.recorded_by);
     RETURN NULL;
   END IF;
   IF lk.id IS NOT NULL AND lk.state = 'created' AND lk.delegate_user_id = delegate
@@ -985,10 +1036,10 @@ BEGIN
     'Approval delegation for the absence ' || ab.from_date || ' to ' || ab.to_date || ' (absence.delegation settings).');
   UPDATE public.absence_delegations SET delegation_id = did, updated_at = now() WHERE absence_id = ab.id;
   PERFORM public.absence_delegation_notify(ab.id, 'created', ab.user_id, delegate, ab.recorded_by, ab.from_date, ab.to_date);
-  PERFORM public.log_audit_write('absence_delegation_created', 'absence', ab.id::text, NULL,
+  PERFORM public.absence_delegation_audit('absence_delegation_created', ab.id, NULL,
     jsonb_build_object('delegation_id', did, 'delegate_user_id', delegate, 'valid_from', vf, 'valid_to', vt,
                        'scope', cfg ->> 'scope', 'grants', grants, 'all_regions', all_regions, 'regions', regs),
-    'Approval delegation created from the absence by the absence.delegation settings.');
+    'Approval delegation created from the absence by the absence.delegation settings.', ab.recorded_by);
   RETURN did;
 END $$;
 
@@ -1115,6 +1166,7 @@ DO $$ DECLARE f text; BEGIN
     'steering_mirror_link_trigger_proposal(uuid)', 'steering_proposal_mirror_trg()',
     'steering_proposal_mirror_status()', 'steering_proposal_mirror_backfill(text)',
     'absence_delegation_delegate(uuid,jsonb)',
+    'absence_delegation_audit(text,uuid,jsonb,jsonb,text,uuid)',
     'absence_delegation_notify(uuid,text,uuid,uuid,uuid,date,date)',
     'absence_delegation_cancel(uuid,text,text)', 'absence_delegation_sync(uuid)',
     'absence_delegation_trg()', 'absence_delegation_tick()', 'absence_delegation_status()'] LOOP
@@ -1192,6 +1244,7 @@ DO $$ DECLARE r text; f text; BEGIN
       EXECUTE format('GRANT EXECUTE ON FUNCTION public.entity_ref(text, uuid) TO %I', r);
       EXECUTE format('GRANT SELECT, UPDATE ON public.message_task_proposals TO %I', r);
       EXECUTE format('GRANT SELECT ON public.groups, public.group_members, public.users, public.delegations TO %I', r);
+      EXECUTE format('GRANT INSERT ON public.audit_log TO %I', r);
       FOREACH f IN ARRAY ARRAY[
         'app_actor()', 'app_can(text,text)', 'app_can(text,"PermissionAction")', 'app_ctx_get(text)',
         'app_user_is_system_admin(uuid)', 'calc_require_reason(text)',

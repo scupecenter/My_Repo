@@ -8,7 +8,7 @@ import { ENTITY_KINDS, type RelatedGroup } from "./entity-related.rules";
 import { EntityRelatedService } from "./entity-related.service";
 import { LinkTypesService } from "./link-types.service";
 
-type LinkItem = Record<string, unknown> & { kind?: string; register_key?: string | null; link_type?: string; direction?: string; id?: string; source_ref?: string };
+type LinkItem = Record<string, unknown> & { kind?: string; register_key?: string | null; link_type?: string; direction?: string; id?: string; source_ref?: string; source?: string; manual_link_id?: string | null; created_by?: string | null; can_delete?: boolean; label?: string | null; state?: string | null; href?: string | null };
 export interface LinkGroup { kind: string; register_key: string | null; count: number; items: LinkItem[] }
 
 /**
@@ -49,13 +49,15 @@ export class EntityPageService {
       Prisma.sql`SELECT relations_manual_links_cfg() AS j`);
     const manualCfg = cfgRows[0]?.j ?? {};
     const by = new Map<string, LinkGroup>();
+    const represented = new Set<string>();
     for (const it of l.items as LinkItem[]) {
       const m = it.link_type === 'manual'
         ? manualBy.get(`${it.direction}|${it.kind}|${it.id}`) : undefined;
       it.source = it.link_type === 'manual' ? 'manual' : 'derived';
-      it.manual_link_id = m?.id ?? null;
-      it.created_by = m?.created_by ?? null;
-      it.can_delete = Boolean(m && manualCfg.enabled !== false && manualCfg.allow_delete !== false);
+      it.manual_link_id = m?.id ?? it.manual_link_id ?? null;
+      it.created_by = m?.created_by ?? it.created_by ?? null;
+      it.can_delete = Boolean(it.manual_link_id && manualCfg.enabled !== false && manualCfg.allow_delete !== false);
+      if (it.manual_link_id) represented.add(it.manual_link_id);
       const k = String(it.kind ?? "");
       const rk = (it.register_key as string | null | undefined) ?? null;
       const key = `${k}|${rk ?? ""}`;
@@ -63,6 +65,23 @@ export class EntityPageService {
       g.count += 1;
       g.items.push(it);
       by.set(key, g);
+    }
+    // A manual row the matching read can see is never dropped from the page
+    // just because the link reader's region filter hid its other end from
+    // the grouped list: it still shows, marked manual, with its row id.
+    for (const r of manualRows) {
+      if (represented.has(r.id)) continue;
+      const it: LinkItem = {
+        link_type: 'manual', source: 'manual', manual_link_id: r.id, created_by: r.created_by,
+        can_delete: Boolean(manualCfg.enabled !== false && manualCfg.allow_delete !== false),
+        direction: r.direction, kind: r.other_kind, id: r.other_id,
+        label: r.other_id, state: null, href: null, register_key: null,
+      };
+      const k = r.other_kind;
+      const g = by.get(`${k}|`) ?? { kind: k, register_key: null, count: 0, items: [] };
+      g.count += 1;
+      g.items.push(it);
+      by.set(`${k}|`, g);
     }
     const groups = [...by.values()].sort((a, b) => b.count - a.count || a.kind.localeCompare(b.kind) || (a.register_key ?? "").localeCompare(b.register_key ?? ""));
     let related: RelatedGroup[] = [];

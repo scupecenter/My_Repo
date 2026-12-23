@@ -67,7 +67,8 @@ describe('manual record links (9919)', () => {
     const page = await api.call('get', `/entities/register_record/${a}/page`);
     expect(page.status).toBe(200);
     const items = (page.body.link_groups as J[]).flatMap((g) => g.items as J[]);
-    expect(items.some((i) => i.source === 'manual' && i.manual_link_id === created.body.id && i.can_delete === true)).toBe(true);
+    expect(items.some((i) => i.source === 'manual' && i.manual_link_id === created.body.id && i.can_delete === true),
+      JSON.stringify({ link_groups: page.body.link_groups, manual_links: page.body.manual_links })).toBe(true);
     expect(page.body.manual_links).toMatchObject({ enabled: true, allow_delete: true });
 
     const coverage = await api.call('get', '/record-links/coverage');
