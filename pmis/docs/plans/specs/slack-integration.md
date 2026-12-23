@@ -56,7 +56,18 @@ The test never returns a secret.
   exists (task, record, site, decision, meeting) and recorded unlinked otherwise, never lost.
 - Interactions: public, form-encoded, v0-signed the same way. Shortcuts and block actions are
   captured in the log (`interaction:<callback or action>`) and acknowledged ephemerally through
-  the response URL when it passes the public-address check.
+  the response URL when it passes the public-address check. A `view_submission` modal with
+  callback `slack_create_task` files its title as a record on the native workspace (deduped by
+  view id); on the kind it is captured like any interaction.
+- Slash commands: `POST /integrations/slack/commands`, form-encoded, v0-signed the same way.
+  Settings carry `commands_enabled` (on unless turned off) and `command_name` (default `/epm`,
+  the name registered in the Slack app). The kind answers `help`/`status`/`ping` ephemerally in
+  the response body and records every command once in the log (`command:<subcommand>`, dedup on
+  the signed bytes). An enabled native workspace answers `create <title>` (files a register
+  record, deduped by trigger id), `task <id>` and `assign <id>` as the linked system user only;
+  an unlinked user is told to ask an admin to link them. Native workspaces (team, write-only
+  bot token and signing secret, register and columns, enabled switch, verify/rotate/revoke/
+  remove, link-user, post) are managed from the same Settings screen; no secret is ever shown.
 
 ## Decision link through the one framework
 
@@ -95,7 +106,8 @@ lookup by id proves `admin.settings` inside the database.
 
 ## One public door, two doors behind it
 
-`POST /integrations/slack/events` and `POST /integrations/slack/interactions` are single
+`POST /integrations/slack/events`, `POST /integrations/slack/interactions` and
+`POST /integrations/slack/commands` are single
 endpoints. A team with an enabled native workspace is handled by the native app (its
 signing secret, its linked users); every other team goes to the channel-chat kind above
 (its signing secret, the message log, the generic unfurl). The setup `url_verification`

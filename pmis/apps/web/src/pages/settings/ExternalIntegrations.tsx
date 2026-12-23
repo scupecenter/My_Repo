@@ -1,7 +1,7 @@
 import { PlugZap } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useExternalIntegrations, useGoogleMeetTest, useSaveExternalIntegration, useSlackChannels, useSlackDispatch, useSlackMessages, useSlackNotify, useSlackOauthStart, useSlackTest, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting } from '@/api/settings';
+import { useExternalIntegrations, useGoogleMeetTest, useSaveExternalIntegration, useSlackChannels, useSlackDispatch, useSlackMessages, useSlackNotify, useSlackOauthStart, useSlackTest, useSlackTestConnection, useSlackWorkspaces, useSaveSlackWorkspace, useSlackWorkspaceAction, useSlackWorkspaceRotate, useSlackWorkspaceLinkUser, useSlackWorkspacePost, type SlackWorkspace, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -112,6 +112,8 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'actions_enabled', label: 'extint.slack_actions_enabled', type: 'bool' },
     { key: 'thread_replies_enabled', label: 'extint.slack_thread_replies_enabled', type: 'bool' },
     { key: 'thread_reply_text', label: 'extint.slack_thread_reply_text', type: 'text' },
+    { key: 'commands_enabled', label: 'extint.slack_commands_enabled', type: 'bool' },
+    { key: 'command_name', label: 'extint.slack_command_name', type: 'text' },
   ],
   // __MORE_KIND_FIELDS__
   zoom: [
@@ -401,6 +403,106 @@ function TeamsActivity({ ar }: { ar: boolean }) {
   );
 }
 
+function SlackWorkspaces() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const list = useSlackWorkspaces();
+  const save = useSaveSlackWorkspace();
+  const act = useSlackWorkspaceAction();
+  const rotate = useSlackWorkspaceRotate();
+  const link = useSlackWorkspaceLinkUser();
+  const post = useSlackWorkspacePost();
+  const [form, setForm] = useState({ team_id: '', team_name: '', bot_token: '', signing_secret: '', default_register_key: 'issues', title_column: '', body_column: '', enabled: false });
+  const [editing, setEditing] = useState<SlackWorkspace | null>(null);
+  const [reasonOpen, setReasonOpen] = useState<null | { kind: 'save' | 'removal' | 'revocation' | 'rotation'; ws?: SlackWorkspace }>(null);
+  const [linkForm, setLinkForm] = useState({ slack_user_id: '', user_id: '' });
+  const [postForm, setPostForm] = useState({ channel: '', text: '' });
+  const set = (k: string, v: string | boolean) => setForm((f) => ({ ...f, [k]: v }));
+  if (!list.data) return <QueryFallback queries={[list]} testid="slack-workspaces-loading" />;
+  const startEdit = (ws: SlackWorkspace) => {
+    setEditing(ws);
+    setForm({ team_id: ws.team_id, team_name: ws.team_name, bot_token: '', signing_secret: '',
+      default_register_key: ws.default_register_key, title_column: ws.title_column ?? '', body_column: ws.body_column ?? '', enabled: ws.enabled });
+  };
+  return (
+    <div className="mt-3 rounded border border-border p-3" data-testid="extint-slack-workspaces">
+      <h4 className="font-semibold">{t('extint.slack_workspaces')}</h4>
+      <p className="text-sm text-mute">{t('extint.slack_workspaces_note')}</p>
+      <ul className="mt-2 grid gap-2">
+        {list.data.items.map((ws) => (
+          <li key={ws.id} className="rounded border border-border p-2 text-sm" data-testid={`slack-ws-${ws.team_id}`}>
+            <span className="font-medium">{ws.team_name || ws.team_id}</span> ({ws.team_id}) · {ws.enabled ? t('extint.on') : t('extint.off')}
+            {' '}· {t('extint.slack_register')}: {ws.default_register_key}
+            {' '}· {ws.has_bot_token ? `${t('extint.slack_bot_token_set')} …${ws.token_hint}` : t('extint.slack_bot_token_missing')}
+            {' '}· {ws.token_verified_at ? t('extint.slack_token_verified') : t('extint.slack_token_unverified')}
+            <span className="mt-1 flex flex-wrap gap-1">
+              <button className="btn text-sm" type="button" onClick={() => startEdit(ws)}>{t('extint.slack_edit_workspace')}</button>
+              <button className="btn text-sm" type="button" disabled={act.isPending} onClick={async () => { await act.mutateAsync({ id: ws.id, action: 'verification' }); toast(t('settings.audited')); }}>{t('extint.slack_verify_token')}</button>
+              <button className="btn text-sm" type="button" onClick={() => setReasonOpen({ kind: 'rotation', ws })}>{t('extint.slack_rotate_token')}</button>
+              <button className="btn text-sm" type="button" onClick={() => setReasonOpen({ kind: 'revocation', ws })}>{t('extint.slack_revoke_token')}</button>
+              <button className="btn text-sm" type="button" onClick={() => setReasonOpen({ kind: 'removal', ws })}>{t('extint.delete_config')}</button>
+            </span>
+            <span className="mt-2 grid gap-1 sm:grid-cols-3">
+              <input className="input" placeholder={t('extint.slack_user_id')} value={linkForm.slack_user_id} onChange={(e) => setLinkForm({ ...linkForm, slack_user_id: e.target.value })} />
+              <input className="input" placeholder={t('extint.slack_system_user_id')} value={linkForm.user_id} onChange={(e) => setLinkForm({ ...linkForm, user_id: e.target.value })} />
+              <button className="btn text-sm" type="button" disabled={link.isPending || !linkForm.slack_user_id || !linkForm.user_id}
+                onClick={async () => { await link.mutateAsync({ id: ws.id, ...linkForm }); toast(t('settings.audited')); }}>{t('extint.slack_link_user')}</button>
+              <input className="input" placeholder={t('extint.channel')} value={postForm.channel} onChange={(e) => setPostForm({ ...postForm, channel: e.target.value })} />
+              <input className="input" placeholder={t('extint.message_text')} value={postForm.text} onChange={(e) => setPostForm({ ...postForm, text: e.target.value })} />
+              <button className="btn text-sm" type="button" disabled={post.isPending || !postForm.channel || !postForm.text}
+                onClick={async () => { await post.mutateAsync({ teamId: ws.team_id, ...postForm }); toast(t('settings.audited')); }}>{t('extint.slack_post_message')}</button>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <form className="mt-3 grid gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); setReasonOpen({ kind: 'save' }); }}>
+        <label className="block text-sm"><span className="mb-1 block font-medium">{t('extint.slack_team_id')}</span>
+          <input className="input w-full" required value={form.team_id} onChange={(e) => set('team_id', e.target.value)} /></label>
+        <label className="block text-sm"><span className="mb-1 block font-medium">{t('extint.workspace_name')}</span>
+          <input className="input w-full" value={form.team_name} onChange={(e) => set('team_name', e.target.value)} /></label>
+        <label className="block text-sm"><span className="mb-1 block font-medium">{t('extint.slack_bot_token')}</span>
+          <input className="input w-full" type="password" autoComplete="off" value={form.bot_token} onChange={(e) => set('bot_token', e.target.value)} /></label>
+        <label className="block text-sm"><span className="mb-1 block font-medium">{t('extint.slack_signing_secret')}</span>
+          <input className="input w-full" type="password" autoComplete="off" value={form.signing_secret} onChange={(e) => set('signing_secret', e.target.value)} /></label>
+        <label className="block text-sm"><span className="mb-1 block font-medium">{t('extint.slack_register')}</span>
+          <input className="input w-full" value={form.default_register_key} onChange={(e) => set('default_register_key', e.target.value)} /></label>
+        <label className="block text-sm"><span className="mb-1 block font-medium">{t('extint.slack_title_column')}</span>
+          <input className="input w-full" value={form.title_column} onChange={(e) => set('title_column', e.target.value)} /></label>
+        <label className="block text-sm"><span className="mb-1 block font-medium">{t('extint.slack_body_column')}</span>
+          <input className="input w-full" value={form.body_column} onChange={(e) => set('body_column', e.target.value)} /></label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={form.enabled} onChange={(e) => set('enabled', e.target.checked)} /> {t('extint.enabled')}
+        </label>
+        <button className="btn" type="submit" data-testid="extint-slack-ws-save">{editing ? t('extint.slack_edit_workspace') : t('extint.slack_add_workspace')}</button>
+        {editing && <button className="btn" type="button" onClick={() => setEditing(null)}>{t('extint.slack_new_workspace')}</button>}
+      </form>
+      {(save.isError || act.isError || rotate.isError || link.isError || post.isError) && (
+        <p className="mt-2 text-sm text-danger" role="alert">{errText(save.error ?? act.error ?? rotate.error ?? link.error ?? post.error, t)}</p>
+      )}
+      <FormDialog open={reasonOpen !== null} onClose={() => setReasonOpen(null)} title={t('extint.slack_workspaces')} testid="extint-slack-ws-action"
+        onSubmit={async (reason) => {
+          if (!reasonOpen) return;
+          if (reasonOpen.kind === 'save') {
+            await save.mutateAsync({ id: editing?.id, body: {
+              team_id: form.team_id, team_name: form.team_name || undefined,
+              bot_token: form.bot_token || undefined, signing_secret: form.signing_secret || undefined,
+              default_register_key: form.default_register_key || undefined,
+              title_column: form.title_column || null, body_column: form.body_column || null,
+              enabled: form.enabled, reason } });
+            setForm((f) => ({ ...f, bot_token: '', signing_secret: '' }));
+          } else if (reasonOpen.kind === 'rotation' && reasonOpen.ws) {
+            await rotate.mutateAsync({ id: reasonOpen.ws.id, bot_token: form.bot_token || undefined, signing_secret: form.signing_secret || undefined, reason });
+            setForm((f) => ({ ...f, bot_token: '', signing_secret: '' }));
+          } else if (reasonOpen.ws) {
+            await act.mutateAsync({ id: reasonOpen.ws.id, action: reasonOpen.kind, reason });
+          }
+          toast(t('settings.audited'));
+          setReasonOpen(null);
+        }} />
+    </div>
+  );
+}
+
 function SlackActivity({ ar }: { ar: boolean }) {
   const { t } = useTranslation();
   const toast = useToast();
@@ -476,6 +578,7 @@ function SlackActivity({ ar }: { ar: boolean }) {
         setReasonOpen(false);
       }} />
       <MessageList items={list.data.items} ar={ar} />
+      <SlackWorkspaces />
     </div>
   );
 }

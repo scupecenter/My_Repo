@@ -1114,6 +1114,55 @@ export const useSlackDispatch = () => {
   });
 };
 
+/** Native Slack app workspaces (FT-18): sealed tokens entered from the screen, never returned. */
+export interface SlackWorkspace {
+  id: string; team_id: string; team_name: string; default_register_key: string;
+  title_column: string | null; body_column: string | null; enabled: boolean;
+  has_bot_token: boolean; has_signing_secret: boolean; token_verified_at: string | null; token_hint: string;
+}
+export interface SlackWorkspaceInput {
+  team_id: string; team_name?: string; bot_token?: string; signing_secret?: string;
+  default_register_key?: string; title_column?: string | null; body_column?: string | null;
+  enabled?: boolean; reason: string;
+}
+export const useSlackWorkspaces = () => useQuery({
+  queryKey: ['slack-workspaces'],
+  queryFn: () => api.get<{ items: SlackWorkspace[] }>('/settings/integrations/slack'),
+});
+export const useSaveSlackWorkspace = () => {
+  const qc = useQueryClient();
+  return useMutation<unknown, ApiError, { id?: string; body: SlackWorkspaceInput }>({
+    mutationFn: ({ id, body }) => (id
+      ? api.put(`/settings/integrations/slack/${id}`, { body })
+      : api.post('/settings/integrations/slack', { body })),
+    onSettled: () => refresh(qc, 'slack-workspaces'),
+  });
+};
+export const useSlackWorkspaceAction = () => {
+  const qc = useQueryClient();
+  return useMutation<unknown, ApiError, { id: string; action: 'verification' | 'removal' | 'revocation'; reason?: string }>({
+    mutationFn: ({ id, action, reason }) => api.post(`/settings/integrations/slack/${id}/${action}`, { body: reason ? { reason } : {} }),
+    onSettled: () => refresh(qc, 'slack-workspaces'),
+  });
+};
+export const useSlackWorkspaceRotate = () => {
+  const qc = useQueryClient();
+  return useMutation<unknown, ApiError, { id: string; bot_token?: string; signing_secret?: string; reason: string }>({
+    mutationFn: ({ id, ...body }) => api.post(`/settings/integrations/slack/${id}/rotation`, { body }),
+    onSettled: () => refresh(qc, 'slack-workspaces'),
+  });
+};
+export const useSlackWorkspaceLinkUser = () => {
+  const qc = useQueryClient();
+  return useMutation<unknown, ApiError, { id: string; slack_user_id: string; user_id: string }>({
+    mutationFn: ({ id, ...body }) => api.post(`/settings/integrations/slack/${id}/link-user`, { body }),
+    onSettled: () => refresh(qc, 'slack-workspaces'),
+  });
+};
+export const useSlackWorkspacePost = () => useMutation<unknown, ApiError, { teamId: string; channel: string; text: string }>({
+  mutationFn: ({ teamId, ...body }) => api.post(`/settings/integrations/slack/${teamId}/post`, { body }),
+});
+
 /** 0.15.901 (N-064; migration 0901): inbound mail staged as review drafts (setting mail.email_in). */
 export const useEmailInSettings = () => useQuery({ queryKey: ['email-in-settings'], queryFn: () => api.get<EmailInSettings>('/settings/email-in-settings') });
 export const useSetEmailInSettings = () => {

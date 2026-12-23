@@ -87,6 +87,10 @@ const configSchema = z.object({
   thread_reply_text: z.string().trim().min(1).max(500).optional(),
   actions_enabled: z.boolean().optional(),
   events_enabled: z.boolean().optional(),
+  // Slash commands (full settings): the command name the Slack app registers
+  // (default /epm) and its switch (on unless turned off, like actions).
+  commands_enabled: z.boolean().optional(),
+  command_name: z.string().trim().regex(/^\/[a-z0-9_-]{1,32}$/).optional(),
 }).strict();
 const settingBody = z.object({
   enabled: z.boolean(),
@@ -2544,7 +2548,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const channel = ((payload.channel as Json) ?? {}).id;
     const message = (payload.message as Json) ?? {};
     const actions = Array.isArray(payload.actions) ? (payload.actions as Json[]) : [];
+    const view = (payload.view as Json) ?? {};
     const kind = typeof payload.callback_id === 'string' ? payload.callback_id
+      : typeof view.callback_id === 'string' ? String(view.callback_id)
       : typeof actions[0]?.action_id === 'string' ? String(actions[0].action_id)
       : typeof payload.type === 'string' ? payload.type : 'interaction';
     const recorded = await this.doorJob(Prisma.sql`SELECT slack_event_inbound(${JSON.stringify({
@@ -2565,6 +2571,45 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       }).catch(() => undefined);
     }
     return { ok: true, duplicate: recorded.duplicate === true };
+  }
+
+  /**
+   * Signed slash command (form-encoded, v0 signature like events/interactions).
+   * The kind door answers help/status/ping ephemerally and records every command
+   * once in the message log (dedup on the signed bytes, so a Slack retry never
+   * double-records); record-creating commands run on the native app door, where
+   * the Slack user is linked to a system user. No secret is ever returned.
+   */
+  async slackCommands(rawBody: Buffer | undefined, signature: string | undefined, timestamp: string | undefined, body: Json, ip: string | null): Promise<Json> {
+    const { config } = await this.requireSlackSigned(signature, timestamp, rawBody, ip);
+    const command = typeof body.command === 'string' ? body.command : '';
+    const expected = typeof config.command_name === 'string' && config.command_name ? config.command_name : '/epm';
+    const text = typeof body.text === 'string' ? body.text.trim() : '';
+    const sub = (text.split(/\s+/)[0] ?? '').toLowerCase();
+    const ephemeral = (t: string): Json => ({ response_type: 'ephemeral', text: t });
+    if (config.commands_enabled === false) return ephemeral('Slash commands are disabled in Settings.');
+    if (command && command !== expected) return ephemeral(`Unknown command ${command}. This workspace answers ${expected}.`);
+    const help = `${expected} help — this list. ${expected} status — connection status. ${expected} ping — check the door. Record commands (create, assign, task) run on the native Slack app workspace.`;
+    let answer: string;
+    if (!sub || sub === 'help') answer = help;
+    else if (sub === 'ping') answer = 'pong';
+    else if (sub === 'status') {
+      const notifyOn = Array.isArray(config.notify_on) ? (config.notify_on as string[]) : [];
+      answer = `Channel chat is enabled${typeof config.workspace_name === 'string' && config.workspace_name ? ` for ${config.workspace_name}` : ''}, channel ${typeof config.channel === 'string' ? config.channel : '(not set)'}, ${notifyOn.length} notify events on.`;
+    } else answer = `Unknown subcommand "${sub.slice(0, 40)}". ${help}`;
+    const recorded = await this.doorJob(Prisma.sql`SELECT slack_event_inbound(${JSON.stringify({
+      channel: typeof body.channel_id === 'string' ? body.channel_id : null,
+      workspace_name: typeof body.team_domain === 'string' ? body.team_domain : null,
+      entity_type: null, local_id: null,
+      event_type: `command:${sub || 'help'}`.slice(0, 120), title: '',
+      text: text.slice(0, 2000),
+      dedup_key: createHash('sha256').update(rawBody ?? Buffer.alloc(0)).digest('hex'),
+      payload: { command, text, user_id: typeof body.user_id === 'string' ? body.user_id : null,
+        channel_id: typeof body.channel_id === 'string' ? body.channel_id : null,
+        team_id: typeof body.team_id === 'string' ? body.team_id : null,
+        trigger_id: typeof body.trigger_id === 'string' ? body.trigger_id : null },
+    })}::jsonb) AS r`, 'slack_inbound');
+    return { ...ephemeral(answer), duplicate: recorded.duplicate === true };
   }
 
   // ---- Release management (FT-43) ----

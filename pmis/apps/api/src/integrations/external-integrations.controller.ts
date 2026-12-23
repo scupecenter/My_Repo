@@ -178,6 +178,19 @@ export class SlackEventsController {
   }
 
   @Public()
+  @Post('commands')
+  @HttpCode(200)
+  async commands(@Req() req: RawRequest, @Headers('x-slack-signature') signature: string | undefined,
+    @Headers('x-slack-request-timestamp') timestamp: string | undefined) {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const teamId = typeof body.team_id === 'string' ? body.team_id : '';
+    if (teamId && await this.native.hasEnabledWorkspace(teamId)) {
+      return this.native.handleCommand(req.rawBody ?? Buffer.from(JSON.stringify(body)), signature, timestamp, body);
+    }
+    return this.svc.slackCommands(req.rawBody, signature, timestamp, body, req.ip ?? null);
+  }
+
+  @Public()
   @Get('oauth/callback')
   @Header('Cache-Control', 'no-store')
   oauthCallback(@Query('code') code: string | undefined, @Query('state') state: string | undefined,

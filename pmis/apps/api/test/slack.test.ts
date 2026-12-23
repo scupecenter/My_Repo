@@ -155,6 +155,32 @@ describe('slack endpoints', () => {
     expect(good.status).toBe(200);
     expect(good.body.unfurled).toBe(0);
   });
+
+  it('slash commands on the native workspace: signed help/status, unlinked create refused, bad signature 401', async () => {
+    const anon = new Api(app);
+    const command = (text: string, secret: string = SECRET) => {
+      const raw = new URLSearchParams({
+        command: '/epm', text, user_id: 'U-NONE', channel_id: 'C1', team_id: 'T-FT18',
+        trigger_id: `trig-native-${text}`, response_url: 'https://hooks.slack.com/commands/T-FT18/1/x',
+      }).toString();
+      const ts = String(Math.floor(Date.now() / 1000));
+      const sig = `v0=${createHmac('sha256', secret).update(`v0:${ts}:${raw}`).digest('hex')}`;
+      return anon.raw('post', '/integrations/slack/commands')
+        .set('Content-Type', 'application/x-www-form-urlencoded')
+        .set('X-Slack-Signature', sig).set('X-Slack-Request-Timestamp', ts).send(raw);
+    };
+    expect((await command('help', 'wrong-secret')).status).toBe(401);
+    const help = await command('help');
+    expect(help.status).toBe(200);
+    expect(help.body.response_type).toBe('ephemeral');
+    expect(help.body.text).toContain('create <title>');
+    const status = await command('status');
+    expect(status.body.text).toContain('is enabled');
+    const create = await command('create Fix the pump');
+    expect(create.body.text).toContain('not linked');
+    const unknown = await command('frobnicate');
+    expect(unknown.body.text).toContain('Unknown subcommand');
+  });
 });
 
 describe('slack token verify/rotate/revoke', () => {

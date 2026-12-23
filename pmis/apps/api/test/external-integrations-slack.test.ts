@@ -431,8 +431,78 @@ describe('channel chat integration (99985)', () => {
       expect(botMsg.status).toBe(200);
       expect(fake.calls.filter((c) => c.url.includes('/chat.postMessage')).length).toBe(before);
     } finally { fake.restore(); }
-    const cleaned = await api.call('put', '/settings/integrations/external/slack',
-      { enabled: false, config: {}, clear_secret: true, reason });
+    const cleaned = await api.call('put', '/settings/integrations/external/slack', {
+      enabled: false, config: {}, clear_secret: true, reason });
+    expect(cleaned.status).toBe(200);
+  });
+
+  it('slash commands: signed help/status recorded once, bad signature 401, disabled switch answers plainly', async () => {
+    const { api } = await adminApi(app, db);
+    const saved = await api.call('put', '/settings/integrations/external/slack', {
+      enabled: true,
+      config: { ...config, commands_enabled: true, command_name: '/epm' },
+      secret: envelope, reason,
+    });
+    expect(saved.status).toBe(200);
+    const command = (text: string, secret: string = SIGNING, trigger = `trig-${TAG}-${text}`) => {
+      const raw = new URLSearchParams({
+        command: '/epm', text, user_id: 'U1', channel_id: 'C1', team_id: 'T-kind',
+        team_domain: 'acme', trigger_id: trigger,
+        response_url: 'https://hooks.slack.com/commands/T-kind/1/x',
+      }).toString();
+      const ts = String(Math.floor(Date.now() / 1000));
+      return request(app.getHttpServer()).post(`${API}/integrations/slack/commands`)
+        .set('Content-Type', 'application/x-www-form-urlencoded')
+        .set('X-Slack-Request-Timestamp', ts)
+        .set('X-Slack-Signature', `v0=${createHmac('sha256', secret).update(`v0:${ts}:${raw}`).digest('hex')}`)
+        .send(raw);
+    };
+    expect((await command('help', 'wrong-secret')).status).toBe(401);
+    const help = await command('help');
+    expect(help.status).toBe(200);
+    expect(help.body.response_type).toBe('ephemeral');
+    expect(help.body.text).toContain('/epm status');
+    expect(help.body.duplicate).toBe(false);
+    const replay = await command('help');
+    expect(replay.body.duplicate).toBe(true);
+    const status = await command('status');
+    expect(status.body.text).toContain('Channel chat is enabled');
+    expect(JSON.stringify(status.body)).not.toContain(SIGNING);
+    const unknown = await command('frobnicate');
+    expect(unknown.body.text).toContain('Unknown subcommand');
+    const list = await api.call('get', '/settings/integrations/external/slack/messages');
+    const cmds = (list.body.items as Record<string, unknown>[]).filter((m) => String(m.event_type).startsWith('command:'));
+    expect(cmds.filter((m) => m.event_type === 'command:help').length).toBe(1);
+    expect(cmds.some((m) => m.event_type === 'command:status')).toBe(true);
+    const off = await api.call('put', '/settings/integrations/external/slack', {
+      enabled: true, config: { ...config, commands_enabled: false, command_name: '/epm' }, reason,
+    });
+    expect(off.status).toBe(200);
+    const disabled = await command('ping', SIGNING, `trig-off-${TAG}`);
+    expect(disabled.body.text).toContain('disabled in Settings');
+    const cleaned = await api.call('put', '/settings/integrations/external/slack', {
+      enabled: false, config: {}, clear_secret: true, reason });
+    expect(cleaned.status).toBe(200);
+  });
+
+  it('test-connection rejects a wrong bot token through the real auth.test protocol', async () => {
+    const { api } = await adminApi(app, db);
+    const saved = await api.call('put', '/settings/integrations/external/slack', {
+      enabled: false, config: { channel: '#general' },
+      secret: JSON.stringify({ bot_token: 'xoxb-wrong-token-value', signing_secret: SIGNING }), reason,
+    });
+    expect(saved.status).toBe(200);
+    const fake = fakeProvider({ authOk: false });
+    try {
+      const tested = await api.call('post', '/settings/integrations/external/slack/test-connection', { reason });
+      expect(tested.status).toBe(200);
+      expect(tested.body.ok).toBe(false);
+      expect(tested.body.mode).toBe('bot');
+      expect(JSON.stringify(tested.body.checks)).toContain('invalid_auth');
+      expect(fake.calls.some((c) => c.url.includes('/auth.test'))).toBe(true);
+    } finally { fake.restore(); }
+    const cleaned = await api.call('put', '/settings/integrations/external/slack', {
+      enabled: false, config: {}, clear_secret: true, reason });
     expect(cleaned.status).toBe(200);
   });
 });

@@ -91,9 +91,9 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
   // integration webhooks (inbound sync, e-sign callback, GitHub, team/channel chat) verify over the bytes the provider sent.
   // Nest 12 owns the parser's verify hook when rawBody is on, so useBodyParser no longer accepts one.
   app.useBodyParser('json', { limit: '100kb' });
-  // 99985: channel-chat interactions arrive form-encoded with a JSON payload field; that one path only,
+  // 99985: channel-chat interactions and slash commands arrive form-encoded; those paths only,
   // keeping the exact bytes for the v0 signature check.
-  app.use(`/${API_PREFIX}/integrations/slack/interactions`, urlencoded({
+  app.use([`/${API_PREFIX}/integrations/slack/interactions`, `/${API_PREFIX}/integrations/slack/commands`], urlencoded({
     extended: false, limit: '100kb',
     verify: (req, _res, buf) => { (req as unknown as { rawBody?: Buffer }).rawBody = Buffer.from(buf); },
   }));

@@ -2014,6 +2014,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/integrations/external/slack/messages'],
   ['post', '/integrations/slack/events'],
   ['post', '/integrations/slack/interactions'],
+  ['post', '/integrations/slack/commands'],
   ['get', '/integrations/slack/oauth/callback'],
   ['post', '/integrations/teams/webhook'],
   ['post', '/scim/v2/Users'],
