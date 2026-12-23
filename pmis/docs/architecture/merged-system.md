@@ -99,7 +99,7 @@ flowchart TB
 | API | Central Notifications | notifications (15): notification-center.service is the 1 writer; channel-registry; escalation; dedupe |
 | API | Report Center | reports (24) + pmo-reports (6) + bi (12) + dashboard (84) + exports (16) + insights |
 | API | AI / Ask | ai (29) + ask (9) + connect-ask (3) + ai-design48 (45) + ai-governance52 + ai-qal22 |
-| API | Documents & Media | document-engine, documents (27), library, media, file-limits |
+| API | Documents & Media | document-lifecycle, documents (27), library, media, file-limits |
 | API | Integrations | integrations (20): ERP, GitHub, inbound/outbound, channels |
 | API | Jobs & Automation | jobs (10): in-process timers, hourly policy tick; no Redis/BullMQ on main |
 | API | DB Access | db (9): DbService ratchet baseline 325 files (sales-readiness, pmo-risk, pmo-predictive, rollout-plan, pmo-governance, client-setup, the trial gate, pmo-features, pmo-foundation, pmo-path, contract-lifecycle and templates go through the platform DbDoorService), $queryRaw ratchet baseline 266 files, DbCallService gateway in 5 files |

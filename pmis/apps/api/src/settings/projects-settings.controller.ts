@@ -2,7 +2,7 @@ import { Body, Controller, Get, Headers, Put, Res } from "@nestjs/common";
 import type { Response } from "express";
 import type { AuthContext } from "../auth/auth.types";
 import { Auth } from "../auth/decorators";
-import { EtagController } from "./versioned-setting.controller";
+import { EtagController } from "../platform/versioned-setting.controller";
 import { ProjectsService } from "../dashboard/projects.service";
 
 /** Multi Project picker, switcher and settings (contract 0.15.7226). */

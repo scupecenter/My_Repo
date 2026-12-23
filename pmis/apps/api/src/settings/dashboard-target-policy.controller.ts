@@ -1,6 +1,6 @@
 import { Controller } from "@nestjs/common";
 import { DashboardTargetPolicyDto, DashboardTargetPolicyService } from "../dashboard/dashboard-target-policy.service";
-import { VersionedSettingController } from "./versioned-setting.controller";
+import { VersionedSettingController } from "../platform/versioned-setting.controller";
 
 /** Contract `settings` (0.15.367, migration 0524): GET and PUT /settings/dashboard-target-policy. */
 @Controller("settings/dashboard-target-policy")

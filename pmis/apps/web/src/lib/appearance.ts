@@ -9,7 +9,7 @@ import { currentMotion } from './motion';
 import { UI_PREF_OPTIONS } from '../../../../packages/contracts/src/shared/ui-pref-options';
 
 /** One owner with the API (jscpd wave 2): the dimension list lives in
- * the API's settings/ui-pref-options.ts. */
+ * the API's platform/ui-pref-options.ts. */
 export const APPEARANCE_OPTIONS = UI_PREF_OPTIONS;
 
 export type AppearanceKey = keyof typeof APPEARANCE_OPTIONS;

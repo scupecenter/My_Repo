@@ -1,6 +1,6 @@
 import { Controller } from "@nestjs/common";
 import { DashboardFinanceReadersDto, DashboardFinanceService } from "../dashboard/dashboard-finance.service";
-import { VersionedSettingController } from "./versioned-setting.controller";
+import { VersionedSettingController } from "../platform/versioned-setting.controller";
 
 /** Contract `settings` (0.15.206, migration 0307): GET and PUT /settings/dashboard-finance-readers. */
 @Controller("settings/dashboard-finance-readers")

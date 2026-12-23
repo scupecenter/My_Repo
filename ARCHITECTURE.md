@@ -66,7 +66,7 @@ The API modules under `pmis/apps/api/src` are grouped below by area; the table l
 | Identity and access | `auth`, `users`, `roles`, `permissions`, `matrix`, `access`, `delegations`, `groups`, `departments`, `assignments`, `invitations`, `regions`, `security`, `security-completion`, `presence` |
 | Sites and the workflow | `sites`, `site-master`, `workflow`, `sla`, `calendar`, `scenario`, `reassignment`, `qc`, `master-import` |
 | Registers and data | `registers`, `custom-registers`, `custom-fields`, `contractors`, `staff-registry`, `warehouse`, `issues`, `finance-hub`, `data-hub`, `data-quality`, `templates`, `search`, `views`, `kanban` |
-| Documents and media | `document-engine`, `documents`, `library`, `media`, `exports` |
+| Documents and media | `document-lifecycle`, `documents`, `library`, `media`, `exports` |
 | Work and collaboration | `daily-plan`, `follow`, `status-updates`, `messages`, `announcements`, `notifications`, `push`, `mail` |
 | Dashboards and insight | `dashboard`, `insights`, `me` |
 | Platform | `settings`, `logs`, `jobs`, `ops`, `config`, `db`, `common` |
@@ -123,7 +123,7 @@ The checks GitHub requires for `main` are listed in [Contributing](CONTRIBUTING.
 
 ## 8. Numbers and how to recount them
 
-<!-- architecture-snapshot: {"migrations": 1051, "mirrors": 1051, "models": 241, "enums": 35, "paths": 2266, "operations": 2830, "apiDirs": 133, "webPages": 465, "apiTests": 861, "webTests": 720} -->
+<!-- architecture-snapshot: {"migrations": 1053, "mirrors": 1053, "models": 241, "enums": 35, "paths": 2274, "operations": 2838, "apiDirs": 133, "webPages": 465, "apiTests": 861, "webTests": 721} -->
 | Fact | Value on 2026-12-23 | Recount |
 |---|---|---|
 | Prisma migrations | 1051 folders, highest `99999` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |

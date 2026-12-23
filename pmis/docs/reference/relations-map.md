@@ -201,7 +201,7 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 
 <!-- generated:fk-appendix:start -->
 Generated from the 1053 migration folders under `pmis/apps/api/prisma/migrations` on main
-(729 tables, 1129 foreign keys) by
+(729 tables, 1132 foreign keys) by
 `pmis/tools/quality/architecture/generate-diagrams.mjs`; CI regenerates it on
 every push to main and fails on drift. The part in brackets is the
 referencing column(s). Do not hand-edit between the markers.

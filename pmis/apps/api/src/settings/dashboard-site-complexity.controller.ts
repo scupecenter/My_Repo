@@ -1,6 +1,6 @@
 import { Controller } from "@nestjs/common";
 import { DashboardSiteComplexityService } from "../dashboard/dashboard-site-complexity.service";
-import { VersionedSettingController } from "./versioned-setting.controller";
+import { VersionedSettingController } from "../platform/versioned-setting.controller";
 
 /** The Settings switch of the site-complexity weighting (contract tag `settings`, 0.15.4682). */
 @Controller("settings/dashboard/site-complexity-weighting")
