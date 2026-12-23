@@ -82,7 +82,7 @@ export function erpReadPath(v: unknown): string {
 
 /** The query parameter that carries the per-run cap on the read (default `limit`). */
 export function erpLimitParam(v: unknown): string {
-  return typeof v === "string" && /^[A-Za-z][A-Za-z0-9_-]{0,40}$/.test(v.trim()) ? v.trim() : "limit";
+  return typeof v === "string" && /^\$?[A-Za-z][A-Za-z0-9_-]{0,40}$/.test(v.trim()) ? v.trim() : "limit";
 }
 
 /** The api-key header name, applied: a plain header token, never a framing or identity header. */
@@ -300,10 +300,10 @@ export function parseErpItems(j: unknown, mapping?: ErpFieldMapping): ErpItem[] 
 export type ErpProvider = "sap" | "oracle" | "dynamics" | "odoo" | "generic";
 export interface ErpProviderPreset { pack: string; companyField: string; mapping: ErpFieldMapping }
 export const ERP_PROVIDER_PRESETS: Record<ErpProvider, ErpProviderPreset> = {
-  sap: { pack: "sap_s4hana", companyField: "CompanyCode", mapping: { items_path: "value", item_code: "Product", name: "ProductDescription", unit: "BaseUnit", quantity_on_hand: null, erp_updated_at: null } },
-  oracle: { pack: "oracle_fusion", companyField: "BusinessUnitId", mapping: { items_path: "items", item_code: "ItemNumber", name: "ItemDescription", unit: "PrimaryUOMValue", quantity_on_hand: null, erp_updated_at: null } },
-  dynamics: { pack: "dynamics365_fno", companyField: "dataAreaId", mapping: { items_path: "value", item_code: "ItemNumber", name: "ProductName", unit: "UnitSymbol", quantity_on_hand: null, erp_updated_at: null } },
-  odoo: { pack: "odoo", companyField: "company_id", mapping: { items_path: "result", item_code: "default_code", name: "name", unit: null, quantity_on_hand: null, erp_updated_at: null } },
+  sap: { pack: "sap_s4hana", companyField: "CompanyCode", mapping: { items_path: "value", item_code: "Product", name: "ProductDescription", unit: "BaseUnit", quantity_on_hand: null, erp_updated_at: "LastChangeDateTime" } },
+  oracle: { pack: "oracle_fusion", companyField: "BusinessUnitId", mapping: { items_path: "items", item_code: "ItemNumber", name: "ItemDescription", unit: "PrimaryUOMValue", quantity_on_hand: null, erp_updated_at: "LastUpdateDate" } },
+  dynamics: { pack: "dynamics365_fno", companyField: "dataAreaId", mapping: { items_path: "value", item_code: "ItemNumber", name: "ProductName", unit: "UnitSymbol", quantity_on_hand: null, erp_updated_at: "ModifiedDateTime" } },
+  odoo: { pack: "odoo", companyField: "company_id", mapping: { items_path: "result", item_code: "default_code", name: "name", unit: null, quantity_on_hand: null, erp_updated_at: "write_date" } },
   generic: { pack: "generic_rest_json", companyField: "company_code", mapping: { items_path: null, item_code: null, name: null, unit: null, quantity_on_hand: null, erp_updated_at: null } },
 };
 export function erpProviderFromConfig(config: Record<string, unknown>): ErpProvider {
