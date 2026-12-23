@@ -1,6 +1,6 @@
 import { Controller } from "@nestjs/common";
 import { CurveSourceService } from "../dashboard/curve-source.service";
-import { VersionedSettingController } from "../platform/versioned-setting.controller";
+import { VersionedSettingController } from "./versioned-setting.controller";
 
 /** Where the progress curve reads its figures (contract tag `settings`, 0.15.1190). */
 @Controller("settings/dashboard/curve-source")

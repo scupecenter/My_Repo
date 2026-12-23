@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Post, Query } from "@nestjs/common";
 import type { AuthContext } from "../auth/auth.types";
 import { Auth } from "../auth/decorators";
-import { EtagController } from "../platform/versioned-setting.controller";
+import { EtagController } from "../platform/etag.controller";
 import { PortfolioService } from "./portfolio.service";
 
 /** The portfolio rollup and its on/off switch (N-133, contract 0.15.2003); the portfolio layer above the project (P-03, contract 0.15.9343). */

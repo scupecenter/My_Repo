@@ -3,7 +3,7 @@ import type { Response } from "express";
 import type { AuthContext } from "../auth/auth.types";
 import { Auth } from "../auth/decorators";
 import { DashboardSettingsService } from "../dashboard/dashboard-settings.service";
-import { EtagController } from "../platform/versioned-setting.controller";
+import { EtagController } from "../platform/etag.controller";
 
 /** The global dashboard settings (contract tag `settings`, 0.15.24, F20). */
 @Controller("settings")

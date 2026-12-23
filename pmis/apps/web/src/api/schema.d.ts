@@ -49084,6 +49084,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * The unified engine catalogue: register templates, import profiles, template kinds, export kinds, legacy doors and lifecycle (12703).
+         * @description The unified engine catalogue: register templates, import profiles, template kinds, export kinds, legacy doors and lifecycle (12703).
+         */
         get: operations["getDocumentEngineCatalogue"];
         put?: never;
         post?: never;
@@ -49100,6 +49104,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Generate the system template for a register, stream or Master: signed identity and structure, values-only return (12703).
+         * @description Generate the system template for a register, stream or Master: signed identity and structure, values-only return (12703).
+         */
         get: operations["generateDocumentEngineTemplate"];
         put?: never;
         post?: never;
@@ -49118,6 +49126,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Upload a filled template: security check, staged preview diff, unified job record (12703).
+         * @description Upload a filled template: security check, staged preview diff, unified job record (12703).
+         */
         post: operations["uploadDocumentEngineImport"];
         delete?: never;
         options?: never;
@@ -49132,6 +49144,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Preview/diff of a staged import batch with the diff summary (12703).
+         * @description Preview/diff of a staged import batch with the diff summary (12703).
+         */
         get: operations["previewDocumentEngineImport"];
         put?: never;
         post?: never;
@@ -49150,6 +49166,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Submit a staged batch for approval in the normal entry/review flow (12703).
+         * @description Submit a staged batch for approval in the normal entry/review flow (12703).
+         */
         post: operations["submitDocumentEngineImport"];
         delete?: never;
         options?: never;
@@ -49166,6 +49186,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Approve or reject rows of a submitted batch: the transactional apply step (12703).
+         * @description Approve or reject rows of a submitted batch: the transactional apply step (12703).
+         */
         post: operations["decideDocumentEngineImport"];
         delete?: never;
         options?: never;
@@ -49182,6 +49206,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Roll back an applied import batch through the undo door (12703).
+         * @description Roll back an applied import batch through the undo door (12703).
+         */
         post: operations["rollbackDocumentEngineImport"];
         delete?: never;
         options?: never;
@@ -49198,6 +49226,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Upload a Master file for comparison through the unified engine (12703).
+         * @description Upload a Master file for comparison through the unified engine (12703).
+         */
         post: operations["uploadDocumentEngineMasterImport"];
         delete?: never;
         options?: never;
@@ -49212,6 +49244,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * One Master import run through the unified engine (12703).
+         * @description One Master import run through the unified engine (12703).
+         */
         get: operations["getDocumentEngineMasterRun"];
         put?: never;
         post?: never;
@@ -49228,6 +49264,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Master comparison diffs with the diff summary (12703).
+         * @description Master comparison diffs with the diff summary (12703).
+         */
         get: operations["listDocumentEngineMasterDiffs"];
         put?: never;
         post?: never;
@@ -49246,6 +49286,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Apply a Master import run transactionally (12703).
+         * @description Apply a Master import run transactionally (12703).
+         */
         post: operations["applyDocumentEngineMasterImport"];
         delete?: never;
         options?: never;
@@ -49262,6 +49306,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Column-mapping wizard preview: exact, alias, then similar headers (12703).
+         * @description Column-mapping wizard preview: exact, alias, then similar headers (12703).
+         */
         post: operations["previewDocumentEngineMapping"];
         delete?: never;
         options?: never;
@@ -49278,6 +49326,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Cell-cleanup wizard preview with every fix named (12703).
+         * @description Cell-cleanup wizard preview with every fix named (12703).
+         */
         post: operations["previewDocumentEngineCleanup"];
         delete?: never;
         options?: never;
@@ -49294,6 +49346,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * FR-16 import wizard on a register template - analyse an .xlsx or download the cleaned file (12703).
+         * @description Multipart form with the file and mode. mode=analyse answers the column mapping proposal (exact, alias from import_aliases, then similar at the configured score, header row scanned within the first 10 rows), fix counts with examples and unmatched list values with suggestions; the person's edited mapping (JSON object of column code to source index or null) is accepted and re-analysed. mode=file answers the cleaned .xlsx in the approved template's own form with the selected fix_kinds (whitespace, date, number, yes_no, list) applied. The file is checked by the Excel package guard and read in the isolated reader; nothing is stored and no batch is started, so the cleaned file goes through the normal guarded upload. Needs import on templates; both modes are audited (import_wizard.analyse / import_wizard.file).
+         */
         post: operations["runDocumentEngineImportWizard"];
         delete?: never;
         options?: never;
@@ -49308,8 +49364,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * The caller's export jobs across kinds (12703).
+         * @description The caller's export jobs across kinds (12703).
+         */
         get: operations["listDocumentEngineExports"];
         put?: never;
+        /**
+         * Start any export kind through the one export door (12703).
+         * @description Start any export kind through the one export door (12703).
+         */
         post: operations["startDocumentEngineExport"];
         delete?: never;
         options?: never;
@@ -49324,6 +49388,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Download a finished export job (12703).
+         * @description Download a finished export job (12703).
+         */
         get: operations["downloadDocumentEngineExport"];
         put?: never;
         post?: never;
@@ -49340,8 +49408,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * The caller's scheduled exports plus the legacy export schedules (12703).
+         * @description The caller's scheduled exports plus the legacy export schedules (12703).
+         */
         get: operations["listDocumentEngineSchedules"];
         put?: never;
+        /**
+         * Create a scheduled export of any export kind (12703).
+         * @description Create a scheduled export of any export kind (12703).
+         */
         post: operations["createDocumentEngineSchedule"];
         delete?: never;
         options?: never;
@@ -49357,8 +49433,16 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /**
+         * Update a scheduled export (12703).
+         * @description Update a scheduled export (12703).
+         */
         put: operations["updateDocumentEngineSchedule"];
         post?: never;
+        /**
+         * Delete a scheduled export; audited (12703).
+         * @description Delete a scheduled export; audited (12703).
+         */
         delete: operations["deleteDocumentEngineSchedule"];
         options?: never;
         head?: never;
@@ -49374,6 +49458,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Run a scheduled export now as its owner (12703).
+         * @description Run a scheduled export now as its owner (12703).
+         */
         post: operations["runDocumentEngineSchedule"];
         delete?: never;
         options?: never;
@@ -49388,6 +49476,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * The caller's unified jobs across templates, imports and exports (12703).
+         * @description The caller's unified jobs across templates, imports and exports (12703).
+         */
         get: operations["listDocumentEngineJobs"];
         put?: never;
         post?: never;
@@ -49404,6 +49496,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * The caller's unified audit trail (12703).
+         * @description The caller's unified audit trail (12703).
+         */
         get: operations["listDocumentEngineAudit"];
         put?: never;
         post?: never;
@@ -49420,7 +49516,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * The complete Unified Document & Template Engine settings with version and can_edit (12703).
+         * @description The complete Unified Document & Template Engine settings with version and can_edit (12703).
+         */
         get: operations["getDocumentEngineSettings"];
+        /**
+         * Change the document engine settings. System Admin, reason, step-up and If-Match; audited (12703).
+         * @description Change the document engine settings. System Admin, reason, step-up and If-Match; audited (12703).
+         */
         put: operations["putDocumentEngineSettings"];
         post?: never;
         delete?: never;
@@ -49433,33 +49537,6 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        DocumentEngineWizardAnalysis: {
-            template_id?: string;
-            sheet?: string;
-            header_row?: number;
-            rows?: number;
-            settings?: {
-                [key: string]: unknown;
-            };
-            mapping?: {
-                code?: string;
-                header?: string;
-                source?: number | null;
-                source_header?: string | null;
-                how?: "exact" | "alias" | "similar" | null;
-                score?: number;
-            }[];
-            source_headers?: string[];
-            unmapped_source?: {
-                [key: string]: unknown;
-            }[];
-            fixes?: {
-                [key: string]: unknown;
-            }[];
-            unmatched_values?: {
-                [key: string]: unknown;
-            }[];
-        };
         DrillTrailStep: {
             label: string;
             path: string;
@@ -76822,6 +76899,60 @@ export interface components {
             } | null;
             mine?: boolean;
             second_approved?: boolean;
+        };
+        DocumentEngineWizardAnalysis: {
+            template_id?: string;
+            sheet?: string;
+            header_row?: number;
+            rows?: number;
+            settings?: {
+                [key: string]: unknown;
+            };
+            mapping?: {
+                code?: string;
+                header?: string;
+                source?: number | null;
+                source_header?: string | null;
+                /** @enum {string|null} */
+                how?: "exact" | "alias" | "similar" | null;
+                score?: number;
+            }[];
+            source_headers?: string[];
+            unmapped_source?: {
+                [key: string]: unknown;
+            }[];
+            fixes?: {
+                [key: string]: unknown;
+            }[];
+            unmatched_values?: {
+                [key: string]: unknown;
+            }[];
+        };
+        DocumentEngineSettingsUpdate: {
+            reason: string;
+            enabled: boolean;
+            template_generation: boolean;
+            import_enabled: boolean;
+            master_import_enabled: boolean;
+            export_enabled: boolean;
+            scheduled_exports_enabled: boolean;
+            unattended_schedules: boolean;
+            require_preview_before_apply: boolean;
+            require_approval: boolean;
+            allow_rollback: boolean;
+            rollback_window_hours: number;
+            mapping_wizard_enabled: boolean;
+            mapping_min_score_percent: number;
+            cleanup_whitespace: boolean;
+            cleanup_dates: boolean;
+            cleanup_lists: boolean;
+            max_preview_rows: number;
+            max_schedules_per_user: number;
+            schedule_min_interval_hours: number;
+            audit_retention_days: number;
+            job_retention_days: number;
+            notify_on_done: boolean;
+            notify_on_failure: boolean;
         };
         EnginesSettingsUpdate: {
             reason: string;
@@ -164225,8 +164356,24 @@ export interface operations {
         responses: {
             /** @description Done. */
             200: {
-                headers: { [name: string]: unknown };
-                content: { "application/json": Record<string, never> };
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A signed-in user is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden by permission or an engine switch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -164234,15 +164381,33 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                templateId: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
             /** @description Done. */
             200: {
-                headers: { [name: string]: unknown };
-                content: { "application/json": Record<string, never> };
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A signed-in user is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden by permission or an engine switch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -164253,12 +164418,35 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file?: string;
+                };
+            };
+        };
         responses: {
             /** @description Done. */
-            200: {
-                headers: { [name: string]: unknown };
-                content: { "application/json": Record<string, never> };
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A signed-in user is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden by permission or an engine switch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -164266,15 +164454,33 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
             /** @description Done. */
             200: {
-                headers: { [name: string]: unknown };
-                content: { "application/json": Record<string, never> };
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A signed-in user is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden by permission or an engine switch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -164282,15 +164488,33 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
             /** @description Done. */
             200: {
-                headers: { [name: string]: unknown };
-                content: { "application/json": Record<string, never> };
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A signed-in user is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden by permission or an engine switch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -164298,15 +164522,39 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
         responses: {
             /** @description Done. */
             200: {
-                headers: { [name: string]: unknown };
-                content: { "application/json": Record<string, never> };
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A signed-in user is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden by permission or an engine switch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -164314,15 +164562,39 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
         responses: {
             /** @description Done. */
             200: {
-                headers: { [name: string]: unknown };
-                content: { "application/json": Record<string, never> };
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A signed-in user is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden by permission or an engine switch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -164333,12 +164605,35 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file?: string;
+                };
+            };
+        };
         responses: {
             /** @description Done. */
-            200: {
-                headers: { [name: string]: unknown };
-                content: { "application/json": Record<string, never> };
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A signed-in user is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden by permission or an engine switch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -164346,15 +164641,33 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
             /** @description Done. */
             200: {
-                headers: { [name: string]: unknown };
-                content: { "application/json": Record<string, never> };
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A signed-in user is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden by permission or an engine switch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -164362,15 +164675,33 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
             /** @description Done. */
             200: {
-                headers: { [name: string]: unknown };
-                content: { "application/json": Record<string, never> };
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A signed-in user is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden by permission or an engine switch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -164378,15 +164709,39 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
         responses: {
             /** @description Done. */
             200: {
-                headers: { [name: string]: unknown };
-                content: { "application/json": Record<string, never> };
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A signed-in user is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden by permission or an engine switch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -164397,12 +164752,34 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
         responses: {
             /** @description Done. */
             200: {
-                headers: { [name: string]: unknown };
-                content: { "application/json": Record<string, never> };
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A signed-in user is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden by permission or an engine switch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -164413,12 +164790,34 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
         responses: {
             /** @description Done. */
             200: {
-                headers: { [name: string]: unknown };
-                content: { "application/json": Record<string, never> };
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A signed-in user is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden by permission or an engine switch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -164434,9 +164833,13 @@ export interface operations {
         requestBody: {
             content: {
                 "multipart/form-data": {
+                    /** Format: binary */
                     file: string;
+                    /** @enum {string} */
                     mode: "analyse" | "file";
+                    /** @description JSON object of template column code to source column index (0-based) or null. */
                     mapping?: string;
+                    /** @description Comma-separated fix kinds for mode=file; absent means every kind switched on. */
                     fix_kinds?: string;
                 };
             };
@@ -164444,7 +164847,9 @@ export interface operations {
         responses: {
             /** @description The analysis (mode=analyse) or the cleaned workbook (mode=file). */
             200: {
-                headers: { [name: string]: unknown };
+                headers: {
+                    [name: string]: unknown;
+                };
                 content: {
                     "application/json": components["schemas"]["DocumentEngineWizardAnalysis"];
                     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
@@ -164452,39 +164857,31 @@ export interface operations {
             };
             /** @description A signed-in user is required. */
             401: {
-                headers: { [name: string]: unknown };
+                headers: {
+                    [name: string]: unknown;
+                };
                 content?: never;
             };
             /** @description Forbidden by permission (import on templates) or an engine switch. */
             403: {
-                headers: { [name: string]: unknown };
+                headers: {
+                    [name: string]: unknown;
+                };
                 content?: never;
             };
             /** @description The template does not exist or is not active. */
             404: {
-                headers: { [name: string]: unknown };
+                headers: {
+                    [name: string]: unknown;
+                };
                 content?: never;
             };
             /** @description The file is not accepted, has no header row, or the template is not a register template. */
             422: {
-                headers: { [name: string]: unknown };
+                headers: {
+                    [name: string]: unknown;
+                };
                 content?: never;
-            };
-        };
-    };
-    startDocumentEngineExport: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Done. */
-            200: {
-                headers: { [name: string]: unknown };
-                content: { "application/json": Record<string, never> };
             };
         };
     };
@@ -164499,8 +164896,62 @@ export interface operations {
         responses: {
             /** @description Done. */
             200: {
-                headers: { [name: string]: unknown };
-                content: { "application/json": Record<string, never> };
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A signed-in user is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden by permission or an engine switch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    startDocumentEngineExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A signed-in user is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden by permission or an engine switch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -164508,15 +164959,33 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
             /** @description Done. */
             200: {
-                headers: { [name: string]: unknown };
-                content: { "application/json": Record<string, never> };
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A signed-in user is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden by permission or an engine switch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -164531,8 +165000,24 @@ export interface operations {
         responses: {
             /** @description Done. */
             200: {
-                headers: { [name: string]: unknown };
-                content: { "application/json": Record<string, never> };
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A signed-in user is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden by permission or an engine switch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -164543,12 +165028,34 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
         responses: {
             /** @description Done. */
-            200: {
-                headers: { [name: string]: unknown };
-                content: { "application/json": Record<string, never> };
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A signed-in user is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden by permission or an engine switch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -164556,15 +165063,39 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
         responses: {
             /** @description Done. */
             200: {
-                headers: { [name: string]: unknown };
-                content: { "application/json": Record<string, never> };
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A signed-in user is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden by permission or an engine switch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -164572,15 +165103,33 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
             /** @description Done. */
             200: {
-                headers: { [name: string]: unknown };
-                content: { "application/json": Record<string, never> };
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A signed-in user is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden by permission or an engine switch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -164588,15 +165137,33 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
             /** @description Done. */
-            200: {
-                headers: { [name: string]: unknown };
-                content: { "application/json": Record<string, never> };
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A signed-in user is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden by permission or an engine switch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -164611,8 +165178,24 @@ export interface operations {
         responses: {
             /** @description Done. */
             200: {
-                headers: { [name: string]: unknown };
-                content: { "application/json": Record<string, never> };
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A signed-in user is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden by permission or an engine switch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -164627,8 +165210,24 @@ export interface operations {
         responses: {
             /** @description Done. */
             200: {
-                headers: { [name: string]: unknown };
-                content: { "application/json": Record<string, never> };
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A signed-in user is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden by permission or an engine switch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -164643,24 +165242,62 @@ export interface operations {
         responses: {
             /** @description Done. */
             200: {
-                headers: { [name: string]: unknown };
-                content: { "application/json": Record<string, never> };
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A signed-in user is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden by permission or an engine switch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
     putDocumentEngineSettings: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                "If-Match": string;
+            };
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentEngineSettingsUpdate"];
+            };
+        };
         responses: {
             /** @description Done. */
             200: {
-                headers: { [name: string]: unknown };
-                content: { "application/json": Record<string, never> };
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A signed-in user is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden by permission or an engine switch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

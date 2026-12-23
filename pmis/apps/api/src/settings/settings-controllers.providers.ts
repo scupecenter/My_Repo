@@ -122,6 +122,7 @@ import { PmoFinanceSettingsController } from './pmo-finance-settings.controller'
  * (that import closed the 94-module cycle through the settings hub).
  */
 export const SETTINGS_CONTROLLERS = [
+  AiSettingsController, AiReaderSettingsController, BiSettingsController, PmoSettingsController, PmoPathSettingsController, PmoGovernanceSettingsController, RolloutPlanSettingsController, PmoFeaturesSettingsController, PmoPredictiveSettingsController, PmoExportsSettingsController,
   MaskedFieldsController, ConnectMobileSettingsController, ConnectMobileSettingsRoutesController, CustomWidgetsSettingsController,
   WarehouseLotsSettingsController, FileLimitsController, MeetingCarrySettingsController, MessagingSettingsController,
   ConnectAdvancedSettingsController, ChannelsSettingsController, MeetingsSettingsController, KnowledgeBaseSettingsController,
