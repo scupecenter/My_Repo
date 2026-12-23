@@ -66264,6 +66264,488 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /document-engine/catalogue:
+    get:
+      tags: [document-engine]
+      operationId: getDocumentEngineCatalogue
+      summary: The unified engine catalogue: register templates, import profiles, template kinds, export kinds, legacy doors and lifecycle (99990).
+      description: The unified engine catalogue: register templates, import profiles, template kinds, export kinds, legacy doors and lifecycle (99990).
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/templates/{templateId}/download:
+    get:
+      tags: [document-engine]
+      operationId: generateDocumentEngineTemplate
+      summary: Generate the system template for a register, stream or Master: signed identity and structure, values-only return (99990).
+      description: Generate the system template for a register, stream or Master: signed identity and structure, values-only return (99990).
+      parameters:
+      - name: templateId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/imports:
+    post:
+      tags: [document-engine]
+      operationId: uploadDocumentEngineImport
+      summary: Upload a filled template: security check, staged preview diff, unified job record (99990).
+      description: Upload a filled template: security check, staged preview diff, unified job record (99990).
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '202':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/imports/{id}:
+    get:
+      tags: [document-engine]
+      operationId: previewDocumentEngineImport
+      summary: Preview/diff of a staged import batch with the diff summary (99990).
+      description: Preview/diff of a staged import batch with the diff summary (99990).
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/imports/{id}/submit:
+    post:
+      tags: [document-engine]
+      operationId: submitDocumentEngineImport
+      summary: Submit a staged batch for approval in the normal entry/review flow (99990).
+      description: Submit a staged batch for approval in the normal entry/review flow (99990).
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/imports/{id}/decisions:
+    post:
+      tags: [document-engine]
+      operationId: decideDocumentEngineImport
+      summary: Approve or reject rows of a submitted batch: the transactional apply step (99990).
+      description: Approve or reject rows of a submitted batch: the transactional apply step (99990).
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/imports/{id}/rollback:
+    post:
+      tags: [document-engine]
+      operationId: rollbackDocumentEngineImport
+      summary: Roll back an applied import batch through the undo door (99990).
+      description: Roll back an applied import batch through the undo door (99990).
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/master-imports:
+    post:
+      tags: [document-engine]
+      operationId: uploadDocumentEngineMasterImport
+      summary: Upload a Master file for comparison through the unified engine (99990).
+      description: Upload a Master file for comparison through the unified engine (99990).
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/master-imports/{id}:
+    get:
+      tags: [document-engine]
+      operationId: getDocumentEngineMasterRun
+      summary: One Master import run through the unified engine (99990).
+      description: One Master import run through the unified engine (99990).
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/master-imports/{id}/diffs:
+    get:
+      tags: [document-engine]
+      operationId: listDocumentEngineMasterDiffs
+      summary: Master comparison diffs with the diff summary (99990).
+      description: Master comparison diffs with the diff summary (99990).
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/master-imports/{id}/apply:
+    post:
+      tags: [document-engine]
+      operationId: applyDocumentEngineMasterImport
+      summary: Apply a Master import run transactionally (99990).
+      description: Apply a Master import run transactionally (99990).
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/mapping-preview:
+    post:
+      tags: [document-engine]
+      operationId: previewDocumentEngineMapping
+      summary: Column-mapping wizard preview: exact, alias, then similar headers (99990).
+      description: Column-mapping wizard preview: exact, alias, then similar headers (99990).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/cleanup-preview:
+    post:
+      tags: [document-engine]
+      operationId: previewDocumentEngineCleanup
+      summary: Cell-cleanup wizard preview with every fix named (99990).
+      description: Cell-cleanup wizard preview with every fix named (99990).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/exports:
+    post:
+      tags: [document-engine]
+      operationId: startDocumentEngineExport
+      summary: Start any export kind through the one export door (99990).
+      description: Start any export kind through the one export door (99990).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+    get:
+      tags: [document-engine]
+      operationId: listDocumentEngineExports
+      summary: The caller's export jobs across kinds (99990).
+      description: The caller's export jobs across kinds (99990).
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/exports/{id}/download:
+    get:
+      tags: [document-engine]
+      operationId: downloadDocumentEngineExport
+      summary: Download a finished export job (99990).
+      description: Download a finished export job (99990).
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/schedules:
+    get:
+      tags: [document-engine]
+      operationId: listDocumentEngineSchedules
+      summary: The caller's scheduled exports plus the legacy export schedules (99990).
+      description: The caller's scheduled exports plus the legacy export schedules (99990).
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+    post:
+      tags: [document-engine]
+      operationId: createDocumentEngineSchedule
+      summary: Create a scheduled export of any export kind (99990).
+      description: Create a scheduled export of any export kind (99990).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '201':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/schedules/{id}:
+    put:
+      tags: [document-engine]
+      operationId: updateDocumentEngineSchedule
+      summary: Update a scheduled export (99990).
+      description: Update a scheduled export (99990).
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+    delete:
+      tags: [document-engine]
+      operationId: deleteDocumentEngineSchedule
+      summary: Delete a scheduled export; audited (99990).
+      description: Delete a scheduled export; audited (99990).
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/schedules/{id}/run:
+    post:
+      tags: [document-engine]
+      operationId: runDocumentEngineSchedule
+      summary: Run a scheduled export now as its owner (99990).
+      description: Run a scheduled export now as its owner (99990).
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '202':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/jobs:
+    get:
+      tags: [document-engine]
+      operationId: listDocumentEngineJobs
+      summary: The caller's unified jobs across templates, imports and exports (99990).
+      description: The caller's unified jobs across templates, imports and exports (99990).
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/audit:
+    get:
+      tags: [document-engine]
+      operationId: listDocumentEngineAudit
+      summary: The caller's unified audit trail (99990).
+      description: The caller's unified audit trail (99990).
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /settings/document-engine:
+    get:
+      tags: [document-engine]
+      operationId: getDocumentEngineSettings
+      summary: The complete Unified Document & Template Engine settings with version and can_edit (99990).
+      description: The complete Unified Document & Template Engine settings with version and can_edit (99990).
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+    put:
+      tags: [document-engine]
+      operationId: putDocumentEngineSettings
+      summary: Change the document engine settings. System Admin, reason, step-up and If-Match; audited (99990).
+      description: Change the document engine settings. System Admin, reason, step-up and If-Match; audited (99990).
+      parameters:
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentEngineSettingsUpdate'
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+
 components:
   securitySchemes:
     cookieAuth:
@@ -93694,6 +94176,34 @@ components:
         requested_by: { type: [object, 'null'], additionalProperties: true }
         mine: { type: boolean }
         second_approved: { type: boolean }
+    DocumentEngineSettingsUpdate:
+      type: object
+      required: [reason, enabled, template_generation, import_enabled, master_import_enabled, export_enabled, scheduled_exports_enabled, unattended_schedules, require_preview_before_apply, require_approval, allow_rollback, rollback_window_hours, mapping_wizard_enabled, mapping_min_score_percent, cleanup_whitespace, cleanup_dates, cleanup_lists, max_preview_rows, max_schedules_per_user, schedule_min_interval_hours, audit_retention_days, job_retention_days, notify_on_done, notify_on_failure]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+        enabled: { type: boolean }
+        template_generation: { type: boolean }
+        import_enabled: { type: boolean }
+        master_import_enabled: { type: boolean }
+        export_enabled: { type: boolean }
+        scheduled_exports_enabled: { type: boolean }
+        unattended_schedules: { type: boolean }
+        require_preview_before_apply: { type: boolean }
+        require_approval: { type: boolean }
+        allow_rollback: { type: boolean }
+        rollback_window_hours: { type: integer, minimum: 1, maximum: 8760 }
+        mapping_wizard_enabled: { type: boolean }
+        mapping_min_score_percent: { type: integer, minimum: 50, maximum: 100 }
+        cleanup_whitespace: { type: boolean }
+        cleanup_dates: { type: boolean }
+        cleanup_lists: { type: boolean }
+        max_preview_rows: { type: integer, minimum: 1, maximum: 1000 }
+        max_schedules_per_user: { type: integer, minimum: 1, maximum: 500 }
+        schedule_min_interval_hours: { type: integer, minimum: 1, maximum: 720 }
+        audit_retention_days: { type: integer, minimum: 30, maximum: 3650 }
+        job_retention_days: { type: integer, minimum: 7, maximum: 3650 }
+        notify_on_done: { type: boolean }
+        notify_on_failure: { type: boolean }
     EnginesSettingsUpdate:
       type: object
       required:

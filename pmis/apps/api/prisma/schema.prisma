@@ -4882,3 +4882,72 @@ model PmoPackVersion {
   @@index([scope, kind, as_of(sort: Desc)])
   @@map("pmo_pack_versions")
 }
+
+// 99990 (item 05): the Unified Document & Template Engine. One job row per
+// unified lifecycle, linked to the legacy batch/run/export it fronts; one
+// schedule row per scheduled export of any export-door kind; one append-only
+// audit row per stage move, schedule change and settings change. Written only
+// through the document_engine_* definer doors; RLS forced, app role closed.
+model DocumentEngineJob {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  kind        String
+  stage       String
+  ref_kind    String?
+  ref_id      String?
+  template_id String?
+  title       String   @default("")
+  detail      Json     @default("{}")
+  owner_id    String   @db.Uuid
+  version     Int      @default(1)
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([owner_id, created_at(sort: Desc)])
+  @@index([ref_kind, ref_id])
+  @@map("document_engine_jobs")
+}
+
+model DocumentEngineSchedule {
+  id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name               String
+  export_kind        String
+  format             String?
+  params             Json      @default("{}")
+  cadence            String
+  hour               Int
+  minute             Int       @default(0)
+  weekday            Int?
+  month_day          Int?
+  tz_offset_minutes  Int       @default(120)
+  enabled            Boolean   @default(true)
+  unattended         Boolean   @default(true)
+  next_run_at        DateTime  @db.Timestamptz(6)
+  last_run_at        DateTime? @db.Timestamptz(6)
+  last_job_id        String?
+  last_error         String?
+  run_count          Int       @default(0)
+  owner_id           String    @db.Uuid
+  version            Int       @default(1)
+  created_at         DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([owner_id, created_at(sort: Desc)])
+  @@map("document_engine_schedules")
+}
+
+model DocumentEngineAudit {
+  id          BigInt   @id @default(autoincrement())
+  job_id      String?  @db.Uuid
+  schedule_id String?  @db.Uuid
+  action      String
+  stage_from  String?
+  stage_to    String?
+  detail      Json     @default("{}")
+  actor_id    String?  @db.Uuid
+  reason      String?
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([job_id, created_at(sort: Desc)])
+  @@index([actor_id, created_at(sort: Desc)])
+  @@map("document_engine_audit")
+}

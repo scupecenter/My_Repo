@@ -68,6 +68,7 @@ import { RecycleBinScreen } from './RecycleBin';
 import { LinkHealthPanel } from './LinkHealthPanel';
 import { FinalCheckPanel } from './FinalCheckPanel';
 import { ExportSchedulesScreen } from './ExportSchedules';
+import { DocumentEngineSettings } from './DocumentEngineSettings'; // 99990
 import { MatrixCoverageScreen } from './MatrixCoverage';
 import { ApprovalLimits } from './ApprovalLimits';
 import { MatrixSimulateScreen } from './MatrixSimulate';
@@ -630,11 +631,12 @@ export function SettingsRoutes() {
           </Route>
         <Route path="data" element={<TabFrame tab="data" />}>
           <Route index element={<Navigate to="imports" replace />} />
-          <Route path="imports" element={<><Imports /><TemplateNoticeCard /><DuplicateRowsCard /><SiteMerge /><ContractorMerge /><HeaderAliases /><MasterOrderStatusCard /></>} />
+          <Route path="imports" element={<><Imports /><DocumentEngineSettings /><TemplateNoticeCard /><DuplicateRowsCard /><SiteMerge /><ContractorMerge /><HeaderAliases /><MasterOrderStatusCard /></>} />
           <Route path="mapping" element={<TemplateMappingPanel />} />
           <Route path="historical" element={<HistoricalWaiver />} />
           <Route path="counts" element={<GecolHlcCounts />} />
           <Route path="export" element={<ExportSchedulesScreen />} />
+          <Route path="document-engine" element={<DocumentEngineSettings />} />
           <Route path="bi" element={<BiFeed />} />
           <Route path="bundle" element={<SettingsBundle />} />
           <Route path="masking" element={<MaskedFields />} />
