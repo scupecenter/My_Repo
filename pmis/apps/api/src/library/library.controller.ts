@@ -1,11 +1,10 @@
 import { ExportAction } from '../security/export-lock';
-import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Query, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Param, Post, Query, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
-import { etagHeader } from '../common/etag';
 import { downloadHeaders } from '../documents/naming';
 import { ZipService } from '../documents/zip.service';
 import { LibraryMenuService } from './library.service';
@@ -20,8 +19,8 @@ export class LibraryMenuController {
   ) {}
 
   @Get('library/forms')
-  forms() {
-    return this.lib.forms();
+  forms(@Query() q: Record<string, unknown>) {
+    return this.lib.forms(q);
   }
 
   @Post('library/forms/:id/preview')
@@ -54,8 +53,8 @@ export class LibraryMenuController {
   }
 
   @Get('library/archive')
-  archive() {
-    return this.lib.archive();
+  archive(@Query() q: Record<string, unknown>) {
+    return this.lib.archive(q);
   }
 
   @Get('library/archive/rows')
@@ -82,7 +81,7 @@ export class LibraryMenuController {
   /** multipart/form-data: the HTML file in `file` (3 MB at most), the other fields as text, `bindings` as JSON text. */
   @Post('library/form-templates')
   @HttpCode(201)
-  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 3_000_000, files: 1, fields: 12, parts: 14, fieldSize: 20_000 } }))
+  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 3_000_000, files: 1, fields: 18, parts: 20, fieldSize: 20_000 } }))
   saveTemplate(@UploadedFile() file: { buffer: Buffer; originalname: string } | undefined, @Body() body: Record<string, unknown> | undefined) {
     return this.lib.saveTemplateUpload(file, body);
   }
@@ -104,27 +103,4 @@ export class LibraryMenuController {
     return this.lib.retireTemplate(auth, id, body);
   }
 
-  @Get('settings/document-marks')
-  marks() {
-    return this.lib.marksSetting();
-  }
-
-  @Put('settings/document-marks/:code')
-  setMarks(@Auth() auth: AuthContext, @Param('code') code: string, @Body() body: unknown) {
-    return this.lib.setMarks(auth, code, body);
-  }
-
-  @Get('settings/library-archive')
-  async setting(@Res({ passthrough: true }) res: Response) {
-    const r = await this.lib.archiveSetting();
-    res.setHeader('ETag', etagHeader(r.version));
-    return r;
-  }
-
-  @Put('settings/library-archive')
-  async setSetting(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
-    const r = await this.lib.setArchiveSetting(ifMatch, body);
-    res.setHeader('ETag', etagHeader(r.version));
-    return r;
-  }
 }

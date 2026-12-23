@@ -25,7 +25,11 @@ describe('Settings, Matrix coverage', () => {
     expect(screen.getByTestId('mc-row-gecol-2-L1')).toBeInTheDocument();
     expect(screen.getByTestId('no-grants-badge')).toHaveTextContent('invoices (Invoices)');
     expect(screen.getByTestId('mc-open-matrix')).toHaveAttribute('href', '/admin/matrix');
-    expect(screen.getByTestId('page-matrix-coverage').querySelectorAll('button')).toHaveLength(0);
+    // read only: the only button on the page is the gaps-only Radix switch itself
+    const buttons = screen.getByTestId('page-matrix-coverage').querySelectorAll('button');
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0]).toBe(screen.getByTestId('mc-gaps-only'));
+    expect(buttons[0]).toHaveAttribute('role', 'switch');
   });
 
   it('is in Arabic too', async () => {

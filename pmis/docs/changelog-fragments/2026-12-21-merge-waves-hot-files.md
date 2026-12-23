@@ -1,0 +1,5 @@
+## 2026-12-21: Merge waves and hot files (ARCH46-01, ARCH46-02)
+**Added**
+- Merge-wave planner (`pmis/tools/checks/merge-batches.mjs`): ancestors before descendants, priority first among ready changes, the rename carrier #3497 absolutely last, and duplicates, unknown bases, self-stacks and cycles as named errors instead of silent reordering. `--json` output for automation.
+- Hot-file registry and restack planner (`pmis/tools/checks/hot-files.mjs`): the assembled changelog is fragment-only, generated diagrams and the relations appendix regenerate at merge, append-only ledgers and baselines union-merge, lockfiles regenerate, and the contract, schema, grants and JSON baselines serialize with both sides kept. `--plan` names only the carriers sharing a hot file with the merging one (plus their stack) for restack; every other carrier stays untouched.
+- `merge=union` drivers in `.gitattributes` for the migration reservation ledger and the identity, db-grants and dead-exports baselines, proven by the CI self-check.

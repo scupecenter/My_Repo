@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { PMO_SETTINGS_AREAS } from './settingsGroups';
+import { withSettingHash } from './settingsDeepLink';
 
 /**
  * The PMO settings landing page (must-have P2-1, hosting the PMO column's landing page): the seven
@@ -20,7 +21,7 @@ export function SettingsPmoPage() {
             <span className="text-sm font-bold">{t(`settings.pmo_area_${a.key}`)}</span>
             <span className="block text-xs text-mute">{t(`settings.pmo_area_${a.key}_note`)}</span>
             {a.to ? (
-              <Link className="text-sm text-accentText hover:underline" to={a.to} data-testid={`settings-pmo-open-${a.key}`}>{t('settings.pmo_open')}</Link>
+              <Link className="text-sm text-accentText hover:underline" to={withSettingHash(a.to)} data-testid={`settings-pmo-open-${a.key}`}>{t('settings.pmo_open')}</Link>
             ) : (
               <span className="block text-xs text-mute" data-testid={`settings-pmo-coming-${a.key}`}>{t('settings.pmo_coming', { brings: a.brings })}</span>
             )}

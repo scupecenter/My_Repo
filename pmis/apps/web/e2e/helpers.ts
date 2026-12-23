@@ -72,8 +72,14 @@ export async function answerAnnouncements(page: Page, decision: 'agree' | 'disag
   }
 }
 
-/** P7: Sign out lives in the user menu (top bar, account chip). */
+/** P7: Sign out lives in the user menu (top bar, account chip). A blocking announcement
+ *  pop-up can land while a flow runs and its overlay intercepts the top bar, so answer
+ *  any showing pop-up first (twoFactor: both locales timed out on the intercepted click). */
 export async function signOutViaMenu(page: Page) {
-  await page.getByTestId('topbar-user').click();
+  for (let attempt = 0; ; attempt++) {
+    if (await page.getByTestId('ann-popup').isVisible().catch(() => false)) await answerAnnouncements(page);
+    try { await page.getByTestId('topbar-user').click({ timeout: 10_000 }); break; }
+    catch (e) { if (attempt >= 2) throw e; }
+  }
   await page.getByTestId('user-menu-signout').click();
 }

@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
+import { Prisma } from "../generated/prisma/client";
 import { AccessService } from "../access/access.service";
-import { DbService } from "../db/db.service";
+import { DbCallService } from "../db/db-call.service";
 import { CatalogService, catalogConfig, type CatalogJson } from "./catalog.service";
 
 /** PATCH /settings/file-sources/{source}: only the name, the Arabic name, the active flag and the order. The kinds, tables and columns are code. */
@@ -17,9 +18,9 @@ type TypeJson = CatalogJson & { source: string };
    */
 @Injectable()
 export class FileSourcesService extends CatalogService<TypeJson> {
-  constructor(db: DbService, access: AccessService) {
+  constructor(db: DbCallService, access: AccessService) {
     super(db, access, catalogConfig<TypeJson>('file_sources_json', 'admin_save_file_source', {
-      rows: async (db, k, i) => (await db.tx.$queryRaw<{ j: Record<string, unknown>[] }[]>`SELECT files_of(${k}::text, ${i}::uuid) AS j`)[0]?.j ?? [],
+      rows: async (db, k, i) => await db.jsonOr<Record<string, unknown>[]>(Prisma.sql`SELECT files_of(${k}::text, ${i}::uuid) AS j`, []),
       regionOf: (_x, ownerRegion) => ownerRegion, isGlobal: () => true, stripKeys: ["module_key"],
     }));
   }

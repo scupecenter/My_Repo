@@ -19,6 +19,7 @@ const PLCEXTERNAL9_OUT_OF_SCOPE = ["no external write exists; read only (PLC-117
 export class Design48PlcExternal9Service extends Design48SurfaceService {
   constructor(db: DbService, access: AccessService) {
     super(db, access, {
+      governanceLayer: true,
       group: 'plc-external9', route: 'ai/design48/plc-external9', items: PLCEXTERNAL9_ITEMS,
       settingsKey: PLCEXTERNAL9_SETTINGS_KEY, defaults: PLCEXTERNAL9_DEFAULTS,
       operations: PLCEXTERNAL9_OPS, outOfScope: PLCEXTERNAL9_OUT_OF_SCOPE, run: runPlcExternal9,

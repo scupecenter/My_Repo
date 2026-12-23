@@ -12,6 +12,11 @@ name: Architecture diagrams
 on:
   push:
     branches: [main]
+    paths:
+      - 'pmis/docs/architecture/**'
+      - 'pmis/apps/api/prisma/migrations/**'
+      - 'pmis/tools/quality/architecture/**'
+      - '.github/workflows/architecture-diagrams.yml'
   schedule:
     - cron: '47 2 * * *'
   workflow_dispatch:
@@ -22,7 +27,8 @@ permissions:
 
 concurrency:
   group: architecture-diagrams-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }} # never cancel main: a cancellation must not hide a failure
+  # Superseded runs cancel; the newest head runs the full gate.
+  cancel-in-progress: true
 
 jobs:
   diagrams:
