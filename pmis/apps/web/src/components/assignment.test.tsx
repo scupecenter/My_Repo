@@ -15,7 +15,7 @@ describe('Assignment panels (contract 0.15.0)', () => {
   it('edits members: role and single lead', async () => {
     let v: unknown = [{ user_id: 'a', member_role: 'executor', is_lead: true }, { user_id: 'b', member_role: 'executor' }];
     const { rerender } = renderApp(<MembersEditor value={v} onChange={(n) => { v = n; }} names={{ a: 'Amal', b: 'Bilal' }} />);
-    await userEvent.click(screen.getAllByRole('checkbox')[1]);
+    await userEvent.click(screen.getAllByRole('switch')[1]);
     expect(v).toEqual([{ user_id: 'a', member_role: 'executor', is_lead: false }, { user_id: 'b', member_role: 'executor', is_lead: true }]);
     rerender(<div />);
   });
