@@ -1,12 +1,13 @@
--- 99990_upload_ai_streaming_limits_guard (ARCH46-24, late binding for 12624): the same two
+-- 99967_upload_ai_streaming_limits_guard (ARCH46-24, late binding for 12624): the same two
 -- files.limits doors, re-applied so the ARCH46-24 definition is final on a fresh database.
--- Mirror: db/sql/99990_upload_ai_streaming_limits_guard.sql (kept identical).
+-- Mirror: db/sql/99967_upload_ai_streaming_limits_guard.sql (kept identical).
 --
 -- Why: migrations apply in lexicographic name order, so 12624 replays before 2771_file_limits,
 -- whose older four-key file_limits_json()/admin_save_file_limits() would otherwise overwrite the
--- ARCH46-24 eleven-key doors on a fresh install (the upgrade path was never affected). 99990 (renumbered from 99995 on union with main: that number is state_kind_column there)
--- sorts after 2771/9639/9642/99989 and before 99991 and the 9999 catalogue-only migration,
--- so both sweeps stay final. The function text below is byte-identical to 12624; no table, no
+-- ARCH46-24 eleven-key doors on a fresh install (the upgrade path was never affected). 99967 (renumbered from 99995 on union with main: that number is state_kind_column there)
+-- sorts after 2771/9639/9642 and before the 9997 policy sweep, the 9998 definer
+-- patch and the 9999 catalogue-only migration, so both sweeps stay final
+-- (99990 is google_meet_search_path in #4057, which must sort after 99989). The function text below is byte-identical to 12624; no table, no
 -- permission key, no role and no setting value changes here.
 
 CREATE OR REPLACE FUNCTION file_limits_json() RETURNS jsonb
