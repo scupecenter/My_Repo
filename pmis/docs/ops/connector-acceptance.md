@@ -15,7 +15,7 @@ is `tools/acceptance/connector-acceptance.mjs`.
    IT-supplied data on its Settings screen (the registry names the screen
    and the data per connector). The secret saves sealed and is never
    shown again. Record it:
-   `node pmis/tools/acceptance/connector-acceptance.mjs --record ext_jira:cold_start:ok --detail "Jira URL/token/project entered on Settings, secret sealed"`
+   `node pmis/tools/acceptance/connector-acceptance.mjs --record ext_jira:cold_start:ok --detail "Provider URL/token/project entered on Settings, secret sealed"`
 2. **Live Test Connection** — run the recorded test endpoints the screens
    call, against the real provider with the stored credential:
    `node pmis/tools/acceptance/connector-acceptance.mjs --base https://host --live-test`
