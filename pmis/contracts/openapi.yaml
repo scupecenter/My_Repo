@@ -19252,7 +19252,7 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-  /settings/client-setup/day0/complete:
+  /settings/client-setup/day0/completion:
     post:
       tags: [settings]
       operationId: completeDay0Wizard
@@ -19339,7 +19339,7 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-  /settings/automation-blueprints/preview:
+  /settings/automation-blueprints/previews:
     post:
       tags: [settings]
       operationId: previewSectorBlueprint
@@ -19363,7 +19363,7 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-  /settings/automation-blueprints/apply:
+  /settings/automation-blueprints/instances:
     post:
       tags: [settings]
       operationId: applySectorBlueprint
@@ -19387,7 +19387,7 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-  /settings/automation-blueprints/instances/{id}/enable:
+  /settings/automation-blueprints/instances/{id}/activation:
     parameters:
     - name: id
       in: path
@@ -19416,7 +19416,7 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-  /settings/automation-blueprints/instances/{id}/disable:
+  /settings/automation-blueprints/instances/{id}/deactivation:
     parameters:
     - name: id
       in: path
@@ -19445,7 +19445,7 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-  /settings/automation-blueprints/instances/{id}/delete:
+  /settings/automation-blueprints/instances/{id}/deletion:
     parameters:
     - name: id
       in: path

@@ -42,7 +42,7 @@ export const useRecordDay0Step = () => {
 export const useCompleteDay0 = () => {
   const qc = useQueryClient();
   return useMutation<Day0Status, ApiError, { reason: string }>({
-    mutationFn: (body) => api.post('/settings/client-setup/day0/complete', { body }),
+    mutationFn: (body) => api.post('/settings/client-setup/day0/completion', { body }),
     onSettled: () => refresh(qc, 'day0-wizard'),
   });
 };
@@ -92,11 +92,11 @@ export const useSetBlueprintSettings = () => {
   });
 };
 export const previewBlueprint = (blueprint_id: string, params: BlueprintParams) =>
-  api.post<BlueprintPreview>('/settings/automation-blueprints/preview', { body: { blueprint_id, params } });
+  api.post<BlueprintPreview>('/settings/automation-blueprints/previews', { body: { blueprint_id, params } });
 export const useApplyBlueprint = () => {
   const qc = useQueryClient();
   return useMutation<BlueprintInstance, ApiError, { blueprint_id: string; params: BlueprintParams; previewed: boolean; reason: string }>({
-    mutationFn: (body) => api.post('/settings/automation-blueprints/apply', { body }),
+    mutationFn: (body) => api.post('/settings/automation-blueprints/instances', { body }),
     onSettled: () => refresh(qc, 'sector-blueprints'),
   });
 };
@@ -105,7 +105,7 @@ export const useBlueprintInstanceAction = () => {
   return useMutation<BlueprintInstance | { id: string; deleted: boolean }, ApiError,
     { id: string; action: 'enable' | 'disable' | 'delete'; version: number; reason: string }>({
     mutationFn: ({ id, action, ...body }) =>
-      api.post(`/settings/automation-blueprints/instances/${id}/${action}`, { body }),
+      api.post(`/settings/automation-blueprints/instances/${id}/${{ enable: 'activation', disable: 'deactivation', delete: 'deletion' }[action]}`, { body }),
     onSettled: () => refresh(qc, 'sector-blueprints'),
   });
 };

@@ -13872,7 +13872,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/client-setup/day0/complete": {
+    "/settings/client-setup/day0/completion": {
         parameters: {
             query?: never;
             header?: never;
@@ -13924,7 +13924,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/automation-blueprints/preview": {
+    "/settings/automation-blueprints/previews": {
         parameters: {
             query?: never;
             header?: never;
@@ -13941,7 +13941,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/automation-blueprints/apply": {
+    "/settings/automation-blueprints/instances": {
         parameters: {
             query?: never;
             header?: never;
@@ -13958,7 +13958,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/automation-blueprints/instances/{id}/enable": {
+    "/settings/automation-blueprints/instances/{id}/activation": {
         parameters: {
             query?: never;
             header?: never;
@@ -13977,7 +13977,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/automation-blueprints/instances/{id}/disable": {
+    "/settings/automation-blueprints/instances/{id}/deactivation": {
         parameters: {
             query?: never;
             header?: never;
@@ -13996,7 +13996,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/automation-blueprints/instances/{id}/delete": {
+    "/settings/automation-blueprints/instances/{id}/deletion": {
         parameters: {
             query?: never;
             header?: never;

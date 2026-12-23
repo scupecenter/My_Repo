@@ -123,7 +123,7 @@ export class Day0BlueprintsService {
         ${b.detail ?? null}::text, ${b.reason}::text) AS j`);
   }
 
-  /** POST /settings/client-setup/day0/complete — activation gate over the required steps. */
+  /** POST /settings/client-setup/day0/completion — activation gate over the required steps. */
   async completeDay0(raw: unknown) {
     await this.access.requireAdmin('settings', 'edit');
     const b = parse(z.object({ reason }).strict(), raw);
@@ -178,7 +178,7 @@ export class Day0BlueprintsService {
     return { ...b, blueprint, flows: buildBlueprintFlows(blueprint, b.params) };
   }
 
-  /** POST /settings/automation-blueprints/preview — validate and show exactly what apply would create; writes nothing. */
+  /** POST /settings/automation-blueprints/previews — validate and show exactly what apply would create; writes nothing. */
   async previewBlueprint(raw: unknown) {
     await this.access.requireAdmin('settings', 'view');
     const { blueprint, params, flows } = this.resolve(raw, false);
@@ -187,7 +187,7 @@ export class Day0BlueprintsService {
     return { blueprint_id: blueprint.id, sector: blueprint.sector, version: blueprint.version, params, flows, ...check };
   }
 
-  /** POST /settings/automation-blueprints/apply — create the flows and the instance in one audited door. */
+  /** POST /settings/automation-blueprints/instances — create the flows and the instance in one audited door. */
   async applyBlueprint(raw: unknown) {
     await this.access.requireAdmin('settings', 'edit');
     const { blueprint, params, flows, reason: why, previewed } = this.resolve(raw, true);
@@ -197,7 +197,7 @@ export class Day0BlueprintsService {
         ${previewed === true}::boolean, ${why}::text) AS j`);
   }
 
-  /** POST /settings/automation-blueprints/instances/:id/enable|disable|delete */
+  /** POST /settings/automation-blueprints/instances/:id/activation|deactivation|deletion */
   async instanceAction(id: string, action: 'enable' | 'disable' | 'delete', raw: unknown) {
     await this.access.requireAdmin('settings', 'edit');
     parse(uuidSchema, id);

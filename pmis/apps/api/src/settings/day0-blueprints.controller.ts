@@ -34,7 +34,7 @@ export class Day0WizardController {
     return this.svc.recordStep(body);
   }
 
-  @Post('complete')
+  @Post('completion')
   @HttpCode(200)
   complete(@Body() body: unknown) {
     return this.svc.completeDay0(body);
@@ -66,30 +66,30 @@ export class SectorBlueprintsController {
     return this.svc.listBlueprints();
   }
 
-  @Post('preview')
+  @Post('previews')
   @HttpCode(200)
   preview(@Body() body: unknown) {
     return this.svc.previewBlueprint(body);
   }
 
-  @Post('apply')
+  @Post('instances')
   apply(@Body() body: unknown) {
     return this.svc.applyBlueprint(body);
   }
 
-  @Post('instances/:id/enable')
+  @Post('instances/:id/activation')
   @HttpCode(200)
   enable(@Param('id') id: string, @Body() body: unknown) {
     return this.svc.instanceAction(id, 'enable', body);
   }
 
-  @Post('instances/:id/disable')
+  @Post('instances/:id/deactivation')
   @HttpCode(200)
   disable(@Param('id') id: string, @Body() body: unknown) {
     return this.svc.instanceAction(id, 'disable', body);
   }
 
-  @Post('instances/:id/delete')
+  @Post('instances/:id/deletion')
   @HttpCode(200)
   delete(@Param('id') id: string, @Body() body: unknown) {
     return this.svc.instanceAction(id, 'delete', body);

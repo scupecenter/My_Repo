@@ -106,7 +106,7 @@ describe('day-0 wizard and sector blueprints (0.15.99980)', () => {
       await admin.api.call('put', '/settings/automation-blueprints/settings',
         blueprintSettings(false), { 'if-match': `"${list.body.settings.version}"` });
     }
-    const refused = await admin.api.call('post', '/settings/automation-blueprints/apply',
+    const refused = await admin.api.call('post', '/settings/automation-blueprints/instances',
       { blueprint_id: 'telecom-site-delivery', params, previewed: true, reason: 'day0 blueprints test' });
     expect([403, 422]).toContain(refused.status);
 
@@ -115,7 +115,7 @@ describe('day-0 wizard and sector blueprints (0.15.99980)', () => {
       blueprintSettings(true), { 'if-match': `"${before.body.version}"` });
     expect(put.status, JSON.stringify(put.body)).toBe(200);
     try {
-      const preview = await admin.api.call('post', '/settings/automation-blueprints/preview',
+      const preview = await admin.api.call('post', '/settings/automation-blueprints/previews',
         { blueprint_id: 'telecom-site-delivery', params });
       expect(preview.status, JSON.stringify(preview.body)).toBe(200);
       expect(preview.body.valid).toBe(true);
@@ -124,7 +124,7 @@ describe('day-0 wizard and sector blueprints (0.15.99980)', () => {
         'SELECT count(*)::int AS c FROM automation_flows WHERE code LIKE $1', [`${PREFIX}-%`]);
       expect(staged.rows[0].c).toBe(0);
 
-      const applied = await admin.api.call('post', '/settings/automation-blueprints/apply',
+      const applied = await admin.api.call('post', '/settings/automation-blueprints/instances',
         { blueprint_id: 'telecom-site-delivery', params, previewed: true, reason: 'day0 blueprints test' });
       expect(applied.status, JSON.stringify(applied.body)).toBe(201);
       expect(applied.body.status).toBe('disabled');
@@ -133,7 +133,7 @@ describe('day-0 wizard and sector blueprints (0.15.99980)', () => {
       let version = applied.body.version as number;
 
       const enabled = await admin.api.call('post',
-        `/settings/automation-blueprints/instances/${id}/enable`,
+        `/settings/automation-blueprints/instances/${id}/activation`,
         { version, reason: 'day0 blueprints test' });
       expect(enabled.status, JSON.stringify(enabled.body)).toBe(200);
       expect(enabled.body.status).toBe('active');
@@ -141,13 +141,13 @@ describe('day-0 wizard and sector blueprints (0.15.99980)', () => {
       version = enabled.body.version as number;
 
       const disabled = await admin.api.call('post',
-        `/settings/automation-blueprints/instances/${id}/disable`,
+        `/settings/automation-blueprints/instances/${id}/deactivation`,
         { version, reason: 'day0 blueprints test' });
       expect(disabled.status).toBe(200);
       version = disabled.body.version as number;
 
       const deleted = await admin.api.call('post',
-        `/settings/automation-blueprints/instances/${id}/delete`,
+        `/settings/automation-blueprints/instances/${id}/deletion`,
         { version, reason: 'day0 blueprints test' });
       expect(deleted.status, JSON.stringify(deleted.body)).toBe(200);
       expect(deleted.body.deleted).toBe(true);
