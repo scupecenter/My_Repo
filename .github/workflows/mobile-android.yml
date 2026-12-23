@@ -24,10 +24,11 @@ on:
         description: 'Production server origin, e.g. https://pmis.example.com (blank = CONNECT_SERVER_URL variable)'
         required: false
         type: string
-  # Pull requests that touch the native shell, the Capacitor config or the
-  # Connect Mobile package prove the build before merge (no base-branch
-  # filter, so stacked carriers are covered); ordinary web changes do not
-  # queue a native build. Not a required check: see .github/BRANCH_PROTECTION.md.
+  # Pull requests and pushes that touch the native shell, the Capacitor
+  # config, the Connect Mobile package or shared packages prove the build
+  # (no base-branch filter, so stacked carriers are covered); ordinary web
+  # changes do not queue a native build. Not a required check: see
+  # .github/BRANCH_PROTECTION.md.
   pull_request:
     paths:
       - '.github/workflows/mobile-android.yml'
@@ -35,13 +36,26 @@ on:
       - 'pmis/apps/web/capacitor.config.ts'
       - 'pmis/apps/web/package.json'
       - 'pmis/apps/web/package-lock.json'
+      - 'pmis/apps/web/vite.config.ts'
+      - 'pmis/apps/web/tsconfig.json'
+      - 'pmis/apps/web/tsconfig.check.json'
       - 'pmis/apps/connectmobile/**'
+      - 'pmis/packages/**'
+      - 'pmis/tools/checks/server-url-allowlist.sh'
   push:
     branches: [main, build/siteconnect-foundation]
     paths:
       - '.github/workflows/mobile-android.yml'
-      - 'pmis/apps/web/**'
+      - 'pmis/apps/web/android/**'
+      - 'pmis/apps/web/capacitor.config.ts'
+      - 'pmis/apps/web/package.json'
+      - 'pmis/apps/web/package-lock.json'
+      - 'pmis/apps/web/vite.config.ts'
+      - 'pmis/apps/web/tsconfig.json'
+      - 'pmis/apps/web/tsconfig.check.json'
       - 'pmis/apps/connectmobile/**'
+      - 'pmis/packages/**'
+      - 'pmis/tools/checks/server-url-allowlist.sh'
 
 permissions:
   contents: read
