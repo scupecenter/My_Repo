@@ -56,12 +56,11 @@ $$;
 
 -- Save the colour overrides (System Admin, reason, step-up, If-Match, audit). Partial: a kind left out keeps its colour.
 CREATE OR REPLACE FUNCTION admin_save_state_kind_colours(p_value jsonb, p_reason text, p_version integer) RETURNS jsonb
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v int; cur jsonb; merged jsonb; errs jsonb := '[]'::jsonb; k text;
 BEGIN
-  IF NOT public.app_actor_is_system_admin() THEN RAISE EXCEPTION 'state kind colours: System Admin only' USING ERRCODE = 'insufficient_privilege'; END IF;
+  PERFORM public.calc_require_admin('admin.settings', true);
   PERFORM public.calc_require_reason(p_reason);
-  IF NOT public.app_ctx_stepup() THEN PERFORM public.wf_err('step_up_required'); END IF;
   PERFORM 1 FROM public.settings WHERE key = 'state_kinds.colours' FOR UPDATE;
   SELECT value INTO cur FROM public.settings WHERE key = 'state_kinds.colours';
   v := coalesce((cur ->> 'version')::int, 0);
