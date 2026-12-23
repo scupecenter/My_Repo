@@ -442,8 +442,6 @@ export class AiService {
     const b = parse(z.object({ provider: z.enum(["local", "external"]) }).strict(), raw);
     await this.access.requireAdmin("ai", "edit");
     await this.stepUp.require(auth);
-<<<<<<< HEAD
-=======
     const { cfg, keys } = await this.connection();
     const p = cfg.providers[b.provider];
     const model = providerModel(p);
@@ -452,7 +450,6 @@ export class AiService {
     // The hard daily cost cap binds the connection ping too (99987): a configured cap is never
     // bypassed by testing, and an external ping with a cap but no price is refused like any call.
     await this.hardCostGate(await this.platformSettings(), await this.governanceSettings(), b.provider, model, 64, 64);
->>>>>>> origin/main
     const started = Date.now();
     try {
       const { cfg, keys } = await this.connection();
@@ -813,13 +810,10 @@ export class AiService {
       Buffer.byteLength(clean), 0);
     const callId = await this.one<string>(Prisma.sql`SELECT ai_call_begin('semantic_index'::text, ${primary}::text, ${cfg.providers[primary].embeddings_model || ""}::text, ${Buffer.byteLength(clean)}::int, ${clean}::text) AS r`);
     let lastCode = "error";
-<<<<<<< HEAD
     const deadline = Date.now() + AI_CALL_BUDGET_MS;
-=======
     const attemptPrices: number[] = [];
     let lastKind: AiProviderKind = primary;
     let lastModel = cfg.providers[primary].embeddings_model || "";
->>>>>>> origin/main
     for (const kind of order) {
       const p = cfg.providers[kind];
       const model = p?.embeddings_model ?? "";
@@ -940,13 +934,10 @@ export class AiService {
       await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_trace(${callId}::uuid, ${JSON.stringify(stamp)}::jsonb)`);
     let lastCode = "error";
     let attempted = 0;
-<<<<<<< HEAD
     const deadline = Date.now() + AI_CALL_BUDGET_MS;
-=======
     const attemptPrices: number[] = [];
     let lastKind: AiProviderKind = beginKind;
     let lastModel = beginModel;
->>>>>>> origin/main
     for (const kind of order) {
       const p = cfg.providers[kind];
       const model = modelFor(kind);
