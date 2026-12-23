@@ -15,6 +15,8 @@ import { FilterCatalogService } from '../views/filter-catalog.service';
 import { SearchService } from '../search/search.service';
 import { SyslogService } from '../auth/syslog.service';
 import { resolveAsk, type AskIntent } from './ask-intents';
+import { ASK_MAX_QUESTION_CHARS, askAuditContext, assertAskConfirmedNotProjectScoped, assertAskEnabled, assertDailyCap, assertQuestionWithinCap, filterToAskProjectScope, resolveAskCaps } from './ask-contract';
+import { askProjectRecordKeys, assertAskProjectScope } from '../db/db-call.service';
 import { modelPayload, parseModelReply, type GeneratedQuery } from './ask-model';
 import {
   compareExport, compareItems, convertProposal, glossaryExport, glossaryMatches, multiStepPlan,
@@ -40,7 +42,6 @@ import {
 type Json = Record<string, unknown>;
 type Query = Record<string, unknown>;
 
-const ASK_MAX_QUESTION_CHARS = 2000;
 const askContextSchema = z.object({
   surface: z.string().min(1).max(40).optional(),
   screen: z.string().min(1).max(120).optional(),
@@ -49,6 +50,7 @@ const askContextSchema = z.object({
   filters: z.record(z.string().max(60), z.union([z.string().max(200), z.number(), z.boolean(), z.null()])).optional(),
   period: z.string().max(60).optional(),
   locale: z.string().max(10).optional(),
+  project_id: z.string().uuid().optional(),
 }).strict();
 const askStateSchema = z.object({
   engine: z.string().min(1).max(40),
@@ -182,25 +184,20 @@ export class AskService extends DoorService {
 
   private async open(): Promise<Json> {
     const f = await this.run<Json>(Prisma.sql`SELECT ask_features() AS r`);
-    if (f.enabled !== true) throw new ProblemException(403, 'action_forbidden', { detail: 'Ask is off. An administrator can turn it on in Settings > Ask.' });
+    assertAskEnabled(resolveAskCaps(f));
     return f;
   }
 
   /** The one Ask daily cap (ask.features.daily_questions_per_user; 0 = unlimited), counted on the audit rows. */
   private async checkDailyCap(f: Json): Promise<void> {
-    const cap = Number(f.daily_questions_per_user ?? 100);
-    if (!cap || cap <= 0) return;
+    const caps = resolveAskCaps(f);
+    if (caps.daily_questions_per_user <= 0) return;
     const used = await this.run<number>(Prisma.sql`SELECT ask_questions_today() AS r`);
-    if (Number(used) >= cap) {
-      throw new ProblemException(429, 'rate_limited', { detail: `The daily Ask limit (${cap} questions) is reached. Try again tomorrow.` });
-    }
+    assertDailyCap(caps, Number(used));
   }
 
   private checkQuestionCap(f: Json, question: string): void {
-    const cap = Math.min(ASK_MAX_QUESTION_CHARS, Number(f.max_question_chars ?? ASK_MAX_QUESTION_CHARS));
-    if (question.length > cap) {
-      throw new ProblemException(422, 'validation_failed', { detail: `The question is at most ${cap} characters.` });
-    }
+    assertQuestionWithinCap(resolveAskCaps(f), question);
   }
 
   /**
@@ -209,14 +206,24 @@ export class AskService extends DoorService {
    * selected/context records when given. A record the search cannot see is
    * not read and can never be cited.
    */
-  private async ai(auth: AuthContext): Promise<AiInterface | null> {
+  /** PMO39: the named project exists and the caller is a member (or System Admin), else the one 403. */
+  private async assertProjectScope(projectId: string): Promise<void> {
+    await assertAskProjectScope(this.db.tx, projectId);
+  }
+
+  /** PMO39: the `source:id` keys of these records that belong to the project. */
+  private async projectRecordKeys(projectId: string, records: { kind: string; id: string }[]): Promise<Set<string>> {
+    return askProjectRecordKeys(this.db.tx, projectId, records);
+  }
+
+  private async ai(auth: AuthContext, projectId?: string): Promise<AiInterface | null> {
     return loadAiInterface(this.moduleRef, async (anchors, question, capOverride) => {
       const cap = Math.min(50, Math.max(1, capOverride ?? 20));
       const terms = [...(anchors ?? []).map((a) => a.id), question].join(' ').trim().slice(0, 100);
       if (terms.length < 2) return { records: [], max_records: cap };
-      const r = await this.search.search(auth, { q: terms, limit: '10' } as Query);
+      const r = await this.search.search(auth, { q: terms, limit: String(Math.min(10, cap)) } as Query);
       const wanted = new Set((anchors ?? []).map((a) => a.id));
-      const records = r.groups.flatMap((g) =>
+      const found = r.groups.flatMap((g) =>
         g.items
           .filter((h) => wanted.size === 0 || wanted.has(h.id) || [...wanted].some((id) => h.href.includes(id)))
           .map((h) => ({
@@ -228,7 +235,12 @@ export class AskService extends DoorService {
               { code: 'href', value: h.href },
             ],
           })),
-      ).slice(0, cap);
+      );
+      // PMO39: under a project scope only that project's records are read;
+      // global kinds and other projects' records never reach the prompt.
+      const records = (projectId
+        ? filterToAskProjectScope(found, await this.projectRecordKeys(projectId, found))
+        : found).slice(0, cap);
       return { records, max_records: cap };
     });
   }
@@ -494,11 +506,23 @@ export class AskService extends DoorService {
   }
 
   async ask(auth: AuthContext, raw: unknown): Promise<Json> {
-    const f = await this.open();
     const { question, confirmed, records, context, history, state } = parse(askSchema, raw);
+    const ctx: AskContext | null = context ?? null;
+    // PMO39 membership-first: a named project is proven (project_members or
+    // System Admin, else the one 403) before the switch/caps, before any
+    // clarification, selection anchoring, model call or deterministic
+    // portfolio engine. A non-member never receives a clarification bundle
+    // (totals/sample/links ride none of it, but the refusal is the door's
+    // one answer under a scope) and never reaches a count.
+    if (ctx?.project_id) await this.assertProjectScope(ctx.project_id);
+    // PMO39: a confirmed generated query never runs under a project scope;
+    // the mismatched echo is refused right after membership.
+    if (ctx?.project_id && confirmed !== undefined) {
+      assertAskConfirmedNotProjectScoped(ctx.project_id, confirmed);
+    }
+    const f = await this.open();
     this.checkQuestionCap(f, question);
     await this.checkDailyCap(f);
-    const ctx: AskContext | null = context ?? null;
     // Selection/context records anchor the question ("Ask about the selected").
     const anchors = records?.length
       ? records
@@ -511,7 +535,7 @@ export class AskService extends DoorService {
     const intent0 = resolveAsk(question);
     const clarification = confirmed ? { needed: false, options: [] } : clarificationFor(question, intent0.engine, (state as AskState | undefined) ?? null, ctx);
     if (clarification.needed) {
-      await this.syslog.write('info', 'ask_clarification', { reason: clarification.reason, surface: ctx?.surface ?? null }, auth.user.id);
+      await this.syslog.write('info', 'ask_clarification', { reason: clarification.reason, surface: ctx?.surface ?? null, ...(ctx?.project_id ? { project_id: ctx.project_id } : {}) }, auth.user.id);
       return {
         engine: 'clarification', resolved: { engine: 'clarification' }, confirm_query: f.confirm_query !== false,
         clarification: clarification as unknown as Json,
@@ -519,7 +543,9 @@ export class AskService extends DoorService {
       };
     }
     // Anchored ("Ask about this record") and surface questions take the one answer path below.
-    if (anchors?.length && !confirmed) {
+    // PMO39: a project-scoped question takes it too - the deterministic
+    // portfolio engines never answer across projects under a scope.
+    if ((anchors?.length || ctx?.project_id) && !confirmed) {
       const a = await this.answerQuestion(auth, { question, records: anchors, context: ctx, history }, f);
       return {
         engine: a.engine, resolved: { engine: a.engine }, confirm_query: f.confirm_query !== false,
@@ -548,7 +574,7 @@ export class AskService extends DoorService {
     };
     // One ask_query audit row per answered question (the daily-cap counter); the question text and
     // resolved params are recorded only while audit_all is on.
-    await this.syslog.write('info', 'ask_query', f.audit_all !== false ? { engine: intent.engine, params: this.paramsOf(intent), question, ...counts } : { engine: intent.engine }, auth.user.id);
+    await this.syslog.write('info', 'ask_query', askAuditContext(resolveAskCaps(f), 'ask', intent.engine, { params: this.paramsOf(intent), question, ...counts }), auth.user.id);
     const narrative = this.renderDeterministic(intent.engine, out, f.answer_language === 'ar' || (f.answer_language !== 'en' && /[\u0600-\u06FF]/.test(question)) ? 'ar' : 'en');
     return {
       engine: intent.engine, resolved: { engine: intent.engine, ...this.paramsOf(intent) },
@@ -574,6 +600,9 @@ export class AskService extends DoorService {
       // 3240: local_model via AI only -- provider/key/egress/DLP/governance/audit are AI's.
       const ai = await this.ai(auth);
       if (!ai) throw new ProblemException(503, 'ask_model_unavailable', { detail: 'The AI engine is not available for the local-model tier.' });
+      // ARCH46-25: the one daily+monthly AI cost cap, before anything is read or run --
+      // the same refusal /ai/ask gives, never masked as an unavailable engine below.
+      await ai.assertCostHeadroom();
       const desc = (await this.filters.describe('sites')) as { items: { key: string; type: string; label_en: string }[] };
       const fields = desc.items.filter((x) => !/^[fc]:/.test(x.key)).map((x) => ({ key: x.key, type: x.type, label_en: x.label_en }));
       let reply;
@@ -581,18 +610,20 @@ export class AskService extends DoorService {
         const payload = modelPayload(question, fields);
         const r = await ai.runFeature('ask', `${String(payload.instruction)}\n${JSON.stringify({ question: payload.question, screens: payload.screens })}`);
         reply = parseModelReply(r.text);
-      } catch {
+      } catch (e) {
+        // A cost-cap refusal (429) is the cap speaking, not an engine failure: pass it on.
+        if (e instanceof ProblemException && e.getStatus() === 429) throw e;
         throw new ProblemException(503, 'ask_model_unavailable', { detail: 'The AI engine did not answer with a reliable query. Try again, or ask a simpler question.' });
       }
       if (reply.kind === 'none') {
-        await this.syslog.write('info', 'ask_query', f.audit_all !== false ? { engine: 'none', question } : { engine: 'none' }, auth.user.id);
+        await this.syslog.write('info', 'ask_query', askAuditContext(resolveAskCaps(f), 'ask', 'none', { question }), auth.user.id);
         return { engine: 'none', resolved: { engine: 'model' }, confirm_query: f.confirm_query !== false, hints: ['no_reliable_answer'] };
       }
       gen = reply.query;
       if (f.confirm_query !== false) {
         await this.filters.validate(gen.screen, gen.filter); // a query that fails validation is never offered
         await this.syslog.write('info', 'ask_model_query', { phase: 'generated', question, generated: gen as unknown as Json }, auth.user.id);
-        await this.syslog.write('info', 'ask_query', f.audit_all !== false ? { engine: 'model', question } : { engine: 'model' }, auth.user.id);
+        await this.syslog.write('info', 'ask_query', askAuditContext(resolveAskCaps(f), 'ask', 'model', { question }), auth.user.id);
         return {
           engine: 'model',
           resolved: { engine: 'model', screen: gen.screen, note: gen.note ?? null },
@@ -605,7 +636,7 @@ export class AskService extends DoorService {
     await this.filters.validate(gen.screen, gen.filter);
     const out = await this.countSites(auth, gen.screen, JSON.stringify(gen.filter));
     await this.syslog.write('info', 'ask_model_query', { phase: 'executed', question, generated: gen as unknown as Json, total: (out.count as { total: number }).total }, auth.user.id);
-    if (!confirmed) await this.syslog.write('info', 'ask_query', f.audit_all !== false ? { engine: 'model', question } : { engine: 'model' }, auth.user.id);
+    if (!confirmed) await this.syslog.write('info', 'ask_query', askAuditContext(resolveAskCaps(f), 'ask', 'model', { question }), auth.user.id);
     return { engine: 'model', resolved: { engine: 'model', screen: gen.screen, note: gen.note ?? null }, confirm_query: f.confirm_query !== false, ...out };
   }
 
@@ -702,21 +733,29 @@ export class AskService extends DoorService {
       history?: AskTurn[];
     },
     knownFeatures?: Json,
+    countedAlready = false,
   ): Promise<{ id: string; text: string; sources: AskSource[]; citations: { href: string; label: string }[]; engine: string; caps: { max_question_chars: number; daily_questions_per_user: number }; bundle: Json }> {
+    // PMO39 membership-first on this path too (Connect bridge and anchored
+    // questions land here): proven before caps, record reads or the model.
+    const scopedProjectId = input.context?.project_id;
+    if (scopedProjectId) await this.assertProjectScope(scopedProjectId);
     const f = knownFeatures ?? (await this.open());
     const question = input.question.trim();
     this.checkQuestionCap(f, question);
-    if (!knownFeatures) await this.checkDailyCap(f);
+    if (!knownFeatures && !countedAlready) await this.checkDailyCap(f);
     const caps = {
       max_question_chars: Math.min(ASK_MAX_QUESTION_CHARS, Number(f.max_question_chars ?? ASK_MAX_QUESTION_CHARS)),
       daily_questions_per_user: Number(f.daily_questions_per_user ?? 100),
     };
     const lang = f.answer_language === 'ar' || (f.answer_language !== 'en' && /[\u0600-\u06FF]/.test(question)) ? 'ar' : 'en';
+    const projectId = scopedProjectId;
     const audit = async (engine: string, sources: number) => {
-      await this.syslog.write('info', 'ask_query', f.audit_all !== false ? { engine, question, sources } : { engine }, auth.user.id);
+      // A Connect question was already counted at its own door; its answer row
+      // is marked so the one daily allowance is spent once, never twice.
+      await this.syslog.write('info', 'ask_query', askAuditContext(resolveAskCaps(f), 'ask', engine, { question, sources, ...(countedAlready ? { cap_counted: false } : {}), ...(projectId ? { project_id: projectId } : {}) }), auth.user.id);
     };
     const intent = resolveAsk(question);
-    if (!input.records?.length && intent.engine !== 'none') {
+    if (!projectId && !input.records?.length && intent.engine !== 'none') {
       const out = await this.execute(auth, intent);
       const links = ((out.links as { href: string }[] | undefined) ?? []).map((l) => ({ entity: 'screen', id: l.href, display: l.href, href: l.href }));
       const sample = ((out.count as { sample?: { title: string; href: string }[] } | undefined)?.sample ?? []).map((s) => ({ entity: 'site', id: s.href, display: s.title, href: s.href }));
@@ -725,7 +764,7 @@ export class AskService extends DoorService {
       await audit(intent.engine, sources.length);
       return { id: `ask-${intent.engine}`, text, sources, citations: citationsOf(sources), engine: intent.engine, caps, bundle: this.bundle(intent.engine, question, out, f, input.context ?? null, text) };
     }
-    const ai = await this.ai(auth);
+    const ai = await this.ai(auth, projectId);
     if (!ai) {
       const text = lang === 'ar'
         ? 'لا توجد إجابة موثقة: محرك الذكاء الاصطناعي غير متاح حالياً، ولم تُقرأ سجلات لهذا السؤال.'
@@ -733,12 +772,22 @@ export class AskService extends DoorService {
       await audit('none', 0);
       return { id: 'ask-none', text, sources: [], citations: [], engine: 'none', caps, bundle: this.bundle('none', question, {}, f, input.context ?? null, text) };
     }
+    // ARCH46-25: over either AI cost cap (daily/monthly) nothing is read and nothing runs
+    // on this door either -- Ask, Connect (through answerConnectThread) and /ai/ask share
+    // the one cap and authority. The deterministic branch above already answered without
+    // the model, so reaching the cap never cancels the Ask feature itself.
+    await ai.assertCostHeadroom();
     const cfg = await ai.askSettings();
     if (!cfg.allow_unanchored && !input.records?.length) {
       throw new ProblemException(422, 'validation_failed', { detail: 'Ask is set to anchored questions only.' });
     }
     const anchors = cfg.scope_kinds.length ? (input.records ?? []).filter((r) => cfg.scope_kinds.includes(r.kind)) : input.records;
-    const read = await ai.readRecords(anchors, question, cfg.max_records > 0 ? cfg.max_records : undefined);
+    const rawRead = await ai.readRecords(anchors, question, cfg.max_records > 0 ? cfg.max_records : undefined);
+    // The ai.config.ask scope_kinds allowlist binds what was actually read, not only the anchors:
+    // a kind outside the list never reaches the prompt and can never be cited.
+    const read = cfg.scope_kinds.length
+      ? { ...rawRead, records: rawRead.records.filter((r) => cfg.scope_kinds.includes(r.kind)) }
+      : rawRead;
     const sources = sourcesOf(read.records);
     if (read.records.length === 0) {
       const text = lang === 'ar'
@@ -773,7 +822,7 @@ export class AskService extends DoorService {
     const citedValues = [read.records.length, ...read.records.flatMap((r) => r.fields
       .map((fld) => (typeof fld.value === 'number' ? fld.value : Number(fld.value)))
       .filter((n) => Number.isFinite(n)))];
-    const reply = await ai.runFeature('ask', lines.join('\n'), citedValues);
+    const reply = await ai.runFeature('ask', lines.join('\n'), citedValues, read.records.map((r) => r.kind));
     // Server citation verification is unconditional (8308): a citation naming a record that was
     // not read is stripped whatever require_citations says, and only cited records are returned
     // as sources/citations. require_citations only decides whether the prompt demands citations.
@@ -908,6 +957,7 @@ export class AskService extends DoorService {
       if (!ai) {
         out = { action: b.action, mode, status: 'ai_unavailable', draft: source, is_draft: true };
       } else {
+        await ai.assertCostHeadroom();
         const prompt = [
           mode === 'draft' ? `Draft the following as a reviewable draft. Instruction: ${instruction}` : '',
           mode === 'rewrite' ? `Rewrite the text${b.tone ? ` in a ${b.tone} tone` : ''}, keeping every fact, number, identifier and date unchanged.` : '',
@@ -1062,10 +1112,14 @@ export class AskService extends DoorService {
    */
   async answerConnectThread(
     auth: AuthContext,
-    body: { thread_id: string; question: string },
+    body: { thread_id: string; question: string; project_id?: string },
   ): Promise<{ written: boolean; reason?: string; id?: string }> {
     const threadId = z.string().uuid().parse(body.thread_id);
     const question = z.string().trim().min(1).max(ASK_MAX_QUESTION_CHARS).parse(body.question);
+    // PMO39 membership-first: proven before the thread history is read and
+    // before the answer path (which re-proves it) reaches any record/model.
+    const scopedProjectId = body.project_id ? z.string().uuid().parse(body.project_id) : undefined;
+    if (scopedProjectId) await this.assertProjectScope(scopedProjectId);
     // Multi-turn: the thread's own earlier turns (owner-scoped by the join)
     // travel as history, so a follow-up keeps its context in Connect too.
     const prior = await this.db.tx.$queryRaw<{ role: string; body: string }[]>(Prisma.sql`
@@ -1079,9 +1133,9 @@ export class AskService extends DoorService {
     }));
     const answer = await this.answerQuestion(auth, {
       question,
-      context: { surface: 'connect', screen: 'connect/ask' },
+      context: { surface: 'connect', screen: 'connect/ask', ...(scopedProjectId ? { project_id: scopedProjectId } : {}) },
       history,
-    });
+    }, undefined, true);
     const rows = await this.db.tx.$queryRaw<{ present: boolean }[]>(
       Prisma.sql`SELECT to_regprocedure('public.ask_answer_write(uuid,text,jsonb)') IS NOT NULL AS present`);
     if (!rows[0]?.present) return { written: false, reason: 'connect_ask_surface_not_merged' };
