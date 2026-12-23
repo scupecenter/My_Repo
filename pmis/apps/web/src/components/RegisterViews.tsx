@@ -25,6 +25,7 @@ import { buildPivot, cellKey, PIVOT_NONE, type PivotAxisValue } from '@/lib/pivo
 import { GroupSummary, type SummarySegment } from '@/components/GroupSummary';
 import type { FilterTree } from '@/api/views';
 import type { Display, CardSize } from '@/lib/tablePrefs';
+import { Select } from '@/components/ui/Select';
 
 /**
  * W2 of plan 2026-11-23-next-ui-cleanup: the view options of Site Master on every register and log. The list stays the default; the wide table,
@@ -505,10 +506,10 @@ export function RegisterTimeline({ def, records, onOpen, partial }: {
       {people.length > 0 && (
         <label className="mb-3 flex items-center gap-2 text-xs">
           {t('timeline.group_by')}
-          <select className="input w-auto py-1" value={personCode} onChange={(e) => setPerson(e.target.value)} data-testid="register-timeline-person">
+          <Select className="input w-auto py-1" value={personCode} onChange={(e) => setPerson(e.target.value)} data-testid="register-timeline-person">
             <option value="">{t('timeline.group_none')}</option>
             {people.map((f) => <option key={f.code} value={f.code}>{fieldLabel(f, i18n.language)}</option>)}
-          </select>
+          </Select>
         </label>
       )}
       {!model ? <EmptyState testid="register-timeline-empty" title={t('timeline.empty')} hint={t('timeline.empty_hint')} /> : (

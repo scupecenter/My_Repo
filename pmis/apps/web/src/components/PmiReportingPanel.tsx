@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAssemblePmiReport, usePmiReportingSettings, useSavePmiReportingSettings } from '@/api/reports';
+import { Select } from '@/components/ui/Select';
 
 /**
  * PMI/PRINCE2 reporting (12111) inside the Report Center: official
@@ -152,9 +153,9 @@ export function PmiReportingPanel() {
       <h2 className="font-bold">{ar ? 'تقارير PMI/PRINCE2 الرسمية' : 'Official PMI/PRINCE2 reports'}</h2>
       <div className="flex flex-wrap items-end gap-3">
         <label className="text-sm">{ar ? 'القالب' : 'Template'}
-          <select className="input block" data-testid="pmi-template" value={key} onChange={(e) => setTemplate(e.target.value)}>
+          <Select className="input block" data-testid="pmi-template" value={key} onChange={(e) => setTemplate(e.target.value)}>
             {enabled.map((t) => <option key={t.key} value={t.key}>{ar ? t.title_ar : t.title_en}</option>)}
-          </select>
+          </Select>
         </label>
         <label className="text-sm">{ar ? 'المشروع' : 'Project'}<input className="input block" data-testid="pmi-project" value={project} onChange={(e) => setProject(e.target.value)} /></label>
         <label className="text-sm">{ar ? 'الفترة' : 'Period'}<input className="input block" data-testid="pmi-period" value={period} onChange={(e) => setPeriod(e.target.value)} /></label>

@@ -13,6 +13,7 @@ import { StandardTable } from './StandardTable';
 import { PmoWbsStructures } from './PmoWbsStructures';
 import { EmptyState, ErrorState, LoadingSkeleton } from './States';
 import { useUnsavedGuard } from '@/lib/unsavedGuard';
+import { Select } from '@/components/ui/Select';
 
 const days = (n: number | null | undefined) => (n === null || n === undefined ? '-' : n > 0 ? `+${n}` : String(n));
 type Kind = PmoWbsAdjustment['kind'];
@@ -145,10 +146,10 @@ function PmoWbsBody({ region }: { region: string }) {
       <label className="block text-sm">{t('pmo_wbs.site')}
         <input className="input mt-1 w-full" data-testid="pmo-wbs-site-q" value={siteQ} placeholder={t('pmo_wbs.site_search')} onChange={(e) => { setSiteQ(e.target.value); setSiteId(''); }} />
         {siteItems.length > 0 && siteId === '' && (
-          <select className="input mt-1 w-full" data-testid="pmo-wbs-site" size={Math.min(5, siteItems.length + 1)} value={siteId} onChange={(e) => { pickSite(e.target.value); const s = siteItems.find((x) => x.id === e.target.value); if (s) setSiteQ(s.site_code); }}>
+          <Select className="input mt-1 w-full" data-testid="pmo-wbs-site" size={Math.min(5, siteItems.length + 1)} value={siteId} onChange={(e) => { pickSite(e.target.value); const s = siteItems.find((x) => x.id === e.target.value); if (s) setSiteQ(s.site_code); }}>
             <option value="">{t('pmo_wbs.pick')}</option>
             {siteItems.map((s) => <option key={s.id} value={s.id}>{s.site_code}</option>)}
-          </select>
+          </Select>
         )}
       </label>
 
@@ -183,10 +184,10 @@ function PmoWbsBody({ region }: { region: string }) {
                 <label className="text-sm">{t('pmo_wbs.code')}<input className="input mt-1 w-full" data-testid="pmo-wbs-code" value={code} maxLength={40} onChange={(e) => setCode(e.target.value)} /></label>
                 <label className="text-sm">{t('pmo_wbs.name')}<input className="input mt-1 w-full" data-testid="pmo-wbs-name" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} /></label>
                 <label className="text-sm">{t('pmo_wbs.parent')}
-                  <select className="input mt-1 w-full" data-testid="pmo-wbs-parent" value={parent} onChange={(e) => setParent(e.target.value)}>
+                  <Select className="input mt-1 w-full" data-testid="pmo-wbs-parent" value={parent} onChange={(e) => setParent(e.target.value)}>
                     <option value="">{t('pmo_wbs.no_parent')}</option>
                     {nodes.filter((n) => !editing || n.id !== editing.id).map((n) => <option key={n.id} value={n.id}>{n.code} · {n.name}</option>)}
-                  </select>
+                  </Select>
                 </label>
                 <label className="text-sm">{t('pmo_wbs.milestone')}<input className="input mt-1 w-full" data-testid="pmo-wbs-milestone" value={milestone} maxLength={60} onChange={(e) => setMilestone(e.target.value)} /></label>
                 <label className="text-sm">{t('pmo_wbs.start')}<input type="date" className="input mt-1 w-full" data-testid="pmo-wbs-start" value={start} onChange={(e) => setStart(e.target.value)} /></label>
@@ -194,9 +195,9 @@ function PmoWbsBody({ region }: { region: string }) {
                 <label className="text-sm">{t('pmo_wbs.effort')}<input className="input mt-1 w-full" inputMode="numeric" data-testid="pmo-wbs-effort" value={effort} onChange={(e) => setEffort(e.target.value)} /></label>
                 <label className="text-sm">{t('pmo_wbs.skill')}<input className="input mt-1 w-full" data-testid="pmo-wbs-skill" value={skill} maxLength={30} onChange={(e) => setSkill(e.target.value)} /></label>
                 <label className="text-sm">{t('pmo_wbs.status')}
-                  <select className="input mt-1 w-full" data-testid="pmo-wbs-status" value={status} onChange={(e) => setStatus(e.target.value)}>
+                  <Select className="input mt-1 w-full" data-testid="pmo-wbs-status" value={status} onChange={(e) => setStatus(e.target.value)}>
                     {(['planned', 'active', 'done', 'on_hold'] as const).map((s) => <option key={s} value={s}>{t(`pmo_wbs.status_${s}`)}</option>)}
-                  </select>
+                  </Select>
                 </label>
               </div>
               {formErr && <p role="alert" className="text-sm text-lateInk" data-testid="pmo-wbs-form-error">{formErr}</p>}
@@ -213,21 +214,21 @@ function PmoWbsBody({ region }: { region: string }) {
               <legend className="px-1 text-sm font-semibold">{t('pmo_wbs.dependency')}</legend>
               <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
                 <label className="text-sm">{t('pmo_wbs.from')}
-                  <select className="input mt-1 w-full" data-testid="pmo-wbs-dep-from" value={depFrom} onChange={(e) => setDepFrom(e.target.value)}>
+                  <Select className="input mt-1 w-full" data-testid="pmo-wbs-dep-from" value={depFrom} onChange={(e) => setDepFrom(e.target.value)}>
                     <option value="">{t('pmo_wbs.pick')}</option>
                     {nodes.map((n) => <option key={n.id} value={n.id}>{n.code}</option>)}
-                  </select>
+                  </Select>
                 </label>
                 <label className="text-sm">{t('pmo_wbs.to')}
-                  <select className="input mt-1 w-full" data-testid="pmo-wbs-dep-to" value={depTo} onChange={(e) => setDepTo(e.target.value)}>
+                  <Select className="input mt-1 w-full" data-testid="pmo-wbs-dep-to" value={depTo} onChange={(e) => setDepTo(e.target.value)}>
                     <option value="">{t('pmo_wbs.pick')}</option>
                     {nodes.map((n) => <option key={n.id} value={n.id}>{n.code}</option>)}
-                  </select>
+                  </Select>
                 </label>
                 <label className="text-sm">{t('pmo_wbs.kind')}
-                  <select className="input mt-1 w-full" data-testid="pmo-wbs-dep-kind" value={depKind} onChange={(e) => setDepKind(e.target.value)}>
+                  <Select className="input mt-1 w-full" data-testid="pmo-wbs-dep-kind" value={depKind} onChange={(e) => setDepKind(e.target.value)}>
                     {(['FS', 'SS', 'FF', 'SF'] as const).map((k) => <option key={k} value={k}>{k}</option>)}
-                  </select>
+                  </Select>
                 </label>
                 <label className="text-sm">{t('pmo_wbs.lag')}<input className="input mt-1 w-full" inputMode="numeric" data-testid="pmo-wbs-dep-lag" value={depLag} onChange={(e) => setDepLag(e.target.value)} /></label>
               </div>
@@ -282,18 +283,18 @@ function PmoWbsBody({ region }: { region: string }) {
               </label>
               {kind === 'supply_delay' && (
                 <label className="text-sm">{t('pmo_wbs.from_node')}
-                  <select className="input mt-1 w-full" data-testid="pmo-wbs-from-node" value={fromNode} onChange={(e) => setFromNode(e.target.value)}>
+                  <Select className="input mt-1 w-full" data-testid="pmo-wbs-from-node" value={fromNode} onChange={(e) => setFromNode(e.target.value)}>
                     <option value="">{t('pmo_wbs.from_start')}</option>
                     {nodes.map((n) => <option key={n.id} value={n.code}>{n.code}</option>)}
-                  </select>
+                  </Select>
                 </label>
               )}
               {kind === 'shift' && (
                 <label className="text-sm">{t('pmo_wbs.node')}
-                  <select className="input mt-1 w-full" data-testid="pmo-wbs-shift-node" value={fromNode} onChange={(e) => setFromNode(e.target.value)}>
+                  <Select className="input mt-1 w-full" data-testid="pmo-wbs-shift-node" value={fromNode} onChange={(e) => setFromNode(e.target.value)}>
                     <option value="">{t('pmo_wbs.pick')}</option>
                     {nodes.map((n) => <option key={n.id} value={n.code}>{n.code}</option>)}
-                  </select>
+                  </Select>
                 </label>
               )}
               {kind === 'extra_crew' && (
