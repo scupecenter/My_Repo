@@ -8,6 +8,10 @@ Delivering a telecom site involves dozens of coordinated tasks across acquisitio
 
 Every task in the system moves through a multi-level review-and-approval workflow. Documents are versioned and immutable. Every change is audited. Access is scoped by region and role down to the database row level.
 
+## Current build state
+
+Coding is complete and uploaded for 34 of 34 coding items (0 remaining by the coding/uploaded criterion). Checking, merging and operational acceptance continue separately in parallel. The dated snapshot is in [`pmis/docs/STATUS.md`](pmis/docs/STATUS.md) and the reading order in [`pmis/HANDOVER.md`](pmis/HANDOVER.md).
+
 ## Product model
 
 - **Steering Committee** — separate, above the PMO; decides only above its delegation.
