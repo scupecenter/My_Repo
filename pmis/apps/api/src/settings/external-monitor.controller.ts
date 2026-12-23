@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpCode, Post, Put } from '@nestjs/common';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { problems } from '../common/problem';
-import { ExternalMonitorService } from './external-monitor.service';
+import { ExternalMonitorService } from '../integrations/external-monitor.service';
 
 /**
  * ARCH46-21: Settings > System health > External monitoring. The database

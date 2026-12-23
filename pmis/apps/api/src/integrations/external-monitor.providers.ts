@@ -1,4 +1,4 @@
-import { ExternalMonitorController } from './external-monitor.controller';
+import { ExternalMonitorController } from '../settings/external-monitor.controller';
 import { ExternalMonitorService } from './external-monitor.service';
 
 /** External independent monitoring wiring (app.module import ceiling):
