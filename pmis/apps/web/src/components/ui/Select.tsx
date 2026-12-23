@@ -11,7 +11,7 @@ import { uiDir } from './dir';
  *  Keyboard (arrows, Home/End, typeahead, Escape), focus and the listbox semantics
  *  come from Radix; `dir` mirrors the panel and chevron in Arabic RTL. The empty
  *  value is the placeholder choice and round-trips as '' to the caller. */
-export interface SelectOption { value: string; label: ReactNode; disabled?: boolean }
+interface SelectOption { value: string; label: ReactNode; disabled?: boolean }
 interface SelectProps {
   options?: SelectOption[];
   children?: ReactNode;

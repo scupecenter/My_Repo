@@ -15,23 +15,11 @@
 // ------------------------------------------------------------------ lifecycle
 
 /** The one lifecycle every unified job walks, whichever legacy door did the work. */
-const JOB_STAGES = [
-  'generated',
-  'uploaded',
-  'security_checked',
-  'preview',
-  'awaiting_approval',
-  'applying',
-  'applied',
-  'exported',
-  'rolled_back',
-  'rejected',
-  'failed',
-] as const;
-export type JobStage = (typeof JOB_STAGES)[number];
+export type JobStage =
+  | 'generated' | 'uploaded' | 'security_checked' | 'preview' | 'awaiting_approval'
+  | 'applying' | 'applied' | 'exported' | 'rolled_back' | 'rejected' | 'failed';
 
-const JOB_KINDS = ['template', 'import', 'master_import', 'export', 'scheduled_export'] as const;
-export type JobKind = (typeof JOB_KINDS)[number];
+export type JobKind = 'template' | 'import' | 'master_import' | 'export' | 'scheduled_export';
 
 /** Allowed forward moves. A stage not listed for a kind is simply never entered. */
 const TRANSITIONS: Record<JobStage, readonly JobStage[]> = {
@@ -145,8 +133,7 @@ export function normalizeDocumentEngineSettings(raw: unknown): DocumentEngineSet
 
 // ------------------------------------------------------------------ schedules
 
-const SCHEDULE_CADENCES = ['daily', 'weekly', 'monthly'] as const;
-type ScheduleCadence = (typeof SCHEDULE_CADENCES)[number];
+type ScheduleCadence = 'daily' | 'weekly' | 'monthly';
 
 export interface ScheduleRule {
   cadence: ScheduleCadence;
