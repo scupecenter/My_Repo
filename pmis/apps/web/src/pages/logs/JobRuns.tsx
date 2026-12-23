@@ -109,7 +109,7 @@ function DurableJobsPanel() {
       <div>
         <h3 className="text-sm font-semibold">{t('logs.durable_circuits')}</h3>
         {m.circuits.length === 0 ? <p className="text-xs text-mute">{t('logs.durable_empty_circuits')}</p> : (
-          <table className="w-full text-sm"><tbody>
+          <table className="w-full text-sm" aria-label={t('logs.durable_circuits')}><tbody>
             {m.circuits.map((c) => (
               <tr key={`${c.queue}/${c.kind}`} className="border-b border-line" data-testid={`durable-circuit-${c.queue}-${c.kind}`}>
                 <td className="mono p-1 text-xs" dir="ltr">{c.queue} / {c.kind}</td>
@@ -131,7 +131,7 @@ function DurableJobsPanel() {
       <div>
         <h3 className="text-sm font-semibold">{t('logs.durable_dead')}</h3>
         {m.dead.length === 0 ? <p className="text-xs text-mute">{t('logs.durable_empty_dead')}</p> : (
-          <table className="w-full text-sm"><tbody>
+          <table className="w-full text-sm" aria-label={t('logs.durable_dead')}><tbody>
             {m.dead.map((d) => (
               <tr key={d.id} className="border-b border-line" data-testid={`durable-dead-${d.id}`}>
                 <td className="mono p-1 text-xs" dir="ltr">{d.queue} / {d.kind}</td>
