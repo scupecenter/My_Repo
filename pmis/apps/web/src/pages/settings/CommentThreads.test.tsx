@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { api } from '@/api/client';
 import type { Comment } from '@/api/types';
 import { CommentsPanel } from '@/components/Comments';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
 const REASON = 'Comment threads for the field teams';
@@ -30,7 +30,7 @@ describe('Comment threads', () => {
     const u = userEvent.setup();
     const onSend = vi.fn();
     renderApp(<CommentsPanel items={[]} loaded pending={false} onSend={onSend} cells={[{ key: 'due_date', label: 'Due date' }]} />);
-    await u.selectOptions(await screen.findByTestId('comment-cell'), 'due_date');
+    await pickSelect(u, await screen.findByTestId('comment-cell'), 'due_date');
     await u.type(screen.getByTestId('comment-input'), 'why moved');
     await u.click(screen.getByTestId('comment-send'));
     expect(onSend).toHaveBeenCalledWith('why moved', [], { cell_key: 'due_date' });

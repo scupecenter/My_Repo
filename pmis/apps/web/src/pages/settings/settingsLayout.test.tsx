@@ -2,7 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, readSelectOptions } from '@/test/utils';
 import { SETTINGS_TABS, SettingsRoutes } from './Settings';
 import { SETTINGS_GOALS, SETTINGS_GROUPS } from './settingsGroups';
 import { sectionInfo } from './SettingsHome';
@@ -87,7 +87,7 @@ describe('Settings layout (grouped sidebar, start page, cards, goals)', () => {
     const density = await screen.findByTestId('identity-def-density');
     expect(density.closest('label')).toHaveClass('sui-menu-row');
     expect(density.closest('label')).toHaveAttribute('data-dimension', 'density');
-    expect([...density.querySelectorAll('option')].map((o) => o.value)).toEqual(['', 'comfortable', 'standard', 'compact']);
+    expect((await readSelectOptions(userEvent.setup(), density)).map((o) => o.value)).toEqual(['', 'comfortable', 'standard', 'compact']);
     expect(screen.getByTestId('identity-status-locked')).toBeInTheDocument();
   });
 });

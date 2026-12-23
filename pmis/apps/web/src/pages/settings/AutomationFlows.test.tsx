@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
 /** Settings, Alerts, Automations (I-1 stage 1, 0.15.4297, migration 4297): trigger + conditions + actions; the reused alert kinds and link triggers are read through. */
@@ -49,8 +49,8 @@ describe('Settings, automation flows', () => {
     await u.type(screen.getByTestId('am-code'), 'issue-idle-7');
     await u.type(screen.getByTestId('am-name_en'), 'Issue idle 7 days');
     await u.type(screen.getByTestId('am-name_ar'), 'مشكلة بلا حركة 7 أيام');
-    await u.selectOptions(screen.getByTestId('am-kind'), 'record_idle');
-    await u.selectOptions(screen.getByTestId('am-register'), 'issues');
+    await pickSelect(u, screen.getByTestId('am-kind'), 'record_idle');
+    await pickSelect(u, screen.getByTestId('am-register'), 'issues');
     await u.type(screen.getByTestId('am-n-title_en'), 'Issue idle: {{record}}');
     await u.type(screen.getByTestId('am-n-title_ar'), 'مشكلة بلا حركة: {{record}}');
     await u.type(screen.getByTestId('am-n-body_en'), '{{record}} has been {{state}} for {{days}} days.');

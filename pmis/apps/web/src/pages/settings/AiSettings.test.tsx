@@ -4,7 +4,7 @@ import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { api } from '@/api/client';
 import { aiConfig } from '@/mocks/db';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
 /** AI foundation (migration 1661, contract 0.15.1661): the Settings > AI page, access off by default (no read, no write); a provider key is write-only; saves need a reason and the step-up. */
@@ -24,7 +24,7 @@ describe('Settings > AI', () => {
     renderSettings();
     const access = await screen.findByTestId('aiset-access');
     expect(access).toHaveValue('off');
-    await u.selectOptions(access, 'read');
+    await pickSelect(u, access, 'read');
     await u.type(screen.getByTestId('aiset-endpoint-local'), 'http://gpu-box:11434/v1');
     await u.type(screen.getByTestId('aiset-models-local'), 'qwen3:14b');
     await u.clear(screen.getByTestId('aiset-defmodel-local'));

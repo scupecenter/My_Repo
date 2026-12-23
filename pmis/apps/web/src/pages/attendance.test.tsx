@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/App';
 import { MOCK_ATT_SITE, plan, seedPending } from '@/mocks/handlers.attendance';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 
 const at = (lat: number, lon: number, accuracy = 8) =>
   vi.stubGlobal('navigator', { ...navigator, geolocation: { getCurrentPosition: (ok: (p: unknown) => void) => ok({ coords: { latitude: lat, longitude: lon, accuracy } }) } });
@@ -156,11 +156,9 @@ describe('M4 Attendance', () => {
     const assign = screen.getByTestId('atts-linkage-assign') as HTMLButtonElement;
     expect(assign.disabled).toBe(true);
     const project = screen.getByTestId('atts-linkage-project');
-    if (project.tagName === 'SELECT') { const opts = [...(project as HTMLSelectElement).options].filter((o) => o.value); await u.selectOptions(project, opts[0]!.value); }
-    else await u.type(project, '00000000-0000-4000-8000-000000000101');
+    await pickSelect(u, project, { firstNonEmpty: true });
     const planItem = screen.getByTestId('atts-linkage-plan');
-    if (planItem.tagName === 'SELECT') { const opts = [...(planItem as HTMLSelectElement).options].filter((o) => o.value); await u.selectOptions(planItem, opts[0]!.value); }
-    else await u.type(planItem, '00000000-0000-4000-8000-000000000102');
+    await pickSelect(u, planItem, { firstNonEmpty: true });
     await u.type(screen.getByTestId('atts-linkage-request'), 'REQ-2499');
     fireEvent.change(screen.getByTestId('atts-linkage-due'), { target: { value: '2027-01-15' } });
     await waitFor(() => expect(assign.disabled).toBe(false));

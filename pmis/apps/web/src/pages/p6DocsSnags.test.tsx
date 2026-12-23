@@ -10,7 +10,7 @@ import { snagError } from '@/components/SiteSnags';
 import { db, save } from '@/mocks/db';
 import { resetQcMocks } from '@/mocks/handlers.qc';
 import { siteIdOf } from '@/mocks/sites';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { Site } from './Site';
 
 /**
@@ -27,7 +27,7 @@ async function raise(title: string): Promise<string> {
   const u = userEvent.setup();
   await u.click(await screen.findByTestId('snag-raise'));
   await u.type(await screen.findByTestId('snag-raise-title'), title);
-  await u.selectOptions(screen.getByTestId('snag-raise-severity'), await screen.findByRole('option', { name: 'Minor' }));
+  await pickSelect(u, screen.getByTestId('snag-raise-severity'), { name: 'Minor' });
   await u.click(screen.getByTestId('snag-raise-send'));
   const card = (await screen.findAllByTestId(/^snag-[0-9a-f-]{36}$/))[0]!;
   return card.dataset.testid!.replace('snag-', '');

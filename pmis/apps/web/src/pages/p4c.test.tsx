@@ -9,7 +9,7 @@ import { isHidden, sectionsFor, validateRecord, visibleData } from '@/lib/regist
 import { recId, REGISTER_DEFS } from '@/mocks/registersData';
 import { siteIdOf } from '@/mocks/sites';
 import { db, save } from '@/mocks/db';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { RegisterPage } from './Register';
 import { SettingsRoutes } from './settings/Settings';
 
@@ -91,10 +91,10 @@ describe('Q114: the Dismantle contractor comes from the Procurement order', () =
     await signIn('pm');
     renderApp(<Routed />, at('dismantle', `?record=${recId(13)}`));
     const u = userEvent.setup();
-    await u.selectOptions(await screen.findByTestId('reg-field-execution_mode', {}, { timeout: 15000 }), 'Outsourced');
+    await pickSelect(u, await screen.findByTestId('reg-field-execution_mode', {}, { timeout: 15000 }), 'Outsourced');
     const sel = await screen.findByTestId('reg-field-procurement_order_id');
     await waitFor(() => expect(within(sel).getByText(/WO-2026-061 · Desert Lift Services/)).toBeInTheDocument());
-    await u.selectOptions(sel, recId(16));
+    await pickSelect(u, sel, recId(16));
     expect(screen.getByTestId('reg-dismantle-contractor')).toHaveTextContent('Desert Lift Services');
     await u.click(screen.getByTestId('reg-save'));
     await waitFor(async () => {

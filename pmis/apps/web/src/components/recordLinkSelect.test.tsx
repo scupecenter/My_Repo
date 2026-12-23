@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { API_BASE } from '@/api/client';
 import { server } from '@/mocks/server';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { RecordLinkSelect } from './P4cPanels';
 
 describe('RecordLinkSelect (D60, generic link picker)', () => {
@@ -18,7 +18,7 @@ describe('RecordLinkSelect (D60, generic link picker)', () => {
     renderApp(<RecordLinkSelect registerKey="invoices" field="payment_ref_id" siteId="s1" value="" onChange={(n) => { v = n; }} editable targetLabel="procurement" />);
     const sel = await screen.findByTestId('reg-field-payment_ref_id');
     await screen.findByText('PO-1 · PR-9');
-    await userEvent.selectOptions(sel, 'e2');
+    await pickSelect(userEvent, sel, 'e2');
     expect(v).toBe('e2');
   });
 

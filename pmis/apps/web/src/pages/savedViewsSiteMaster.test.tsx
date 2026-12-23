@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { API_BASE, api } from '@/api/client';
 import type { SavedView } from '@/api/views';
 import { server } from '@/mocks/server';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect, readSelectOptions } from '@/test/utils';
 import { Dashboard } from './Dashboard';
 import { Sites } from './Sites';
 
@@ -18,10 +18,7 @@ vi.mock('@/components/EChart', () => ({
 }));
 
 /** Contract 0.15.49: saved views of the Site Master menus (site-master-<menu>) and of the dashboard, and the server-side search of a truncated value list. */
-const options = () =>
-  within(screen.getByTestId('views-select'))
-    .getAllByRole('option')
-    .map((o) => o.textContent);
+const options = async (u: Parameters<typeof readSelectOptions>[0]) => (await readSelectOptions(u, screen.getByTestId('views-select'))).map((o) => o.label);
 const TREE = {
   op: 'and',
   items: [{ field: 'delivery_batch', operator: 'in', value: ['B3'] }],
@@ -51,7 +48,7 @@ describe('saved views of a Site Master sub-menu', () => {
     await u.click(screen.getByTestId('views-save'));
     await u.type(screen.getByTestId('views-name'), 'CW Tripoli');
     await u.click(screen.getByTestId('views-name-ok'));
-    await waitFor(() => expect(options()).toContain('CW Tripoli'));
+    await waitFor(async () => expect(await options(u)).toContain('CW Tripoli'));
     // the server keeps it under the menu's own screen key, with the layout as a quick parameter
     const mine = await api.get<{ items: SavedView[] }>('/saved-views', {
       query: { screen_key: 'site-master-cw' },
@@ -101,11 +98,8 @@ describe('saved views of a Site Master sub-menu', () => {
     const u = userEvent.setup();
     renderApp(<Sites />, { route: '/sites?section=cw' });
     await screen.findByTestId('site-master-list');
-    await waitFor(() => expect(options()).toContain('CW B3 wide'));
-    await u.selectOptions(
-      screen.getByTestId('views-select'),
-      screen.getByRole('option', { name: 'CW B3 wide' }),
-    );
+    await waitFor(async () => expect(await options(u)).toContain('CW B3 wide'));
+    await pickSelect(u, screen.getByTestId('views-select'), { name: 'CW B3 wide' });
     // wide = the wide table of the menu (layout=wide), with the same filters
     expect(await screen.findByTestId('sites-wide-table')).toBeInTheDocument();
     expect(
@@ -125,10 +119,7 @@ describe('saved views of a Site Master sub-menu', () => {
       ).toBe(true),
     );
     // another view of the same menu brings the list back and drops the filters
-    await u.selectOptions(
-      screen.getByTestId('views-select'),
-      screen.getByRole('option', { name: 'CW plain' }),
-    );
+    await pickSelect(u, screen.getByTestId('views-select'), { name: 'CW plain' });
     expect(await screen.findByTestId('site-master-list')).toBeInTheDocument();
     await waitFor(() =>
       expect(screen.queryByTestId('filter-chip-x-region_id')).toBeNull(),
@@ -146,7 +137,7 @@ describe('saved views of a Site Master sub-menu', () => {
       'data-screen',
       'sites',
     );
-    expect(options()).not.toContain('Only for CW');
+    expect(await options(userEvent.setup())).not.toContain('Only for CW');
   });
 });
 
@@ -177,7 +168,7 @@ describe('saved views of the dashboard', () => {
     await u.click(screen.getByTestId('views-save'));
     await u.type(screen.getByTestId('views-name'), 'Benghazi');
     await u.click(screen.getByTestId('views-name-ok'));
-    await waitFor(() => expect(options()).toContain('Benghazi'));
+    await waitFor(async () => expect(await options(u)).toContain('Benghazi'));
     const saved = await api.get<{ items: SavedView[] }>('/saved-views', {
       query: { screen_key: 'dashboard' },
     });
@@ -192,10 +183,7 @@ describe('saved views of the dashboard', () => {
     await waitFor(() =>
       expect(screen.queryByTestId('filter-chips')).toBeNull(),
     );
-    await u.selectOptions(
-      screen.getByTestId('views-select'),
-      screen.getByRole('option', { name: 'Benghazi' }),
-    );
+    await pickSelect(u, screen.getByTestId('views-select'), { name: 'Benghazi' });
     expect(await screen.findByTestId('filter-chip-0')).toHaveTextContent(
       'Region: Benghazi',
     );
