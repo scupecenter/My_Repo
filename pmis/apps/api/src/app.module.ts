@@ -149,7 +149,7 @@ import { LibraryMenuService } from './library/library.service';
 import { DbService } from './db/db.service';
 import { DbCallService } from './db/db-call.service';
 import { APPROVAL_ENGINE_CONTROLLERS, APPROVAL_ENGINE_PROVIDERS, DESIGN48_AUTOMATION_CONTROLLERS, DESIGN48_AUTOMATION_PROVIDERS } from './approvals-engine/approval-engine.providers';
-import { EsignController, ReleasesController, ScimController, SyncWebhookController, TeamsWebhookController, ZoomWebhookController } from './integrations/external-integrations.controller';
+import { EsignController, JiraWebhookController, ReleasesController, ScimController, SyncWebhookController, TeamsWebhookController, ZoomWebhookController } from './integrations/external-integrations.controller';
 import { ATTENDANCE_AREA_CONTROLLERS, ATTENDANCE_AREA_PROVIDERS } from './attendance/attendance-area.providers';
 import { SnagsController } from './qc/snags.controller';
 import { WarehouseStockCardController } from './dashboard/warehouse-stock-card.controller';
@@ -545,7 +545,7 @@ GuestAccessController,
       ErpFeedController, // 0.15.9569 (own line)
       InboundReceiveController, // 0.15.4084 (own line)
       MarketplaceRequestsController, // 0.15.5073 (own line)
-      ScimController, EsignController, SyncWebhookController, ReleasesController, // 4296 (own line)
+      ScimController, EsignController, SyncWebhookController, JiraWebhookController, ReleasesController, // 4296 (own line)
       SlackEventsController, // slack (own line)
       TeamsWebhookController, // teams (own line)
       ZoomWebhookController, // zoom (own line)

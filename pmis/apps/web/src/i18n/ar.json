@@ -18084,7 +18084,17 @@
     "rejected": "مرفوض",
     "sync_now": "مزامنة الآن",
     "sync_runs": "تشغيلات المزامنة",
-    "test_required_before_enable": "اختبر الاتصال بنجاح قبل التفعيل."
+    "test_required_before_enable": "اختبر الاتصال بنجاح قبل التفعيل.",
+    "jira_auth_email": "بريد حساب Jira (مصادقة Basic للسحابة)",
+    "jira_webhook_enabled": "تفعيل Webhook الأصلي في Jira",
+    "jira_webhook_url": "رابط الاستدعاء العام للـWebhook ‏(/integrations/jira/webhook)",
+    "jira_webhook_events": "أحداث Webhook",
+    "jira_webhook_jql": "مرشح JQL للـWebhook",
+    "jira_webhook_registrations": "تسجيلات Webhook لدى Jira",
+    "jira_webhook_hint": "سجّل رابط الاستدعاء العام لهذا النظام لدى Jira للأحداث المضبوطة؛ تُتحقق توقيعات التسليمات.",
+    "jira_webhook_register": "تسجيل Webhook لدى Jira",
+    "api_token": "رمز API في Jira",
+    "webhook_secret": "سر Webhook في Jira"
   },
   "intfw": {
     "title": "الاتصالات (الإطار العام)",

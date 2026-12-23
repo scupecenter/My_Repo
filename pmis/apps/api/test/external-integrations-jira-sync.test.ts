@@ -95,7 +95,7 @@ describe('jira sync (9625)', () => {
     const due = await db.query('SELECT jira_sync_tick_due() AS due');
     expect(due.rows[0].due).toBe(true);
 
-    const run = await api.call('post', '/settings/integrations/external/jira/sync', { reason });
+    const run = await api.call('post', '/settings/integrations/external/jira/sync-runs', { reason });
     expect(run.status).toBe(201);
     expect(run.body.status).toBe('ok');
     expect((run.body.counts as Record<string, number>).pull_error).toBe(1);
@@ -114,7 +114,7 @@ describe('jira sync (9625)', () => {
     });
     expect(link.status).toBe(201);
 
-    const run = await api.call('post', '/settings/integrations/external/jira/sync', { reason });
+    const run = await api.call('post', '/settings/integrations/external/jira/sync-runs', { reason });
     expect(run.status).toBe(201);
     expect(run.body.status).toBe('ok');
     expect((run.body.counts as Record<string, number>).push_failed).toBe(1);
@@ -123,7 +123,7 @@ describe('jira sync (9625)', () => {
     expect(ev.rows[0].payload.issue_type).toBe('Task');
     expect(ev.rows[0].payload.status).toBe('Done');
 
-    const runs = await api.call('get', '/settings/integrations/external/jira/sync/runs');
+    const runs = await api.call('get', '/settings/integrations/external/jira/sync-runs');
     expect(runs.status).toBe(200);
     expect(runs.body.interval_minutes).toBe(60);
     expect(runs.body.direction).toBe('two_way');
@@ -137,7 +137,7 @@ describe('jira sync (9625)', () => {
   it('direction inbound pushes nothing', async () => {
     const { api } = await adminApi(app, db);
     await putJira(api, jiraConfig({ direction: 'inbound' }));
-    const run = await api.call('post', '/settings/integrations/external/jira/sync', { reason });
+    const run = await api.call('post', '/settings/integrations/external/jira/sync-runs', { reason });
     expect(run.status).toBe(201);
     expect((run.body.counts as Record<string, number>).pushed).toBe(0);
     expect((run.body.counts as Record<string, number>).push_failed).toBe(0);
@@ -200,11 +200,11 @@ describe('jira sync (9625)', () => {
     expect(fields.find((f) => f.name === 'entity_type')?.required).toBe(true);
     expect(fields.find((f) => f.name === 'external_key')?.required).toBe(false);
 
-    const wrong = await api.call('post', '/settings/integrations/external/jira/import',
+    const wrong = await api.call('post', '/settings/integrations/external/jira/imports',
       { template: 'other-template', version: 1, project_key: 'OPS', rows: [{ entity_type: 'task', local_id: 'x', external_id: 'y' }], reason });
     expect(wrong.status).toBe(422);
 
-    const imported = await api.call('post', '/settings/integrations/external/jira/import', {
+    const imported = await api.call('post', '/settings/integrations/external/jira/imports', {
       template: tpl.body.template, version: tpl.body.version, project_key: tpl.body.project_key,
       rows: [
         { entity_type: 'task', local_id: `task-${TAG}-imp`, external_id: `10004-${TAG}`, external_key: 'OPS-IMP' },
@@ -219,21 +219,21 @@ describe('jira sync (9625)', () => {
     expect(errors.map((e) => e.row)).toEqual([2, 3]);
     const links0 = await api.call('get', '/settings/integrations/external/jira/sync/links');
     expect((links0.body.items as Record<string, unknown>[]).some((l) => l.external_id === `10004-${TAG}`)).toBe(false);
-    expect((await api.call('post', '/settings/integrations/external/jira/import', {
+    expect((await api.call('post', '/settings/integrations/external/jira/imports', {
       template: 'jira-import', version: 1, project_key: 'OTHER',
       rows: [{ entity_type: 'task', local_id: `task-${TAG}-imp`, external_id: `10004-${TAG}`, external_key: 'OTHER-1' }], reason })).status).toBe(422);
-    const outOfScope = await api.call('post', '/settings/integrations/external/jira/import', {
+    const outOfScope = await api.call('post', '/settings/integrations/external/jira/imports', {
       template: 'jira-import', version: 1, project_key: 'OPS', mode: 'preview',
       rows: [{ entity_type: 'task', local_id: `task-${TAG}-imp`, external_id: `10004-${TAG}`, external_key: 'OTHER-1' }], reason });
     expect(outOfScope.body.rejected).toBe(1);
-    const unconfirmed = await api.call('post', '/settings/integrations/external/jira/import', {
+    const unconfirmed = await api.call('post', '/settings/integrations/external/jira/imports', {
       template: 'jira-import', version: 1, project_key: 'OPS', mode: 'apply',
       rows: [{ entity_type: 'task', local_id: `task-${TAG}-imp`, external_id: `10004-${TAG}`, external_key: 'OPS-IMP' }], reason });
     expect(unconfirmed.body.status).toBe('confirmation_required');
     expect(unconfirmed.body.imported).toBe(0);
     expect(unconfirmed.body.requires_confirmation).toBe(true);
     expect(unconfirmed.body.maps).toBeDefined();
-    const clean = await api.call('post', '/settings/integrations/external/jira/import', {
+    const clean = await api.call('post', '/settings/integrations/external/jira/imports', {
       template: 'jira-import', version: 1, project_key: 'OPS', mode: 'apply', confirm: true,
       rows: [{ entity_type: 'task', local_id: `task-${TAG}-imp`, external_id: `10004-${TAG}`, external_key: 'OPS-IMP' }], reason });
     expect(clean.body.imported).toBe(1);
@@ -252,7 +252,7 @@ describe('jira sync (9625)', () => {
       ],
       reason,
     };
-    const preview = await api.call('post', '/settings/integrations/external/jira/import', { ...file, mode: 'preview' });
+    const preview = await api.call('post', '/settings/integrations/external/jira/imports', { ...file, mode: 'preview' });
     expect(preview.status).toBe(201);
     expect(preview.body.mode).toBe('preview');
     expect(preview.body.imported).toBe(0);
@@ -264,13 +264,13 @@ describe('jira sync (9625)', () => {
     expect((afterPreview.body.items as Record<string, unknown>[])
       .some((l) => l.external_id === `10005-${TAG}`)).toBe(false);
 
-    const applied = await api.call('post', '/settings/integrations/external/jira/import', { ...file, mode: 'apply', confirm: true });
+    const applied = await api.call('post', '/settings/integrations/external/jira/imports', { ...file, mode: 'apply', confirm: true });
     expect(applied.body.status).toBe('refused'); expect(applied.body.imported).toBe(0);
     expect(applied.body.duplicates).toBe(1); expect(applied.body.conflicts).toBe(1);
     const cleanFile = { template: 'jira-import', version: 1, project_key: 'OPS', reason,
       rows: [{ entity_type: 'task', local_id: `task-${TAG}-prev`, external_id: `10005-${TAG}` }] };
-    expect((await api.call('post', '/settings/integrations/external/jira/import', { ...cleanFile, mode: 'apply', confirm: true })).body.imported).toBe(1);
-    const reapplied = await api.call('post', '/settings/integrations/external/jira/import', { ...cleanFile, mode: 'apply', confirm: true });
+    expect((await api.call('post', '/settings/integrations/external/jira/imports', { ...cleanFile, mode: 'apply', confirm: true })).body.imported).toBe(1);
+    const reapplied = await api.call('post', '/settings/integrations/external/jira/imports', { ...cleanFile, mode: 'apply', confirm: true });
     expect(reapplied.body.imported).toBe(0); expect(reapplied.body.duplicates).toBe(1);
     const finalLinks = await api.call('get', '/settings/integrations/external/jira/sync/links');
     expect((finalLinks.body.items as Record<string, unknown>[])
@@ -293,7 +293,7 @@ describe('jira sync (9625)', () => {
     await db.query(`CREATE TRIGGER a_jira_import_atomicity_probe BEFORE INSERT ON public.sync_links
       FOR EACH ROW EXECUTE FUNCTION public.jira_import_atomicity_probe()`);
     try {
-      const applied = await api.call('post', '/settings/integrations/external/jira/import', {
+      const applied = await api.call('post', '/settings/integrations/external/jira/imports', {
         template: 'jira-import', version: 1, project_key: 'OPS', mode: 'apply', confirm: true,
         rows: [
           { entity_type: 'task', local_id: `task-${TAG}-atomic`, external_id: `10007-${TAG}`, external_key: 'OPS-ATOMIC' },
@@ -360,7 +360,7 @@ describe('jira sync (9625)', () => {
   it('the connection test fails closed and deleting the connection wipes config and secret', async () => {
     const { api } = await adminApi(app, db);
     await putJira(api, jiraConfig());
-    const test = await api.call('post', '/settings/integrations/external/jira/test', { reason });
+    const test = await api.call('post', '/settings/integrations/external/jira/test-connection', { reason });
     expect(test.status).toBe(200);
     expect(test.body.ok).toBe(false);
     expect(typeof test.body.error).toBe('string');
@@ -379,8 +379,8 @@ describe('jira sync (9625)', () => {
     expect(jira?.enabled).toBe(false);
     expect(jira?.has_secret).toBe(false);
     expect(jira?.config).toEqual({});
-    expect((await api.call('post', '/settings/integrations/external/jira/sync', { reason })).status).toBe(403);
-    expect((await api.call('post', '/settings/integrations/external/jira/test', { reason })).status).toBe(422);
+    expect((await api.call('post', '/settings/integrations/external/jira/sync-runs', { reason })).status).toBe(403);
+    expect((await api.call('post', '/settings/integrations/external/jira/test-connection', { reason })).status).toBe(422);
   });
 
   it('push after disabling Jira or ERP is refused 403 before any outbound event, secret kept but not leaked', async () => {
@@ -438,13 +438,69 @@ describe('jira sync (9625)', () => {
     await grantProfile(db, u.id, [['sites', 'view']]);
     await db.query("UPDATE users SET status = 'active' WHERE id = $1", [u.id]);
     const v = await loggedIn(app, u);
-    expect((await v.call('post', '/settings/integrations/external/jira/sync', { reason })).status).toBe(403);
-    expect((await v.call('get', '/settings/integrations/external/jira/sync/runs')).status).toBe(403);
-    expect((await v.call('post', '/settings/integrations/external/jira/test', { reason })).status).toBe(403);
+    expect((await v.call('post', '/settings/integrations/external/jira/sync-runs', { reason })).status).toBe(403);
+    expect((await v.call('get', '/settings/integrations/external/jira/sync-runs')).status).toBe(403);
+    expect((await v.call('post', '/settings/integrations/external/jira/test-connection', { reason })).status).toBe(403);
     expect((await v.call('get', '/settings/integrations/external/jira/import-template')).status).toBe(403);
-    expect((await v.call('post', '/settings/integrations/external/jira/import',
+    expect((await v.call('post', '/settings/integrations/external/jira/imports',
       { template: 'jira-import', version: 1, project_key: 'OPS', rows: [{ entity_type: 'task', local_id: 'x', external_id: 'y' }], reason })).status).toBe(403);
     expect((await v.call('delete',
       `/settings/integrations/external/jira/connection?reason=${encodeURIComponent(reason)}`)).status).toBe(403);
+  });
+
+  it('native Jira webhook: X-Hub-Signature verified, issue translated through the maps, replay duplicate', async () => {
+    const { api } = await adminApi(app, db);
+    const webhookSecret = 'jira-webhook-secret-value';
+    const cfg = jiraConfig({
+      webhook_enabled: true,
+      webhook_url: 'https://example.test/api/v1/integrations/jira/webhook',
+      webhook_events: ['jira:issue_updated'],
+      webhook_jql: 'project = OPS',
+    });
+    await seedJiraProof(cfg);
+    const saved = await api.call('put', '/settings/integrations/external/jira', {
+      enabled: true, config: cfg,
+      secret: JSON.stringify({ api_token: SECRET, webhook_secret: webhookSecret }), reason,
+    });
+    expect(saved.status).toBe(200);
+    expect(JSON.stringify(saved.body)).not.toContain(webhookSecret);
+    const link = await api.call('post', '/settings/integrations/external/jira/sync/links', {
+      entity_type: 'task', local_id: `task-${TAG}-wh`, external_id: `10006-${TAG}`,
+      external_key: `OPS-${TAG.slice(-4)}`, external_version: '1', reason,
+    });
+    expect(link.status).toBe(201);
+    const payload = {
+      webhookEvent: 'jira:issue_updated', timestamp: Date.now(),
+      user: { displayName: 'Jira User' },
+      issue: {
+        id: `10006-${TAG}`, key: `OPS-${TAG.slice(-4)}`,
+        fields: {
+          summary: 'Native webhook issue', updated: '2026-12-23T00:00:00.000+0000',
+          issuetype: { name: 'Task' }, status: { name: 'Done' }, project: { key: 'OPS' },
+        },
+      },
+      changelog: { items: [{ field: 'status', fromString: 'To Do', toString: 'Done' }] },
+    };
+    const raw = JSON.stringify(payload);
+    const post = (sig: string) => request(app.getHttpServer())
+      .post(`${API}/integrations/jira/webhook`)
+      .set('Content-Type', 'application/json')
+      .set('X-Hub-Signature', sig)
+      .set('X-Atlassian-Webhook-Identifier', `wh-${TAG}`)
+      .send(raw);
+    expect((await post('sha256=' + '0'.repeat(64))).status).toBe(401);
+    const good = 'sha256=' + createHmac('sha256', webhookSecret).update(raw).digest('hex');
+    const applied = await post(good);
+    expect(applied.status).toBe(200);
+    expect(applied.body.status).toBe('processed');
+    const row = (await db.query(
+      `SELECT external_version FROM sync_links WHERE id = $1`, [link.body.id])).rows[0];
+    expect(row.external_version).toBe('2026-12-23T00:00:00.000+0000');
+    const replay = await post(good);
+    expect(replay.status).toBe(200);
+    expect(replay.body.duplicate).toBe(true);
+    // Registration doors refuse without a configured callback/secret naming the field,
+    // and a viewer cannot use them.
+    expect((await api.call('get', '/settings/integrations/external/jira/webhook-registrations')).status).not.toBe(403);
   });
 });

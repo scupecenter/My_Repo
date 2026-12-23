@@ -21,8 +21,8 @@ info:
     - 0.15.0884 (2026-12-19): site health score detail and weights (migration 0884, mirrors `db/sql/0884_site_health_score.sql` and `db/sql/884_site_health_score.sql`). Additive. `GET /dashboard/site-health/{site_id}` (`getSiteHealth`, `dashboard.view`, limited to the caller's dashboard regions): the four factors behind one site's score (tasks on time, documents, open snags, delay periods), coloured by the existing `dashboard.health_bands`. `GET`/`PUT /settings/dashboard/site-health-weights` (`getSiteHealthWeights`, `setSiteHealthWeights`, `admin.settings` edit, reason, If-Match, audited `site_health_weights_update`): the setting `dashboard.site_health_weights` (default 40, 20, 25, 15). The dashboard list colour stays the thresholds store of 0.15.9999; this score is the named second reading. No new table.
     - 0.15.9491 (2026-12-19, migration 9491, mirror `db/sql/9491_pmo_unification_field_registers.sql`, carrier #1577): PMO register unification field registers and forms (Master decision 397, item 33): mandatory project/plan/request/responsible/due linkage columns on the one central field_form_submissions register. Renumbered from 12620 because lexicographic migration order replayed 12620 before 1496_field_forms and the guard silently skipped the columns on a fresh database; 9491 sorts after 1496. No path, operation, schema, permission or grant change, so info.version stays 0.15.9982.
     - 0.15.10602 (2026-12-19, migration 10602, #3980 reconciled over #4050): committee policy link report `GET /reports/committee-policy` (the 11 policies of #3321 as data with carrier, evidence, carrier state and owning records path; downstream reader of the one steering decision reference `steering_decisions.decision_ref`, latest 20 gated by `show_steering_link`, referral only to `/steering-committee`, no second committee/quorum/vote) and `PATCH /reports/committee-policy/{key}` (settings-edit, reason, step-up, If-Match version, audited, change notifies System Admins); multi-project layer `GET`/`POST /projects/{projectId}/register-links`, `DELETE /projects/{projectId}/register-links/{linkId}` and reverse `GET /registers/{key}/records/{id}/projects` (project identity `projects.id`, code display only, register module right plus project membership, foreign-project record refused, duplicate refused); settings `GET`/`PUT /settings/committee-policy-links` and `GET`/`PUT /settings/project-register-links` (System Admin, If-Match, reason, audited; `show_on_mobile` default true on both).
-    - 0.15.9625 (2026-12-11): Jira tracker sync mapping and the scheduled sync tick (migration 9625, mirror db/sql/9625_external_integrations_jira_sync.sql). Additive, off by default. The Jira kind gains issue_type_map and status_map in its config (PUT /settings/integrations/external/jira; unmapped values pass through unchanged). The stored direction, conflict_policy and sync_interval_minutes are now consumed: a tick every 5 minutes (registry code jira_sync) starts a pass only when the interval has elapsed, pushing due links and pulling Jira issues updated since the interval (JQL), honouring direction (two_way/outbound/inbound) and conflict_policy (manual/external_wins/local_wins); a per-link or per-issue failure never aborts the pass. POST /settings/integrations/external/jira/sync runs one pass now (reason, audited); GET .../jira/sync/runs lists the passes with counts. Table jira_sync_runs; guarded trigger, RLS definer-only, data-reset KEEP.
-    - 0.15.9625 (2026-12-19 completion): Jira direct activation completed in the same carrier: POST /settings/integrations/external/jira/test tests the draft or stored connection for real against the Jira project endpoint (pinned https, public-address check, secret never returned, ok:false with the reason on failure); Activation is gated server-side: PUT /settings/integrations/external/jira with enabled true is refused (422) unless a sealed secret exists and a successful connection test of the exact base_url, project_key and secret being saved completed less than 10 minutes earlier (the proof is server-only, never returned, and changing any of those three values invalidates it; other fields of an already-enabled unchanged connection save without a new test). DELETE /settings/integrations/external/jira/connection deletes the connection (disabled, config emptied, sealed secret wiped, reason audited); GET /settings/integrations/external/jira/import-template returns the system-generated jira-import v1 template with required/optional fields; POST /settings/integrations/external/jira/import imports only that template (wrong identity refused whole, valid rows imported, refused rows returned with row number and reason). No migration, no new table.
+    - 0.15.9625 (2026-12-11): Jira tracker sync mapping and the scheduled sync tick (migration 9625, mirror db/sql/9625_external_integrations_jira_sync.sql). Additive, off by default. The Jira kind gains issue_type_map and status_map in its config (PUT /settings/integrations/external/jira; unmapped values pass through unchanged). The stored direction, conflict_policy and sync_interval_minutes are now consumed: a tick every 5 minutes (registry code jira_sync) starts a pass only when the interval has elapsed, pushing due links and pulling Jira issues updated since the interval (JQL), honouring direction (two_way/outbound/inbound) and conflict_policy (manual/external_wins/local_wins); a per-link or per-issue failure never aborts the pass. POST /settings/integrations/external/jira/sync runs one pass now (reason, audited); GET .../jira/sync-runs lists the passes with counts. Table jira_sync_runs; guarded trigger, RLS definer-only, data-reset KEEP.
+    - 0.15.9625 (2026-12-19 completion): Jira direct activation completed in the same carrier: POST /settings/integrations/external/jira/test tests the draft or stored connection for real against the Jira project endpoint (pinned https, public-address check, secret never returned, ok:false with the reason on failure); Activation is gated server-side: PUT /settings/integrations/external/jira with enabled true is refused (422) unless a sealed secret exists and a successful connection test of the exact base_url, project_key and secret being saved completed less than 10 minutes earlier (the proof is server-only, never returned, and changing any of those three values invalidates it; other fields of an already-enabled unchanged connection save without a new test). DELETE /settings/integrations/external/jira/connection deletes the connection (disabled, config emptied, sealed secret wiped, reason audited); GET /settings/integrations/external/jira/import-template returns the system-generated jira-import v1 template with required/optional fields; POST /settings/integrations/external/jira/imports imports only that template (wrong identity refused whole, valid rows imported, refused rows returned with row number and reason). No migration, no new table.
     - 0.15.9982 (2026-12-18): Carbon foundation and profile (migration 9982, mirror `db/sql/9982_ui_brand_carbon.sql`). Non-additive. `UiBrand` is `current`, `sapphire`, `executive`, `field`, `obsidian`, `sahara`, `carbon`; stored primer user and organization values move to carbon and an upgraded client sending primer reads as carbon. Tables, buttons, menus, fields, IBM Plex type and density are Carbon; the Dashboard and every feature stay unchanged; status colours never change.
     - 0.15.12527 (2026-12-19): PMO cycle over the Daily Plan (migration 12527, mirror `db/sql/12527_pmo_plan_cycle.sql`; carrier #1399). A plan row declares vehicle/custody/assignment needs; approving the plan generates the unified Request to the PMO, routed to the specialist inside the PMO (routing settings `pmo_cycle.settings`); only the specialist completes, the assignment draft is prepared inside the system and the PMO alone approves, issues, raises and closes; closing reflects on the plan row and the plan continues. New paths: `POST /daily-plans/{date}/regions/{region_id}/sites/{site_id}/needs`, `POST /daily-plans/{date}/regions/{region_id}/generate-requests`, `GET /pmo-requests`, `GET /pmo-requests/dashboard`, `GET /pmo-requests/{id}/letter`, `POST /pmo-requests/{id}/transition`, `GET`/`PUT /settings/pmo-cycle`.
     - 0.15.99988 (2026-12-18, migration 99988, mirror `db/sql/99988_external_integrations_zoom.sql`; renumbered from 9987 on 2026-12-21 after #1399 took 9987, originally renumbered from 12310 so it sorts after the external-integrations, Connect, job-registry and data-reset objects it binds in lexicographic migration order): the Zoom connector on the external-integrations framework. Additive, off by default, admin-activated. `POST /settings/integrations/external/zoom/test|oauth/start|queue/process`, `GET`/`POST .../zoom/meetings`, `POST .../zoom/meetings/{id}/invites|cancel|sync-artifacts` (System Admin, reason, audited), public `POST /integrations/zoom/webhook` (HMAC-signed) and `GET /integrations/zoom/oauth/callback` (single-use state). Meetings link to Connect and the entity; recordings and transcripts sync as artifacts; the automatic zoom_sync worker processes the queue. Connection test and OAuth connect work configured-but-off before activation; separate client_secret/webhook_secret_token fields with partial rotation merging over the sealed envelope; full configuration delete from Settings with no resurrection; actual attendance syncs from past-meeting participants and signed participant webhooks; all outbound calls through pinnedFetch to Zoom hosts only. Migrations renumbered 99986/9986/99988 for lexicographic order after their dependencies.
@@ -3524,7 +3524,7 @@ paths:
         0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `kind` is `scim`, `esign`, `erp`, `jira`, `release`, `teams`, `slack`, `zoom` or `google_meet` (404 `not_found`
         otherwise). `enabled`, a `config` object for the kind (https URLs only), an optional `secret` (16 to 2000 characters; leaving it out keeps the
         stored one, `clear_secret` true drops it) and `reason` (3 to 1000 characters). For `jira`, enabling (or changing base_url, project_key or the
-        secret while enabled) additionally requires a sealed secret and a successful POST .../jira/test of exactly those values less than 10 minutes
+        secret while enabled) additionally requires a sealed secret and a successful POST .../jira/test-connection-connection of exactly those values less than 10 minutes
         earlier; otherwise 422 and nothing is saved.
       x-db-path: ext_integration_save
       parameters:
@@ -3642,7 +3642,7 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-  /settings/integrations/external/jira/sync:
+  /settings/integrations/external/jira/sync-runs:
     post:
       tags: [settings]
       operationId: jiraSyncNow
@@ -3668,7 +3668,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-  /settings/integrations/external/jira/sync/runs:
     get:
       tags: [settings]
       operationId: listJiraSyncRuns
@@ -3683,7 +3682,7 @@ paths:
               schema: {type: object, additionalProperties: true}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-  /settings/integrations/external/jira/test:
+  /settings/integrations/external/jira/test-connection:
     post:
       tags: [settings]
       operationId: jiraTestConnection
@@ -3744,7 +3743,7 @@ paths:
               schema: {type: object, additionalProperties: true}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-  /settings/integrations/external/jira/import:
+  /settings/integrations/external/jira/imports:
     post:
       tags: [settings]
       operationId: jiraImportLinks
@@ -3772,6 +3771,89 @@ paths:
               schema: {type: object, additionalProperties: true}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/jira/webhook-registrations:
+    get:
+      tags: [settings]
+      operationId: listJiraWebhookRegistrations
+      summary: List dynamic webhooks registered at Jira (REST API v3)
+      description: |
+        System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`. Lists the app's dynamic webhook registrations at the configured Jira (GET /rest/api/3/webhook over pinned https); 502 when Jira refuses.
+      responses:
+        '200':
+          description: The registered webhooks.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [settings]
+      operationId: createJiraWebhookRegistration
+      summary: Register the public Jira webhook callback (REST API v3, reason, audited)
+      description: |
+        System Admin (403 `action_forbidden` otherwise). Registers config webhook_url at Jira (POST /rest/api/3/webhook) for config webhook_events (default issue created/updated/deleted) and webhook_jql (default the configured project), signed with the sealed webhook secret. Missing webhook_url or webhook secret is 422; a Jira refusal is 502. `reason` 3 to 1000 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '201':
+          description: Registered at Jira.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/jira/webhook-registrations/{id}:
+    delete:
+      tags: [settings]
+      operationId: deleteJiraWebhookRegistration
+      summary: Delete one dynamic webhook registration at Jira (reason, audited)
+      description: |
+        System Admin (403 `action_forbidden` otherwise). Deletes the registration at Jira (DELETE /rest/api/3/webhook/{id}); a non-numeric id is 422 and a Jira refusal is 502. `reason` 3 to 1000 characters.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+      - {name: reason, in: query, required: true, schema: {type: string, minLength: 3, maxLength: 1000}}
+      responses:
+        '200':
+          description: Deleted at Jira.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /integrations/jira/webhook:
+    post:
+      tags: [integrations]
+      operationId: jiraNativeWebhook
+      summary: Native Jira webhook delivery (public, X-Hub-Signature verified)
+      description: |
+        Public. A Jira dynamic-webhook delivery (webhookEvent, issue, changelog, comment) signed with X-Hub-Signature sha256 HMAC over the raw body with the sealed webhook secret, and X-Atlassian-Webhook-Identifier. Refused 401 when Jira or config webhook_enabled is off, no webhook secret is stored, or the signature does not match; 422 when the payload carries no issue identity or belongs to another project. The issue type and status translate through issue_type_map/status_map into the policy-aware sync inbound door; replay of the same signed bytes is a duplicate, never applied twice. Events outside config webhook_events are acknowledged and ignored.
+      parameters:
+      - {name: X-Hub-Signature, in: header, required: true, schema: {type: string}}
+      - {name: X-Atlassian-Webhook-Identifier, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Applied, duplicate, conflict or ignored per the conflict policy.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/integrations/external/teams/notify:
     post:

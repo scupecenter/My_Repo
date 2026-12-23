@@ -1,7 +1,7 @@
 import { PlugZap } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useExternalIntegrations, useGoogleMeetTest, useSaveExternalIntegration, useSlackMessages, useSlackNotify, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting, useJiraLinks, useSaveJiraLink, usePushJiraLink, useJiraSyncNow, useJiraSyncRuns, useJiraTestConnection, useDeleteJiraConnection, useJiraImportTemplate, useImportJiraLinks, type JiraImportResult } from '@/api/settings';
+import { useExternalIntegrations, useGoogleMeetTest, useSaveExternalIntegration, useSlackMessages, useSlackNotify, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting, useJiraLinks, useSaveJiraLink, usePushJiraLink, useJiraSyncNow, useJiraSyncRuns, useJiraTestConnection, useDeleteJiraConnection, useJiraImportTemplate, useImportJiraLinks, useJiraWebhookRegistrations, useCreateJiraWebhookRegistration, type JiraImportResult } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -58,6 +58,11 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
     ...SYNC_FIELDS,
     { key: 'issue_type_map', label: 'extint.issue_type_map', type: 'map', options: ENTITY_TYPES.map((e) => ({ value: e, label: `extint.ent_${e}` })) },
     { key: 'status_map', label: 'extint.status_map', type: 'map' },
+    { key: 'auth_email', label: 'extint.jira_auth_email', type: 'text' },
+    { key: 'webhook_enabled', label: 'extint.jira_webhook_enabled', type: 'bool' },
+    { key: 'webhook_url', label: 'extint.jira_webhook_url', type: 'text' },
+    { key: 'webhook_events', label: 'extint.jira_webhook_events', type: 'multi', options: ['jira:issue_created', 'jira:issue_updated', 'jira:issue_deleted', 'comment_created', 'comment_updated', 'comment_deleted', 'issuelink_created', 'issuelink_deleted', 'worklog_created', 'worklog_updated', 'worklog_deleted'].map((v) => ({ value: v, label: v })) },
+    { key: 'webhook_jql', label: 'extint.jira_webhook_jql', type: 'text' },
   ],
   release: [
     { key: 'system_name', label: 'extint.system_name', type: 'text' },
@@ -130,6 +135,7 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
 // credential, only the filled parts are sent, and the server merges them over the stored
 // envelope so a partial rotation never drops the other credentials. Values are never shown.
 const SECRET_PARTS: Record<string, string[]> = {
+  jira: ['api_token', 'webhook_secret'],
   teams: ['webhook_url', 'security_token', 'client_secret'],
   slack: ['webhook_url', 'bot_token', 'signing_secret'],
   zoom: ['client_secret', 'webhook_secret_token'],
@@ -209,9 +215,9 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
   // Jira activation gate (the server enforces it too): enabling, or changing the base URL,
   // project key or secret while on, needs a successful test of exactly this draft, still fresh.
   // Any change to those fields makes the snapshot differ and invalidates the proof at once.
-  const jiraSnapshot = JSON.stringify([config.base_url ?? '', config.project_key ?? '', secret, clearSecret]);
+  const jiraSnapshot = JSON.stringify([config.base_url ?? '', config.project_key ?? '', effectiveSecret, clearSecret]);
   const jiraConnectionChanged = (config.base_url ?? '') !== (item.config.base_url ?? '')
-    || (config.project_key ?? '') !== (item.config.project_key ?? '') || secret !== '' || clearSecret;
+    || (config.project_key ?? '') !== (item.config.project_key ?? '') || effectiveSecret !== '' || clearSecret;
   const jiraNeedsTest = item.kind === 'jira' && enabled && (!item.enabled || jiraConnectionChanged);
   // The proof expires on a timer (the server enforces the same expiry), so render stays pure.
   useEffect(() => {
@@ -324,7 +330,7 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
       {jiraTest.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(jiraTest.error, t)}</p>}
       {jiraDelete.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(jiraDelete.error, t)}</p>}
       <FormDialog open={testOpen && item.kind === 'jira'} onClose={() => setTestOpen(false)} title={t('extint.test_connection')} testid="extint-jira-test" onSubmit={async (reason) => {
-        const r = await jiraTest.mutateAsync({ config, secret: secret || undefined, reason });
+        const r = await jiraTest.mutateAsync({ config, secret: effectiveSecret || undefined, reason });
         setTestProof(r.ok && r.activation_proof_expires_at
           ? { snapshot: jiraSnapshot, expiresAt: Date.parse(r.activation_proof_expires_at) } : null);
         setTestResult(r.ok ? `${t('extint.test_ok')}${r.project_name ? ` · ${r.project_name}` : ''} · ${r.project_key}` : `${t('extint.test_failed')} · ${r.error ?? ''}`);
@@ -372,6 +378,9 @@ function JiraActivity({ ar }: { ar: boolean }) {
   const saveLink = useSaveJiraLink();
   const push = usePushJiraLink();
   const syncNow = useJiraSyncNow();
+  const webhookRegs = useJiraWebhookRegistrations();
+  const createWebhookReg = useCreateJiraWebhookRegistration();
+  const [webhookRegOpen, setWebhookRegOpen] = useState(false);
   const importTemplate = useJiraImportTemplate();
   const importLinks = useImportJiraLinks();
   const [importFile, setImportFile] = useState<{ template: string; version: number; project_key: string; rows: unknown[] } | null>(null);
@@ -496,6 +505,22 @@ function JiraActivity({ ar }: { ar: boolean }) {
         if (importFile) setImportResult(await importLinks.mutateAsync({ ...importFile, mode: importMode, confirm: importMode === 'apply', reason }));
         toast(t('settings.audited'));
         setImportOpen(false);
+      }} />
+      <div className="mt-3">
+        <h4 className="font-medium">{t('extint.jira_webhook_registrations')}</h4>
+        <p className="text-sm text-mute">{t('extint.jira_webhook_hint')}</p>
+        <ul className="mt-1 text-sm">
+          {((webhookRegs.data?.items ?? []) as Record<string, unknown>[]).map((w, i) => (
+            <li key={String(w.id ?? i)}>{String(w.id ?? '')} · {String(w.url ?? '')}</li>
+          ))}
+        </ul>
+        <button className="btn btn-secondary mt-2" disabled={createWebhookReg.isPending} onClick={() => setWebhookRegOpen(true)}>{t('extint.jira_webhook_register')}</button>
+        {createWebhookReg.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(createWebhookReg.error, t)}</p>}
+      </div>
+      <FormDialog open={webhookRegOpen} onClose={() => setWebhookRegOpen(false)} title={t('extint.jira_webhook_register')} testid="extint-jira-webhook-register" onSubmit={async (reason) => {
+        await createWebhookReg.mutateAsync({ reason });
+        toast(t('settings.audited'));
+        setWebhookRegOpen(false);
       }} />
       {syncNow.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(syncNow.error, t)}</p>}
       <FormDialog open={syncOpen} onClose={() => setSyncOpen(false)} title={t('extint.sync_now')} testid="extint-jira-sync" onSubmit={async (reason) => {

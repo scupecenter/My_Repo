@@ -2485,7 +2485,7 @@ export interface paths {
          * @description 0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `kind` is `scim`, `esign`, `erp`, `jira`, `release`, `teams`, `slack`, `zoom` or `google_meet` (404 `not_found`
          *     otherwise). `enabled`, a `config` object for the kind (https URLs only), an optional `secret` (16 to 2000 characters; leaving it out keeps the
          *     stored one, `clear_secret` true drops it) and `reason` (3 to 1000 characters). For `jira`, enabling (or changing base_url, project_key or the
-         *     secret while enabled) additionally requires a sealed secret and a successful POST .../jira/test of exactly those values less than 10 minutes
+         *     secret while enabled) additionally requires a sealed secret and a successful POST .../jira/test-connection-connection of exactly those values less than 10 minutes
          *     earlier; otherwise 422 and nothing is saved.
          */
         put: operations["saveExternalIntegration"];
@@ -2542,27 +2542,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/integrations/external/jira/sync": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Run one Jira sync pass now (reason, audited)
-         * @description 0.15.9625. System Admin (403 `action_forbidden` otherwise). Runs one sync pass on the stored direction and conflict policy; a pass already running answers with due false. `reason` 3 to 1000 characters.
-         */
-        post: operations["jiraSyncNow"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/integrations/external/jira/sync/runs": {
+    "/settings/integrations/external/jira/sync-runs": {
         parameters: {
             query?: never;
             header?: never;
@@ -2582,7 +2562,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/integrations/external/jira/test": {
+    "/settings/integrations/external/jira/webhook-registrations": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get: operations["listJiraWebhookRegistrations"];
+        put?: never;
+        post: operations["createJiraWebhookRegistration"];
+        delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/settings/integrations/external/jira/webhook-registrations/{id}": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get?: never; put?: never; post?: never;
+        delete: operations["deleteJiraWebhookRegistration"];
+        options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/integrations/jira/webhook": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get?: never; put?: never;
+        post: operations["jiraNativeWebhook"];
+        delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/settings/integrations/external/jira/test-connection": {
         parameters: {
             query?: never;
             header?: never;
@@ -2642,7 +2641,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/integrations/external/jira/import": {
+    "/settings/integrations/external/jira/imports": {
         parameters: {
             query?: never;
             header?: never;
@@ -78911,6 +78910,10 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    jiraNativeWebhook: { parameters: { query?: never; header?: never; path?: never; cookie?: never }; requestBody?: { content: { "application/json": Record<string, unknown> } }; responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": Record<string, unknown> } } } };
+    deleteJiraWebhookRegistration: { parameters: { query?: never; header?: never; path?: never; cookie?: never }; requestBody?: { content: { "application/json": Record<string, unknown> } }; responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": Record<string, unknown> } } } };
+    createJiraWebhookRegistration: { parameters: { query?: never; header?: never; path?: never; cookie?: never }; requestBody?: { content: { "application/json": Record<string, unknown> } }; responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": Record<string, unknown> } } } };
+    listJiraWebhookRegistrations: { parameters: { query?: never; header?: never; path?: never; cookie?: never }; requestBody?: { content: { "application/json": Record<string, unknown> } }; responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": Record<string, unknown> } } } };
     listPmoConnectors: {
         parameters: {
             query?: never;

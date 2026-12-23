@@ -21,6 +21,7 @@ type Json = Record<string, unknown>;
 export const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'google_meet'] as const;
 /** Kinds whose sealed secret is a JSON envelope entered part by part in Settings. */
 const ENVELOPE_SECRET_KEYS: Partial<Record<ExtKind, string[]>> = {
+  jira: ['api_token', 'webhook_secret'],
   slack: ['webhook_url', 'bot_token', 'signing_secret'],
   zoom: ['client_secret', 'webhook_secret_token'],
 };
@@ -48,6 +49,15 @@ const configSchema = z.object({
     z.string().trim().min(1).max(100)).refine((m) => Object.keys(m).length <= 6).optional(),
   status_map: z.record(z.string().trim().min(1).max(100),
     z.string().trim().min(1).max(100)).refine((m) => Object.keys(m).length <= 50).optional(),
+  // Jira native webhook (REST API v3): the public callback this system exposes, the
+  // provider events to register for, and the JQL filter; the webhook secret lives in
+  // the sealed envelope {api_token, webhook_secret}. auth_email switches REST auth
+  // from Bearer (PAT) to Basic email:api_token (Jira Cloud).
+  auth_email: z.string().trim().email().max(320).optional(),
+  webhook_enabled: z.boolean().optional(),
+  webhook_url: httpsUrl.optional(),
+  webhook_events: z.array(z.enum(['jira:issue_created', 'jira:issue_updated', 'jira:issue_deleted', 'comment_created', 'comment_updated', 'comment_deleted', 'issuelink_created', 'issuelink_deleted', 'worklog_created', 'worklog_updated', 'worklog_deleted'])).max(11).optional(),
+  webhook_jql: z.string().trim().min(1).max(1000).optional(),
   channel: z.string().trim().min(1).max(200).optional(),
   // Google Meet (99989): ids are data, client_secret/refresh_token live in the sealed envelope.
   client_id: z.string().trim().min(1).max(300).optional(),
@@ -293,6 +303,79 @@ function withoutJiraActivationProof(config: Json): Json {
   return rest;
 }
 
+/** Jira credentials from the sealed secret: the envelope {api_token, webhook_secret},
+ *  or a legacy plain API token (pre-envelope rows keep working unchanged). */
+export function jiraSecrets(raw: string | null): { apiToken: string; webhookSecret: string } {
+  if (!raw) return { apiToken: '', webhookSecret: '' };
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      && ('api_token' in parsed || 'webhook_secret' in parsed)) {
+      const env = parsed as Json;
+      return {
+        apiToken: typeof env.api_token === 'string' ? env.api_token : '',
+        webhookSecret: typeof env.webhook_secret === 'string' ? env.webhook_secret : '',
+      };
+    }
+  } catch { /* a plain token is not JSON */ }
+  return { apiToken: raw, webhookSecret: '' };
+}
+
+/** REST API v3 auth: Basic email:api_token for Jira Cloud when auth_email is set,
+ *  otherwise the Bearer personal access token (Data Center). */
+export function jiraAuthHeader(config: Json, rawSecret: string | null): string {
+  const { apiToken } = jiraSecrets(rawSecret);
+  const email = typeof config.auth_email === 'string' ? config.auth_email.trim() : '';
+  return email ? `Basic ${Buffer.from(`${email}:${apiToken}`).toString('base64')}` : `Bearer ${apiToken}`;
+}
+
+/** Verifies a native Jira webhook delivery: X-Hub-Signature is sha256=<HMAC-SHA256
+ *  of the raw body with the webhook secret> (Jira Cloud dynamic webhooks). */
+export function verifyJiraWebhookSignature(webhookSecret: string, rawBody: Buffer | undefined,
+  signature: string | undefined): boolean {
+  if (!webhookSecret) return false;
+  const given = (signature ?? '').trim().toLowerCase().replace(/^sha256=/, '');
+  const expected = createHmac('sha256', webhookSecret).update(rawBody ?? Buffer.alloc(0)).digest('hex');
+  return /^[0-9a-f]{64}$/.test(given)
+    && timingSafeEqual(Buffer.from(given, 'hex'), Buffer.from(expected, 'hex'));
+}
+
+/** Translates one native Jira webhook payload (webhookEvent + issue{key,fields} +
+ *  changelog) into the sync-inbound shape, through the stored type/status maps.
+ *  Returns null when the payload carries no issue identity. */
+export function parseJiraWebhook(body: Json, config: Json): Json | null {
+  const issue = (body.issue as Json) ?? {};
+  const fields = (issue.fields as Json) ?? {};
+  const externalKey = typeof issue.key === 'string' ? issue.key : '';
+  const externalId = typeof issue.id === 'string' || typeof issue.id === 'number' ? String(issue.id) : externalKey;
+  if (!externalId && !externalKey) return null;
+  const issueType = typeof (fields.issuetype as Json)?.name === 'string'
+    ? String((fields.issuetype as Json).name) : undefined;
+  const status = typeof (fields.status as Json)?.name === 'string'
+    ? String((fields.status as Json).name) : undefined;
+  const typeMap = (config.issue_type_map as Json) ?? {};
+  const entityType = issueType
+    ? Object.entries(typeMap).find(([, v]) => v === issueType)?.[0] : undefined;
+  const statusMap = (config.status_map as Json) ?? {};
+  const localStatus = status
+    ? (Object.entries(statusMap).find(([, v]) => v === status)?.[0] ?? status) : undefined;
+  const project = (fields.project as Json) ?? {};
+  return {
+    event_type: typeof body.webhookEvent === 'string' ? body.webhookEvent : 'jira:issue_updated',
+    external_id: externalId, external_key: externalKey || undefined,
+    entity_type: entityType,
+    project_key: typeof project.key === 'string' ? project.key : undefined,
+    issue_type: issueType, status, local_status: localStatus,
+    summary: typeof fields.summary === 'string' ? fields.summary : undefined,
+    updated: typeof fields.updated === 'string' ? fields.updated : undefined,
+    changelog: body.changelog ?? undefined,
+    comment: body.comment ?? undefined,
+    user: typeof (body.user as Json)?.displayName === 'string'
+      ? String((body.user as Json).displayName) : undefined,
+    timestamp: typeof body.timestamp === 'number' ? body.timestamp : undefined,
+  };
+}
+
 /** One outbound provider POST for both sync paths (manual push and the scheduled tick):
  *  resolves and pins the admin-configured https URL, sends the sealed secret only as the
  *  Authorization header, and returns the failure text or null when the provider accepted. */
@@ -325,7 +408,7 @@ async function jiraRestPush(config: Json, secret: string | null, body: Json): Pr
     const resolved = await resolveWebhookUrl(`${base}${path}`);
     if ('error' in resolved) throw new Error(`provider URL refused: ${resolved.error}`);
     const res = await requestPinnedHttpsBody(resolved.target, {
-      method, headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: `Bearer ${secret}` },
+      method, headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: jiraAuthHeader(config, secret) },
       ...(data ? { body: JSON.stringify(data) } : {}), timeoutMs: 15_000, maxResponseBytes: 1_000_000,
     });
     let json: Json = {};
@@ -614,7 +697,10 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const cur = await this.setting(kind);
     let merged: Json = {};
     if (cur.secret) {
-      try { merged = { ...this.secretEnvelope(cur.secret) }; } catch { merged = {}; }
+      try { merged = { ...this.secretEnvelope(cur.secret) }; } catch {
+        // A legacy plain Jira token becomes the envelope api_token, never dropped.
+        merged = kind === 'jira' ? { api_token: cur.secret } : {};
+      }
     }
     for (const k of keys) {
       const v = (parsed as Json)[k];
@@ -743,7 +829,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       // exactly those values. Saving other fields of an already-enabled, unchanged connection
       // needs no new test. A proof that no longer matches is dropped, never carried over.
       const stored = await this.setting('jira');
-      const effectiveSecret = b.clear_secret ? null : (b.secret ?? stored.secret);
+      const effectiveSecret = b.clear_secret ? null : (secretText ?? stored.secret);
       const baseUrl = jiraBaseUrl(b.config.base_url);
       const projectKey = jiraProjectKey(b.config.project_key);
       if (b.enabled && !effectiveSecret) {
@@ -751,14 +837,25 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       }
       const proof = stored.config[JIRA_ACTIVATION_PROOF_KEY];
       const proofValid = effectiveSecret !== null && baseUrl !== '' && projectKey !== ''
-        && jiraActivationProofValid(this.encKey(), proof, baseUrl, projectKey, effectiveSecret);
+        && jiraActivationProofValid(this.encKey(), proof, baseUrl, projectKey,
+          jiraSecrets(effectiveSecret).apiToken);
       if (b.enabled && effectiveSecret !== null) {
         const connectionChanged = baseUrl !== jiraBaseUrl(stored.config.base_url)
           || projectKey !== jiraProjectKey(stored.config.project_key)
-          || effectiveSecret !== stored.secret;
+          || jiraSecrets(effectiveSecret).apiToken !== jiraSecrets(stored.secret).apiToken;
         if ((!stored.enabled || connectionChanged) && !proofValid) {
           throw problems.validation([{ path: '/enabled', code: 'invalid',
             message: 'Test the Jira connection successfully before enabling it. The test must match the base URL, project key and secret being saved and be less than 10 minutes old.' }]);
+        }
+      }
+      if (b.enabled && b.config.webhook_enabled) {
+        if (!jiraSecrets(effectiveSecret).webhookSecret) {
+          throw problems.validation([{ path: '/secret/webhook_secret', code: 'invalid',
+            message: 'A webhook secret is required to enable the Jira webhook.' }]);
+        }
+        if (!b.config.webhook_url) {
+          throw problems.validation([{ path: '/config/webhook_url', code: 'invalid',
+            message: 'The public webhook callback URL is required to enable the Jira webhook.' }]);
         }
       }
       if (proofValid) configToSave = { ...configToSave, [JIRA_ACTIVATION_PROOF_KEY]: proof };
@@ -1037,7 +1134,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const s = await this.setting(kind, true);
     if (!s.enabled || !s.secret) throw problems.unauthenticated('This integration is off.');
     const given = (signature ?? '').trim().toLowerCase().replace(/^sha256=/, '');
-    const expected = createHmac('sha256', s.secret).update(rawBody ?? Buffer.alloc(0)).digest('hex');
+    const signingKey = kind === 'jira' ? jiraSecrets(s.secret).apiToken : s.secret;
+    const expected = createHmac('sha256', signingKey).update(rawBody ?? Buffer.alloc(0)).digest('hex');
     const ok = /^[0-9a-f]{64}$/.test(given) && timingSafeEqual(Buffer.from(given, 'hex'), Buffer.from(expected, 'hex'));
     if (!ok) throw problems.unauthenticated('The webhook signature does not match.');
   }
@@ -2474,7 +2572,18 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const b = parse(jiraTestBody, raw);
     const s = await this.setting('jira');
     const config: Json = { ...s.config, ...(b.config ?? {}) };
-    const secret = b.secret ?? s.secret;
+    // A draft envelope part (api_token and/or webhook_secret) merges over the stored
+    // envelope; a plain draft token replaces the api_token only.
+    let secret = s.secret;
+    if (b.secret) {
+      const draft = jiraSecrets(b.secret);
+      const stored = jiraSecrets(s.secret);
+      secret = JSON.stringify({
+        api_token: draft.apiToken || stored.apiToken,
+        ...(draft.webhookSecret || stored.webhookSecret
+          ? { webhook_secret: draft.webhookSecret || stored.webhookSecret } : {}),
+      });
+    }
     const baseUrl = typeof config.base_url === 'string' ? config.base_url : '';
     const projectKey = typeof config.project_key === 'string' ? config.project_key : '';
     if (!baseUrl) {
@@ -2496,7 +2605,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     try {
       const res = await requestPinnedHttpsBody(resolved.target, {
         method: 'GET',
-        headers: { Authorization: `Bearer ${secret}`, Accept: 'application/json' },
+        headers: { Authorization: jiraAuthHeader(config, secret), Accept: 'application/json' },
         timeoutMs: 10_000, maxResponseBytes: 1_000_000,
       });
       if (res.status < 200 || res.status >= 300) {
@@ -2514,7 +2623,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         // config and sealed secret; only the server-only proof entry changes.
         const fresh = await this.setting('jira');
         const freshConfig = { ...withoutJiraActivationProof(fresh.config),
-          [JIRA_ACTIVATION_PROOF_KEY]: jiraActivationProof(this.encKey(), baseUrl, projectKey, secret, proofExpiresAt) };
+          [JIRA_ACTIVATION_PROOF_KEY]: jiraActivationProof(this.encKey(), baseUrl, projectKey, jiraSecrets(secret).apiToken, proofExpiresAt) };
         await this.door(Prisma.sql`SELECT ext_setting_save('jira'::text, ${fresh.enabled}::boolean,
           ${JSON.stringify(freshConfig)}::jsonb, ${null}::text, false::boolean, ${b.reason}::text) AS r`);
       } catch {
@@ -2536,10 +2645,130 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     try {
       const fresh = await this.setting('jira');
       const proof = fresh.config[JIRA_ACTIVATION_PROOF_KEY];
-      if (!jiraActivationProofValid(this.encKey(), proof, baseUrl, projectKey, secret)) return;
+      if (!jiraActivationProofValid(this.encKey(), proof, baseUrl, projectKey, jiraSecrets(secret).apiToken)) return;
       await this.door(Prisma.sql`SELECT ext_setting_save('jira'::text, ${fresh.enabled}::boolean,
         ${JSON.stringify(withoutJiraActivationProof(fresh.config))}::jsonb, ${null}::text, false::boolean, ${reason}::text) AS r`);
     } catch { /* the failed test result stands; no proof is created here */ }
+  }
+
+  /** Native Jira webhook delivery (public): X-Hub-Signature verified against the
+   *  sealed webhook secret, webhookEvent/issue/changelog translated through the
+   *  stored maps into the policy-aware inbound door. Fail closed when the kind or
+   *  the webhook switch is off, no webhook secret is stored, the signature does
+   *  not match, or the issue belongs to another project. Replay-safe: the dedup
+   *  key is bound to the signed bytes. */
+  async jiraWebhook(rawBody: Buffer | undefined, signature: string | undefined,
+    identifier: string | undefined, body: Json, ip: string | null): Promise<Json> {
+    const wait = await this.limiter.hit(`ext-webhook:jira-native:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT);
+    if (wait) throw problems.rateLimited(wait);
+    const s = await this.setting('jira', true);
+    const { webhookSecret } = jiraSecrets(s.secret);
+    if (!s.enabled || s.config.webhook_enabled !== true || !webhookSecret) {
+      throw problems.unauthenticated('The Jira webhook is off.');
+    }
+    if (!verifyJiraWebhookSignature(webhookSecret, rawBody, signature)) {
+      throw problems.unauthenticated('The webhook signature does not match.');
+    }
+    const parsed = parseJiraWebhook(body, s.config);
+    if (!parsed) {
+      throw problems.validation([{ path: '/issue', code: 'invalid', message: 'The Jira webhook payload carries no issue identity.' }]);
+    }
+    const projectKey = typeof s.config.project_key === 'string' ? s.config.project_key : '';
+    if (projectKey && typeof parsed.project_key === 'string' && parsed.project_key !== projectKey) {
+      throw problems.validation([{ path: '/issue/fields/project/key', code: 'invalid',
+        message: 'The Jira webhook issue belongs to another project.' }]);
+    }
+    const events = Array.isArray(s.config.webhook_events) ? s.config.webhook_events as string[] : [];
+    if (events.length && !events.includes(String(parsed.event_type))) {
+      return { ok: true, ignored: true, event_type: parsed.event_type };
+    }
+    const policy = (s.config.conflict_policy as string) ?? 'manual';
+    const payload = {
+      system: 'jira', event_type: parsed.event_type,
+      external_id: parsed.external_id, external_key: parsed.external_key,
+      entity_type: parsed.entity_type,
+      external_version: parsed.updated,
+      dedup_key: createHash('sha256').update(rawBody ?? Buffer.alloc(0)).digest('hex'),
+      payload: { ...parsed, webhook_identifier: identifier ?? null },
+    };
+    return this.doorJob(Prisma.sql`SELECT jira_sync_inbound(${JSON.stringify(payload)}::jsonb, ${policy}::text) AS r`, 'sync_inbound');
+  }
+
+  /** One REST API v3 call for webhook registration management (admin doors). */
+  private async jiraRestCall(method: string, path: string, data?: Json): Promise<{ status: number; json: Json }> {
+    const s = await this.setting('jira');
+    const baseUrl = typeof s.config.base_url === 'string' ? s.config.base_url.replace(/\/$/, '') : '';
+    if (!baseUrl || !jiraSecrets(s.secret).apiToken) {
+      throw new ProblemException(403, 'action_forbidden',
+        { detail: 'Jira is not configured. A System Admin enters the base URL and API token in Settings first.' });
+    }
+    const resolved = await resolveWebhookUrl(`${baseUrl}${path}`);
+    if ('error' in resolved) {
+      throw problems.validation([{ path: '/config/base_url', code: 'invalid', message: `provider URL refused: ${resolved.error}` }]);
+    }
+    const res = await requestPinnedHttpsBody(resolved.target, {
+      method,
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: jiraAuthHeader(s.config, s.secret) },
+      ...(data ? { body: JSON.stringify(data) } : {}),
+      timeoutMs: 15_000, maxResponseBytes: 1_000_000,
+    });
+    let json: Json = {};
+    try { json = JSON.parse(res.body.toString('utf8')) as Json; } catch { /* empty body is fine */ }
+    return { status: res.status, json };
+  }
+
+  /** Lists the dynamic webhooks registered at Jira for this app (REST API v3). */
+  async jiraWebhookRegistrations(): Promise<Json> {
+    await this.listSettings();
+    const r = await this.jiraRestCall('GET', '/rest/api/3/webhook');
+    if (r.status < 200 || r.status >= 300) {
+      throw new ProblemException(502, 'service_unavailable', { detail: `Jira answered ${r.status} listing webhooks.` });
+    }
+    return { items: Array.isArray(r.json.values) ? r.json.values : [], total: r.json.total ?? null };
+  }
+
+  /** Registers this system's public callback at Jira (REST API v3 POST /webhook)
+   *  for the configured events and JQL filter, signed with the webhook secret. */
+  async jiraWebhookRegistrationCreate(raw: unknown): Promise<Json> {
+    parse(reasonBody, raw);
+    const s = await this.setting('jira');
+    const url = typeof s.config.webhook_url === 'string' ? s.config.webhook_url : '';
+    if (!url) {
+      throw problems.validation([{ path: '/config/webhook_url', code: 'invalid',
+        message: 'The public webhook callback URL is required to register the Jira webhook.' }]);
+    }
+    const { webhookSecret } = jiraSecrets(s.secret);
+    if (!webhookSecret) {
+      throw problems.validation([{ path: '/secret/webhook_secret', code: 'invalid',
+        message: 'A webhook secret is required to register the Jira webhook.' }]);
+    }
+    const events = Array.isArray(s.config.webhook_events) && s.config.webhook_events.length
+      ? s.config.webhook_events as string[]
+      : ['jira:issue_created', 'jira:issue_updated', 'jira:issue_deleted'];
+    const projectKey = typeof s.config.project_key === 'string' ? s.config.project_key : '';
+    const jql = typeof s.config.webhook_jql === 'string' && s.config.webhook_jql
+      ? s.config.webhook_jql : (projectKey ? `project = ${projectKey}` : undefined);
+    const r = await this.jiraRestCall('POST', '/rest/api/3/webhook', {
+      url, secret: webhookSecret,
+      webhooks: [{ events, ...(jql ? { jqlFilter: jql } : {}) }],
+    });
+    if (r.status < 200 || r.status >= 300) {
+      throw new ProblemException(502, 'service_unavailable', { detail: `Jira answered ${r.status} registering the webhook.` });
+    }
+    return { registered: true, url, events, jql: jql ?? null, result: r.json };
+  }
+
+  /** Removes one dynamic webhook registration at Jira (REST API v3 DELETE). */
+  async jiraWebhookRegistrationDelete(id: string, raw: unknown): Promise<Json> {
+    parse(reasonBody, raw);
+    if (!/^[0-9]{1,20}$/.test(id)) {
+      throw problems.validation([{ path: '/id', code: 'invalid', message: 'A numeric Jira webhook id is required.' }]);
+    }
+    const r = await this.jiraRestCall('DELETE', `/rest/api/3/webhook/${encodeURIComponent(id)}`);
+    if (r.status < 200 || r.status >= 300) {
+      throw new ProblemException(502, 'service_unavailable', { detail: `Jira answered ${r.status} deleting the webhook.` });
+    }
+    return { deleted: true, id };
   }
 
   /** Deletes the Jira connection: disabled, config emptied and the sealed secret wiped in one
@@ -2779,7 +3008,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     try {
       const res = await requestPinnedHttpsBody(resolved.target, {
         method: 'GET',
-        headers: { Authorization: `Bearer ${s.secret}`, Accept: 'application/json' },
+        headers: { Authorization: jiraAuthHeader(s.config, s.secret), Accept: 'application/json' },
         timeoutMs: 15_000, maxResponseBytes: 1_000_000,
       });
       if (res.status < 200 || res.status >= 300) {

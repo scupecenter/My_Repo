@@ -1059,10 +1059,10 @@ export const usePushJiraLink = () => {
     onSettled: () => refresh(qc, 'jira-links'),
   });
 };
-export const useJiraSyncRuns = () => useQuery({ queryKey: ['jira-sync-runs'], queryFn: () => api.get<{ due: boolean; interval_minutes: number | null; direction: string | null; conflict_policy: string | null; last_run: JiraSyncRun | null; runs: JiraSyncRun[] }>('/settings/integrations/external/jira/sync/runs') });
+export const useJiraSyncRuns = () => useQuery({ queryKey: ['jira-sync-runs'], queryFn: () => api.get<{ due: boolean; interval_minutes: number | null; direction: string | null; conflict_policy: string | null; last_run: JiraSyncRun | null; runs: JiraSyncRun[] }>('/settings/integrations/external/jira/sync-runs') });
 type JiraTestResult = { ok: boolean; project_key: string; project_name?: string; status?: number; error?: string; tested_at: string; activation_proof_expires_at?: string };
 export const useJiraTestConnection = () => useMutation<JiraTestResult, ApiError, { config?: Record<string, unknown>; secret?: string; reason: string }>({
-  mutationFn: (body) => api.post('/settings/integrations/external/jira/test', { body }),
+  mutationFn: (body) => api.post('/settings/integrations/external/jira/test-connection', { body }),
 });
 export const useDeleteJiraConnection = () => {
   const qc = useQueryClient();
@@ -1079,14 +1079,29 @@ export type JiraImportResult = { template: string; version: number; project_key:
 export const useImportJiraLinks = () => {
   const qc = useQueryClient();
   return useMutation<JiraImportResult, ApiError, { template: string; version: number; project_key: string; mode?: 'preview' | 'apply'; confirm?: boolean; rows: unknown[]; reason: string }>({
-    mutationFn: (body) => api.post('/settings/integrations/external/jira/import', { body }),
+    mutationFn: (body) => api.post('/settings/integrations/external/jira/imports', { body }),
     onSettled: () => refresh(qc, 'jira-links'),
+  });
+};
+export const useJiraWebhookRegistrations = () => useQuery({ queryKey: ['jira-webhook-registrations'], queryFn: () => api.get<{ items: unknown[]; total: number | null }>('/settings/integrations/external/jira/webhook-registrations') });
+export const useCreateJiraWebhookRegistration = () => {
+  const qc = useQueryClient();
+  return useMutation<{ registered: boolean; url: string; events: string[] }, ApiError, { reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/jira/webhook-registrations', { body }),
+    onSettled: () => refresh(qc, 'jira-webhook-registrations'),
+  });
+};
+export const useDeleteJiraWebhookRegistration = () => {
+  const qc = useQueryClient();
+  return useMutation<{ deleted: boolean; id: string }, ApiError, { id: string; reason: string }>({
+    mutationFn: ({ id, reason }) => api.del(`/settings/integrations/external/jira/webhook-registrations/${id}`, { query: { reason } }),
+    onSettled: () => refresh(qc, 'jira-webhook-registrations'),
   });
 };
 export const useJiraSyncNow = () => {
   const qc = useQueryClient();
   return useMutation<{ id: string; status: string; counts: Record<string, number> }, ApiError, { reason: string }>({
-    mutationFn: (body) => api.post('/settings/integrations/external/jira/sync', { body }),
+    mutationFn: (body) => api.post('/settings/integrations/external/jira/sync-runs', { body }),
     onSettled: () => { refresh(qc, 'jira-sync-runs'); refresh(qc, 'jira-links'); },
   });
 };

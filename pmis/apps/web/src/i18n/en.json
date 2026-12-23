@@ -17950,7 +17950,17 @@
     "rejected": "Rejected",
     "sync_now": "Sync now",
     "sync_runs": "Sync runs",
-    "test_required_before_enable": "Test the connection successfully before enabling."
+    "test_required_before_enable": "Test the connection successfully before enabling.",
+    "jira_auth_email": "Jira account email (Basic auth, Cloud)",
+    "jira_webhook_enabled": "Native Jira webhook enabled",
+    "jira_webhook_url": "Public webhook callback URL (/integrations/jira/webhook)",
+    "jira_webhook_events": "Webhook events",
+    "jira_webhook_jql": "Webhook JQL filter",
+    "jira_webhook_registrations": "Webhook registrations at Jira",
+    "jira_webhook_hint": "Register this system's public callback at Jira for the configured events; deliveries are signature-verified.",
+    "jira_webhook_register": "Register webhook at Jira",
+    "api_token": "Jira API token",
+    "webhook_secret": "Jira webhook secret"
   },
   "intfw": {
     "title": "Connections (generic framework)",
