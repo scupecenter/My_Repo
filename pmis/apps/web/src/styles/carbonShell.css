@@ -14,7 +14,7 @@
   --carbon-shell-nav-pad-block: 0.625rem;
   --carbon-shell-nav-pad-inline: 1rem;
   --carbon-shell-section-gap: 0.875rem;
-  --carbon-shell-control-radius: 0px;
+  --carbon-shell-control-radius: var(--surface-radius-control);
 }
 html[data-ui-density='compact'] {
   --carbon-shell-nav-pad-block: 0.3125rem;

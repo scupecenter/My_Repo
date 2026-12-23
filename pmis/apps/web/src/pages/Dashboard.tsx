@@ -566,7 +566,7 @@ export function Dashboard() {
 
   if (dash.isError && !d) {
     return (
-      <div data-testid="page-dashboard">
+      <div data-testid="page-dashboard" data-surface="executive">
         <div className="mb-3 flex flex-wrap items-center gap-2"><h1 className="text-2xl font-bold">{t("dash.title")}</h1><span className="ms-auto"><ScreenSettingsLink screen="dashboard" /></span></div>
         <EmptyState
           title={
@@ -695,7 +695,7 @@ export function Dashboard() {
   ]);
 
   return (
-    <div className="space-y-4" data-testid="page-dashboard" data-dash-density={dashPrefs.density}>
+    <div className="space-y-4" data-testid="page-dashboard" data-surface="executive" data-dash-density={dashPrefs.density}>
       {dashPrint.filter_header && (
         <p className="hidden print:block" data-print-filter="1" data-testid="dash-print-filter">{printFilter}</p>
       )}
