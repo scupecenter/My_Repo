@@ -295,11 +295,15 @@ jobs:
       # in CI; the Build step above stays the mock-free production build verification.
       # 2 shards in parallel on one prebuilt mock bundle, one preview port
       # and one worker per shard; every test still runs, any shard failure
-      # fails the job. 4 shards starved the 4-vCPU runner (four browsers and
-      # four preview servers at once): shards took 21.8-31.2m, simple flows
-      # 15-45s, and a blocking announcement pop-up landed after the helper's
-      # fixed wait and intercepted the next click for the whole test budget
-      # (#4371 Web, shard 3). 2 shards halve that contention.
+      # fails the job. 4 shards oversubscribed/starved the 4-vCPU runner (one
+      # Chromium, one preview server and one Playwright process per shard):
+      # per-test times inflated to 15-55s, 6 tests hit the unchanged 60s test
+      # budget on 2026-12-23 (#4365 Web, run 51275521444), shards took
+      # 21.8-31.2m with simple flows at 15-45s, and a blocking announcement
+      # pop-up landed after the helper's fixed wait and intercepted the next
+      # click for the whole test budget (#4371 Web, shard 3). 2 shards keep
+      # the parallelism within the runner and halve that contention; no test,
+      # assertion or timeout changes.
       - name: End-to-end tests (2 shards)
         working-directory: pmis/apps/web
         env:
@@ -435,6 +439,10 @@ jobs:
           node pmis/tools/checks/hot-files.mjs --self-check
       # Shrink-only ratchet: eslint-disable comments in production sources, per rule,
       # never above tools/checks/eslint-disables-baseline.json.
+      # server_url allowlist for the mobile build workflows (99985):
+      # exact https origin, fail closed when unconfigured.
+      - name: Mobile build server_url allowlist
+        run: node --test pmis/tools/checks/server-url-allowlist.test.mjs
       - name: eslint-disable inventory (shrink-only ratchet)
         run: |
           node pmis/tools/checks/check-eslint-disables.mjs
