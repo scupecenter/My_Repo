@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
+import { Prisma } from "../generated/prisma/client";
 import { AccessService } from "../access/access.service";
-import { DbService } from "../db/db.service";
+import { DbCallService } from "../db/db-call.service";
 import { CatalogService, catalogConfig, type CatalogJson } from "./catalog.service";
 
 /** PATCH /settings/link-types/{code}: only the name, the Arabic name, the active flag and the order. The types, their kinds and their source are code. */
@@ -17,9 +18,9 @@ type TypeJson = CatalogJson & { code: string };
    */
 @Injectable()
 export class LinkTypesService extends CatalogService<TypeJson> {
-  constructor(db: DbService, access: AccessService) {
+  constructor(db: DbCallService, access: AccessService) {
     super(db, access, catalogConfig<TypeJson>('link_types_json', 'admin_save_link_type', {
-      rows: async (db, k, i) => (await db.tx.$queryRaw<{ j: Record<string, unknown>[] }[]>`SELECT record_links_of(${k}::text, ${i}::uuid) AS j`)[0]?.j ?? [],
+      rows: async (db, k, i) => await db.jsonOr<Record<string, unknown>[]>(Prisma.sql`SELECT record_links_of(${k}::text, ${i}::uuid) AS j`, []),
       regionOf: (x) => (x.region_id as number | null) ?? null,
       isGlobal: (x) => x.is_global === true,
       stripKeys: ["module_key", "type_order", "is_global"],
