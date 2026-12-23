@@ -90,9 +90,14 @@ describe('report visibility (10140)', () => {
     const member = await actor(app, db, { level: 'view', grants: G('reports', 'view'), regions: [5], modules: null });
     const other = await actor(app, db, { level: 'view', grants: G('reports', 'view'), regions: [5], modules: null });
     await db.query('BEGIN');
-    await beginAs(db, adminId);
-    await db.query(`SELECT report_portfolio_member_set($1, $2, $3::uuid, 'delivery', 'test seed')`, [portfolioCode, projectCode, member.user.id]);
-    await db.query('COMMIT');
+    try {
+      await beginAs(db, adminId);
+      await db.query(`SELECT report_portfolio_member_set($1, $2, $3::uuid, 'delivery', 'test seed')`, [portfolioCode, projectCode, member.user.id]);
+      await db.query('COMMIT');
+    } catch (e) {
+      await db.query('ROLLBACK').catch(() => undefined);
+      throw e;
+    }
     const res = await member.api.call('get', '/reports/visibility');
     expect(res.status).toBe(200);
     expect(res.body.memberships).toHaveLength(1);
@@ -123,10 +128,15 @@ describe('report visibility (10140)', () => {
     const viewLive = await makeView(a.user.id, 'Visibility test live');
     const viewGone = await makeView(a.user.id, 'Visibility test gone');
     await db.query('BEGIN');
-    await beginAs(db, adminId);
-    await db.query(`SELECT report_engine_register($1::uuid, 'sites_active', 'test register')`, [viewLive]);
-    await db.query(`SELECT report_engine_register($1::uuid, 'no_such_metric_xyz', 'test register')`, [viewGone]);
-    await db.query('COMMIT');
+    try {
+      await beginAs(db, adminId);
+      await db.query(`SELECT report_engine_register($1::uuid, 'sites_active', 'test register')`, [viewLive]);
+      await db.query(`SELECT report_engine_register($1::uuid, 'no_such_metric_xyz', 'test register')`, [viewGone]);
+      await db.query('COMMIT');
+    } catch (e) {
+      await db.query('ROLLBACK').catch(() => undefined);
+      throw e;
+    }
     const run = await a.api.call('post', '/reports/visibility/reconciliation/runs');
     expect(run.status).toBe(200);
     expect(run.body.status).toBe('drift');
