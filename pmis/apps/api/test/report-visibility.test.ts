@@ -14,6 +14,11 @@ import { actor } from './wf-helpers';
 let app: NestExpressApplication;
 let db: PgClient;
 let adminId: string;
+// Unique per run: CI suites share one database, and a project belongs to exactly
+// one portfolio, so fixed codes collide with rows another suite/run seeded.
+const runTag = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`.toUpperCase();
+const portfolioCode = `PORT-VIS-${runTag}`;
+const projectCode = `PROJ-VIS-${runTag}`;
 
 const makeView = async (ownerId: string, name: string): Promise<string> => {
   const view = await db.query(
@@ -49,8 +54,15 @@ afterAll(async () => {
        (SELECT id FROM saved_views WHERE screen_key = 'register-issues' AND name LIKE 'Visibility test%')`,
   ).catch(() => undefined);
   await db.query(
-    `DELETE FROM pmo_portfolio_members WHERE portfolio_id IN (SELECT id FROM pmo_portfolios WHERE code = 'PORT-VIS-A')`,
+    `DELETE FROM pmo_portfolio_members WHERE portfolio_id IN (SELECT id FROM pmo_portfolios WHERE code = $1)`,
+    [portfolioCode],
   ).catch(() => undefined);
+  await db.query(
+    `DELETE FROM pmo_portfolio_projects WHERE portfolio_id IN (SELECT id FROM pmo_portfolios WHERE code = $1)`,
+    [portfolioCode],
+  ).catch(() => undefined);
+  await db.query(`DELETE FROM pmo_portfolios WHERE code = $1`, [portfolioCode]).catch(() => undefined);
+  await db.query(`DELETE FROM projects WHERE code = $1`, [projectCode]).catch(() => undefined);
   await db.query(`DELETE FROM saved_views WHERE screen_key = 'register-issues' AND name LIKE 'Visibility test%'`).catch(() => undefined);
   await db.end();
   await app.close();
@@ -79,12 +91,12 @@ describe('report visibility (10140)', () => {
     const other = await actor(app, db, { level: 'view', grants: G('reports', 'view'), regions: [5], modules: null });
     await db.query('BEGIN');
     await beginAs(db, adminId);
-    await db.query(`SELECT report_portfolio_member_set('PORT-VIS-A', 'PROJ-VIS-1', $1::uuid, 'delivery', 'test seed')`, [member.user.id]);
+    await db.query(`SELECT report_portfolio_member_set($1, $2, $3::uuid, 'delivery', 'test seed')`, [portfolioCode, projectCode, member.user.id]);
     await db.query('COMMIT');
     const res = await member.api.call('get', '/reports/visibility');
     expect(res.status).toBe(200);
     expect(res.body.memberships).toHaveLength(1);
-    expect(res.body.memberships[0]).toMatchObject({ portfolio_key: 'PORT-VIS-A', project_key: 'PROJ-VIS-1', role_level: 'delivery' });
+    expect(res.body.memberships[0]).toMatchObject({ portfolio_key: portfolioCode, project_key: projectCode, role_level: 'delivery' });
     expect(res.body.memberships[0].depth.allow_record_drill).toBe(true);
     expect(res.body.memberships[0].depth.show_audit).toBe(false);
     const resOther = await other.api.call('get', '/reports/visibility');

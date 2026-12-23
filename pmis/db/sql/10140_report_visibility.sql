@@ -340,3 +340,26 @@ VALUES ('report_visibility_applied', 'workflow', NULL,
         jsonb_build_object('migration', 10140, 'stack', 'pmo-09-reports #3874',
           'note', 'Role visibility (P1-13) + PMO-type depth (P1-17) + single-engine reconciliation (P1-14): the Center shows each PMO role level only its depth, reads the live PMO type, and proves every report maps to one dictionary metric.'),
         'Role visibility + PMO-type depth + single-engine reconciliation (migration 10140, R1-8).');
+
+-- Data reset (0152): both tables are KEEP (access configuration and reconciliation
+-- evidence), patched into the keep list next to access_requests (0361 pattern).
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''report_role_depth''' IN def) = 0 THEN
+    IF position('''access_requests''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the access_requests anchor was not found'; END IF;
+    def := replace(def, '''access_requests''',
+      '''access_requests'', ''report_role_depth'', ''report_engine_reconciliation''');
+    EXECUTE def;
+  END IF;
+END $$;
+
+-- Data reset (0152): the reset role reads and stamps the KEEP tables above
+-- (SELECT + UPDATE for keep/log); without it data_reset_core refuses the reset.
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
+    GRANT SELECT, UPDATE ON public.report_role_depth TO pmis_reset_owner;
+    GRANT SELECT, UPDATE ON public.report_engine_reconciliation TO pmis_reset_owner;
+  END IF;
+END $$;
