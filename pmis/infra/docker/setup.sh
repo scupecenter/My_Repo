@@ -6,7 +6,7 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ENV_FILE="$HERE/.env"
 if [[ -e $ENV_FILE ]]; then
-  # Keys in use never change; only the embedded-call keys (99996) are appended when an older .env lacks them.
+  # Keys in use never change; only the embedded-call keys (99990) are appended when an older .env lacks them.
   added=0
   grep -q '^LIVEKIT_API_KEY=' "$ENV_FILE" || { echo "LIVEKIT_API_KEY=sham-$(openssl rand -hex 6)" >> "$ENV_FILE"; added=1; }
   grep -q '^LIVEKIT_API_SECRET=' "$ENV_FILE" || { echo "LIVEKIT_API_SECRET=$(openssl rand -hex 32)" >> "$ENV_FILE"; added=1; }
@@ -46,7 +46,7 @@ SMTP_TLS=starttls
 SMTP_USER=
 SMTP_PASS=
 SMTP_FROM=
-# Embedded Connect calls (99996): LiveKit + coturn keys, generated once; enabling calls in Settings is enough.
+# Embedded Connect calls (99990): LiveKit + coturn keys, generated once; enabling calls in Settings is enough.
 LIVEKIT_API_KEY=sham-$(openssl rand -hex 6)
 LIVEKIT_API_SECRET=$(openssl rand -hex 32)
 TURN_SECRET=$(openssl rand -hex 32)

@@ -37,7 +37,7 @@ export class CallsSettingsController {
     return this.calls.setConfig(auth, ifMatch, body);
   }
 
-  /** Live test against the configured LiveKit server (99996); records connector health, audited. */
+  /** Live test against the configured LiveKit server (99990); records connector health, audited. */
   @Post('settings/calls-config/test')
   testConfig(
     @Auth() auth: AuthContext,
@@ -46,7 +46,7 @@ export class CallsSettingsController {
     return this.calls.testConfig(auth, body);
   }
 
-  /** Delete the typed configuration; embedded mode with installer keys takes over again (99996). */
+  /** Delete the typed configuration; embedded mode with installer keys takes over again (99990). */
   @Delete('settings/calls-config')
   clearConfig(
     @Auth() auth: AuthContext,

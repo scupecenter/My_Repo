@@ -155,7 +155,7 @@ export class CallsService {
     }
   }
 
-  /** Delete the typed configuration and return to the embedded server (99996). Audited, step-up. */
+  /** Delete the typed configuration and return to the embedded server (99990). Audited, step-up. */
   async clearConfig(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
     const b = parse(reasonBody, raw);
     const etag = parseIfMatch(ifMatch);

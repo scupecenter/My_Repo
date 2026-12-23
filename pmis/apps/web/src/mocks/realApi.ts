@@ -557,6 +557,9 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/scoped'],
   ['put', '/settings/scoped'],
   ['delete', '/settings/scoped'],
+  // L4-4 state kinds and colours (migrations 99995-99996; apps/api: settings)
+  ['get', '/settings/state-kind-colours'],
+  ['put', '/settings/state-kind-colours'],
   ['get', '/settings/company-score'],
   ['put', '/settings/company-score'],
   ['get', '/settings/company-score/custom-factors'],

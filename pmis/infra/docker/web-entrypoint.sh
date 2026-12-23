@@ -30,7 +30,7 @@ limit_req_zone $binary_remote_addr zone=sham_api:10m rate=30r/s;
 limit_req_zone $binary_remote_addr zone=sham_auth:10m rate=10r/m;
 limit_conn_zone $binary_remote_addr zone=sham_conn:10m;
 ZONES
-# Embedded LiveKit signaling (99996): browsers reach wss://<server>/livekit, proxied to the livekit service.
+# Embedded LiveKit signaling (99990): browsers reach wss://<server>/livekit, proxied to the livekit service.
 LIVEKIT_LOCATION='  location /livekit/ {
     proxy_pass http://livekit:7880/;
     proxy_http_version 1.1;

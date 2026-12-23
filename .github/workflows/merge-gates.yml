@@ -26,7 +26,8 @@ permissions:
 # exact head of main. Superseded carrier runs may cancel.
 concurrency:
   group: merge-gates-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # Superseded runs cancel; the newest head runs the full gate.
+  cancel-in-progress: true
 
 jobs:
   merge-gate:
@@ -38,7 +39,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
         with:
           persist-credentials: false
-          fetch-depth: 0
+          fetch-depth: 2 # diff range only (HEAD^1..HEAD hot-file check)
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0, pinned by commit (S-5)
         with:
           node-version: '24'

@@ -8633,7 +8633,7 @@ export interface paths {
         post?: never;
         /**
          * Delete the typed call server configuration (back to embedded)
-         * @description 99996. System Admin or an all-regions delegate of admin.settings; a reason, If-Match and step-up are required; audited calls_config_delete. Clears URL, API key and sealed secret and returns to embedded mode.
+         * @description 99990. System Admin or an all-regions delegate of admin.settings; a reason, If-Match and step-up are required; audited calls_config_delete. Clears URL, API key and sealed secret and returns to embedded mode.
          */
         delete: operations["clearCallsConfig"];
         options?: never;
@@ -8652,7 +8652,7 @@ export interface paths {
         put?: never;
         /**
          * Test the call server connection live (LiveKit RoomService)
-         * @description 99996. System Admin or an all-regions delegate of admin.settings; a reason and step-up are required. Calls LiveKit RoomService/ListRooms with an admin token on the configured server (embedded internal address or cloud URL); a wrong key/secret is refused by LiveKit and reported. The outcome is recorded as connector health and audited calls_config_test.
+         * @description 99990. System Admin or an all-regions delegate of admin.settings; a reason and step-up are required. Calls LiveKit RoomService/ListRooms with an admin token on the configured server (embedded internal address or cloud URL); a wrong key/secret is refused by LiveKit and reported. The outcome is recorded as connector health and audited calls_config_test.
          */
         post: operations["testCallsConfig"];
         delete?: never;
@@ -25049,6 +25049,30 @@ export interface paths {
          */
         get: operations["getResolvedSetting"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/state-kind-colours": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The state-kind colour overrides (L4-4, 0.15.99996)
+         * @description 0.15.99996. Every signed-in user. The `state_kinds.colours` setting: one colour per kind, or null for the shared default tone. The eight reconciled kinds default to null; the ten PMO kinds carry their named colours.
+         */
+        get: operations["getStateKindColours"];
+        /**
+         * Save the state-kind colour overrides (L4-4, 0.15.99996)
+         * @description 0.15.99996. System Admin (403 `action_forbidden` otherwise), reason, If-Match on the version, audited `state_kind_colours_update`. Partial: a kind left out keeps its colour. An unknown kind is a field error; a colour that is not #RRGGBB or null is a field error; saving the same values is 409 `invalid_transition`.
+         */
+        put: operations["saveStateKindColours"];
         post?: never;
         delete?: never;
         options?: never;
@@ -57360,7 +57384,7 @@ export interface components {
             url: string;
             room: string;
             ttl_seconds: number;
-            /** @description 99996. Time-limited coturn TURN credentials in embedded mode; empty in cloud mode. */
+            /** @description 99990. Time-limited coturn TURN credentials in embedded mode; empty in cloud mode. */
             ice_servers: {
                 urls: string;
                 username: string;
@@ -57412,7 +57436,7 @@ export interface components {
             updated_by: components["schemas"]["UserRef"] | null;
             version: number;
         };
-        /** @description 99996. One live LiveKit connection-test outcome; config carries the recorded health. */
+        /** @description 99990. One live LiveKit connection-test outcome; config carries the recorded health. */
         CallsConfigTest: {
             ok: boolean;
             detail: string;
@@ -62524,10 +62548,10 @@ export interface components {
                 /** @description 0.15.244. The colour set for the value in Settings, Lists (#RRGGBB); null when none. Display only. */
                 colour?: string | null;
                 /**
-                 * @description 0.15.1382 (FR-4). The state kind of the list value; drives the shared state chip. Display only.
+                 * @description 0.15.1382 (FR-4), widened by 0.15.99995. The state kind of the list value; drives the shared state chip. Display only.
                  * @enum {string}
                  */
-                kind?: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral";
+                kind?: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral" | "lock";
             }[];
         };
         /** @description 0.12.5 (Q104). The list catalogue a list field reads. */
@@ -62605,12 +62629,12 @@ export interface components {
             groups: string[];
             sort_order: number;
             is_active: boolean;
+            colour?: string | null;
             /**
-             * @description 0.15.1382 (FR-4). The state kind of the value: drives the shared state chip. A fixed set; default neutral.
+             * @description The reconciled state kind (0.15.99995); lock stays lock with its distinct colour.
              * @enum {string}
              */
-            kind: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral";
-            colour?: string | null;
+            kind: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral" | "lock";
             is_default?: boolean;
             parent_code?: string | null;
             deactivate_reason?: string | null;
@@ -62682,13 +62706,10 @@ export interface components {
             sort_order?: number;
             is_active?: boolean;
             colour?: string | null;
+            /** @enum {string} */
+            kind?: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral" | "lock";
             is_default?: boolean;
             parent_code?: string | null;
-            /**
-             * @description 0.15.1382 (FR-4). Absent = neutral.
-             * @enum {string}
-             */
-            kind?: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral";
             reason: string;
         };
         ListValuePatch: {
@@ -62699,13 +62720,10 @@ export interface components {
             sort_order?: number;
             is_active?: boolean;
             colour?: string | null;
+            /** @enum {string} */
+            kind?: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral" | "lock";
             is_default?: boolean;
             parent_code?: string | null;
-            /**
-             * @description 0.15.1382 (FR-4). Absent = unchanged.
-             * @enum {string}
-             */
-            kind?: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral";
             reason: string;
         };
         LegacyConversionProposal: {
@@ -68405,6 +68423,25 @@ export interface components {
             value: unknown;
             /** @enum {string|null} */
             scope: "user" | "device" | "project" | "global" | "system" | null;
+        };
+        StateKindColours: {
+            /** @description One colour per kind (#RRGGBB) or null for the shared default tone. The eight reconciled kinds (open, progress, waiting, done, late, rejected, neutral, lock) plus the ten PMO kinds (pmo_on_track, pmo_at_risk, pmo_late, pmo_gate_pass, pmo_gate_conditional, pmo_gate_kill, pmo_risk_low, pmo_risk_medium, pmo_risk_high, pmo_risk_critical). */
+            colours: {
+                [key: string]: string | null;
+            };
+            /** @description ETag (If-Match). */
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            /** Format: uuid */
+            updated_by?: string | null;
+        };
+        StateKindColoursInput: {
+            colours: {
+                [key: string]: string | null;
+            };
+            reason: string;
+            version: number;
         };
         /** @description 0.15.9152 (P-18). The rows of one settings list. */
         ScopedSettingsList: {
@@ -93068,7 +93105,7 @@ export interface operations {
                 "application/json": {
                     reason: string;
                     /**
-                     * @description 99996. embedded: the shipped LiveKit + coturn with installer keys, activation only. cloud: the typed URL/key/secret (LiveKit Cloud or external).
+                     * @description 99990. embedded: the shipped LiveKit + coturn with installer keys, activation only. cloud: the typed URL/key/secret (LiveKit Cloud or external).
                      * @enum {string}
                      */
                     mode?: "embedded" | "cloud";
@@ -122154,6 +122191,54 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getStateKindColours: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The colour overrides. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StateKindColours"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    saveStateKindColours: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StateKindColoursInput"];
+            };
+        };
+        responses: {
+            /** @description The saved overrides. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StateKindColours"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
     };

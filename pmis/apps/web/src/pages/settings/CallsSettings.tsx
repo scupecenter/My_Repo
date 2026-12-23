@@ -29,7 +29,7 @@ export function CallsSettings() {
   const [mode, setMode] = useState<'embedded' | 'cloud'>('embedded');
   const [testOpen, setTestOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  // Audio/video device test (99996): microphone level and camera preview on this device only; nothing is
+  // Audio/video device test (99990): microphone level and camera preview on this device only; nothing is
   // sent anywhere, and every track stops when the panel closes or the page is left.
   const [devOpen, setDevOpen] = useState(false);
   const [devState, setDevState] = useState<{ mic: 'idle' | 'ok' | 'failed'; cam: 'idle' | 'ok' | 'failed' }>({ mic: 'idle', cam: 'idle' });
