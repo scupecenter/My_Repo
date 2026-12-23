@@ -9,6 +9,7 @@ import { UI_FEATURES_SEED, useSaveUiFeatures, useUiFeaturesSetting, type UiFeatu
 import { errText, FormDialog } from '@/components/FormDialog';
 import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { SwitchRow } from '@/components/SwitchRow';
+import { Switch } from '@/components/ui/Switch';
 import { SaveModelNote } from '@/components/SaveModelNote';
 import { useToast } from '@/components/Toast';
 import { fieldErrors, fieldAria } from '@/lib/fields';
@@ -70,10 +71,7 @@ export function FinanceHubSettings() {
           <input type="number" min={0} max={100} step="any" disabled={!can} data-testid="fh-tolerance" className="input w-24" value={v.match_tolerance_pct ?? 5} onChange={(e) => setF({ ...v, match_tolerance_pct: Number(e.target.value) })}  {...fieldAria(errs, '/sections/finance_hub/match_tolerance_pct')}/>
         </label>
         <FieldErr errs={errs} path="/sections/finance_hub/match_tolerance_pct" />
-        <label className="flex items-center gap-2 text-sm" title={t('fhs.block_payment_hint')}>
-          <input type="checkbox" disabled={!can} data-testid="fh-block-payment" checked={v.block_payment === true} onChange={(e) => setF({ ...v, block_payment: e.target.checked })}  {...fieldAria(errs, '/sections/finance_hub/block_payment')}/>
-          {t('fhs.block_payment')}
-        </label>
+        <div className="flex items-center gap-2 text-sm" title={t('fhs.block_payment_hint')}><Switch disabled={!can} data-testid="fh-block-payment" checked={v.block_payment === true} onChange={(e) => setF({ ...v, block_payment: e.target.checked })} {...fieldAria(errs, '/sections/finance_hub/block_payment')} label={t('fhs.block_payment')} /></div>
         <p className="text-xs text-mute">{t('fhs.block_payment_hint')}</p>
         <FieldErr errs={errs} path="/sections/finance_hub/block_payment" />
       </section>
