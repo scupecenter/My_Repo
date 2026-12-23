@@ -42,11 +42,11 @@ export const RETRYABLE_CODES = [
 ] as const;
 
 /**
- * Automation Control Tower (99985): one read model over loops, jobs,
+ * Automation Control Tower (99962): one read model over loops, jobs,
  * connectors, escalation, health and the four rule engines, plus the unified
  * settings door, the existing job-registry switch, and audited retry through
  * the existing runners. It owns no second store: settings, alerts and audit
- * live in the database doors of migration 99985; rule saves stay on each
+ * live in the database doors of migration 99962; rule saves stay on each
  * engine's own door (see rules-engine.ts adapters).
  */
 @Injectable()

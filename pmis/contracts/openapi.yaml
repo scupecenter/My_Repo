@@ -21594,7 +21594,7 @@ paths:
     get:
       tags: [settings]
       operationId: getAutomationTower
-      summary: Automation Control Tower read model (99985)
+      summary: Automation Control Tower read model (99962)
       description: Loops, jobs, connectors, escalation, health and the four rule engines on one screen. System Admin or admin.settings view.
       responses:
         '200': {description: The tower., content: {application/json: {schema: {type: object, additionalProperties: true}}}}

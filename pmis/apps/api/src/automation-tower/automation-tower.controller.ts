@@ -4,7 +4,7 @@ import { Auth } from '../auth/decorators';
 import { AutomationTowerService } from './automation-tower.service';
 
 /**
- * Automation Control Tower (99985): loops/jobs/connectors/escalation/health
+ * Automation Control Tower (99962): loops/jobs/connectors/escalation/health
  * and the four rule engines on one screen. Reads need admin.settings view;
  * settings, toggle and retry need admin.settings edit (database doors and the
  * existing registry door enforce it again), every write carries a reason and

@@ -1,5 +1,5 @@
 /**
- * Silent-failure detection (99985): pure classification shared by the tower
+ * Silent-failure detection (99962): pure classification shared by the tower
  * read model and mirrored by silent_failure_scan() in the database, which owns
  * alerting/audit. A subject that never produced a heartbeat/success is
  * 'unknown', never 'stale': a fresh install must not alert on loops that have
