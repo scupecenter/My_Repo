@@ -32,6 +32,7 @@ on:
     paths:
       - '.github/workflows/mobile-ios.yml'
       - 'pmis/apps/web/**'
+      - 'pmis/apps/connectmobile/**'
 
 permissions:
   contents: read
@@ -75,6 +76,19 @@ jobs:
           else
             echo "production server: unset, app uses on-device runtime override / same-origin"
           fi
+
+      # CocoaPods cache: no Podfile.lock is committed (pod install generates
+      # it), so the exact key is the Podfile plus the web lockfile (every pod
+      # is a Capacitor package from node_modules). Restored before cap sync
+      # so both its pod step and the explicit pod install reuse it.
+      - name: Cache CocoaPods
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
+        with:
+          path: |
+            ~/Library/Caches/CocoaPods
+            pmis/apps/web/ios/App/Pods
+          key: pods-${{ runner.os }}-${{ hashFiles('pmis/apps/web/ios/App/Podfile', 'pmis/apps/web/package-lock.json') }}
+          restore-keys: pods-${{ runner.os }}-
 
       # macOS arm64 runners give Node a ~2 GB heap by default and tsc (in
       # `npm run build`) runs out of memory there; the Ubuntu Web/Android jobs
