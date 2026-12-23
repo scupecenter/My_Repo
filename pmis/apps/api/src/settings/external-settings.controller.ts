@@ -30,6 +30,12 @@ export class ExternalSettingsController {
   }
 
   @ExternalCall()
+  @Post(':kind/sync/runs')
+  runSync(@Param('kind') kind: string, @Body() body: unknown) {
+    return this.svc.runSyncNow(kind, body);
+  }
+
+  @ExternalCall()
   @Post(':kind/sync/links/:id/push')
   pushLink(@Param('kind') kind: string, @Param('id') id: string, @Body() body: unknown) {
     return this.svc.pushLink(kind, id, body);

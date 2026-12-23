@@ -791,7 +791,7 @@ describe('hybrid mode list', () => {
       'GET /settings/integrations/inbound/sources/:id/proposals', 'POST /settings/integrations/inbound/proposals/:id/decide', 'GET /settings/integrations/inbound/sources/:id/files',
       'POST /settings/integrations/inbound/files/:id/attach', 'POST /settings/integrations/inbound/files/:id/discard', 'POST /inbound/:code/files',
       'POST /inbound/:code', 'GET /settings/integrations/external', 'PUT /settings/integrations/external/:kind',
-      'POST /settings/integrations/external/:kind/sync/links', 'GET /settings/integrations/external/:kind/sync/links', 'POST /settings/integrations/external/:kind/sync/links/:id/push', 'POST /settings/integrations/external/:kind/sync/run',
+      'POST /settings/integrations/external/:kind/sync/links', 'GET /settings/integrations/external/:kind/sync/links', 'POST /settings/integrations/external/:kind/sync/links/:id/push', 'POST /settings/integrations/external/:kind/sync/runs',
       'POST /settings/integrations/external/slack/notify', 'POST /settings/integrations/external/slack/test-connection', 'GET /settings/integrations/external/slack/messages', 'POST /integrations/slack/events',
       'POST /settings/integrations/external/teams/notify', 'GET /settings/integrations/external/teams/messages',
       'POST /settings/integrations/external/teams/test-connection', 'POST /settings/integrations/external/teams/dispatch',

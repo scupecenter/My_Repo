@@ -105,3 +105,16 @@ VALUES ('bi_odata_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'integrations.bi_odata', 'logical', 'odata.datasets', 'datasets', 0,
           'read', jsonb_build_array('bi_odata_state'), 'write', jsonb_build_array('admin_set_bi_odata'), 'audit', jsonb_build_array('bi_odata_update')),
         'OData dataset allowlist of the BI feed (migration 9789): empty by default, System Admin writer only.');
+
+-- Declared in the central settings registry (9639) so completeness stays empty: complete seed
+-- default (empty allowlist = every dataset off), owner door, screen and consumers.
+INSERT INTO public.settings_registry
+  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+  ('integrations.bi_odata', 'integrations', 'object', '{"datasets": []}'::jsonb, 'admin_set_bi_odata', '/settings/bi',
+   'OData dataset allowlist of the BI feed (9789, logical odata.datasets): empty exposes nothing. Changed only through admin_set_bi_odata.',
+   'ERP/OData carrier (9789): key seeded by this migration, declared with its complete seed default', now(), ARRAY['global'],
+   '{"required_keys":["datasets"]}'::jsonb,
+   '{"control":"json","section":"bi","label_en":"OData dataset allowlist","label_ar":"قائمة مجموعات OData المسموحة","order":100}'::jsonb,
+   '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
+   '[{"surface":"web","route":"/admin/settings/bi","en":"BI feed settings screen","ar":"شاشة إعدادات تغذية BI"}]'::jsonb)
+ON CONFLICT (key) DO NOTHING;

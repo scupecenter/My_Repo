@@ -169,3 +169,9 @@ BEGIN
     GRANT EXECUTE ON FUNCTION admin_save_inbound_retry(uuid,boolean,integer,integer,numeric,integer,integer,boolean,boolean,text,text) TO pmis_app;
   END IF;
 END $$;
+
+-- The inbound retry pass is a registered job (job-gate code inbound_retry), seeded ON like the other
+-- safety loops; an admin can switch it off in Logs > Job runs with a reason.
+INSERT INTO job_registry (code, label_en, label_ar, cadence, is_active) VALUES
+  ('inbound_retry', 'Inbound integration retry', 'إعادة محاولة التكامل الوارد', 'minutes', true)
+ON CONFLICT (code) DO NOTHING;

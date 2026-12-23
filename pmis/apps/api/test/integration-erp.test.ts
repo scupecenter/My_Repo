@@ -135,7 +135,7 @@ describe('ERP linkage, the Integration backend (9569-9580)', () => {
     const srcId = (await db.query(`SELECT gen_random_uuid() AS id`)).rows[0].id as string;
     await db.query(`INSERT INTO inbound_sources (id, code, label, register_key, field_map, enabled, dry_run)
       VALUES ($1::uuid, 'erp-upsert', 'ERP upsert', $2, $3::jsonb, true, false)`, [srcId, reg.register_key, JSON.stringify([{ from: 'v', to: reg.field }])]);
-    await db.query(`SELECT admin_save_inbound_source_link($1::uuid, $2::uuid, 'upsert', 'ref', false, 'Bind the test source')`, [srcId, linkId]);
+    await db.query(`SELECT admin_save_inbound_source_link($1::uuid, $2::uuid, 'upsert', 'ref', false, 'Bind the test source', (SELECT rev FROM inbound_sources WHERE id = $1::uuid))`, [srcId, linkId]);
     const ingest = async (body: J) => {
       const req = (await db.query(`INSERT INTO inbound_requests (source_id, status, payload) VALUES ($1::uuid, 'accepted', $2::jsonb) RETURNING id`, [srcId, JSON.stringify(body)])).rows[0].id as string;
       await db.query(`SELECT inbound_ingest($1::uuid)`, [req]);
@@ -150,7 +150,7 @@ describe('ERP linkage, the Integration backend (9569-9580)', () => {
     expect(same.reason).toBe('already_current');
     // the draft is not approved, so the ref resolves to no approved version yet: approve is out of scope here; match on an unknown ref refuses
     const miss = await (async () => {
-      await db.query(`SELECT admin_save_inbound_source_link($1::uuid, $2::uuid, 'match', 'ref', false, 'Switch to match')`, [srcId, linkId]);
+      await db.query(`SELECT admin_save_inbound_source_link($1::uuid, $2::uuid, 'match', 'ref', false, 'Switch to match', (SELECT rev FROM inbound_sources WHERE id = $1::uuid))`, [srcId, linkId]);
       return ingest({ ref: 'PO-UNKNOWN', v: 'x' });
     })();
     expect(miss.status).toBe('rejected');

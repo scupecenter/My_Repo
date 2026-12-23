@@ -175,7 +175,7 @@ describe('erp sync', () => {
     }
     expect(ext).toContain('Basic auth needs the secret as user:password.');
     expect(ext).toContain('erpAuthHeaders(erpAuthFromConfig(s.config), s.secret)');
-    expect(ext).toContain('requestPinnedHttps(resolved.target');
+    expect(ext).toContain('requestPinnedHttpsBody(resolved.target');
   });
 
   it('the connection test proves the mapping with a sample, before and after enabling', () => {
@@ -197,7 +197,8 @@ describe('erp sync', () => {
   });
 
   it('a manual run needs a reason', () => {
-    expect(erpRunSchema.safeParse({ reason: 'Sync now' }).success).toBe(true);
+    expect(erpRunSchema.safeParse({ reason: 'Sync now', confirm: true }).success).toBe(true);
+    expect(erpRunSchema.safeParse({ reason: 'Sync now' }).success).toBe(false);
     expect(erpRunSchema.safeParse({}).success).toBe(false);
     expect(erpRunSchema.safeParse({ reason: 'x', extra: 1 }).success).toBe(false);
   });

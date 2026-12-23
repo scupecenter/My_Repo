@@ -83,3 +83,22 @@ BEGIN
       public.admin_save_inbound_source_link(uuid,uuid,text,text,boolean,text,integer) TO pmis_app;
   END IF;
 END $$;
+
+-- 9996 redefined inbound_overview_json after 9901, wiping the retry-policy fields 9901 patched in;
+-- re-apply that exact patch here (idempotent, drift raises) so the settings screen reads the policy.
+DO $$
+DECLARE d text; o text;
+BEGIN
+  d := pg_get_functiondef('public.inbound_overview_json()'::regprocedure);
+  IF position('retry_policy_enabled' IN d) = 0 THEN
+    o := $q$'pull_token', s.pull_token_enc IS NOT NULL,$q$;
+    IF position(o IN d) = 0 THEN RAISE EXCEPTION '99984: inbound_overview_json has no pull_token entry to anchor on'; END IF;
+    d := replace(d, o, o || $q$
+    'retry_policy_enabled', s.retry_policy_enabled, 'retry_max_attempts', s.retry_max_attempts,
+    'retry_backoff_base_seconds', s.retry_backoff_base_seconds, 'retry_backoff_multiplier', s.retry_backoff_multiplier,
+    'retry_backoff_max_seconds', s.retry_backoff_max_seconds, 'retry_jitter_percent', s.retry_jitter_percent,
+    'retry_dead_letter_enabled', s.retry_dead_letter_enabled, 'retry_alert_enabled', s.retry_alert_enabled,
+    'retry_alert_on', s.retry_alert_on,$q$);
+    EXECUTE d;
+  END IF;
+END $$;

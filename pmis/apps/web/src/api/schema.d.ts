@@ -543,7 +543,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/integrations/external/{kind}/sync/run": {
+    "/settings/integrations/external/{kind}/sync/runs": {
         parameters: {
             query?: never;
             header?: never;

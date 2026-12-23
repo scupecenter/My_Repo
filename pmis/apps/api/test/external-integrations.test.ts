@@ -185,7 +185,7 @@ describe('external integrations and releases (4296)', () => {
     }, SECRET, `del-${TAG}-erp-none`)).status).toBe(403);
     for (const provider of ['sap', 'oracle', 'dynamics', 'odoo', 'generic']) {
       expect((await api.call('put', '/settings/integrations/external/erp', {
-        enabled: true, config: { base_url: 'https://127.0.0.1', system_name: 'Test ERP', company_code: 'HQ', erp_provider: provider },
+        enabled: true, config: { base_url: 'https://127.0.0.1', system_name: 'Test ERP', company_code: 'HQ', erp_provider: provider, sap_client: '100', oracle_organization_code: 'M1' },
         secret: SECRET, reason })).status).toBe(200);
       const foreign = provider === 'sap' ? 'oracle' : 'sap';
       expect((await signedPost('/integrations/sync/erp/webhook', {
@@ -242,7 +242,7 @@ describe('external integrations and releases (4296)', () => {
     expect(link.status).toBe(201);
 
     // The manual run pushes the due link (the 127.0.0.1 provider URL is refused, so the failure is recorded).
-    const run = await api.call('post', '/settings/integrations/external/erp/sync/run', { reason });
+    const run = await api.call('post', '/settings/integrations/external/erp/sync/runs', { reason });
     expect(run.status).toBe(201);
     expect(run.body.system).toBe('erp');
     expect(((run.body.results as Record<string, unknown>[]) ?? [])

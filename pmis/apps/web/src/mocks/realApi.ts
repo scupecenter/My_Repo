@@ -1962,7 +1962,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/integrations/external/:kind/sync/links'],
   ['get', '/settings/integrations/external/:kind/sync/links'],
   ['post', '/settings/integrations/external/:kind/sync/links/:id/push'],
-  ['post', '/settings/integrations/external/:kind/sync/run'],
+  ['post', '/settings/integrations/external/:kind/sync/runs'],
   // Channel chat (migration 9986).
   ['post', '/settings/integrations/external/slack/notify'],
   ['post', '/settings/integrations/external/slack/test-connection'],
