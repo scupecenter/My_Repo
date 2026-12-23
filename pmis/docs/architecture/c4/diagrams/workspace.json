@@ -660,7 +660,7 @@
             "technology": "NestJS"
           },
           {
-            "description": "PostgreSQL 16, RLS, definer functions, audit; 238 Prisma models, 35 enums; 1055 migrations + 1055 numbered db/sql mirrors",
+            "description": "PostgreSQL 16, RLS, definer functions, audit; 241 Prisma models, 35 enums; 1055 migrations + 1055 numbered db/sql mirrors",
             "documentation": {},
             "id": "37",
             "name": "Database",
@@ -682,7 +682,7 @@
             "technology": "S3 / MinIO"
           },
           {
-            "description": "pmis/contracts/openapi.yaml: 2218 paths, 2774 operations, 5.54 MB",
+            "description": "pmis/contracts/openapi.yaml: 2284 paths, 2849 operations, 5.64 MB",
             "documentation": {},
             "id": "39",
             "name": "OpenAPI Contract",
