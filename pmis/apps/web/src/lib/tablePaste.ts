@@ -65,7 +65,7 @@ export function checkCell(edit: PasteEdit | null | undefined, raw: string): Pick
       if (exact) return { value: exact.value, ok: true };
       // a variant of a value or of a label (case, accents, punctuation, spacing): taken when it names exactly one value
       const byValue = cleanCell({ code: 'c', header: 'c', type: 'list', kind: 'list', options: opts.map((x) => x.value) }, raw, WHY);
-      if (byValue.fixes.some((f) => f.kind === 'list') && !byValue.unmatched) return { value: byValue.value, ok: true };
+      if (byValue.fixes.some((f) => f.kind === 'list') && !byValue.unmatched && typeof byValue.value === 'string') return { value: byValue.value, ok: true };
       const lab = opts.filter((x) => fold(x.label) === fold(v));
       if (lab.length === 1) return { value: lab[0]!.value, ok: true };
       const suggest = closest(v, opts.map((x) => x.label)).map((x) => x.option);
