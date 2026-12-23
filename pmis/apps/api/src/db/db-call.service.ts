@@ -40,6 +40,33 @@ export class DbCallService {
     return rows[0]!.r;
   }
 
+  /** Single JSON result value on a caller-supplied transaction (the write joins that transaction). */
+  async jsonOnTx<T>(tx: Tx, sql: Prisma.Sql): Promise<T> {
+    const rows = await tx.$queryRaw<{ j: T }[]>(sql);
+    return rows[0]!.j;
+  }
+
+  /**
+   * Row-returning door call in its own short transaction: `apply` signs the
+   * transaction context first (worker/admin door), then the one statement
+   * runs and commits on its own, outside any request transaction.
+   */
+  async rowsInOwnTransaction<T>(apply: (tx: Tx) => Promise<unknown>, sql: Prisma.Sql): Promise<T[]> {
+    return this.db.client.$transaction(
+      async (tx) => {
+        await apply(tx);
+        return tx.$queryRaw<T[]>(sql);
+      },
+      { maxWait: 10_000, timeout: 30_000 },
+    );
+  }
+
+  /** Single JSON result value through rowsInOwnTransaction. */
+  async jsonInOwnTransaction<T>(apply: (tx: Tx) => Promise<unknown>, sql: Prisma.Sql): Promise<T> {
+    const rows = await this.rowsInOwnTransaction<{ j: T }>(apply, sql);
+    return rows[0]!.j;
+  }
+
   async call<T>(auth: AuthContext, sql: Prisma.Sql, claimedRef?: (id: string) => Promise<unknown>): Promise<T> {
     // In deferred mode (@ExternalCall: no request transaction is open) the
     // savepoint, the call and its release/rollback must still run in ONE
