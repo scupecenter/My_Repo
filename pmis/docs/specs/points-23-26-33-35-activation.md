@@ -12,7 +12,7 @@ activation is immediate; nothing needs a server environment edit or code.
 - Added: server-side VAPID generation at first activation
   (`generate_vapid` in the stored config; `src/common/vapid-keys.ts`). The
   private half is sealed write-only exactly like a typed secret.
-- Completed (99983): subscription management on the same screen — masked
+- Completed (99968): subscription management on the same screen — masked
   list (person, endpoint host, browser, last push, failures), test push to
   the admin's own browsers or one chosen subscription, audited remove with
   a reason. Endpoint and keys never leave the server.
@@ -34,7 +34,7 @@ activation is immediate; nothing needs a server environment edit or code.
   delete tombstone wins over an older edit, equal stamps keep internal),
   delta/sync-token list URLs and OAuth refresh-token exchange for automatic
   renewal.
-- Completed (migration 99990): kinds `google_calendar` and
+- Completed (migration 99967): kinds `google_calendar` and
   `outlook_calendar` on the external-integrations framework, off by default.
   A System Admin links the Google/Microsoft account from Settings (OAuth
   authorization-code flow, single-use hashed state, refresh token sealed in
@@ -55,7 +55,7 @@ activation is immediate; nothing needs a server environment edit or code.
   sales_readiness / ext_sync / jira_sync / approval_escalation, retry
   back-off with deterministic jitter, dead-letter replay eligibility and
   circuit state derivation for the monitoring screen and its controls.
-- Completed (99983): the monitor is wired — `GET/PUT/POST
+- Completed (99968): the monitor is wired — `GET/PUT/POST
   /settings/job-monitor` over job_runs (24h outcomes, running now, per-code
   health, the four loops) with operator controls (automation switch,
   concurrency ceiling, retry base/attempt ceiling, job_runs retention
