@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DbService } from '../db/db.service';
+import { DbDoorService } from '../platform/db-door';
 import { AccessService } from '../access/access.service';
 import { z } from 'zod';
 
@@ -40,19 +40,19 @@ export const stateKindColoursSchema = z.object({
 @Injectable()
 export class StateKindColoursService {
   constructor(
-    private readonly db: DbService,
+    private readonly door: DbDoorService,
     private readonly access: AccessService,
   ) {}
 
   async get() {
-    const rows = await this.db.tx.$queryRaw<{ json: unknown }[]>`
+    const rows = await this.door.queryRows<{ json: unknown }[]>`
       SELECT public.state_kind_colours_json() AS json`;
     return rows[0]?.json;
   }
 
   async save(input: z.infer<typeof stateKindColoursSchema>) {
     await this.access.requireAdmin('admin.settings', 'edit');
-    const rows = await this.db.tx.$queryRaw<{ json: unknown }[]>`
+    const rows = await this.door.queryRows<{ json: unknown }[]>`
       SELECT public.admin_save_state_kind_colours(
         ${JSON.stringify(input.colours)}::jsonb, ${input.reason}::text, ${input.version}::int) AS json`;
     return rows[0]?.json;
