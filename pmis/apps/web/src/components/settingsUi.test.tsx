@@ -163,7 +163,7 @@ describe('CountdownConfirm', () => {
     setCountdownSeconds(0);
     expect(countdownSeconds()).toBe(0);
     localStorage.setItem(COUNTDOWN_KEY, '999');
-    expect(countdownSeconds()).toBe(5);
+    expect(countdownSeconds()).toBe(30);
     render(<CountdownConfirm open highRisk title="X" onConfirm={vi.fn()} onCancel={vi.fn()} />);
     setCountdownSeconds(0);
   });
