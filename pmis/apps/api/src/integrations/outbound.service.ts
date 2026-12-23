@@ -612,10 +612,12 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
       const gate = await this.circuitGate(key, cfg);
       if (!gate.allowed) { await this.circuitDefer(d.id, gate.retryAfter); continue; }
       const r = await send(d);
-      // AUTO-01: a 429/503 defers by the provider Retry-After (bounded,
-      // exponential+jitter otherwise) without burning the attempt.
-      if (!r.ok && (r.http === 429 || r.http === 503)) {
-        const healed = await this.deferAdaptive(d.id, r.retryAfterSeconds ?? null);
+      // AUTO-01: a 429/503 carrying a provider Retry-After defers by
+      // that bounded delay without burning the attempt. Without a
+      // Retry-After the normal channel backoff and max_attempts apply,
+      // so a persistently failing recipient still ends dead.
+      if (!r.ok && (r.http === 429 || r.http === 503) && r.retryAfterSeconds != null) {
+        const healed = await this.deferAdaptive(d.id, r.retryAfterSeconds);
         if (healed) { out.failed++; continue; }
       }
       // 03: a permanent recipient failure feeds the unified suppression list.

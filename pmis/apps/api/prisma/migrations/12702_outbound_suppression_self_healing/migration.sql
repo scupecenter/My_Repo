@@ -42,16 +42,14 @@
 -- Tables are guarded + forced RLS like 9991/99994; every write door is
 -- admin.integrations/admin.settings or a signed job, reasoned + audited.
 -- Additive. SAFE TO REPEAT.
--- Fresh-database replay: 12702 sorts before 612 (outbound_deliveries),
--- 4038 (its channel column), 9639 (settings_registry) and 151 (which
--- recreates data_reset_plan), so the outbound enqueue trigger, the two
--- registry declarations and the final data-reset classification are
--- bound by the late guard 999945_outbound_suppression_self_healing_guard
--- (the 99991/99993 pattern); below, each of those steps runs only when
--- its target already exists (an already-built database) and never
--- raises on a fresh one. The job cadence is 'hourly', one of the three
--- values job_registry allows (1097); the tick interval itself is the
--- integrations.self_healing tick_minutes setting.
+-- Fresh-database replay: 12702 sorts before 4038 (the channel column
+-- of outbound_deliveries), 9639 (settings_registry) and 9991
+-- (intfw_connections), so the two registry declarations are bound by
+-- the late guard 999945_outbound_suppression_self_healing_guard (the
+-- 99991/99993 pattern), which also re-asserts the enqueue trigger and
+-- the data-reset classification. The job cadence is 'hourly', one of
+-- the three values job_registry allows (1097); the tick interval
+-- itself is the integrations.self_healing tick_minutes setting.
 
 CREATE TABLE IF NOT EXISTS public.outbound_suppressions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -386,10 +384,9 @@ BEGIN
   END IF;
   RETURN NEW;
 END $$;
--- outbound_deliveries is created by 612, which replays AFTER 12702 in
--- lexicographic order, so on a fresh database this trigger cannot be
--- created here; guard 999945 installs it once the table and its channel
--- column (4038) exist. On an already-built database it installs here.
+-- outbound_deliveries exists here (0613); its channel column arrives
+-- in 4038, after 12702, and guard 999945 re-asserts this trigger once
+-- the column exists. Guarded so a partial install never raises here.
 DO $$
 BEGIN
   IF to_regclass('public.outbound_deliveries') IS NOT NULL THEN
@@ -445,6 +442,8 @@ LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, public AS $$
     WHEN 'invalid_recipient' THEN 'hard_bounce'
     WHEN 'gone' THEN 'hard_bounce'
     WHEN 'blocked' THEN 'dropped'
+    WHEN 'unsubscribed' THEN 'manual'
+    WHEN 'manual' THEN 'manual'
     ELSE 'manual' END
 $$;
 
@@ -915,7 +914,7 @@ END $$;
 
 -- Automatic circuit-probe test record (AUTO-01): same write as
 -- intfw_test_record (9991) but proof is the signed self-healing job.
--- cur is a plain record, not intfw_connections%ROWTYPE: that table is
+-- cur is a plain record, not a %ROWTYPE of intfw_connections: that table is
 -- created by 9991, after 12702 in lexicographic order, and plpgsql
 -- resolves a %ROWTYPE declaration at CREATE FUNCTION time.
 CREATE OR REPLACE FUNCTION public.intfw_test_record_auto(p_key text, p_status text, p_detail text)
@@ -1038,15 +1037,12 @@ DO $$
 DECLARE def text;
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''mail_suppressions''' IN def) = 0
-     AND position('''region_aliases''' IN def) > 0 THEN
-    def := replace(def, '''region_aliases''',
-      '''region_aliases'', ''mail_suppressions''');
-  END IF;
-  -- 151 recreates data_reset_plan after 12702 in lexicographic order
-  -- and 612 adds the outbound_destinations anchor after it too, so a
-  -- missing anchor here is expected on a fresh database, not an error:
-  -- guard 999945 patches the final plan. Patch only what is anchored.
+  -- mail_suppressions is classified by 99985 (its owner); adding it
+  -- here too would duplicate the row in data_reset_plan, because the
+  -- 99985 patch keys on secret_store, not on mail_suppressions. Guard
+  -- 999945 re-asserts it only if it is still missing after 99985.
+  -- Patch only what is anchored; guard 999945 patches the final plan
+  -- again (idempotently) after every later anchor exists.
   IF position('''outbound_suppressions''' IN def) = 0
      AND position('''outbound_destinations'', ' IN def) > 0 THEN
     def := replace(def, '''outbound_destinations'', ',

@@ -66,10 +66,13 @@ interval from settings) runs one bounded pass:
   are refreshed automatically through the framework engine
   (`oauthRefreshAuto`); failures keep the 99994 visible
   record/audit/alert. The connection test also refreshes before use.
-- Adaptive backoff: a 429/503 answer defers the delivery by the
-  provider `Retry-After` (bounded by base/ceiling settings) or
-  exponential backoff with deterministic jitter, without burning the
-  attempt (`outbound_defer_adaptive`). The OAuth token call and the
+- Adaptive backoff: a 429/503 answer carrying a provider
+  `Retry-After` defers the delivery by that delay (bounded by
+  base/ceiling settings, exponential backoff with deterministic jitter
+  as the floor), without burning the attempt
+  (`outbound_defer_adaptive`). Without a `Retry-After` the normal
+  channel backoff and `max_attempts` apply, so a persistently failing
+  recipient still ends dead. The OAuth token call and the
   external-integrations pinned fetch retry 429 the same bounded way; a
   long Retry-After is honoured by not retrying inline.
 - Circuit: half-open probe through the one connection test, outcome

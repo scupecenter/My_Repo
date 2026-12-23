@@ -2,13 +2,13 @@
 -- carrier #4378): late binding for migration 12702.
 -- Mirror: db/sql/999945_outbound_suppression_self_healing_guard.sql
 -- (kept byte-identical).
--- 12702 replays before 612 (outbound_deliveries), 4038 (its channel
--- column), 9639 (settings_registry) and 151 (which recreates
--- data_reset_plan) in lexicographic migration order, so the outbound
--- enqueue-suppression trigger, the settings-registry declarations for
--- the two keys seeded by 12702 and the final data-reset classification
--- of its four tables are bound here, after all of those exist (the
--- 99991/99993 guard pattern). This guard defines no function or table
+-- 12702 replays before 4038 (the channel column of
+-- outbound_deliveries) and 9639 (settings_registry) in lexicographic
+-- migration order, so the settings-registry declarations for the two
+-- keys seeded by 12702 are bound here, after the registry exists, and
+-- the outbound enqueue-suppression trigger plus the final data-reset
+-- classification of its four tables are re-asserted (the 99991/99993
+-- guard pattern). This guard defines no function or table
 -- and no policy applies to PUBLIC, so the 9997 policy sweep and the
 -- 9998 definer patch stay final. Additive. SAFE TO REPEAT.
 
@@ -37,7 +37,7 @@ ON CONFLICT (key) DO NOTHING;
 
 -- Data reset: suppressions are organisation records (KEEP, with the
 -- outbound destinations); feedback/health are journals (LOG). Patched
--- into the final plan here because 151 recreates it after 12702.
+-- into the final plan here, after 99985 classified mail_suppressions.
 DO $$
 DECLARE def text;
 BEGIN
