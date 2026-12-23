@@ -565,6 +565,8 @@ export const OPS_CATALOGUE: { key: string; group: string; unit: string; default:
   { key: 'rate.export_per_minute', group: 'rates', unit: 'per_minute', default: 10, min: 0, max: 600 },
   { key: 'rate.import_per_minute', group: 'rates', unit: 'per_minute', default: 10, min: 0, max: 600 },
   { key: 'rate.search_per_minute', group: 'rates', unit: 'per_minute', default: 60, min: 0, max: 6000 },
+  { key: 'rate.global_per_minute', group: 'rates', unit: 'per_minute', default: 1200, min: 0, max: 60000 },
+  { key: 'rate.global_ip_per_minute', group: 'rates', unit: 'per_minute', default: 6000, min: 0, max: 300000 },
   { key: 'registers.custom_max', group: 'registers', unit: 'registers', default: 20, min: 1, max: 100 },
   { key: 'jobs.alert_lookback_hours', group: 'system', unit: 'hours', default: 24, min: 1, max: 168 },
 ];
@@ -652,7 +654,7 @@ export const productName: { name: string; version: number } = { name: DEFAULT_PR
 export const productNameView = () => ({ name: productName.name, is_default: productName.name === DEFAULT_PRODUCT_NAME, version: productName.version });
 export const identityView = () => ({ ...identity(), brands: [...BRANDS], can_edit: isAdmin() });
 // 10860: Client Setup (client branding + trial period), off by default, in-memory like the product name above.
-export const clientBranding = { enabled: false, client_name: '', short_name: '', primary_color: '', accent_color: '', show_on_login: true, show_in_app: true, show_in_reports: true, show_in_emails: true, footer_text: '', support_email: '', website: '', version: 1, updated_at: null as string | null, updated_by: null as { id: string; display_name: string; employee_id: string | null } | null };
+export const clientBranding = { enabled: false, client_name: '', short_name: '', primary_color: '', accent_color: '', font_family: 'default', default_theme: 'user', show_on_login: true, show_in_app: true, show_in_reports: true, show_in_emails: true, footer_text: '', support_email: '', website: '', version: 1, updated_at: null as string | null, updated_by: null as { id: string; display_name: string; employee_id: string | null } | null };
 export const clientTrial = { enabled: false, duration_days: 30, started_at: null as string | null, demo_data: 'none', demo_seeded_at: null as string | null, show_banner: true, banner_text: '', warn_days: 7, expiry_behaviour: 'notify_only', visible_to: 'all', version: 1, updated_at: null as string | null, updated_by: null as { id: string; display_name: string; employee_id: string | null } | null };
 export const trialDerived = () => {
   if (!clientTrial.enabled) return { status: 'disabled', ends_at: null, days_remaining: null };

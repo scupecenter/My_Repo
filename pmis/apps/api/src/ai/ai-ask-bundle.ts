@@ -18,6 +18,8 @@ export const askContextBody = z
     filters: z.object({ state: z.union([z.string().max(120), z.number(), z.boolean()]).optional(), status: z.union([z.string().max(120), z.number(), z.boolean()]).optional(), region: z.union([z.string().max(120), z.number(), z.boolean()]).optional(), site_code: z.union([z.string().max(120), z.number(), z.boolean()]).optional(), register_key: z.union([z.string().max(120), z.number(), z.boolean()]).optional(), record_type: z.union([z.string().max(120), z.number(), z.boolean()]).optional(), doc_type: z.union([z.string().max(120), z.number(), z.boolean()]).optional(), doc_type_code: z.union([z.string().max(120), z.number(), z.boolean()]).optional(), company_type: z.union([z.string().max(120), z.number(), z.boolean()]).optional(), item_group: z.union([z.string().max(120), z.number(), z.boolean()]).optional(), q: z.union([z.string().max(120), z.number(), z.boolean()]).optional() }).strict().default({}),
     period: z.object({ from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).strict().optional(),
     language: z.enum(["ar", "en"]).optional(),
+    /** PMO39: the one project this question is scoped to (server-enforced membership + record filter). */
+    project_id: z.string().uuid().optional(),
   })
   .strict();
 export type AskContext = z.infer<typeof askContextBody>;
