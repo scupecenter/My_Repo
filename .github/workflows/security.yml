@@ -36,21 +36,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      # Fetch only the diff range: a pull request needs its own commits
-      # plus the merge base parent, a merge-queue group its merge commit;
-      # push/schedule keep the whole history for the full-history scan.
-      - if: github.event_name == 'pull_request'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
-        with:
-          persist-credentials: false
-          fetch-depth: ${{ github.event.pull_request.commits }}
-      - if: github.event_name == 'merge_group'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
-        with:
-          persist-credentials: false
-          fetch-depth: 2
-      - if: github.event_name != 'pull_request' && github.event_name != 'merge_group'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
+      # Full history (fetch-depth: 0) for every event. A shallow fetch
+      # truncates ancestry at a boundary commit, so on union pull requests
+      # (a branch that merged main in) gitleaks treats that boundary commit
+      # as a root and scans its entire tree as if newly added, falsely
+      # flagging pre-existing content. With complete history the
+      # HEAD^1..HEAD range below contains exactly the pull request commits.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
         with:
           persist-credentials: false
           fetch-depth: 0
@@ -76,7 +68,6 @@ jobs:
       - name: Scan the pull request commits
         if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
         run: |
-          git fetch --deepen=2 origin HEAD 2>/dev/null || true
           gitleaks detect --source . --config .gitleaks.toml --redact --exit-code 1 --log-opts="--no-merges HEAD^1..HEAD"
       # HEAD only: without --log-opts gitleaks scans every fetched ref (--all), so a
       # finding on an unmerged branch fails the main/weekly scan even when the main
