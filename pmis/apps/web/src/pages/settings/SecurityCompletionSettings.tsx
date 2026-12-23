@@ -7,6 +7,7 @@ import {
 } from '@/api/securityCompletion';
 import { errText } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 /**
  * Security completion (99985) on the Mail settings screen: the sealed-secret
@@ -67,9 +68,18 @@ export function SecurityCompletionSettings() {
   const [guardDraft, setGuardDraft] = useState<BuildGuardCfg | null>(null);
   const shownGuard = guardDraft ?? guardCfg;
   const reasonOk = reason.trim().length >= 3;
+  const bounceDirty = draft !== null && cfg !== undefined && JSON.stringify(draft) !== JSON.stringify(cfg);
+  const guardDirty = guardDraft !== null && JSON.stringify(guardDraft) !== JSON.stringify(guardCfg);
 
   return (
     <div className="space-y-4" data-testid="security-completion-settings">
+      <UnsavedGuard scope="settings" dirty={bounceDirty || guardDirty} label={t('ui.guard_settings')} needsReason
+        onSave={async (why) => {
+          const r = why.trim().length >= 3 ? why.trim() : reason.trim();
+          if (bounceDirty && shown) { await saveBounce.mutateAsync({ ...shown, reason: r }); setDraft(null); }
+          if (guardDirty) { await saveGuard.mutateAsync({ ...shownGuard, reason: r }); setGuardDraft(null); }
+          return true;
+        }} />
       <label className="block text-sm">{tt('secc.reason', 'Reason (required for every change below)')}
         <input className="input mt-1 w-full" data-testid="secc-reason" value={reason} maxLength={1000}
           onChange={(e) => setReason(e.target.value)} />

@@ -48292,7 +48292,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/secrets/{key}/rotate": {
+    "/settings/secrets/{key}/rotation": {
         parameters: {
             query?: never;
             header?: never;

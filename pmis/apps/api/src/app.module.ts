@@ -412,7 +412,7 @@ import { Pmo14BenefitsController } from './pmo14/pmo14-benefits.controller';
 import { Pmo14BenefitsService } from './pmo14/pmo14-benefits.service';
 import { IntegrityService } from './logs/integrity.service';
 import { HealthController, MailController } from './mail/mail.controller';
-import { SecurityCompletionController } from './security-completion/security-completion.controller';
+import { SecurityCompletionController } from './settings/security-completion.controller';
 import { SecurityCompletionService } from './security-completion/security-completion.service';
 import { BuildGuardInterceptor } from './security-completion/build-guard.interceptor';
 import { MailService } from './mail/mail.service';

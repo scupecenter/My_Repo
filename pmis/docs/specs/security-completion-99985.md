@@ -18,7 +18,7 @@ check and the provider branch.
   its module (remappable by a settings admin, audited), `secret_can` decides.
 - `GET /settings/secrets` lists only secrets the caller may view, with
   `has_secret`, key id and rotation state — never a value.
-- `POST /settings/secrets/:key/rotate` (step-up + the secret's own edit
+- `POST /settings/secrets/:key/rotation` (step-up + the secret's own edit
   permission, re-checked in the database doors) rewraps every store:
   transport SMTP/VAPID, AI write tokens, mobile push/build secrets, and
   integration vault connections (to the active master key). The bounce

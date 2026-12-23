@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpCode, Param, Post, Put, Req, Res } from '@ne
 import type { Request, Response } from 'express';
 import { Auth, Public } from '../auth/decorators';
 import type { AuthContext } from '../auth/auth.types';
-import { SecurityCompletionService } from './security-completion.service';
+import { SecurityCompletionService } from '../security-completion/security-completion.service';
 
 /**
  * Security completion doors (99985): the secret registry with per-secret
@@ -19,7 +19,7 @@ export class SecurityCompletionController {
     return this.svc.secrets();
   }
 
-  @Post('settings/secrets/:key/rotate')
+  @Post('settings/secrets/:key/rotation')
   @HttpCode(200)
   rotate(@Auth() auth: AuthContext, @Param('key') key: string, @Body() body: unknown) {
     return this.svc.rotateSecret(auth, key, body);

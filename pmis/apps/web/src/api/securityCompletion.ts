@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
 
 /** Security completion (99985): secret registry, mail bounce, build guard. */
-export interface SecretItem {
+interface SecretItem {
   key: string;
   has_secret: boolean;
   module_key: string;
@@ -27,7 +27,7 @@ export interface BounceCfg {
   suppression_days: number;
   rate_limit_per_minute: number;
 }
-export interface Suppression {
+interface Suppression {
   address: string;
   reason: string;
   provider: string;
@@ -38,7 +38,7 @@ export interface Suppression {
   last_at: string;
   expires_at: string | null;
 }
-export interface BuildAttempt {
+interface BuildAttempt {
   door: string;
   platform: string | null;
   outcome: string;
@@ -52,7 +52,7 @@ export const useSecrets = () =>
 export function useRotateSecret() {
   const qc = useQueryClient();
   return useMutation<{ key: string; rotated: boolean; signing_secret_once?: string }, ApiError, { key: string; reason: string }>({
-    mutationFn: ({ key, reason }) => api.post<{ key: string; rotated: boolean; signing_secret_once?: string }>(`/settings/secrets/${encodeURIComponent(key)}/rotate`, { body: { reason } }),
+    mutationFn: ({ key, reason }) => api.post<{ key: string; rotated: boolean; signing_secret_once?: string }>(`/settings/secrets/${encodeURIComponent(key)}/rotation`, { body: { reason } }),
     onSettled: () => void qc.invalidateQueries({ queryKey: ['secrets'] }),
   });
 }
@@ -88,7 +88,7 @@ export interface BuildGuardCfg {
   build_repository: string;
   pat_expires_at: string | null;
 }
-export interface PatVerdict {
+interface PatVerdict {
   verified: boolean;
   repository: string;
   token_kind: string;
