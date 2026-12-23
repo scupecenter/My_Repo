@@ -58,8 +58,8 @@ export interface ExcelSecuritySettings {
 
 export const EXCEL_SECURITY_DEFAULTS: ExcelSecuritySettings = {
   enabled: true,
-  require_signed_template: false,
-  allow_legacy_unsigned: true,
+  require_signed_template: true,
+  allow_legacy_unsigned: false,
   accept_compatible_versions: true,
   compatible_version_lag: 5,
   max_file_bytes: 5 * 1024 * 1024,

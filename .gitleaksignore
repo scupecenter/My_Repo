@@ -15,6 +15,13 @@ pmis/apps/api/test/session-context.test.ts:generic-api-key:85
 pmis/apps/api/test/user-invitations.test.ts:generic-api-key:141
 pmis/apps/api/test/users.test.ts:generic-api-key:183
 pmis/apps/api/test/users.test.ts:generic-api-key:186
+pmis/apps/api/test/ai-foundation.test.ts:generic-api-key:108
+pmis/apps/api/test/excel-security.test.ts:generic-api-key:285
+pmis/apps/api/test/external-integrations.test.ts:generic-api-key:20
+pmis/apps/api/test/inbound-extensions.test.ts:generic-api-key:19
+pmis/apps/api/test/inbound-files.test.ts:generic-api-key:20
+pmis/apps/api/test/sales-readiness.test.ts:generic-api-key:157
+pmis/apps/api/test/sales-readiness.test.ts:generic-api-key:165
 # Git history scan (commit:path:rule:line):
 119733382222067ba68d04ffbc86a91bb85aaa9c:pmis/apps/api/test/calc-admin.test.ts:generic-api-key:339
 119733382222067ba68d04ffbc86a91bb85aaa9c:pmis/apps/api/test/calc-admin.test.ts:generic-api-key:344

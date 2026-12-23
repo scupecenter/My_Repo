@@ -68,7 +68,7 @@ export interface AiPlatformSettings {
 }
 
 export const AI_PLATFORM_DEFAULTS: AiPlatformSettings = {
-  enabled: false, version: 1,
+  enabled: true, version: 1,
   hierarchy: { enabled: false, overrides: [], require_reason: true, preview_required: true },
   kill_switch: {
     enabled: false, global: false, tenants: [], projects: [], capabilities: [], tools: [],
@@ -76,7 +76,7 @@ export const AI_PLATFORM_DEFAULTS: AiPlatformSettings = {
     resume_requires_approval: true, two_person_global: true,
   },
   classification: {
-    enabled: false, default: "internal", max_external: "internal",
+    enabled: true, default: "internal", max_external: "internal",
     sensitive_fields: [], restricted_fields: [], redact_pii: true, block_secrets: true,
     no_training: true, training_opt_in_tenants: [],
     residency: { allowed_regions: [], tenant_regions: {}, allow_fallback_region: false },
@@ -95,21 +95,21 @@ export const AI_PLATFORM_DEFAULTS: AiPlatformSettings = {
     require_plan_approval_for_write: true, require_plan_approval_for_external: true,
     idempotency_required: true, safe_degradation: true,
   },
-  tools: { enabled: false, disabled_tools: [], require_contract: true },
+  tools: { enabled: true, disabled_tools: [], require_contract: true },
   semantic: { enabled: false, metric_version: "v1", unknown_metric: "refuse" },
   security: {
-    enabled: false, prompt_injection_guard: true, output_sanitization: true,
+    enabled: true, prompt_injection_guard: true, output_sanitization: true,
     cache_ttl_seconds: 60, deletion_propagation_hours: 24,
     file_scan: { enabled: false, max_bytes: 20_000_000, allowed_mime: ["application/pdf", "image/jpeg", "image/png", "image/webp", "text/plain"], block_active_content: true },
     consumption: { max_tokens_per_request: 0, max_cost_per_request: 0, max_agent_steps: 8 },
     supply_chain: { require_inventory: true, allowed_providers: [] },
   },
-  limits: { max_records: 0, max_cost_per_day: 0, max_cost_per_month: 0, max_latency_ms: 0, alert_at_pct: 80, estimated_cost_per_1k_tokens: 0 },
+  limits: { max_records: 0, max_cost_per_day: 50, max_cost_per_month: 0, max_latency_ms: 0, alert_at_pct: 80, estimated_cost_per_1k_tokens: 0.01 },
 };
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => !!v && typeof v === "object" && !Array.isArray(v);
-/** Deep-merge a stored (possibly partial / absent) platform object over the off-by-default defaults. Arrays replace. */
+/** Deep-merge a stored (possibly partial / absent) platform object over the secure defaults (governance on, finite daily cap; an admin may raise the cap or remove it with 0 in Settings). Arrays replace. */
 export function normalizePlatform(raw: unknown): AiPlatformSettings {
   const merge = (base: unknown, over: unknown): unknown => {
     if (!isObj(base) || !isObj(over)) return over === undefined ? base : over;
@@ -592,6 +592,48 @@ export function costBudget(p: AiPlatformSettings, spentToday: number, limit: num
   if (limit <= 0) return { spent_today: spent, limit, remaining: null, alert_at_pct: p.limits.alert_at_pct, state: "unlimited" };
   const state = spent >= limit ? "soft_stop" : spent >= (limit * p.limits.alert_at_pct) / 100 ? "alert" : "ok";
   return { spent_today: spent, limit, remaining: Math.max(0, limit - spent), alert_at_pct: p.limits.alert_at_pct, state };
+}
+
+/**
+ * Live estimated-cost counter for the current UTC day (soft stop). The durable
+ * source is the ai_calls audit (migration 9993: estimated_cost per call, summed
+ * by ai_cost_today); this in-process counter is only a cache of that sum plus
+ * calls finished in this process. mergeDurable() rehydrates it from the
+ * database sum, so a restart or a second instance never re-zeroes the day:
+ * the merged value is the greater of the two, never a step back.
+ */
+export class AiCostMeter {
+  private day = "";
+  private spent = 0;
+  private calls = 0;
+  private roll(now: Date = new Date()): void {
+    const today = now.toISOString().slice(0, 10);
+    if (today !== this.day) { this.day = today; this.spent = 0; this.calls = 0; }
+  }
+  record(estimatedCost: number): void {
+    this.roll();
+    if (Number.isFinite(estimatedCost) && estimatedCost > 0) this.spent += estimatedCost;
+    this.calls += 1;
+  }
+  /** Merge the durable database sum of one UTC day; a stale day is ignored. */
+  mergeDurable(day: string, spent: number, calls: number): number {
+    this.roll();
+    if (day !== this.day) return this.spent;
+    if (Number.isFinite(spent) && spent > this.spent) this.spent = spent;
+    if (Number.isFinite(calls) && calls > this.calls) this.calls = Math.floor(calls);
+    return this.spent;
+  }
+  spentToday(): number { this.roll(); return this.spent; }
+  snapshot(p: AiPlatformSettings, limit: number): Record<string, unknown> {
+    this.roll();
+    return { day: this.day, calls: this.calls, durable: true, ...costBudget(p, this.spent, limit) };
+  }
+}
+
+/** Estimated cost of one call from its byte sizes at a per-1k-token price (about 4 bytes per token). */
+export function estimateCallCost(requestBytes: number, responseBytes: number, costPer1kTokens: number): number {
+  if (costPer1kTokens <= 0) return 0;
+  return ((Math.max(0, requestBytes) + Math.max(0, responseBytes)) / 4 / 1000) * costPer1kTokens;
 }
 
 export interface AiPlatformGateInput extends AiPlatformContext {

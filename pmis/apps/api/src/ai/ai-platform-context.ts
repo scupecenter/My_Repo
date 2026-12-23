@@ -1,6 +1,7 @@
 import { Prisma } from "../generated/prisma/client";
 import type { DbService } from "../db/db.service";
-import { costBudget, type AiPlatformContext, type AiPlatformSettings } from "./ai-platform";
+import { costBudget, estimateCallCost, type AiPlatformContext, type AiPlatformSettings } from "./ai-platform";
+export { estimateCallCost } from "./ai-platform";
 
 /**
  * The real caller context for the AI platform gate, resolved inside the request
@@ -86,12 +87,6 @@ export function settledCallCost(requestBytes: number, responseBytes: number, att
   if (!attemptPrices.length) return 0;
   return attemptPrices.reduce((sum, per1k) => sum + estimateCallCost(requestBytes, 0, per1k), 0)
     + estimateCallCost(0, responseBytes, attemptPrices[attemptPrices.length - 1]!);
-}
-
-/** Estimated cost of one call from its byte sizes at a per-1k-token price (about 4 bytes per token). */
-export function estimateCallCost(requestBytes: number, responseBytes: number, costPer1kTokens: number): number {
-  if (costPer1kTokens <= 0) return 0;
-  return ((requestBytes + responseBytes) / 4 / 1000) * costPer1kTokens;
 }
 
 /**
