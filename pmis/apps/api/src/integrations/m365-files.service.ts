@@ -944,8 +944,8 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
     const folder = b.folder_path ?? this.rootPath(ctx.cfg);
     const item = await this.uploadBytes(ctx, folder, undefined, name, bytes,
       'text/plain; charset=utf-8', 'fail');
-    let downloadedSha = '';
-    let downloadedBytes = 0;
+    let downloadedSha: string;
+    let downloadedBytes: number;
     let deleted = false;
     try {
       const { data } = await this.graph(ctx, 'GET',
