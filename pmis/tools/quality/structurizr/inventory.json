@@ -148,9 +148,9 @@
   "openapiOperations": 2779,
   "settingsControllersOutsideSettings": [],
   "ratchet": {
-    "rawQueryFiles": 266,
+    "rawQueryFiles": 248,
     "rawExecuteFiles": 94,
-    "dbServiceFiles": 325,
+    "dbServiceFiles": 306,
     "fetchInPageFiles": 15
   }
 }
