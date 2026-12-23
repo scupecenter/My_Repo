@@ -85,8 +85,8 @@ flowchart TB
 
 | Container | Component | Description |
 |---|---|---|
-| Web App | Pages | src/pages (908 files) |
-| Web App | API Clients | src/api (212 files) + generated schema.d.ts from OpenAPI |
+| Web App | Pages | src/pages (910 files) |
+| Web App | API Clients | src/api (213 files) + generated schema.d.ts from OpenAPI |
 | Web App | Mocks | src/mocks (85 files) - dev/test only, must not ship as behaviour |
 | Connect Mobile Library | Offline Sync | src/sync.ts, offline.ts, offline-store.ts |
 | Connect Mobile Library | Push | src/push.ts |
@@ -105,9 +105,9 @@ flowchart TB
 | API | DB Access | db (9): DbService ratchet baseline 325 files (sales-readiness, pmo-risk, pmo-predictive, rollout-plan, pmo-governance, client-setup, the trial gate, pmo-features, pmo-foundation, pmo-path, contract-lifecycle and templates go through the platform DbDoorService), $queryRaw ratchet baseline 266 files, DbCallService gateway in 5 files |
 | API | Connect Mobile API | connect-mobile (6), push, connect-advanced, connect-ask |
 | Worker | - | Same API binary, PROCESS_ROLE=worker, no HTTP port (src/main.ts) |
-| Database | - | PostgreSQL 16, RLS, definer functions, audit; 238 Prisma models, 35 enums; 1045 migrations + 1045 numbered db/sql mirrors |
+| Database | - | PostgreSQL 16, RLS, definer functions, audit; 238 Prisma models, 35 enums; 1048 migrations + 1048 numbered db/sql mirrors |
 | Object Storage | - | Documents/photos; MinIO template in infra, @aws-sdk/client-s3 in api deps |
-| OpenAPI Contract | - | pmis/contracts/openapi.yaml: 2218 paths, 2774 operations, 5.56 MB |
+| OpenAPI Contract | - | pmis/contracts/openapi.yaml: 2243 paths, 2803 operations, 5.59 MB |
 | Shared Contracts Package | - | pmis/packages/contracts: 16 files, src/index.ts 11 KB |
 
 ## Relationships
