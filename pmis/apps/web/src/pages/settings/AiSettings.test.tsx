@@ -51,6 +51,21 @@ describe('Settings > AI', () => {
     expect(screen.getByTestId('aiset-calls')).toBeInTheDocument();
   });
 
+  it('report feature switches and structured governance editors render instead of JSON (99987)', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    renderSettings();
+    for (const f of ['report_summary', 'report_anomaly', 'report_variance', 'report_nl_query'])
+      expect(await screen.findByTestId(`aiset-f-${f}`)).toBeInTheDocument();
+    expect(screen.queryByTestId('aiset-platform-json')).not.toBeInTheDocument();
+    await u.click(screen.getByTestId('aiset-gov-registry-entries-add'));
+    expect(await screen.findByTestId('aiset-gov-entry-0-model')).toBeInTheDocument();
+    await u.type(screen.getByTestId('aiset-gov-entry-0-model'), 'good-model');
+    await u.click(screen.getByTestId('aiset-gov-routing-rules-add'));
+    expect(await screen.findByTestId('aiset-gov-rule-0-sensitivity')).toBeInTheDocument();
+    expect(screen.getByTestId('aiset-gov-allowed-sources')).toBeInTheDocument();
+  });
+
   it('the kill switch puts the mode back to off with a reason', async () => {
     const u = userEvent.setup();
     await signIn('pm');

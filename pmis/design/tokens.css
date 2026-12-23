@@ -891,15 +891,15 @@
   --link:#78A9FF; --primary:#0F62FE; --primaryHover:#0353E9; --primaryInk:#FFFFFF;
 }
 
-/* Carbon foundation: IBM Carbon spacing (2/4/8/12/16/24/32/40/48/64), control and
-   DataTable row sizes (xs 24, sm 32, md 40, lg 48, xl 64) and square corners.
-   Comfortable presents at Carbon lg rows, compact at sm; stored density values and
-   every setting keep their meaning. Dashboard geometry is untouched. */
+/* Density lengths: spacing steps, control and table row sizes (xs 24, sm 32,
+   md 40, lg 48, xl 64). Comfortable presents at lg rows, compact at sm; stored
+   density values and every setting keep their meaning. Corners come from the
+   surface tokens at the end of this file (executive soft, operational precise). */
 :root{
   --cds-spacing-01:2px; --cds-spacing-02:4px; --cds-spacing-03:8px; --cds-spacing-04:12px;
   --cds-spacing-05:16px; --cds-spacing-06:24px; --cds-spacing-07:32px; --cds-spacing-08:40px;
   --cds-spacing-09:48px; --cds-spacing-10:64px;
-  --cds-radius:0px; --cds-focus-width:2px;
+  --cds-radius:var(--surface-radius-control); --cds-focus-width:2px;
   --ui-control-h:40px; --ui-control-h-sm:32px; --ui-control-h-xs:24px;
   --ui-row-h:48px; --ui-cell-pad-block:14px; --ui-cell-pad-inline:16px;
   --ui-menu-item-pad-block:10px; --ui-menu-min-w:256px; --ui-tab-h:40px; --ui-dialog-w:512px;
@@ -946,4 +946,49 @@
   --ui-control-h-lg:40px;
   --ui-segment-pad-block:4px;
   --ui-action-list-pad-block:5px;
+}
+
+/* Owned design system (DS-4 completion): ONE semantic token set over Radix + Tailwind.
+   Neither Carbon nor Material as-is: colours, spacing, type and state meanings above are
+   the single source, and the two presentation surfaces below only re-decide geometry,
+   density, radius and shadow from those same tokens. Executive (dashboard, reports):
+   soft corners, light shadow, roomier cards. Operational (registers, settings, forms):
+   high density, precise borders, flatter cards. No surface redefines a colour or a
+   status meaning, so every brand profile, light/dark and Arabic RTL keep working.
+   A screen opts in with data-surface="executive|operational"; the operational values
+   are also the :root default, so unmarked screens are operational, never unstyled.
+   The Dashboard is an executive surface inside this system, not an exception to it. */
+:root{
+  --surface-bg:var(--bg); --surface-card-bg:var(--card); --surface-raised-bg:var(--card2);
+  --surface-hover-bg:var(--hover); --surface-text:var(--ink); --surface-text-muted:var(--mute);
+  --surface-text-faint:var(--faint); --surface-border:var(--line);
+  --surface-border-strong:var(--line-strong); --surface-accent:var(--accent);
+  --surface-accent-ink:var(--accentInk); --surface-accent-soft:var(--accentSoft);
+  --surface-accent-text:var(--accentText); --surface-link:var(--link);
+  --surface-focus-ring:var(--ui-focus-ring-color);
+  --surface-state-done-fg:var(--state-done-fg); --surface-state-done-bg:var(--state-done-bg);
+  --surface-state-progress-fg:var(--state-progress-fg); --surface-state-progress-bg:var(--state-progress-bg);
+  --surface-state-late-fg:var(--state-late-fg); --surface-state-late-bg:var(--state-late-bg);
+  --surface-state-locked-fg:var(--state-locked-fg); --surface-state-locked-bg:var(--state-locked-bg);
+  --surface-font:var(--font); --surface-font-size:var(--text-sm);
+  --surface-heading-weight:var(--ui-font-weight-bold);
+  --surface-label-weight:var(--ui-font-weight-semibold);
+}
+:root,[data-surface=operational]{
+  --surface-radius-card:var(--radius-3); --surface-radius-control:var(--radius-2);
+  --surface-radius-raised:var(--radius-4);
+  --surface-shadow-card:none; --surface-shadow-raised:var(--shadow-sm);
+  --surface-pad-card:var(--space-4); --surface-gap:var(--space-3);
+  --surface-control-h:var(--ui-control-h); --surface-row-h:var(--ui-row-h);
+  --surface-cell-pad-block:var(--ui-cell-pad-block);
+  --surface-cell-pad-inline:var(--ui-cell-pad-inline);
+}
+[data-surface=executive]{
+  --surface-radius-card:var(--radius-6); --surface-radius-control:var(--radius-4);
+  --surface-radius-raised:var(--radius-5);
+  --surface-shadow-card:var(--shadow-sm); --surface-shadow-raised:var(--shadow-md);
+  --surface-pad-card:var(--space-5); --surface-gap:var(--space-4);
+  --surface-control-h:40px; --surface-row-h:48px;
+  --surface-cell-pad-block:14px; --surface-cell-pad-inline:16px;
+  --surface-font-size:var(--text-base);
 }
