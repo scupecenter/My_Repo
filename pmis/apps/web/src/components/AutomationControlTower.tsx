@@ -10,9 +10,12 @@ import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 /**
  * Automation Control Tower (99962): loops, jobs, connectors, escalation,
- * health and the four rule engines on one screen, with enable/disable and
- * retry (admin.settings edit, reason required, audited in the database).
- * Arabic/English through the automationTower i18n namespace.
+ * health and the four rule engines as one section of the existing Automation
+ * screen (AutomationCentre), with enable/disable and retry (admin.settings
+ * edit, reason required, audited; settings written through the one
+ * settings-engine door). Decision 520 guardrail 2: no new settings page;
+ * the key is declared in settings_registry. Arabic/English through the
+ * automationTower i18n namespace.
  */
 export function AutomationControlTower() {
   const { t, i18n } = useTranslation();

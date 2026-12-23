@@ -1,6 +1,7 @@
 /**
- * The one unified rules engine facade (99962) over the four rule engines that
- * already exist and keep their own storage, save doors and evaluation:
+ * Adapters over the four rule engines that already exist (99962): this module
+ * is not a rule engine and evaluates nothing. The four engines keep their own
+ * storage, save doors and evaluation:
  *   automation_flows (4297, admin_automation_flow_save / automation_flows_json)
  *   alert_rules      (0342, admin_alert_rule_save / alert_rules_json)
  *   derive_rules     (0363, admin_save_derive_rules / derive_rules_json)
@@ -9,7 +10,9 @@
  * normalises a rule row of any of them into one shape, and applies the unified
  * settings (automation.control_tower: per-engine enabled + priority) without
  * changing any engine's own behaviour. Existing doors are untouched; the
- * Control Tower and the silent-failure monitor read through here.
+ * Control Tower and the silent-failure monitor read through here. Decision
+ * 520 single-owner: extend the one Event -> Condition -> Action engine for
+ * new rule behaviour, never add another engine beside these adapters.
  */
 export const RULE_ENGINE_KEYS = ['automation_flows', 'alert_rules', 'derive_rules', 'link_triggers'] as const;
 export type RuleEngineKey = (typeof RULE_ENGINE_KEYS)[number];

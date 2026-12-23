@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   normalizeRule, normalizeTowerSettings, orderedEngines, RULE_ENGINE_ADAPTERS, TOWER_DEFAULTS,
-} from '../src/automation-tower/rules-engine';
+} from '../src/automation-tower/engine-adapters';
 import { classifyConnector, classifyJob, healthWord, shouldNotify } from '../src/automation-tower/silent-failure';
 import { RETRYABLE_CODES } from '../src/automation-tower/automation-tower.service';
 import { JOB_REGISTRY_CODES } from '../src/jobs/job-gate';
@@ -88,5 +88,10 @@ describe('silent failure classification (99962)', () => {
     expect(mig).toContain("'silent_failure_monitor'");
     expect(mig).toContain('automation.control_tower');
     expect(mig).toContain('silent_failure_scan()');
+    // Decision 520: no per-feature write door; the key is declared in the
+    // registry and written through the one settings-engine door.
+    expect(mig).not.toContain('admin_set_automation_tower');
+    expect(mig).toContain("'admin_save_setting'");
+    expect(mig).toContain('automation.control_tower');
   });
 });

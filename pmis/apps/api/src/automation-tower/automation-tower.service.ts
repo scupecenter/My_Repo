@@ -7,6 +7,8 @@ import { APP_CONFIG, type AppConfig } from '../config/config';
 import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { DbCallService, readDoorNumber } from '../db/db-call.service';
+import { SettingsEngineService } from '../settings/settings-engine.service';
 import { AutomationFlowsService } from '../jobs/automation-flows.service';
 import { gated } from '../jobs/job-gate';
 import { JobRegistryService } from '../jobs/job-registry.service';
@@ -16,7 +18,7 @@ import { classifyConnector, classifyJob, healthWord, type JobSubject } from './s
 import {
   normalizeRule, normalizeTowerSettings, orderedEngines, RULE_ENGINE_ADAPTERS,
   type RuleEngineKey, type TowerSettings,
-} from './rules-engine';
+} from './engine-adapters';
 
 const reason = z.string().trim().min(3).max(1000);
 const settingsBody = z.object({
@@ -45,9 +47,12 @@ export const RETRYABLE_CODES = [
  * Automation Control Tower (99962): one read model over loops, jobs,
  * connectors, escalation, health and the four rule engines, plus the unified
  * settings door, the existing job-registry switch, and audited retry through
- * the existing runners. It owns no second store: settings, alerts and audit
- * live in the database doors of migration 99962; rule saves stay on each
- * engine's own door (see rules-engine.ts adapters).
+ * the existing runners. It owns no second store: settings are declared in
+ * settings_registry and written through the one settings-engine door
+ * (decision 520 guardrail 2, no per-feature write door), alerts and
+ * audit live in the database doors of migration 99962, every statement runs
+ * through DbCallService in db/ (decision 520 area 4), and rule saves stay on
+ * each engine's own door (see engine-adapters.ts).
  */
 @Injectable()
 export class AutomationTowerService {
@@ -57,6 +62,8 @@ export class AutomationTowerService {
 
   constructor(
     private readonly db: DbService,
+    private readonly door: DbCallService,
+    private readonly settingsEngine: SettingsEngineService,
     private readonly access: AccessService,
     private readonly registry: JobRegistryService,
     private readonly runs: JobRunsService,
@@ -93,21 +100,20 @@ export class AutomationTowerService {
 
   /** One recorded scan pass; the database function owns alerting and audit. */
   scanNow(): Promise<number | null> {
-    return this.runs.run('silent_failure_monitor', async (tx) =>
-      Number((await tx.$queryRaw<{ n: bigint }[]>`SELECT silent_failure_scan() AS n`)[0]?.n ?? 0));
+    return this.runs.run('silent_failure_monitor', (tx) =>
+      readDoorNumber(tx, Prisma.sql`SELECT silent_failure_scan() AS n`));
   }
 
   async cfg(): Promise<TowerSettings> {
-    const rows = await this.db.client.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT automation_tower_cfg() AS j`);
-    return normalizeTowerSettings(rows[0]?.j);
+    return normalizeTowerSettings(
+      await this.door.jsonOr<unknown>(Prisma.sql`SELECT automation_tower_cfg() AS j`, null));
   }
 
   private async engineRules(key: RuleEngineKey, settings: TowerSettings) {
     const adapter = RULE_ENGINE_ADAPTERS.find((a) => a.key === key)!;
     try {
-      const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>(
-        Prisma.sql`SELECT ${Prisma.raw(adapter.list_sql)} AS j`);
-      const j = (rows[0]?.j ?? {}) as Record<string, unknown>;
+      const j = (await this.door.jsonOr<unknown>(
+        Prisma.sql`SELECT ${Prisma.raw(adapter.list_sql)} AS j`, {})) as Record<string, unknown>;
       const list = (Array.isArray(j) ? j : (j.rules ?? j.items ?? [])) as Record<string, unknown>[];
       const rules = (Array.isArray(list) ? list : []).map((r) => normalizeRule(key, r ?? {}, settings));
       return { ...adapter, setting: settings.engines[key], rules, total: rules.length,
@@ -122,9 +128,9 @@ export class AutomationTowerService {
     const settings = await this.cfg();
     const now = new Date();
     const registry = await this.registry.list() as { version?: number; can_edit?: boolean; items?: Record<string, unknown>[] };
-    const runRows = await this.db.tx.$queryRaw<{
+    const runRows = await this.door.rows<{
       name: string; last_heartbeat: Date | null; last_success: Date | null; last_outcome: string | null;
-    }[]>(Prisma.sql`
+    }>(Prisma.sql`
       SELECT r.code AS name,
              (SELECT max(started_at) FROM job_runs x WHERE x.name = r.code) AS last_heartbeat,
              (SELECT max(finished_at) FROM job_runs x WHERE x.name = r.code AND x.outcome = 'ok') AS last_success,
@@ -141,17 +147,17 @@ export class AutomationTowerService {
       return { ...item, ...subject, ...classifyJob(subject, settings, now),
                retryable: (RETRYABLE_CODES as readonly string[]).includes(subject.code) };
     });
-    const connectors = (await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
+    const connectors = (await this.door.rows<Record<string, unknown>>(Prisma.sql`
       SELECT key, kind, display_name_en, display_name_ar, state, health, error_code, last_seen_at, error_since
         FROM pmo_connectors ORDER BY sort_order, key`).catch(() => [] as Record<string, unknown>[]))
       .map((c) => ({ ...c, last_seen_at: c.last_seen_at instanceof Date ? c.last_seen_at.toISOString() : c.last_seen_at,
                       freshness: classifyConnector(
                         c.last_seen_at instanceof Date ? c.last_seen_at.toISOString() : (c.last_seen_at as string | null), settings, now) }));
-    const escalation = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
-      SELECT coalesce((SELECT value FROM settings WHERE key = 'notifications.escalation'), '[]'::jsonb) AS j`)
-      .then((r) => r[0]?.j ?? []).catch(() => []);
-    const alerts = await this.db.tx.$queryRaw<{ j: { open: number; items: unknown[] } }[]>(
-      Prisma.sql`SELECT automation_silent_alerts_json() AS j`).then((r) => r[0]!.j).catch(() => ({ open: 0, items: [] }));
+    const escalation = await this.door.jsonOr<unknown>(Prisma.sql`
+      SELECT coalesce((SELECT value FROM settings WHERE key = 'notifications.escalation'), '[]'::jsonb) AS j`, [])
+      .catch(() => []);
+    const alerts = await this.door.json<{ open: number; items: unknown[] }>(
+      Prisma.sql`SELECT automation_silent_alerts_json() AS j`).catch(() => ({ open: 0, items: [] }));
     const engines = [];
     for (const a of orderedEngines(settings)) engines.push(await this.engineRules(a.key, settings));
     return {
@@ -169,12 +175,26 @@ export class AutomationTowerService {
     };
   }
 
-  async setSettings(raw: unknown) {
+  /**
+   * Save through the one settings-engine write door: the partial body is
+   * merged over the current declared value here (zod bounds above), then the
+   * complete object is written as automation.control_tower with the reason;
+   * the engine enforces the registry declaration, its audit policy (step-up
+   * declared) and the audit row. No per-feature write door exists.
+   */
+  async setSettings(auth: AuthContext, raw: unknown) {
     await this.access.requireAdmin('settings', 'edit');
     const b = parse(settingsBody, raw);
-    const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
-      SELECT admin_set_automation_tower_settings(${JSON.stringify(b.settings)}::jsonb, ${b.reason}::text) AS j`);
-    return rows[0]!.j;
+    const cur = await this.cfg();
+    const engines = { ...cur.engines };
+    for (const [key, v] of Object.entries(b.settings.engines ?? {})) {
+      const k = key as RuleEngineKey;
+      engines[k] = { ...engines[k], ...v };
+    }
+    const value: TowerSettings = { ...cur, ...b.settings, engines };
+    await this.settingsEngine.save(auth,
+      { key: 'automation.control_tower', scope: 'global', value, reason: b.reason }, undefined);
+    return this.door.json(Prisma.sql`SELECT automation_tower_settings_json() AS j`);
   }
 
   /** Enable/disable one loop through the existing audited registry door. */
@@ -196,7 +216,7 @@ export class AutomationTowerService {
       throw problems.validation([{ path: '/code', code: 'invalid',
         message: `Retry is available for: ${RETRYABLE_CODES.join(', ')}.` }]);
     }
-    await this.db.tx.$queryRaw(Prisma.sql`
+    await this.door.json(Prisma.sql`
       SELECT log_audit_write('automation_tower_retry', 'job', ${b.code}::text, NULL,
         ${JSON.stringify({ code: b.code, by: auth.user.id })}::jsonb, ${b.reason}::text) AS j`);
     const result = b.code === 'daily' ? await this.jobs.runOnce()

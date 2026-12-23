@@ -1,4 +1,4 @@
--- 99962_automation_control_tower: one unified rules-engine settings door over
+-- 99962_automation_control_tower: one declared settings key over
 -- the four existing rule engines (automation flows 4297, alert rules 0342,
 -- derive rules 0363, link triggers 0629), silent-failure monitoring for jobs /
 -- loops / connectors / automation, and the Automation Control Tower read model.
@@ -17,15 +17,15 @@ SELECT set_config('app.region_ids', '*', true);
 INSERT INTO public.settings (key, value, description, updated_at)
 VALUES ('automation.control_tower',
   '{"enabled": true, "silent_enabled": true, "notify_admins": true, "heartbeat_stale_minutes": 180, "success_stale_hours": 48, "connector_stale_hours": 48, "alert_repeat_hours": 24, "scan_interval_minutes": 15, "engines": {"automation_flows": {"enabled": true, "priority": 10}, "alert_rules": {"enabled": true, "priority": 20}, "derive_rules": {"enabled": true, "priority": 30}, "link_triggers": {"enabled": true, "priority": 40}}}'::jsonb,
-  'Automation Control Tower: unified rule-engine switches/priorities and silent-failure thresholds (99962). Changed only through admin_set_automation_tower_settings.', now())
+  'Automation Control Tower: unified rule-engine switches/priorities and silent-failure thresholds (99962). Changed only through the settings-engine write door (admin_save_setting).', now())
 ON CONFLICT (key) DO NOTHING;
 
 -- Central settings registry (9639): declare the seeded key once with its complete
 -- seed default, owner door, screen and consumers, so completeness stays empty.
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
-  ('automation.control_tower', 'automation', 'object', '{"enabled": true, "silent_enabled": true, "notify_admins": true, "heartbeat_stale_minutes": 180, "success_stale_hours": 48, "connector_stale_hours": 48, "alert_repeat_hours": 24, "scan_interval_minutes": 15, "engines": {"automation_flows": {"enabled": true, "priority": 10}, "alert_rules": {"enabled": true, "priority": 20}, "derive_rules": {"enabled": true, "priority": 30}, "link_triggers": {"enabled": true, "priority": 40}}}'::jsonb, 'admin_set_automation_tower_settings', '/settings/automation-tower', 'Automation Control Tower (migration 99962): unified rule-engine switches and priorities plus silent-failure thresholds for jobs, loops, connectors and automation. Defaults preserve today''s behaviour (all on).',
-   'automation control tower (99962): key seeded by this migration, declared with its complete seed default', now(), ARRAY['global'], '{"required_keys":["enabled","silent_enabled","notify_admins","heartbeat_stale_minutes","success_stale_hours","connector_stale_hours","alert_repeat_hours","scan_interval_minutes","engines"]}'::jsonb, '{"control":"json","section":"automation-tower","label_en":"Automation Control Tower","label_ar":"برج مراقبة الأتمتة","order":102}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/automation-tower","en":"Automation Control Tower screen","ar":"شاشة برج مراقبة الأتمتة"}]'::jsonb)
+  ('automation.control_tower', 'automation', 'object', '{"enabled": true, "silent_enabled": true, "notify_admins": true, "heartbeat_stale_minutes": 180, "success_stale_hours": 48, "connector_stale_hours": 48, "alert_repeat_hours": 24, "scan_interval_minutes": 15, "engines": {"automation_flows": {"enabled": true, "priority": 10}, "alert_rules": {"enabled": true, "priority": 20}, "derive_rules": {"enabled": true, "priority": 30}, "link_triggers": {"enabled": true, "priority": 40}}}'::jsonb, 'admin_save_setting', '/settings/alerts/automation', 'Automation Control Tower (migration 99962): unified rule-engine switches and priorities plus silent-failure thresholds for jobs, loops, connectors and automation. Defaults preserve today''s behaviour (all on).',
+   'automation control tower (99962): key seeded by this migration, declared with its complete seed default', now(), ARRAY['global'], '{"required_keys":["enabled","silent_enabled","notify_admins","heartbeat_stale_minutes","success_stale_hours","connector_stale_hours","alert_repeat_hours","scan_interval_minutes","engines"]}'::jsonb, '{"control":"json","section":"alerts/automation","label_en":"Automation Control Tower","label_ar":"برج مراقبة الأتمتة","order":102}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/alerts/automation","en":"Automation screen, Control Tower section","ar":"شاشة الأتمتة، قسم برج المراقبة"}]'::jsonb)
 ON CONFLICT (key) DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS public.automation_silent_alerts (
@@ -90,70 +90,12 @@ BEGIN
     'can_edit', public.app_actor_is_admin('settings', 'edit'));
 END $$;
 
-CREATE OR REPLACE FUNCTION admin_set_automation_tower_settings(p jsonb, p_reason text) RETURNS jsonb
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE cur jsonb; nxt jsonb; bad text; k text; eng text; ev jsonb;
-BEGIN
-  IF NOT public.app_actor_is_admin('settings', 'edit') THEN
-    RAISE EXCEPTION 'action_forbidden' USING ERRCODE = 'insufficient_privilege'; END IF;
-  IF p_reason IS NULL OR char_length(btrim(p_reason)) < 3 OR char_length(btrim(p_reason)) > 1000 THEN
-    RAISE EXCEPTION 'a reason of 3 to 1000 characters is required' USING ERRCODE = 'check_violation'; END IF;
-  IF p IS NULL OR jsonb_typeof(p) <> 'object' THEN
-    RAISE EXCEPTION 'invalid automation tower settings' USING ERRCODE = 'check_violation'; END IF;
-  SELECT string_agg(key, ', ') INTO bad FROM jsonb_object_keys(p) key
-   WHERE key NOT IN ('enabled','silent_enabled','notify_admins','heartbeat_stale_minutes','success_stale_hours',
-                     'connector_stale_hours','alert_repeat_hours','scan_interval_minutes','engines');
-  IF bad IS NOT NULL THEN
-    RAISE EXCEPTION 'unknown automation tower settings: %', bad USING ERRCODE = 'check_violation'; END IF;
-  cur := public.automation_tower_cfg(); nxt := cur;
-  FOREACH k IN ARRAY ARRAY['enabled','silent_enabled','notify_admins'] LOOP
-    IF p ? k THEN
-      IF jsonb_typeof(p -> k) <> 'boolean' THEN
-        RAISE EXCEPTION 'invalid automation tower settings: % is true or false', k USING ERRCODE = 'check_violation'; END IF;
-      nxt := jsonb_set(nxt, ARRAY[k], p -> k);
-    END IF;
-  END LOOP;
-  FOREACH k IN ARRAY ARRAY['heartbeat_stale_minutes','success_stale_hours','connector_stale_hours','alert_repeat_hours','scan_interval_minutes'] LOOP
-    IF p ? k THEN
-      IF jsonb_typeof(p -> k) <> 'number' OR (p ->> k) !~ '^[0-9]+$' THEN
-        RAISE EXCEPTION 'invalid automation tower settings: % is a whole number', k USING ERRCODE = 'check_violation'; END IF;
-      nxt := jsonb_set(nxt, ARRAY[k], to_jsonb((p ->> k)::int));
-    END IF;
-  END LOOP;
-  IF p ? 'engines' THEN
-    IF jsonb_typeof(p -> 'engines') <> 'object' THEN
-      RAISE EXCEPTION 'invalid automation tower settings: engines' USING ERRCODE = 'check_violation'; END IF;
-    SELECT string_agg(key, ', ') INTO bad FROM jsonb_object_keys(p -> 'engines') key
-     WHERE key NOT IN ('automation_flows','alert_rules','derive_rules','link_triggers');
-    IF bad IS NOT NULL THEN
-      RAISE EXCEPTION 'unknown rule engines: %', bad USING ERRCODE = 'check_violation'; END IF;
-    FOREACH eng IN ARRAY ARRAY['automation_flows','alert_rules','derive_rules','link_triggers'] LOOP
-      ev := p -> 'engines' -> eng;
-      IF ev IS NOT NULL THEN
-        IF jsonb_typeof(ev) <> 'object'
-           OR (ev ? 'enabled' AND jsonb_typeof(ev -> 'enabled') <> 'boolean')
-           OR (ev ? 'priority' AND ((ev ->> 'priority') !~ '^[0-9]+$' OR (ev ->> 'priority')::int NOT BETWEEN 1 AND 999)) THEN
-          RAISE EXCEPTION 'invalid automation tower settings: engine %', eng USING ERRCODE = 'check_violation'; END IF;
-        nxt := jsonb_set(nxt, ARRAY['engines', eng], (nxt -> 'engines' -> eng) || ev);
-      END IF;
-    END LOOP;
-  END IF;
-  IF (nxt ->> 'heartbeat_stale_minutes')::int NOT BETWEEN 5 AND 10080
-     OR (nxt ->> 'success_stale_hours')::int NOT BETWEEN 1 AND 720
-     OR (nxt ->> 'connector_stale_hours')::int NOT BETWEEN 1 AND 720
-     OR (nxt ->> 'alert_repeat_hours')::int NOT BETWEEN 1 AND 720
-     OR (nxt ->> 'scan_interval_minutes')::int NOT BETWEEN 1 AND 1440 THEN
-    RAISE EXCEPTION 'invalid automation tower settings' USING ERRCODE = 'check_violation'; END IF;
-  INSERT INTO public.settings (key, value, description, updated_by, updated_at)
-  VALUES ('automation.control_tower', nxt,
-    'Automation Control Tower: unified rule-engine switches/priorities and silent-failure thresholds (99962). Changed only through admin_set_automation_tower_settings.',
-    public.app_actor(), now())
-  ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value,
-    updated_by = EXCLUDED.updated_by, updated_at = now();
-  PERFORM public.log_audit_write('automation_tower_settings_update', 'setting',
-    'automation.control_tower', cur, nxt, btrim(p_reason));
-  RETURN public.automation_tower_settings_json();
-END $$;
+-- No per-feature write door (decision 520 guardrail 2): automation.control_tower
+-- is declared in settings_registry above and written only through the one
+-- settings-engine door (admin_save_setting), which enforces the declaration,
+-- the declared audit policy (reason, step-up, confirm) and the audit row.
+-- The tower service merges its partial body over automation_tower_cfg() and
+-- validates bounds before that write; automation_tower_cfg() clamps on read.
 
 -- One silent-failure subject: upsert the alert, notify at most once per repeat
 -- window, audit every opening. Returns 1 when a notification was sent.
@@ -179,7 +121,7 @@ BEGIN
         PERFORM public.notify_admins('automation_silent_failure', 'automation_silent_alert', a.id,
           'Silent failure: ' || p_kind || ' ' || p_subject,
           'No heartbeat/success within the configured threshold. Open the Automation Control Tower.',
-          '/admin/settings/automation-tower');
+          '/admin/settings/alerts/automation');
       END IF;
     EXCEPTION WHEN OTHERS THEN notify := false;
     END;
@@ -273,7 +215,7 @@ DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['automation_tower_cfg()','automation_tower_settings_json()',
-    'admin_set_automation_tower_settings(jsonb,text)','automation_silent_raise(text,text,jsonb,jsonb)',
+    'automation_silent_raise(text,text,jsonb,jsonb)',
     'silent_failure_scan()','automation_silent_alerts_json()','automation_health_word()'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
@@ -282,11 +224,11 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app')
      AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     EXECUTE 'GRANT EXECUTE ON FUNCTION automation_tower_cfg(), automation_tower_settings_json(), '
-      || 'admin_set_automation_tower_settings(jsonb,text), silent_failure_scan(), '
+      || 'silent_failure_scan(), '
       || 'automation_silent_alerts_json(), automation_health_word() TO sham_app, pmis_app';
   ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
     EXECUTE 'GRANT EXECUTE ON FUNCTION automation_tower_cfg(), automation_tower_settings_json(), '
-      || 'admin_set_automation_tower_settings(jsonb,text), silent_failure_scan(), '
+      || 'silent_failure_scan(), '
       || 'automation_silent_alerts_json(), automation_health_word() TO sham_app';
   END IF;
 END $$;

@@ -5,10 +5,11 @@ import { AutomationTowerService } from '../automation-tower/automation-tower.ser
 
 /**
  * Automation Control Tower (99962): loops/jobs/connectors/escalation/health
- * and the four rule engines on one screen. Reads need admin.settings view;
- * settings, toggle and retry need admin.settings edit (database doors and the
- * existing registry door enforce it again), every write carries a reason and
- * is audited. The session guard is global.
+ * and the four rule engines on the existing Automation screen. Reads need
+ * admin.settings view; settings, toggle and retry need admin.settings edit
+ * (the settings-engine door, database doors and the existing registry door
+ * enforce it again), every write carries a reason and is audited. The
+ * session guard is global.
  */
 @Controller('settings/automation-tower')
 export class AutomationTowerController {
@@ -20,8 +21,8 @@ export class AutomationTowerController {
   }
 
   @Put('settings')
-  setSettings(@Body() body: unknown) {
-    return this.svc.setSettings(body);
+  setSettings(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.setSettings(auth, body);
   }
 
   @Post('jobs/toggle')

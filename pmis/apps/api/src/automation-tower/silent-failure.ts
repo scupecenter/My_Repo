@@ -6,7 +6,7 @@
  * simply not run yet. Daily/weekly loops are judged by success only, never by
  * the minutes-scale heartbeat threshold.
  */
-import type { TowerSettings } from './rules-engine';
+import type { TowerSettings } from './engine-adapters';
 
 export type SilentKind = 'job_heartbeat' | 'job_success' | 'connector_seen' | 'automation_success';
 export type Freshness = 'fresh' | 'stale' | 'unknown' | 'disabled';
