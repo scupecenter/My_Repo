@@ -436,9 +436,20 @@ describe('connect mobile server (9732)', () => {
       workflow_ref: 'scupecenter/My_Repo/.github/workflows/mobile-ios.yml@refs/heads/main' });
     expect((await exchange('ios')).status).toBe(403);
     // The real runner exchanges it once for the sealed inventory; reuse refuses, and the
-    // same run identity cannot redeem a second exchange.
+    // same run identity cannot redeem a second exchange. A parallel test file
+    // dispatching android supersedes this unused token (99985 keeps one live
+    // token per platform), so re-dispatch and retry with a fresh run identity.
     svc.oidcVerifyImpl = async () => claims();
-    const inv = await exchange('android');
+    let inv = await exchange('android');
+    for (let attempt = 1; inv.status !== 200 && attempt <= 5; attempt++) {
+      const d = await admin.api.call('post', '/settings/connect-mobile-build/dispatch',
+        { platform: 'android', reason: 'connect mobile build test' });
+      expect(d.body).toMatchObject({ platform: 'android', dispatched: true });
+      const fresh = dispatched.inputs?.build_token ?? '';
+      svc.oidcVerifyImpl = async () => claims({ run_id: `9985-run-retry-${attempt}` });
+      inv = await admin.api.call('post', '/connect-mobile/build-inventory',
+        { token: fresh, platform: 'android', oidc_token: 'fake-oidc-token-1234567890' });
+    }
     expect(inv.status).toBe(200);
     expect(inv.body.google_services_json).toContain('connect-mobile-test');
     expect(inv.body.version_name).toBeTruthy();
@@ -550,8 +561,16 @@ describe('connect mobile server (9732)', () => {
       workflow_ref: 'scupecenter/My_Repo/.github/workflows/mobile-android.yml@refs/heads/main',
       ref: 'refs/heads/main', run_id: runId, event_name: 'workflow_dispatch',
     });
-    const inv = await admin.api.call('post', '/connect-mobile/build-inventory',
+    let inv = await admin.api.call('post', '/connect-mobile/build-inventory',
       { token: dispatched.inputs?.build_token ?? '', platform: 'android', oidc_token: 'fake-oidc-token-1234567890' });
+    // A parallel android dispatch supersedes the unused token (99985); retry fresh.
+    for (let attempt = 1; inv.status !== 200 && attempt <= 5; attempt++) {
+      expect((await admin.api.call('post', '/settings/connect-mobile-build/dispatch',
+        { platform: 'android', reason: 'prev51 build registration test' })).body)
+        .toMatchObject({ dispatched: true });
+      inv = await admin.api.call('post', '/connect-mobile/build-inventory',
+        { token: dispatched.inputs?.build_token ?? '', platform: 'android', oidc_token: 'fake-oidc-token-1234567890' });
+    }
     expect(inv.status).toBe(200);
     const apk = Buffer.from(`fake-apk-${U}`);
     const registered = await svc.buildRelease({
