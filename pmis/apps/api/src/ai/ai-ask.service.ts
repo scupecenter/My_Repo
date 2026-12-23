@@ -14,6 +14,7 @@ import { applyContext, askContextBody, buildBundle, clarificationFor, type AskBu
 import { ASK_MAX_QUESTION_CHARS, askAuditContext, assertAskEnabled, assertDailyCap, assertQuestionWithinCap, filterToAskProjectScope, resolveAskCaps, type AskCaps } from "../ask/ask-contract";
 import { askProjectRecordKeys, assertAskProjectScope } from "../db/db-call.service";
 import { TRAINING_CATALOG, gradeTrainingQuiz, publicTrainingModule, trainingProgress, trainingServeGate } from "./training-sandbox";
+import { loadAskDoor, type AskDoor } from "../common/ask-door";
 
 const askBody = z
   .object({
@@ -125,20 +126,12 @@ export class AiAskService {
   ) {}
 
   /** Union with main: the Ask module lookup behind availability / connect-thread delegation. */
-  private async askModule(): Promise<{
-    answerQuestion?: unknown;
-    answerConnectThread(auth: AuthContext, body: { thread_id: string; question: string; project_id?: string }): Promise<{ written: boolean; reason?: string; id?: string }>;
-  } | null> {
-    if (!this.moduleRef) return null;
-    try {
-      const spec = "../ask/ask.service";
-      const mod = (await import(spec).catch(() => null)) as { AskService?: unknown } | null;
-      if (!mod?.AskService) return null;
-      const found = this.moduleRef.get(mod.AskService as never, { strict: false }) as { answerQuestion?: unknown; answerConnectThread?: unknown } | undefined;
-      return found?.answerQuestion ? (found as never) : null;
-    } catch {
-      return null;
-    }
+  private async askModule(): Promise<AskDoor | null> {
+    const door = await loadAskDoor(this.moduleRef, async () => {
+      const spec = '../ask/ask.service';
+      return import(spec).catch(() => null);
+    });
+    return door?.answerQuestion ? door : null;
   }
 
   /** True only while the independent Ask module is present and resolvable in this installation. */
