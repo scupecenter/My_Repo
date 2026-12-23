@@ -1,15 +1,15 @@
 openapi: 3.1.0
 info:
   title: Telecom Site Delivery Workspace EPM API
-  version: 0.15.99996
+  version: 0.15.99994
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
-    - 0.15.99996 (2026-12-22, migration 99982, mirror `db/sql/99982_durable_job_circuit_settings.sql`): the durable job engine completed: a circuit breaker per (queue, kind) shared in the database (failure threshold opens it, the claim skips that kind without burning an attempt for the open seconds, half-open probes, success threshold closes it, audited and alerted transitions, admin reset), the full engine settings in the settings store under `jobs.durable` declared in the central registry (automation switch, concurrency, poll, lease, retention, default attempts, retry backoff base/cap and the circuit settings; defaults are the 99981 compiled-in values), and the admin monitor on Logs > Job runs. New paths: `GET /settings/durable-jobs` (`getDurableJobs`), `PUT /settings/durable-jobs/settings` (`setDurableJobSettings`, reason, version, audited `durable_job_settings_update`), `POST /settings/durable-jobs/dead/{id}/requeue` (`requeueDurableDeadJob`, reason, audited) and `POST /settings/durable-jobs/circuits/reset` (`resetDurableJobCircuit`, reason, audited). `admin.settings` edit in the database doors; no new permission key or role.
     - 0.15.99995 (2026-12-22, migration 99981, mirror `db/sql/99981_durable_job_queue.sql`): the one durable job engine on PostgreSQL, no Redis: `durable_jobs` queue with atomic FOR UPDATE SKIP LOCKED claim across worker processes, transactional enqueue with a unique (queue, idempotency_key), lease + heartbeat + claim-token fencing, restart recovery on lease expiry, exponential-backoff retry, dead letter with audit, admin alert and audited requeue, pg_notify wake-up with polling fallback, job_registry code durable_jobs seeded ON. No new path, operation, permission key or role; the existing loops keep their doors.
+    - 0.15.99996 (2026-12-22, migration 99982, mirror `db/sql/99982_durable_job_circuit_settings.sql`): the durable job engine completed: a circuit breaker per (queue, kind) shared in the database (failure threshold opens it, the claim skips that kind without burning an attempt for the open seconds, half-open probes, success threshold closes it, audited and alerted transitions, admin reset), the full engine settings in the settings store under `jobs.durable` declared in the central registry (automation switch, concurrency, poll, lease, retention, default attempts, retry backoff base/cap and the circuit settings; defaults are the 99981 compiled-in values), and the admin monitor on Logs > Job runs. New paths: `GET /settings/durable-jobs` (`getDurableJobs`), `PUT /settings/durable-jobs/settings` (`setDurableJobSettings`, reason, version, audited `durable_job_settings_update`), `POST /settings/durable-jobs/dead/{id}/requeue` (`requeueDurableDeadJob`, reason, audited) and `POST /settings/durable-jobs/circuits/reset` (`resetDurableJobCircuit`, reason, audited). `admin.settings` edit in the database doors; no new permission key or role.
     - 0.15.99994 (2026-12-22, migration 99984, mirror `db/sql/99984_loop_activation_guard.sql`): safe activation for the four fail-closed scheduler loops (sales_readiness, ext_sync, jira_sync, approval_escalation), seeded OFF and never switched by the migration. `GET /settings/loop-activation` lists each loop with its prerequisites, missing keys, latest recorded test and can_activate; `POST /settings/loop-activation/{code}/tests` runs and records the activation test (reason, audited `loop_activation_test`, switches nothing); `PUT /settings/loop-activation/{code}` activates only with every prerequisite holding, a passing test in the last 24 hours, a reason, If-Match and a step-up (audited `loop_activation_update`), and refuses safely naming each missing condition otherwise; deactivation is always allowed with a reason. The generic `PUT /settings/job-registry` can no longer switch one of the four on. The approval_escalation tick now runs on the hourly step behind its registry switch.
     - 0.15.12612 (2026-12-22, migration 12612, mirror `db/sql/12612_client_branding_font_theme.sql`): client branding (white-label, Settings > Client Setup > Branding) gains `font_family` (`default`|`arabic_first`|`system`|`serif`, curated stacks shipped with the product, no external font fetched) and `default_theme` (`user`|`light`|`dark`|`system`, the theme a person with no choice of their own starts in; an explicit personal choice wins) inside the existing guarded `client.branding` setting. Both are optional on `PUT /settings/client-setup/branding` input (old clients keep saving; the database stores the defaults) and always present on the branding read and on the public `GET /ui/public/client-branding` fingerprint while it is served. Same door as 10860: System Admin or an all-regions delegate of `settings` edit, reason, step-up and If-Match, one `client_branding_update` audit row; reset to the built-in look is the same audited save with the defaults. No new table, key, permission or route. Additive, off by default.
     - 0.15.99996 (2026-12-12): state-kind colour overrides (L4-4, v2 wave 0, migrations 99995 and 99996). Additive. The setting `state_kinds.colours` (one colour per kind, or null for the shared default tone): `GET /settings/state-kind-colours` (every signed-in user) and `PUT /settings/state-kind-colours` (System Admin, reason, If-Match, audited `state_kind_colours_update`). The eight reconciled kinds default to null; the ten PMO kinds (project health on-track/at-risk/late, gate outcome pass/conditional/kill, risk low/medium/high/critical) carry their named colours. No new notification type, no grant change beyond the new functions.
-    - 0.15.99995 (2026-12-12): state kinds reconciled to the closed eight (L4-4, v2 wave 0, migration 99981). Additive. `list_values.kind` (open, progress, waiting, done, late, rejected, neutral, lock; default neutral), backfilled from the value names (wait becomes waiting; progress and rejected re-inferred; lock stays lock with its distinct colour). `ListValue`, `ListValueInput` and `ListValuePatch` gain `kind`; `admin_save_list_value` accepts it. Settings > Registers > Lists shows the kind and lets it be picked per value (suggested from the label).
+    - 0.15.99995 (2026-12-12): state kinds reconciled to the closed eight (L4-4, v2 wave 0, migration 99995). Additive. `list_values.kind` (open, progress, waiting, done, late, rejected, neutral, lock; default neutral), backfilled from the value names (wait becomes waiting; progress and rejected re-inferred; lock stays lock with its distinct colour). `ListValue`, `ListValueInput` and `ListValuePatch` gain `kind`; `admin_save_list_value` accepts it. Settings > Registers > Lists shows the kind and lets it be picked per value (suggested from the label).
     - 0.15.99994 (2026-12-21, architecture audit item 45, migration 99994, mirror `db/sql/99994_integration_circuit_deadletter.sql`, carrier #4068): circuit breaker per integration (ERP link, outbound destination, messenger channel, Connect connection) with per-integration failure-threshold/open-seconds/half-open-probe/success-threshold settings, fail-fast deferral without burning delivery attempts, audited and alerted open/close transitions; `GET /integration/circuits` and `POST /integration/circuits/{key}/reset`. Automated dead-letter requeue with audit and alert: automation event bus (`outbox_dead_letter_auto` off by default, delay and max-replay settings on OrchestrationSettings), ERP deliveries (link dlq policy measured from dead_at) and outbound deliveries (`integrations.global.dead_letter`). OAuth refresh-token status/expiry/failure recorded, audited, alerted and returned on the Connect connection list — never silent; Connect config gains `circuit_breaker`, link policies gain `circuit`.
     - 0.15.12312 (2026-12-19, migration 12312, mirror `db/sql/12312_assignment_project_scope.sql`): assignment project scope. `Assignment.project_ids` is required: `all` (explicit delegated portfolio authority: exactly the projects of the portfolios the person is an explicit member of, refused without that delegation and never inferred from a role name), a list of project ids (one project or several named projects), or an empty list (no project, fail closed). `AssignmentPatch.project_ids` and `BulkAssignRequest.defaults.project_ids` accept `all` or a non-empty list of 1 to 500 project ids; an empty list is refused. Rights are independent per project: the same position on project A and project B are separate rows whose rights never union.
     - 0.15.12417 (2026-12-20, Site Hub structure review queue, migration 9911, mirror `db/sql/9911_site_hub_excel_seed_retirement.sql`, carrier #1156): the non-matching Master columns (added at any order, inactive, unknown section) and the unproven orphan template assignments that 9911 queues in `site_hub_structure_review` are read and decided from the system screens (Settings > Registers > Columns). `GET /site-master/structure-review` (`listSiteHubStructureReview`) lists the pending rows and `POST /site-master/structure-review/{id}/decision` (`decideSiteHubStructureReview`, step-up, a mandatory note) decides one: `accept_system` returns the column to `structure_origin` `system` (every pending reason of the column together), `keep_review` leaves it `review`; both are documented on the queue row and in one audit row, and neither deletes a value or an assignment nor regenerates anything from a file. Only a proven TPL-MASTER orphan part is deleted by the migration; a template task field row is never deleted. No new permission key: `admin.settings` edit reads and decides, checked in the database doors `site_hub_structure_review_json` and `site_hub_structure_review_decide`, granted to `sham_app` and `pmis_app`. The same contract also carries the slice 3 gap fixes (migration 12415, same carrier): the generation blockers include `automation_disabled` and `flow_disabled` in the database guard and the plan door, a direct insert of an `applied` plan is judged by the same guard, the source-event door accepts no event type from the caller (sending one is a 422; the type is derived server-side from the saved record) under one deterministic dedupe key without the event type, and a failed emit is recorded as a pending outbox row for one retry instead of being swallowed.
@@ -39109,18 +39109,6 @@ paths:
       responses:
         '200':
           description: The monitor.
-  /settings/loop-activation:
-    get:
-      tags: [settings]
-      operationId: getLoopActivation
-      summary: The four fail-closed loops and their activation prerequisites (0.15.99994)
-      description: |
-        0.15.99995. Every signed-in user reads sales_readiness, ext_sync, jira_sync and approval_escalation with
-        is_active, checks (key, ok), missing keys, last_test and can_activate. No secret value is ever returned.
-        ETag of the registry version.
-      responses:
-        '200':
-          description: The guarded loops.
           headers:
             ETag: {$ref: '#/components/headers/ETag'}
           content:
@@ -39161,19 +39149,6 @@ paths:
         0.15.99996. Attempts reset, due at once, reason audited as durable_job_requeue. Answers applied=false when the row is not in the dead letter.
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
-              schema: {$ref: '#/components/schemas/LoopActivation'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-  /settings/loop-activation/{code}/tests:
-    post:
-      tags: [settings]
-      operationId: testLoopActivation
-      summary: Run and record the activation test of one fail-closed loop (System Admin, reason, audited)
-      description: |
-        0.15.99994. Computes the loop prerequisites live, records the result and audits `loop_activation_test`.
-        Switches nothing; a failed test names the missing conditions in checks/missing.
-      parameters:
-      - {name: code, in: path, required: true, schema: {type: string, enum: [sales_readiness, ext_sync, jira_sync, approval_escalation]}}
       requestBody:
         required: true
         content:
@@ -39195,6 +39170,56 @@ paths:
       summary: Reset one durable job circuit breaker (admin.settings edit, reason, audited)
       description: |
         0.15.99996. Closes and zeroes the (queue, kind) circuit so claiming resumes at once; audited as durable_job_circuit_reset. Answers applied=false when no such circuit exists.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: The reset result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/loop-activation:
+    get:
+      tags: [settings]
+      operationId: getLoopActivation
+      summary: The four fail-closed loops and their activation prerequisites (0.15.99994)
+      description: |
+        0.15.99995. Every signed-in user reads sales_readiness, ext_sync, jira_sync and approval_escalation with
+        is_active, checks (key, ok), missing keys, last_test and can_activate. No secret value is ever returned.
+        ETag of the registry version.
+      responses:
+        '200':
+          description: The guarded loops.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LoopActivation'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/loop-activation/{code}/tests:
+    post:
+      tags: [settings]
+      operationId: testLoopActivation
+      summary: Run and record the activation test of one fail-closed loop (System Admin, reason, audited)
+      description: |
+        0.15.99994. Computes the loop prerequisites live, records the result and audits `loop_activation_test`.
+        Switches nothing; a failed test names the missing conditions in checks/missing.
+      parameters:
+      - {name: code, in: path, required: true, schema: {type: string, enum: [sales_readiness, ext_sync, jira_sync, approval_escalation]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
           description: The test result and the guarded loops.
           headers:
             ETag: {$ref: '#/components/headers/ETag'}
@@ -39220,16 +39245,6 @@ paths:
         required: true
         content:
           application/json:
-            schema: {type: object, additionalProperties: true}
-      responses:
-        '200':
-          description: The reset result.
-          content:
-            application/json:
-              schema: {type: object, additionalProperties: true}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
             schema:
               allOf:
               - {$ref: '#/components/schemas/WithReason'}
