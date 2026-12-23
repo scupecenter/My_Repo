@@ -24,7 +24,7 @@ export interface DocumentEngineCatalogue {
   lifecycle: string[];
 }
 
-export interface DocumentEngineSchedule {
+interface DocumentEngineSchedule {
   id: string; name: string; export_kind: string; format: string | null; cadence: string;
   hour: number; minute: number; weekday: number | null; month_day: number | null;
   enabled: boolean; unattended: boolean; next_run_at: string; last_run_at: string | null;
@@ -90,11 +90,11 @@ export const downloadDocumentEngineTemplate = (templateId: string, prefill = fal
 
 /** FR-16 import wizard: analyse an arbitrary .xlsx against a register template, then download the cleaned file. */
 export type WizardFixKind = 'whitespace' | 'date' | 'number' | 'yes_no' | 'list';
-export interface WizardColumnMatch {
+interface WizardColumnMatch {
   code: string; header: string; source: number | null; source_header: string | null;
   how: 'exact' | 'alias' | 'similar' | null; score: number;
 }
-export interface WizardAnalysis {
+interface WizardAnalysis {
   template_id: string; sheet: string; header_row: number; rows: number;
   settings: {
     mapping_wizard_enabled: boolean; mapping_min_score_percent: number;
@@ -106,7 +106,7 @@ export interface WizardAnalysis {
   fixes: { kind: WizardFixKind; count: number; examples: { kind: WizardFixKind; before: string; after: string }[] }[];
   unmatched_values: { column: string; value: string; count: number; suggestions: { option: string; score: number }[] }[];
 }
-export interface WizardInput {
+interface WizardInput {
   templateId: string; file: File;
   mapping?: Record<string, number | null>; fixKinds?: WizardFixKind[];
 }

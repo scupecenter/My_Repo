@@ -9,6 +9,7 @@ import {
 import { PageHeader } from '@/components/PageHeader';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { Table, TBody, Td, Th, THead, Tr } from '@/components/ui/Table';
 import { DocumentEngineWizard } from './DocumentEngineWizard';
 
 /**
@@ -62,31 +63,31 @@ export function DocumentEnginePage() {
         <h2 id="de-templates" className="mb-2 text-lg font-bold">{t('documentEngine.templates')}</h2>
         <p className="mb-3 text-sm text-mute">{t('documentEngine.templates_note')}</p>
         {c.templates.length === 0 ? <EmptyState title={t('documentEngine.no_templates')} /> : (
-          <table className="w-full min-w-[640px] text-sm" data-testid="document-engine-templates">
-            <thead className="bg-card2 text-mute"><tr>
-              <th className="p-2 text-start">{t('documentEngine.col_name')}</th>
-              <th className="p-2 text-start">{t('documentEngine.col_register')}</th>
-              <th className="p-2 text-start">{t('documentEngine.col_version')}</th>
-              <th className="p-2" />
-            </tr></thead>
-            <tbody>
+          <Table className="w-full min-w-[640px] text-sm" caption={t('documentEngine.templates')} data-testid="document-engine-templates">
+            <THead className="bg-card2 text-mute"><Tr>
+              <Th className="p-2 text-start">{t('documentEngine.col_name')}</Th>
+              <Th className="p-2 text-start">{t('documentEngine.col_register')}</Th>
+              <Th className="p-2 text-start">{t('documentEngine.col_version')}</Th>
+              <Th className="p-2" />
+            </Tr></THead>
+            <TBody>
               {c.templates.map((x) => (
-                <tr key={x.template_id} className="border-t border-line">
-                  <td className="p-2 font-semibold">{nameOf(x)}</td>
-                  <td className="p-2">{x.register_key ?? x.stream ?? '—'}</td>
-                  <td className="p-2">{x.current_version}</td>
-                  <td className="p-2 text-end">
+                <Tr key={x.template_id} className="border-t border-line">
+                  <Td className="p-2 font-semibold">{nameOf(x)}</Td>
+                  <Td className="p-2">{x.register_key ?? x.stream ?? '—'}</Td>
+                  <Td className="p-2">{x.current_version}</Td>
+                  <Td className="p-2 text-end">
                     <button type="button" className="btn" data-testid={`de-download-${x.template_id}`}
                       onClick={() => void downloadDocumentEngineTemplate(x.template_id).then(
                         (n) => toast(t('grid.downloaded', { name: n })),
                         () => toast(t('documentEngine.download_failed'), 'err'))}>
                       {t('documentEngine.generate')}
                     </button>
-                  </td>
-                </tr>
+                  </Td>
+                </Tr>
               ))}
-            </tbody>
-          </table>
+            </TBody>
+          </Table>
         )}
         <p className="mt-3 text-sm">
           <Link className="font-semibold text-accent" to="/templates">{t('documentEngine.upload_preview_approve')}</Link>

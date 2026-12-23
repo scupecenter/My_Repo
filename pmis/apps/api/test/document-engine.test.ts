@@ -238,7 +238,7 @@ describe('import wizard wiring (FR-16)', () => {
 
   it('every document-engine route carries @Auth, including wizard, schedules, jobs and audit', () => {
     const ctrl = read('apps/api/src/document-engine/document-engine.controller.ts');
-    const handlers = [...ctrl.matchAll(/@(Get|Post|Put|Delete)\('([^']*)'\)[\s\S]{0,300}?\n  (?:async )?\w+\(([^)]*)\)/g)];
+    const handlers = [...ctrl.matchAll(/@(Get|Post|Put|Delete)\('([^']*)'\)[\s\S]{0,300}?\n {2}(?:async )?\w+\(([^)]*)\)/g)];
     expect(handlers.length).toBeGreaterThanOrEqual(23);
     for (const h of handlers) expect(h[3], h[2]).toContain('@Auth()');
     expect(ctrl).toContain("@Post('templates/:templateId/wizard')");

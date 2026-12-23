@@ -94263,14 +94263,11 @@ components:
               header:
                 type: string
               source:
-                type: integer
-                nullable: true
+                type: [integer, 'null']
               source_header:
-                type: string
-                nullable: true
+                type: [string, 'null']
               how:
-                type: string
-                nullable: true
+                type: [string, 'null']
                 enum: [exact, alias, similar, null]
               score:
                 type: number

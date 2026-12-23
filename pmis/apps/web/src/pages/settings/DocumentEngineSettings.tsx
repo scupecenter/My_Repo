@@ -7,6 +7,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { FieldErr } from './Calendar';
 
 const BOOLS = [
@@ -87,6 +88,7 @@ export function DocumentEngineSettings() {
         <button type="button" className="btn" data-testid="document-engine-settings-discard"
           disabled={!draft} onClick={() => setDraft(null)}>{t('common.cancel')}</button>
       </div>
+      <UnsavedGuard scope="settings" dirty={!!draft && !bad} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => submit(reason, res))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="document-engine-settings-dialog"
           title={t('documentEngine.settings_title')} busy={save.isPending}
