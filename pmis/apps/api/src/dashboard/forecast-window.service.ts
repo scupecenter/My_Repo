@@ -1,7 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client";
 import { AccessService } from "../access/access.service";
-import { DbService } from "../db/db.service";
+import { DbCallService } from "../db/db-call.service";
 import { forecastWindowPutSchema } from "./forecast-window.schema";
 import { VersionedSettingService } from "./versioned-setting.service";
 
@@ -19,13 +19,13 @@ interface WeeksJson {
  */
 @Injectable()
 export class ForecastWindowService extends VersionedSettingService<WeeksJson, typeof forecastWindowPutSchema> {
-  constructor(db: DbService, access: AccessService) {
+  constructor(db: DbCallService, access: AccessService) {
     super(db, access, {
       viewModule: "dashboard",
       schema: forecastWindowPutSchema,
-      read: async (db) => (await db.tx.$queryRaw<{ j: WeeksJson }[]>`SELECT forecast_window_json() AS j`)[0]!.j,
-      save: async (db, b, version) => (await db.tx.$queryRaw<{ j: WeeksJson }[]>(Prisma.sql`
-        SELECT admin_save_forecast_window(${b.weeks}::int, ${b.reason}::text, ${version}::int) AS j`))[0]!.j,
+      read: async (db) => await db.json<WeeksJson>(Prisma.sql`SELECT forecast_window_json() AS j`),
+      save: async (db, b, version) => await db.json<WeeksJson>(Prisma.sql`
+        SELECT admin_save_forecast_window(${b.weeks}::int, ${b.reason}::text, ${version}::int) AS j`),
       pick: j => ({ weeks: j.weeks }),
     });
   }
