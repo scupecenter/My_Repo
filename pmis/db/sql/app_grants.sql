@@ -226,6 +226,7 @@ DO $$ BEGIN IF to_regclass('public.ai_semantic_chunks') IS NOT NULL AND to_regcl
 DO $$ BEGIN IF to_regclass('public.ai_visual_inspections') IS NOT NULL THEN EXECUTE 'REVOKE ALL ON ai_visual_inspections FROM sham_app, pmis_app'; END IF; END $$;  -- 12234 (ISDP-09): visual-inspection drafts only through the ai_visual_* definer doors (owner pmis_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON ai_write_keys, ai_write_requests FROM sham_app, pmis_app;  -- 2020: only through the ai_write_* doors (owner pmis_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON client_error_reports, client_error_alerts FROM sham_app, pmis_app;  -- 9113: client error reports and alerts only through client_error_report and the settings and reset doors (owner pmis_definer)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON external_monitor_state, external_monitor_pings FROM sham_app, pmis_app;  -- 12621: external monitoring state/deliveries only through external_monitor_record/purge (owner sham_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON api_perf_samples, api_perf_alerts FROM sham_app, pmis_app;  -- 9612: API perf samples and aggregated alerts only through the perf doors (owner pmis_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON external_channel_invites FROM sham_app, pmis_app;  -- 8078: only through the msg_external_* doors
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON ask_threads, ask_messages FROM sham_app, pmis_app;  -- 8080: only through the ask_* doors

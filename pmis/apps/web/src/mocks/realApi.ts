@@ -58,6 +58,10 @@ export const REAL_API_AUTH_USERS = [
   // GAP2-06..09 (migration 9120): advanced operations.
   ['get', '/settings/advanced-ops'],
   ['put', '/settings/advanced-ops'],
+  // ARCH46-21 (migration 12621): external monitoring settings and test door.
+  ['get', '/settings/external-monitoring'],
+  ['put', '/settings/external-monitoring'],
+  ['post', '/settings/external-monitoring/test'],
   ['post', '/approval-quorum/policies'],
   ['post', '/approval-quorum/evaluate'],
   ['post', '/approval-quorum/votes'],

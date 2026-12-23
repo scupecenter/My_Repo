@@ -30047,6 +30047,36 @@ paths:
         '200': {description: The saved settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/external-monitoring:
+    get:
+      tags: [settings]
+      operationId: getExternalMonitorSettings
+      summary: External independent monitoring settings (ARCH46-21, 12621; sealed URLs never returned)
+      description: External independent monitoring settings (ARCH46-21, 12621; sealed URLs never returned)
+      responses:
+        '200': {description: 'The settings with has_heartbeat_url/has_alert_url flags, state and recent deliveries.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: putExternalMonitorSettings
+      summary: Save external monitoring settings (admin, reason, audited; URLs sealed, omitted fields keep current values)
+      description: Save external monitoring settings (admin, reason, audited; URLs sealed, omitted fields keep current values)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [reason], properties: {enabled: {type: boolean}, heartbeat_interval_minutes: {type: integer, minimum: 1, maximum: 60}, failure_threshold: {type: integer, minimum: 1, maximum: 100}, alert_cooldown_minutes: {type: integer, minimum: 1, maximum: 10080}, escalation_after_minutes: {type: integer, minimum: 5, maximum: 10080}, escalation_repeat_minutes: {type: integer, minimum: 15, maximum: 10080}, escalation_max_repeats: {type: integer, minimum: 0, maximum: 20}, retention_days: {type: integer, minimum: 7, maximum: 3650}, timeout_ms: {type: integer, minimum: 500, maximum: 30000}, alert_on_recovery: {type: boolean}, include_health_words: {type: boolean}, heartbeat_url: {type: [string, 'null'], maxLength: 1000}, alert_url: {type: [string, 'null'], maxLength: 1000}, reason: {type: string, minLength: 3, maxLength: 1000}}}}}
+      responses:
+        '200': {description: The saved settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/external-monitoring/test:
+    post:
+      tags: [settings]
+      operationId: testExternalMonitor
+      summary: Send one test message to each configured external monitoring URL (admin)
+      description: Send one test message to each configured external monitoring URL (admin)
+      responses:
+        '200': {description: Per-URL delivery result (status words only)., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/api-perf:
     get:
       tags: [settings]

@@ -21697,6 +21697,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/external-monitoring": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * External independent monitoring settings (ARCH46-21, 12621; sealed URLs never returned)
+         * @description External independent monitoring settings (ARCH46-21, 12621; sealed URLs never returned)
+         */
+        get: operations["getExternalMonitorSettings"];
+        /**
+         * Save external monitoring settings (admin, reason, audited; URLs sealed, omitted fields keep current values)
+         * @description Save external monitoring settings (admin, reason, audited; URLs sealed, omitted fields keep current values)
+         */
+        put: operations["putExternalMonitorSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/external-monitoring/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send one test message to each configured external monitoring URL (admin)
+         * @description Send one test message to each configured external monitoring URL (admin)
+         */
+        post: operations["testExternalMonitor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/api-perf": {
         parameters: {
             query?: never;
@@ -116132,6 +116176,95 @@ export interface operations {
             };
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getExternalMonitorSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings with has_heartbeat_url/has_alert_url flags, state and recent deliveries. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putExternalMonitorSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled?: boolean;
+                    heartbeat_interval_minutes?: number;
+                    failure_threshold?: number;
+                    alert_cooldown_minutes?: number;
+                    escalation_after_minutes?: number;
+                    escalation_repeat_minutes?: number;
+                    escalation_max_repeats?: number;
+                    retention_days?: number;
+                    timeout_ms?: number;
+                    alert_on_recovery?: boolean;
+                    include_health_words?: boolean;
+                    heartbeat_url?: string | null;
+                    alert_url?: string | null;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The saved settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    testExternalMonitor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Per-URL delivery result (status words only). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
         };
     };
     getApiPerf: {

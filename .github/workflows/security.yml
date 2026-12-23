@@ -36,19 +36,21 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      # Fetch only the diff range: a pull request needs its own commits
-      # plus the merge base parent, a merge-queue group its merge commit;
-      # push/schedule keep the whole history for the full-history scan.
+      # Full history (fetch-depth: 0) for every event: a shallow checkout
+      # grafts the boundary commit, so HEAD^1..HEAD below stops being the
+      # pull request's own commits and pulls in main-side commits past the
+      # boundary, whose already-merged findings then fail this scan
+      # (proven on #1812 and #4078: 8 pull request commits, 18 scanned).
       - if: github.event_name == 'pull_request'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
         with:
           persist-credentials: false
-          fetch-depth: ${{ github.event.pull_request.commits }}
+          fetch-depth: 0
       - if: github.event_name == 'merge_group'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 0
       - if: github.event_name != 'pull_request' && github.event_name != 'merge_group'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
         with:
@@ -75,9 +77,7 @@ jobs:
       # --no-merges keeps the scan on those commits themselves, not on merge diffs.
       - name: Scan the pull request commits
         if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
-        run: |
-          git fetch --deepen=2 origin HEAD 2>/dev/null || true
-          gitleaks detect --source . --config .gitleaks.toml --redact --exit-code 1 --log-opts="--no-merges HEAD^1..HEAD"
+        run: gitleaks detect --source . --config .gitleaks.toml --redact --exit-code 1 --log-opts="--no-merges HEAD^1..HEAD"
       # HEAD only: without --log-opts gitleaks scans every fetched ref (--all), so a
       # finding on an unmerged branch fails the main/weekly scan even when the main
       # tree and history are clean. Pull request commits are scanned above, before merge.

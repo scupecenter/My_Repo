@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import type { AuthContext } from '../common/auth.types';
+import { applyContext, jobContext } from '../common/context';
 import { mapDbError } from '../common/db-errors';
 import { ProblemException } from '../common/problem';
 import { DbService } from './db.service';
@@ -20,6 +21,19 @@ export class DbCallService {
   /** Row-returning read through the same door, for definer functions that return a set of rows instead of one result value. */
   async rows<T>(sql: Prisma.Sql): Promise<T[]> {
     return this.db.tx.$queryRaw<T[]>(sql);
+  }
+
+  /**
+   * One definer-function statement as a named background job: a short
+   * transaction carrying the signed job context (migration 0069), so a
+   * job-only door (for example external_monitor_record) checks the job name
+   * in the database exactly as it would for an inline job transaction.
+   */
+  async jobRows<T>(jobName: string, sql: Prisma.Sql): Promise<T[]> {
+    return this.db.client.$transaction(async (tx: Tx) => {
+      await applyContext(tx, jobContext(jobName));
+      return tx.$queryRaw<T[]>(sql);
+    });
   }
 
   /** Single JSON result value (the `j` column) through the same door. */

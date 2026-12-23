@@ -6,7 +6,7 @@ import { useAlerts, useDeployments, useJobRuns, useMailStatus, type JobRun } fro
 import { QueryFallback } from '@/components/States';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
-import { useHealthCheckSettings, useSaveHealthCheckSettings, type HealthCheckSettings } from '@/api/settingsCoverage';
+import { useExternalMonitorSettings, useHealthCheckSettings, useSaveExternalMonitorSettings, useSaveHealthCheckSettings, useTestExternalMonitor, type ExternalMonitorSettings, type HealthCheckSettings } from '@/api/settingsCoverage';
 import { Tip } from '@/components/Tip';
 import { fmtDateTime } from '@/lib/time';
 import { useUnsavedGuard } from '@/lib/unsavedGuard';
@@ -92,6 +92,7 @@ export function SystemHealth() {
         )}
       </div>
       <HealthCheckSettingsSlice />
+      <ExternalMonitorSlice />
     </section>
   );
 }
@@ -135,6 +136,90 @@ function HealthCheckSettingsSlice() {
       <FormDialog open={open} onClose={() => setOpen(false)} title={t('health.settings_title')} testid="hc-save-dialog"
         busy={save.isPending} error={save.error ? errText(save.error, t) : null}
         onSubmit={(reason) => save.mutate({ ...row, reason }, { onSuccess: () => { toast(t('health.settings_saved')); setOpen(false); setDraft(null); } })}>
+        <p className="text-sm">{t('health.settings_confirm')}</p>
+      </FormDialog>
+    </div>
+  );
+}
+
+const EXT_BOOLS = ['enabled', 'alert_on_recovery', 'include_health_words'] as const;
+const EXT_NUMS = [
+  ['heartbeat_interval_minutes', 1, 60], ['failure_threshold', 1, 100], ['alert_cooldown_minutes', 1, 10080],
+  ['escalation_after_minutes', 5, 10080], ['escalation_repeat_minutes', 15, 10080], ['escalation_max_repeats', 0, 20],
+  ['retention_days', 7, 3650], ['timeout_ms', 500, 30000],
+] as const;
+
+/** External independent monitoring (ARCH46-21, 12621): sealed URLs, threshold, cooldown, escalation, retention; activation is data-only. */
+function ExternalMonitorSlice() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const q = useExternalMonitorSettings();
+  const save = useSaveExternalMonitorSettings();
+  const test = useTestExternalMonitor();
+  const [draft, setDraft] = useState<ExternalMonitorSettings | null>(null);
+  const [urls, setUrls] = useState({ heartbeat_url: '', alert_url: '' });
+  const [open, setOpen] = useState(false);
+  useUnsavedGuard({ scope: 'inline', dirty: draft !== null || urls.heartbeat_url !== '' || urls.alert_url !== '', label: t('health.ext_title') });
+  if (!q.data) return <div data-testid="ext-monitor"><QueryFallback queries={[q]} testid="ext-monitor-loading" /></div>;
+  const row = draft ?? q.data;
+  const set = (patch: Partial<ExternalMonitorSettings>) => setDraft({ ...row, ...patch });
+  const body = () => ({
+    enabled: row.enabled, heartbeat_interval_minutes: row.heartbeat_interval_minutes,
+    failure_threshold: row.failure_threshold, alert_cooldown_minutes: row.alert_cooldown_minutes,
+    escalation_after_minutes: row.escalation_after_minutes, escalation_repeat_minutes: row.escalation_repeat_minutes,
+    escalation_max_repeats: row.escalation_max_repeats, retention_days: row.retention_days,
+    timeout_ms: row.timeout_ms, alert_on_recovery: row.alert_on_recovery,
+    include_health_words: row.include_health_words,
+    ...(urls.heartbeat_url ? { heartbeat_url: urls.heartbeat_url } : {}),
+    ...(urls.alert_url ? { alert_url: urls.alert_url } : {}),
+  });
+  return (
+    <div className="space-y-2 border-t border-line pt-3" data-testid="ext-monitor">
+      <h3 className="font-bold">{t('health.ext_title')}</h3>
+      <p className="text-sm text-mute">{t('health.ext_note')}</p>
+      <p className="text-sm" data-testid="ext-state">{t('health.ext_state', { failures: row.state?.consecutive_failures ?? 0 })}</p>
+      {EXT_BOOLS.map((k) => (
+        <label key={k} className="flex items-center gap-2 text-sm">
+          <input type="checkbox" data-testid={`ext-${k}`} checked={row[k]} disabled={!row.can_edit}
+            onChange={(e) => set({ [k]: e.target.checked } as Partial<ExternalMonitorSettings>)} />{t(`health.ext_${k}`)}
+        </label>
+      ))}
+      {(['heartbeat_url', 'alert_url'] as const).map((k) => (
+        <div key={k}>
+          <label className="block text-sm font-semibold" htmlFor={`ext-${k}`}>{t(`health.ext_${k}`)}</label>
+          <input id={`ext-${k}`} data-testid={`ext-${k}`} className="input" type="password" autoComplete="off"
+            placeholder={t('health.ext_url_keep')} value={urls[k]} disabled={!row.can_edit}
+            onChange={(e) => setUrls({ ...urls, [k]: e.target.value })} />
+          <p className="text-xs text-mute">{t(k === 'heartbeat_url' ? (row.has_heartbeat_url ? 'health.ext_url_set' : 'health.ext_url_unset') : (row.has_alert_url ? 'health.ext_url_set' : 'health.ext_url_unset'))}</p>
+        </div>
+      ))}
+      {EXT_NUMS.map(([k, lo, hi]) => (
+        <div key={k}>
+          <label className="block text-sm font-semibold" htmlFor={`ext-${k}`}>{t(`health.ext_${k}`)} ({lo}–{hi})</label>
+          <input id={`ext-${k}`} data-testid={`ext-${k}`} className="input" type="number" min={lo} max={hi} value={row[k]} disabled={!row.can_edit}
+            onChange={(e) => set({ [k]: Number(e.target.value) } as Partial<ExternalMonitorSettings>)} />
+        </div>
+      ))}
+      {(row.recent ?? []).length > 0 && (
+        <div data-testid="ext-recent">
+          <p className="text-sm font-semibold">{t('health.ext_recent')}</p>
+          <ul className="text-xs text-mute">
+            {(row.recent ?? []).slice(0, 5).map((r, i) => (
+              <li key={i}>{r.at} — {r.kind} — {r.ok ? 'ok' : 'failed'}{r.status_code ? ` (${r.status_code})` : ''}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {row.can_edit && (
+        <div className="flex gap-2">
+          <button type="button" className="btn btn-accent" data-testid="ext-save" onClick={() => setOpen(true)}>{t('common.save')}</button>
+          <button type="button" className="btn" data-testid="ext-test" disabled={test.isPending}
+            onClick={() => test.mutate(undefined, { onSuccess: () => toast(t('health.ext_test_done')) })}>{t('health.ext_test')}</button>
+        </div>
+      )}
+      <FormDialog open={open} onClose={() => setOpen(false)} title={t('health.ext_title')} testid="ext-save-dialog"
+        busy={save.isPending} error={save.error ? errText(save.error, t) : null}
+        onSubmit={(reason) => save.mutate({ ...body(), reason }, { onSuccess: () => { toast(t('health.settings_saved')); setOpen(false); setDraft(null); setUrls({ heartbeat_url: '', alert_url: '' }); } })}>
         <p className="text-sm">{t('health.settings_confirm')}</p>
       </FormDialog>
     </div>
