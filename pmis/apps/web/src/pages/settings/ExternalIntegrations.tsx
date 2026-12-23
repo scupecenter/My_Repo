@@ -1,7 +1,7 @@
 import { PlugZap } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useExternalIntegrations, useGoogleMeetTest, useSaveExternalIntegration, useSlackMessages, useSlackNotify, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting, useJiraLinks, useSaveJiraLink, usePushJiraLink, useJiraSyncNow, useJiraSyncRuns, useJiraTestConnection, useDeleteJiraConnection, useJiraImportTemplate, useImportJiraLinks, useJiraWebhookRegistrations, useCreateJiraWebhookRegistration, type JiraImportResult } from '@/api/settings';
+import { useExternalIntegrations, useGoogleMeetTest, useSaveExternalIntegration, useSlackMessages, useSlackNotify, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting, useJiraLinks, useSaveJiraLink, usePushJiraLink, useJiraSyncNow, useJiraSyncRuns, useJiraTestConnection, useDeleteJiraConnection, useJiraImportTemplate, useImportJiraLinks, useJiraWebhookRegistrations, useCreateJiraWebhookRegistration, useDeleteJiraWebhookRegistration, type JiraImportResult } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -380,7 +380,9 @@ function JiraActivity({ ar }: { ar: boolean }) {
   const syncNow = useJiraSyncNow();
   const webhookRegs = useJiraWebhookRegistrations();
   const createWebhookReg = useCreateJiraWebhookRegistration();
+  const deleteWebhookReg = useDeleteJiraWebhookRegistration();
   const [webhookRegOpen, setWebhookRegOpen] = useState(false);
+  const [deleteWebhookRegId, setDeleteWebhookRegId] = useState<string | null>(null);
   const importTemplate = useJiraImportTemplate();
   const importLinks = useImportJiraLinks();
   const [importFile, setImportFile] = useState<{ template: string; version: number; project_key: string; rows: unknown[] } | null>(null);
@@ -511,16 +513,22 @@ function JiraActivity({ ar }: { ar: boolean }) {
         <p className="text-sm text-mute">{t('extint.jira_webhook_hint')}</p>
         <ul className="mt-1 text-sm">
           {((webhookRegs.data?.items ?? []) as Record<string, unknown>[]).map((w, i) => (
-            <li key={String(w.id ?? i)}>{String(w.id ?? '')} · {String(w.url ?? '')}</li>
+            <li key={String(w.id ?? i)}>{String(w.id ?? '')} · {String(w.url ?? '')}{typeof w.id === 'string' && w.id !== '' && (<button className="btn btn-secondary ms-2" disabled={deleteWebhookReg.isPending} onClick={() => setDeleteWebhookRegId(w.id as string)}>{t('extint.jira_webhook_delete')}</button>)}</li>
           ))}
         </ul>
         <button className="btn btn-secondary mt-2" disabled={createWebhookReg.isPending} onClick={() => setWebhookRegOpen(true)}>{t('extint.jira_webhook_register')}</button>
         {createWebhookReg.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(createWebhookReg.error, t)}</p>}
+        {deleteWebhookReg.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(deleteWebhookReg.error, t)}</p>}
       </div>
       <FormDialog open={webhookRegOpen} onClose={() => setWebhookRegOpen(false)} title={t('extint.jira_webhook_register')} testid="extint-jira-webhook-register" onSubmit={async (reason) => {
         await createWebhookReg.mutateAsync({ reason });
         toast(t('settings.audited'));
         setWebhookRegOpen(false);
+      }} />
+      <FormDialog open={deleteWebhookRegId !== null} onClose={() => setDeleteWebhookRegId(null)} title={t('extint.jira_webhook_delete')} testid="extint-jira-webhook-delete" onSubmit={async (reason) => {
+        if (deleteWebhookRegId !== null) await deleteWebhookReg.mutateAsync({ id: deleteWebhookRegId, reason });
+        toast(t('settings.audited'));
+        setDeleteWebhookRegId(null);
       }} />
       {syncNow.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(syncNow.error, t)}</p>}
       <FormDialog open={syncOpen} onClose={() => setSyncOpen(false)} title={t('extint.sync_now')} testid="extint-jira-sync" onSubmit={async (reason) => {

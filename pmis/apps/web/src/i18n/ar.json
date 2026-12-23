@@ -18096,6 +18096,7 @@
     "jira_webhook_registrations": "تسجيلات Webhook لدى Jira",
     "jira_webhook_hint": "سجّل رابط الاستدعاء العام لهذا النظام لدى Jira للأحداث المضبوطة؛ تُتحقق توقيعات التسليمات.",
     "jira_webhook_register": "تسجيل Webhook لدى Jira",
+    "jira_webhook_delete": "حذف تسجيل Webhook",
     "api_token": "رمز API في Jira",
     "webhook_secret": "سر Webhook في Jira"
   },

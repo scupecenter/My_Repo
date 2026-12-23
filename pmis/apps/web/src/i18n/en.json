@@ -17962,6 +17962,7 @@
     "jira_webhook_registrations": "Webhook registrations at Jira",
     "jira_webhook_hint": "Register this system's public callback at Jira for the configured events; deliveries are signature-verified.",
     "jira_webhook_register": "Register webhook at Jira",
+    "jira_webhook_delete": "Delete webhook registration",
     "api_token": "Jira API token",
     "webhook_secret": "Jira webhook secret"
   },
