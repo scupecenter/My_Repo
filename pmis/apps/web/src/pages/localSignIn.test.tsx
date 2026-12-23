@@ -235,7 +235,7 @@ describe('reset password', () => {
 describe('hybrid mode list', () => {
   it('passes exactly the agreed method + path patterns through, and nothing without the switch', () => {
     expect(REAL_API_AUTH_USERS.map(([m, p]) => `${m.toUpperCase()} ${p}`)).toEqual([
-      'GET /steering-committee', 'PUT /steering-committee', 'PUT /steering-committee/settings', 'POST /steering-committee/activation-wipe', 'POST /steering-committee/activation-test', 'POST /steering-committee/committee-clear', 'POST /steering-committee/submissions', 'POST /steering-committee/submissions/:id/review', 'POST /steering-committee/submissions/:id/vote', 'POST /steering-committee/submissions/:id/decide', 'POST /steering-committee/submissions/:id/evidence', 'GET /steering-committee/submissions/:id/verify', 'GET /steering-committee/submissions/:id/export', 'POST /steering-committee/actions/:id/close', 'POST /steering-committee/submissions/:id/acknowledge', 'POST /steering-committee/submissions/:id/escalate', 'POST /steering-committee/submissions/:id/respond', 'POST /steering-committee/submissions/:id/meeting', 'POST /steering-committee/submissions/:id/connect-meeting', 'POST /steering-committee/submissions/:id/connect-meeting/minutes-capture', 'POST /steering-committee/submissions/:id/effects/retry', 'POST /steering-committee/tick', 'GET /reports/committee-policy', 'PATCH /reports/committee-policy/:key', 'GET /projects/:projectId/register-links', 'POST /projects/:projectId/register-links', 'DELETE /projects/:projectId/register-links/:linkId', 'GET /registers/:key/records/:id/projects', 'GET /settings/committee-policy-links', 'PUT /settings/committee-policy-links', 'GET /settings/project-register-links', 'PUT /settings/project-register-links', 
+      'GET /steering-committee', 'GET /steering-committee/unification', 'PUT /steering-committee/unification/settings', 'POST /steering-committee/unification/backfill', 'POST /steering-committee/unification/proposals', 'POST /steering-committee/unification/decisions', 'PUT /steering-committee', 'PUT /steering-committee/settings', 'POST /steering-committee/activation-wipe', 'POST /steering-committee/activation-test', 'POST /steering-committee/committee-clear', 'POST /steering-committee/submissions', 'POST /steering-committee/submissions/:id/review', 'POST /steering-committee/submissions/:id/vote', 'POST /steering-committee/submissions/:id/decide', 'POST /steering-committee/submissions/:id/evidence', 'GET /steering-committee/submissions/:id/verify', 'GET /steering-committee/submissions/:id/export', 'POST /steering-committee/actions/:id/close', 'POST /steering-committee/submissions/:id/acknowledge', 'POST /steering-committee/submissions/:id/escalate', 'POST /steering-committee/submissions/:id/respond', 'POST /steering-committee/submissions/:id/meeting', 'POST /steering-committee/submissions/:id/connect-meeting', 'POST /steering-committee/submissions/:id/connect-meeting/minutes-capture', 'POST /steering-committee/submissions/:id/effects/retry', 'POST /steering-committee/tick', 'GET /steering-committee/proposal-mirror', 'POST /steering-committee/proposal-mirror/backfill', 'GET /reports/committee-policy', 'PATCH /reports/committee-policy/:key', 'GET /projects/:projectId/register-links', 'POST /projects/:projectId/register-links', 'DELETE /projects/:projectId/register-links/:linkId', 'GET /registers/:key/records/:id/projects', 'GET /settings/committee-policy-links', 'PUT /settings/committee-policy-links', 'GET /settings/project-register-links', 'PUT /settings/project-register-links', 
       'GET /settings/engines-hub/surface', 'GET /settings/engines-hub/settings', 'PUT /settings/engines-hub/settings',
       'POST /settings/engines-hub/settings/rollback', 'GET /settings/engines-hub/settings/export', 'GET /settings/engines-hub/records',
       'POST /settings/engines-hub/records', 'POST /settings/engines-hub/records/:id/transition', 'POST /settings/engines-hub/tick',
@@ -437,7 +437,8 @@ describe('hybrid mode list', () => {
       'GET /warehouse/reorder-limits', 'PUT /warehouse/reorder-limits/:id', 'GET /warehouse/rma',
       'GET /warehouse/rma/suppliers', 'GET /warehouse/rma/prefill', 'POST /warehouse/rma',
       'POST /warehouse/rma/:id/status', 'GET /warehouse/config-gaps', 'POST /warehouse/quarantine-exits',
-      'GET /settings/job-registry', 'PUT /settings/job-registry', 'GET /settings/registry',
+      'GET /settings/job-registry', 'PUT /settings/job-registry', 'GET /settings/loop-activation',
+      'POST /settings/loop-activation/:code/tests', 'PUT /settings/loop-activation/:code', 'GET /settings/registry',
       'GET /settings/registry/completeness', 'POST /settings/registry', 'PUT /settings/registry/:key',
       'GET /number-sequences', 'POST /number-sequences', 'PATCH /number-sequences/:id',
       'POST /snags/:id/photos/:photoId/evidence', 'GET /snag-severities', 'PUT /snag-severities',
@@ -710,7 +711,7 @@ describe('hybrid mode list', () => {
       'GET /registers/issues/risk-options', 'GET /registers/risks/:entity_id/issues', 'POST /registers/risks/:entity_id/create-issues',
       'GET /registers/procurement/:entity_id/receipts', 'GET /registers/:key/:entity_id/related', 'GET /entities/:kind/:id/related', 'GET /entities/:kind/:id/page',
       'GET /entity-kinds', 'PATCH /settings/entity-kinds/:kind', 'GET /link-types',
-      'PATCH /settings/link-types/:code', 'GET /record-links', 'GET /file-sources',
+      'PATCH /settings/link-types/:code', 'GET /record-links', 'GET /record-links/coverage', 'POST /record-links/manual', 'DELETE /record-links/manual/:x', 'GET /file-sources',
       'PATCH /settings/file-sources/:source', 'GET /files', 'GET /registers/contractor-companies',
       'POST /registers/hlc/legacy-migration', 'GET /registers/:key/fields', 'POST /registers/:key/fields',
       'PUT /registers/:key/fields-order', 'GET /registers/:key/fields/:code/impact', 'PATCH /registers/:key/fields/:code',
@@ -913,7 +914,7 @@ describe('hybrid mode list', () => {
       'GET /knowledge-base/governance/citable', 'GET /knowledge-base/governance/deindex', 'PUT /knowledge-base/articles/:id/governance',
       'GET /settings/knowledge-governance', 'PUT /settings/knowledge-governance', 'GET /settings/knowledge-base',
       'PUT /settings/knowledge-base', 'GET /settings/daily-plan', 'PUT /settings/daily-plan',
-      'GET /absences', 'POST /absences', 'GET /absences/:id',
+      'GET /absences', 'POST /absences', 'GET /absences/delegation-status', 'GET /absences/:id',
       'PATCH /absences/:id', 'DELETE /absences/:id', 'GET /reassignments/alerts',
       'GET /reassignments/eligible-users', 'POST /tasks/reassign', 'POST /tasks/:id/act-on-behalf',
       'GET /staff-registry', 'POST /staff-registry', 'GET /staff-registry/visibility',

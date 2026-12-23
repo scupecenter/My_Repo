@@ -10,6 +10,11 @@ import { HYBRID, isRealJob } from '@/lib/hybrid';
 export const REAL_API_AUTH_USERS = [
   // Steering committee (migration 12340): the unified screen and its decision doors pass through to the real server.
   ['get', '/steering-committee'],
+  ['get', '/steering-committee/unification'],
+  ['put', '/steering-committee/unification/settings'],
+  ['post', '/steering-committee/unification/backfill'],
+  ['post', '/steering-committee/unification/proposals'],
+  ['post', '/steering-committee/unification/decisions'],
   ['put', '/steering-committee'],
   ['put', '/steering-committee/settings'],
   ['post', '/steering-committee/activation-wipe'],
@@ -748,6 +753,9 @@ export const REAL_API_AUTH_USERS = [
   // FR-8 (migration 1097): the scheduler registry (Logs > Job runs) and the settings registry.
   ['get', '/settings/job-registry'],
   ['put', '/settings/job-registry'],
+  ['get', '/settings/loop-activation'],
+  ['post', '/settings/loop-activation/:code/tests'],
+  ['put', '/settings/loop-activation/:code'],
   ['get', '/settings/registry'],
   ['get', '/settings/registry/completeness'],
   ['post', '/settings/registry'],
