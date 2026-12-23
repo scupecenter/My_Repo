@@ -1991,9 +1991,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
           const payload = (q.payload as Json) ?? {};
           // Queue payloads carry the database timestamptz text (+00:00 offset); normalize to
           // ISO UTC so the create schema and the provider both receive one canonical form.
-          const startsMs = typeof payload.starts_at === 'string' ? Date.parse(payload.starts_at) : NaN;
+          const startsMs = typeof payload.starts_at === 'string' ? Date.parse(payload.starts_at) : Number.NaN;
           const starts = Number.isFinite(startsMs) ? new Date(startsMs).toISOString() : new Date().toISOString();
-          const ends = typeof payload.ends_at === 'string' ? Date.parse(payload.ends_at) : NaN;
+          const ends = typeof payload.ends_at === 'string' ? Date.parse(payload.ends_at) : Number.NaN;
           const duration = Number.isFinite(ends)
             ? Math.max(1, Math.min(1440, Math.round((ends - Date.parse(starts)) / 60_000))) : 60;
           const made = await this.zoomCreateMeeting({

@@ -545,6 +545,9 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/scoped'],
   ['put', '/settings/scoped'],
   ['delete', '/settings/scoped'],
+  // L4-4 state kinds and colours (migrations 99995-99996; apps/api: settings)
+  ['get', '/settings/state-kind-colours'],
+  ['put', '/settings/state-kind-colours'],
   ['get', '/settings/company-score'],
   ['put', '/settings/company-score'],
   ['get', '/settings/company-score/custom-factors'],
@@ -1682,6 +1685,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/registers/procurement/:entity_id/receipts'],
   ['get', '/registers/:key/:entity_id/related'],
   ['get', '/entities/:kind/:id/related'],
+  ['get', '/entities/:kind/:id/page'],
   ['get', '/entity-kinds'],
   ['patch', '/settings/entity-kinds/:kind'],
   ['get', '/link-types'],

@@ -7,6 +7,13 @@ name: Security extended (main and nightly)
 on:
   push:
     branches: [main]
+    paths:
+      - 'pmis/apps/api/package.json'
+      - 'pmis/apps/api/package-lock.json'
+      - 'pmis/apps/web/package.json'
+      - 'pmis/apps/web/package-lock.json'
+      - '**/Dockerfile*'
+      - '.github/workflows/**'
   schedule:
     - cron: '17 3 * * *'
   workflow_dispatch:
@@ -16,7 +23,8 @@ permissions:
 
 concurrency:
   group: security-extended-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' }}
+  # Superseded main runs cancel; the newest main head runs the full gate.
+  cancel-in-progress: true
 
 jobs:
   iac:
@@ -129,7 +137,7 @@ jobs:
         run: node pmis/tools/quality/check-ratchet.mjs --owasp owasp-reports/dependency-check-report.json
       - name: Save the NVD data directory cache
         if: always() && steps.owasp-scan.outcome == 'success'
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v4.3.0, pinned by commit (S-5)
         with:
           path: owasp-data
           key: owasp-dc-datafeed-v2-${{ github.run_id }}

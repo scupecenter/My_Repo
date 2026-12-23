@@ -10,6 +10,10 @@ name: Dependency graph
 on:
   push:
     branches: [main]
+    paths:
+      - 'pmis/apps/**'
+      - 'pmis/tools/depgraph/**'
+      - '.github/workflows/dependency-graph.yml'
   schedule:
     - cron: '57 2 * * *'
   workflow_dispatch:
