@@ -22,6 +22,24 @@ export class DbCallService {
     return this.db.tx.$queryRaw<T[]>(sql);
   }
 
+  /** Single JSON result value (the `j` column) through the same door. */
+  async json<T>(sql: Prisma.Sql): Promise<T> {
+    const rows = await this.rows<{ j: T }>(sql);
+    return rows[0]!.j;
+  }
+
+  /** Single JSON result value, or the fallback when the door returns no row. */
+  async jsonOr<T>(sql: Prisma.Sql, fallback: T): Promise<T> {
+    const rows = await this.rows<{ j: T }>(sql);
+    return rows[0]?.j ?? fallback;
+  }
+
+  /** Single result value (the `r` column) through the same door. */
+  async result<T>(sql: Prisma.Sql): Promise<T> {
+    const rows = await this.rows<{ r: T }>(sql);
+    return rows[0]!.r;
+  }
+
   async call<T>(auth: AuthContext, sql: Prisma.Sql, claimedRef?: (id: string) => Promise<unknown>): Promise<T> {
     // In deferred mode (@ExternalCall: no request transaction is open) the
     // savepoint, the call and its release/rollback must still run in ONE

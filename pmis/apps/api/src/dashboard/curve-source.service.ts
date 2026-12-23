@@ -1,7 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client";
 import { AccessService } from "../access/access.service";
-import { DbService } from "../db/db.service";
+import { DbCallService } from "../db/db-call.service";
 import { curveSourcePutSchema } from "./curve-source.schema";
 import { VersionedSettingService } from "./versioned-setting.service";
 
@@ -18,13 +18,13 @@ interface SourceJson {
  */
 @Injectable()
 export class CurveSourceService extends VersionedSettingService<SourceJson, typeof curveSourcePutSchema> {
-  constructor(db: DbService, access: AccessService) {
+  constructor(db: DbCallService, access: AccessService) {
     super(db, access, {
       viewModule: "dashboard",
       schema: curveSourcePutSchema,
-      read: async (db) => (await db.tx.$queryRaw<{ j: SourceJson }[]>`SELECT curve_source_json() AS j`)[0]!.j,
-      save: async (db, b, version) => (await db.tx.$queryRaw<{ j: SourceJson }[]>(Prisma.sql`
-        SELECT admin_save_curve_source(${b.source}::text, ${b.reason}::text, ${version}::int) AS j`))[0]!.j,
+      read: async (db) => await db.json<SourceJson>(Prisma.sql`SELECT curve_source_json() AS j`),
+      save: async (db, b, version) => await db.json<SourceJson>(Prisma.sql`
+        SELECT admin_save_curve_source(${b.source}::text, ${b.reason}::text, ${version}::int) AS j`),
       pick: j => ({ source: j.source }),
     });
   }
