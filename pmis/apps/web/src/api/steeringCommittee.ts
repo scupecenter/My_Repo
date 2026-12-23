@@ -128,7 +128,7 @@ export interface SteeringCommitteeClear {
   settings_rows: number; submissions_kept: number; decisions_kept: number;
   evidence_kept: number; note?: string;
 }
-export interface SteeringUnification {
+interface SteeringUnification {
   settings: {
     enabled: boolean; mirror_legacy_to_steering: boolean; mirror_steering_to_legacy: boolean;
     default_committee_code: string; default_committee_name_en: string;
@@ -139,12 +139,12 @@ export interface SteeringUnification {
   links: number;
   sources: Record<string, { total: number; linked: number }>;
 }
-export interface SteeringRoutedProposal {
+interface SteeringRoutedProposal {
   submission_id: string; committee_id: string; plc_decision_id: string | null;
   stage: string; next_level: string; exceeds_pmo_delegation: boolean;
   delegation_calc: Record<string, unknown>; idempotent_replay?: boolean;
 }
-export interface SteeringRoutedDecision {
+interface SteeringRoutedDecision {
   decision_id: string; decision_ref: string; submission_id: string; stage: string;
   returned_to_id: string; ack_deadline: string | null;
   pmo_register_id: string | null; plc_decision_id: string | null;
