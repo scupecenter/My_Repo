@@ -21,6 +21,7 @@ import type { RegisterMap } from '../master-import/register-sheets';
 import { RegistersService } from '../registers/registers.service';
 import { SitesService } from '../sites/sites.service';
 import { WeeklyPackService, type PackFormat } from './weekly-pack.service';
+import { ExportTotals } from './export-totals';
 import {
   BLANK_MASTER_OWNER, MASTER_FIRST_DATA_ROW, MASTER_SHEET, MASTER_SHEET_PARTS, NON_REGISTER, PART_KEYS, PART_LABELS, columnPart, masterHeaderRows, padMasterColumns, partSheet,
   registerLayout, SheetWriter, workbookWriter, type MasterColumn, type PartKey, type RegisterSheetColumn, type TplCol,
@@ -32,6 +33,8 @@ const viewSchema = z.object({
   filters: z.record(z.string(), z.unknown()),
   columns: z.array(z.string().regex(CODE)).min(1).max(400),
   sort: z.string().max(100).optional(),
+  /** C3-4 (0.15.10425): append the totals block (scope line + sum/average/count/min/max) under the exported rows. */
+  include_totals: z.boolean().optional(),
 }).strict();
 const bodySchema = z.object({
   parts: z.array(z.enum(PART_KEYS)).max(PART_KEYS.length).optional(),
@@ -551,7 +554,7 @@ export class MasterExportService extends ExportJobService {
       if (v.source === 'sites' || v.source === 'milestones') counts.push(await this.masterViewSheet(wb, auth, v, regs, regionsOf));
       else if (v.source === 'tasks') counts.push(await this.tasksViewSheet(wb, auth, v, regs));
       else if (v.source === 'project_status') counts.push(await this.projectStatusSheet(wb, auth, regs, v.columns));
-      else counts.push(await this.registerSheet(wb, auth, p, regs, regionNames, { filters: v.filters, columns: v.columns }));
+      else counts.push(await this.registerSheet(wb, auth, p, regs, regionNames, { filters: v.filters, columns: v.columns, includeTotals: v.include_totals === true }));
     } else {
       const parts = scope.parts.filter((k) => info.has(k));
       const masterParts = parts.filter((k) => MASTER_SHEET_PARTS.includes(k));
@@ -827,7 +830,7 @@ export class MasterExportService extends ExportJobService {
 
   private async registerSheet(
     wb: ReturnType<typeof workbookWriter>, auth: AuthContext, p: PartInfo, regs: number[] | null, regionNames: Map<number, string>,
-    view: { filters: Record<string, unknown>; columns: string[]; skipVoided?: boolean } | null, only?: Set<string>,
+    view: { filters: Record<string, unknown>; columns: string[]; skipVoided?: boolean; includeTotals?: boolean } | null, only?: Set<string>,
   ): Promise<SheetCount> {
     const layout = await this.exportLayout(p);
     let columns: RegisterSheetColumn[] = layout.columns;
@@ -846,6 +849,8 @@ export class MasterExportService extends ExportJobService {
     let n = layout.first_data_row;
     let no = 1;
     const filters = view ? view.filters : {};
+    // C3-4: totals of exactly the rows and permitted columns this sheet writes, labelled with their scope
+    const totals = view?.includeTotals ? new ExportTotals(columns.length) : null;
     for await (const items of this.pages((q) => this.registers.listRecords(auth, p.register as string, q), filters)) {
       for (const it of items) {
         if (only && !only.has(String(it.entity_id))) continue;   // the archive of a reset: only the records it deletes, every state
@@ -854,7 +859,7 @@ export class MasterExportService extends ExportJobService {
         if (!only && regs !== null && region !== null && !regs.includes(region)) continue;
         const data = (it.data ?? {}) as Record<string, unknown>;
         const cust = (it.custom ?? {}) as Record<string, unknown>;
-        sheet.write(n++, columns.map((c) => {
+        const written = columns.map((c) => {
           if (c.personal) return null; // Q469: personal columns are never loaded
           switch (c.source) {
             case 'row_no': return no;
@@ -867,10 +872,13 @@ export class MasterExportService extends ExportJobService {
             case 'field': return c.code ? (data[c.code] ?? null) : null;
             default: return null;
           }
-        }));
+        });
+        sheet.write(n++, written);
+        totals?.add(written.map((v, i) => (columns[i]!.source === 'row_no' || columns[i]!.personal ? null : v))); // a row number is not a figure to total
         no++;
       }
     }
+    if (totals?.any) for (const row of totals.block()) sheet.write(n++, row, false); // bold, and not counted as data rows
     await sheet.commit();
     return { sheet: layout.sheet, part: p.key, rows: sheet.rows };
   }

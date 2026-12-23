@@ -192,6 +192,8 @@ info:
     - 0.15.9612 (2026-12-13): server-side API performance measurement (migration 9612, mirror `db/sql/9612_api_perf_measurement.sql`). Additive. Per request: total time, database time inside calls through the request transaction client, query count per route template, safe labels only (method, route template, status class, timings, counts, query fingerprint; never ids, query strings, bodies or argument values). Setting `observability.api_perf` with sampling, retention, flush/buffer/refresh cadences, query budget (count and database time, warn or enforce in-flight; total time alert-only), N+1 threshold, aggregated alerts with channels, regression thresholds and excluded routes. New `GET`/`PUT /settings/api-perf` (settings view/edit, reason, audited; the GET answers per-route p50/p95/p99 with split database time and the aggregated alerts) and `POST /settings/api-perf/alerts/{id}/ack`. New tables `api_perf_samples` and `api_perf_alerts` (FORCE RLS, definer doors only, KEEP in the data reset). No permission key or role change.
     - 0.15.9364 (2026-12-08): Report2 client error receiver and settings coverage, one carrier, ordered fixes: (1) migration 9113 the receiver store and alert doors, (2) migration 9126 the daily quota per signed-in user, (3) migration 9337 the log text of a client error, (4) migration 9364 `client_error_purge()` runs only as the signed background job named `client_error_purge` (mirror `db/sql/9364_client_error_purge_job_only.sql`, identical; plan `docs/plans/2026-12-06-portfolio-merge-order.md`). Contract-visible change: new `GET /settings/coverage` (`getSettingsCoverage`, admin only). Additive, no table or key removed.
     - 0.15.11711 (2026-12-13): report governance (migration 11711, mirror `db/sql/11711_report_governance.sql`). Additive. Definition versioning with an approval workflow (`GET/POST /reports/source-index/versions/{reportKey}`, submit/approve/reject, diff, rollback into a new draft; an approval supersedes the previous approved version), approval publishes the version (`published_at`), certification binds to the exact published version and hash and is flagged stale when a newer version is published, certification can require an approved version when the admin enables it, a quality monitor over source quality history (`GET /reports/source-index/quality-monitor`: trend, changes, flapping, critical-since and stale-measurement alerts), and the full governance settings (`GET/PUT /reports/source-index/governance/settings`, System Admin, reason, If-Match, audit). Certification, lineage and current quality status (10321) are not rebuilt.
+    - 0.15.10425 (2026-12-12, C3-4): selection status bar and export totals (no migration; device settings only). Additive. `ExportView.include_totals` (boolean, default false): a view export appends a totals block under the exported rows — a scope line naming the exported filtered rows, then sum, average, count, min and max per numeric column, over exactly the rows and permitted columns the sheet writes; a column the caller cannot read contributes nothing. A full or partial Master export never carries the block. The register screen shows a live status bar over the selected rows (local, loaded page only, and it says so) beside the server total over the filtered set, which is the reference figure and, on PMO registers, the decision reference; the selected-rows CSV carries the same totals block labelled with its selected-rows scope. No new path, table, grant, role or permission key.
+    - 0.15.10183 (2026-12-12, G3-2 carried into C3-4 by package I): `GET /registers/{register_key}/records/totals` (`getRegisterRecordTotals`) — totals of the numeric columns (count, sum, average, min, max) server-side over the permitted, filtered, latest-version records, sharing the list filter (`recordConds`) so the figure can never disagree with the page; at most 20 columns, unknown/non-numeric/derived/duplicate column answers 422, no `view` answers 403. One totals carrier: this PR; the duplicate totals PR is closed as carried. No table, grant or permission key change.
     - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
     - 0.15.9677 (2026-12-11): PMO bundle J-2, the PMO path settings and metrics (migration 9677, mirror `db/sql/9677_pmo_path_settings.sql`; spec `docs/specs/pmo-bundle-j2-path-automation.md`). The `pmo.path` settings document (demand intake limits, gate notification and due defaults, automation switch, tick parameters, governance board seat default, approval-area switch) with a Settings > Data > PMO path page (System Admin, reason, audited, deep merge so a partial save never drops sibling keys) and live path metrics (`GET /settings/pmo-path`, `PUT /settings/pmo-path`, `GET /pmo/path/metrics`; `admin_save_pmo_path_settings`, `pmo_path_metrics`).
     - 0.15.9676 (2026-12-11): PMO bundle J-2, the PMO decision areas and the funding quorum (migration 9676, mirror `db/sql/9676_pmo_approval_areas.sql`; spec `docs/specs/pmo-bundle-j2-path-automation.md`). Four PMO areas in `approval_areas()` (`pmo_demand`, `pmo_stage_gate`, `pmo_allocation`, `pmo_contract`) that reuse the quorum engine (9120): a funding decision is blocked until its `pmo_demand` quorum policy is approved, and the deciders follow the governance route (`GET /pmo/approval-areas`, `GET /pmo/demands/{id}/funding-quorum`, `GET /pmo/demands/{id}/funding-deciders`; `pmo_approval_areas_json`, `pmo_funding_quorum_check`, `pmo_funding_deciders`).
@@ -40295,6 +40297,51 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/{register_key}/records/totals:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterKeyPath'}
+    get:
+      tags: [registers]
+      operationId: getRegisterRecordTotals
+      summary: Totals of the numeric columns of a register
+      description: 'G3-2 (0.15.10183): the totals of the numeric columns (count, sum, average, min, max) computed server-side over the permitted, filtered, latest-version records — the same rows the list shows. `columns` (comma-separated, at most 20; left out = every numeric non-derived column, in field order). An unknown, non-numeric or derived column, a duplicated column, or more than 20 columns answers 422 `validation_failed`. A caller without `view` on the register''s module answers 403. `count` counts filled numeric values only; `sum` of no values is 0; average, min and max of no values are null.'
+      parameters:
+      - $ref: '#/components/parameters/FilterTree'
+      - name: site_id
+        in: query
+        schema: {type: string, format: uuid}
+      - name: region_id
+        in: query
+        schema: {$ref: '#/components/schemas/RegionId'}
+      - name: state
+        in: query
+        schema: {$ref: '#/components/schemas/RegisterRecordState'}
+      - name: record_type
+        in: query
+        schema: {type: string}
+      - name: triage
+        in: query
+        description: '0.15.240: only records whose intake triage is in this state (triage-enabled registers).'
+        schema: {$ref: '#/components/schemas/TriageState'}
+      - name: entity_id
+        in: query
+        description: All versions of one logical record.
+        schema: {type: string, format: uuid}
+      - name: columns
+        in: query
+        description: 'Comma-separated field codes to total, at most 20. Left out = every numeric non-derived column, in field order.'
+        schema: {type: string}
+      - $ref: '#/components/parameters/SiteSearch'
+      responses:
+        '200':
+          description: 'The filtered row count and one entry per totalled column.'
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RegisterTotals'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /registers/{register_key}/records/{record_id}:
     parameters:
     - {$ref: '#/components/parameters/RegisterKeyPath'}
@@ -67086,6 +67133,551 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '429': {$ref: '#/components/responses/TooManyRequests'}
 
+  /document-engine/catalogue:
+    get:
+      tags: [document-engine]
+      operationId: getDocumentEngineCatalogue
+      summary: 'The unified engine catalogue: register templates, import profiles, template kinds, export kinds, legacy doors and lifecycle (12703).'
+      description: 'The unified engine catalogue: register templates, import profiles, template kinds, export kinds, legacy doors and lifecycle (12703).'
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/templates/{templateId}/download:
+    get:
+      tags: [document-engine]
+      operationId: generateDocumentEngineTemplate
+      summary: 'Generate the system template for a register, stream or Master: signed identity and structure, values-only return (12703).'
+      description: 'Generate the system template for a register, stream or Master: signed identity and structure, values-only return (12703).'
+      parameters:
+      - name: templateId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/imports:
+    post:
+      tags: [document-engine]
+      operationId: uploadDocumentEngineImport
+      summary: 'Upload a filled template: security check, staged preview diff, unified job record (12703).'
+      description: 'Upload a filled template: security check, staged preview diff, unified job record (12703).'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '202':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/imports/{id}:
+    get:
+      tags: [document-engine]
+      operationId: previewDocumentEngineImport
+      summary: Preview/diff of a staged import batch with the diff summary (12703).
+      description: Preview/diff of a staged import batch with the diff summary (12703).
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/imports/{id}/submit:
+    post:
+      tags: [document-engine]
+      operationId: submitDocumentEngineImport
+      summary: Submit a staged batch for approval in the normal entry/review flow (12703).
+      description: Submit a staged batch for approval in the normal entry/review flow (12703).
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/imports/{id}/decisions:
+    post:
+      tags: [document-engine]
+      operationId: decideDocumentEngineImport
+      summary: 'Approve or reject rows of a submitted batch: the transactional apply step (12703).'
+      description: 'Approve or reject rows of a submitted batch: the transactional apply step (12703).'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/imports/{id}/rollback:
+    post:
+      tags: [document-engine]
+      operationId: rollbackDocumentEngineImport
+      summary: Roll back an applied import batch through the undo door (12703).
+      description: Roll back an applied import batch through the undo door (12703).
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/master-imports:
+    post:
+      tags: [document-engine]
+      operationId: uploadDocumentEngineMasterImport
+      summary: Upload a Master file for comparison through the unified engine (12703).
+      description: Upload a Master file for comparison through the unified engine (12703).
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/master-imports/{id}:
+    get:
+      tags: [document-engine]
+      operationId: getDocumentEngineMasterRun
+      summary: One Master import run through the unified engine (12703).
+      description: One Master import run through the unified engine (12703).
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/master-imports/{id}/diffs:
+    get:
+      tags: [document-engine]
+      operationId: listDocumentEngineMasterDiffs
+      summary: Master comparison diffs with the diff summary (12703).
+      description: Master comparison diffs with the diff summary (12703).
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/master-imports/{id}/apply:
+    post:
+      tags: [document-engine]
+      operationId: applyDocumentEngineMasterImport
+      summary: Apply a Master import run transactionally (12703).
+      description: Apply a Master import run transactionally (12703).
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/mapping-preview:
+    post:
+      tags: [document-engine]
+      operationId: previewDocumentEngineMapping
+      summary: 'Column-mapping wizard preview: exact, alias, then similar headers (12703).'
+      description: 'Column-mapping wizard preview: exact, alias, then similar headers (12703).'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/cleanup-preview:
+    post:
+      tags: [document-engine]
+      operationId: previewDocumentEngineCleanup
+      summary: Cell-cleanup wizard preview with every fix named (12703).
+      description: Cell-cleanup wizard preview with every fix named (12703).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/templates/{templateId}/wizard:
+    post:
+      tags: [document-engine]
+      operationId: runDocumentEngineImportWizard
+      summary: FR-16 import wizard on a register template - analyse an .xlsx or download the cleaned file (12703).
+      description: >-
+        Multipart form with the file and mode. mode=analyse answers the column
+        mapping proposal (exact, alias from import_aliases, then similar at the
+        configured score, header row scanned within the first 10 rows), fix
+        counts with examples and unmatched list values with suggestions; the
+        person's edited mapping (JSON object of column code to source index or
+        null) is accepted and re-analysed. mode=file answers the cleaned .xlsx
+        in the approved template's own form with the selected fix_kinds
+        (whitespace, date, number, yes_no, list) applied. The file is checked
+        by the Excel package guard and read in the isolated reader; nothing is
+        stored and no batch is started, so the cleaned file goes through the
+        normal guarded upload. Needs import on templates; both modes are
+        audited (import_wizard.analyse / import_wizard.file).
+      parameters:
+      - name: templateId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, mode]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                mode:
+                  type: string
+                  enum: [analyse, file]
+                mapping:
+                  type: string
+                  description: JSON object of template column code to source column index (0-based) or null.
+                fix_kinds:
+                  type: string
+                  description: Comma-separated fix kinds for mode=file; absent means every kind switched on.
+      responses:
+        '200':
+          description: The analysis (mode=analyse) or the cleaned workbook (mode=file).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentEngineWizardAnalysis'
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission (import on templates) or an engine switch.
+        '404':
+          description: The template does not exist or is not active.
+        '422':
+          description: The file is not accepted, has no header row, or the template is not a register template.
+  /document-engine/exports:
+    post:
+      tags: [document-engine]
+      operationId: startDocumentEngineExport
+      summary: Start any export kind through the one export door (12703).
+      description: Start any export kind through the one export door (12703).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+    get:
+      tags: [document-engine]
+      operationId: listDocumentEngineExports
+      summary: The caller's export jobs across kinds (12703).
+      description: The caller's export jobs across kinds (12703).
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/exports/{id}/download:
+    get:
+      tags: [document-engine]
+      operationId: downloadDocumentEngineExport
+      summary: Download a finished export job (12703).
+      description: Download a finished export job (12703).
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/schedules:
+    get:
+      tags: [document-engine]
+      operationId: listDocumentEngineSchedules
+      summary: The caller's scheduled exports plus the legacy export schedules (12703).
+      description: The caller's scheduled exports plus the legacy export schedules (12703).
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+    post:
+      tags: [document-engine]
+      operationId: createDocumentEngineSchedule
+      summary: Create a scheduled export of any export kind (12703).
+      description: Create a scheduled export of any export kind (12703).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '201':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/schedules/{id}:
+    put:
+      tags: [document-engine]
+      operationId: updateDocumentEngineSchedule
+      summary: Update a scheduled export (12703).
+      description: Update a scheduled export (12703).
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+    delete:
+      tags: [document-engine]
+      operationId: deleteDocumentEngineSchedule
+      summary: Delete a scheduled export; audited (12703).
+      description: Delete a scheduled export; audited (12703).
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/schedules/{id}/run:
+    post:
+      tags: [document-engine]
+      operationId: runDocumentEngineSchedule
+      summary: Run a scheduled export now as its owner (12703).
+      description: Run a scheduled export now as its owner (12703).
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '202':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/jobs:
+    get:
+      tags: [document-engine]
+      operationId: listDocumentEngineJobs
+      summary: The caller's unified jobs across templates, imports and exports (12703).
+      description: The caller's unified jobs across templates, imports and exports (12703).
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/audit:
+    get:
+      tags: [document-engine]
+      operationId: listDocumentEngineAudit
+      summary: The caller's unified audit trail (12703).
+      description: The caller's unified audit trail (12703).
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /settings/document-engine:
+    get:
+      tags: [document-engine]
+      operationId: getDocumentEngineSettings
+      summary: The complete Unified Document & Template Engine settings with version and can_edit (12703).
+      description: The complete Unified Document & Template Engine settings with version and can_edit (12703).
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+    put:
+      tags: [document-engine]
+      operationId: putDocumentEngineSettings
+      summary: Change the document engine settings. System Admin, reason, step-up and If-Match; audited (12703).
+      description: Change the document engine settings. System Admin, reason, step-up and If-Match; audited (12703).
+      parameters:
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentEngineSettingsUpdate'
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+
 components:
   securitySchemes:
     cookieAuth:
@@ -71913,6 +72505,30 @@ components:
       type: object
       additionalProperties: true
       description: '0.15.10460 (package I). {ok, cycle (closed path or null), order, criticalPath, criticalLength, errors, impact?[{id, depth}]}.'
+    RegisterTotals:
+      type: object
+      additionalProperties: false
+      required: [key, filtered, columns]
+      description: 'G3-2 (0.15.10183). The totals of the numeric columns of a register over the permitted, filtered, latest-version records. `filtered` is the count of those records; `columns` holds one entry per totalled column, in the requested (or field) order.'
+      properties:
+        key: { type: string, description: 'The register key.' }
+        filtered: { type: integer, minimum: 0, description: 'The filtered row count — the same number the list shows.' }
+        columns:
+          type: array
+          maxItems: 20
+          items: { $ref: '#/components/schemas/RegisterTotalsColumn' }
+    RegisterTotalsColumn:
+      type: object
+      additionalProperties: false
+      required: [code, count, sum, avg, min, max]
+      description: 'G3-2 (0.15.10183). The five functions over one numeric column. `count` counts filled numeric values only; `sum` of no values is 0; `avg`, `min` and `max` of no values are null.'
+      properties:
+        code: { type: string, description: 'The field code.' }
+        count: { type: integer, minimum: 0, description: 'How many of the filtered records hold a numeric value in this column.' }
+        sum: { type: number, description: 'The sum of the numeric values (0 when none).' }
+        avg: { type: [number, 'null'], description: 'The average of the numeric values (null when none).' }
+        min: { type: [number, 'null'], description: 'The smallest numeric value (null when none).' }
+        max: { type: [number, 'null'], description: 'The largest numeric value (null when none).' }
     PageInfo:
       type: object
       required: [limit, next_cursor]
@@ -72197,6 +72813,7 @@ components:
         filters: { type: object, additionalProperties: true, description: 'The list query parameters of the screen, as sent to its list endpoint. Applied together with B3 scope.' }
         columns: { type: array, minItems: 1, uniqueItems: true, items: { $ref: '#/components/schemas/ExportColumnCode' }, description: 'Column codes of `source` from `GET /exports/parts?include_columns=true`, in screen order (the visible columns of the screen). A code that does not belong to `source` is 422 `validation_failed` with the path of the item; a column the caller cannot read is omitted.' }
         sort: { type: string, description: 'Sort expression of the list endpoint.' }
+        include_totals: { type: boolean, description: '0.15.10425 (C3-4). Append the totals block (scope line, then sum, average, count, min, max per numeric column) under the exported filtered rows. Default false; only the columns the caller may read are totalled.' }
     MasterExport:
       type: object
       description: The export applied the same field-level rules as the read paths (custom fields and restricted staff fields the caller cannot read are omitted or nulled; System Admin is the only exception).
@@ -94604,6 +95221,85 @@ components:
         requested_by: { type: [object, 'null'], additionalProperties: true }
         mine: { type: boolean }
         second_approved: { type: boolean }
+    DocumentEngineWizardAnalysis:
+      type: object
+      properties:
+        template_id:
+          type: string
+        sheet:
+          type: string
+        header_row:
+          type: integer
+        rows:
+          type: integer
+        settings:
+          type: object
+          additionalProperties: true
+        mapping:
+          type: array
+          items:
+            type: object
+            properties:
+              code:
+                type: string
+              header:
+                type: string
+              source:
+                type: [integer, 'null']
+              source_header:
+                type: [string, 'null']
+              how:
+                type: [string, 'null']
+                enum: [exact, alias, similar, null]
+              score:
+                type: number
+        source_headers:
+          type: array
+          items:
+            type: string
+        unmapped_source:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        fixes:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        unmatched_values:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+    DocumentEngineSettingsUpdate:
+      type: object
+      required: [reason, enabled, template_generation, import_enabled, master_import_enabled, export_enabled, scheduled_exports_enabled, unattended_schedules, require_preview_before_apply, require_approval, allow_rollback, rollback_window_hours, mapping_wizard_enabled, mapping_min_score_percent, cleanup_whitespace, cleanup_dates, cleanup_lists, max_preview_rows, max_schedules_per_user, schedule_min_interval_hours, audit_retention_days, job_retention_days, notify_on_done, notify_on_failure]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+        enabled: { type: boolean }
+        template_generation: { type: boolean }
+        import_enabled: { type: boolean }
+        master_import_enabled: { type: boolean }
+        export_enabled: { type: boolean }
+        scheduled_exports_enabled: { type: boolean }
+        unattended_schedules: { type: boolean }
+        require_preview_before_apply: { type: boolean }
+        require_approval: { type: boolean }
+        allow_rollback: { type: boolean }
+        rollback_window_hours: { type: integer, minimum: 1, maximum: 8760 }
+        mapping_wizard_enabled: { type: boolean }
+        mapping_min_score_percent: { type: integer, minimum: 50, maximum: 100 }
+        cleanup_whitespace: { type: boolean }
+        cleanup_dates: { type: boolean }
+        cleanup_lists: { type: boolean }
+        max_preview_rows: { type: integer, minimum: 1, maximum: 1000 }
+        max_schedules_per_user: { type: integer, minimum: 1, maximum: 500 }
+        schedule_min_interval_hours: { type: integer, minimum: 1, maximum: 720 }
+        audit_retention_days: { type: integer, minimum: 30, maximum: 3650 }
+        job_retention_days: { type: integer, minimum: 7, maximum: 3650 }
+        notify_on_done: { type: boolean }
+        notify_on_failure: { type: boolean }
     EnginesSettingsUpdate:
       type: object
       required:
