@@ -26,7 +26,7 @@ export default defineConfig({
   fullyParallel: false,
   reporter: [['list']],
   use: { baseURL: `http://localhost:${port}`, viewport: { width: 1440, height: 900 }, launchOptions: { executablePath } },
-  webServer: { command: prebuilt ? `npx vite preview --port ${port} --strictPort` : serveBuiltApp ? `VITE_USE_MOCKS=true npx vite build && npx vite preview --port ${port} --strictPort` : `npx vite --port ${port} --strictPort`, url: `http://localhost:${port}/login`,
+  webServer: { command: prebuilt ? `npx vite preview --port ${port} --strictPort --bypass-lock` : serveBuiltApp ? `VITE_USE_MOCKS=true npx vite build && npx vite preview --port ${port} --strictPort --bypass-lock` : `npx vite --port ${port} --strictPort`, url: `http://localhost:${port}/login`,
     reuseExistingServer: !process.env.CI || process.env.PERF_PREVIEW === '1', timeout: 120_000 },
 });
 
