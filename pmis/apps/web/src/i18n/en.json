@@ -6445,7 +6445,15 @@
     "filter_reached": "Milestone reached: {{v}}",
     "filter_ref_date": "As of {{v}}",
     "filter_cluster": "Cluster: {{v}}",
-    "normal": "Normal"
+    "normal": "Normal",
+    "sort_by": "Sort by {{col}}",
+    "sort_hint": "Click to sort; Shift-click adds a second level. Sorting applies to the loaded rows.",
+    "sort_loaded": "Sorted within the {{count}} loaded rows",
+    "filter_col": "Filter {{col}}",
+    "page_of": "Page {{page}} of {{pages}}",
+    "page_prev": "Previous page",
+    "page_next": "Next page",
+    "totals_loaded": "Totals of the loaded rows"
   },
   "twoFactor": {
     "badge_label": "2FA",

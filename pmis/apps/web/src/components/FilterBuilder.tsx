@@ -101,20 +101,20 @@ function ValueEditor({ c, f, onChange, id, screen }: { c: FilterCondition; f: Fi
       const sel = Array.isArray(c.value) ? c.value.map(String) : [];
       return (
         <select multiple className="input min-h-16 w-48" aria-label={aria} data-testid={`${id}-value`} value={sel}
-          onChange={(e) => onChange([...e.target.selectedOptions].map((o) => o.value))}>
+          onInput={(e) => onChange([...e.currentTarget.selectedOptions].map((o) => o.value))} onChange={(e) => onChange([...e.target.selectedOptions].map((o) => o.value))}>
           {f.options.map((o) => <option key={o.value} value={o.value}>{optLabel(f, o.value, lang)}</option>)}
         </select>
       );
     }
     return (
-      <select className="input w-44" aria-label={aria} data-testid={`${id}-value`} value={String(c.value ?? '')} onChange={(e) => onChange(e.target.value)}>
+      <select className="input w-44" aria-label={aria} data-testid={`${id}-value`} value={String(c.value ?? '')} onInput={(e) => onChange(e.currentTarget.value)} onChange={(e) => onChange(e.target.value)}>
         {f.options.map((o) => <option key={o.value} value={o.value}>{optLabel(f, o.value, lang)}</option>)}
       </select>
     );
   }
   if (f.type === 'bool') {
     return (
-      <select className="input w-28" aria-label={aria} data-testid={`${id}-value`} value={String(c.value ?? true)} onChange={(e) => onChange(e.target.value === 'true')}>
+      <select className="input w-28" aria-label={aria} data-testid={`${id}-value`} value={String(c.value ?? true)} onInput={(e) => onChange(e.currentTarget.value === 'true')} onChange={(e) => onChange(e.target.value === 'true')}>
         <option value="true">{t('filterBuilder.yes')}</option>
         <option value="false">{t('filterBuilder.no')}</option>
       </select>
@@ -129,7 +129,7 @@ function ValueEditor({ c, f, onChange, id, screen }: { c: FilterCondition; f: Fi
       return (
         <span className="inline-flex items-center gap-1">
           <select className="input w-auto" aria-label={t('filterBuilder.date_kind')} data-testid={`${id}-${sub}-kind`} value={rel ? 'rel' : 'fixed'}
-            onChange={(e) => set(e.target.value === 'rel' ? { rel: 'today', offset: 0 } : '')}>
+            onInput={(e) => set(e.currentTarget.value === 'rel' ? { rel: 'today', offset: 0 } : '')} onChange={(e) => set(e.target.value === 'rel' ? { rel: 'today', offset: 0 } : '')}>
             <option value="fixed">{t('filterBuilder.fixed_date')}</option>
             <option value="rel">{t('filterBuilder.relative_date')}</option>
           </select>
@@ -173,13 +173,13 @@ function ConditionRow({ c, fields, onChange, onRemove, id, screen }: { c: Filter
   return (
     <li className="flex flex-wrap items-center gap-2" data-testid={id}>
       <select className="input w-48" aria-label={t('filterBuilder.field')} data-testid={`${id}-field`} value={c.field}
-        onChange={(e) => { const nf = fields.find((x) => x.key === e.target.value); if (nf) onChange(newCondition(nf)); }}>
+        onInput={(e) => { const nf = fields.find((x) => x.key === e.currentTarget.value); if (nf && nf.key !== c.field) onChange(newCondition(nf)); }} onChange={(e) => { const nf = fields.find((x) => x.key === e.target.value); if (nf && nf.key !== c.field) onChange(newCondition(nf)); }}>
         {!f && <option value={c.field}>{c.field}</option>}
         {fields.map((x) => <option key={x.key} value={x.key}>{label(x, i18n.language, x.key)}</option>)}
       </select>
       {f && (
         <select className="input w-40" aria-label={t('filterBuilder.operator')} data-testid={`${id}-operator`} value={c.operator}
-          onChange={(e) => { const op = e.target.value as FilterOperator; onChange({ field: c.field, operator: op, value: defaultValue(f, op) }); }}>
+          onInput={(e) => { const op = e.currentTarget.value as FilterOperator; if (op !== c.operator) onChange({ field: c.field, operator: op, value: defaultValue(f, op) }); }} onChange={(e) => { const op = e.target.value as FilterOperator; if (op !== c.operator) onChange({ field: c.field, operator: op, value: defaultValue(f, op) }); }}>
           {f.operators.map((o) => <option key={o} value={o}>{t(`filterBuilder.op.${o}`)}</option>)}
         </select>
       )}
