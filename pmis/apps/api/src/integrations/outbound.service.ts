@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from "@nestjs/common";
+import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy, Optional } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client";
 import { createHmac, randomUUID } from "node:crypto";
 import { lookup } from "node:dns/promises";
@@ -21,6 +21,8 @@ import { AdapterRegistry, createAdapters, CUSTOM_KEY, registerAdaptersIntoCenter
 import { classify, recipientOk, renderMessage, type MessengerChannelKey } from "../notifications/channel-registry";
 import { buildCustomRequest, validateCustomChannel, type CustomChannelDefinition } from "../notifications/custom-channel";
 import { validateSmsConfig, validateSmsSecret } from "../notifications/sms.adapter";
+import { SelfHealingService } from "./self-healing/self-healing.service";
+import { adaptiveBackoffSeconds, permanentFailureKind, selfHealingSettings } from "./self-healing/suppression";
 import { outboundArchiveSchema, outboundChannelKeySchema, outboundChannelSchema, outboundCustomChannelSchema, outboundDestinationSchema, outboundEnabledPutSchema, outboundReasonSchema } from "./outbound.schema";
 
 const EVERY_MS = 30_000;
@@ -234,19 +236,33 @@ export function requestPinnedHttps(
 export function requestPinnedHttpsBody(
   target: ResolvedWebhookUrl,
   opts: { method: string; headers: Record<string, string>; body?: string; timeoutMs?: number; maxResponseBytes: number },
-): Promise<{ status: number; body: Buffer }> {
+): Promise<{ status: number; body: Buffer; headers: Record<string, string> }> {
   return pinnedHttps(target, opts, opts.maxResponseBytes);
+}
+
+/** The same pinned request returning status + response headers only (Retry-After for AUTO-01). */
+export function requestPinnedHttpsMeta(
+  target: ResolvedWebhookUrl,
+  opts: { method: string; headers: Record<string, string>; body?: string; timeoutMs?: number },
+): Promise<{ status: number; headers: Record<string, string> }> {
+  return pinnedHttps(target, opts, null).then((r) => ({ status: r.status, headers: r.headers }));
+}
+
+/** Retry-After header (delta-seconds) of a pinned response, bounded. */
+export function retryAfterOf(headers: Record<string, string> | undefined): number | undefined {
+  const v = headers?.["retry-after"]?.trim();
+  return v && /^[0-9]{1,7}$/.test(v) ? Math.min(Number(v), 86400) : undefined;
 }
 
 function pinnedHttps(
   target: ResolvedWebhookUrl,
   opts: { method: string; headers: Record<string, string>; body?: string; timeoutMs?: number },
   maxResponseBytes: number | null,
-): Promise<{ status: number; body: Buffer }> {
+): Promise<{ status: number; body: Buffer; headers: Record<string, string> }> {
   const { url: u, host, addresses } = target;
   const body = opts.body ?? "";
   const hostHeader = `${isIP(host) === 6 ? `[${host}]` : host}${u.port ? `:${u.port}` : ""}`;
-  return new Promise<{ status: number; body: Buffer }>((resolve, reject) => {
+  return new Promise<{ status: number; body: Buffer; headers: Record<string, string> }>((resolve, reject) => {
     let settled = false;
     const done = (fn: () => void) => {
       if (!settled) {
@@ -275,9 +291,13 @@ function pinnedHttps(
       },
       (res) => {
         const status = res.statusCode ?? 0;
+        const headers: Record<string, string> = {};
+        for (const [k, v] of Object.entries(res.headers)) {
+          if (typeof v === "string") headers[k.toLowerCase()] = v;
+        }
         if (maxResponseBytes === null) {
           res.destroy();
-          done(() => resolve({ status, body: Buffer.alloc(0) }));
+          done(() => resolve({ status, body: Buffer.alloc(0), headers }));
           return;
         }
         const fail = (e: Error) => {
@@ -313,7 +333,7 @@ function pinnedHttps(
           chunks.push(chunk);
         });
         stream.on("error", (e: Error) => done(() => reject(e)));
-        stream.on("end", () => done(() => resolve({ status, body: Buffer.concat(chunks, total) })));
+        stream.on("end", () => done(() => resolve({ status, body: Buffer.concat(chunks, total), headers })));
       },
     );
     req.on("error", (e) => done(() => reject(e)));
@@ -349,6 +369,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     private readonly access: AccessService,
     private readonly runs: JobRunsService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    @Optional() private readonly selfHealing?: SelfHealingService,
   ) {
     registerAdaptersIntoCenter(this.adapters);
   }
@@ -545,21 +566,66 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     }).catch((e) => this.log.warn(`circuit defer failed: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`));
   }
 
+  /** Adaptive 429/503 defer (AUTO-01): settings-bounded Retry-After/exponential delay. */
+  private async deferAdaptive(id: string, retryAfterSeconds: number | null): Promise<boolean> {
+    try {
+      const rows = await this.db.client.$queryRaw<{ v: Record<string, unknown> | null }[]>(
+        Prisma.sql`SELECT value AS v FROM settings WHERE key = 'integrations.self_healing'`);
+      const cfg = selfHealingSettings(rows[0]?.v ?? {});
+      if (!cfg.enabled || !cfg.adaptive_backoff) return false;
+      const seconds = adaptiveBackoffSeconds(cfg, 1, retryAfterSeconds, id);
+      await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext("outbound_send"));
+        await tx.$queryRaw(Prisma.sql`SELECT outbound_defer_adaptive(${id}::uuid, ${seconds}::int, 'rate_limited'::text) AS j`);
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   /** One circuit-gated pass over claimed deliveries (99994): gate per key, defer while the circuit is open, send, record the outcome, mark. Shared by the webhook and channel drains so the gate/record/mark order exists once. */
-  private async drainClaimed<D extends { id: string }, R extends { ok: boolean; error?: string | null }>(
+  private async drainClaimed<D extends { id: string }, R extends { ok: boolean; error?: string | null; http?: number | null; retryAfterSeconds?: number }>(
     claimed: D[],
     gateKey: (d: D) => string,
     send: (d: D) => Promise<R>,
     mark: (d: D, r: R) => Promise<void>,
     markFailLabel: string,
+    identityOf?: (d: D) => { channel: string; identity: string },
   ): Promise<{ sent: number; failed: number }> {
     const out = { sent: 0, failed: 0 };
     const cfg = await this.circuitCfg();
     for (const d of claimed) {
       const key = gateKey(d);
+      // 03: claim-time suppression check (the enqueue trigger is the first
+      // line; a recipient suppressed after queueing never sends).
+      const ident = identityOf?.(d);
+      if (ident && this.selfHealing
+          && await this.selfHealing.isSuppressed("outbound_send", ident.channel, ident.identity)) {
+        await this.db.client.$transaction(async (tx) => {
+          await applyContext(tx, jobContext("outbound_send"));
+          await tx.$queryRaw(Prisma.sql`SELECT outbound_mark_suppressed(${d.id}::uuid) AS j`);
+        }).catch(() => undefined);
+        out.failed++;
+        continue;
+      }
       const gate = await this.circuitGate(key, cfg);
       if (!gate.allowed) { await this.circuitDefer(d.id, gate.retryAfter); continue; }
       const r = await send(d);
+      // AUTO-01: a 429/503 defers by the provider Retry-After (bounded,
+      // exponential+jitter otherwise) without burning the attempt.
+      if (!r.ok && (r.http === 429 || r.http === 503)) {
+        const healed = await this.deferAdaptive(d.id, r.retryAfterSeconds ?? null);
+        if (healed) { out.failed++; continue; }
+      }
+      // 03: a permanent recipient failure feeds the unified suppression list.
+      if (!r.ok && ident && this.selfHealing) {
+        const kind = permanentFailureKind(ident.channel, r.http ?? null);
+        if (kind) {
+          await this.selfHealing.recordSendFailure("outbound_send", ident.channel, ident.identity,
+            kind, ident.channel, r.error ?? `HTTP ${r.http}`, d.id);
+        }
+      }
       await this.circuitRecord(key, cfg, r.ok, r.error ?? null);
       try {
         await mark(d, r);
@@ -613,7 +679,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
         // The function returns void: $executeRaw, not $queryRaw (a void column cannot be read back, and the throw rolled the mark back).
         await tx.$executeRaw(Prisma.sql`SELECT outbound_mark_channel(${d.id}::uuid, ${r.ok}::boolean, ${r.retry}::boolean, ${r.id ?? null}::text, ${r.http ?? null}::int, ${r.error ?? null}::text)`);
       });
-    }, "channel mark failed");
+    }, "channel mark failed", (d) => ({ channel: d.channel, identity: d.target }));
     out.sent = drained.sent;
     out.failed = drained.failed;
     await this.runs.finish(run, out.failed > 0 && out.sent === 0 ? "failed" : "ok", out.claimed, out.failed > 0 ? `${out.failed} message(s) not delivered` : null, { sent: out.sent, failed: out.failed, kind: "channels" });
@@ -663,9 +729,10 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     }, secret);
     const resolved = await resolveWebhookUrl(req.url);
     if ("error" in resolved) return { ok: false, retry: false, error: resolved.error };
-    const status = await requestPinnedHttps(resolved.target, { method: req.method, headers: req.headers, body: req.body });
-    const c = classify(status);
-    return c.ok ? { ok: true, retry: false, http: status } : { ok: false, retry: c.retry, http: status, error: `HTTP ${status}` };
+    const meta = await requestPinnedHttpsMeta(resolved.target, { method: req.method, headers: req.headers, body: req.body });
+    const c = classify(meta.status);
+    return c.ok ? { ok: true, retry: false, http: meta.status }
+      : { ok: false, retry: c.retry, http: meta.status, error: `HTTP ${meta.status}`, retryAfterSeconds: retryAfterOf(meta.headers) };
   }
 
   private async drain(): Promise<{ claimed: number; sent: number; failed: number }> {
@@ -688,7 +755,9 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
         await applyContext(tx, jobContext("outbound_send"));
         await tx.$queryRaw(Prisma.sql`SELECT outbound_mark(${d.id}::uuid, ${r.ok}::boolean, ${r.http}::int, ${r.error}::text)`);
       });
-    }, "outbound mark failed");
+    }, "outbound mark failed", (d) => ({
+      channel: d.kind === "chat" ? "chat" : "webhook", identity: d.destination_id,
+    }));
     out.sent = drained.sent;
     out.failed = drained.failed;
     await this.runs.finish(run, out.failed > 0 && out.sent === 0 ? "failed" : "ok", out.claimed, out.failed > 0 ? `${out.failed} webhook(s) not delivered` : null, { sent: out.sent, failed: out.failed });
@@ -696,7 +765,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
   }
 
   /** One attempt. Never throws. The URL is resolved again here and the connection is pinned to the validated addresses (the DNS answer may have changed, and must not change again between check and connect); redirects are not followed. */
-  private async post(d: { destination_id: string; url: string; secret_enc: string; payload: unknown; kind?: string }): Promise<{ ok: boolean; http: number | null; error: string | null }> {
+  private async post(d: { destination_id: string; url: string; secret_enc: string; payload: unknown; kind?: string }): Promise<{ ok: boolean; http: number | null; error: string | null; retryAfterSeconds?: number }> {
     try {
       if (d.kind === "chat") return await this.postChat(d);
       const resolved = await resolveWebhookUrl(d.url);
@@ -705,12 +774,13 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
       const body = JSON.stringify(d.payload);
       const ts = String(Math.floor(Date.now() / 1000));
       const signature = `sha256=${signPayload(secret, ts, body)}`;
-      const status = await requestPinnedHttps(resolved.target, {
+      const meta = await requestPinnedHttpsMeta(resolved.target, {
         method: "POST",
         headers: { "content-type": "application/json", "x-sham-timestamp": ts, "x-sham-signature": signature },
         body,
       });
-      return status >= 200 && status < 300 ? { ok: true, http: status, error: null } : { ok: false, http: status, error: `HTTP ${status}` };
+      return meta.status >= 200 && meta.status < 300 ? { ok: true, http: meta.status, error: null }
+        : { ok: false, http: meta.status, error: `HTTP ${meta.status}`, retryAfterSeconds: retryAfterOf(meta.headers) };
     } catch (e) {
       const timedOut = e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError");
       return { ok: false, http: null, error: timedOut ? "timeout" : "request failed" };
@@ -718,19 +788,20 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
   }
 
   /** Slack or Teams incoming webhook: the message is the in-app notice title only. The URL is the decrypted secret; it is checked again and never logged. */
-  private async postChat(d: { destination_id: string; secret_enc: string; payload: unknown }): Promise<{ ok: boolean; http: number | null; error: string | null }> {
+  private async postChat(d: { destination_id: string; secret_enc: string; payload: unknown }): Promise<{ ok: boolean; http: number | null; error: string | null; retryAfterSeconds?: number }> {
     const url = decryptSecret(this.key(), d.destination_id, d.secret_enc).toString("utf8");
     const problem = chatUrlProblem(url);
     if (problem) return { ok: false, http: null, error: problem };
     const resolved = await resolveWebhookUrl(url);
     if ("error" in resolved) return { ok: false, http: null, error: resolved.error };
     const title = String((d.payload as { title?: unknown } | null)?.title ?? "").slice(0, 300);
-    const status = await requestPinnedHttps(resolved.target, {
+    const meta = await requestPinnedHttpsMeta(resolved.target, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ text: title }),
     });
-    return status >= 200 && status < 300 ? { ok: true, http: status, error: null } : { ok: false, http: status, error: `HTTP ${status}` };
+    return meta.status >= 200 && meta.status < 300 ? { ok: true, http: meta.status, error: null }
+      : { ok: false, http: meta.status, error: `HTTP ${meta.status}`, retryAfterSeconds: retryAfterOf(meta.headers) };
   }
 }
 

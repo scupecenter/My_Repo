@@ -20,6 +20,7 @@ import { SmsChannelCard } from "./SmsChannelCard";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { OutboundChannelsCard } from "./OutboundChannelsCard";
+import { SelfHealingPanel } from "./SelfHealingPanel";
 
 const CHANNEL_KINDS = ["whatsapp", "sms", "telegram", "mock"] as const;
 const KINDS: readonly OutboundKind[] = ["webhook", "email", "chat", ...CHANNEL_KINDS];
@@ -304,6 +305,7 @@ export function OutboundSettings() {
           </div>
         </FormDialog>
       )}
+      <SelfHealingPanel />
     </div>
   );
 }
