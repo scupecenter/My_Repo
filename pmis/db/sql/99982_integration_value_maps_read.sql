@@ -1,5 +1,5 @@
--- 99984_integration_value_maps_read (ERP linkage, carrier #3784): the Mapping screen's authoritative reads and the
--- inbound binding precondition. Mirror: db/sql/99984_integration_value_maps_read.sql (kept byte-identical).
+-- 99982_integration_value_maps_read (ERP linkage, carrier #3784): the Mapping screen's authoritative reads and the
+-- inbound binding precondition. Mirror: db/sql/99982_integration_value_maps_read.sql (kept byte-identical).
 --   1. integration_value_maps_json(link): the whole-set read the value-map editor saves against (rows in sort order
 --      plus the link row_version the PUT takes as If-Match). Until now only the PUT door existed, so the screen's
 --      GET answered 404 on the real API while the mocks hid it.
@@ -92,7 +92,7 @@ BEGIN
   d := pg_get_functiondef('public.inbound_overview_json()'::regprocedure);
   IF position('retry_policy_enabled' IN d) = 0 THEN
     o := $q$'pull_token', s.pull_token_enc IS NOT NULL,$q$;
-    IF position(o IN d) = 0 THEN RAISE EXCEPTION '99984: inbound_overview_json has no pull_token entry to anchor on'; END IF;
+    IF position(o IN d) = 0 THEN RAISE EXCEPTION '99982: inbound_overview_json has no pull_token entry to anchor on'; END IF;
     d := replace(d, o, o || $q$
     'retry_policy_enabled', s.retry_policy_enabled, 'retry_max_attempts', s.retry_max_attempts,
     'retry_backoff_base_seconds', s.retry_backoff_base_seconds, 'retry_backoff_multiplier', s.retry_backoff_multiplier,

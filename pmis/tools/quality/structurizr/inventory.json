@@ -1,5 +1,5 @@
 {
-  "totalFiles": 9064,
+  "totalFiles": 9072,
   "apiModules": [
     "acceptance",
     "access",
@@ -140,12 +140,12 @@
   "webPageFiles": 925,
   "webApiClientFiles": 212,
   "connectMobileFiles": 28,
-  "docsFiles": 2089,
-  "prismaMigrations": 1048,
-  "dbSqlFiles": 1049,
+  "docsFiles": 2092,
+  "prismaMigrations": 1049,
+  "dbSqlFiles": 1050,
   "duplicateMigrationNumberGroups": 3,
-  "openapiPaths": 2219,
-  "openapiOperations": 2777,
+  "openapiPaths": 2222,
+  "openapiOperations": 2780,
   "settingsControllersOutsideSettings": [],
   "ratchet": {
     "rawQueryFiles": 248,
