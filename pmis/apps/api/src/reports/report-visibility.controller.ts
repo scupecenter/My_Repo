@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { ReportVisibilityService } from './report-visibility.service';
@@ -32,12 +32,14 @@ export class ReportVisibilityController {
 
   /** Runs the single-engine reconciliation (registry against the PMO-09 dictionary). */
   @Post('reconciliation/runs')
+  @HttpCode(200)
   reconcile() {
     return this.visibility.reconcile();
   }
 
   /** Registers one Center report against exactly one dictionary metric. */
   @Post('reconciliation/register')
+  @HttpCode(200)
   register(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.visibility.register(auth, body);
   }
@@ -50,6 +52,7 @@ export class ReportVisibilityController {
 
   /** Seeds or replaces one portfolio membership (the portfolio board #3870 writes these when it lands). */
   @Post('members')
+  @HttpCode(200)
   setMember(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.visibility.setMember(auth, body);
   }
