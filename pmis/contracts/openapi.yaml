@@ -66268,8 +66268,8 @@ paths:
     get:
       tags: [document-engine]
       operationId: getDocumentEngineCatalogue
-      summary: The unified engine catalogue: register templates, import profiles, template kinds, export kinds, legacy doors and lifecycle (12703).
-      description: The unified engine catalogue: register templates, import profiles, template kinds, export kinds, legacy doors and lifecycle (12703).
+      summary: 'The unified engine catalogue: register templates, import profiles, template kinds, export kinds, legacy doors and lifecycle (12703).'
+      description: 'The unified engine catalogue: register templates, import profiles, template kinds, export kinds, legacy doors and lifecycle (12703).'
       responses:
         '200':
           description: Done.
@@ -66281,8 +66281,8 @@ paths:
     get:
       tags: [document-engine]
       operationId: generateDocumentEngineTemplate
-      summary: Generate the system template for a register, stream or Master: signed identity and structure, values-only return (12703).
-      description: Generate the system template for a register, stream or Master: signed identity and structure, values-only return (12703).
+      summary: 'Generate the system template for a register, stream or Master: signed identity and structure, values-only return (12703).'
+      description: 'Generate the system template for a register, stream or Master: signed identity and structure, values-only return (12703).'
       parameters:
       - name: templateId
         in: path
@@ -66300,8 +66300,8 @@ paths:
     post:
       tags: [document-engine]
       operationId: uploadDocumentEngineImport
-      summary: Upload a filled template: security check, staged preview diff, unified job record (12703).
-      description: Upload a filled template: security check, staged preview diff, unified job record (12703).
+      summary: 'Upload a filled template: security check, staged preview diff, unified job record (12703).'
+      description: 'Upload a filled template: security check, staged preview diff, unified job record (12703).'
       requestBody:
         required: true
         content:
@@ -66361,8 +66361,8 @@ paths:
     post:
       tags: [document-engine]
       operationId: decideDocumentEngineImport
-      summary: Approve or reject rows of a submitted batch: the transactional apply step (12703).
-      description: Approve or reject rows of a submitted batch: the transactional apply step (12703).
+      summary: 'Approve or reject rows of a submitted batch: the transactional apply step (12703).'
+      description: 'Approve or reject rows of a submitted batch: the transactional apply step (12703).'
       parameters:
       - name: id
         in: path
@@ -66500,8 +66500,8 @@ paths:
     post:
       tags: [document-engine]
       operationId: previewDocumentEngineMapping
-      summary: Column-mapping wizard preview: exact, alias, then similar headers (12703).
-      description: Column-mapping wizard preview: exact, alias, then similar headers (12703).
+      summary: 'Column-mapping wizard preview: exact, alias, then similar headers (12703).'
+      description: 'Column-mapping wizard preview: exact, alias, then similar headers (12703).'
       requestBody:
         required: true
         content:

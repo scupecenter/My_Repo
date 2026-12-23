@@ -28,7 +28,8 @@ export const documentEngineHandlers = [
   http.put(`${B}/settings/document-engine`, async ({ request }) => {
     const g = guard(); if (g) return g;
     const body = (await request.json()) as Record<string, unknown>;
-    const { reason: _reason, ...value } = body;
+    const value = { ...body };
+    delete value.reason;
     settings = { ...settings, ...value, version: settings.version + 1 };
     return HttpResponse.json(settings);
   }),
