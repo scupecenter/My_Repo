@@ -90,6 +90,21 @@ CREATE TABLE IF NOT EXISTS public.connector_health_events (
 CREATE INDEX IF NOT EXISTS connector_health_events_idx
   ON public.connector_health_events (connector_key, recorded_at DESC);
 
+-- ext_guarded is declared by 4296, which replays AFTER 12702 in
+-- lexicographic order, so the guarded triggers below cannot reference it
+-- yet on a fresh database. Declare it here with the identical 4296
+-- definition (4296 later CREATE OR REPLACE-s the same body); without
+-- this the fresh-database gate fails with "function public.ext_guarded()
+-- does not exist" and the three tables would carry no guard at all.
+CREATE OR REPLACE FUNCTION public.ext_guarded() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF NOT (public.app_in_admin_path() OR current_user = 'pmis_identity_owner') THEN
+    RAISE EXCEPTION 'permission denied: external integration tables change only through their audited functions (migration 4296)'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN COALESCE(NEW, OLD);
+END $$;
 DO $$
 DECLARE t text;
 BEGIN
