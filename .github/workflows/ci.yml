@@ -397,6 +397,8 @@ jobs:
         run: node tools/checks/check-dead-web-exports.mjs
       - name: Migration mirrors (number and bytes, migrations 1291 and up)
         run: bash pmis/tools/checks/check-mirrors.sh
+      - name: Cell cleaning copy (API source and web copy byte-identical, E4)
+        run: bash pmis/tools/checks/check-cell-clean.sh
       - name: Migration reservations (one number one owner, canonical PMO settings)
         run: |
           node pmis/tools/checks/check-migration-reservations.mjs
