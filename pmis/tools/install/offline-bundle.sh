@@ -46,7 +46,7 @@ build)
     || die "node tarball download failed"
   [ -x "$(command -v minio || true)" ] && cp "$(command -v minio)" "$bundle/bin/minio" || die "minio binary not found on build machine"
   if [ -x "$(command -v mc || true)" ]; then cp "$(command -v mc)" "$bundle/bin/mc"; fi
-  # Embedded Connect calls (99996): the pinned livekit-server program rides in the bundle; coturn is an apt package above.
+  # Embedded Connect calls (99990): the pinned livekit-server program rides in the bundle; coturn is an apt package above.
   [ -x "$(command -v livekit-server || true)" ] && cp "$(command -v livekit-server)" "$bundle/bin/livekit-server" || die "livekit-server binary not found on build machine (install the pinned 1.9.1 release first)"
   # Warm the npm cache with the exact tarballs the lockfiles resolve to, so
   # `npm ci --offline` needs no registry. `npm cache add <app-dir>` would cache the app
