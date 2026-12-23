@@ -59,7 +59,7 @@ function JobRegistryPanel() {
   );
 }
 
-/** 99990: safe activation for the four fail-closed loops — prerequisites, a recorded test, then guarded activation. */
+/** 99984: safe activation for the four fail-closed loops — prerequisites, a recorded test, then guarded activation. */
 function LoopActivationPanel() {
   const { t, i18n } = useTranslation();
   const q = useLoopActivation();

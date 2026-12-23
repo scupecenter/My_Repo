@@ -28831,7 +28831,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The four fail-closed loops and their activation prerequisites (0.15.99990)
+         * The four fail-closed loops and their activation prerequisites (0.15.99994)
          * @description 0.15.99995. Every signed-in user reads sales_readiness, ext_sync, jira_sync and approval_escalation with
          *     is_active, checks (key, ok), missing keys, last_test and can_activate. No secret value is ever returned.
          *     ETag of the registry version.
@@ -28856,7 +28856,7 @@ export interface paths {
         put?: never;
         /**
          * Run and record the activation test of one fail-closed loop (System Admin, reason, audited)
-         * @description 0.15.99990. Computes the loop prerequisites live, records the result and audits `loop_activation_test`.
+         * @description 0.15.99994. Computes the loop prerequisites live, records the result and audits `loop_activation_test`.
          *     Switches nothing; a failed test names the missing conditions in checks/missing.
          */
         post: operations["testLoopActivation"];
@@ -28876,7 +28876,7 @@ export interface paths {
         get?: never;
         /**
          * Activate or deactivate one fail-closed loop (System Admin, reason, If-Match, audited)
-         * @description 0.15.99990. Activation requires every prerequisite holding at that moment, a passing activation test in
+         * @description 0.15.99994. Activation requires every prerequisite holding at that moment, a passing activation test in
          *     the last 24 hours and a fresh step-up; otherwise 422 `validation_failed` names each missing condition and
          *     the loop stays off. Deactivation is always allowed with a reason. Audited as `loop_activation_update`.
          */
@@ -66383,7 +66383,7 @@ export interface components {
                 is_active: boolean;
             }[];
         };
-        /** @description 0.15.99990. The four fail-closed loops with prerequisites and activation state. */
+        /** @description 0.15.99994. The four fail-closed loops with prerequisites and activation state. */
         LoopActivation: {
             version: number;
             can_edit: boolean;
@@ -66411,7 +66411,7 @@ export interface components {
                 can_activate: boolean;
             }[];
         };
-        /** @description 0.15.99990. One activation prerequisite; presence/state only, never a secret value. */
+        /** @description 0.15.99994. One activation prerequisite; presence/state only, never a secret value. */
         LoopActivationCheck: {
             key: string;
             ok: boolean;

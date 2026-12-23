@@ -139,7 +139,7 @@ export const logsWebHandlers = [
     for (const j of b.jobs) { const r = map.get(j.code); if (!r) return fields('/jobs', 'unknown'); r.is_active = j.is_active; r.updated_at = '2026-11-30T08:00:00Z'; r.updated_by_name = 'Demo Admin'; }
     return HttpResponse.json({ version: s.registryVersion, can_edit: true, items: jobRegistry().map((r) => ({ ...r })) });
   }),
-  // 99990: the four fail-closed loops — prerequisites, recorded test, guarded activation (mock mirrors the refusal).
+  // 99984: the four fail-closed loops — prerequisites, recorded test, guarded activation (mock mirrors the refusal).
   http.get(`${B}/settings/loop-activation`, () => {
     const g = guard(); if (g) return g;
     return HttpResponse.json(loopActivation());

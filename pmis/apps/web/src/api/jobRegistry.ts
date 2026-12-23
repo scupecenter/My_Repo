@@ -16,7 +16,7 @@ export function useSaveJobRegistry() {
   });
 }
 
-/** 99990: the four fail-closed loops — prerequisites, activation test, guarded activation. */
+/** 99984: the four fail-closed loops — prerequisites, activation test, guarded activation. */
 type LoopActivationCheck = { key: string; ok: boolean };
 type LoopActivationItem = {
   code: string; label_en: string; label_ar: string; cadence: string; is_active: boolean;

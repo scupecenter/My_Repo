@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, makeAdmin, superDb } from './helpers';
 
 /**
- * 99990: safe activation for the four fail-closed loops (sales_readiness,
+ * 99984: safe activation for the four fail-closed loops (sales_readiness,
  * ext_sync, jira_sync, approval_escalation). Seeded OFF, no blind toggle,
  * prerequisites + a recorded passing test + step-up before activation,
  * safe refusal naming the missing condition, deactivation always, audit.
@@ -71,7 +71,7 @@ async function refuses(sql: string, params: unknown[], pattern: RegExp): Promise
   await db.query('RELEASE SAVEPOINT refuse');
 }
 
-describe('loop activation guard (99990)', () => {
+describe('loop activation guard (99984)', () => {
   it('lists the four loops off by default with their prerequisites and missing keys', async () => {
     await inTx(false, async () => {
       const b = await board();

@@ -1,8 +1,8 @@
-# Loop activation guard (migration 99990, contract 0.15.99990)
+# Loop activation guard (migration 99984, contract 0.15.99994)
 
 The four fail-closed scheduler loops — `sales_readiness` (9968),
 `ext_sync`, `jira_sync`, `approval_escalation` (9920) — stay seeded OFF
-and `jobEnabled` fails closed for them. Migration 99990 removes the
+and `jobEnabled` fails closed for them. Migration 99984 removes the
 blind toggle and gives each loop a safe activation path from
 Settings > Logs > Job runs. No loop is switched by the migration.
 

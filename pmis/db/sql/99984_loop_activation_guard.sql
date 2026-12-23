@@ -1,4 +1,4 @@
--- 99990_loop_activation_guard: safe activation for the four fail-closed
+-- 99984_loop_activation_guard: safe activation for the four fail-closed
 -- scheduler loops (sales_readiness 9968, ext_sync / jira_sync /
 -- approval_escalation 9920). They stay seeded OFF and jobEnabled fails
 -- closed for them; this migration removes the blind toggle: the generic
@@ -22,9 +22,11 @@
 -- approval escalation needs the approval engine on, escalate_workdays
 -- in 1-365 and the approval areas present. No new permission, no new
 -- settings key, no loop is switched by this migration.
--- Mirror: db/sql/99990_loop_activation_guard.sql (byte-identical).
--- Additive, SAFE TO REPEAT. Sorts after 9920/9968/9998 so every object
--- it binds already exists in lexicographic migration order.
+-- Mirror: db/sql/99984_loop_activation_guard.sql (byte-identical).
+-- Additive, SAFE TO REPEAT. Sorts after 9920/9968 and before the 9998 definer patch in
+-- lexicographic migration order, so every object it binds exists and the
+-- definer-door patch stays final. Renumbered from 99990 on 2026-12-23:
+-- 99990 is calendar_sync_google_outlook in #4319, 99984 was free on main.
 
 -- The four rows exist and default OFF (a missing row is recreated OFF,
 -- never ON); an admin decision already recorded is left untouched.
@@ -265,7 +267,7 @@ BEGIN
        AND NOT public.app_ctx_stepup() THEN
       PERFORM public.wf_err('step_up_required');
     END IF;
-    -- 99990: a fail-closed loop is never switched on from the generic
+    -- 99984: a fail-closed loop is never switched on from the generic
     -- panel; its activation test and prerequisites decide in the loop
     -- activation door. Switching it off here stays allowed.
     IF coalesce((e ->> 'is_active')::boolean, false) = true
@@ -331,5 +333,5 @@ END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('loop_activation_guard_applied', 'workflow', NULL,
-        jsonb_build_object('migration', 99990, 'note', 'Safe activation for sales_readiness, ext_sync, jira_sync and approval_escalation: prerequisites, activation test, step-up, audit, safe refusal; no loop switched.'),
-        'Loop activation guard (migration 99990): the four fail-closed loops activate only through their test and prerequisites; no loop switched.');
+        jsonb_build_object('migration', 99984, 'note', 'Safe activation for sales_readiness, ext_sync, jira_sync and approval_escalation: prerequisites, activation test, step-up, audit, safe refusal; no loop switched.'),
+        'Loop activation guard (migration 99984): the four fail-closed loops activate only through their test and prerequisites; no loop switched.');
