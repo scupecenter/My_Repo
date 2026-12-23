@@ -212,13 +212,13 @@ describe('slack token verify/rotate/revoke', () => {
 
     // a failed auth.test is an error and leaves token_verified_at untouched
     stubSlack(); mode = 'bad';
-    const badVerify = await api.call('post', `/settings/integrations/slack/${wsId}/verify`, {});
+    const badVerify = await api.call('post', `/settings/integrations/slack/${wsId}/verification`, {});
     expect(badVerify.status).toBe(500);
     expect((await listOf()).token_verified_at).toBeNull();
 
     // a good auth.test stamps the verification
     stubSlack(); mode = 'ok';
-    const verified = await api.call('post', `/settings/integrations/slack/${wsId}/verify`, {});
+    const verified = await api.call('post', `/settings/integrations/slack/${wsId}/verification`, {});
     expect(verified.status).toBe(200);
     expect(verified.body.verified).toBe(true);
     expect(verified.body.team).toBe('FT-18 test');
@@ -227,20 +227,20 @@ describe('slack token verify/rotate/revoke', () => {
 
     // rotate: the new token is verified then stored, and the hint follows it
     stubSlack(); mode = 'ok';
-    const rotated = await api.call('post', `/settings/integrations/slack/${wsId}/rotate`, { bot_token: 'xoxb-newtok9', reason: 'rotation test' });
+    const rotated = await api.call('post', `/settings/integrations/slack/${wsId}/rotation`, { bot_token: 'xoxb-newtok9', reason: 'rotation test' });
     expect(rotated.status).toBe(200);
     expect(rotated.body.verified).toBe(true);
     expect((await listOf()).token_hint).toBe('tok9');
 
     // rotate with a bad new token leaves the stored token (and its hint) in place
     stubSlack(); mode = 'bad';
-    const badRotate = await api.call('post', `/settings/integrations/slack/${wsId}/rotate`, { bot_token: 'xoxb-badtoken', reason: 'bad rotation' });
+    const badRotate = await api.call('post', `/settings/integrations/slack/${wsId}/rotation`, { bot_token: 'xoxb-badtoken', reason: 'bad rotation' });
     expect(badRotate.status).toBe(500);
     expect((await listOf()).token_hint).toBe('tok9');
 
     // revoke: Slack auth.revoke is called, the tokens are cleared and the workspace is disabled
     stubSlack(); mode = 'ok'; lastMethod = '';
-    const revoked = await api.call('post', `/settings/integrations/slack/${wsId}/revoke`, { reason: 'revoke test' });
+    const revoked = await api.call('post', `/settings/integrations/slack/${wsId}/revocation`, { reason: 'revoke test' });
     expect(revoked.status).toBe(200);
     expect(revoked.body.revoked_at_slack).toBe(true);
     expect(revoked.body.revoked_locally).toBe(true);
@@ -268,7 +268,7 @@ describe('slack token verify/rotate/revoke', () => {
     expect(created2.status).toBe(200);
     const wsId2 = String((created2.body as { id: string }).id);
     stubSlack(); mode = 'throw';
-    const revoked2 = await api.call('post', `/settings/integrations/slack/${wsId2}/revoke`, { reason: 'slack down' });
+    const revoked2 = await api.call('post', `/settings/integrations/slack/${wsId2}/revocation`, { reason: 'slack down' });
     expect(revoked2.status).toBe(200);
     expect(revoked2.body.revoked_at_slack).toBe(false);
     expect(revoked2.body.revoked_locally).toBe(true);
@@ -307,10 +307,10 @@ describe('slack token verify/rotate/revoke', () => {
       ['get', base, undefined],
       ['post', base, { team_id: 'T-FT18E' }],
       ['put', `${base}/${wsId}`, { team_name: 'renamed' }],
-      ['post', `${base}/${wsId}/verify`, {}],
-      ['post', `${base}/${wsId}/rotate`, { bot_token: 'xoxb-new', reason: 'x' }],
-      ['post', `${base}/${wsId}/revoke`, { reason: 'x' }],
-      ['post', `${base}/${wsId}/delete`, { reason: 'x' }],
+      ['post', `${base}/${wsId}/verification`, {}],
+      ['post', `${base}/${wsId}/rotation`, { bot_token: 'xoxb-new', reason: 'x' }],
+      ['post', `${base}/${wsId}/revocation`, { reason: 'x' }],
+      ['post', `${base}/${wsId}/removal`, { reason: 'x' }],
       ['post', `${base}/${wsId}/link-user`, {}],
       ['post', `${base}/T-FT18D/post`, { channel: 'C1', text: 'hi' }],
     ];

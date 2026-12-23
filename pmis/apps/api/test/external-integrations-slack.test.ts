@@ -125,12 +125,12 @@ describe('channel chat integration (99985)', () => {
     const { api } = await adminApi(app, db);
     expect((await api.call('post', '/settings/integrations/external/slack/notify',
       { event_type: 'task_created', title: 'Hello', reason })).status).toBe(403);
-    expect((await api.call('post', '/settings/integrations/external/slack/oauth/start', { reason })).status).toBe(403);
+    expect((await api.call('post', '/settings/integrations/external/slack/oauth/authorization', { reason })).status).toBe(403);
 
     const v = await viewer();
     expect((await v.call('get', '/settings/integrations/external/slack/messages')).status).toBe(403);
     expect((await v.call('get', '/settings/integrations/external/slack/channels')).status).toBe(403);
-    expect((await v.call('post', '/settings/integrations/external/slack/test', { reason })).status).toBe(403);
+    expect((await v.call('post', '/settings/integrations/external/slack/test-message', { reason })).status).toBe(403);
 
     const noChannel = await api.call('put', '/settings/integrations/external/slack',
       { enabled: true, config: {}, secret: envelope, reason });
@@ -174,7 +174,7 @@ describe('channel chat integration (99985)', () => {
 
   it('connection test without a bot token states the webhook-only check and is recorded; channels need a bot token', async () => {
     const { api } = await adminApi(app, db);
-    const test = await api.call('post', '/settings/integrations/external/slack/test', { reason });
+    const test = await api.call('post', '/settings/integrations/external/slack/test-message', { reason });
     expect(test.status).toBe(200);
     expect(test.body.mode).toBe('webhook');
     expect(test.body.ok).toBe(false);
@@ -191,7 +191,7 @@ describe('channel chat integration (99985)', () => {
       .get(`${API}/integrations/slack/oauth/callback?code=x&state=bad.state`);
     expect(bad.status).toBe(401);
 
-    const start = await api.call('post', '/settings/integrations/external/slack/oauth/start', { reason });
+    const start = await api.call('post', '/settings/integrations/external/slack/oauth/authorization', { reason });
     expect(start.status).toBe(200);
     const state = new URL(start.body.authorize_url as string).searchParams.get('state');
     expect(state).toBeTruthy();
@@ -222,7 +222,7 @@ describe('channel chat integration (99985)', () => {
     const { api } = await adminApi(app, db);
     const fake = fakeProvider();
     try {
-      const test = await api.call('post', '/settings/integrations/external/slack/test', { reason });
+      const test = await api.call('post', '/settings/integrations/external/slack/test-message', { reason });
       expect(test.status).toBe(200);
       expect(test.body.ok).toBe(true);
       expect(test.body.mode).toBe('bot_token');
@@ -252,7 +252,7 @@ describe('channel chat integration (99985)', () => {
         `INSERT INTO slack_messages (direction, channel, entity_type, local_id, event_type, title, text, status, dedup_key)
          VALUES ('outbound', 'C1', 'decision', $1, 'decision_recorded', 'Queued decision', 'Body.', 'queued', $2)`,
         [`dec3-${TAG}`, `decision_recorded:decision:dec3-${TAG}`]);
-      const dispatched = await api.call('post', '/settings/integrations/external/slack/dispatch', { reason });
+      const dispatched = await api.call('post', '/settings/integrations/external/slack/deliveries', { reason });
       expect(dispatched.status).toBe(200);
       expect(dispatched.body.messages_sent).toBeGreaterThan(0);
       const row = await db.query(
@@ -402,5 +402,37 @@ describe('channel chat integration (99985)', () => {
       { enabled: false, config: {}, clear_secret: true, reason });
     expect(cleaned.status).toBe(200);
     expect(cleaned.body.has_secret).toBe(false);
+  });
+
+  it('thread replies: an app mention is answered in-thread when enabled; bot messages never are', async () => {
+    const { api } = await adminApi(app, db);
+    const saved = await api.call('put', '/settings/integrations/external/slack', {
+      enabled: true,
+      config: { ...config, thread_replies_enabled: true, thread_reply_text: 'On it.', bot_user_id: 'Ubot' },
+      secret: JSON.stringify({ webhook_url: 'https://127.0.0.1:1/hook', bot_token: BOT, signing_secret: SIGNING, client_secret: CLIENT_SECRET }),
+      reason,
+    });
+    expect(saved.status).toBe(200);
+    const fake = fakeProvider();
+    try {
+      const mention = await slackEvent({
+        type: 'event_callback', team_domain: 'acme',
+        event: { type: 'app_mention', channel: 'C1', user: 'U1', text: `<@Ubot> hello ${TAG}`, ts: '1700000001.000100' },
+      });
+      expect(mention.status).toBe(200);
+      expect(mention.body.thread_reply).toBe(true);
+      expect(fake.calls.some((c) => c.url.includes('/chat.postMessage')
+        && c.body.includes('thread_ts') && c.body.includes('1700000001.000100') && c.body.includes('On it.'))).toBe(true);
+      const before = fake.calls.filter((c) => c.url.includes('/chat.postMessage')).length;
+      const botMsg = await slackEvent({
+        type: 'event_callback', team_domain: 'acme',
+        event: { type: 'message', subtype: 'bot_message', bot_id: 'B1', channel: 'C1', text: `bot ${TAG}`, ts: '1700000002.000100' },
+      });
+      expect(botMsg.status).toBe(200);
+      expect(fake.calls.filter((c) => c.url.includes('/chat.postMessage')).length).toBe(before);
+    } finally { fake.restore(); }
+    const cleaned = await api.call('put', '/settings/integrations/external/slack',
+      { enabled: false, config: {}, clear_secret: true, reason });
+    expect(cleaned.status).toBe(200);
   });
 });

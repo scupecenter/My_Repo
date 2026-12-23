@@ -107,6 +107,11 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'oauth_client_id', label: 'extint.oauth_client_id', type: 'text' },
     { key: 'oauth_redirect_uri', label: 'extint.oauth_redirect_uri', type: 'text' },
     { key: 'oauth_scopes', label: 'extint.oauth_scopes', type: 'text' },
+    { key: 'bot_user_id', label: 'extint.slack_bot_user_id', type: 'text' },
+    { key: 'events_enabled', label: 'extint.slack_events_enabled', type: 'bool' },
+    { key: 'actions_enabled', label: 'extint.slack_actions_enabled', type: 'bool' },
+    { key: 'thread_replies_enabled', label: 'extint.slack_thread_replies_enabled', type: 'bool' },
+    { key: 'thread_reply_text', label: 'extint.slack_thread_reply_text', type: 'text' },
   ],
   // __MORE_KIND_FIELDS__
   zoom: [

@@ -80,6 +80,13 @@ const configSchema = z.object({
   oauth_client_id: z.string().trim().min(1).max(200).optional(),
   oauth_redirect_uri: httpsUrl.optional(),
   oauth_scopes: z.string().trim().regex(/^[a-z0-9_:,.-]{1,500}$/i).optional(),
+  // Slack threads/actions (full settings): bot replies in-thread to app mentions
+  // and messages when enabled (off by default, bot messages never answered, so no
+  // loop), and the interaction acknowledgement switch (on unless turned off).
+  thread_replies_enabled: z.boolean().optional(),
+  thread_reply_text: z.string().trim().min(1).max(500).optional(),
+  actions_enabled: z.boolean().optional(),
+  events_enabled: z.boolean().optional(),
 }).strict();
 const settingBody = z.object({
   enabled: z.boolean(),
@@ -2467,6 +2474,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
 
   async slackEvents(rawBody: Buffer | undefined, signature: string | undefined, timestamp: string | undefined, body: Json, ip: string | null): Promise<Json> {
     const { config, env } = await this.requireSlackSigned(signature, timestamp, rawBody, ip);
+    if (config.events_enabled === false && body.type !== 'url_verification') {
+      return { ok: true, ignored: true, reason: 'events disabled in Settings' };
+    }
     if (body.type === 'url_verification' && typeof body.challenge === 'string') {
       return { challenge: body.challenge };
     }
@@ -2500,12 +2510,30 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
           .catch(() => undefined);
       }
     }
+    // Threaded bot reply (Settings: thread_replies_enabled, off by default): an app
+    // mention or a human message is answered in its thread through chat.postMessage
+    // with thread_ts. Bot messages and the bot's own user are never answered.
+    if (config.thread_replies_enabled === true && recorded.duplicate !== true
+      && (inner.type === 'app_mention' || inner.type === 'message')
+      && typeof inner.channel === 'string' && typeof inner.ts === 'string'
+      && !inner.bot_id && inner.subtype !== 'bot_message'
+      && !(typeof config.bot_user_id === 'string' && inner.user === config.bot_user_id)) {
+      const threadTs = typeof inner.thread_ts === 'string' ? inner.thread_ts : inner.ts;
+      const text = typeof config.thread_reply_text === 'string' && config.thread_reply_text
+        ? config.thread_reply_text : 'Received and recorded.';
+      const reply = await this.slackCall(config, env, 'chat.postMessage', {
+        channel: inner.channel, thread_ts: threadTs, text,
+      }).catch(() => null);
+      return { ...recorded, thread_reply: reply?.ok === true,
+        ...(reply?.ok === true && typeof reply.data.ts === 'string' ? { thread_reply_ts: reply.data.ts } : {}) };
+    }
     return recorded;
   }
 
   /** Signed interactions (shortcuts, block actions): captured in the log, acknowledged ephemerally. */
   async slackInteractions(rawBody: Buffer | undefined, signature: string | undefined, timestamp: string | undefined, body: Json, ip: string | null): Promise<Json> {
-    await this.requireSlackSigned(signature, timestamp, rawBody, ip);
+    const { config } = await this.requireSlackSigned(signature, timestamp, rawBody, ip);
+    if (config.actions_enabled === false) return { ok: true, ignored: true, reason: 'actions disabled in Settings' };
     let payload: Json = {};
     try {
       const parsed: unknown = JSON.parse(typeof body.payload === 'string' ? body.payload : '{}');

@@ -24,25 +24,25 @@ export class SlackAdminController {
     return this.svc.save(auth, id, body);
   }
 
-  @Post(':id/delete')
+  @Post(':id/removal')
   @HttpCode(200)
   remove(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
     return this.svc.remove(auth, id, body);
   }
 
-  @Post(':id/verify')
+  @Post(':id/verification')
   @HttpCode(200)
   verify(@Auth() auth: AuthContext, @Param('id') id: string) {
     return this.svc.verify(auth, id);
   }
 
-  @Post(':id/rotate')
+  @Post(':id/rotation')
   @HttpCode(200)
   rotate(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
     return this.svc.rotate(auth, id, body);
   }
 
-  @Post(':id/revoke')
+  @Post(':id/revocation')
   @HttpCode(200)
   revoke(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
     return this.svc.revoke(auth, id, body);

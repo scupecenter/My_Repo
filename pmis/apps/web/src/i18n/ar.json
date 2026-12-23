@@ -18064,7 +18064,12 @@
     "zoom_empty_meetings": "لا توجد اجتماعات Zoom بعد.",
     "zoom_join": "انضمام",
     "zoom_sync_artifacts": "مزامنة التسجيل/النص",
-    "zoom_cancel": "إلغاء الاجتماع"
+    "zoom_cancel": "إلغاء الاجتماع",
+    "slack_bot_user_id": "معرف مستخدم البوت",
+    "slack_events_enabled": "تفعيل الأحداث",
+    "slack_actions_enabled": "تفعيل الإجراءات",
+    "slack_thread_replies_enabled": "تفعيل الردود في السلاسل",
+    "slack_thread_reply_text": "نص الرد في السلسلة"
   },
   "intfw": {
     "title": "الاتصالات (الإطار العام)",

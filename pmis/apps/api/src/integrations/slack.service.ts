@@ -166,7 +166,7 @@ export class SlackService {
     return r[0]!.j;
   }
 
-  /** POST /settings/integrations/slack/:id/delete (System Admin, audited). */
+  /** POST /settings/integrations/slack/:id/removal (System Admin, audited). */
   async remove(auth: AuthContext, id: string, raw: unknown) {
     await this.access.requireAdmin('admin.settings', 'edit');
     void auth;
@@ -176,7 +176,7 @@ export class SlackService {
     return r[0]!.j as { items: unknown[] };
   }
 
-  /** POST /settings/integrations/slack/:id/verify (System Admin): proves the stored bot token works at Slack (auth.test) and stamps it. A failed auth.test surfaces as SlackApiError and does NOT touch token_verified_at. */
+  /** POST /settings/integrations/slack/:id/verification (System Admin): proves the stored bot token works at Slack (auth.test) and stamps it. A failed auth.test surfaces as SlackApiError and does NOT touch token_verified_at. */
   async verify(auth: AuthContext, id: string) {
     await this.access.requireAdmin('admin.settings', 'edit');
     void auth;
@@ -188,7 +188,7 @@ export class SlackService {
     return { ...(r[0]!.j as Record<string, unknown>), verified: true, team: data.team ?? null, user: data.user ?? null };
   }
 
-  /** POST /settings/integrations/slack/:id/rotate (System Admin, audited): verifies the NEW bot token at Slack BEFORE persisting it, so a bad token never replaces the working one. */
+  /** POST /settings/integrations/slack/:id/rotation (System Admin, audited): verifies the NEW bot token at Slack BEFORE persisting it, so a bad token never replaces the working one. */
   async rotate(auth: AuthContext, id: string, raw: unknown) {
     await this.access.requireAdmin('admin.settings', 'edit');
     void auth;
@@ -207,7 +207,7 @@ export class SlackService {
     return { ...(saved as Record<string, unknown>), verified };
   }
 
-  /** POST /settings/integrations/slack/:id/revoke (System Admin, audited): revokes the bot token at Slack, then ALWAYS clears it locally — the local clear is the security action and must not be skipped when Slack is unreachable. */
+  /** POST /settings/integrations/slack/:id/revocation (System Admin, audited): revokes the bot token at Slack, then ALWAYS clears it locally — the local clear is the security action and must not be skipped when Slack is unreachable. */
   async revoke(auth: AuthContext, id: string, raw: unknown) {
     await this.access.requireAdmin('admin.settings', 'edit');
     void auth;

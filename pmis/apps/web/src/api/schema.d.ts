@@ -2620,7 +2620,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/integrations/external/slack/test": {
+    "/settings/integrations/external/slack/test-message": {
         parameters: {
             query?: never;
             header?: never;
@@ -2680,7 +2680,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/integrations/external/slack/oauth/start": {
+    "/settings/integrations/external/slack/oauth/authorization": {
         parameters: {
             query?: never;
             header?: never;
@@ -2700,7 +2700,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/integrations/external/slack/dispatch": {
+    "/settings/integrations/external/slack/deliveries": {
         parameters: {
             query?: never;
             header?: never;
@@ -2800,7 +2800,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/integrations/slack/{id}/verify": {
+    "/settings/integrations/slack/{id}/verification": {
         parameters: {
             query?: never;
             header?: never;
@@ -2820,7 +2820,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/integrations/slack/{id}/rotate": {
+    "/settings/integrations/slack/{id}/rotation": {
         parameters: {
             query?: never;
             header?: never;
@@ -2840,7 +2840,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/integrations/slack/{id}/revoke": {
+    "/settings/integrations/slack/{id}/revocation": {
         parameters: {
             query?: never;
             header?: never;
@@ -2904,7 +2904,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/integrations/slack/{id}/delete": {
+    "/settings/integrations/slack/{id}/removal": {
         parameters: {
             query?: never;
             header?: never;
@@ -9081,7 +9081,7 @@ export interface paths {
          *     not asked for in another pending request (409 `duplicate`); the current email is 422. The deciders are told in the inbox
          *     (`email_change_requested`). Audited. Local accounts only (an M365 session gets 403).
          *     **0.12.6 (Q158):** a one-time code (XXXX-XXXX) is mailed to the new address, valid `email_change.verify_hours` (default 24); only its
-         *     keyed hash is stored. The old address gets a notice. The user enters the code with `POST /me/email-change/verify`.
+         *     keyed hash is stored. The old address gets a notice. The user enters the code with `POST /me/email-change/verification`.
          */
         post: operations["requestMyEmailChange"];
         /**
@@ -13392,7 +13392,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * End one session (same rules as `POST /sessions/{session_id}/revoke`)
+         * End one session (same rules as `POST /sessions/{session_id}/revocation`)
          * @description System Admin or `manage_users`, a reason and step-up. The person's next request answers 401. Security log `session_revoked_by_admin` (written by the database), audit row `session_revoked` with the reason. The caller's own session is 422 (`own_session`). An already ended session answers 200 with `revoked_count` 0.
          */
         post: operations["endAdminSession"];
@@ -13701,7 +13701,7 @@ export interface paths {
         put?: never;
         /**
          * End all sessions of a user
-         * @description Same rules as `POST /sessions/{session_id}/revoke`, for every session of the user. Deactivating or deleting a user does this automatically. A caller's own sessions are not touched.
+         * @description Same rules as `POST /sessions/{session_id}/revocation`, for every session of the user. Deactivating or deleting a user does this automatically. A caller's own sessions are not touched.
          */
         post: operations["revokeUserSessions"];
         delete?: never;

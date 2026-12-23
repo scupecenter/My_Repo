@@ -17930,7 +17930,12 @@
     "zoom_empty_meetings": "No Zoom meetings yet.",
     "zoom_join": "Join",
     "zoom_sync_artifacts": "Sync recording/transcript",
-    "zoom_cancel": "Cancel meeting"
+    "zoom_cancel": "Cancel meeting",
+    "slack_bot_user_id": "Bot user ID",
+    "slack_events_enabled": "Events enabled",
+    "slack_actions_enabled": "Actions enabled",
+    "slack_thread_replies_enabled": "Thread replies enabled",
+    "slack_thread_reply_text": "Thread reply text"
   },
   "intfw": {
     "title": "Connections (generic framework)",
