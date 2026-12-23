@@ -1,8 +1,8 @@
--- 99982_automation_flows_entry_holders_cross_register (contract 0.15.99982): the three proven
+-- 99977_automation_flows_entry_holders_cross_register (contract 0.15.99977): the three proven
 -- automation-builder-8024 (#4127) differences, completed inside the ONE existing automation_flows
 -- engine (4297/4298) -- no automation_rules engine, no second table, #4127 itself untouched.
--- Mirror: db/sql/99982_automation_flows_entry_holders_cross_register.sql (byte-identical to
--- prisma/migrations/99982_automation_flows_entry_holders_cross_register/migration.sql).
+-- Mirror: db/sql/99977_automation_flows_entry_holders_cross_register.sql (byte-identical to
+-- prisma/migrations/99977_automation_flows_entry_holders_cross_register/migration.sql).
 -- Sorts lexicographically after 4297/4298 (the engine), 9672 (PMO registry) and 9971 (fire alias
 -- repair), and before the 9997 RLS sweep and the 9998 definer-door patch, so both stay final.
 --
@@ -205,7 +205,7 @@ BEGIN
   END IF;
   RETURN errs;
 END $$;
--- The closed actions check (99982: entry_holders beside the six audiences). p_trigger is the rule's trigger: a weekly rule has no record, so a link proposal and a ball-holder/entry-holders audience are refused
+-- The closed actions check (99977: entry_holders beside the six audiences). p_trigger is the rule's trigger: a weekly rule has no record, so a link proposal and a ball-holder/entry-holders audience are refused
 -- for it. Returns the field errors (an empty array when valid).
 CREATE OR REPLACE FUNCTION automation_flow_action_errs(p_actions jsonb, p_trigger jsonb) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
@@ -488,7 +488,7 @@ BEGIN
 END $$;
 
 -- The recipients of one audience: system_admin, module, group, role, ball_holder, entry_holders
--- (99982: reg_entry_holders of the record's register and region), or explicit (the event
+-- (99977: reg_entry_holders of the record's register and region), or explicit (the event
 -- subject's recipient_ids). One resolver for notify, escalate and email. p_register is the
 -- record's register; the subject's register_key is the fallback for event subjects.
 DROP FUNCTION IF EXISTS automation_flow_recipients(jsonb, integer, uuid, jsonb);
@@ -534,7 +534,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   ) x
 $$;
 
--- One notification per recipient of a notify/escalate action (99982: p_register for entry_holders).
+-- One notification per recipient of a notify/escalate action (99977: p_register for entry_holders).
 DROP FUNCTION IF EXISTS automation_flow_notify(uuid, text, text, integer, jsonb, jsonb, text, text, jsonb, uuid, jsonb);
 CREATE OR REPLACE FUNCTION automation_flow_notify(p_rule_id uuid, p_period text, p_target text, p_region integer, p_title jsonb, p_body jsonb, p_link text, p_module text, p_audience jsonb, p_ball uuid, p_subject jsonb DEFAULT NULL, p_register text DEFAULT NULL) RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
@@ -554,7 +554,7 @@ BEGIN
   RETURN n;
 END $$;
 
--- The Automations tab of a record (99982): what fired for it (any version of its entity) and the
+-- The Automations tab of a record (99977): what fired for it (any version of its entity) and the
 -- enabled rules watching its register. The caller must read the record (module view, region and
 -- project scope, as the register record door decides); otherwise NULL, never a hint it exists.
 CREATE OR REPLACE FUNCTION record_automations_json(p_record uuid) RETURNS jsonb
@@ -622,7 +622,7 @@ BEGIN
   END IF;
 END $$;
 
--- Starter rules, all OFF (99982): the owner reviews and switches them on. Cross-register, EN/AR.
+-- Starter rules, all OFF (99977): the owner reviews and switches them on. Cross-register, EN/AR.
 INSERT INTO public.automation_flows (code, name_en, name_ar, trigger, conditions, actions, enabled, is_starter, created_by, updated_by) VALUES
   ('starter-late-approval', 'Late approval reminder to the ball holder', 'تذكير باعتماد متأخر لمن عليه الدور',
    '{"kind":"record_idle","state":"in_approval","days":3}'::jsonb, NULL,
