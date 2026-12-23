@@ -1,4 +1,4 @@
--- 99999_connector_activation_framework (points 11-16, 2026-12-22): the unified
+-- 99979_connector_activation_framework (points 11-16, 2026-12-22): the unified
 -- Zero-Code Activation Contract completed over the 9991 framework — connector
 -- templates, Smoke Test Gate, connector health, webhook subscription
 -- register/renewal state, credential/subscription expiry alerts, Teams/Zoom/
@@ -9,7 +9,7 @@
 -- setting whose file-size/link-preview switches drive the existing
 -- messaging.features / connect.features.link_previews doors, and alerts ride
 -- integration_resilience_alert (99994) into the central notifications unit.
--- Mirror: apps/api/prisma/migrations/99999_connector_activation_framework/migration.sql
+-- Mirror: apps/api/prisma/migrations/99979_connector_activation_framework/migration.sql
 -- (byte-identical). Additive, SAFE TO REPEAT.
 
 -- ------------------------------------------------------------- smoke/health
@@ -435,7 +435,7 @@ END $$;
 INSERT INTO public.settings (key, value, description, updated_at)
 VALUES ('connect.policies',
   '{"max_file_mb": 25, "retention_days": 0, "link_previews": true, "push_notifications": true, "push_quiet_start": null, "push_quiet_end": null}'::jsonb,
-  'Connect admin policies (99999): file size limit, message retention, link previews and push notifications. Changed only through admin_set_connect_policies.', now())
+  'Connect admin policies (99979): file size limit, message retention, link previews and push notifications. Changed only through admin_set_connect_policies.', now())
 ON CONFLICT (key) DO NOTHING;
 
 DROP TRIGGER IF EXISTS b_settings_connect_policies ON public.settings;
@@ -569,8 +569,8 @@ INSERT INTO public.settings_registry
   ('connect.policies', 'connect', 'object',
    '{"max_file_mb": 25, "retention_days": 0, "link_previews": true, "push_notifications": true}'::jsonb,
    'admin_set_connect_policies', '/settings/connect/advanced',
-   'Connect admin policies: file size limit, message retention, link previews and push notifications (migration 99999).',
-   'connector activation framework (99999)', now(), ARRAY['global'],
+   'Connect admin policies: file size limit, message retention, link previews and push notifications (migration 99979).',
+   'connector activation framework (99979)', now(), ARRAY['global'],
    '{"required_keys":["max_file_mb","retention_days","link_previews","push_notifications"]}'::jsonb,
    '{"control":"json","section":"connect/advanced","label_en":"Connect policies","label_ar":"سياسات Connect","order":113}'::jsonb,
    '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
@@ -625,6 +625,6 @@ END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('connector_activation_framework_applied', 'workflow', NULL,
-        jsonb_build_object('migration', 99999,
+        jsonb_build_object('migration', 99979,
           'tables', jsonb_build_array('intfw_webhook_subscriptions', 'google_meet_imported_events')),
-        'Unified connector activation: templates, smoke gate, health, webhook subscriptions, expiry alerts, Connect policies (migration 99999).');
+        'Unified connector activation: templates, smoke gate, health, webhook subscriptions, expiry alerts, Connect policies (migration 99979).');

@@ -9,8 +9,8 @@ import {
 /** Points 11-16 (migration 99999): unified activation, templates, smoke gate. */
 const root = join(__dirname, '..', '..', '..');
 const migration = readFileSync(
-  join(__dirname, '..', 'prisma', 'migrations', '99999_connector_activation_framework', 'migration.sql'), 'utf8');
-const mirror = readFileSync(join(root, 'db', 'sql', '99999_connector_activation_framework.sql'), 'utf8');
+  join(__dirname, '..', 'prisma', 'migrations', '99979_connector_activation_framework', 'migration.sql'), 'utf8');
+const mirror = readFileSync(join(root, 'db', 'sql', '99979_connector_activation_framework.sql'), 'utf8');
 
 describe('connector templates (99999)', () => {
   it('covers Teams, Zoom, Google Meet and Connect with deployment choices', () => {
