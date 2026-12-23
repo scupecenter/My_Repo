@@ -321,7 +321,7 @@ import { AiWriteService } from './ai/ai-write.service';
 import { AlertRulesController } from './settings/alert-rules.controller';
 import { AlertRulesService } from './settings/alert-rules.service';
 import { AutomationFlowsService } from './jobs/automation-flows.service';
-import { AutomationFlowsController } from './settings/automation-flows.controller';
+import { AutomationFlowsController, RegisterRecordAutomationsController, RegisterRecordAutomationsController } from './settings/automation-flows.controller';
 import { LinkTriggersController } from './settings/link-triggers.controller';
 import { LinkTriggersService } from './settings/link-triggers.service';
 import { HistoricalWaiverController } from './settings/historical-waiver.controller';

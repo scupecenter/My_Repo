@@ -18974,7 +18974,19 @@
     "gov_permission_include_delegations": "التفويضات",
     "gov_permission_exclude_system_admins": "استبعاد مديري النظام",
     "gov_doors": "باب الدمج: {{merge}} · باب المرفقات: {{attachment}} (مغلق حتى يندمج حامله؛ لا تكرار).",
-    "gov_preview_result": "المرشحون — اعتماد {{approval}}، تكرار {{duplicate}}، جودة بيانات {{data_quality}}، حجر {{quarantine}}، صلاحيات {{permission}}. لم يُنفذ شيء."
+    "gov_preview_result": "المرشحون — اعتماد {{approval}}، تكرار {{duplicate}}، جودة بيانات {{data_quality}}، حجر {{quarantine}}، صلاحيات {{permission}}. لم يُنفذ شيء.",
+    "kind_version_created": "إنشاء نسخة جديدة",
+    "aud_entry_holders": "من يدخل البيانات",
+    "when_version": "عند إنشاء نسخة جديدة في {{register}}",
+    "all_registers": "كل السجلات",
+    "starter": "قاعدة جاهزة",
+    "armed_at": "مُسلّحة منذ {{at}} — لا تُطلق إلا التغييرات بعد ذلك",
+    "tab_automations": "الأتمتة",
+    "watching": "قواعد تراقب هذا السجل",
+    "fired": "قواعد أُطلقت لهذا السجل",
+    "watching_empty": "لا توجد قاعدة مفعلة تراقب هذا السجل.",
+    "fired_empty": "لم تُطلق أي قاعدة لهذا السجل بعد.",
+    "record_error": "تعذر تحميل أتمتة هذا السجل."
   },
   "pmoAllocSet": {
     "title": "إعدادات التخصيص",
