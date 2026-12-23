@@ -486,7 +486,7 @@ describe('connect mobile server (9732)', () => {
       inv = await admin.api.call('post', '/connect-mobile/build-inventory',
         { token: fresh, platform: 'android', oidc_token: 'fake-oidc-token-1234567890' });
     }
-    expect(inv.status, await buildDiag(dispatched.inputs?.build_token ?? oneTime)).toBe(200);
+    expect(inv.status, `${JSON.stringify(inv.body)} ${await buildDiag(dispatched.inputs?.build_token ?? oneTime)}`).toBe(200);
     expect(inv.body.google_services_json).toContain('connect-mobile-test');
     expect(inv.body.version_name).toBeTruthy();
     expect(typeof inv.body.version_code).toBe('number');
@@ -624,7 +624,7 @@ describe('connect mobile server (9732)', () => {
       inv = await admin.api.call('post', '/connect-mobile/build-inventory',
         { token: dispatched.inputs?.build_token ?? '', platform: 'android', oidc_token: 'fake-oidc-token-1234567890' });
     }
-    expect(inv.status, await buildDiag(dispatched.inputs?.build_token ?? '')).toBe(200);
+    expect(inv.status, `${JSON.stringify(inv.body)} ${await buildDiag(dispatched.inputs?.build_token ?? '')}`).toBe(200);
     const apk = Buffer.from(`fake-apk-${U}`);
     const registered = await svc.buildRelease({
       'x-build-platform': 'android', 'x-build-oidc-token': 'fake-oidc-token-1234567890',
