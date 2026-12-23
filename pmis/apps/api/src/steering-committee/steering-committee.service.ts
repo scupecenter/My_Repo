@@ -404,6 +404,9 @@ export class SteeringCommitteeService {
       route_decisions_to_initiation: z.boolean().optional(),
       route_votes_to_plc22: z.boolean().optional(),
       route_votes_to_plc_decisions: z.boolean().optional(),
+      default_committee_code: z.string().trim().min(1).max(80).optional(),
+      default_committee_name_en: z.string().trim().min(1).max(200).optional(),
+      default_committee_name_ar: z.string().trim().min(1).max(200).optional(),
     }).strict(), raw);
     return this.door(Prisma.sql`SELECT steering_unification_settings_save(${JSON.stringify(body)}::jsonb, ${r}) AS j`);
   }
@@ -417,10 +420,17 @@ export class SteeringCommitteeService {
     await this.access.requireAnyModuleView(auth, ["dashboard", "reports"]);
     const { reason: r, ...body } = parse(z.object({
       reason, committee_id: uuid.optional(), project_code: z.string().trim().max(64).optional(),
-      project_id: uuid.optional(), kind: z.enum(SUBMISSION_KINDS),
+      project_id: uuid.optional(), site_id: uuid.optional(),
+      party_key: z.string().trim().max(64).optional(), portfolio_id: uuid.optional(),
+      kind: z.enum(SUBMISSION_KINDS),
       title: z.string().trim().min(1).max(300), summary: z.string().trim().max(8000).default(""),
       sponsor_id: uuid.optional(), amount: z.number().nonnegative().optional(),
       currency: z.string().regex(/^[A-Z]{3}$/).optional(),
+      schedule_delta_days: z.number().nonnegative().optional(),
+      exceeds_pmo_delegation: z.boolean().optional(),
+      delegation_basis: z.string().trim().max(2000).optional(),
+      due_at: z.string().datetime().optional(), gate_ref: z.string().trim().max(500).optional(),
+      meeting_mode: z.enum(["async", "virtual", "hybrid", "physical"]).optional(),
       deviation_summary: z.string().trim().max(8000).optional(),
       risks_summary: z.string().trim().max(8000).optional(),
       options_summary: z.string().trim().max(8000).optional(),
@@ -432,15 +442,23 @@ export class SteeringCommitteeService {
         sha256: z.string().regex(/^[0-9a-fA-F]{64}$/).optional(),
         content_text: z.string().max(20000).optional(),
         title: z.string().trim().max(300).optional(),
-      }).strict()).max(20).optional(),
+      }).strict()).min(1).max(100),
     }).strict(), raw);
     return this.door(Prisma.sql`SELECT steering_route_proposal(${JSON.stringify(body)}::jsonb, ${r}) AS j`);
   }
   async routeDecision(auth: AuthContext, raw: unknown) {
     await this.access.requireAnyModuleView(auth, ["dashboard", "reports"]);
+    await this.stepUp.require(auth);
     const { reason: r, ...body } = parse(z.object({
       reason, submission_id: uuid, outcome: z.enum(DECISION_OUTCOMES),
       rationale: z.string().trim().min(3).max(8000), evidence: z.string().trim().max(8000).optional(),
+      minutes_text: z.string().trim().max(20000).default(""),
+      idempotency_key: z.string().trim().min(8).max(200).optional(),
+      break_glass: z.object({ second_approver_id: uuid }).strict().optional(),
+      trust_proof: z.object({
+        esign_verify_valid: z.boolean(), evidence_pack_sha256: sha256,
+      }).strict().optional(),
+      actions: z.array(actionBody).max(100).default([]),
     }).strict(), raw);
     return this.door(Prisma.sql`SELECT steering_route_decision(${JSON.stringify(body)}::jsonb, ${r}) AS j`);
   }

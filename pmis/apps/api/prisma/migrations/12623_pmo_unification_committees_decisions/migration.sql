@@ -1001,6 +1001,27 @@ BEGIN
     RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege';
   END IF;
   PERFORM public.calc_require_reason(p_reason);
+  -- Full settings from the screen, nothing else: unknown keys and blank
+  -- default-committee identity are refused, never silently stored.
+  IF EXISTS (SELECT 1 FROM jsonb_object_keys(coalesce(p_body, '{}'::jsonb)) k
+              WHERE k NOT IN ('enabled','mirror_legacy_to_steering','mirror_steering_to_legacy',
+                'default_committee_code','default_committee_name_en','default_committee_name_ar',
+                'route_proposals_to_plc_decisions','route_decisions_to_pmo_register',
+                'route_decisions_to_initiation','route_votes_to_plc22','route_votes_to_plc_decisions')) THEN
+    RAISE EXCEPTION 'unknown steering unification setting' USING ERRCODE = 'invalid_parameter_value';
+  END IF;
+  IF EXISTS (SELECT 1 FROM jsonb_each(coalesce(p_body, '{}'::jsonb)) e
+              WHERE e.key IN ('enabled','mirror_legacy_to_steering','mirror_steering_to_legacy',
+                'route_proposals_to_plc_decisions','route_decisions_to_pmo_register',
+                'route_decisions_to_initiation','route_votes_to_plc22','route_votes_to_plc_decisions')
+                AND jsonb_typeof(e.value) <> 'boolean') THEN
+    RAISE EXCEPTION 'steering unification switches must be boolean' USING ERRCODE = 'invalid_parameter_value';
+  END IF;
+  IF (p_body ? 'default_committee_code' AND btrim(coalesce(p_body ->> 'default_committee_code','')) = '')
+     OR (p_body ? 'default_committee_name_en' AND btrim(coalesce(p_body ->> 'default_committee_name_en','')) = '')
+     OR (p_body ? 'default_committee_name_ar' AND btrim(coalesce(p_body ->> 'default_committee_name_ar','')) = '') THEN
+    RAISE EXCEPTION 'default committee code and names must not be blank' USING ERRCODE = 'invalid_parameter_value';
+  END IF;
   after_cfg := before_cfg || coalesce(p_body, '{}'::jsonb)
     || jsonb_build_object('version', coalesce((before_cfg ->> 'version')::int, 0) + 1);
   INSERT INTO public.settings (key, value, description, updated_at)
@@ -1011,41 +1032,100 @@ BEGIN
   RETURN public.steering_unification_status();
 END $$;
 
--- One door for a proposal: lands on steering_* (the reference) at the first
--- step of the one state machine (project -> PMO review -> sponsor/committee
--- -> decision descending back with an acknowledgement deadline), routes to
--- plc_decisions by trigger, and writes the single steering_events/audit
--- trace; returns both ids so callers never guess. It never jumps the chain.
+-- One door for a proposal: lands on steering_* (the reference) and walks the
+-- one state machine Project -> PMO -> Steering Committee. The route is
+-- computed, never claimed: steering settings resolve for the scope, the
+-- delegation calculation decides within-PMO-delegation vs rising, PMO review
+-- (then sponsor review when switched on) precedes the committee, and the
+-- next level is notified through the central notifications unit
+-- (steering_notify_event -> notifications) with the direct file link.
+-- Routes to plc_decisions by trigger; one steering_events/audit trace.
 CREATE OR REPLACE FUNCTION public.steering_route_proposal(p_body jsonb, p_reason text) RETURNS jsonb
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
 DECLARE a uuid := public.app_actor(); cid uuid; sid uuid; lid uuid; e jsonb;
+        resolved jsonb; cfg jsonb; calc jsonb; stg text; v_kind text;
+        proj_id uuid := nullif(p_body ->> 'project_id', '')::uuid;
+        site_id_v uuid := nullif(p_body ->> 'site_id', '')::uuid;
+        proj_code text; site_proj uuid;
 BEGIN
   IF a IS NULL THEN RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege'; END IF;
   PERFORM public.calc_require_reason(p_reason);
+  IF NOT coalesce((public.steering_unification_cfg() ->> 'enabled')::boolean, true) THEN
+    RAISE EXCEPTION 'steering unification is off' USING ERRCODE = 'invalid_parameter_value';
+  END IF;
   cid := coalesce(nullif(p_body ->> 'committee_id', '')::uuid,
                   public.steering_unification_default_committee());
   IF NOT EXISTS (SELECT 1 FROM public.steering_committees WHERE id = cid AND enabled) THEN
     RAISE EXCEPTION 'no such enabled committee' USING ERRCODE = 'no_data_found';
   END IF;
+  v_kind := public.steering_unification_kind(p_body ->> 'kind');
+  -- Project identity, never display text (same rule as steering_submit).
+  IF proj_id IS NOT NULL THEN
+    SELECT code INTO proj_code FROM public.projects WHERE id = proj_id;
+    IF proj_code IS NULL THEN
+      RAISE EXCEPTION 'project_not_found' USING ERRCODE = 'invalid_parameter_value'; END IF;
+    IF nullif(btrim(coalesce(p_body ->> 'project_code', '')), '') IS NOT NULL
+       AND btrim(p_body ->> 'project_code') <> proj_code THEN
+      RAISE EXCEPTION 'project_code_mismatch' USING ERRCODE = 'invalid_parameter_value'; END IF;
+  ELSIF nullif(btrim(coalesce(p_body ->> 'project_code', '')), '') IS NOT NULL THEN
+    SELECT id, code INTO proj_id, proj_code FROM public.projects
+     WHERE code = btrim(p_body ->> 'project_code');
+    IF proj_id IS NULL THEN
+      RAISE EXCEPTION 'project_not_found' USING ERRCODE = 'invalid_parameter_value'; END IF;
+  END IF;
+  IF site_id_v IS NOT NULL THEN
+    SELECT project_id INTO site_proj FROM public.sites WHERE id = site_id_v;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'site_not_found' USING ERRCODE = 'invalid_parameter_value'; END IF;
+    IF proj_id IS NOT NULL AND site_proj IS DISTINCT FROM proj_id THEN
+      RAISE EXCEPTION 'site_belongs_to_another_project' USING ERRCODE = 'invalid_parameter_value'; END IF;
+    IF proj_id IS NULL AND site_proj IS NOT NULL THEN
+      proj_id := site_proj;
+      SELECT code INTO proj_code FROM public.projects WHERE id = proj_id;
+    END IF;
+  END IF;
+  resolved := public.steering_settings_resolve_full(cid, proj_code, p_body ->> 'party_key',
+    v_kind, nullif(p_body ->> 'portfolio_id', '')::uuid, NULL);
+  cfg := resolved -> 'values';
+  IF NOT coalesce((cfg ->> 'enabled')::boolean, true) THEN
+    RAISE EXCEPTION 'steering committee is off for this scope' USING ERRCODE = 'invalid_parameter_value';
+  END IF;
+  calc := public.steering_delegation_calc(cfg, v_kind,
+    nullif(p_body ->> 'amount', '')::numeric,
+    nullif(p_body ->> 'schedule_delta_days', '')::numeric,
+    coalesce((p_body ->> 'exceeds_pmo_delegation')::boolean, false));
+  stg := CASE WHEN NOT (calc ->> 'exceeds_pmo_delegation')::boolean
+                   AND coalesce((cfg ->> 'allow_delegation')::boolean, true)
+                THEN 'within_delegation'
+              WHEN coalesce((cfg ->> 'require_pmo_review')::boolean, true) THEN 'pmo_review'
+              WHEN coalesce((cfg ->> 'require_sponsor_review')::boolean, false) THEN 'sponsor_review'
+              ELSE 'committee' END;
   INSERT INTO public.steering_submissions
-    (committee_id, project_code, project_id, kind, title, summary, presenter_id, sponsor_id,
-     amount, currency, stage, raised_by_level, due_at,
-     deviation_summary, risks_summary, options_summary, recommendation)
-  VALUES (cid, nullif(p_body ->> 'project_code', ''), nullif(p_body ->> 'project_id', '')::uuid,
-          public.steering_unification_kind(p_body ->> 'kind'),
+    (committee_id, project_code, party_key, portfolio_id, project_id, site_id, kind, title, summary,
+     presenter_id, sponsor_id, amount, currency, schedule_delta_days, stage, raised_by_level, due_at,
+     deviation_summary, risks_summary, options_summary, recommendation,
+     exceeds_pmo_delegation, delegation_basis, delegation_calc, gate_ref,
+     settings_snapshot, settings_sources, meeting_mode)
+  VALUES (cid, proj_code, nullif(p_body ->> 'party_key', ''),
+          nullif(p_body ->> 'portfolio_id', '')::uuid, proj_id, site_id_v, v_kind,
           left(coalesce(nullif(btrim(p_body ->> 'title'), ''), 'Proposal'), 300),
           left(coalesce(p_body ->> 'summary', ''), 8000), a,
           nullif(p_body ->> 'sponsor_id', '')::uuid,
           nullif(p_body ->> 'amount', '')::numeric, nullif(p_body ->> 'currency', ''),
-          'pmo_review',
+          nullif(p_body ->> 'schedule_delta_days', '')::numeric, stg,
           CASE WHEN EXISTS (SELECT 1 FROM public.steering_committee_members
                              WHERE committee_id = cid AND user_id = a AND role = 'pmo_secretary'
                                AND status = 'active') THEN 'pmo' ELSE 'presenter' END,
-          now() + make_interval(days => 14),
+          coalesce(nullif(p_body ->> 'due_at', '')::timestamptz,
+                   now() + make_interval(days => coalesce((cfg ->> 'decision_due_days')::int, 14))),
           left(coalesce(p_body ->> 'deviation_summary', ''), 8000),
           left(coalesce(p_body ->> 'risks_summary', ''), 8000),
           left(coalesce(p_body ->> 'options_summary', ''), 8000),
-          left(coalesce(p_body ->> 'recommendation', ''), 8000))
+          left(coalesce(p_body ->> 'recommendation', ''), 8000),
+          (calc ->> 'exceeds_pmo_delegation')::boolean,
+          left(coalesce(nullif(p_body ->> 'delegation_basis', ''), calc ->> 'basis'), 2000), calc,
+          nullif(p_body ->> 'gate_ref', ''), cfg, resolved -> 'sources',
+          coalesce(nullif(p_body ->> 'meeting_mode', ''), cfg ->> 'meeting_mode', 'async'))
   RETURNING id INTO sid;
   FOR e IN SELECT * FROM jsonb_array_elements(coalesce(p_body -> 'evidence', '[]'::jsonb)) LOOP
     INSERT INTO public.steering_evidence
@@ -1060,39 +1140,69 @@ BEGIN
       left(coalesce(nullif(btrim(e ->> 'version_label'), ''), '1'), 80),
       CASE WHEN nullif(e ->> 'content_text', '') IS NOT NULL
            THEN public.steering_unification_sha(e ->> 'content_text')
-           ELSE lower(e ->> 'sha256') END,
+           ELSE coalesce(lower(e ->> 'sha256'), public.steering_unification_sha(e ->> 'ref')) END,
       nullif(e ->> 'content_text', '') IS NOT NULL,
       left(coalesce(e ->> 'title', ''), 300), a);
   END LOOP;
+  IF NOT EXISTS (SELECT 1 FROM public.steering_evidence WHERE submission_id = sid) THEN
+    RAISE EXCEPTION 'a submission needs at least one pinned evidence item'
+      USING ERRCODE = 'invalid_parameter_value';
+  END IF;
   SELECT id INTO lid FROM public.plc_decisions WHERE steering_submission_id = sid;
   PERFORM public.steering_event(sid, cid, a, 'proposal_routed',
-    jsonb_build_object('plc_decision_id', lid, 'kind', p_body ->> 'kind',
-                       'stage', 'pmo_review', 'chain', 'project>pmo>committee'));
+    jsonb_build_object('plc_decision_id', lid, 'kind', v_kind,
+                       'stage', stg, 'chain', 'project>pmo>committee',
+                       'delegation_calc', calc));
   PERFORM public.log_audit_write('steering_route_proposal','steering_submission',sid::text,
     '{}'::jsonb, jsonb_build_object('committee_id', cid, 'plc_decision_id', lid,
-      'stage', 'pmo_review', 'kind', p_body ->> 'kind'), btrim(p_reason));
+      'stage', stg, 'kind', v_kind, 'delegation_calc', calc), btrim(p_reason));
+  -- Central notifications: the next level hears about the file at once.
+  IF stg = 'within_delegation' THEN
+    PERFORM public.steering_notify_event(sid, 'within_delegation',
+      public.steering_recipients(cid, ARRAY['pmo_secretary'], ARRAY[a]),
+      'Within PMO delegation: ' || (p_body ->> 'title'),
+      'Computed within PMO delegation (' || (calc ->> 'basis') || '); PMO decides, the committee inbox does not see this file.',
+      cfg, '');
+  ELSIF stg = 'committee' THEN
+    PERFORM public.steering_open_round(sid, a);
+  ELSE
+    PERFORM public.steering_notify_event(sid, 'submitted',
+      public.steering_recipients(cid,
+        CASE WHEN stg = 'pmo_review' THEN ARRAY['pmo_secretary'] ELSE ARRAY['sponsor'] END,
+        ARRAY[a]),
+      'Steering committee inbox: ' || (p_body ->> 'title'),
+      'A ' || v_kind || ' submission entered at stage ' || stg || '. Basis: ' || (calc ->> 'basis') || '.',
+      cfg, '');
+  END IF;
   RETURN jsonb_build_object('submission_id', sid, 'committee_id', cid, 'plc_decision_id', lid,
-    'stage', 'pmo_review', 'next_level', 'pmo');
+    'stage', stg,
+    'next_level', CASE stg WHEN 'within_delegation' THEN 'pmo' WHEN 'pmo_review' THEN 'pmo'
+                           WHEN 'sponsor_review' THEN 'sponsor' ELSE 'committee' END,
+    'exceeds_pmo_delegation', (calc ->> 'exceeds_pmo_delegation')::boolean,
+    'delegation_calc', calc);
 END $$;
 
--- One door for a decision on a routed/native proposal: only the active
--- chair/vice-chair at committee stage (or the PMO secretary within PMO
--- delegation, or settings admin) may record it -- never any viewer, never
--- before the chain reaches the deciding level, never self-approved. The
--- decision lands on steering_*, routes to pmo_decision_register,
--- plc_decisions and the initiation register by trigger, then descends back
--- to the presenter with an acknowledgement deadline on the same single
--- steering_events/audit trace; returns every id.
+-- One door for a decision on a routed/native proposal, descending the chain
+-- Steering Committee -> PMO -> Project. At committee stage this is the one
+-- steering_decide engine itself (quorum, veto, vote support, vice-chair
+-- rule, self-approval, conditions/actions, effects, central notification,
+-- acknowledgement deadline from settings) -- never a weaker parallel door.
+-- Within PMO delegation the active PMO secretary decides under the same
+-- conditions/actions/effects/notification rules. The decision lands on
+-- steering_*, routes to pmo_decision_register, plc_decisions and the
+-- initiation register by trigger, and returns every id on the single
+-- steering_events/audit trace.
 CREATE OR REPLACE FUNCTION public.steering_route_decision(p_body jsonb, p_reason text) RETURNS jsonb
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
 DECLARE a uuid := public.app_actor(); sid uuid := nullif(p_body ->> 'submission_id', '')::uuid;
         did uuid; v_outcome text := public.steering_unification_outcome(p_body ->> 'outcome');
-        s public.steering_submissions%ROWTYPE; v_role text; v_stage text; ack_dl timestamptz;
-        v_pmo uuid; v_plc uuid; v_init uuid;
+        s public.steering_submissions%ROWTYPE; cfg jsonb; ack_dl timestamptz;
+        v_stage text; v_pmo uuid; v_plc uuid; v_init uuid; act jsonb; idx int := 0;
+        ekind text; pack text;
 BEGIN
   IF a IS NULL THEN RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege'; END IF;
   PERFORM public.calc_require_reason(p_reason);
-  SELECT * INTO s FROM public.steering_submissions WHERE id = sid FOR UPDATE;
+  SELECT * INTO s FROM public.steering_submissions WHERE id = sid;
   IF sid IS NULL OR NOT FOUND THEN
     RAISE EXCEPTION 'no such submission' USING ERRCODE = 'no_data_found';
   END IF;
@@ -1100,42 +1210,109 @@ BEGIN
     RAISE EXCEPTION 'decision only at committee stage or within PMO delegation (stage %)', s.stage
       USING ERRCODE = 'invalid_parameter_value';
   END IF;
-  SELECT role INTO v_role FROM public.steering_committee_members
-   WHERE committee_id = s.committee_id AND user_id = a AND status = 'active'
-     AND term_start <= current_date AND (term_end IS NULL OR term_end >= current_date)
-     AND role IN ('chair','vice_chair','pmo_secretary')
-   ORDER BY CASE role WHEN 'chair' THEN 0 WHEN 'vice_chair' THEN 1 ELSE 2 END LIMIT 1;
-  IF NOT public.app_can('settings','edit')
-     AND NOT (s.stage = 'committee' AND v_role IN ('chair','vice_chair'))
-     AND NOT (s.stage = 'within_delegation' AND v_role = 'pmo_secretary') THEN
-    RAISE EXCEPTION 'only the active chair (or PMO within delegation) records the decision'
-      USING ERRCODE = 'insufficient_privilege';
+  IF s.stage = 'committee' THEN
+    -- The one decision engine; it enforces chair/quorum/veto/conditions,
+    -- writes actions and effects, notifies centrally and descends the
+    -- decision to the presenter with the settings acknowledgement deadline.
+    PERFORM public.steering_decide(sid,
+      (p_body - 'submission_id') || jsonb_build_object('outcome', v_outcome), p_reason);
+    SELECT id INTO did FROM public.steering_decisions
+     WHERE submission_id = sid AND status IN ('active','closed')
+     ORDER BY created_at DESC LIMIT 1;
+  ELSE
+    -- Within PMO delegation: only the active PMO secretary, never the
+    -- presenter approving their own file, conditions as tracked actions.
+    IF NOT EXISTS (SELECT 1 FROM public.steering_committee_members
+                    WHERE committee_id = s.committee_id AND user_id = a AND status = 'active'
+                      AND term_start <= current_date
+                      AND (term_end IS NULL OR term_end >= current_date)
+                      AND role = 'pmo_secretary') THEN
+      RAISE EXCEPTION 'only the active PMO secretary decides within delegation'
+        USING ERRCODE = 'insufficient_privilege';
+    END IF;
+    cfg := public.steering_cfg_of(s.id);
+    IF coalesce((cfg ->> 'prevent_self_approval')::boolean, true) AND a = s.presenter_id
+       AND v_outcome IN ('approved','approved_with_conditions') THEN
+      RAISE EXCEPTION 'self_approval_forbidden' USING ERRCODE = 'insufficient_privilege';
+    END IF;
+    IF v_outcome = 'approved_with_conditions'
+       AND jsonb_array_length(coalesce(p_body -> 'actions', '[]'::jsonb)) = 0 THEN
+      RAISE EXCEPTION 'conditions_required' USING ERRCODE = 'invalid_parameter_value';
+    END IF;
+    IF v_outcome NOT IN ('approved','approved_with_conditions')
+       AND jsonb_array_length(coalesce(p_body -> 'actions', '[]'::jsonb)) > 0 THEN
+      RAISE EXCEPTION 'actions_only_on_approval' USING ERRCODE = 'invalid_parameter_value';
+    END IF;
+    ack_dl := now() + make_interval(days => coalesce((cfg ->> 'ack_deadline_days')::int, 3));
+    pack := public.steering_pack_sha(sid);
+    UPDATE public.steering_decisions SET status = 'superseded'
+     WHERE submission_id = sid AND status IN ('active','suspended');
+    INSERT INTO public.steering_decisions
+      (submission_id, outcome, rationale, evidence_pack_sha256, decision_sha256, signed_by, signed_at,
+       binding, returned_to_id, ack_deadline, decided_by_role, votes_snapshot, settings_snapshot,
+       effect_status, idempotency_key)
+    VALUES (sid, v_outcome,
+            left(rpad(btrim(coalesce(p_body ->> 'rationale', '')), 3, '.'), 8000),
+            pack,
+            public.steering_unification_sha(sid::text || '|' || v_outcome || '|' ||
+              coalesce(p_body ->> 'rationale', '') || '|' || pack),
+            CASE WHEN coalesce((cfg ->> 'sign_decision')::boolean, true) THEN a END,
+            CASE WHEN coalesce((cfg ->> 'sign_decision')::boolean, true) THEN now() END,
+            v_outcome IN ('approved','approved_with_conditions','rejected'),
+            s.presenter_id, ack_dl, 'pmo_secretary', '[]'::jsonb, cfg,
+            CASE WHEN v_outcome IN ('approved','approved_with_conditions')
+                 THEN 'effect_pending' ELSE 'none' END,
+            nullif(p_body ->> 'idempotency_key', ''))
+    RETURNING id INTO did;
+    FOR act IN SELECT * FROM jsonb_array_elements(coalesce(p_body -> 'actions', '[]'::jsonb)) LOOP
+      idx := idx + 1;
+      ekind := 'pmis_task:' || coalesce(act ->> 'kind', 'condition') || ':' || idx;
+      INSERT INTO public.steering_actions (decision_id, kind, title, owner_id, due_at,
+          evidence_pack_sha256, pmis_task_ref, pmis_task_id, site_id, task_def_id,
+          effect_kind, effect_key, evidence_required)
+      VALUES (did, coalesce(act ->> 'kind', 'condition'), act ->> 'title',
+        (act ->> 'owner_id')::uuid,
+        coalesce((act ->> 'due_at')::timestamptz,
+                 now() + make_interval(days => coalesce((cfg ->> 'condition_due_days')::int, 30))),
+        pack, act ->> 'pmis_task_ref', nullif(act ->> 'pmis_task_id', '')::uuid,
+        nullif(act ->> 'site_id', '')::uuid, nullif(act ->> 'task_def_id', '')::uuid,
+        ekind, did::text || ':' || ekind,
+        coalesce((act ->> 'evidence_required')::boolean, true))
+      ON CONFLICT (decision_id, kind, title, owner_id) DO NOTHING;
+    END LOOP;
+    IF v_outcome IN ('approved','approved_with_conditions') THEN
+      INSERT INTO public.steering_effects (decision_id, submission_id, action_id, effect_kind, effect_key)
+      SELECT did, sid, ac.id, ac.effect_kind, ac.effect_key
+        FROM public.steering_actions ac WHERE ac.decision_id = did
+      ON CONFLICT (effect_key) DO NOTHING;
+      INSERT INTO public.steering_effects (decision_id, submission_id, effect_kind, effect_key)
+      VALUES (did, sid, 'next_level', did::text || ':next_level')
+      ON CONFLICT (effect_key) DO NOTHING;
+    END IF;
+    UPDATE public.steering_submissions
+       SET stage = CASE WHEN v_outcome = 'deferred' THEN 'within_delegation'
+                        WHEN v_outcome = 'returned' THEN 'returned' ELSE 'decided' END,
+           effect_status = CASE WHEN v_outcome IN ('approved','approved_with_conditions')
+                                THEN 'effect_pending' ELSE 'none' END,
+           ack_deadline = ack_dl, ack_escalated_at = NULL,
+           version = version + 1, updated_at = now()
+     WHERE id = sid;
+    PERFORM public.steering_notify_event(sid,
+      CASE WHEN v_outcome IN ('approved','approved_with_conditions') THEN 'decision_approved'
+           WHEN v_outcome = 'rejected' THEN 'decision_rejected'
+           ELSE 'decision_' || v_outcome END,
+      public.steering_recipients(s.committee_id,
+        ARRAY['chair','vice_chair','member','sponsor','pmo_secretary','observer'],
+        ARRAY[s.presenter_id]),
+      'PMO decision within delegation: ' || s.title,
+      'Outcome: ' || v_outcome || '. ' || coalesce(p_body ->> 'rationale', '') ||
+        ' Acknowledge receipt by ' || ack_dl::date::text || '.',
+      cfg, did::text);
+    IF v_outcome IN ('approved','approved_with_conditions') THEN
+      PERFORM public.steering_effects_deliver(did, a);
+    END IF;
   END IF;
-  IF a = s.presenter_id AND v_outcome IN ('approved','approved_with_conditions')
-     AND NOT public.app_can('settings','edit') THEN
-    RAISE EXCEPTION 'self_approval_forbidden' USING ERRCODE = 'insufficient_privilege';
-  END IF;
-  ack_dl := now() + make_interval(days => 3);
-  UPDATE public.steering_decisions SET status = 'superseded'
-   WHERE submission_id = sid AND status IN ('active','suspended');
-  INSERT INTO public.steering_decisions
-    (submission_id, outcome, rationale, evidence_pack_sha256, decision_sha256, signed_by, signed_at,
-     binding, returned_to_id, ack_deadline, decided_by_role, votes_snapshot)
-  VALUES (sid, v_outcome,
-          left(rpad(btrim(coalesce(p_body ->> 'rationale', '')), 3, '.'), 8000),
-          public.steering_unification_sha(coalesce(p_body ->> 'evidence', sid::text)),
-          public.steering_unification_sha(sid::text || '|' || v_outcome || '|' || coalesce(p_body ->> 'rationale', '')),
-          a, now(), v_outcome IN ('approved','approved_with_conditions','rejected'),
-          s.presenter_id, ack_dl, coalesce(v_role, 'admin'),
-          coalesce((SELECT jsonb_agg(jsonb_build_object('seat', seat_user_id, 'voter', voter_id,
-                      'via', via, 'choice', choice) ORDER BY seat_user_id::text)
-                      FROM public.steering_votes WHERE submission_id = sid), '[]'::jsonb))
-  RETURNING id INTO did;
-  v_stage := CASE v_outcome WHEN 'deferred' THEN 'committee'
-                            WHEN 'returned' THEN 'returned' ELSE 'decided' END;
-  UPDATE public.steering_submissions
-     SET stage = v_stage, ack_deadline = ack_dl, ack_escalated_at = NULL,
-         version = version + 1, updated_at = now() WHERE id = sid;
+  SELECT stage, ack_deadline INTO v_stage, ack_dl FROM public.steering_submissions WHERE id = sid;
   SELECT id INTO v_pmo FROM public.pmo_decision_register WHERE steering_decision_id = did;
   SELECT id INTO v_plc FROM public.plc_decisions WHERE steering_decision_id = did;
   SELECT id INTO v_init FROM public.plc22_initiation_decisions WHERE steering_decision_id = did;
