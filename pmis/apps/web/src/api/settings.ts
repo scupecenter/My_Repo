@@ -1077,7 +1077,7 @@ export const useTeamsSubscriptions = () => useMutation<{ ok: boolean; subscripti
 export const useGoogleMeetOauthStart = () => useMutation<{ authorize_url: string }, ApiError, { redirect_uri: string; reason: string }>({
   mutationFn: (body) => api.post('/settings/integrations/external/google-meet/oauth/start', { body }),
 });
-export type GoogleMeetImported = { id: string; google_event_id: string; join_url: string | null; summary: string | null; starts_at: string | null; attendance: { email: string | null; response_status: string }[]; synced_at: string };
+type GoogleMeetImported = { id: string; google_event_id: string; join_url: string | null; summary: string | null; starts_at: string | null; attendance: { email: string | null; response_status: string }[]; synced_at: string };
 export const useGoogleMeetSync = () => {
   const qc = useQueryClient();
   return useMutation<{ ok: boolean; imported: number; scanned: number; items: GoogleMeetImported[] }, ApiError, { reason: string }>({
