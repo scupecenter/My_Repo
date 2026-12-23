@@ -1,15 +1,15 @@
--- 99990_document_template_engine (item 05, 2026-12-23): the Unified Document &
+-- 12703_document_template_engine (item 05, 2026-12-23): the Unified Document &
 -- Template Engine for every register. One lifecycle in front of the existing
 -- doors (templates, import-batches, master-import, template-mapping, engines,
 -- exports, pmo-exports, export_schedules); no existing door, table, permission
 -- or stored row is removed or renamed, and no Excel seed/layout/default is
 -- introduced: the system generates templates with signed identity/structure
 -- and an upload returns values only through the guarded import pipeline.
--- Mirror: db/sql/99990_document_template_engine.sql (byte-identical).
--- Number 99990 is free on main and in the reservation registry; it sorts after
--- the 9997 RLS policy sweep and the 9998 definer patch, so every policy here
--- names its roles (never PUBLIC) and every writing door carries its own
--- grant-gate caller check.
+-- Mirror: db/sql/12703_document_template_engine.sql (byte-identical).
+-- Number 12703 was verified free on main and in the reservation
+-- registry before the 2026-12-23 renumber; every policy here names its
+-- roles (never PUBLIC) and every writing door carries its own grant-gate
+-- caller check.
 --
 -- WHAT. Three tables: document_engine_jobs (one row per unified job, linked to
 -- the legacy batch/run/export it fronts), document_engine_schedules (a
@@ -125,7 +125,7 @@ END $$;
 INSERT INTO public.settings (key, value, description, updated_at)
 VALUES ('document_engine',
         '{"enabled": true, "template_generation": true, "import_enabled": true, "master_import_enabled": true, "export_enabled": true, "scheduled_exports_enabled": true, "unattended_schedules": true, "require_preview_before_apply": true, "require_approval": true, "allow_rollback": true, "rollback_window_hours": 720, "mapping_wizard_enabled": true, "mapping_min_score_percent": 72, "cleanup_whitespace": true, "cleanup_dates": true, "cleanup_lists": true, "max_preview_rows": 200, "max_schedules_per_user": 50, "schedule_min_interval_hours": 1, "audit_retention_days": 365, "job_retention_days": 180, "notify_on_done": true, "notify_on_failure": true}'::jsonb,
-        '99990: the Unified Document & Template Engine: template generation, import, master import, export and scheduled-export switches, preview/approval/rollback rules, mapping wizard and cleanup, caps and retention.',
+        '12703: the Unified Document & Template Engine: template generation, import, master import, export and scheduled-export switches, preview/approval/rollback rules, mapping wizard and cleanup, caps and retention.',
         now())
 ON CONFLICT (key) DO NOTHING;
 
@@ -191,7 +191,7 @@ BEGIN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/', 'unknown_key', 'Unknown document engine setting.')));
   END IF;
   INSERT INTO public.settings (key, value, description, updated_at)
-  VALUES ('document_engine', public.document_engine_cfg(), '99990: the Unified Document & Template Engine settings.', now())
+  VALUES ('document_engine', public.document_engine_cfg(), '12703: the Unified Document & Template Engine settings.', now())
   ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'document_engine' FOR UPDATE;
   cur := public.document_engine_settings_json();
@@ -221,8 +221,8 @@ DO $$ BEGIN
     INSERT INTO public.settings_registry (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at)
     VALUES ('document_engine', 'data', 'object', '{"enabled": true}'::jsonb,
             'admin_set_document_engine_settings', '/admin/settings/data/document-engine',
-            'Unified Document & Template Engine switches, preview/approval/rollback, mapping wizard, caps and retention (99990).',
-            '99990', now())
+            'Unified Document & Template Engine switches, preview/approval/rollback, mapping wizard, caps and retention (12703).',
+            '12703', now())
     ON CONFLICT (key) DO UPDATE SET owner_door = EXCLUDED.owner_door, screen = EXCLUDED.screen,
       description = EXCLUDED.description, updated_at = now();
   END IF;

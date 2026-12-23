@@ -111,10 +111,10 @@ describe('preview diff summary', () => {
   });
 });
 
-describe('document engine wiring (99990)', () => {
+describe('document engine wiring (12703)', () => {
   it('migration and mirror are byte-identical, RLS forced, no PUBLIC policy', () => {
-    const mig = read('apps/api/prisma/migrations/99990_document_template_engine/migration.sql');
-    const mirror = read('db/sql/99990_document_template_engine.sql');
+    const mig = read('apps/api/prisma/migrations/12703_document_template_engine/migration.sql');
+    const mirror = read('db/sql/12703_document_template_engine.sql');
     expect(mirror).toBe(mig);
     for (const t of ['document_engine_jobs', 'document_engine_schedules', 'document_engine_audit']) {
       expect(mig).toContain(`CREATE TABLE IF NOT EXISTS public.${t}`);

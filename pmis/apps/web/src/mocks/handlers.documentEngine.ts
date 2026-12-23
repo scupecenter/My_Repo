@@ -2,7 +2,7 @@ import { http, HttpResponse } from 'msw';
 import { API_BASE as B } from '@/api/client';
 import { guard } from './handlers';
 
-/** Unified Document & Template Engine mock (99990): catalogue, settings, schedules, jobs and audit. */
+/** Unified Document & Template Engine mock (12703): catalogue, settings, schedules, jobs and audit. */
 const SETTINGS = {
   enabled: true, template_generation: true, import_enabled: true, master_import_enabled: true,
   export_enabled: true, scheduled_exports_enabled: true, unattended_schedules: true,

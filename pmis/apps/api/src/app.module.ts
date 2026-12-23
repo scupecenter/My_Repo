@@ -440,9 +440,9 @@ import { BoardPackController } from './board-pack/board-pack.controller';
 import { BoardPackService } from './board-pack/board-pack.service';
 import { ExportKindRegistry } from './exports/kinds'; // 0.15.10900
 import { EnginesController as TemplateEnginesController } from './template-engine/engines.controller'; // 0.15.10900
-import { DocumentEngineController } from './document-engine/document-engine.controller'; // 99990 unified document & template engine
-import { DocumentEngineService } from './document-engine/document-engine.service'; // 99990
-import { DocumentEngineSettingsController } from './settings/document-engine-settings.controller'; // 99990
+import { DocumentEngineController } from './document-engine/document-engine.controller'; // 12703 unified document & template engine
+import { DocumentEngineService } from './document-engine/document-engine.service'; // 12703
+import { DocumentEngineSettingsController } from './settings/document-engine-settings.controller'; // 12703
 import { ReportDesignerController } from './reports/report-designer.controller';
 import { ReportDesignerService } from './reports/report-designer.service';
 import { ReportSettingsInsightsService } from './reports/report-settings-insights.service';
@@ -603,7 +603,7 @@ GuestAccessController,
       EnginesController, // engine package H (own line)
       ExportsController, // 0.15.34: Master-format export
       ...PMO_EXPORTS_CONTROLLERS, // PMO-10: site PDF package + bulk export
-      ExportDoorController, TemplateEnginesController, DocumentEngineController, DocumentEngineSettingsController, // 0.15.10900 engine unification G; 99990 document engine
+      ExportDoorController, TemplateEnginesController, DocumentEngineController, DocumentEngineSettingsController, // 0.15.10900 engine unification G; 12703 document engine
       BoardPackController, // 0.15.11722 telecom compute + board pack (own line)
       ReportDesignerController, // C1-5 (10280): report layout designer settings panel
       // 10301 (C1-10): report settings impact preview, where-used and header preview
