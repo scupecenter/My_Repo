@@ -2611,7 +2611,7 @@ export interface paths {
         put?: never;
         /**
          * Post a notification to the channel now (reason, audited)
-         * @description 0.15.9621. System Admin (403 `action_forbidden` otherwise). The integration must be enabled; `event_type` must be in the configured `notify_on` catalogue (including `decision_recorded` and `decision_approved`, deduped by decision identity). Optional `channel` override and `thread_ts` reply (bot token). `reason` 3 to 1000 characters.
+         * @description 0.15.99985. System Admin (403 `action_forbidden` otherwise). The integration must be enabled; `event_type` must be in the configured `notify_on` catalogue (including `decision_recorded` and `decision_approved`, deduped by decision identity). Optional `channel` override and `thread_ts` reply (bot token). `reason` 3 to 1000 characters.
          */
         post: operations["slackNotify"];
         delete?: never;
@@ -2631,7 +2631,7 @@ export interface paths {
         put?: never;
         /**
          * Test the channel chat connection (reason, recorded)
-         * @description 0.15.9621. System Admin (403 `action_forbidden` otherwise). Bot token: auth.test plus the configured channel check. Webhook only: the URL address check, stated as such. Every test is recorded; no secret is returned.
+         * @description 0.15.99985. System Admin (403 `action_forbidden` otherwise). Bot token: auth.test plus the configured channel check. Webhook only: the URL address check, stated as such. Every test is recorded; no secret is returned.
          */
         post: operations["slackTestConnection"];
         delete?: never;
@@ -2651,7 +2651,7 @@ export interface paths {
         put?: never;
         /**
          * Connection test with a real provider proof (reason, audited)
-         * @description 0.15.9621. System Admin (403 `action_forbidden` otherwise). Runs before activation and after it; notify and inbound keep refusing while off. Bot token: `auth.test`. Webhook only: a real test post through the incoming webhook. Recorded in the message log; the result carries the checks list. 422 when no webhook URL or bot token is stored. `reason` 3 to 1000 characters.
+         * @description 0.15.99985. System Admin (403 `action_forbidden` otherwise). Runs before activation and after it; notify and inbound keep refusing while off. Bot token: `auth.test`. Webhook only: a real test post through the incoming webhook. Recorded in the message log; the result carries the checks list. 422 when no webhook URL or bot token is stored. `reason` 3 to 1000 characters.
          */
         post: operations["slackTestConnectionReal"];
         delete?: never;
@@ -2669,7 +2669,7 @@ export interface paths {
         };
         /**
          * The channel list (bot token)
-         * @description 0.15.9621. System Admin (403 `action_forbidden` otherwise, and when the provider refuses). `Cache-Control: no-store`.
+         * @description 0.15.99985. System Admin (403 `action_forbidden` otherwise, and when the provider refuses). `Cache-Control: no-store`.
          */
         get: operations["listSlackChannels"];
         put?: never;
@@ -2691,7 +2691,7 @@ export interface paths {
         put?: never;
         /**
          * Start the OAuth connect flow (reason, audited)
-         * @description 0.15.9621. System Admin (403 `action_forbidden` otherwise). Returns the authorize URL with a signed, expiring, single-use state. Needs the OAuth client data and client_secret in the secret envelope (422 naming the missing field).
+         * @description 0.15.99985. System Admin (403 `action_forbidden` otherwise). Returns the authorize URL with a signed, expiring, single-use state. Needs the OAuth client data and client_secret in the secret envelope (422 naming the missing field).
          */
         post: operations["slackOauthStart"];
         delete?: never;
@@ -2711,7 +2711,7 @@ export interface paths {
         put?: never;
         /**
          * Send the queued channel messages now (reason)
-         * @description 0.15.9621. System Admin (403 `action_forbidden` otherwise). The scheduler drains the queue every minute once enabled; this is only a retry shortcut. Failures requeue until 3 attempts, then stay failed with the reason.
+         * @description 0.15.99985. System Admin (403 `action_forbidden` otherwise). The scheduler drains the queue every minute once enabled; this is only a retry shortcut. Failures requeue until 3 attempts, then stay failed with the reason.
          */
         post: operations["slackDispatch"];
         delete?: never;
@@ -2729,7 +2729,7 @@ export interface paths {
         };
         /**
          * The channel chat message log
-         * @description 0.15.9621. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
+         * @description 0.15.99985. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
          */
         get: operations["listSlackMessages"];
         put?: never;
@@ -2751,7 +2751,7 @@ export interface paths {
         put?: never;
         /**
          * Inbound channel events (public, v0-signed)
-         * @description 0.15.9621. Public. X-Slack-Signature v0 HMAC over 'v0:<timestamp>:<raw body>' with the signing secret, at most 300 seconds old (401 on a bad, stale or missing signature, or when inbound is not configured). url_verification is answered; link_shared is unfurled (as the linked user with the native app 0.15.4268 when a workspace matches the team, else the generic channel-chat card); a redelivery is a duplicate.
+         * @description 0.15.99985. Public. X-Slack-Signature v0 HMAC over 'v0:<timestamp>:<raw body>' with the signing secret, at most 300 seconds old (401 on a bad, stale or missing signature, or when inbound is not configured). url_verification is answered; link_shared is unfurled (as the linked user with the native app 0.15.4268 when a workspace matches the team, else the generic channel-chat card); a redelivery is a duplicate.
          */
         post: operations["slackEvents"];
         delete?: never;
@@ -2771,7 +2771,7 @@ export interface paths {
         put?: never;
         /**
          * Inbound channel interactions (public, v0-signed)
-         * @description 0.15.9621. Public. Form-encoded payload, v0-signed like the events endpoint (401 on a bad signature). Shortcuts and block actions are captured in the log and acknowledged ephemerally; with the native app (0.15.4268) the Assign-to-me button and the create-from-message shortcut act as the linked user.
+         * @description 0.15.99985. Public. Form-encoded payload, v0-signed like the events endpoint (401 on a bad signature). Shortcuts and block actions are captured in the log and acknowledged ephemerally; with the native app (0.15.4268) the Assign-to-me button and the create-from-message shortcut act as the linked user.
          */
         post: operations["slackInteractions"];
         delete?: never;
@@ -2789,7 +2789,7 @@ export interface paths {
         };
         /**
          * OAuth callback (public, signed state)
-         * @description 0.15.9621. Public. The signed, expiring, single-use state is verified (401 on a bad or expired state), the code is exchanged, and the bot token is stored encrypted through the signed slack_oauth job door. No token is returned.
+         * @description 0.15.99985. Public. The signed, expiring, single-use state is verified (401 on a bad or expired state), the code is exchanged, and the bot token is stored encrypted through the signed slack_oauth job door. No token is returned.
          */
         get: operations["slackOauthCallback"];
         put?: never;
@@ -87912,6 +87912,11 @@ export interface operations {
                         };
                         period?: string | null;
                         locale?: string;
+                        /**
+                         * Format: uuid
+                         * @description PMO39 project scope: the caller must be a member of this project (or a System Admin) and only that project records are read or cited; global records are excluded and the deterministic portfolio engines never run under a scope. 403 for a non-member.
+                         */
+                        project_id?: string;
                     };
                     /** @description 0.15.9939: prior turns of this conversation for follow-ups. */
                     history?: {
@@ -91155,6 +91160,11 @@ export interface operations {
                     /** Format: uuid */
                     thread_id?: string | null;
                     question: string;
+                    /**
+                     * Format: uuid
+                     * @description PMO39 project scope, as on POST /ask: membership checked before queueing (403 for a non-member) and the answer reads only that project records.
+                     */
+                    project_id?: string;
                 };
             };
         };
@@ -112472,7 +112482,7 @@ export interface operations {
                      * @description 0.15.9734: continue this ask session (needs the ask_memory switch); without it the ask is stateless. The last 10 turns (6000 characters at most, oldest dropped first) are prepended to the prompt; the turn is stored on success.
                      */
                     session_id?: string;
-                    /** @description AI-02/ASK/QAL-03 structured context envelope {surface, selection[{kind,id}], filters, period{from,to}, language}; the server validates it, caps the selection by ai.config memory.context_max_selection and re-reads every selected record as the caller - forged or hidden ids never enter the state, plan or prompt. Filters and period narrow the records read and stay visible in the bundle state. */
+                    /** @description AI-02/ASK/QAL-03 structured context envelope {surface, selection[{kind,id}], filters, period{from,to}, language, project_id}; PMO39: project_id scopes the question to one project the caller is a member of (403 otherwise) and only that project records are read or cited, global kinds excluded; the server validates it, caps the selection by ai.config memory.context_max_selection and re-reads every selected record as the caller - forged or hidden ids never enter the state, plan or prompt. Filters and period narrow the records read and stay visible in the bundle state. */
                     context?: {
                         [key: string]: unknown;
                     };
