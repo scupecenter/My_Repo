@@ -205,6 +205,7 @@ import { SettingsSidebar } from './SettingsSidebar';
 import { SettingsHome } from './SettingsHome';
 import { SettingsGroupPage } from './SettingsGroupPage';
 import { SETTINGS_TABS, type SettingsTab } from './settingsTabs';
+import { SETTINGS_GROUPS } from './settingsGroups';
 
 export { SETTINGS_TABS } from './settingsTabs';
 import { SettingsSaveBar } from './SettingsSaveBar';
@@ -411,23 +412,37 @@ function SettingsIndex() {
   const secVisible = useSecurityVisible();
   const { mode } = useSettingsMode();
   const { sections: changedSections } = useChangedSections();
+  const visible = (mode === 'basic' ? SETTINGS_TABS.filter((x) => !x.advanced) : SETTINGS_TABS).filter((tab) => tab.key !== 'security' || secVisible);
+  // All settings, grouped by the functional hubs (Core, Experience, Administration, PMO): every tab card keeps its
+  // sections and deep links, listed under the one hub it belongs to instead of one flat row of 15 tabs.
   return (
-    <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="settings-index">
-      {(mode === 'basic' ? SETTINGS_TABS.filter((x) => !x.advanced) : SETTINGS_TABS).filter((tab) => tab.key !== 'security' || secVisible).map((tab) => {
-        const sections = tab.sections.filter((s) => !s.adminOnly || me.data?.is_system_admin);
+    <div className="space-y-6" data-testid="settings-index">
+      {SETTINGS_GROUPS.map((g) => {
+        const tabs = g.tabs.map((k) => visible.find((x) => x.key === k)).filter((x): x is SettingsTab => !!x);
+        if (tabs.length === 0) return null;
         return (
-          <div key={tab.key} className="card space-y-2 p-4" data-testid={`settings-index-${tab.key}`}>
-            <h2 className="font-bold"><NavLink to={buildSettingDeepLink(tab.key, null)} className="hover:underline">{t(`settings.tab_${tab.key}`)}</NavLink></h2>
-            <p className="text-xs text-mute">{t(`settings.index_${tab.key}`)}</p>
-            {sections.length > 0 && (
-              <ul className="flex flex-wrap gap-1">
-                {sections.map((s) => <li key={s.key}><NavLink to={buildSettingDeepLink(tab.key, s.key)} data-testid={`settings-index-${tab.key}-${s.key}`} className="btn px-2 py-1 text-xs">{t(`settings.section_${tab.key}_${s.key}`)}{changedSections.has(`${tab.key}/${s.key}`) && <span aria-label={t('settings.changed')} title={t('settings.changed')} data-testid={`settings-index-changed-${tab.key}-${s.key}`} className="ms-1 inline-block h-2 w-2 rounded-full bg-accent" />}</NavLink></li>)}
-              </ul>
-            )}
-          </div>
+          <section key={g.key} className="space-y-3" aria-labelledby={`settings-index-hub-${g.key}`} data-testid={`settings-index-hub-${g.key}`}>
+            <h2 id={`settings-index-hub-${g.key}`} className="text-lg font-bold"><NavLink to={`/admin/settings/group/${g.key}`} className="hover:underline">{t(`settings.group_${g.key}`)}</NavLink></h2>
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {tabs.map((tab) => {
+                const sections = tab.sections.filter((sec) => !sec.adminOnly || me.data?.is_system_admin);
+                return (
+                  <div key={tab.key} className="card space-y-2 p-4" data-testid={`settings-index-${tab.key}`}>
+                    <h3 className="font-bold"><NavLink to={buildSettingDeepLink(tab.key, null)} className="hover:underline">{t(`settings.tab_${tab.key}`)}</NavLink></h3>
+                    <p className="text-xs text-mute">{t(`settings.index_${tab.key}`)}</p>
+                    {sections.length > 0 && (
+                      <ul className="flex flex-wrap gap-1">
+                        {sections.map((sec) => <li key={sec.key}><NavLink to={buildSettingDeepLink(tab.key, sec.key)} data-testid={`settings-index-${tab.key}-${sec.key}`} className="btn px-2 py-1 text-xs">{t(`settings.section_${tab.key}_${sec.key}`)}{changedSections.has(`${tab.key}/${sec.key}`) && <span aria-label={t('settings.changed')} title={t('settings.changed')} data-testid={`settings-index-changed-${tab.key}-${sec.key}`} className="ms-1 inline-block h-2 w-2 rounded-full bg-accent" />}</NavLink></li>)}
+                      </ul>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
         );
       })}
-    </section>
+    </div>
   );
 }
 
