@@ -146,4 +146,3 @@ export function PmoRiskPage() {
   );
 }
 
-export default PmoRiskPage;

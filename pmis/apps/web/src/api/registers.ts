@@ -207,7 +207,7 @@ export function useNewVersion(key: string) {
 import type { components } from './schema';
 export type TemplateChanges = components['schemas']['TemplateChanges'];
 export type RegisterTotals = components['schemas']['RegisterTotals'];
-export type RegisterTotalsColumn = components['schemas']['RegisterTotalsColumn'];
+type RegisterTotalsColumn = components['schemas']['RegisterTotalsColumn'];
 export const useTemplateChanges = (templateId: string, enabled = true) =>
   useQuery({ queryKey: ['template-changes', templateId], enabled, staleTime: 60_000, queryFn: () => api.get<TemplateChanges>(`/templates/${templateId}/changes`) });
 

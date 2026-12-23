@@ -8,9 +8,9 @@ import { ProblemException } from '../common/problem';
 import { DbDoorService } from '../platform/db-door';
 import { licenseModuleForPath } from './license-entitlements.rules';
 
-export const LICENSE_MODULE_KEY = 'license_module';
+const LICENSE_MODULE_KEY = 'license_module';
 /** Mark a feature entry point as belonging to a licensed module, e.g. @LicenseModule('pmo'). */
-export const LicenseModule = (module: string) => SetMetadata(LICENSE_MODULE_KEY, module);
+const LicenseModule = (module: string) => SetMetadata(LICENSE_MODULE_KEY, module);
 
 /**
  * The license module gate, wired as a global guard. Every request is judged

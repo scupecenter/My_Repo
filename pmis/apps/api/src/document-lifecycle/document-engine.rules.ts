@@ -15,7 +15,7 @@
 // ------------------------------------------------------------------ lifecycle
 
 /** The one lifecycle every unified job walks, whichever legacy door did the work. */
-export const JOB_STAGES = [
+const JOB_STAGES = [
   'generated',
   'uploaded',
   'security_checked',
@@ -30,7 +30,7 @@ export const JOB_STAGES = [
 ] as const;
 export type JobStage = (typeof JOB_STAGES)[number];
 
-export const JOB_KINDS = ['template', 'import', 'master_import', 'export', 'scheduled_export'] as const;
+const JOB_KINDS = ['template', 'import', 'master_import', 'export', 'scheduled_export'] as const;
 export type JobKind = (typeof JOB_KINDS)[number];
 
 /** Allowed forward moves. A stage not listed for a kind is simply never entered. */
@@ -50,10 +50,6 @@ const TRANSITIONS: Record<JobStage, readonly JobStage[]> = {
 
 export function canTransition(from: JobStage, to: JobStage): boolean {
   return from === to || TRANSITIONS[from].includes(to);
-}
-
-export function nextStages(from: JobStage): readonly JobStage[] {
-  return TRANSITIONS[from];
 }
 
 /** Terminal stages: no further move except the documented retry out of `failed`. */
@@ -149,8 +145,8 @@ export function normalizeDocumentEngineSettings(raw: unknown): DocumentEngineSet
 
 // ------------------------------------------------------------------ schedules
 
-export const SCHEDULE_CADENCES = ['daily', 'weekly', 'monthly'] as const;
-export type ScheduleCadence = (typeof SCHEDULE_CADENCES)[number];
+const SCHEDULE_CADENCES = ['daily', 'weekly', 'monthly'] as const;
+type ScheduleCadence = (typeof SCHEDULE_CADENCES)[number];
 
 export interface ScheduleRule {
   cadence: ScheduleCadence;
@@ -211,7 +207,7 @@ export interface WizardColumn {
   allow_other?: boolean;
 }
 
-export type MapHow = 'exact' | 'alias' | 'similar';
+type MapHow = 'exact' | 'alias' | 'similar';
 export interface ColumnMatch {
   code: string;
   header: string;
@@ -322,7 +318,7 @@ export function mapColumns(
 }
 
 export type FixKind = 'whitespace' | 'date' | 'number' | 'yes_no' | 'list';
-export interface CellFix { kind: FixKind; before: string; after: string }
+interface CellFix { kind: FixKind; before: string; after: string }
 export interface CleanedCell { value: unknown; fixes: CellFix[]; unmatched: boolean }
 export interface CleanOptions { whitespace: boolean; dates: boolean; lists: boolean }
 
@@ -333,7 +329,7 @@ const MONTHS: Record<string, number> = {
 };
 
 /** Arabic-Indic and Eastern Arabic digits as Latin digits, so ٢٣/١٢/٢٠٢٦ reads as a day. */
-export function toLatinDigits(text: string): string {
+function toLatinDigits(text: string): string {
   return text.replace(/[\u0660-\u0669\u06f0-\u06f9]/g, (d) => {
     const c = d.charCodeAt(0);
     return String(c >= 0x6f0 ? c - 0x6f0 : c - 0x660);

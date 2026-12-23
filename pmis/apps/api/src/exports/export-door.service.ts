@@ -15,7 +15,7 @@ import { MediaExportService } from '../media/media-export.service';
 import { doorKindOf, ExportKindRegistry, type ExportKind, type ExportJobKind } from './kinds';
 import { ProblemException } from '../common/problem';
 import { MasterExportService } from './master-export.service';
-import { redactForExport } from '../common/redact';
+import { redactString } from '../common/redact';
 
 /** The job row of `document_export_jobs` as the door lists it (the internal kind lives in `scope.kind`). */
 interface DoorJobRow {
@@ -179,7 +179,7 @@ export class ExportDoorService {
   private scrubSync(file: DoorFile): DoorFile {
     if (!Buffer.isBuffer(file.file)) return file;
     if (!/^(text\/|application\/json)/.test(file.contentType)) return file;
-    return { ...file, file: Buffer.from(redactForExport(file.file.toString('utf8')), 'utf8') };
+    return { ...file, file: Buffer.from(redactString(file.file.toString('utf8')), 'utf8') };
   }
 
   private toDto(j: DoorJobRow): DoorJobDto {

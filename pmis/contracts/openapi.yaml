@@ -877,6 +877,10 @@ security:
   - cookieAuth: []
     csrfHeader: []
 tags:
+  - name: steering
+    description: "Steering Committee above PMO: proposals, decisions and the proposal mirror."
+  - name: document-engine
+    description: "Unified document lifecycle: register templates, imports, exports, schedules, jobs and audit (12703)."
   - name: PMO
     description: "PMO dashboards and hub readings (10285-10286, 12413): display-only live readings; work happens in the Assignment, Financial and Car hubs."
   - name: ask
