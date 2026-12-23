@@ -493,7 +493,7 @@ function SlackWorkspaces() {
           } else if (reasonOpen.kind === 'rotation' && reasonOpen.ws) {
             await rotate.mutateAsync({ id: reasonOpen.ws.id, bot_token: form.bot_token || undefined, signing_secret: form.signing_secret || undefined, reason });
             setForm((f) => ({ ...f, bot_token: '', signing_secret: '' }));
-          } else if (reasonOpen.ws) {
+          } else if (reasonOpen.ws && (reasonOpen.kind === 'removal' || reasonOpen.kind === 'revocation')) {
             await act.mutateAsync({ id: reasonOpen.ws.id, action: reasonOpen.kind, reason });
           }
           toast(t('settings.audited'));
