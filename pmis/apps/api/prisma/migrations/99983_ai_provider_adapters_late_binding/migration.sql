@@ -1,13 +1,13 @@
--- 99995: late binding for 12411_ai_provider_adapters (carrier #4056), renumbered from 99988
+-- 99983: late binding for 12411_ai_provider_adapters (carrier #4056), renumbered from 99988
 -- on 2026-12-22 because #4052 took 99988 for external_integrations_zoom on main 5cdf6f78.
--- Mirror: db/sql/99995_ai_provider_adapters_late_binding.sql (kept byte-identical).
+-- Mirror: db/sql/99983_ai_provider_adapters_late_binding.sql (kept byte-identical).
 --
 -- WHY. Migrations apply in lexicographic name order (migration-reservations.md), so 12411
 -- replays before 1661/9735/9937 and the later definers of ai_cfg / admin_set_ai_config
 -- overwrite the adapter patch: on a fresh install the provider settings then refuse the
 -- adapter fields (style, region, access_key_id, vertex_project, vertex_location,
 -- embeddings_endpoint_url, embeddings_key_fallback) the API saves, and every AI config
--- save answers 422 on /providers/<kind>. 99995 sorts after 99994_integration_circuit_deadletter and before 9999_site_health_card
+-- save answers 422 on /providers/<kind>. 99983 sorts after the ai_cfg definers (1661/9735/9937/9970/9984) and before the 9998 definer patch; 99995 is the durable job queue in #4282
 -- (catalogue only, defines no ai function; the later data_reset_plan definers patch in place) and
 -- re-applies exactly that patch, idempotently: on an existing install where 12411
 -- applied last, each step finds its work already in place and changes nothing. The
