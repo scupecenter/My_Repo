@@ -1,9 +1,10 @@
 {
-  "note": "Measured on main edf04208416f 2026-12-23 for decision 520 (GEMINI-UNIFY-20261223-03/04/06/07/08/09/10). Shrink-only: a new entry fails check-unification-guards.mjs; when a unification removes an entry, delete its baseline row in the same pull request. Never add a row to make a run pass, except the in-flight carriers named below, recorded before this guard existed.",
+  "note": "Measured on main edf04208416f 2026-12-23 for decision 520 (GEMINI-UNIFY-20261223-03/04/06/07/08/09/10). Shrink-only: a new entry fails check-unification-guards.mjs; when a unification removes an entry, delete its baseline row in the same pull request. Never add a row to make a run pass, except the in-flight carriers named below, recorded before this guard existed. Corrected 2026-12-23 on union with main c3ea38e0817e: plc_decisions (migration 12078) and pmo_change_decisions (migration 9692) predate this guard and were missed by the src/test-only measurement on edf04208416f; admin_set_loop_activation is the in-flight #4283 carrier merged to main after that measurement. No new table or door is admitted by these rows; the lists stay shrink-only from here.",
   "inFlightCarriers": {
     "pmis/apps/web/src/components/DataTable.tsx": "#4369 E14 plain table, open before this guard",
     "Day0Blueprints.tsx": "#4372 Day-0 onboarding wizard settings page, open before this guard",
-    "ActivationSettings.tsx": "#4067 activation settings page, open before this guard"
+    "ActivationSettings.tsx": "#4067 activation settings page, open before this guard",
+    "admin_set_loop_activation": "#4283 loop activation guard, open before this guard, merged to main after the baseline measurement"
   },
   "proposalDecisionTables": [
     "admin_inbound_proposals",
@@ -24,6 +25,8 @@
     "pending_proposals",
     "phone_change_requests",
     "plc22_initiation_decisions",
+    "plc_decisions",
+    "pmo_change_decisions",
     "pmo_change_requests",
     "pmo_reprioritization_proposals",
     "pmo_stage_gate_decisions",
@@ -130,6 +133,7 @@
     "admin_set_kb_settings",
     "admin_set_library_archive",
     "admin_set_login_page",
+    "admin_set_loop_activation",
     "admin_set_mail_module",
     "admin_set_map_google_key",
     "admin_set_marketplace_release_enabled",
