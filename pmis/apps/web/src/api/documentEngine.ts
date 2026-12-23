@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, downloadFile, postBlobDownload, type ApiError } from './client';
 
 /** Unified Document & Template Engine (12703): one client over /document-engine and its settings door. */
-export interface DocumentEngineSettings {
+interface DocumentEngineSettings {
   enabled: boolean; template_generation: boolean; import_enabled: boolean; master_import_enabled: boolean;
   export_enabled: boolean; scheduled_exports_enabled: boolean; unattended_schedules: boolean;
   require_preview_before_apply: boolean; require_approval: boolean; allow_rollback: boolean;

@@ -283,7 +283,9 @@ export function DocumentEngineSettingsCard() {
             <UnsavedGuard scope="settings" dirty={!!draft && !bad} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => submit(reason, res))} />
             <SaveDialog testid="document-engine-settings" title={t('documentEngine.settings_title')} open={open} onClose={() => setOpen(false)}
               busy={save.isPending} error={save.isError ? save.error : null}
-              onSubmit={(reason) => submit(reason, (ok) => { if (ok) setOpen(false); })} />
+              onSubmit={(reason) => submit(reason, (ok) => { if (ok) setOpen(false); })}>
+              <p className="text-sm text-mute">{t('documentEngine.settings_note')}</p>
+            </SaveDialog>
           </>
         );
       }}
