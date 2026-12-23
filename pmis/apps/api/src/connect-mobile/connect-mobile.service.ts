@@ -1104,6 +1104,8 @@ export class ConnectMobileService {
       ios_team_id: String(ios.teamId ?? ''),
       fcm_project_id: String(notifications.fcmProjectId ?? ''),
       version_name: String(((release.version ?? {}) as Record<string, unknown>).versionName ?? ''),
+      version_code: Number(((release.version ?? {}) as Record<string, unknown>).versionCode ?? 1),
+      auto_increment_build_number: ((release.version ?? {}) as Record<string, unknown>).autoIncrementBuildNumber === true,
     };
     if (b.platform === 'android' && android.signingEnabled === true && inv.signing_sealed) {
       const env = openSigningKeystore(this.config.totpEncKey, inv.signing_sealed);

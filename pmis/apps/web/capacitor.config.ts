@@ -36,6 +36,14 @@ const config: CapacitorConfig = {
     PushNotifications: {
       presentationOptions: ['badge', 'sound', 'banner', 'list'],
     },
+    // Encrypted SQLite (SQLCipher) for the native offline briefcase/queue.
+    // The passphrase is app-wide build configuration, not a user secret: every
+    // record inside is additionally sealed AES-256-GCM under the per-user
+    // non-extractable device key (src/lib/mobileSqliteStore.ts), so the file
+    // is ciphertext twice over and no plaintext fallback exists.
+    CapgoCapacitorDataStorageSqlite: {
+      encryptionSecret: 'sham-connect-mobile-sqlcipher-v1',
+    },
   },
 };
 

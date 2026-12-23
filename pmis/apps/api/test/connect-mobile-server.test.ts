@@ -415,6 +415,9 @@ describe('connect mobile server (9732)', () => {
     const inv = await exchange('android');
     expect(inv.status).toBe(200);
     expect(inv.body.google_services_json).toContain('connect-mobile-test');
+    expect(inv.body.version_name).toBeTruthy();
+    expect(typeof inv.body.version_code).toBe('number');
+    expect(typeof inv.body.auto_increment_build_number).toBe('boolean');
     expect(inv.body.android_keystore_base64).toBeUndefined();
     expect((await exchange('android')).status).toBe(403);
     // Expiry, FCM switched off, and the build switched off after dispatch each refuse or

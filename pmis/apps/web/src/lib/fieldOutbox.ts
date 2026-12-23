@@ -561,3 +561,56 @@ export async function fieldPendingCount(userId: string | undefined): Promise<num
   if (!userId || typeof indexedDB === 'undefined') return 0;
   try { return (await indexedDbStore(userId).list()).filter((a) => a.state !== 'done').length; } catch { return 0; }
 }
+
+/**
+ * The per-user device key for the native encrypted-SQLite store
+ * (lib/mobileSqliteStore.ts): the same non-extractable AES-256-GCM key, kept
+ * in the same per-user key database, wiped with it on sign-out. `create`
+ * mints it on first write; a read without a key fails closed instead of
+ * minting a replacement that could never open the sealed records.
+ */
+export async function deviceFieldKey(userId: string, create: boolean): Promise<CryptoKey> {
+  const name = `sham-field-${userId}`;
+  knownDbNames.add(name);
+  const db = await new Promise<IDBDatabase>((resolve, reject) => {
+    const r = indexedDB.open(name, DB_VERSION);
+    r.onupgradeneeded = () => {
+      const d = r.result;
+      if (!d.objectStoreNames.contains(STORE)) d.createObjectStore(STORE, { keyPath: 'id' });
+      if (!d.objectStoreNames.contains(SNAP)) d.createObjectStore(SNAP, { keyPath: 'key' });
+      if (!d.objectStoreNames.contains(KEYS)) d.createObjectStore(KEYS, { keyPath: 'id' });
+    };
+    r.onsuccess = () => { trackDb(name, r.result); resolve(r.result); };
+    r.onerror = () => reject(r.error ?? new Error('indexeddb'));
+    r.onblocked = () => reject(new Error('indexeddb_blocked'));
+  });
+  const read = (): Promise<CryptoKey | null> => new Promise((resolve, reject) => {
+    const tx = db.transaction(KEYS, 'readonly');
+    const req = tx.objectStore(KEYS).get(KEY_ID);
+    req.onsuccess = () => {
+      const rec = req.result as { id: string; key: unknown } | undefined;
+      try { resolve(rec === undefined ? null : checkedKey(rec.key)); } catch (e) { reject(e); }
+    };
+    req.onerror = () => reject(tx.error ?? new Error('indexeddb'));
+  });
+  const existing = await read();
+  if (existing) return existing;
+  if (!create) throw new Error('field_key_missing');
+  const candidate = await generateFieldKey();
+  let chosen: CryptoKey = candidate;
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(KEYS, 'readwrite');
+    const store = tx.objectStore(KEYS);
+    const get = store.get(KEY_ID);
+    get.onsuccess = () => {
+      if (get.result === undefined) store.put({ id: KEY_ID, key: candidate });
+      else {
+        try { chosen = checkedKey((get.result as { key: unknown }).key); } catch (e) { reject(e); tx.abort(); }
+      }
+    };
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? new Error('indexeddb'));
+    tx.onabort = () => reject(tx.error ?? new Error('indexeddb'));
+  });
+  return chosen;
+}
