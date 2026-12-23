@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAiCalls, useAiPlatform, useSetAiPlatform, useAiPlatformSimulate, useAiState, useSetAiConfig, useSetAiKey, useSetAiSemantic, useSetAiVisual, useTestAiConnection } from '@/api/ai';
+import { useAiCalls, useAiPlatform, useSetAiPlatform, useAiPlatformSimulate, useAiState, useSetAiConfig, useSetAiKey, useSetAiEmbeddingsKey, useClearAiEmbeddingsKey, useTestAiEmbeddings, useDiscoverAiModels, useSetAiSemantic, useSetAiVisual, useTestAiConnection } from '@/api/ai';
 import { AI_ASK_DEFAULTS, AI_GOVERNANCE_DEFAULTS, type AiAskSettings, type AiConfig, type AiGoldenCase, type AiGoldenSet, type AiGovernance, type AiKnowledgeSource, type AiPromptVersion, type AiProviderKind, type AiRegistryEntry, type AiRoutingRule, type AiSemanticSettings, type AiSemanticState, type AiVisualScopeKind, type AiVisualSettings, type AiVisualState } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
@@ -227,6 +227,7 @@ export function AiSettings() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const q = useAiState(), set = useSetAiConfig(), setKey = useSetAiKey(), testConn = useTestAiConnection();
+  const setEmbKey = useSetAiEmbeddingsKey(), clearEmbKey = useClearAiEmbeddingsKey(), testEmb = useTestAiEmbeddings(), discover = useDiscoverAiModels();
   const calls = useAiCalls(!!q.data?.can_edit);
   const platformQ = useAiPlatform(!!q.data?.can_edit), setPlatform = useSetAiPlatform(), simulatePlatform = useAiPlatformSimulate();
   const [platformDraft, setPlatformDraft] = useState<PlatObj | null>(null);
@@ -237,6 +238,8 @@ export function AiSettings() {
   const [open, setOpen] = useState(false);
   const [killOpen, setKillOpen] = useState(false);
   const [keyOpen, setKeyOpen] = useState(false);
+  const [keyMode, setKeyMode] = useState<'provider' | 'embeddings'>('provider');
+  const [clearOpen, setClearOpen] = useState(false);
   if (!q.data) return <QueryFallback queries={[q]} testid="aiset-loading" />;
   const cur = q.data;
   if (!cur.can_edit) return <p className="card p-4 text-mute" data-testid="aiset-blocked">{t('aiset.blocked')}</p>;
@@ -285,7 +288,8 @@ export function AiSettings() {
   );
   const platCost = asPlatObj(asPlatObj(platformQ.data?.status).cost);
   const save = (reason: string) => set.mutate({ version: cur.version, config: trimCfg(cfg), reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); setKeyText(''); } });
-  const saveKey = (reason: string) => setKey.mutate({ provider: keyProvider, key, reason }, { onSuccess: () => { toast(t('settings.audited')); setKeyOpen(false); setKeyText(''); } });
+  const saveKey = (reason: string) => (keyMode === 'embeddings' ? setEmbKey : setKey).mutate({ provider: keyProvider, key, reason }, { onSuccess: () => { toast(t('settings.audited')); setKeyOpen(false); setKeyText(''); } });
+  const clearKey = (reason: string) => clearEmbKey.mutate({ provider: keyProvider, reason }, { onSuccess: () => { toast(t('settings.audited')); setClearOpen(false); } });
   const kill = (reason: string) => set.mutate({ version: cur.version, config: trimCfg({ ...cfg, access: 'off' }), reason }, { onSuccess: () => { toast(t('settings.audited')); setKillOpen(false); setDraft(null); } });
   const providerBlock = (kind: AiProviderKind) => {
     const p = cfg.providers[kind];
@@ -316,10 +320,17 @@ export function AiSettings() {
         <label className="block space-y-1 text-sm" title={t('aiset.embeddings_model_tip')}><span>{t('aiset.embeddings_model')}</span>
           <input className="input" dir="ltr" maxLength={120} data-testid={`aiset-embeddings-${kind}`} value={p.embeddings_model} onChange={(e) => setP(kind, { embeddings_model: e.target.value })} />
         </label>
-        <div className="flex items-center gap-2 text-sm text-mute">
-          <button type="button" className="btn" data-testid={`aiset-key-open-${kind}`} onClick={() => { setKeyProvider(kind); setKeyOpen(true); }}>{cur.has_key?.[kind] ? t('aiset.key_replace') : t('aiset.key_set')}</button>
+        <div className="flex flex-wrap items-center gap-2 text-sm text-mute">
+          <button type="button" className="btn" data-testid={`aiset-key-open-${kind}`} onClick={() => { setKeyProvider(kind); setKeyMode('provider'); setKeyOpen(true); }}>{cur.has_key?.[kind] ? t('aiset.key_replace') : t('aiset.key_set')}</button>
           {cur.has_key?.[kind] && <span data-testid={`aiset-key-state-${kind}`}>{t('aiset.key_saved')}</span>}
           <button type="button" className="btn" data-testid={`aiset-test-${kind}`} disabled={testConn.isPending} onClick={() => testConn.mutate({ provider: kind }, { onSuccess: (r) => toast(t('aiset.test_ok', { model: r.model, ms: r.ms })), onError: (e) => toast(errText(e, t)) })}>{t('aiset.test')}</button>
+          <button type="button" className="btn" data-testid={`aiset-discover-${kind}`} disabled={discover.isPending} onClick={() => discover.mutate({ provider: kind }, { onSuccess: (r) => { const models = r.models.slice(0, 20); setP(kind, { models, default_model: models.includes(p.default_model) ? p.default_model : (models[0] ?? '') }); toast(t('aiset.discover_ok', { count: models.length })); }, onError: (e) => toast(errText(e, t)) })}>{t('aiset.discover')}</button>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 text-sm text-mute">
+          <button type="button" className="btn" data-testid={`aiset-embkey-open-${kind}`} onClick={() => { setKeyProvider(kind); setKeyMode('embeddings'); setKeyOpen(true); }}>{cur.has_embeddings_key?.[kind] ? t('aiset.embkey_replace') : t('aiset.embkey_set')}</button>
+          {cur.has_embeddings_key?.[kind] && <span data-testid={`aiset-embkey-state-${kind}`}>{t('aiset.embkey_saved')}</span>}
+          {cur.has_embeddings_key?.[kind] && <button type="button" className="btn" data-testid={`aiset-embkey-clear-${kind}`} onClick={() => { setKeyProvider(kind); setClearOpen(true); }}>{t('aiset.embkey_clear')}</button>}
+          <button type="button" className="btn" data-testid={`aiset-embtest-${kind}`} disabled={testEmb.isPending} onClick={() => testEmb.mutate({ provider: kind }, { onSuccess: (r) => toast(t('aiset.emb_test_ok', { model: r.model, dimensions: r.dimensions, ms: r.ms })), onError: (e) => toast(errText(e, t)) })}>{t('aiset.emb_test')}</button>
         </div>
       </fieldset>
     );
@@ -593,10 +604,13 @@ export function AiSettings() {
         busy={setPlatform.isPending} error={setPlatform.isError ? errText(setPlatform.error, t) : null} submitLabel={t('common.save')} />
       <FormDialog open={open} onClose={() => setOpen(false)} title={t('aiset.save_title')} testid="aiset-dialog" onSubmit={save} busy={set.isPending} error={set.isError ? errText(set.error, t) : null} disabled={!ok} submitLabel={t('common.save')} />
       <FormDialog open={killOpen} onClose={() => setKillOpen(false)} title={t('aiset.kill_title')} testid="aiset-kill-dialog" onSubmit={kill} busy={set.isPending} error={set.isError ? errText(set.error, t) : null} submitLabel={t('aiset.kill')} />
-      <FormDialog open={keyOpen} onClose={() => { setKeyOpen(false); setKeyText(''); }} title={t('aiset.key_title')} testid="aiset-key-dialog" onSubmit={saveKey} busy={setKey.isPending} error={setKey.isError ? errText(setKey.error, t) : null} disabled={key.trim().length < 8} submitLabel={t('common.save')}>
+      <FormDialog open={keyOpen} onClose={() => { setKeyOpen(false); setKeyText(''); }} title={t(keyMode === 'embeddings' ? 'aiset.embkey_title' : 'aiset.key_title')} testid="aiset-key-dialog" onSubmit={saveKey} busy={setKey.isPending || setEmbKey.isPending} error={(keyMode === 'embeddings' ? setEmbKey : setKey).isError ? errText((keyMode === 'embeddings' ? setEmbKey : setKey).error, t) : null} disabled={key.trim().length < 8} submitLabel={t('common.save')}>
         <p className="text-sm font-medium">{t(`aiset.prov_${keyProvider}`)}</p>
         <input className="input" dir="ltr" type="password" autoComplete="off" maxLength={500} placeholder={t('aiset.key_ph')} aria-label={t('aiset.key_ph')} data-testid="aiset-key-input" value={key} onChange={(e) => setKeyText(e.target.value)} />
         <p className="text-sm text-mute">{t('aiset.key_note')}</p>
+      </FormDialog>
+      <FormDialog open={clearOpen} onClose={() => setClearOpen(false)} title={t('aiset.embkey_clear_title')} testid="aiset-embkey-clear-dialog" onSubmit={clearKey} busy={clearEmbKey.isPending} error={clearEmbKey.isError ? errText(clearEmbKey.error, t) : null} submitLabel={t('aiset.embkey_clear')}>
+        <p className="text-sm font-medium">{t(`aiset.prov_${keyProvider}`)}</p>
       </FormDialog>
       <AiWriteSettings />
       {calls.data && (
