@@ -19,7 +19,16 @@ export function AnnouncementPopup() {
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [err, setErr] = useState<{ id: string; text: string } | null>(null);
   const item = q.data?.[0];
-  if (!item) return null;
+  if (!item) {
+    // Settled-none marker: the pending list has loaded, no refetch or answer is in flight and
+    // nothing is waiting, so no pop-up is about to appear. The e2e helper waits for this (or the
+    // pop-up itself) instead of guessing with a fixed grace period: under CI load the first
+    // pending fetch can land after that grace period, and the late pop-up then intercepts the
+    // next click for the rest of the test (2026-12-23 #4365 Web: field-capture, phase4b).
+    return q.isSuccess && !q.isFetching && !respond.isPending
+      ? <span hidden aria-hidden="true" data-testid="ann-popup-none" />
+      : null;
+  }
 
   const draft = drafts[item.id] ?? { mode: 'ask', note: '' };
   const set = (d: Partial<Draft>) => setDrafts((x) => ({ ...x, [item.id]: { ...draft, ...d } }));
