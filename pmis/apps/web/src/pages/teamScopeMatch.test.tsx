@@ -24,15 +24,15 @@ describe('team / scope match (Q97, Q143, Q144)', () => {
     expect(await screen.findByTestId('tsm-grid')).toBeInTheDocument();
     expect(screen.getByTestId('settings-section-registers-team-scope')).toHaveTextContent('Team / scope match');
     expect(screen.getByTestId('tsm-col-TOWER_RT')).toHaveTextContent('Tower RT');
-    expect(group('CW', 'CW').checked).toBe(true);
+    expect(group('CW', 'CW').getAttribute('aria-checked') === 'true').toBe(true);
     expect(cell('CW', 'TOWER_RT')).toBeChecked();                 // through the group
     expect(cell('CW', 'TOWER_RT')).toBeDisabled();
-    expect(cell('CW', 'TE').checked).toBe(false);
-    expect(cell('TE Installation', 'TE').checked).toBe(true);
-    expect(cell('TE Installation', 'ADAPTION').checked).toBe(false);
-    expect((screen.getByTestId('tsm-exempt-HLC') as HTMLInputElement).checked).toBe(true);
-    expect(cell('HLC', 'FIBER').checked).toBe(true);                // Q144: a named HLC team is a Fiber team
-    expect(cell('STA', 'SURVEY').checked).toBe(false);
+    expect(cell('CW', 'TE').getAttribute('aria-checked') === 'true').toBe(false);
+    expect(cell('TE Installation', 'TE').getAttribute('aria-checked') === 'true').toBe(true);
+    expect(cell('TE Installation', 'ADAPTION').getAttribute('aria-checked') === 'true').toBe(false);
+    expect((screen.getByTestId('tsm-exempt-HLC') as HTMLInputElement).getAttribute('aria-checked') === 'true').toBe(true);
+    expect(cell('HLC', 'FIBER').getAttribute('aria-checked') === 'true').toBe(true);                // Q144: a named HLC team is a Fiber team
+    expect(cell('STA', 'SURVEY').getAttribute('aria-checked') === 'true').toBe(false);
     expect(screen.queryByTestId('tsm-readonly')).toBeNull();
     expect(screen.getByTestId('tsm-save')).toBeDisabled();       // nothing changed yet
   });
@@ -45,11 +45,11 @@ describe('team / scope match (Q97, Q143, Q144)', () => {
     expect(screen.getByTestId('tsm-col-DISMANTLE')).toHaveTextContent('CW + TE');
     expect(screen.getByTestId('tsm-col-GECOL')).not.toHaveTextContent('CW');
     expect(cell('CW', 'DISMANTLE')).toBeChecked();                 // the group CW of the scope CW
-    expect(cell('TE Installation', 'DISMANTLE').checked).toBe(false);
+    expect(cell('TE Installation', 'DISMANTLE').getAttribute('aria-checked') === 'true').toBe(false);
     await u.click(group('TE Installation', 'TE'));
     expect(cell('TE Installation', 'DISMANTLE')).toBeChecked();    // through the group TE
     expect(cell('TE Installation', 'DISMANTLE')).toBeDisabled();
-    expect(cell('TE Installation', 'GECOL').checked).toBe(false);
+    expect(cell('TE Installation', 'GECOL').getAttribute('aria-checked') === 'true').toBe(false);
   });
 
   it('saves a ticked cell, a group and a new specialization with a reason; the change of eligibility asks for the step-up first', async () => {

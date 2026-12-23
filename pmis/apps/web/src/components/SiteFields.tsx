@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Switch } from '@/components/ui/Switch';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useTranslation } from 'react-i18next';
 import { useProposeSiteChange, useUpdateSite, type SiteCustomField } from '@/api/qc';
@@ -40,24 +41,18 @@ export function SiteFields({ site }: { site: SiteDetail }) {
           if (f.type === 'bool' && f.can_edit && f.requires_approval) {
             const pending = draft?.code === f.code;
             return (
-              <label key={f.code} className="inline-flex items-center gap-2" data-testid={`site-field-${f.code}`}>
-                <input type="checkbox" className="h-4 w-4 accent-[var(--accent)]" data-testid={`site-field-input-${f.code}`} checked={pending ? draft!.value === true : v === true}
-                  disabled={propose.isPending} onChange={(e) => setDraft(e.target.checked === (v === true) ? null : { code: f.code, value: e.target.checked, reason: '' })} />
-                {label(f)}
-                <span className="chip bg-card2 text-xs" data-testid={`site-field-approval-${f.code}`} title={t('siteFields.requires_approval_hint')}>{t('siteFields.requires_approval')}</span>
-              </label>
+              <div key={f.code} className="inline-flex items-center gap-2" data-testid={`site-field-${f.code}`}><Switch data-testid={`site-field-input-${f.code}`} checked={pending ? draft!.value === true : v === true}
+                  disabled={propose.isPending} onChange={(e) => setDraft(e.target.checked === (v === true) ? null : { code: f.code, value: e.target.checked, reason: '' })} label={<>{label(f)}
+                <span className="chip bg-card2 text-xs" data-testid={`site-field-approval-${f.code}`} title={t('siteFields.requires_approval_hint')}>{t('siteFields.requires_approval')}</span></>} /></div>
             );
           }
           if (f.type === 'bool' && f.can_edit) {
             return (
-              <label key={f.code} className="inline-flex items-center gap-2" data-testid={`site-field-${f.code}`}>
-                <input type="checkbox" className="h-4 w-4 accent-[var(--accent)]" data-testid={`site-field-input-${f.code}`} checked={v === true} disabled={save.isPending}
+              <div key={f.code} className="inline-flex items-center gap-2" data-testid={`site-field-${f.code}`}><Switch data-testid={`site-field-input-${f.code}`} checked={v === true} disabled={save.isPending}
                   onChange={(e) => save.mutate({ version: site.version, custom: { [f.code]: e.target.checked } }, {
                     onSuccess: () => toast(t('siteFields.saved')),
                     onError: (err) => toast(taskErrorMessage(t as never, err) || t('siteFields.failed'), 'err'),
-                  })} />
-                {label(f)}
-              </label>
+                  })} label={label(f)} /></div>
             );
           }
           return <span key={f.code} data-testid={`site-field-${f.code}`}><span className="text-mute">{label(f)}:</span> <b>{show(v)}</b></span>;

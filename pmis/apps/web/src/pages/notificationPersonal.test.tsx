@@ -16,12 +16,12 @@ describe('Profile > Notifications (personal layer)', () => {
       expect(sec).toBeTruthy();
       // a mandatory type is on and cannot be changed
       const sec1 = await screen.findByTestId('npp-ch-security_alert-email', {}, { timeout: 10000 });
-      expect((sec1 as HTMLInputElement).checked).toBe(true);
+      expect((sec1 as HTMLInputElement).getAttribute('aria-checked') === 'true').toBe(true);
       expect((sec1 as HTMLInputElement).disabled).toBe(true);
       // every channel has its own column (9651), and a mandatory type is locked on all of them
       for (const ch of ['in_app', 'email', 'sms', 'whatsapp', 'telegram', 'web_push', 'webhook', 'chat']) {
         const box = screen.getByTestId(`npp-ch-security_alert-${ch}`) as HTMLInputElement;
-        expect(box.checked).toBe(true);
+        expect(box.getAttribute('aria-checked') === 'true').toBe(true);
         expect(box.disabled).toBe(true);
         expect(screen.getByTestId(`npp-ch-task_assigned-${ch}`)).toBeTruthy();
       }
@@ -29,15 +29,15 @@ describe('Profile > Notifications (personal layer)', () => {
       // The mock keeps its state between the two runs, so nothing here depends on the order: read each box first, flip it, and expect the opposite once saved.
       const ch = locale === 'en' ? 'email' : 'in_app';
       const typeBox = await screen.findByTestId(`npp-ch-task_assigned-${ch}`, {}, { timeout: 10000 });
-      const typeBefore = (typeBox as HTMLInputElement).checked;
-      const dndBefore = (screen.getByTestId('npp-dnd-enabled') as HTMLInputElement).checked;
+      const typeBefore = (typeBox as HTMLInputElement).getAttribute('aria-checked') === 'true';
+      const dndBefore = (screen.getByTestId('npp-dnd-enabled') as HTMLInputElement).getAttribute('aria-checked') === 'true';
       await user.click(typeBox);
       await user.click(screen.getByTestId('npp-dnd-enabled'));
       await user.click(screen.getByTestId('npp-save'));
       // the save is done when the button is disabled again (nothing left to save)
       await waitFor(() => expect((screen.getByTestId('npp-save') as HTMLButtonElement).disabled).toBe(true), { timeout: 10000 });
-      expect((screen.getByTestId(`npp-ch-task_assigned-${ch}`) as HTMLInputElement).checked).toBe(!typeBefore);
-      expect((screen.getByTestId('npp-dnd-enabled') as HTMLInputElement).checked).toBe(!dndBefore);
+      expect((screen.getByTestId(`npp-ch-task_assigned-${ch}`) as HTMLInputElement).getAttribute('aria-checked') === 'true').toBe(!typeBefore);
+      expect((screen.getByTestId('npp-dnd-enabled') as HTMLInputElement).getAttribute('aria-checked') === 'true').toBe(!dndBefore);
       // the digest choice is saved by the select and read back
       await user.selectOptions(screen.getByTestId('npp-digest-select'), 'weekly');
       await waitFor(() => expect((screen.getByTestId('npp-digest-select') as HTMLSelectElement).value).toBe('weekly'), { timeout: 10000 });
@@ -58,11 +58,11 @@ describe('Profile > Notifications (personal layer)', () => {
     const user = userEvent.setup();
     renderApp(<App />, { route: '/profile', locale: 'en' });
     const box = await screen.findByTestId('npp-ch-approval_due-whatsapp', {}, { timeout: 10000 }) as HTMLInputElement;
-    const before = box.checked;
+    const before = box.getAttribute('aria-checked') === 'true';
     await user.click(box);
     await user.click(screen.getByTestId('npp-save'));
     await waitFor(() => expect((screen.getByTestId('npp-save') as HTMLButtonElement).disabled).toBe(true), { timeout: 10000 });
-    expect((screen.getByTestId('npp-ch-approval_due-whatsapp') as HTMLInputElement).checked).toBe(!before);
+    expect((screen.getByTestId('npp-ch-approval_due-whatsapp') as HTMLInputElement).getAttribute('aria-checked') === 'true').toBe(!before);
     const prefs = await api.get<{ types: { code: string; channels: Record<string, boolean> }[] }>('/me/notification-prefs');
     expect(prefs.types.find((x) => x.code === 'approval_due')!.channels.whatsapp).toBe(!before);
   }, 45_000);
@@ -81,12 +81,12 @@ describe('Profile > Notifications (personal layer)', () => {
     const user = userEvent.setup();
     renderApp(<App />, { route: '/profile', locale: 'en' });
     const box = await screen.findByTestId('npp-optout-whatsapp', {}, { timeout: 10000 });
-    expect((box as HTMLInputElement).checked).toBe(true);
+    expect((box as HTMLInputElement).getAttribute('aria-checked') === 'true').toBe(true);
     expect((screen.getByTestId('npp-optout-sms') as HTMLInputElement).disabled).toBe(true);
     await user.click(box);
     await user.click(screen.getByTestId('npp-save'));
     await waitFor(() => expect((screen.getByTestId('npp-save') as HTMLButtonElement).disabled).toBe(true), { timeout: 10000 });
-    expect((screen.getByTestId('npp-optout-whatsapp') as HTMLInputElement).checked).toBe(false);
+    expect((screen.getByTestId('npp-optout-whatsapp') as HTMLInputElement).getAttribute('aria-checked') === 'true').toBe(false);
     const prefs = await api.get<{ channel_optout: string[] }>('/me/notification-prefs');
     expect(prefs.channel_optout).toEqual(['whatsapp']);
   }, 45_000);
