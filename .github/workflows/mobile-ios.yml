@@ -76,6 +76,17 @@ jobs:
             echo "production server: unset, app uses on-device runtime override / same-origin"
           fi
 
+      # macOS arm64 runners give Node a ~2 GB heap by default and tsc (in
+      # `npm run build`) runs out of memory there; the Ubuntu Web/Android jobs
+      # pass with a larger default heap. Raise it for this step only.
+      - name: Build web assets and sync Capacitor iOS
+        working-directory: pmis/apps/web
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: |
+          npm run build
+          npx cap sync ios
+
       - name: Install CocoaPods dependencies
         working-directory: pmis/apps/web/ios/App
         run: pod install
