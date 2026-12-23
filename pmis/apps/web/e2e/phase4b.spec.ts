@@ -40,7 +40,7 @@ for (const [locale, theme] of [['en', 'light'], ['ar', 'dark']] as const) {
       await expect(page.getByTestId(`inbox-item-${MENTION}`)).toHaveAttribute('data-read', 'true');
     });
 
-    test('mention in a task comment, time in state and the follow button of the site', async ({ page }) => {
+    test('mention in a task comment and time in state', async ({ page }) => {
       await start(page, locale, theme);
       await page.goto('/inbox?task=10000000-0000-4000-8000-000000000001');
       await expect(page.getByTestId('task-drawer-body')).toBeVisible();
@@ -52,7 +52,14 @@ for (const [locale, theme] of [['en', 'light'], ['ar', 'dark']] as const) {
       await page.getByRole('tab', { name: locale === 'ar' ? 'الزمن' : 'Time' }).click();
       await expect(page.getByTestId('tis-row-entry')).toBeVisible();
       await expect(page.getByTestId('tis-segments')).toBeVisible();
+    });
 
+    // Split from the mention flow above: both flows plus a full reload boot
+    // in one test exceeded the 60s test budget under 4-shard load, in both
+    // locales, with the page still on its Loading skeleton after the reload
+    // (2026-12-23 #4375 Web e2e). Same assertions, each flow its own budget.
+    test('follow button of the site persists across reload', async ({ page }) => {
+      await start(page, locale, theme);
       await page.goto(`/sites/${SITE}`);
       const follow = page.getByTestId('follow-site');
       await expect(follow).toBeEnabled();
