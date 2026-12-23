@@ -537,6 +537,8 @@ describe('hybrid mode list', () => {
       'GET /settings/license-key', 'PUT /settings/license-key', 'POST /settings/license-key/test',
       'GET /settings/languages', 'GET /settings/languages/:code', 'POST /settings/languages/test',
       'POST /settings/languages', 'PUT /settings/languages/:code/enabled', 'DELETE /settings/languages/:code',
+      'GET /settings/voice-meeting', 'PUT /settings/voice-meeting', 'POST /settings/voice-meeting/test', 'GET /settings/voice-meeting/runtime',
+      'POST /settings/voice-meeting/transcribe', 'POST /settings/voice-meeting/translate', 'GET /settings/voice-meeting/transcript', 'POST /settings/voice-meeting/transcript',
       'GET /sales-readiness/backups', 'POST /sales-readiness/backups/record', 'POST /sales-readiness/backups/:id/drill',
       'POST /sales-readiness/backups/:id/restore-request', 'GET /sales-readiness/audit/exports', 'POST /sales-readiness/audit/export', 'POST /sales-readiness/audit/exports/:id/verify',
       'POST /sales-readiness/audit/seal', 'GET /sales-readiness/support/sla', 'PUT /sales-readiness/support/sla/:plan', 'GET /sales-readiness/support/cases',
