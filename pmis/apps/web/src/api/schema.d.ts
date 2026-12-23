@@ -31683,7 +31683,7 @@ export interface paths {
         };
         /**
          * Library > Forms, every approved document form (0.15.70, W5)
-         * @description 0.15.70 (migration 0151). Anyone who may view site documents (`sites.documents` view). The approved form templates (one per code, the version in force) and the Document Library types with an uploaded blank form (download only, `kind` `blank_form`). `can_configure` is true for a System Admin or an all-regions delegate of `document_types` edit (the page links to Settings > Documents).
+         * @description 0.15.70 (migration 0151). Anyone who may view site documents (`sites.documents` view). The approved form templates (one per code, the version in force) and the Document Library types with an uploaded blank form (download only, `kind` `blank_form`). `can_configure` is true for a System Admin or an all-regions delegate of `document_types` edit (the page links to Settings > Documents). 12618: `perspective=pmo` is the read-only portfolio view; `perspective=pmis&project_id=…` sees the central forms and that project's linked forms only.
          */
         get: operations["listLibraryForms"];
         put?: never;
@@ -31773,7 +31773,7 @@ export interface paths {
         put?: never;
         /**
          * Void a wrong generated document with a reason (the number stays issued)
-         * @description 0.15.70. The person who generated it, anyone who may generate it, or a System Admin. Step-up. Audited (`library_document_void`, before and after).
+         * @description 0.15.70. The person who generated it, anyone who may generate it, or a System Admin. Step-up. Audited (`library_document_void`, before and after). A write declaring `perspective: pmo` is refused (403, 12618).
          */
         post: operations["voidLibraryDocument"];
         delete?: never;
@@ -31791,7 +31791,7 @@ export interface paths {
         };
         /**
          * Library > Archive, one card per document type with a file or a generated document, grouped by stream
-         * @description 0.15.70. `sites.documents` view; counted inside the caller's regions (B3, row security) and, for documents of a register record, the register's own module (as `GET /documents`). A card shows a document type that has at least one file or one generated document; `approved`, `waiting_review` (uploaded or in review) and `missing` (due, generated or rejected) count the document slots. Groups follow the stream of the task the document sits on (Design & Acquisition, Civil Works, Installation (TE), O&M for the tasks of a work view that is not a stream, Handover & Closure, Dismantle, Registers). The setting `library.archive` hides and orders cards; a caller who may change it (`can_configure`) also receives the hidden cards with `hidden` true.
+         * @description 0.15.70. `sites.documents` view; counted inside the caller's regions (B3, row security) and, for documents of a register record, the register's own module (as `GET /documents`). A card shows a document type that has at least one file or one generated document; `approved`, `waiting_review` (uploaded or in review) and `missing` (due, generated or rejected) count the document slots. Groups follow the stream of the task the document sits on (Design & Acquisition, Civil Works, Installation (TE), O&M for the tasks of a work view that is not a stream, Handover & Closure, Dismantle, Registers). The setting `library.archive` hides and orders cards; a caller who may change it (`can_configure`) also receives the hidden cards with `hidden` true. 12618: `perspective=pmo` counts the whole allowed portfolio; `perspective=pmis&project_id=…` counts that project only.
          */
         get: operations["getLibraryArchive"];
         put?: never;
@@ -51848,10 +51848,31 @@ export interface components {
             numbering_pattern?: string | null;
             /** Format: uuid */
             blank_form_file_id?: string | null;
+            linkage: components["schemas"]["PmoLinkage"];
             /** @description Who approved the version in force. */
             owner?: components["schemas"]["UserRef"] | null;
             /** Format: date-time */
             updated_at?: string | null;
+        };
+        /** @description 9492: the mandatory PMO linkage, all five together or null (unlinked central record). */
+        PmoLinkage: {
+            /** @description The project code. */
+            project_ref: string;
+            plan_item_ref: string;
+            pmo_request_ref: string;
+            responsible_ref: string;
+            /** Format: date */
+            due_date: string | null;
+        } | null;
+        /** @description 9492: one register, two perspectives. pmo never writes. */
+        DocumentsPerspective: {
+            /** @enum {string} */
+            perspective: "pmo" | "pmis";
+            /** @enum {string} */
+            scope: "portfolio" | "project-site";
+            writes: boolean;
+            /** Format: uuid */
+            project_id: string | null;
         };
         /** @description The multipart fields of `POST /library/form-templates`: the HTML as the `file` part, the other fields as text (`bindings` as JSON text). */
         LibraryFormTemplateInput: {
@@ -51877,6 +51898,18 @@ export interface components {
             numbering_reset: "never" | "yearly";
             /** @description JSON object: extra placeholders `fields.<name>`, name to a data path such as `site.tower_owner`. */
             bindings?: string;
+            /** @description 9492 PMO linkage (all five together or none): the project code. */
+            project_ref?: string;
+            plan_item_ref?: string;
+            pmo_request_ref?: string;
+            responsible_ref?: string;
+            /** Format: date */
+            due_date?: string;
+            /**
+             * @description A write declaring pmo is refused (403): the PMO perspective is read only.
+             * @enum {string}
+             */
+            perspective?: "pmo" | "pmis";
         };
         LibraryFormTemplate: {
             /** Format: uuid */
@@ -51952,6 +51985,7 @@ export interface components {
             /** Format: date-time */
             voided_at?: string | null;
             warnings?: string[];
+            linkage?: components["schemas"]["PmoLinkage"];
         };
         LibraryArchiveCard: {
             doc_code: string;
@@ -51971,6 +52005,7 @@ export interface components {
         };
         LibraryArchive: {
             can_configure: boolean;
+            perspective: components["schemas"]["DocumentsPerspective"];
             groups: {
                 /** @description The stream code, OM for a work view that is not a stream, DISMANTLE or REGISTERS. */
                 key: string;
@@ -52038,6 +52073,7 @@ export interface components {
              * @description The approved form that produces this document type on this task, if any.
              */
             form_id?: string | null;
+            linkage?: components["schemas"]["PmoLinkage"];
         };
         LibraryArchiveConfig: {
             hidden: string[];
@@ -98692,6 +98728,10 @@ export interface operations {
                 status?: "missing" | "pending" | "approved" | "expired" | "rejected" | "not_required" | "generatable" | "blocked" | "not_applicable";
                 uploaded_from?: string;
                 uploaded_to?: string;
+                /** @description 9492: pmo is the read-only portfolio rollup over the same register; pmis is the project/site records and requires project_id. Omitted keeps the existing list. */
+                perspective?: "pmo" | "pmis";
+                /** @description 9492: only the records of this project (required with perspective=pmis; row security still applies). */
+                project_id?: string;
                 limit?: components["parameters"]["Limit"];
                 /** @description Opaque cursor from `page.next_cursor`. */
                 cursor?: components["parameters"]["Cursor"];
@@ -98741,6 +98781,7 @@ export interface operations {
                             };
                         }[];
                         page: components["schemas"]["PageInfo"];
+                        perspective?: components["schemas"]["DocumentsPerspective"];
                     };
                 };
             };
@@ -133102,7 +133143,12 @@ export interface operations {
     };
     listLibraryForms: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 9492: pmo is the read-only portfolio rollup over the same register; pmis is the project/site records and requires project_id. Omitted keeps the existing list. */
+                perspective?: "pmo" | "pmis";
+                /** @description 9492: only the records of this project (required with perspective=pmis; row security still applies). */
+                project_id?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -133118,6 +133164,7 @@ export interface operations {
                     "application/json": {
                         items: components["schemas"]["LibraryForm"][];
                         can_configure: boolean;
+                        perspective?: components["schemas"]["DocumentsPerspective"];
                     };
                 };
             };
@@ -133176,6 +133223,21 @@ export interface operations {
                     /** Format: uuid */
                     site_id: string;
                     remarks?: string | null;
+                    /** @description 9492: the mandatory PMO linkage, all five together; set in the same transaction, a partial linkage refuses the generation. */
+                    linkage?: {
+                        /** @description The project code (or id). */
+                        project_ref: string;
+                        plan_item_ref: string;
+                        pmo_request_ref: string;
+                        responsible_ref: string;
+                        /** Format: date */
+                        due_date: string;
+                    };
+                    /**
+                     * @description A write declaring pmo is refused (403): the PMO perspective is read only.
+                     * @enum {string}
+                     */
+                    perspective?: "pmo" | "pmis";
                 };
             };
         };
@@ -133235,7 +133297,11 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["WithReason"];
+                "application/json": {
+                    reason: components["schemas"]["Reason"];
+                    /** @enum {string} */
+                    perspective?: "pmo" | "pmis";
+                };
             };
         };
         responses: {
@@ -133257,7 +133323,12 @@ export interface operations {
     };
     getLibraryArchive: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 9492: pmo is the read-only portfolio rollup over the same register; pmis is the project/site records and requires project_id. Omitted keeps the existing list. */
+                perspective?: "pmo" | "pmis";
+                /** @description 9492: only the records of this project (required with perspective=pmis; row security still applies). */
+                project_id?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -133288,6 +133359,10 @@ export interface operations {
                 q?: components["parameters"]["SiteSearch"];
                 /** @description JSON of the filter tree (`FilterTree`). */
                 filter?: string;
+                /** @description 9492: pmo is the read-only portfolio rollup over the same register; pmis is the project/site records and requires project_id. Omitted keeps the existing list. */
+                perspective?: "pmo" | "pmis";
+                /** @description 9492: only the records of this project (required with perspective=pmis; row security still applies). */
+                project_id?: string;
                 limit?: components["parameters"]["Limit"];
                 /** @description Opaque cursor from `page.next_cursor`. */
                 cursor?: components["parameters"]["Cursor"];
@@ -133307,6 +133382,7 @@ export interface operations {
                     "application/json": components["schemas"]["PageEnvelope"] & {
                         items?: components["schemas"]["LibraryArchiveRow"][];
                         counts: components["schemas"]["ListCounts"];
+                        perspective?: components["schemas"]["DocumentsPerspective"];
                         search?: components["schemas"]["PastedSearch"];
                     };
                 };
@@ -133335,6 +133411,10 @@ export interface operations {
                     include_superseded?: boolean;
                     q?: string;
                     filter?: string;
+                    /** @enum {string} */
+                    perspective?: "pmo" | "pmis";
+                    /** Format: uuid */
+                    project_id?: string;
                 };
             };
         };
