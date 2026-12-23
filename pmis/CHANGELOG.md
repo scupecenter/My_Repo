@@ -5,6 +5,11 @@ Headings used: **Decisions** · **Added** · **Changed** · **Security** · **Op
 The binding reference for delivery rules is `docs/adr/0018-delivery-process.md` and `../CONTRIBUTING.md`; this file recounts when and why they changed.
 
 
+## 2026-12-23: Coding complete and uploaded, 34 of 34
+**Changed**
+- Coding is complete and uploaded for **34 of 34** coding items, with 0 remaining by the coding/uploaded criterion. Checking, merging and operational acceptance continue separately in parallel; coding-complete and uploaded is not merged and is not operationally accepted.
+- The descriptive repository files (`README.md`, `ARCHITECTURE.md`, `pmis/HANDOVER.md`, `pmis/docs/STATUS.md` and this changelog) were updated directly on `main` to this state, with the architecture counts recounted from `main` `b3c5b6349e3bc55088306d1835cd6f81359a6ec9`; no feature was removed and no entry was duplicated.
+
 ## 2026-12-22: SonarQube gate restored and register perspectives merged
 **Changed**
 - The 68 SonarQube issues (9 bugs + 59 code smells) that failed the SonarQube ratchet gate on `main` were fixed without changing any rule or raising any baseline and merged in #4083, with the gate green on its exact head. The register two-perspectives carrier #4068 merged the same day (main `43d31161ba63`).
