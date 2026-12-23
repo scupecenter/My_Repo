@@ -7,6 +7,8 @@ import { SyslogService } from '../auth/syslog.service';
 import { ProblemException } from '../common/problem';
 import { limit } from '../common/ops-limits';
 import { sniff } from '../documents/sniff';
+import { fileLimit } from '../file-limits/file-limits';
+import { declaredOverCap, uploadGate } from '../common/upload-gate';
 import { excelAuditContext, excelSecuritySettings } from './excel-security';
 
 export interface UploadedFile {
@@ -34,6 +36,24 @@ export class UploadInterceptor implements NestInterceptor {
     const req = http.getRequest<Request & { file?: UploadedFile; auth?: AuthContext; id?: string }>();
     const res = http.getResponse<Response>();
     const max = importMaxBytes();
+    // ARCH46-24 (12624): the workbook parser needs the bytes, so this door keeps a bounded in-memory read, but
+    // under the same gate as every upload: a declared oversize is refused unread and the concurrency/in-flight
+    // budget bounds the aggregate memory. The per-file cap itself is the Excel security setting, as before.
+    if (declaredOverCap(req.headers['content-length'], max)) {
+      throw new ProblemException(413, 'file_too_large', { detail: `The file is larger than ${Math.round(max / 1024 / 1024)} MB.`, extra: { reason: 'size_or_rows_exceeded' }, commit: true });
+    }
+    const declared = Number(req.headers['content-length'] ?? 0);
+    const slot = uploadGate.tryAcquire(declared > 0 ? declared : max, {
+      maxConcurrent: fileLimit('upload_concurrent_max'),
+      maxInflightBytes: fileLimit('upload_inflight_max_mb') * 1024 * 1024,
+    });
+    if ('refusal' in slot) {
+      throw new ProblemException(429, 'rate_limited', {
+        detail: 'Too many large uploads are in progress right now: wait a moment and try again. An admin can raise the limit in Settings > Data > Files and exports limits.',
+        extra: { reason: slot.refusal }, commit: true,
+      });
+    }
+    res.once('close', slot.release);
     const handler = multer({ storage: multer.memoryStorage(), limits: { fileSize: max, files: 1, fields: 10, parts: 12, fieldSize: 4096, headerPairs: 40 } }).single('file');
     try {
       await new Promise<void>((resolve, reject) => handler(req, res, (err: unknown) => (err ? reject(err as Error) : resolve())));

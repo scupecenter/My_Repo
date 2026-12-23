@@ -12,6 +12,8 @@ import { requestIdMiddleware, securityHeaders } from './common/request-id';
 import { MaintenanceService } from './settings/maintenance.service';
 import type { AppConfig } from './config/config';
 import { configureExcelSigningSecret } from './imports/excel-identity';
+import { fileLimit } from './file-limits/file-limits';
+import { aiBodyGate } from './common/upload-gate';
 
 const API_PREFIX = 'api/v1';
 
@@ -76,17 +78,66 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
   // credential-presence + per-address pre-limit check runs first (same pattern as inbound files):
   // a request with no cookie and no bearer token never makes the server buffer megabytes.
   const largeBodyPreLimit = createPreLimiter(30);
-  const largeBodyPrecheck = (req: Request, res: Response, next: NextFunction): void => {
+  // ARCH46-24 (12624): the AI JSON caps and how many large AI bodies run at once are settings
+  // (ai_doc_json_max_mb / ai_visual_json_max_mb / ai_concurrent_max, Settings > Data > Files and exports limits),
+  // read per request from the refreshed cache. A declared oversize and a full gate are refused before the body
+  // is read; the parser ceiling is the top of the setting range, so an undeclared (chunked) body is still
+  // bounded while it streams, and the gate slot is held until the response closes.
+  const largeBodyPrecheck = (capMb: () => number) => (req: Request, res: Response, next: NextFunction): void => {
     const hasCredential = Boolean(req.headers.cookie) || /^Bearer \S+$/.test(req.headers.authorization ?? '');
     if (!hasCredential) { res.status(401).json({ code: 'unauthenticated', detail: 'Not accepted.' }); return; }
     if (!largeBodyPreLimit(req.ip ?? 'unknown')) { res.status(429).json({ code: 'rate_limited', detail: 'Not accepted.' }); return; }
+    const cap = capMb() * 1024 * 1024;
+    const declared = Number(req.headers['content-length'] ?? 0);
+    if (declared > cap) {
+      res.status(413).json({ code: 'payload_too_large', detail: `The request is larger than the ${capMb()} MB limit for this AI feature. An admin can raise it in Settings > Data > Files and exports limits.` });
+      return;
+    }
+    const slot = aiBodyGate.tryAcquire(declared > 0 ? declared : cap, {
+      maxConcurrent: fileLimit('ai_concurrent_max'),
+      maxInflightBytes: fileLimit('upload_inflight_max_mb') * 1024 * 1024,
+    });
+    if ('refusal' in slot) {
+      res.status(429).json({ code: 'rate_limited', detail: 'Too many large AI requests are in progress right now: wait a moment and try again. An admin can raise the limit in Settings > Data > Files and exports limits.' });
+      return;
+    }
+    res.once('close', slot.release);
     next();
   };
-  app.use(`/${API_PREFIX}/ai/doc-reading`, largeBodyPrecheck, (req: Request, res: Response, next: NextFunction) =>
-    json({ limit: parserLimitBytes(limit('upload.ai_doc_json_max_mb'), 1024 * 1024) })(req, res, next));
+  // The verify hook counts streamed bytes, so even a chunked body with no declared length is stopped at the
+  // saved cap while it arrives, not at the parser ceiling. Both cap systems apply together: the parser
+  // ceiling is the upload.* setting (Settings > Security > Limits, 0 removes it) and the verify hook stops
+  // at the files.limits cap (Settings > Data > Files and exports limits), so the stricter saved value wins.
+  const aiJson = (capMb: () => number, ceiling: number) => json({
+    limit: ceiling,
+    verify: (req: Request & { aiBodyBytes?: number }, _res: Response, buf: Buffer) => {
+      req.aiBodyBytes = (req.aiBodyBytes ?? 0) + buf.length;
+      if (req.aiBodyBytes > capMb() * 1024 * 1024) {
+        const e = new Error(`The request is larger than the ${capMb()} MB limit for this AI feature.`) as Error & { status?: number; type?: string };
+        e.status = 413;
+        e.type = 'entity.too.large';
+        throw e;
+      }
+    },
+  });
+  app.use(`/${API_PREFIX}/ai/doc-reading`, largeBodyPrecheck(() => fileLimit('ai_doc_json_max_mb')),
+    aiJson(() => fileLimit('ai_doc_json_max_mb'), parserLimitBytes(limit('upload.ai_doc_json_max_mb'), 1024 * 1024)));
   // 12234 (ISDP-09): visual inspection carries up to 4 images as base64 JSON (10 MB each decoded); that path only.
-  app.use(`/${API_PREFIX}/ai/visual-inspection`, largeBodyPrecheck, (req: Request, res: Response, next: NextFunction) =>
-    json({ limit: parserLimitBytes(limit('upload.ai_visual_json_max_mb'), 1024 * 1024) })(req, res, next));
+  app.use(`/${API_PREFIX}/ai/visual-inspection`, largeBodyPrecheck(() => fileLimit('ai_visual_json_max_mb')),
+    aiJson(() => fileLimit('ai_visual_json_max_mb'), parserLimitBytes(limit('upload.ai_visual_json_max_mb'), 1024 * 1024)));
+  // ARCH46-24 (12624): the general JSON cap is the json_body_max_kb setting, checked on the declared length
+  // before the parser reads; the upload.json_max_kb parser ceiling below bounds a chunked body too.
+  app.use(`/${API_PREFIX}`, (req: Request, res: Response, next: NextFunction) => {
+    if (req.method === 'GET' || req.method === 'HEAD') return next();
+    if (/^\/(ai\/(doc-reading|visual-inspection)|inbound|csp-report)(\/|$)/.test(req.path)) return next();
+    const declared = Number(req.headers['content-length'] ?? 0);
+    const capKb = fileLimit('json_body_max_kb');
+    if (declared > capKb * 1024 && (req.headers['content-type'] ?? '').includes('application/json')) {
+      res.status(413).json({ code: 'payload_too_large', detail: `The request is larger than the ${capKb} KB JSON limit. An admin can raise it in Settings > Data > Files and exports limits.` });
+      return;
+    }
+    next();
+  });
   // 4296 + FT-14 (4263): rawBody (above) keeps the exact bytes next to the parsed body, so the HMAC-signed
   // integration webhooks (inbound sync, e-sign callback, GitHub, team/channel chat) verify over the bytes the provider sent.
   // Nest 12 owns the parser's verify hook when rawBody is on, so useBodyParser no longer accepts one.

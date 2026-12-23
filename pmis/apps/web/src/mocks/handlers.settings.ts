@@ -2918,9 +2918,11 @@ export const settingsHandlers = [
     const b = (await request.json()) as Record<string, unknown> & { reason?: string };
     const errs: { path: string; code: string }[] = [];
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
-    for (const [k, r] of Object.entries(FL_RANGES)) { const v = b[k]; if (!Number.isInteger(v) || (v as number) < r.min || (v as number) > r.max) errs.push({ path: `/${k}`, code: 'invalid' }); }
+    const required = ['company_file_max_mb', 'media_export_max_items', 'presence_minutes', 'finance_scan_max_rows'];
+    for (const [k, r] of Object.entries(FL_RANGES)) { const v = b[k]; if (v === undefined && !required.includes(k)) continue; if (!Number.isInteger(v) || (v as number) < r.min || (v as number) > r.max) errs.push({ path: `/${k}`, code: 'invalid' }); }
     if (errs.length) return fields(...errs);
-    setFlState({ ...settingsState.flState, company_file_max_mb: b.company_file_max_mb as number, media_export_max_items: b.media_export_max_items as number, presence_minutes: b.presence_minutes as number, finance_scan_max_rows: b.finance_scan_max_rows as number, version: settingsState.flState.version + 1, updated_at: new Date().toISOString() });
+    const saved = Object.fromEntries(Object.keys(FL_RANGES).map((k) => [k, (b[k] as number | undefined) ?? (settingsState.flState as Record<string, unknown>)[k]]));
+    setFlState({ ...settingsState.flState, ...saved, version: settingsState.flState.version + 1, updated_at: new Date().toISOString() } as typeof settingsState.flState);
     return HttpResponse.json({ ...settingsState.flState, ranges: FL_RANGES, environment: flEnv }, tag(settingsState.flState.version));
   }),
   // ------------------------------------------------------------------ unified engines settings (contract 0.15.10900)
