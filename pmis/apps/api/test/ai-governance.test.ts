@@ -47,8 +47,12 @@ describe('AI governance (9937, on by default ARCH46-32)', () => {
     expect(knowledgeRefusal(g, ['site'])).toBeNull();
     expect(knowledgeRefusal(g, ['company'])).toContain('allowlist');
     expect(evalGate(g, [{ pass: true }, { pass: false }])).toMatchObject({ total: 2, passed: 1, pass_rate: 0.5, gate: 'pass' });
+<<<<<<< HEAD
     expect(evalGate(normalizeGovernance(undefined), [])).toMatchObject({ gate: 'fail' }); // evaluation on by default, no cases pass
     expect(evalGate(normalizeGovernance({ evaluation: { enabled: false } }), [])).toMatchObject({ gate: 'disabled' });
+=======
+    expect(evalGate(normalizeGovernance(undefined), [])).toMatchObject({ gate: 'fail' }); // evaluation on by default: no cases, no pass
+>>>>>>> origin/main
     const a = usageAnalytics(normalizeGovernance({ analytics: { enabled: true, group_by: 'model' } }), [
       { model: 'm1', status: 'ok', request_bytes: 10, response_bytes: 5 },
       { model: 'm1', status: 'error', request_bytes: 3, response_bytes: 0 },

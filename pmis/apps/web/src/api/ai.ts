@@ -151,6 +151,8 @@ export const useAiRecord = (kind: AiRecordKind | null, id: string | null) => use
 /** Contract 0.15.9587: the multi-record path over the AI record reader - list one kind page by page, open several records at once, count one kind; every call is capped by the record cap kept in Settings (ai.reader.max_records). */
 /** AI-02/ASK/QAL-03: the structured context envelope; the server validates it and re-reads the selection as the caller. */
 export interface AiAskContext {
+  /** PMO39: scope the question to one project the caller is a member of; the server enforces it and only that project's records are read or cited. */
+  project_id?: string;
   surface: 'record' | 'register' | 'task' | 'document' | 'company' | 'warehouse' | 'dashboard' | 'report' | 'connect' | 'mobile' | 'global';
   selection: { kind: AiRecordKind; id: string }[];
   filters: Record<string, string | number | boolean>;

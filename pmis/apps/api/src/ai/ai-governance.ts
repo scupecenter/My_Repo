@@ -8,7 +8,12 @@ import { wrapContent, type ContentSource } from "./ai-tool-governance.rules";
  * Settings > AI (evaluation, registry, versioning, analytics, feedback, observability, knowledge,
  * routing, capability enforcement with human approval, automation in simulate mode); an admin can
  * turn any section off there, and the same governance, model registry and cost cap govern the AI,
+<<<<<<< HEAD
  * Ask and Connect doors alike, so no door is weaker than another. Pure helpers: the service supplies configuration and rows.
+=======
+ * Ask and Connect doors alike, so no door is weaker than another. Pure helpers: the service
+ * supplies configuration and rows.
+>>>>>>> origin/main
  *
  * The five additions (Master 8403-8407): (1) evaluation gate over versioned golden sets with a
  * borderline human-review queue and an activation block on model/prompt/provider change;
@@ -21,7 +26,7 @@ import { wrapContent, type ContentSource } from "./ai-tool-governance.rules";
  */
 
 export type AiProviderKindName = "local" | "external";
-export type AiSensitivity = "public" | "internal" | "sensitive";
+export type AiSensitivity = "public" | "internal" | "sensitive" | "restricted";
 type AiEvalCategory = "arabic_telecom" | "citations" | "refusal" | "rls_leak" | "masking" | "custom";
 
 export interface AiGoldenCase {
@@ -95,14 +100,28 @@ export interface AiGovernance {
 }
 
 export const AI_GOVERNANCE_DEFAULTS: AiGovernance = {
+<<<<<<< HEAD
+=======
+  // ARCH46-32 default-on, coherent as a set: evaluation runs with human review (blocking on
+  // fail is an admin switch once golden sets exist, so first activation is never locked),
+  // the registry is consulted (blocked models refused; require_approved stays an admin choice
+  // because it needs an approved list), knowledge governance watches source kinds (requiring sources is an admin switch, since sourceless features stay legitimate), sensitive work routes
+  // local-only, capabilities are enforced with human approval and never auto-publish/delete/
+  // approve money, and automation simulates until an admin raises its mode.
+>>>>>>> origin/main
   evaluation: { enabled: true, min_pass_rate: 0.9, max_cases: 20, block_on_fail: false, gate_on_change: true, borderline_margin: 0.1, require_human_review: true, golden_sets: [] },
   registry: { enabled: true, require_approved: false, approved_models: [], blocked_models: [], entries: [] },
   versioning: { enabled: true, prompt_version: "v1", agent_version: "v1", prompt_versions: [] },
   analytics: { enabled: true, group_by: "feature", alert_error_rate: 0, alert_daily_cost: 0, alert_latency_p95_ms: 0, alert_min_calls: 1 },
   feedback: { enabled: true, require_reason_for_negative: true, min_rating_count: 1, allow_correction: true, feed_eval: true, retention_days: 365 },
   observability: { enabled: true, sample_rate: 1, include_prompt_hash: false },
+<<<<<<< HEAD
   knowledge: { enabled: true, allowed_source_kinds: [], blocked_source_kinds: [], require_sources: true, require_approved_source: false, block_stale: true, deindex_on_expiry: true, citation_freshness: true, stale_after_days: 90, sources: [] },
   routing: { enabled: true, strategy: "configured", fallback_chain: ["local", "external"], max_attempts: 2, sensitive_local_only: true, rules: [] },
+=======
+  knowledge: { enabled: true, allowed_source_kinds: [], blocked_source_kinds: [], require_sources: false, require_approved_source: false, block_stale: true, deindex_on_expiry: true, citation_freshness: true, stale_after_days: 90, sources: [] },
+  routing: { enabled: true, strategy: "configured", fallback_chain: [], max_attempts: 2, sensitive_local_only: true, rules: [] },
+>>>>>>> origin/main
   capabilities: { enabled: true, enforced: true, switches: Object.fromEntries(AI_CAPABILITIES.map((c) => [c, capOff()])) as AiCapabilityMap },
   automation: { enabled: true, mode: "simulate", max_actions_per_hour: 20, require_approval_high_impact: true, idempotency_required: true },
 };
@@ -145,6 +164,12 @@ export function validateGovernance(gov: AiGovernance): string[] {
   }
   if (gov.automation.mode === "auto_limited" && !gov.automation.require_approval_high_impact)
     errs.push("auto_limited automation must keep human approval for high-impact actions");
+  if (gov.registry.require_approved && !gov.registry.approved_models.length
+      && !gov.registry.entries.some((e) => e.status === "approved"))
+    errs.push("require_approved needs at least one approved model or approved registry entry");
+  for (const kind of gov.knowledge.allowed_source_kinds)
+    if (gov.knowledge.blocked_source_kinds.includes(kind))
+      errs.push(`source kind ${kind} is both allowed and blocked in knowledge governance`);
   if (gov.automation.mode === "auto_limited" && !gov.automation.idempotency_required)
     errs.push("auto_limited automation must require idempotency keys");
   return errs;
@@ -163,9 +188,10 @@ function registryEntryFor(gov: AiGovernance, provider: string | undefined, model
   return hits.find((e) => e.model.toLowerCase() === model.toLowerCase()) ?? hits[0] ?? null;
 }
 
-/** Registry gate. Null = allowed; a string names why the model may not run. Inert while disabled. */
+/** Registry gate. Null = allowed; a string names why the model may not run. A blocked model and an
+ * explicit require_approved are admin decisions and stay enforced even while the registry section
+ * switch is off; with nothing configured the gate is inert (the defaults). */
 export function registryRefusal(gov: AiGovernance, model: string, provider?: string): string | null {
-  if (!gov.registry.enabled) return null;
   if (gov.registry.blocked_models.some((p) => modelMatches(p, model))) return `model ${model} is blocked by the AI model registry`;
   const entry = registryEntryFor(gov, provider, model);
   if (entry && (entry.status === "blocked" || entry.status === "deprecated"))
@@ -219,6 +245,7 @@ export function routingOrder(
   const first = gov.routing.strategy === "local_first" ? "local" : gov.routing.strategy === "external_first" ? "external" : configured;
   const order: AiProviderKindName[] = [];
   for (const k of [first, ...gov.routing.fallback_chain]) if (!order.includes(k)) order.push(k);
+  if (legacyFallback && order.length === 1) order.push(order[0] === "local" ? "external" : "local");
   return order.slice(0, Math.max(1, Math.min(2, gov.routing.max_attempts)));
 }
 
@@ -236,9 +263,9 @@ export function routingDecision(
   input: { configured: AiProviderKindName; legacyFallback: boolean; feature: string; language: "ar" | "en"; sensitivity: AiSensitivity; models?: Partial<Record<AiProviderKindName, string>> },
 ): AiRoutingDecision {
   if (!gov.routing.enabled) {
-    // Sensitive data never leaves to an external provider, routing switch or not (AI-01.04).
-    if (input.sensitivity === "sensitive")
-      return { order: ["local"], reason: "sensitive: local only", rule_id: null };
+    // Sensitive/restricted data never leaves to an external provider, routing switch or not (AI-01.04).
+    if (input.sensitivity === "sensitive" || input.sensitivity === "restricted")
+      return { order: ["local"], reason: `${input.sensitivity}: local only`, rule_id: null };
     return { order: routingOrder(gov, input.configured, input.legacyFallback), reason: "routing off: configured provider" + (input.legacyFallback ? " with legacy fallback" : ""), rule_id: null };
   }
   const rule = gov.routing.rules.find((r) =>
@@ -263,10 +290,11 @@ export function routingDecision(
   const chain = rule?.fallback_chain?.length ? rule.fallback_chain : gov.routing.fallback_chain;
   let order: AiProviderKindName[] = [];
   for (const k of [first, ...chain, ...(demoted ? [demoted] : [])]) if (!order.includes(k)) order.push(k);
-  if (input.sensitivity === "sensitive" && gov.routing.sensitive_local_only) {
+  if (input.legacyFallback && order.length === 1) order.push(order[0] === "local" ? "external" : "local");
+  if (input.sensitivity === "restricted" || (input.sensitivity === "sensitive" && gov.routing.sensitive_local_only)) {
     order = order.filter((k) => k === "local");
     if (!order.length) order = ["local"];
-    reasons.push("sensitive: local only");
+    reasons.push(`${input.sensitivity}: local only`);
   }
   order = order.slice(0, Math.max(1, Math.min(2, gov.routing.max_attempts)));
   reasons.push(`order ${order.join(">")}`);
@@ -332,14 +360,15 @@ export function citationFreshness(gov: AiGovernance, kind: string, now: Date = n
   if (!gov.knowledge.enabled || !gov.knowledge.citation_freshness) return null;
   const st = knowledgeStatus(gov, now).sources.filter((s) => s.kind === kind);
   const best = st.find((s) => s.state === "approved") ?? st[0];
-  if (!best) return { kind, source_version: null, owner: null, review_due: null, fresh: false };
+  if (!best) return null;
   return { kind, source_version: best.version || null, owner: best.owner || null, review_due: best.review_due || null, fresh: best.state === "approved" };
 }
 
-/** Knowledge governance over the source kinds a feature read. Null = allowed. Inert while disabled. */
+/** Knowledge governance over the source kinds a feature read. Null = allowed. An explicit source
+ * allowlist/blocklist (and require_approved_source / block_stale when switched on) stays enforced
+ * even while the knowledge section switch is off; with nothing configured the gate is inert. */
 export function knowledgeRefusal(gov: AiGovernance, sourceKinds: string[], now: Date = new Date()): string | null {
-  if (!gov.knowledge.enabled) return null;
-  if (gov.knowledge.require_sources && sourceKinds.length === 0) return "knowledge governance requires at least one source record";
+  if (gov.knowledge.enabled && gov.knowledge.require_sources && sourceKinds.length === 0) return "knowledge governance requires at least one source record";
   const status = knowledgeStatus(gov, now);
   for (const kind of sourceKinds) {
     if (gov.knowledge.blocked_source_kinds.includes(kind)) return `source kind ${kind} is blocked by knowledge governance`;
@@ -466,7 +495,10 @@ export function feedbackEvalCandidates(rows: { call_id: string; feature?: string
 /** Which capability family each built-in feature belongs to (AI-04..AI-13 classification). */
 const FEATURE_CAPABILITY: Record<string, AiCapability> = {
   draft_text: "writing", summarize: "writing", nl_search: "monitoring",
-  data_quality: "qc", doc_reading: "contracts", ask: "writing",
+  data_quality: "qc", doc_reading: "contracts", doc_pdf: "contracts", ask: "writing",
+  ask_memory: "writing", semantic_index: "monitoring", visual_inspection: "qc",
+  report_summary: "writing", report_anomaly: "monitoring", report_variance: "monitoring",
+  report_nl_query: "monitoring",
 };
 
 /** Capability gate: inert until enforcement is switched on; then the feature's capability must
