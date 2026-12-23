@@ -123,7 +123,7 @@ The checks GitHub requires for `main` are listed in [Contributing](CONTRIBUTING.
 
 ## 8. Numbers and how to recount them
 
-<!-- architecture-snapshot: {"migrations": 1044, "mirrors": 1044, "models": 238, "enums": 35, "paths": 2225, "operations": 2781, "apiDirs": 132, "webPages": 462, "apiTests": 853, "webTests": 711} -->
+<!-- architecture-snapshot: {"migrations": 1044, "mirrors": 1044, "models": 238, "enums": 35, "paths": 2225, "operations": 2781, "apiDirs": 132, "webPages": 462, "apiTests": 853, "webTests": 712} -->
 | Fact | Value on 2026-12-23 | Recount |
 |---|---|---|
 | Prisma migrations | 1044 folders, highest `99999` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
@@ -133,7 +133,7 @@ The checks GitHub requires for `main` are listed in [Contributing](CONTRIBUTING.
 | API module folders | 132 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
 | Web pages | 462 entries in `pmis/apps/web/src/pages` | `ls pmis/apps/web/src/pages \| wc -l` |
 | API test files | 853 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
-| Web test files | 711 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
+| Web test files | 712 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
 
 These numbers are recounted by the architecture gate
 (`pmis/tools/quality/architecture/check-architecture.mjs`, C4-20261215-02);
