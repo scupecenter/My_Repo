@@ -30,7 +30,7 @@ const OFFICIAL_HOSTS: Record<MailApiProvider, string[]> = {
 
 export function mailApiHostProblem(cfg: MailApiConfig): string | null {
   const base = cfg.apiBase || MAIL_API_DEFAULT_BASE[cfg.provider];
-  let host = '';
+  let host: string;
   try { host = new URL(base).hostname; } catch { return 'The mail API base URL is not a valid URL.'; }
   if (!OFFICIAL_HOSTS[cfg.provider].includes(host)) {
     return `The ${cfg.provider} key is only sent to ${OFFICIAL_HOSTS[cfg.provider].join(' or ')}; ${host} was refused.`;
