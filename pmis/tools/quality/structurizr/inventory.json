@@ -1,5 +1,6 @@
 {
-  "totalFiles": 9046,
+  "baselineNote": " Unioned 2026-12-23 with main 50d1afd7f9a6 on carrier #4058: counts re-measured on the union tree; ratchet baselines are the lower of both sides and only shrink.",
+  "totalFiles": 9054,
   "apiModules": [
     "acceptance",
     "access",
@@ -140,12 +141,12 @@
   "webPageFiles": 909,
   "webApiClientFiles": 212,
   "connectMobileFiles": 28,
-  "docsFiles": 2091,
-  "prismaMigrations": 1045,
-  "dbSqlFiles": 1046,
+  "docsFiles": 2094,
+  "prismaMigrations": 1046,
+  "dbSqlFiles": 1047,
   "duplicateMigrationNumberGroups": 3,
-  "openapiPaths": 2241,
-  "openapiOperations": 2806,
+  "openapiPaths": 2244,
+  "openapiOperations": 2809,
   "settingsControllersOutsideSettings": [],
   "ratchet": {
     "rawQueryFiles": 248,

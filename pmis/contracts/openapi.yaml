@@ -4,6 +4,7 @@ info:
   version: 0.15.99994
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.99994 (2026-12-22, migration 99984, mirror `db/sql/99984_loop_activation_guard.sql`): safe activation for the four fail-closed scheduler loops (sales_readiness, ext_sync, jira_sync, approval_escalation), seeded OFF and never switched by the migration. `GET /settings/loop-activation` lists each loop with its prerequisites, missing keys, latest recorded test and can_activate; `POST /settings/loop-activation/{code}/tests` runs and records the activation test (reason, audited `loop_activation_test`, switches nothing); `PUT /settings/loop-activation/{code}` activates only with every prerequisite holding, a passing test in the last 24 hours, a reason, If-Match and a step-up (audited `loop_activation_update`), and refuses safely naming each missing condition otherwise; deactivation is always allowed with a reason. The generic `PUT /settings/job-registry` can no longer switch one of the four on. The approval_escalation tick now runs on the hourly step behind its registry switch.
     - 0.15.12612 (2026-12-22, migration 12612, mirror `db/sql/12612_client_branding_font_theme.sql`): client branding (white-label, Settings > Client Setup > Branding) gains `font_family` (`default`|`arabic_first`|`system`|`serif`, curated stacks shipped with the product, no external font fetched) and `default_theme` (`user`|`light`|`dark`|`system`, the theme a person with no choice of their own starts in; an explicit personal choice wins) inside the existing guarded `client.branding` setting. Both are optional on `PUT /settings/client-setup/branding` input (old clients keep saving; the database stores the defaults) and always present on the branding read and on the public `GET /ui/public/client-branding` fingerprint while it is served. Same door as 10860: System Admin or an all-regions delegate of `settings` edit, reason, step-up and If-Match, one `client_branding_update` audit row; reset to the built-in look is the same audited save with the defaults. No new table, key, permission or route. Additive, off by default.
     - 0.15.99996 (2026-12-12): state-kind colour overrides (L4-4, v2 wave 0, migrations 99995 and 99996). Additive. The setting `state_kinds.colours` (one colour per kind, or null for the shared default tone): `GET /settings/state-kind-colours` (every signed-in user) and `PUT /settings/state-kind-colours` (System Admin, reason, If-Match, audited `state_kind_colours_update`). The eight reconciled kinds default to null; the ten PMO kinds (project health on-track/at-risk/late, gate outcome pass/conditional/kill, risk low/medium/high/critical) carry their named colours. No new notification type, no grant change beyond the new functions.
     - 0.15.99995 (2026-12-12): state kinds reconciled to the closed eight (L4-4, v2 wave 0, migration 99995). Additive. `list_values.kind` (open, progress, waiting, done, late, rejected, neutral, lock; default neutral), backfilled from the value names (wait becomes waiting; progress and rejected re-inferred; lock stays lock with its distinct colour). `ListValue`, `ListValueInput` and `ListValuePatch` gain `kind`; `admin_save_list_value` accepts it. Settings > Registers > Lists shows the kind and lets it be picked per value (suggested from the label).
@@ -39874,6 +39875,87 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/JobRegistry'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/loop-activation:
+    get:
+      tags: [settings]
+      operationId: getLoopActivation
+      summary: The four fail-closed loops and their activation prerequisites (0.15.99994)
+      description: |
+        0.15.99995. Every signed-in user reads sales_readiness, ext_sync, jira_sync and approval_escalation with
+        is_active, checks (key, ok), missing keys, last_test and can_activate. No secret value is ever returned.
+        ETag of the registry version.
+      responses:
+        '200':
+          description: The guarded loops.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LoopActivation'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/loop-activation/{code}/tests:
+    post:
+      tags: [settings]
+      operationId: testLoopActivation
+      summary: Run and record the activation test of one fail-closed loop (System Admin, reason, audited)
+      description: |
+        0.15.99994. Computes the loop prerequisites live, records the result and audits `loop_activation_test`.
+        Switches nothing; a failed test names the missing conditions in checks/missing.
+      parameters:
+      - {name: code, in: path, required: true, schema: {type: string, enum: [sales_readiness, ext_sync, jira_sync, approval_escalation]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: The test result and the guarded loops.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LoopActivation'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/loop-activation/{code}:
+    put:
+      tags: [settings]
+      operationId: setLoopActivation
+      summary: Activate or deactivate one fail-closed loop (System Admin, reason, If-Match, audited)
+      description: |
+        0.15.99994. Activation requires every prerequisite holding at that moment, a passing activation test in
+        the last 24 hours and a fresh step-up; otherwise 422 `validation_failed` names each missing condition and
+        the loop stays off. Deactivation is always allowed with a reason. Audited as `loop_activation_update`.
+      parameters:
+      - {name: code, in: path, required: true, schema: {type: string, enum: [sales_readiness, ext_sync, jira_sync, approval_escalation]}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - type: object
+                required: [is_active]
+                properties:
+                  is_active: {type: boolean}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LoopActivation'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
@@ -85284,6 +85366,47 @@ components:
             properties:
               code: { type: string, pattern: '^[a-z][a-z0-9_]{1,60}$' }
               is_active: { type: boolean }
+    LoopActivation:
+      description: '0.15.99994. The four fail-closed loops with prerequisites and activation state.'
+      type: object
+      required: [version, can_edit, items]
+      properties:
+        version: { type: integer, minimum: 0 }
+        can_edit: { type: boolean }
+        tested:
+          type: object
+          required: [code, ok]
+          properties:
+            code: { type: string, enum: [sales_readiness, ext_sync, jira_sync, approval_escalation] }
+            ok: { type: boolean }
+            checks: { type: array, items: { $ref: '#/components/schemas/LoopActivationCheck' } }
+        items:
+          type: array
+          items:
+            type: object
+            required: [code, is_active, checks, missing, can_activate]
+            properties:
+              code: { type: string, enum: [sales_readiness, ext_sync, jira_sync, approval_escalation] }
+              label_en: { type: [string, 'null'] }
+              label_ar: { type: [string, 'null'] }
+              cadence: { type: [string, 'null'] }
+              is_active: { type: boolean }
+              checks: { type: array, items: { $ref: '#/components/schemas/LoopActivationCheck' } }
+              missing: { type: array, items: { type: string } }
+              last_test:
+                type: [object, 'null']
+                properties:
+                  ok: { type: boolean }
+                  tested_at: { type: string, format: date-time }
+                  tested_by_name: { type: [string, 'null'] }
+              can_activate: { type: boolean }
+    LoopActivationCheck:
+      description: '0.15.99994. One activation prerequisite; presence/state only, never a secret value.'
+      type: object
+      required: [key, ok]
+      properties:
+        key: { type: string }
+        ok: { type: boolean }
     SettingsRegistry:
       description: '0.15.1097, extended by 0.15.9639. The central catalogue of every settings key.'
       type: object
