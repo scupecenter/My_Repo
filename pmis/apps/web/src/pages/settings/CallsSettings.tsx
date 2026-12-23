@@ -58,7 +58,7 @@ export function CallsSettings() {
       tracks.push(...audio.getAudioTracks());
       setDevState((d) => ({ ...d, mic: 'ok' }));
       const Ctx = window.AudioContext;
-      if (Ctx) {
+      try { if (Ctx) {
         const ctx = new Ctx();
         const analyser = ctx.createAnalyser();
         ctx.createMediaStreamSource(audio).connect(analyser);
@@ -70,13 +70,15 @@ export function CallsSettings() {
           setMicLevel(Math.min(100, Math.round(Math.sqrt(sum / buf.length) * 4)));
         }, 200);
         audioRef.current = { ctx, timer };
-      }
+      } } catch { /* the level meter is optional; the microphone itself already opened */ }
     } catch { setDevState((d) => ({ ...d, mic: 'failed' })); }
     try {
       const video = await navigator.mediaDevices.getUserMedia({ video: true });
       tracks.push(...video.getVideoTracks());
       setDevState((d) => ({ ...d, cam: 'ok' }));
-      if (videoRef.current) { videoRef.current.srcObject = video; void videoRef.current.play().catch(() => undefined); }
+      // Attaching the preview must never re-mark a working camera as failed (some
+      // environments refuse srcObject/play while getUserMedia itself succeeded).
+      try { if (videoRef.current) { videoRef.current.srcObject = video; void videoRef.current.play().catch(() => undefined); } } catch { /* preview only */ }
     } catch { setDevState((d) => ({ ...d, cam: 'failed' })); }
     streamRef.current = tracks;
   };
@@ -108,9 +110,11 @@ export function CallsSettings() {
       <div className="rounded-md bg-soft p-3" data-testid="callset-config">
         <h3 className="text-sm font-semibold">{t('callset.config')}</h3>
         <p className="mt-1 text-sm" data-testid="callset-config-state">
-          {cfg.data.configured
-            ? t('callset.config_set', { url: cfg.data.url, key: cfg.data.api_key })
-            : t('callset.config_missing')}
+          {cfg.data.mode === 'embedded'
+            ? t(cfg.data.embedded_available ? 'callset.embedded_ready' : 'callset.embedded_missing')
+            : cfg.data.configured
+              ? t('callset.config_set', { url: cfg.data.url, key: cfg.data.api_key })
+              : t('callset.config_missing')}
           {cfg.data.has_secret && <span className="ms-1 text-xs text-mute">{t('callset.has_secret')}</span>}
         </p>
         <p className="mt-1 text-sm" data-testid="callset-mode-state">{t(cfg.data.mode === 'embedded' ? 'callset.mode_embedded' : 'callset.mode_cloud')}</p>

@@ -87,7 +87,10 @@ describe('connect calls (8064)', () => {
     const u = userEvent.setup();
     const page = await screen.findByTestId('page-calls-settings');
     expect(within(page).getByTestId('callset-enabled')).not.toBeChecked();
-    expect(within(page).getByTestId('callset-config-state').textContent).toContain('Not configured');
+    // Embedded LiveKit is the default mode: ready with no cloud url/key entered (99996).
+    expect(within(page).getByTestId('callset-mode-state')).toBeInTheDocument();
+    expect(within(page).getByTestId('callset-embedded-state')).toBeInTheDocument();
+    expect(within(page).getByTestId('callset-config-state').textContent).not.toContain('Server ,');
     await u.click(within(page).getByTestId('callset-enabled'));
     await u.click(within(page).getByTestId('callset-save'));
     const dialog = await screen.findByTestId('callset-dialog');
@@ -97,6 +100,7 @@ describe('connect calls (8064)', () => {
     expect(await within(page).findByTestId('callset-enabled')).toBeChecked();
     await u.click(within(page).getByTestId('callset-config-open'));
     const cfgDialog = await screen.findByTestId('callset-config-dialog');
+    await u.selectOptions(within(cfgDialog).getByTestId('callset-mode'), 'cloud');
     await u.type(within(cfgDialog).getByTestId('callset-url'), 'wss://calls.example.test');
     await u.type(within(cfgDialog).getByTestId('callset-apikey'), 'test-key');
     await u.type(within(cfgDialog).getByTestId('callset-secret'), 'test-secret');

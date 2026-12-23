@@ -264,7 +264,7 @@ describe('hybrid mode list', () => {
       'POST /messages/threads/:id/members', 'POST /messages/uploads', 'PUT /me/presence', 'PUT /meetings/:id/minutes',
       'PUT /messages/threads/:id/prefs', 'POST /messages/actions/:id/task-proposals', 'GET /messages/threads/:id/task-proposals',
       'POST /messages/task-proposals/:id/withdraw', 'POST /messages/task-proposals/:id/link-task', 'GET /messages/task-proposals-for-task/:sub',
-      'PUT /settings/calls-config', 'PUT /settings/calls-features', 'PUT /settings/channels-features', 'PUT /settings/meetings-features', 'PUT /settings/messaging-features',
+      'PUT /settings/calls-config', 'DELETE /settings/calls-config', 'PUT /settings/calls-features', 'PUT /settings/channels-features', 'PUT /settings/meetings-features', 'PUT /settings/messaging-features',
       'DELETE /connect/advanced/e2e/keys/:id', 'DELETE /connect/ask/threads/:id', 'DELETE /messages/actions/:id/reactions',
       'DELETE /messages/threads/:id/external/guests/:sub', 'GET /connect/advanced/analytics/overview', 'GET /connect/advanced/context/threads',
       'GET /connect/advanced/e2e/keys', 'GET /connect/advanced/features', 'GET /connect/advanced/meetings/:id/actions',
