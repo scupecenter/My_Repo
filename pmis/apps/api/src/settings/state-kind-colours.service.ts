@@ -2,10 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { DbService } from '../db/db.service';
 import { AccessService } from '../access/access.service';
 import { z } from 'zod';
-import { ProblemException } from '../common/problem';
 
 export const stateKindColoursSchema = z.object({
-  colours: z.record(
+  colours: z.partialRecord(
     z.enum([
       'open',
       'progress',
@@ -53,13 +52,9 @@ export class StateKindColoursService {
 
   async save(input: z.infer<typeof stateKindColoursSchema>) {
     await this.access.requireAdmin('admin.settings', 'edit');
-    try {
-      const rows = await this.db.tx.$queryRaw<{ json: unknown }[]>`
-        SELECT public.admin_save_state_kind_colours(
-          ${JSON.stringify(input.colours)}::jsonb, ${input.reason}::text, ${input.version}::int) AS json`;
-      return rows[0]?.json;
-    } catch (e) {
-      throw new ProblemException(422, 'validation_failed', { detail: `DIAG: ${e instanceof Error ? e.message : String(e)}` });
-    }
+    const rows = await this.db.tx.$queryRaw<{ json: unknown }[]>`
+      SELECT public.admin_save_state_kind_colours(
+        ${JSON.stringify(input.colours)}::jsonb, ${input.reason}::text, ${input.version}::int) AS json`;
+    return rows[0]?.json;
   }
 }

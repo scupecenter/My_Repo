@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Put } from '@nestjs/common';
 import { StateKindColoursService, stateKindColoursSchema } from './state-kind-colours.service';
+import { parse } from '../common/zod';
 
 /** GET/PUT /settings/state-kind-colours (L4-4, m-12, m-13, P4-4). */
 @Controller('settings/state-kind-colours')
@@ -13,6 +14,6 @@ export class StateKindColoursController {
 
   @Put()
   save(@Body() body: unknown) {
-    return this.svc.save(stateKindColoursSchema.parse(body));
+    return this.svc.save(parse(stateKindColoursSchema, body));
   }
 }
