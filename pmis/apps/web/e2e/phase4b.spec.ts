@@ -110,7 +110,13 @@ for (const [locale, theme] of [['en', 'light'], ['ar', 'dark']] as const) {
     test('a person who is no lead reads the status updates but cannot write, and has no workload page', async ({ page }) => {
       await page.addInitScript(([l, t]) => { localStorage.setItem('sham.locale', l); localStorage.setItem('sham.theme', t); }, [locale, theme]);
       await login(page, 'engineer');
-      await answerAnnouncements(page); // the seed gives this account one blocking notice
+      // The seed gives this account one blocking notice. Wait for it to show before answering:
+      // answerAnnouncements only waits 5s for the first pop-up, and on a slow runner the pending
+      // query can land after that, leaving the modal overlay intercepting the nav click below
+      // until the test timeout (2026-12-23 #4282 Web: ar dark timed out on /my-work with the
+      // pop-up open, its en twin passing).
+      await expect(page.getByTestId('ann-popup')).toBeVisible();
+      expect(await answerAnnouncements(page)).toBe(1);
       await page.getByTestId('nav-status_updates').click();
       await expect(page.getByTestId('page-status-updates')).toBeVisible();
       await expect(page.getByTestId('status-new')).toHaveCount(0);

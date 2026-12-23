@@ -9,7 +9,6 @@ import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { APP_CONFIG, type AppConfig } from '../config/config';
 import { DbCallService } from '../db/db-call.service';
-import { DbService } from '../db/db.service';
 import { ExportDoorService } from '../exports/export-door.service';
 import { ExportSchedulesService } from '../exports/export-schedules.service';
 import { ImportProfileRegistry, openWorkbook } from '../imports/import-runner';
@@ -133,7 +132,6 @@ export class DocumentEngineService implements OnApplicationBootstrap, OnModuleDe
   private inflight: Promise<number> | null = null;
 
   constructor(
-    private readonly db: DbService,
     private readonly door: DbCallService,
     private readonly access: AccessService,
     private readonly templates: TemplatesService,
@@ -631,7 +629,7 @@ export class DocumentEngineService implements OnApplicationBootstrap, OnModuleDe
   private async duePass(): Promise<number> {
     const run = await this.runs.start('document_engine');
     try {
-      const due = await this.db.client.$transaction(async (tx) => {
+      const due = await this.door.clientTransaction(async (tx) => {
         await applyContext(tx, jobContext('document_engine'));
         const lock = await this.door.rowsIn<{ ok: boolean }>(tx, Prisma.sql`SELECT pg_try_advisory_xact_lock(hashtext('sham.document_engine_schedules')) AS ok`);
         if (!lock[0]?.ok) return [] as ScheduleRow[];
@@ -642,9 +640,9 @@ export class DocumentEngineService implements OnApplicationBootstrap, OnModuleDe
       for (const schedule of due) {
         const gos: (() => void)[] = [];
         try {
-          await this.db.client.$transaction(async (tx) => {
+          await this.door.clientTransaction(async (tx) => {
             await applyContext(tx, { ...jobContext('document_engine'), userId: schedule.owner_id });
-            return this.db.runIn(tx, async () => {
+            return this.door.runIn(tx, async () => {
               const auth = { user: { id: schedule.owner_id } } as unknown as AuthContext;
               const rule: ScheduleRule = {
                 cadence: schedule.cadence, hour: schedule.hour, minute: schedule.minute,

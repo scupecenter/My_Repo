@@ -781,6 +781,10 @@ export const REAL_API_AUTH_USERS = [
   // FR-8 (migration 1097): the scheduler registry (Logs > Job runs) and the settings registry.
   ['get', '/settings/job-registry'],
   ['put', '/settings/job-registry'],
+  ['get', '/settings/durable-jobs'],
+  ['put', '/settings/durable-jobs/settings'],
+  ['post', '/settings/durable-jobs/dead/:id/requeue'],
+  ['post', '/settings/durable-jobs/circuits/reset'],
   ['get', '/settings/loop-activation'],
   ['post', '/settings/loop-activation/:code/tests'],
   ['put', '/settings/loop-activation/:code'],
@@ -1996,6 +2000,15 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/integrations/inbound/sources/:id/files'],
   ['post', '/settings/integrations/inbound/files/:id/attach'],
   ['post', '/settings/integrations/inbound/files/:id/discard'],
+  // Unified suppression / connector self-healing (migration 12702).
+  ['get', '/settings/integrations/self-healing'],
+  ['put', '/settings/integrations/self-healing/settings'],
+  ['post', '/settings/integrations/self-healing/suppressions'],
+  ['post', '/settings/integrations/self-healing/suppressions/:id/release'],
+  ['post', '/settings/integrations/self-healing/dlq/replay'],
+  ['post', '/settings/integrations/self-healing/circuit-resets'],
+  ['post', '/settings/integrations/self-healing/runs'],
+  ['post', '/integrations/feedback/:channel'],
   ['post', '/inbound/:code/files'],
   ['post', '/inbound/:code'],
   // FT-27/FT-39/FT-34/FT-42/FT-43 (migration 4296; apps/api: integrations): external integration settings, SCIM provisioning, e-signature, sync webhooks and releases.
