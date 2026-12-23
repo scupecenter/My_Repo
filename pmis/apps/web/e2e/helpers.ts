@@ -63,7 +63,9 @@ export async function answerAnnouncements(page: Page, decision: 'agree' | 'disag
   let n = 0;
   for (;;) {
     const popup = page.getByTestId('ann-popup');
-    try { await popup.waitFor({ state: 'visible', timeout: n === 0 ? 5_000 : 1_500 }); } catch { return n; }
+    // The pop-up follows its own query after sign-in; under a loaded runner it can land well past 5s
+    // (2026-12-23 #3957/#4349 Web: helper returned 0, then the overlay intercepted every later click).
+    try { await popup.waitFor({ state: 'visible', timeout: n === 0 ? 30_000 : 10_000 }); } catch { return n; }
     const title = await page.getByTestId('ann-popup-title').textContent();
     if (decision === 'agree') await page.getByTestId('ann-popup-agree').click();
     else { await page.getByTestId('ann-popup-disagree').click(); await page.getByTestId('ann-popup-note').fill(note); await page.getByTestId('ann-popup-submit').click(); }
