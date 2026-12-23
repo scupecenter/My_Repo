@@ -25,6 +25,7 @@ const seed9735 = readFileSync(join(root, 'db', 'sql', '9735_ai_semantic_index.sq
 const seed99901 = readFileSync(join(root, 'db', 'sql', '99901_test2_transport_activation_pmo14.sql'), 'utf8');
 const seed99991 = readFileSync(join(root, 'db', 'sql', '99991_steering_connect_bridge_guard.sql'), 'utf8');
 const seed4298 = readFileSync(join(root, 'db', 'sql', '4298_automation_event_bus_order.sql'), 'utf8');
+const seed99995 = readFileSync(join(root, 'db', 'sql', '99981_durable_job_queue.sql'), 'utf8');
 const seed9919 = readFileSync(join(root, 'db', 'sql', '9919_manual_links_steering_proposals_absence_delegation.sql'), 'utf8');
 const seed12702 = readFileSync(join(root, 'db', 'sql', '12702_outbound_suppression_self_healing.sql'), 'utf8');
 
@@ -76,8 +77,8 @@ describe('job registry completeness (Report2 A2, 8040)', () => {
   it('the migration and its db/sql mirror are byte-identical', () => {
     expect(mirror).toBe(migration);
   });
-  it('1097 seeds plus 8040 seeds plus the 9920 engine-F seeds plus the 1662 ai_retention seed plus the 4297 automation_flows seed plus the 9673 pmo_ticks seed plus the 9649 pmo_report_schedules seed plus the 9734 ai_ask_memory seed plus the 9735 ai_semantic seeds plus the 12234 ai_visual_retention seed plus the 9968 sales_readiness seed plus the 9976 client_setup_overdue seed plus the 99901 ai48_triggers seed plus the 99988 zoom_sync seed plus the 99991 steering_committee seed plus the 4298 automation_event_bus seed (seeded OFF) plus the 9919 absence_delegation seed plus the 12702 connector_self_healing seed are exactly the canonical code list (9968 and the 9920 PMO/approval loops seeded OFF by design: wiring complete, activation is the admin decision)', () => {
-    const all = [...seeded(seed1097), ...seeded(migration), ...seeded(seed9920), ...seeded(seed1662), ...seeded(seed4297), ...seeded(seed9673), ...seeded(migration9649), ...seeded(seed9734), ...seeded(seed9735), ...seeded(seed12234), ...seeded(seed9968), ...seeded(seed9976), ...seeded(seed99988), ...seeded(seed99901), ...seeded(seed99991), ...seeded(seed4298), ...seeded(seed9919), ...seeded(seed12702)];
+  it('1097 seeds plus 8040 seeds plus the 9920 engine-F seeds plus the 1662 ai_retention seed plus the 4297 automation_flows seed plus the 9673 pmo_ticks seed plus the 9649 pmo_report_schedules seed plus the 9734 ai_ask_memory seed plus the 9735 ai_semantic seeds plus the 12234 ai_visual_retention seed plus the 9968 sales_readiness seed plus the 9976 client_setup_overdue seed plus the 99901 ai48_triggers seed plus the 99988 zoom_sync seed plus the 99991 steering_committee seed plus the 4298 automation_event_bus seed (seeded OFF) plus the 99995 durable_jobs seed plus the 9919 absence_delegation seed plus the 12702 connector_self_healing seed are exactly the canonical code list (9968 and the 9920 PMO/approval loops seeded OFF by design: wiring complete, activation is the admin decision)', () => {
+    const all = [...seeded(seed1097), ...seeded(migration), ...seeded(seed9920), ...seeded(seed1662), ...seeded(seed4297), ...seeded(seed9673), ...seeded(migration9649), ...seeded(seed9734), ...seeded(seed9735), ...seeded(seed12234), ...seeded(seed9968), ...seeded(seed9976), ...seeded(seed99988), ...seeded(seed99901), ...seeded(seed99991), ...seeded(seed4298), ...seeded(seed99995), ...seeded(seed9919), ...seeded(seed12702)];
     // pmo_ticks is seeded by both 9673 and 9920 and client_setup_overdue by both 9920 and 9976 (ON CONFLICT DO NOTHING keeps the first row): the two expected duplicates.
     expect(all.filter((c, i) => all.indexOf(c) !== i)).toEqual(['pmo_ticks', 'client_setup_overdue']);
     expect(new Set(JOB_REGISTRY_CODES).size).toBe(JOB_REGISTRY_CODES.length);

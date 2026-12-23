@@ -437,7 +437,7 @@ describe('hybrid mode list', () => {
       'GET /warehouse/reorder-limits', 'PUT /warehouse/reorder-limits/:id', 'GET /warehouse/rma',
       'GET /warehouse/rma/suppliers', 'GET /warehouse/rma/prefill', 'POST /warehouse/rma',
       'POST /warehouse/rma/:id/status', 'GET /warehouse/config-gaps', 'POST /warehouse/quarantine-exits',
-      'GET /settings/job-registry', 'PUT /settings/job-registry', 'GET /settings/loop-activation',
+      'GET /settings/job-registry', 'PUT /settings/job-registry', 'GET /settings/durable-jobs', 'PUT /settings/durable-jobs/settings', 'POST /settings/durable-jobs/dead/:id/requeue', 'POST /settings/durable-jobs/circuits/reset', 'GET /settings/loop-activation',
       'POST /settings/loop-activation/:code/tests', 'PUT /settings/loop-activation/:code', 'GET /settings/registry',
       'GET /settings/registry/completeness', 'POST /settings/registry', 'PUT /settings/registry/:key',
       'GET /number-sequences', 'POST /number-sequences', 'PATCH /number-sequences/:id',

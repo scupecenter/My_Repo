@@ -4,6 +4,8 @@ info:
   version: 0.15.99974
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.99995 (2026-12-22, migration 99981, mirror `db/sql/99981_durable_job_queue.sql`): the one durable job engine on PostgreSQL, no Redis: `durable_jobs` queue with atomic FOR UPDATE SKIP LOCKED claim across worker processes, transactional enqueue with a unique (queue, idempotency_key), lease + heartbeat + claim-token fencing, restart recovery on lease expiry, exponential-backoff retry, dead letter with audit, admin alert and audited requeue, pg_notify wake-up with polling fallback, job_registry code durable_jobs seeded ON. No new path, operation, permission key or role; the existing loops keep their doors.
+    - 0.15.99996 (2026-12-22, migration 99982, mirror `db/sql/99982_durable_job_circuit_settings.sql`): the durable job engine completed: a circuit breaker per (queue, kind) shared in the database (failure threshold opens it, the claim skips that kind without burning an attempt for the open seconds, half-open probes, success threshold closes it, audited and alerted transitions, admin reset), the full engine settings in the settings store under `jobs.durable` declared in the central registry (automation switch, concurrency, poll, lease, retention, default attempts, retry backoff base/cap and the circuit settings; defaults are the 99981 compiled-in values), and the admin monitor on Logs > Job runs. New paths: `GET /settings/durable-jobs` (`getDurableJobs`), `PUT /settings/durable-jobs/settings` (`setDurableJobSettings`, reason, version, audited `durable_job_settings_update`), `POST /settings/durable-jobs/dead/{id}/requeue` (`requeueDurableDeadJob`, reason, audited) and `POST /settings/durable-jobs/circuits/reset` (`resetDurableJobCircuit`, reason, audited). `admin.settings` edit in the database doors; no new permission key or role.
     - 0.15.99977 (2026-12-23, migration 99977, mirror `db/sql/99977_automation_flows_entry_holders_cross_register.sql`): the three proven differences of #4127 inside the existing automation_flows engine (4297/4298), no second engine and #4127 untouched. Audience `entry_holders` beside the six (resolved through `reg_entry_holders(register, region)` of the record); cross-register rules (`register_key` optional for `state_changed`/`record_idle`/`record_event` and the new `version_created`, still required for `date_reached`; a cross-register rule takes no conditions tree) with `armed_at` anti-flood (switching a rule on arms it then, off clears it; state/version triggers only see versions changed/created at or after `armed_at`, already-enabled rules armed at migration time); four seeded OFF starter rules (`starter-late-approval`, `starter-idle-entry`, `starter-returned`, `starter-weekly-status`, `is_starter` true, listed first). Preview now truly simulates a switched-off rule as if armed now and writes nothing. New `GET /register-records/{record_id}/automations` (`getRecordAutomations`): the record Automations tab, fired (any version of the entity) and watching (enabled rules of its register), for any reader of the record; a record the caller cannot read answers 404. No new table, permission, setting or mail kind.
     - 0.15.12702 (2026-12-23, items 03 + AUTO-01, migration 12702, mirror `db/sql/12702_outbound_suppression_self_healing.sql`): unified bounce/suppression for every outbound channel (in_app, email, sms, whatsapp, telegram, web_push, webhook, chat, custom_*) — one list, one policy (hard/complaint/dropped/invalid/blocked/unsubscribed/gone at once, soft after a threshold), signed provider feedback `POST /integrations/feedback/{channel}` (HMAC, off until enabled with a sealed secret), enqueue triggers plus claim-time checks on the outbound/mail/push workers, permanent send failures fed back automatically, and the #4375 mail-suppression list bridged in when present. Connector self-healing: the registered `connector_self_healing` job refreshes expiring OAuth tokens before use, probes open circuits, sweeps dead letters and expired suppressions and records health with audit/alert; 429/503 answers defer by bounded Retry-After/exponential backoff without burning attempts. Admin doors under `/settings/integrations/self-healing` (overview, settings, manual suppress/release, DLQ replay, circuit reset, run now), `admin.integrations` or `admin.settings`, reason, audited; new delegable right `integrations.edit`.
     - 0.15.99985 (2026-12-23, migration 99985, mirror `db/sql/99985_security_completion.sql`): security completion. Additive, off by default where a switch exists. Secret registry: `GET /settings/secrets` (only the secrets the caller may view, never a value) and `POST /settings/secrets/{key}/rotation` (step-up plus the secret's own edit permission, reason, audited `secret_rotated`; rewrap, generate-once for the bounce signing secret, or 409 `invalid_transition` for replace-on-its-own-screen). Mail bounce: `GET`/`PUT /settings/mail-bounce` and `POST /settings/mail-bounce/suppressions` (step-up, reason, audited), plus the public signed `POST /mail/bounce-webhook` (HMAC-SHA256 `x-mail-signature` over `<x-mail-timestamp>.<raw body>`, 5-minute window, rate-limited, one uniform 401 refusal). Build guard: `GET`/`PUT /settings/build-guard` (dispatch/exchange/release ceilings, token TTL, exact `server_url` origin allowlist, the one build repository) and `POST /settings/build-guard/verify-token` (step-up; proves the stored token is a fine-grained Actions-only PAT on that one repository, 422 with findings otherwise, every verdict audited as a build attempt).
@@ -39629,6 +39631,91 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/durable-jobs:
+    get:
+      tags: [settings]
+      operationId: getDurableJobs
+      summary: The durable job monitor (0.15.99996)
+      description: |
+        0.15.99996. Settings in force, the job_registry loop state, live counts per queue and status, every circuit breaker and the dead letter, for Logs > Job runs. Needs admin.settings edit in the database door. ETag of the settings version.
+      responses:
+        '200':
+          description: The monitor.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/durable-jobs/settings:
+    put:
+      tags: [settings]
+      operationId: setDurableJobSettings
+      summary: Save the durable job engine settings (admin.settings edit, reason, version, audited)
+      description: |
+        0.15.99996. The full settings object: automation switch, concurrency, poll interval, lease, retention, default max attempts, retry backoff base/cap and the circuit breaker settings. Every knob is range-validated in the database door, unknown keys are refused, a stale version answers 412, and the save is audited as durable_job_settings_update. Takes effect on the next worker tick, no restart.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Saved; the settings in force.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/durable-jobs/dead/{id}/requeue:
+    post:
+      tags: [settings]
+      operationId: requeueDurableDeadJob
+      summary: Requeue one dead-letter durable job (admin.settings edit, reason, audited)
+      description: |
+        0.15.99996. Attempts reset, due at once, reason audited as durable_job_requeue. Answers applied=false when the row is not in the dead letter.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: The requeue result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/durable-jobs/circuits/reset:
+    post:
+      tags: [settings]
+      operationId: resetDurableJobCircuit
+      summary: Reset one durable job circuit breaker (admin.settings edit, reason, audited)
+      description: |
+        0.15.99996. Closes and zeroes the (queue, kind) circuit so claiming resumes at once; audited as durable_job_circuit_reset. Answers applied=false when no such circuit exists.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: The reset result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/loop-activation:
     get:
       tags: [settings]
