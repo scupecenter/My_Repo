@@ -219,17 +219,26 @@ describe('approval engine (9920)', () => {
       // The scheduled hourly loop is fail-closed while the registry row is
       // OFF, then runs the same tick after activation (the loop-activation
       // screen 99984 is the admin door; here the row is flipped directly to
-      // prove the gate, and restored OFF in the finally below).
+      // prove the gate, and restored OFF in the finally below). The proof
+      // runs this loop's own gated pass, not the whole hourly step: the
+      // other loops work on every register, task and notice of the shared
+      // test database and wait for rows other test files hold (the
+      // notification-policy tick alone took 94 s on CI, see
+      // notification-policy-applied.test.ts), so two full policy steps
+      // cannot fit this test's limit and say nothing about this loop. The
+      // hourly wiring itself is pinned on the source below.
+      const jobsSource = readFileSync(resolve(process.cwd(), 'src/jobs/jobs.service.ts'), 'utf8');
+      expect(jobsSource).toContain('const approvalEscalation = await this.approvalEscalationTick();');
       const task2 = await makeTask(db, site, 'A4', 'in_approval');
       await db.query(
         `UPDATE task_instances SET ball_in_court_user_id = $1, updated_at = now() - interval '30 days' WHERE id = $2`,
         [holder.user.id, task2],
       );
-      const closedResult = await app.get(JobsService).runPolicyTick();
-      expect(closedResult?.approvalEscalation ?? 0).toBe(0);
+      const closedResult = await app.get(JobsService).runApprovalEscalationTick();
+      expect(closedResult).toBe(0);
       await db.query("UPDATE job_registry SET is_active = true WHERE code = 'approval_escalation'");
-      const result = await app.get(JobsService).runPolicyTick();
-      expect(result?.approvalEscalation ?? 0).toBeGreaterThanOrEqual(1);
+      const result = await app.get(JobsService).runApprovalEscalationTick();
+      expect(result).toBeGreaterThanOrEqual(1);
       const n2 = (await db.query(
         `SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND task_id = $2 AND kind = 'approval_escalation'`,
         [holder.user.id, task2],
