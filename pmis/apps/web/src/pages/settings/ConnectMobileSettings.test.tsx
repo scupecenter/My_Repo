@@ -4,6 +4,7 @@ import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
+import { mobileInstallUrl } from '@/api/mobileApp';
 
 const render = () =>
   renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>,
@@ -81,6 +82,9 @@ describe('Connect Mobile settings', () => {
     expect(screen.getByTestId('cmset-f-distribution-bundleId')).toHaveValue('app.sham.connect');
     expect(screen.getByTestId('mobile-app-android')).toHaveTextContent('mobile:connect-mobile-android');
     expect(screen.getByTestId('mobile-app-ios')).toHaveTextContent('mobile:connect-mobile-ios');
+    // No published release in the mock: no install QR yet.
+    expect(screen.queryByTestId('mobile-app-android-qr')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('mobile-app-ios-qr')).not.toBeInTheDocument();
     // Locked invariants.
     expect(screen.getByTestId('cmset-f-offline-approvalsOnlineOnly')).toBeChecked();
     expect(screen.getByTestId('cmset-f-offline-approvalsOnlineOnly')).toBeDisabled();
@@ -121,5 +125,13 @@ describe('Connect Mobile settings', () => {
     expect(screen.getByTestId('cmset-f-release-android-keyGeneration-enabled')).toBeDisabled();
     expect(screen.queryByTestId('cmset-keygen')).not.toBeInTheDocument();
     expect(screen.getByTestId('cmset-readonly')).toBeInTheDocument();
+  });
+});
+
+describe('mobile install link (QR target)', () => {
+  it('points at the system App Marketplace download door, never an external store', () => {
+    expect(mobileInstallUrl('android', 'https://pmis.example.test')).toMatch(/\/api\/v1\/connect-mobile\/app-releases\/android\/download$/);
+    expect(mobileInstallUrl('ios', 'https://pmis.example.test')).toMatch(/\/api\/v1\/connect-mobile\/app-releases\/ios\/download$/);
+    expect(mobileInstallUrl('android', 'https://pmis.example.test')).not.toMatch(/play\.google|apps\.apple/);
   });
 });

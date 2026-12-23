@@ -3,7 +3,7 @@ import { Smartphone } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink } from 'react-router-dom';
-import { downloadUrl, useMobileAppReleases, type MobileAppFile } from '@/api/mobileApp';
+import { downloadUrl, mobileInstallUrl, useMobileAppReleases, type MobileAppFile } from '@/api/mobileApp';
 import {
   connectMobileValue,
   deleteConnectMobileSigningKey,
@@ -25,6 +25,7 @@ import {
   type ConnectMobileSettings,
 } from '@/api/connectMobile';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { QrCode } from '@/components/TwoFactor';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
@@ -1500,7 +1501,9 @@ function MobileReleaseCards({ settings }: { settings: ConnectMobileSettings }) {
   const releases = useMobileAppReleases();
   const card = (file: MobileAppFile) => {
     const release = file === 'android' ? releases.android : releases.ios;
-    const url = downloadUrl(release);
+    // The install link is the system's own App Marketplace download door;
+    // a changelog URL (older manual releases) still wins when present.
+    const url = downloadUrl(release) ?? (release ? mobileInstallUrl(file) : null);
     const cardKey = file === 'android' ? settings.distribution.androidCardKey : settings.distribution.iosCardKey;
     const packages = file === 'android' ? settings.distribution.androidPackageTypes : settings.distribution.iosPackageTypes;
     return (
@@ -1512,9 +1515,19 @@ function MobileReleaseCards({ settings }: { settings: ConnectMobileSettings }) {
             <p className="mt-1 text-sm">{t('cmset.release_version')}: {release.version}</p>
             <p className="mt-1 text-sm">{t('cmset.release_status')}: {release.scan_status}</p>
             {url ? (
-              <a className="btn btn-accent mt-3 inline-block" href={url} target="_blank" rel="noreferrer">
-                {t('cmset.release_download')}
-              </a>
+              <>
+                <a className="btn btn-accent mt-3 inline-block" href={url} target="_blank" rel="noreferrer" data-testid={`mobile-app-${file}-download`}>
+                  {t('cmset.release_download')}
+                </a>
+                <div className="mt-3" data-testid={`mobile-app-${file}-qr`}>
+                  <p className="text-sm font-semibold">{t('cmset.release_qr')}</p>
+                  <p className="mt-1 text-sm text-mute">{t('cmset.release_qr_note')}</p>
+                  <div className="mt-2"><QrCode value={url} label={t('cmset.release_qr')} /></div>
+                  <p className="mt-2 break-all text-xs" dir="ltr" data-testid={`mobile-app-${file}-install-link`}>
+                    {t('cmset.release_install_link')}: {url}
+                  </p>
+                </div>
+              </>
             ) : (
               <p className="mt-3 text-sm text-mute">{t('cmset.release_not_published')}</p>
             )}
