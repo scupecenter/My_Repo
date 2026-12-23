@@ -65,7 +65,7 @@ const AiPlcExternal = lazy(() => import('@/pages/AiPlcExternal').then((m) => ({ 
 const PeopleAdminLayout = lazy(() => import('@/components/PeopleAdmin').then((m) => ({ default: m.PeopleAdminLayout })));
 const StaffRegistry = lazy(() => import('@/pages/StaffRegistry').then((m) => ({ default: m.StaffRegistry })));
 const Approvals = lazy(() => import('@/pages/Approvals').then((m) => ({ default: m.Approvals })));
-const AutomationApprove = lazy(() => import('@/pages/settings/AutomationSuite').then((m) => ({ default: m.AutomationApprove })));
+const AutomationApprove = lazy(() => import('@/pages/AutomationSuite').then((m) => ({ default: m.AutomationApprove })));
 const PendingDecisions = lazy(() => import('@/pages/PendingDecisions').then((m) => ({ default: m.PendingDecisions })));
 const Field = lazy(() => import('@/pages/Field').then((m) => ({ default: m.Field })));
 const PerfSettings = lazy(() => import('@/pages/PerfSettings').then((m) => ({ default: m.PerfSettings })));

@@ -15,6 +15,7 @@ import { Prisma } from '../generated/prisma/client';
 import { ExternalIntegrationsService } from '../integrations/external-integrations.service';
 import { checkWebhookUrl } from '../integrations/outbound.service';
 import { PdfService } from '../pdf/pdf.service';
+import { DbDoorService } from '../platform/db-door';
 import { TickingJobService } from '../platform/ticking-job.service';
 import {
   complianceHtml, effectiveSettings, leadBucket, manifestLines, minimalPdf, nightlyDue,
@@ -66,6 +67,7 @@ export class AutomationSuiteService extends TickingJobService {
     private readonly stepUp: StepUpService,
     private readonly external: ExternalIntegrationsService,
     private readonly pdf: PdfService,
+    private readonly dbDoor: DbDoorService,
     @Inject(APP_CONFIG) config: AppConfig,
   ) {
     super(db, 'AutomationSuite', config, TICK_MS);
@@ -81,18 +83,15 @@ export class AutomationSuiteService extends TickingJobService {
     return key;
   }
 
-  private async door<T>(sql: Prisma.Sql): Promise<T> {
-    const rows = await this.db.tx.$queryRaw<{ j: T }[]>(sql);
-    return rows[0]!.j;
+  private door<T>(sql: Prisma.Sql): Promise<T> {
+    return this.dbDoor.doorJ<T>(sql);
   }
 
   /** Job-context door for the scheduler (signed job, no person). */
   private async jobDoor<T>(sql: Prisma.Sql): Promise<T> {
-    return this.db.client.$transaction(async (tx) => {
-      await applyContext(tx, jobContext('automation_suite'));
-      const rows = await tx.$queryRaw<{ j: T }[]>(sql);
-      return rows[0]!.j;
-    });
+    const r = await this.dbDoor.doorJInOwnTransaction<T>(
+      async (tx) => { await applyContext(tx, jobContext('automation_suite')); }, sql);
+    return r as T;
   }
 
   private async settings(job = false): Promise<{ cfg: AutomationSuiteSettings; version: number; hasJira: boolean }> {
