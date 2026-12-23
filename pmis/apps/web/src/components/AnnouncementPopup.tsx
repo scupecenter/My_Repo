@@ -19,17 +19,14 @@ export function AnnouncementPopup() {
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [err, setErr] = useState<{ id: string; text: string } | null>(null);
   const item = q.data?.[0];
-  if (!item) {
-    // Settled-none marker: without it, "no announcement" and "the pending
-    // list has not loaded yet" render identically (nothing), so a caller
-    // waiting to answer the pop-up cannot tell them apart and may move on
-    // before the blocking dialog lands (2026-12-23 #4375 Web e2e: the
-    // helper's 5s wait expired under 4-shard load, then the overlay
-    // intercepted the next click in 4 tests). Withheld while a fetch is in
-    // flight, so a stale cached empty list from a previous account on the
-    // same page never reads as settled either.
-    return q.isSuccess && !q.isFetching ? <span hidden data-testid="ann-popup-none" /> : null;
-  }
+  // Deterministic state marker for the end-to-end helper: 'loading' until the pending list
+  // has actually been fetched and no refetch is in flight, 'open' while a pop-up shows,
+  // 'settled' when the fetched list is empty. Without it a caller can only guess with a
+  // fixed wait, and under CI load the pop-up landed after that guess expired and its
+  // overlay intercepted the next click for the whole test budget (#4371 Web, shard 3).
+  const state = item ? 'open' : q.isFetched && !q.isFetching ? 'settled' : 'loading';
+  const marker = <span hidden data-testid="ann-popup-state" data-state={state} />;
+  if (!item) return marker;
 
   const draft = drafts[item.id] ?? { mode: 'ask', note: '' };
   const set = (d: Partial<Draft>) => setDrafts((x) => ({ ...x, [item.id]: { ...draft, ...d } }));
@@ -48,6 +45,7 @@ export function AnnouncementPopup() {
   return (
     <Dialog.Root open modal>
       <Dialog.Portal>
+        {marker}
         <Dialog.Overlay className="fixed inset-0 z-[100] bg-scrim/70 backdrop-blur-[2px]" />
         <Dialog.Content data-testid="ann-popup" key={item.id}
           onEscapeKeyDown={(e) => e.preventDefault()} onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()} onFocusOutside={(e) => e.preventDefault()}
