@@ -51,6 +51,7 @@ const REGISTERED_WITH_ONSAVE: readonly string[] = [
   'ConnectAskSettings.tsx',
   'ConnectChannelThreadsSettings.tsx',
   'ConnectDraftsSettings.tsx',
+  'ConnectE2eSettings.tsx',
   'ConnectExternalSettings.tsx',
   'ConnectLinkPreviewsSettings.tsx',
   'ConnectPinsSettings.tsx',

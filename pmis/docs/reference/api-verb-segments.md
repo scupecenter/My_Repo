@@ -1,6 +1,6 @@
 # API verb segments — inventory and classification
 
-Measured 2026-12-18 (SKILLS-FIX-20261218-06), re-measured 2026-12-21 on the #4052 union tree after the Zoom/Slack routes entered it: the grown segments (`cancel`, `notify`, `start`, `test`) keep the classification of their existing rows below — the same workflow-transition and job/operation actions on the Zoom meeting and Slack notify resources — and the gate baseline was raised to the measured counts in the same change, as the gate prescribes. Previously re-measured 2026-12-20 on the #4060 union tree after main's integration-framework, data-reset, PMO-pack and Microsoft Teams routes entered it: the grown segments (`archive`, `cancel`, `compare`, `delete`, `disable`, `dispatch`, `download`, `grant`, `preview`, `refresh`, `resend`, `start`, `sync`, `test`) keep the classification of their existing rows below — the same workflow-transition, job/operation, file-transfer and auth/switch actions on the new resources — and the gate baseline was raised to the measured counts in the same change, as the gate prescribes. Scan: `@Controller` prefixes x literal `@Get/@Post/@Put/@Patch/@Delete` paths in `pmis/apps/api/src/**/*.controller.ts` — 1967 routes; inherited and template-literal routes are outside this scan. 121 distinct action segments, 468 route occurrences (66 segments / 264 occurrences in the first inventory, plus 55 segments / 185 occurrences found by the completion audit the same day, plus 19 occurrences on the union routes).
+Re-measured 2026-12-22 on the #4264 union tree: `approve` (device approval) and `revoke` (device revocation) grow by the Connect E2E device doors and `upgrade` enters for the one-way thread-to-E2E transition — the same workflow-transition classification as the rows below — and the gate baseline was raised to the measured counts in the same change, as the gate prescribes. Measured 2026-12-18 (SKILLS-FIX-20261218-06), re-measured 2026-12-21 on the #4052 union tree after the Zoom/Slack routes entered it: the grown segments (`cancel`, `notify`, `start`, `test`) keep the classification of their existing rows below — the same workflow-transition and job/operation actions on the Zoom meeting and Slack notify resources — and the gate baseline was raised to the measured counts in the same change, as the gate prescribes. Previously re-measured 2026-12-20 on the #4060 union tree after main's integration-framework, data-reset, PMO-pack and Microsoft Teams routes entered it: the grown segments (`archive`, `cancel`, `compare`, `delete`, `disable`, `dispatch`, `download`, `grant`, `preview`, `refresh`, `resend`, `start`, `sync`, `test`) keep the classification of their existing rows below — the same workflow-transition, job/operation, file-transfer and auth/switch actions on the new resources — and the gate baseline was raised to the measured counts in the same change, as the gate prescribes. Scan: `@Controller` prefixes x literal `@Get/@Post/@Put/@Patch/@Delete` paths in `pmis/apps/api/src/**/*.controller.ts` — 1967 routes; inherited and template-literal routes are outside this scan. 121 distinct action segments, 468 route occurrences (66 segments / 264 occurrences in the first inventory, plus 55 segments / 185 occurrences found by the completion audit the same day, plus 19 occurrences on the union routes).
 
 Verdict: every segment below is a legitimate action endpoint — a workflow transition, a job, a file transfer or an auth step with no CRUD resource to rename it to. Renaming any of them would break existing clients for no functional gain, so none is renamed. Growth is frozen instead: `pmis/tools/checks/check-verb-segments.mjs` (CI, rls-coverage job) fails when a count rises or a segment from its CANDIDATE_VERBS list (common action verbs not yet in the API) appears, until this inventory classifies it and the baseline is raised in the same change. New endpoints should prefer a resource noun; an action segment needs a row here first. Ambiguous noun/verb segments (report, review, score, view, index, match, stage, register, release, health) and hyphenated compound actions (act-on-behalf, bulk-assign, assign-tags) are outside the frozen set: they read as resources or compound names, and freezing them is a separate classification decision.
 
@@ -9,11 +9,11 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | Segment | Routes | Example |
 |---|---|---|
 | `submit` | 8 | `POST /import-batches/:id/submit` |
-| `approve` | 7 | `POST /contract-lifecycle/:id/amendments/:amendmentId/approve` |
+| `approve` | 8 | `POST /contract-lifecycle/:id/amendments/:amendmentId/approve` |
 | `reject` | 6 | `POST /connect/advanced/actions/:id/reject` |
 | `decide` | 13 | `POST /admin/attendance/entries/:id/decide` |
 | `apply` | 7 | `POST /contract-lifecycle/:id/amendments/:amendmentId/apply` |
-| `revoke` | 14 | `POST /dashboard/share-links/:id/revoke` |
+| `revoke` | 15 | `POST /dashboard/share-links/:id/revoke` |
 | `cancel` | 6 | `POST /meetings/:id/cancel` |
 | `claim` | 5 | `DELETE /daily-plans/:date/regions/:regionId/claim` |
 | `confirm` | 5 | `POST /auth/local/2fa/enrol/confirm` |
@@ -29,6 +29,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | `request` | 2 | `POST /auth/local/password-reset/request` |
 | `forward` | 1 | `POST /messages/actions/:id/forward` |
 | `leave` | 1 | `POST /messages/threads/:id/leave` |
+| `upgrade` | 1 | `POST /messages/threads/:id/e2e/upgrade` |
 
 ## Jobs and operations (start/inspect a unit of work)
 

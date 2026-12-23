@@ -48272,10 +48272,283 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/connect-e2e": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the Connect E2E door
+         * @description 0.15.9905 (migration 9631). Behind connect.features.e2e (off by default); the server stores public keys, certificates and per-device envelopes only and never sees a private key or a plaintext.
+         */
+        get: operations["getConnectE2eSettings"];
+        /**
+         * Change the Connect E2E door (System Admin, reason, If-Match)
+         * @description 0.15.9905 (migration 9631). Behind connect.features.e2e (off by default); the server stores public keys, certificates and per-device envelopes only and never sees a private key or a plaintext.
+         */
+        put: operations["setConnectE2eSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/e2e/identity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My identity key (public), its fingerprint, and whether a recovery backup exists
+         * @description 0.15.9905 (migration 9631). Behind connect.features.e2e (off by default); the server stores public keys, certificates and per-device envelopes only and never sees a private key or a plaintext.
+         */
+        get: operations["getE2eIdentity"];
+        put?: never;
+        /**
+         * Create my identity key (public key only; the private key never leaves the device)
+         * @description 0.15.9905 (migration 9631). Behind connect.features.e2e (off by default); the server stores public keys, certificates and per-device envelopes only and never sees a private key or a plaintext.
+         */
+        post: operations["createE2eIdentity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/e2e/identity/backup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save my recovery backup (an opaque client-encrypted blob the server cannot read)
+         * @description 0.15.9905 (migration 9631). Behind connect.features.e2e (off by default); the server stores public keys, certificates and per-device envelopes only and never sees a private key or a plaintext.
+         */
+        post: operations["saveE2eRecoveryBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/e2e/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My devices (fingerprints and states; the keys themselves live in the directory read)
+         * @description 0.15.9905 (migration 9631). Behind connect.features.e2e (off by default); the server stores public keys, certificates and per-device envelopes only and never sees a private key or a plaintext.
+         */
+        get: operations["listE2eDevices"];
+        put?: never;
+        /**
+         * Register this device (the first device self-certifies; later ones wait for approval)
+         * @description 0.15.9905 (migration 9631). Behind connect.features.e2e (off by default); the server stores public keys, certificates and per-device envelopes only and never sees a private key or a plaintext.
+         */
+        post: operations["registerE2eDevice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/e2e/devices/{device_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a pending device (an active device of mine must exist)
+         * @description 0.15.9905 (migration 9631). Behind connect.features.e2e (off by default); the server stores public keys, certificates and per-device envelopes only and never sees a private key or a plaintext.
+         */
+        post: operations["approveE2eDevice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/e2e/devices/{device_id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke one of my devices (a rotation follows on every thread it could read)
+         * @description 0.15.9905 (migration 9631). Behind connect.features.e2e (off by default); the server stores public keys, certificates and per-device envelopes only and never sees a private key or a plaintext.
+         */
+        post: operations["revokeE2eDevice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/e2e/directory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The pinned directory for people I share a thread with (identity + active devices)
+         * @description 0.15.9905 (migration 9631). Behind connect.features.e2e (off by default); the server stores public keys, certificates and per-device envelopes only and never sees a private key or a plaintext.
+         */
+        get: operations["getE2eDirectory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/threads/e2e": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start an encrypted thread (the client picks the thread id so the first message can be encrypted under it)
+         * @description 0.15.9905 (migration 9631). Behind connect.features.e2e (off by default); the server stores public keys, certificates and per-device envelopes only and never sees a private key or a plaintext.
+         */
+        post: operations["startE2eThread"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/threads/{thread_id}/e2e/upgrade": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upgrade a plain thread to encrypted (one-way; every participant needs an identity and an active device)
+         * @description 0.15.9905 (migration 9631). Behind connect.features.e2e (off by default); the server stores public keys, certificates and per-device envelopes only and never sees a private key or a plaintext.
+         */
+        post: operations["upgradeThreadToE2e"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/threads/{thread_id}/e2e/keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The channel key versions of a thread (envelopes only; the keys stay on the devices)
+         * @description 0.15.9905 (migration 9631). Behind connect.features.e2e (off by default); the server stores public keys, certificates and per-device envelopes only and never sees a private key or a plaintext.
+         */
+        get: operations["listE2eThreadKeys"];
+        put?: never;
+        /**
+         * Distribute a channel key version (a rotation is a fresh key at the next version)
+         * @description 0.15.9905 (migration 9631). Behind connect.features.e2e (off by default); the server stores public keys, certificates and per-device envelopes only and never sees a private key or a plaintext.
+         */
+        post: operations["distributeE2eThreadKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/threads/{thread_id}/e2e/replies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send an encrypted reply under a channel-key version the thread already has
+         * @description 0.15.9905 (migration 9631). Behind connect.features.e2e (off by default); the server stores public keys, certificates and per-device envelopes only and never sees a private key or a plaintext.
+         */
+        post: operations["replyE2eThread"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        E2eSettingsState: {
+            enabled?: boolean;
+            default_for_new_threads?: boolean;
+            allow_plain_threads?: boolean;
+            /** @description E2E may be used in direct threads. */
+            scope_direct?: boolean;
+            /** @description E2E may be used in channel/group threads. */
+            scope_channels?: boolean;
+            /**
+             * @description Key-recovery backup policy.
+             * @enum {string}
+             */
+            recovery_policy?: "required" | "optional" | "off";
+            version?: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            can_edit?: boolean;
+        };
+        /** @description One envelope per active device id, at most 200 */
+        E2eEnvelopes: {
+            [key: string]: {
+                epk: string;
+                nonce: string;
+                wrapped: string;
+            };
+        };
         DrillTrailStep: {
             label: string;
             path: string;
@@ -56688,6 +56961,8 @@ export interface components {
             pinned?: boolean;
             /** @description 0.15.9878: my own unsent draft of this thread; null when there is none or while connect.features.drafts is off. */
             draft?: components["schemas"]["MessageDraftMark"] | null;
+            /** @description 0.15.9905: an end-to-end encrypted thread; previews stay empty. */
+            e2e?: boolean;
         };
         MessageAttachment: {
             /** Format: uuid */
@@ -56771,6 +57046,10 @@ export interface components {
             thread_mark?: components["schemas"]["ChannelThreadMark"] | null;
             /** @description 0.15.9876; only while connect.features.link_previews is on; the sender-hidden and domain-filtered cards never reach the payload. */
             link_previews?: components["schemas"]["LinkPreview"][];
+            /** @description 0.15.9905: the body is ciphertext (base64url nonce || ciphertext); only a participant device can read it. */
+            e2e?: boolean;
+            /** @description 0.15.9905: the channel key version of an encrypted message; null on a plain one. */
+            key_version?: number | null;
         };
         /** @description 0.15.8056. Every key optional in a write (merged); all present in a read. */
         MessagingFeatures: {
@@ -57595,6 +57874,8 @@ export interface components {
             root_message_id?: string | null;
             /** @description 0.15.9878: my own unsent draft, for the composer restore; null when there is none or while connect.features.drafts is off. */
             my_draft?: components["schemas"]["MessageDraft"] | null;
+            /** @description 0.15.9905: an end-to-end encrypted thread (one-way upgrade; old plain messages stay readable). */
+            e2e?: boolean;
         };
         AnnouncementAudience: {
             /** @default false */
@@ -161516,6 +161797,487 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getConnectE2eSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The door state and who last changed it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        enabled?: boolean;
+                        default_for_new_threads?: boolean;
+                        allow_plain_threads?: boolean;
+                        /** @description E2E may be used in direct threads. */
+                        scope_direct?: boolean;
+                        /** @description E2E may be used in channel/group threads. */
+                        scope_channels?: boolean;
+                        /**
+                         * @description Key-recovery backup policy.
+                         * @enum {string}
+                         */
+                        recovery_policy?: "required" | "optional" | "off";
+                        version?: number;
+                        /** Format: date-time */
+                        updated_at?: string | null;
+                        updated_by?: components["schemas"]["UserRef"] | null;
+                        can_edit?: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setConnectE2eSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    value: {
+                        enabled?: boolean;
+                        default_for_new_threads?: boolean;
+                        allow_plain_threads?: boolean;
+                        /** @description E2E may be used in direct threads. */
+                        scope_direct?: boolean;
+                        /** @description E2E may be used in channel/group threads. */
+                        scope_channels?: boolean;
+                        /**
+                         * @description Key-recovery backup policy.
+                         * @enum {string}
+                         */
+                        recovery_policy?: "required" | "optional" | "off";
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The new door state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["E2eSettingsState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            412: components["responses"]["PreconditionFailed"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getE2eIdentity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The identity state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        has_identity?: boolean;
+                        identity_public_key?: string | null;
+                        identity_fingerprint?: string | null;
+                        has_recovery_backup?: boolean;
+                        /** Format: date-time */
+                        created_at?: string | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createE2eIdentity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    identity_public_key: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The identity state */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description The door is off */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The identity key is already set to a different key */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    saveE2eRecoveryBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    recovery_backup: string;
+                };
+            };
+        };
+        responses: {
+            /** @description { saved: true } */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listE2eDevices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description My devices, oldest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id?: string;
+                        fingerprint?: string;
+                        /** @enum {string} */
+                        state?: "pending" | "active" | "revoked";
+                        /** Format: date-time */
+                        created_at?: string;
+                        /** Format: date-time */
+                        approved_at?: string | null;
+                        /** Format: date-time */
+                        revoked_at?: string | null;
+                    }[];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    registerE2eDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    device_public_key: string;
+                    device_signing_public_key: string;
+                    certificate: string;
+                };
+            };
+        };
+        responses: {
+            /** @description { id } of the registered device */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    approveE2eDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description { approved: true } */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    revokeE2eDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description { revoked: true } */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getE2eDirectory: {
+        parameters: {
+            query: {
+                user_ids: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The directory entries (people without an identity are absent) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        users?: {
+                            /** Format: uuid */
+                            user_id?: string;
+                            identity_public_key?: string;
+                            identity_fingerprint?: string;
+                            devices?: {
+                                /** Format: uuid */
+                                id?: string;
+                                device_public_key?: string;
+                                device_signing_public_key?: string;
+                                certificate?: string;
+                                /** @enum {string} */
+                                state?: "pending" | "active" | "revoked";
+                                /** Format: date-time */
+                                created_at?: string;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    startE2eThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    thread_id: string;
+                    /** Format: uuid */
+                    to_user_id: string;
+                    subject: string;
+                    ciphertext: string;
+                    /** @enum {integer} */
+                    key_version: 1;
+                    envelopes: components["schemas"]["E2eEnvelopes"];
+                };
+            };
+        };
+        responses: {
+            /** @description The new thread, e2e true, the original carrying the ciphertext */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description The door is off, or the recipient is not someone I may message */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    upgradeThreadToE2e: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The thread, e2e true */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listE2eThreadKeys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Versions newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        versions?: {
+                            version?: number;
+                            envelopes?: components["schemas"]["E2eEnvelopes"];
+                            /** Format: date-time */
+                            created_at?: string;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    distributeE2eThreadKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    version: number;
+                    envelopes: components["schemas"]["E2eEnvelopes"];
+                };
+            };
+        };
+        responses: {
+            /** @description { version } */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description The version is not the next one, or the envelopes do not cover exactly the active devices */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    replyE2eThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    ciphertext: string;
+                    key_version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The thread with the new reply */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description The thread is not encrypted, or the key version is unknown */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
 }

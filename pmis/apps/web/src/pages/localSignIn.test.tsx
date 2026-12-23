@@ -276,7 +276,7 @@ describe('hybrid mode list', () => {
       'GET /messages/link-previews/features', 'GET /messages/pins/features', 'GET /messages/presence/features',
       'GET /messages/reactions/features', 'GET /messages/search/features', 'GET /messages/threads/:id/external',
       'GET /settings/connect-advanced', 'GET /settings/connect-ask', 'GET /settings/connect-channel-threads',
-      'GET /settings/connect-drafts', 'GET /settings/connect-external-channels', 'GET /settings/connect-link-previews',
+      'GET /settings/connect-drafts', 'GET /settings/connect-e2e', 'PUT /settings/connect-e2e', 'GET /messages/e2e/identity', 'POST /messages/e2e/identity', 'POST /messages/e2e/identity/backup', 'GET /messages/e2e/devices', 'POST /messages/e2e/devices', 'POST /messages/e2e/devices/:id/approve', 'POST /messages/e2e/devices/:id/revoke', 'GET /messages/e2e/directory', 'POST /messages/threads/e2e', 'POST /messages/threads/:id/e2e/upgrade', 'GET /messages/threads/:id/e2e/keys', 'POST /messages/threads/:id/e2e/keys', 'POST /messages/threads/:id/e2e/replies', 'GET /settings/connect-external-channels', 'GET /settings/connect-link-previews',
       'GET /settings/connect-pins', 'GET /settings/connect-presence', 'GET /settings/connect-search',
       'GET /settings/messaging-reactions', 'PATCH /connect/advanced/actions/:id', 'POST /connect/advanced/actions/:id/confirm',
       'POST /connect/advanced/actions/:id/reject', 'POST /connect/advanced/context/open', 'POST /connect/advanced/e2e/keys',
