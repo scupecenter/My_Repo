@@ -123,7 +123,7 @@ The checks GitHub requires for `main` are listed in [Contributing](CONTRIBUTING.
 
 ## 8. Numbers and how to recount them
 
-<!-- architecture-snapshot: {"migrations": 1043, "mirrors": 1043, "models": 238, "enums": 35, "paths": 2215, "operations": 2771, "apiDirs": 131, "webPages": 461, "apiTests": 853, "webTests": 710} -->
+<!-- architecture-snapshot: {"migrations": 1043, "mirrors": 1043, "models": 238, "enums": 35, "paths": 2215, "operations": 2771, "apiDirs": 131, "webPages": 462, "apiTests": 853, "webTests": 711} -->
 | Fact | Value on 2026-12-23 | Recount |
 |---|---|---|
 | Prisma migrations | 1043 folders, highest `99999` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
@@ -131,9 +131,9 @@ The checks GitHub requires for `main` are listed in [Contributing](CONTRIBUTING.
 | Prisma models and enums | 238 and 35 | `grep -c '^model ' pmis/apps/api/prisma/schema.prisma` |
 | API paths and operations | 2215 and 2771 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
 | API module folders | 131 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
-| Web pages | 461 entries in `pmis/apps/web/src/pages` | `ls pmis/apps/web/src/pages \| wc -l` |
+| Web pages | 462 entries in `pmis/apps/web/src/pages` | `ls pmis/apps/web/src/pages \| wc -l` |
 | API test files | 853 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
-| Web test files | 710 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
+| Web test files | 711 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
 
 These numbers are recounted by the architecture gate
 (`pmis/tools/quality/architecture/check-architecture.mjs`, C4-20261215-02);
