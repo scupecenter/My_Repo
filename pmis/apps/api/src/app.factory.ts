@@ -7,6 +7,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { appModuleFor } from './app.module';
 import { redactPathForLog } from './common/redact';
 import { methodNotAllowedMiddleware } from './common/method-not-allowed';
+import { heavyPayloadBudget, heavyReservationBytes, limit, parserLimitBytes } from './common/ops-limits';
 import { requestIdMiddleware, securityHeaders } from './common/request-id';
 import { MaintenanceService } from './settings/maintenance.service';
 import type { AppConfig } from './config/config';
@@ -43,7 +44,36 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
       request_id: (req as Request & { id?: string }).id ?? '',
     });
   });
-  // The document-reading AI feature carries one image as base64 JSON (10 MB decoded, ~14 MB on the wire); that one path gets a bigger parser, everything else stays at 100kb. Registered first: body-parser skips a request a parser already read.
+  // ARCH46-24: heavy-payload budget, enforced before any parser reads a body.
+  // Uploads (multer memoryStorage) and AI image JSON allocate in proportion to
+  // the declared size, so in-flight heavy bytes/concurrency are capped from
+  // Settings > Security > Limits (upload.heavy_*; 0 removes a cap). A refusal
+  // is 429 memory_budget_exceeded + Retry-After, before allocation, no writes.
+  app.use(`/${API_PREFIX}`, (req: Request, res: Response, next: NextFunction) => {
+    if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return next();
+    const ceiling = req.path.startsWith('/ai/visual-inspection')
+      ? parserLimitBytes(limit('upload.ai_visual_json_max_mb'), 1024 * 1024)
+      : req.path.startsWith('/ai/doc-reading')
+        ? parserLimitBytes(limit('upload.ai_doc_json_max_mb'), 1024 * 1024)
+        : Math.max(limit('upload.heavy_memory_budget_mb'), 64) * 1024 * 1024;
+    const reserve = heavyReservationBytes(req.headers['content-length'], req.headers['content-type'], ceiling);
+    if (reserve === null) return next();
+    const release = heavyPayloadBudget.tryAcquire(reserve);
+    if (release === null) {
+      new Logger('http').warn(`memory_budget_exceeded reserve=${reserve} path=${redactPathForLog(req.originalUrl)}`);
+      res.setHeader('Retry-After', '5');
+      res.status(429).json({ code: 'memory_budget_exceeded', detail: 'Too much upload/AI payload is already in flight; retry shortly.' });
+      return;
+    }
+    res.once('finish', release);
+    res.once('close', release);
+    return next();
+  });
+  // The document-reading AI feature carries one image as base64 JSON (10 MB decoded, ~14 MB on the wire); that one path gets a bigger parser, everything else stays small. Registered first: body-parser skips a request a parser already read.
+  // ARCH46-24: the ceilings are Settings > Security > Limits values read per
+  // request (upload.ai_doc_json_max_mb / upload.ai_visual_json_max_mb /
+  // upload.json_max_kb / upload.inbound_file_max_mb; 0 removes a ceiling), so
+  // a saved change applies to the next request without a restart.
   // TEST2-20261218-01: the two large parsers below run before the session guard, so a cheap
   // credential-presence + per-address pre-limit check runs first (same pattern as inbound files):
   // a request with no cookie and no bearer token never makes the server buffer megabytes.
@@ -75,8 +105,10 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
     next();
   };
   // The verify hook counts streamed bytes, so even a chunked body with no declared length is stopped at the
-  // saved cap while it arrives, not at the parser ceiling.
-  const aiJson = (capMb: () => number, ceiling: string) => json({
+  // saved cap while it arrives, not at the parser ceiling. Both cap systems apply together: the parser
+  // ceiling is the upload.* setting (Settings > Security > Limits, 0 removes it) and the verify hook stops
+  // at the files.limits cap (Settings > Data > Files and exports limits), so the stricter saved value wins.
+  const aiJson = (capMb: () => number, ceiling: number) => json({
     limit: ceiling,
     verify: (req: Request & { aiBodyBytes?: number }, _res: Response, buf: Buffer) => {
       req.aiBodyBytes = (req.aiBodyBytes ?? 0) + buf.length;
@@ -88,11 +120,13 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
       }
     },
   });
-  app.use(`/${API_PREFIX}/ai/doc-reading`, largeBodyPrecheck(() => fileLimit('ai_doc_json_max_mb')), aiJson(() => fileLimit('ai_doc_json_max_mb'), '128mb'));
+  app.use(`/${API_PREFIX}/ai/doc-reading`, largeBodyPrecheck(() => fileLimit('ai_doc_json_max_mb')),
+    aiJson(() => fileLimit('ai_doc_json_max_mb'), parserLimitBytes(limit('upload.ai_doc_json_max_mb'), 1024 * 1024)));
   // 12234 (ISDP-09): visual inspection carries up to 4 images as base64 JSON (10 MB each decoded); that path only.
-  app.use(`/${API_PREFIX}/ai/visual-inspection`, largeBodyPrecheck(() => fileLimit('ai_visual_json_max_mb')), aiJson(() => fileLimit('ai_visual_json_max_mb'), '256mb'));
+  app.use(`/${API_PREFIX}/ai/visual-inspection`, largeBodyPrecheck(() => fileLimit('ai_visual_json_max_mb')),
+    aiJson(() => fileLimit('ai_visual_json_max_mb'), parserLimitBytes(limit('upload.ai_visual_json_max_mb'), 1024 * 1024)));
   // ARCH46-24 (12624): the general JSON cap is the json_body_max_kb setting, checked on the declared length
-  // before the parser reads; the parser ceiling is the top of the range (1 MB), so a chunked body is bounded too.
+  // before the parser reads; the upload.json_max_kb parser ceiling below bounds a chunked body too.
   app.use(`/${API_PREFIX}`, (req: Request, res: Response, next: NextFunction) => {
     if (req.method === 'GET' || req.method === 'HEAD') return next();
     if (/^\/(ai\/(doc-reading|visual-inspection)|inbound|csp-report)(\/|$)/.test(req.path)) return next();
@@ -107,9 +141,18 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
   // 4296 + FT-14 (4263): rawBody (above) keeps the exact bytes next to the parsed body, so the HMAC-signed
   // integration webhooks (inbound sync, e-sign callback, GitHub, team/channel chat) verify over the bytes the provider sent.
   // Nest 12 owns the parser's verify hook when rawBody is on, so useBodyParser no longer accepts one.
-  app.useBodyParser('json', { limit: '1mb' }); // ceiling = top of the json_body_max_kb range; the precheck above enforces the saved value
   // SEC-3: browsers send CSP reports as application/csp-report or application/reports+json. Parsed on that one path only; every other route keeps JSON only.
   app.use(`/${API_PREFIX}/csp-report`, json({ type: ['application/csp-report', 'application/reports+json'], limit: '16kb' }));
+  // ARCH46-24: the general JSON ceiling is the upload.json_max_kb setting read
+  // per request (0 removes it). The verify hook keeps the exact bytes as
+  // rawBody, exactly what Nest's rawBody parser kept for HMAC webhooks; the
+  // Nest parser below then skips the already-read body and stays a backstop.
+  app.use(`/${API_PREFIX}`, (req: Request, res: Response, next: NextFunction) =>
+    json({
+      limit: parserLimitBytes(limit('upload.json_max_kb'), 1024),
+      verify: (r, _res, buf) => { (r as Request & { rawBody?: Buffer }).rawBody = Buffer.from(buf); },
+    })(req, res, next));
+  app.useBodyParser('json', { limit: parserLimitBytes(limit('upload.json_max_kb'), 1024) });
   // 4086: one file of an inbound push is sent as raw bytes to /inbound/:code/files only (8 MB); every other route keeps JSON only
   // The cheap checks (declared size, headers, per-address count) run before the body is read; the parser limit still stops an undeclared oversize while streaming (413).
   const filePreLimit = createPreLimiter(60);
@@ -119,7 +162,8 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
     if (bad === null) return next();
     res.status(bad).json({ code: bad === 413 ? 'payload_too_large' : bad === 429 ? 'rate_limited' : 'unauthenticated', detail: 'Not accepted.' });
   });
-  app.use(`/${API_PREFIX}/inbound`, raw({ type: 'application/octet-stream', limit: '8mb' }));
+  app.use(`/${API_PREFIX}/inbound`, (req: Request, res: Response, next: NextFunction) =>
+    raw({ type: 'application/octet-stream', limit: parserLimitBytes(limit('upload.inbound_file_max_mb'), 1024 * 1024) })(req, res, next));
   // 0146: while a project data reset runs, every route but the progress reads answers 503 (before the session guard and the request transaction)
   app.use(app.get(MaintenanceService).middleware());
   app.setGlobalPrefix(API_PREFIX);
