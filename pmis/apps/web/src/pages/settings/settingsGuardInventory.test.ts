@@ -11,7 +11,7 @@ const REGISTERED_WITH_ONSAVE: readonly string[] = [
   'AlertSettings.tsx', 'ApiTokens.tsx', 'ArchiveSettings.tsx', 'BiFeed.tsx', 'Calendar.tsx',
   'CapacitySettings.tsx', 'CommentThreadsSettings.tsx', 'ContractorPerfThresholds.tsx', 'ContractorRules.tsx',
   'DailyPlanSettings.tsx', 'DashboardSettings.tsx', 'DataQuality.tsx',
-  'DeriveRules.tsx', 'DisplaySettings.tsx', 'DocumentEngineSettings.tsx', 'DocumentMarksSettings.tsx', 'EmailIn.tsx',
+  'DeriveRules.tsx', 'DisplaySettings.tsx', 'DocumentMarksSettings.tsx', 'EmailIn.tsx',
   'EnginesSettings.tsx', 'FieldFormsSettings.tsx', 'FileLimitsSettings.tsx', 'FlowSettings.tsx', 'GecolOrderWarnings.tsx', 'GoalsSettings.tsx', 'GuestAccess.tsx',
   'HealthBands.tsx', 'Identity.tsx', 'Imports.tsx', 'IntegrationFramework.tsx', 'InterfaceSettings.tsx', 'KanbanWip.tsx', 'KnowledgeBaseSettings.tsx',
   'LinkFills.tsx', 'LoginPage.tsx', 'MailKinds.tsx', 'MailPolicy.tsx', 'MediaGeoSettings.tsx',

@@ -122,7 +122,8 @@ describe('document engine wiring (12703)', () => {
     }
     expect(mig).toContain('FORCE ROW LEVEL SECURITY');
     expect(mig).not.toMatch(/CREATE POLICY[^;]*TO PUBLIC/);
-    expect(mig).toContain('admin_set_document_engine_settings');
+    expect(mig).not.toContain('admin_set_document_engine_settings');
+    expect(mig).toContain('admin_save_setting');
     expect(mig).toContain('document_engine_schedules_due');
   });
 

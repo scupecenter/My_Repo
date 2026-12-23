@@ -155,55 +155,9 @@ BEGIN
     'can_edit', (public.app_actor_is_admin('settings', 'edit') AND public.app_actor_region_filter('settings', 'edit') IS NULL));
 END $$;
 
-CREATE OR REPLACE FUNCTION public.admin_set_document_engine_settings(p_value jsonb, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE cur jsonb; res jsonb; k text;
-BEGIN
-  -- grant-gate: System Admin (settings edit, all regions) with reason and If-Match; audited.
-  PERFORM public.calc_require_admin('settings', true);
-  PERFORM public.calc_require_reason(p_reason);
-  IF p_value IS NULL OR jsonb_typeof(p_value) <> 'object' THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/', 'invalid', 'The document engine settings are an object.')));
-  END IF;
-  FOREACH k IN ARRAY ARRAY['enabled','template_generation','import_enabled','master_import_enabled','export_enabled',
-      'scheduled_exports_enabled','unattended_schedules','require_preview_before_apply','require_approval',
-      'allow_rollback','mapping_wizard_enabled','cleanup_whitespace','cleanup_dates','cleanup_lists',
-      'notify_on_done','notify_on_failure'] LOOP
-    IF jsonb_typeof(p_value -> k) <> 'boolean' THEN
-      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/' || k, 'invalid', 'A switch must be true or false.')));
-    END IF;
-  END LOOP;
-  IF (p_value ->> 'rollback_window_hours') !~ '^[0-9]+$' OR (p_value ->> 'rollback_window_hours')::int NOT BETWEEN 1 AND 8760
-     OR (p_value ->> 'mapping_min_score_percent') !~ '^[0-9]+$' OR (p_value ->> 'mapping_min_score_percent')::int NOT BETWEEN 50 AND 100
-     OR (p_value ->> 'max_preview_rows') !~ '^[0-9]+$' OR (p_value ->> 'max_preview_rows')::int NOT BETWEEN 1 AND 1000
-     OR (p_value ->> 'max_schedules_per_user') !~ '^[0-9]+$' OR (p_value ->> 'max_schedules_per_user')::int NOT BETWEEN 1 AND 500
-     OR (p_value ->> 'schedule_min_interval_hours') !~ '^[0-9]+$' OR (p_value ->> 'schedule_min_interval_hours')::int NOT BETWEEN 1 AND 720
-     OR (p_value ->> 'audit_retention_days') !~ '^[0-9]+$' OR (p_value ->> 'audit_retention_days')::int NOT BETWEEN 30 AND 3650
-     OR (p_value ->> 'job_retention_days') !~ '^[0-9]+$' OR (p_value ->> 'job_retention_days')::int NOT BETWEEN 7 AND 3650 THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/', 'invalid', 'A numeric setting is outside its bounds.')));
-  END IF;
-  IF EXISTS (SELECT 1 FROM jsonb_object_keys(p_value) x WHERE x NOT IN (
-      'enabled','template_generation','import_enabled','master_import_enabled','export_enabled',
-      'scheduled_exports_enabled','unattended_schedules','require_preview_before_apply','require_approval',
-      'allow_rollback','rollback_window_hours','mapping_wizard_enabled','mapping_min_score_percent',
-      'cleanup_whitespace','cleanup_dates','cleanup_lists','max_preview_rows','max_schedules_per_user',
-      'schedule_min_interval_hours','audit_retention_days','job_retention_days','notify_on_done','notify_on_failure')) THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/', 'unknown_key', 'Unknown document engine setting.')));
-  END IF;
-  INSERT INTO public.settings (key, value, description, updated_at)
-  VALUES ('document_engine', public.document_engine_cfg(), '12703: the Unified Document & Template Engine settings.', now())
-  ON CONFLICT (key) DO NOTHING;
-  PERFORM 1 FROM public.settings WHERE key = 'document_engine' FOR UPDATE;
-  cur := public.document_engine_settings_json();
-  IF p_version IS NOT NULL AND p_version <> (cur ->> 'version')::int THEN PERFORM public.wf_err('precondition_failed'); END IF;
-  UPDATE public.settings SET value = p_value, updated_by = public.app_actor(), updated_at = clock_timestamp()
-  WHERE key = 'document_engine';
-  res := public.document_engine_settings_json();
-  PERFORM public.log_audit_write('document_engine_settings_update', 'setting', 'document_engine', cur, res, btrim(p_reason));
-  INSERT INTO public.document_engine_audit (action, detail, actor_id, reason)
-  VALUES ('settings_update', jsonb_build_object('version', res -> 'version'), public.app_actor(), btrim(p_reason));
-  RETURN res;
-END $$;
+-- Decision 520 guardrail 2: no per-key admin_set_* write door; the declared
+-- document_engine key is written through the one settings engine door
+-- (admin_save_setting, migration 9640) and declared in 99961.
 
 DROP TRIGGER IF EXISTS b_settings_document_engine ON public.settings;
 DROP TRIGGER IF EXISTS b_settings_document_engine_update ON public.settings;
@@ -220,7 +174,7 @@ DO $$ BEGIN
   IF to_regclass('public.settings_registry') IS NOT NULL THEN
     INSERT INTO public.settings_registry (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at)
     VALUES ('document_engine', 'data', 'object', '{"enabled": true}'::jsonb,
-            'admin_set_document_engine_settings', '/admin/settings/data/document-engine',
+            'admin_save_setting', '/admin/settings/data/document-engine',
             'Unified Document & Template Engine switches, preview/approval/rollback, mapping wizard, caps and retention (12703).',
             '12703', now())
     ON CONFLICT (key) DO UPDATE SET owner_door = EXCLUDED.owner_door, screen = EXCLUDED.screen,
@@ -454,7 +408,6 @@ DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY[
     'document_engine_cfg()', 'document_engine_settings_json()',
-    'admin_set_document_engine_settings(jsonb, text, integer)',
     'document_engine_job_json(public.document_engine_jobs)',
     'document_engine_job_record(text, text, text, text, text, text, jsonb)',
     'document_engine_job_stage(uuid, text, jsonb, text)',

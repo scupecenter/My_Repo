@@ -12,7 +12,6 @@ export interface DocumentEngineSettings {
   job_retention_days: number; notify_on_done: boolean; notify_on_failure: boolean;
   version: number; can_edit: boolean;
 }
-export type DocumentEngineSettingsInput = Omit<DocumentEngineSettings, 'version' | 'can_edit'>;
 
 export interface DocumentEngineCatalogue {
   settings: DocumentEngineSettings;
@@ -35,18 +34,6 @@ const KEY = 'document-engine';
 
 export const useDocumentEngineCatalogue = () =>
   useQuery({ queryKey: [KEY, 'catalogue'], queryFn: () => api.get<DocumentEngineCatalogue>('/document-engine/catalogue') });
-
-export const useDocumentEngineSettings = () =>
-  useQuery({ queryKey: [KEY, 'settings'], queryFn: () => api.get<DocumentEngineSettings>('/settings/document-engine') });
-
-export function useSaveDocumentEngineSettings() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (v: { version: number; body: DocumentEngineSettingsInput & { reason: string } }) =>
-      api.put<DocumentEngineSettings>('/settings/document-engine', { body: v.body, version: v.version }),
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: [KEY] }); },
-  });
-}
 
 export const useDocumentEngineSchedules = () =>
   useQuery({

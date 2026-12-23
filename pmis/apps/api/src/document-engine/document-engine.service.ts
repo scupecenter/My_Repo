@@ -4,11 +4,11 @@ import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { applyContext, jobContext } from '../common/context';
-import { mapDbError } from '../common/db-errors';
 import { parseIfMatch } from '../common/etag';
 import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { APP_CONFIG, type AppConfig } from '../config/config';
+import { DbCallService } from '../db/db-call.service';
 import { DbService } from '../db/db.service';
 import { ExportDoorService } from '../exports/export-door.service';
 import { ExportSchedulesService } from '../exports/export-schedules.service';
@@ -134,6 +134,7 @@ export class DocumentEngineService implements OnApplicationBootstrap, OnModuleDe
 
   constructor(
     private readonly db: DbService,
+    private readonly door: DbCallService,
     private readonly access: AccessService,
     private readonly templates: TemplatesService,
     private readonly imports: ImportService,
@@ -159,9 +160,8 @@ export class DocumentEngineService implements OnApplicationBootstrap, OnModuleDe
 
   // -------------------------------------------------------------- settings
   async settings(): Promise<DocumentEngineSettings & { version: number; can_edit: boolean }> {
-    const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> & { version: number; can_edit: boolean } }[]>(
+    const j = await this.door.json<Record<string, unknown> & { version: number; can_edit: boolean }>(
       Prisma.sql`SELECT document_engine_settings_json() AS j`);
-    const j = rows[0]!.j;
     return { ...normalizeDocumentEngineSettings(j), version: j.version, can_edit: j.can_edit };
   }
 
@@ -170,10 +170,15 @@ export class DocumentEngineService implements OnApplicationBootstrap, OnModuleDe
     const version = parseIfMatch(ifMatch);
     const b = parse(settingsSchema, raw);
     const { reason: why, ...value } = b;
-    const rows = await this.call<{ j: Record<string, unknown> & { version: number; can_edit: boolean } }>(
-      Prisma.sql`SELECT admin_set_document_engine_settings(${JSON.stringify(value)}::jsonb, ${why}::text, ${version}::int) AS j`);
-    const j = rows[0]!.j;
-    return { ...normalizeDocumentEngineSettings(j), version: j.version, can_edit: j.can_edit };
+    // Decision 520 guardrail 2: the declared key is written through the one
+    // settings engine door (admin_save_setting), never a per-key admin_set_* door.
+    await this.call(Prisma.sql`
+      SELECT admin_save_setting('document_engine'::text, 'global'::text, NULL::text, NULL::uuid, NULL::text,
+        ${JSON.stringify(value)}::jsonb, ${why}::text, ${version}::int) AS j`);
+    await this.door.rows(Prisma.sql`
+      SELECT log_audit_write('document_engine_settings_update', 'setting', 'document_engine', NULL,
+        ${JSON.stringify(value)}::jsonb, ${why}::text)`);
+    return this.settings();
   }
 
   private async requireSwitch(key: keyof DocumentEngineSettings, label: string): Promise<DocumentEngineSettings> {
@@ -353,7 +358,7 @@ export class DocumentEngineService implements OnApplicationBootstrap, OnModuleDe
 
   /** The alternative names of a register's columns, by column code (the same alias table the upload reads). */
   private async aliasesOf(registerKey: string): Promise<Map<string, string[]>> {
-    const rows = await this.db.tx.$queryRaw<{ code: string; import_aliases: string[] }[]>(
+    const rows = await this.door.rows<{ code: string; import_aliases: string[] }>(
       Prisma.sql`SELECT code, import_aliases FROM register_fields WHERE register_key = ${registerKey} AND cardinality(import_aliases) > 0`);
     return new Map(rows.map((r) => [r.code, r.import_aliases]));
   }
@@ -494,7 +499,7 @@ export class DocumentEngineService implements OnApplicationBootstrap, OnModuleDe
         ...u, suggestions: closestOptions(u.value, cols.find((c) => c.code === u.column)?.options ?? []),
       })),
     };
-    await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('import_wizard.analyse', 'template', ${t.template_id}::text, NULL, ${JSON.stringify({ rows: out.rows, mapped: mapping.filter((m) => m.source !== null).length })}::jsonb, NULL)`);
+    await this.door.rows(Prisma.sql`SELECT log_audit_write('import_wizard.analyse', 'template', ${t.template_id}::text, NULL, ${JSON.stringify({ rows: out.rows, mapped: mapping.filter((m) => m.source !== null).length })}::jsonb, NULL)`);
     return out;
   }
 
@@ -527,12 +532,12 @@ export class DocumentEngineService implements OnApplicationBootstrap, OnModuleDe
       }
       return out;
     });
-    const me = await this.db.tx.$queryRaw<{ employee_id: string | null }[]>(
+    const me = await this.door.rows<{ employee_id: string | null }>(
       Prisma.sql`SELECT employee_id FROM users WHERE id = ${auth.user.id}::uuid`);
     const buffer = await this.templates.build(t, t.columns, rows, {
       prefill: false, employeeId: me[0]?.employee_id?.trim() ?? null, issuedAt: new Date(),
     });
-    await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('import_wizard.file', 'template', ${t.template_id}::text, NULL, ${JSON.stringify({ rows: rows.length, fix_kinds: kinds ? [...kinds] : [...FIX_KINDS] })}::jsonb, NULL)`);
+    await this.door.rows(Prisma.sql`SELECT log_audit_write('import_wizard.file', 'template', ${t.template_id}::text, NULL, ${JSON.stringify({ rows: rows.length, fix_kinds: kinds ? [...kinds] : [...FIX_KINDS] })}::jsonb, NULL)`);
     return { buffer, fileName: `${t.template_id}_cleaned_${new Date().toISOString().slice(0, 10)}.xlsx` };
   }
 
@@ -560,7 +565,7 @@ export class DocumentEngineService implements OnApplicationBootstrap, OnModuleDe
   // -------------------------------------------------------------- schedules
   async listSchedules(_auth: AuthContext): Promise<unknown> {
     await this.requireSwitch('scheduled_exports_enabled', 'Scheduled exports');
-    const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT document_engine_schedules_json() AS j`);
+    const rows = await this.door.rows<{ j: unknown }>(Prisma.sql`SELECT document_engine_schedules_json() AS j`);
     // The legacy Master/report schedules stay visible beside the unified ones: nothing is hidden by unification.
     const legacy = await this.exportSchedules.list().catch(() => ({ items: [] as unknown[] }));
     return { items: (rows[0]!.j as { items: unknown[] }).items, legacy_export_schedules: legacy.items };
@@ -628,9 +633,9 @@ export class DocumentEngineService implements OnApplicationBootstrap, OnModuleDe
     try {
       const due = await this.db.client.$transaction(async (tx) => {
         await applyContext(tx, jobContext('document_engine'));
-        const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('sham.document_engine_schedules')) AS ok`;
+        const lock = await this.door.rowsIn<{ ok: boolean }>(tx, Prisma.sql`SELECT pg_try_advisory_xact_lock(hashtext('sham.document_engine_schedules')) AS ok`);
         if (!lock[0]?.ok) return [] as ScheduleRow[];
-        const rows = await tx.$queryRaw<{ j: ScheduleRow[] }[]>`SELECT document_engine_schedules_due() AS j`;
+        const rows = await this.door.rowsIn<{ j: ScheduleRow[] }>(tx, Prisma.sql`SELECT document_engine_schedules_due() AS j`);
         return rows[0]?.j ?? [];
       }, { maxWait: 10_000, timeout: 30_000 });
       let started = 0;
@@ -652,13 +657,13 @@ export class DocumentEngineService implements OnApplicationBootstrap, OnModuleDe
                   { kind: schedule.export_kind, format: schedule.format ?? undefined, params: schedule.params },
                   `document-engine-${schedule.id}-${schedule.next_run_at}`, undefined, (go) => { gos.push(go); });
                 const refId = out.mode === 'async' ? String((out.job as { id?: unknown })?.id ?? '') : null;
-                await this.db.tx.$queryRaw(Prisma.sql`
+                await this.door.rows(Prisma.sql`
                   SELECT document_engine_schedule_mark(${schedule.id}::uuid, ${refId}::text, NULL, ${next}::timestamptz)`);
                 await this.record(auth, 'scheduled_export', 'exported', 'export_job', refId, null, schedule.name,
                   { schedule_id: schedule.id, unattended: true, mode: out.mode });
               } catch (e) {
                 const msg = e instanceof Error ? e.message : 'failed';
-                await this.db.tx.$queryRaw(Prisma.sql`
+                await this.door.rows(Prisma.sql`
                   SELECT document_engine_schedule_mark(${schedule.id}::uuid, NULL, ${msg.slice(0, 300)}::text, ${next}::timestamptz)`);
                 gos.length = 0;
               }
@@ -681,14 +686,14 @@ export class DocumentEngineService implements OnApplicationBootstrap, OnModuleDe
   // -------------------------------------------------------------- jobs & audit
   async listJobs(_auth: AuthContext, q: Record<string, unknown>): Promise<unknown> {
     const limit = Math.min(Math.max(Number(q.limit ?? 50) || 50, 1), 200);
-    const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+    const rows = await this.door.rows<{ j: unknown }>(
       Prisma.sql`SELECT document_engine_jobs_json(${limit}::int) AS j`);
     return rows[0]!.j;
   }
 
   async listAudit(_auth: AuthContext, q: Record<string, unknown>): Promise<unknown> {
     const limit = Math.min(Math.max(Number(q.limit ?? 50) || 50, 1), 200);
-    const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+    const rows = await this.door.rows<{ j: unknown }>(
       Prisma.sql`SELECT document_engine_audit_json(${limit}::int) AS j`);
     return rows[0]!.j;
   }
@@ -760,19 +765,8 @@ export class DocumentEngineService implements OnApplicationBootstrap, OnModuleDe
       SELECT document_engine_job_stage(${job.id}::uuid, ${stage}::text, ${JSON.stringify(detail)}::jsonb, NULL)`);
   }
 
-  /** One door call with the database problem mapping the other doors use. */
+  /** One door call through DbCallService (decision 520 area 4: no raw SQL outside db/engines). */
   private async call<T>(sql: Prisma.Sql): Promise<T[]> {
-    await this.db.tx.$executeRaw`SAVEPOINT document_engine_call`;
-    try {
-      const rows = await this.db.tx.$queryRaw<T[]>(sql);
-      await this.db.tx.$executeRaw`RELEASE SAVEPOINT document_engine_call`;
-      return rows;
-    } catch (e) {
-      if (e instanceof ProblemException) throw e;
-      const p = mapDbError(e);
-      if (!p) throw e;
-      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT document_engine_call`;
-      throw p;
-    }
+    return this.door.guardedRows<T>(sql);
   }
 }

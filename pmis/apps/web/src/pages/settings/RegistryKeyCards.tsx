@@ -205,3 +205,88 @@ export function MasterOrderStatusCard() {
     </CardShell>
   );
 }
+
+const DE_BOOLS = [
+  'enabled', 'template_generation', 'import_enabled', 'master_import_enabled', 'export_enabled',
+  'scheduled_exports_enabled', 'unattended_schedules', 'require_preview_before_apply', 'require_approval',
+  'allow_rollback', 'mapping_wizard_enabled', 'cleanup_whitespace', 'cleanup_dates', 'cleanup_lists',
+  'notify_on_done', 'notify_on_failure',
+] as const;
+const DE_INTS: { key: string; min: number; max: number }[] = [
+  { key: 'rollback_window_hours', min: 1, max: 8760 },
+  { key: 'mapping_min_score_percent', min: 50, max: 100 },
+  { key: 'max_preview_rows', min: 1, max: 1000 },
+  { key: 'max_schedules_per_user', min: 1, max: 500 },
+  { key: 'schedule_min_interval_hours', min: 1, max: 720 },
+  { key: 'audit_retention_days', min: 30, max: 3650 },
+  { key: 'job_retention_days', min: 7, max: 3650 },
+];
+type DocumentEngineValue = Record<string, boolean | number>;
+
+/**
+ * document_engine (12703, declared in 99961): the complete switches of the Unified
+ * Document & Template Engine, rendered from its settings-registry declaration and
+ * written through the one settings engine door (decision 520 guardrail 2: no new
+ * settings page, no per-key write door). Defaults keep every existing door on.
+ */
+export function DocumentEngineSettingsCard() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const { q, item } = useRegistryKey('document_engine');
+  const save = useSaveSettingValue();
+  const [draft, setDraft] = useState<DocumentEngineValue | null>(null);
+  const [open, setOpen] = useState(false);
+  return (
+    <CardShell testid="page-document-engine-settings" title={t('documentEngine.settings_title')} note={t('documentEngine.settings_note')} q={q} item={item}>
+      {(it) => {
+        const cur = { ...(it.default as DocumentEngineValue), ...((it.current_value ?? {}) as DocumentEngineValue) };
+        const v: DocumentEngineValue = draft ?? cur;
+        const bad = DE_INTS.some((i) => {
+          const n = v[i.key] as number;
+          return typeof n !== 'number' || !Number.isInteger(n) || n < i.min || n > i.max;
+        });
+        const set = (k: string, val: boolean | number) => setDraft({ ...v, [k]: val });
+        const submit = (reason: string, done: (ok: boolean) => void) =>
+          save.mutate({ key: it.key, scope: 'global', value: v, reason, version: it.value_version },
+            { onSuccess: () => { toast(t('settings.audited')); setDraft(null); done(true); }, onError: () => done(false) });
+        return (
+          <>
+            <div className="flex flex-wrap gap-4">
+              {DE_BOOLS.map((k) => (
+                <label key={k} className="block text-sm">
+                  <span className="font-semibold">{t(`documentEngine.set_${k}`)}</span>
+                  <input type="checkbox" className="mt-1 block" data-testid={`document-engine-set-${k}`}
+                    checked={v[k] === true} onChange={(e) => set(k, e.target.checked)} />
+                  <span className="block max-w-xs text-xs text-mute">{t(`documentEngine.set_${k}_hint`)}</span>
+                </label>
+              ))}
+            </div>
+            <div className="flex flex-wrap gap-4">
+              {DE_INTS.map((i) => (
+                <label key={i.key} className="block text-sm">
+                  <span className="font-semibold">{t(`documentEngine.set_${i.key}`)}</span>
+                  <input type="number" dir="ltr" className="input mt-1 block w-32" min={i.min} max={i.max} step={1}
+                    data-testid={`document-engine-set-${i.key}`}
+                    value={Number.isFinite(v[i.key] as number) ? (v[i.key] as number) : ''}
+                    onChange={(e) => set(i.key, e.target.value === '' ? Number.NaN : Number(e.target.value))} />
+                  <span className="block max-w-xs text-xs text-mute">{t(`documentEngine.set_${i.key}_hint`, { min: i.min, max: i.max })}</span>
+                </label>
+              ))}
+            </div>
+            {bad && <p role="alert" className="text-xs text-lateInk" data-testid="document-engine-settings-invalid">{t('documentEngine.settings_invalid')}</p>}
+            <div className="flex gap-2">
+              <button type="button" className="btn btn-accent" data-testid="document-engine-settings-save"
+                disabled={!draft || bad} onClick={() => setOpen(true)}>{t('common.save')}</button>
+              <button type="button" className="btn" data-testid="document-engine-settings-discard"
+                disabled={!draft} onClick={() => setDraft(null)}>{t('common.cancel')}</button>
+            </div>
+            <UnsavedGuard scope="settings" dirty={!!draft && !bad} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => submit(reason, res))} />
+            <SaveDialog testid="document-engine-settings" title={t('documentEngine.settings_title')} open={open} onClose={() => setOpen(false)}
+              busy={save.isPending} error={save.isError ? save.error : null}
+              onSubmit={(reason) => submit(reason, (ok) => { if (ok) setOpen(false); })} />
+          </>
+        );
+      }}
+    </CardShell>
+  );
+}

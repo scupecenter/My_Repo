@@ -27,8 +27,9 @@ describe('Document engine settings (Settings > Data)', () => {
     await u.type(await screen.findByTestId('document-engine-settings-dialog-reason'), 'Quieter exports');
     await u.click(screen.getByTestId('document-engine-settings-dialog-submit'));
     await waitFor(() => expect(screen.getByTestId('document-engine-set-notify_on_done')).not.toBeChecked());
-    const cfg = await api.get<{ notify_on_done: boolean; version: number }>('/settings/document-engine');
-    expect(cfg.notify_on_done).toBe(false);
-    expect(cfg.version).toBeGreaterThan(1);
+    const reg = await api.get<{ items: { key: string; current_value: { notify_on_done: boolean }; value_version: number }[] }>('/settings/registry');
+    const item = reg.items.find((i) => i.key === 'document_engine')!;
+    expect(item.current_value.notify_on_done).toBe(false);
+    expect(item.value_version).toBeGreaterThan(0);
   }, T);
 });
