@@ -86327,7 +86327,7 @@ components:
       required: [text, language, provider]
       properties:
         text: { type: string }
-        language: { type: string, nullable: true }
+        language: { type: [string, 'null'] }
         provider: { type: string }
     VoiceTranslateInput:
       type: object
@@ -86343,7 +86343,7 @@ components:
       required: [text, source_language, target_language, provider]
       properties:
         text: { type: string }
-        source_language: { type: string, nullable: true }
+        source_language: { type: [string, 'null'] }
         target_language: { type: string }
         provider: { type: string }
     PaymentSettings:
