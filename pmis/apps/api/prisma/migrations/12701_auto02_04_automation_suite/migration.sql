@@ -471,6 +471,13 @@ BEGIN
     EXECUTE format('ALTER TABLE public.%I OWNER TO pmis_definer', t);
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO pmis_definer', t);
+    -- keep-classified tables: the reset role needs SELECT + UPDATE (data_reset_core check).
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
+      EXECUTE format('GRANT SELECT, UPDATE ON public.%I TO pmis_reset_owner', t);
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_reset_owner') THEN
+      EXECUTE format('GRANT SELECT, UPDATE ON public.%I TO sham_reset_owner', t);
+    END IF;
   END LOOP;
   FOREACH f IN ARRAY ARRAY[
     'auto_suite_can_read()', 'auto_suite_settings_json()', 'auto_suite_jira_secret()',

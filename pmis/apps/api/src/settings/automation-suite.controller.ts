@@ -3,6 +3,7 @@ import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth, ExternalCall } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
+import { downloadHeaders } from '../documents/naming';
 import { AutomationSuiteService } from '../automation-suite/automation-suite.service';
 
 /** AUTO-02/03/04 (migration 12701): predictive SLA alerts with one-tap approval,
@@ -64,10 +65,8 @@ export class AutomationSuiteController {
   @Get('automation-suite/compliance-packs/:id/pdf')
   async packPdf(@Param('id') id: string, @Res() res: Response) {
     const r = await this.svc.packPdf(id);
-    res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="compliance-pack-${id}.pdf"`);
+    downloadHeaders(res, { name: `compliance-pack-${id}.pdf`, contentType: 'application/pdf' });
     res.setHeader('X-Pack-Sha256', r.sha256);
-    res.setHeader('Cache-Control', 'no-store');
     res.send(r.pdf);
   }
 
