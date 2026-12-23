@@ -124,14 +124,14 @@ describe('ARCH46-32 governance on by default', () => {
     expect(g.evaluation.enabled).toBe(true);
     expect(g.evaluation.block_on_fail).toBe(false); // blocking is an admin switch once golden sets exist
     expect(g.evaluation.gate_on_change).toBe(true);
-    expect(g.routing.fallback_chain).toEqual(['local', 'external']);
+    expect(g.routing.fallback_chain).toEqual([]); // empty chain: the legacy fallback switch appends the other provider
     expect(g.registry.enabled).toBe(true);
     expect(g.versioning.enabled).toBe(true);
     expect(g.analytics.enabled).toBe(true);
     expect(g.feedback.enabled).toBe(true);
     expect(g.observability.enabled).toBe(true);
     expect(g.knowledge.enabled).toBe(true);
-    expect(g.knowledge.require_sources).toBe(true);
+    expect(g.knowledge.require_sources).toBe(false); // sourceless features stay legitimate; requiring sources is an admin switch
     expect(g.routing.enabled).toBe(true);
     expect(g.routing.sensitive_local_only).toBe(true);
     expect(g.capabilities.enabled).toBe(true);
