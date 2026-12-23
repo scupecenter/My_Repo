@@ -11,7 +11,12 @@
 //   3. Every registry row for a migration that is present in this tree names
 //      the same migration; rows for migrations in still-open pull requests
 //      are reservations and are not required to exist in this tree yet.
-//   4. The canonical PMO settings doors (pmo_settings_json /
+//   4. Every registry row names an owner, and no number is listed twice,
+//      even with the identical name: one row is the reservation.
+//   5. Every SQL mirror numbered 9600 or higher has a migration with the
+//      same number and name in this tree (no orphan mirror claiming a
+//      number no migration owns).
+//   6. The canonical PMO settings doors (pmo_settings_json /
 //      admin_save_pmo_settings) have exactly one definition text: every
 //      migration that defines them carries the identical canonical block
 //      whose home is migration 9677 (#3916).
@@ -58,11 +63,14 @@ if (!existsSync(REGISTRY)) {
 } else {
   const rows = new Map(); // number -> migration name in registry
   for (const line of readFileSync(REGISTRY, 'utf8').split('\n')) {
-    const m = line.match(/^\|\s*(\d{4,5})\s*\|\s*([a-z0-9_-]+)\s*\|/);
+    const m = line.match(/^\|\s*(\d{4,5})\s*\|\s*([a-z0-9_-]+)\s*\|\s*([^|]*)\|/);
     if (!m) continue;
     const num = Number(m[1]);
-    if (rows.has(num) && rows.get(num) !== m[2]) {
-      err(`registry collision: ${num} reserved for both ${rows.get(num)} and ${m[2]}`);
+    if (!m[3].trim()) err(`registry row without owner: ${num} ${m[2]} names no owner carrier`);
+    if (rows.has(num)) {
+      err(rows.get(num) !== m[2]
+        ? `registry collision: ${num} reserved for both ${rows.get(num)} and ${m[2]}`
+        : `registry duplicate row: ${num} ${m[2]} is listed twice; one row is the reservation`);
     }
     rows.set(num, m[2]);
   }
@@ -73,6 +81,19 @@ if (!existsSync(REGISTRY)) {
     } else if (!names.some((n) => n === `${num}_${rows.get(num)}`)
                && !(HISTORICAL_EXCEPTIONS.get(num) && names.every((n) => HISTORICAL_EXCEPTIONS.get(num).has(n)))) {
       err(`registry mismatch: ${num} is reserved for ${rows.get(num)} but this tree has ${names.join(', ')}`);
+    }
+  }
+}
+
+// --- orphan SQL mirrors in the reserved range -------------------------------
+const MIRROR_DIR = join(ROOT, 'pmis/db/sql');
+if (existsSync(MIRROR_DIR)) {
+  const migrationNames = new Set([...byNumber.values()].flat());
+  for (const file of readdirSync(MIRROR_DIR)) {
+    const m = file.match(/^(\d{4,5})_(.+)\.sql$/);
+    if (!m || Number(m[1]) < FIRST_RESERVED) continue;
+    if (!migrationNames.has(`${m[1]}_${m[2]}`)) {
+      err(`orphan mirror: pmis/db/sql/${file} has no migration ${m[1]}_${m[2]} in this tree`);
     }
   }
 }
