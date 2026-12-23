@@ -121,14 +121,40 @@ export class DocumentEngineController {
 
   @Post('mapping-preview')
   @HttpCode(200)
-  mappingPreview(@Body() body: unknown) {
-    return this.engine.mappingPreview(body);
+  mappingPreview(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.engine.mappingPreview(auth, body);
   }
 
   @Post('cleanup-preview')
   @HttpCode(200)
-  cleanupPreview(@Body() body: unknown) {
-    return this.engine.cleanupPreview(body);
+  cleanupPreview(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.engine.cleanupPreview(auth, body);
+  }
+
+  /**
+   * FR-16 import wizard (register templates): `mode=analyse` answers the
+   * proposal (column mapping, small fixes, unmatched list values with
+   * suggestions) as JSON; `mode=file` answers the cleaned .xlsx in the
+   * approved template's own form, with the fix kinds the person selected.
+   * Nothing is stored and no batch is started: the cleaned file goes through
+   * the normal upload. Needs import on templates, like the upload; audited.
+   */
+  @Post('templates/:templateId/wizard')
+  @HttpCode(200)
+  @UseInterceptors(UploadInterceptor)
+  async runWizard(
+    @Auth() auth: AuthContext, @Param('templateId') templateId: string,
+    @Upload() file: UploadedFile | undefined, @Body() body: unknown,
+    @Req() req: Request & { id?: string }, @Res({ passthrough: true }) res: Response,
+  ): Promise<unknown> {
+    if (!/^TPL-[A-Z0-9_-]{2,40}$/.test(templateId)) throw problems.notFound('This template does not exist.');
+    const mode = typeof body === 'object' && body !== null ? (body as { mode?: unknown }).mode : undefined;
+    if (mode === 'file') {
+      const { buffer, fileName } = await this.engine.wizardFile(auth, templateId, file, body, req.id);
+      downloadHeaders(res, { name: fileName, contentType: XLSX_MIME });
+      return new StreamableFile(buffer);
+    }
+    return this.engine.wizardAnalyse(auth, templateId, file, body, req.id);
   }
 
   @ExportAction()
@@ -160,25 +186,25 @@ export class DocumentEngineController {
   }
 
   @Get('schedules')
-  listSchedules() {
-    return this.engine.listSchedules();
+  listSchedules(@Auth() auth: AuthContext) {
+    return this.engine.listSchedules(auth);
   }
 
   @Post('schedules')
   @HttpCode(201)
-  createSchedule(@Body() body: unknown) {
-    return this.engine.saveSchedule(body);
+  createSchedule(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.engine.saveSchedule(auth, body);
   }
 
   @Put('schedules/:id')
-  updateSchedule(@Param('id') id: string, @Body() body: unknown) {
+  updateSchedule(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
     const b = body && typeof body === 'object' && !Array.isArray(body) ? { ...(body as Record<string, unknown>), id } : body;
-    return this.engine.saveSchedule(b);
+    return this.engine.saveSchedule(auth, b);
   }
 
   @Delete('schedules/:id')
-  deleteSchedule(@Param('id') id: string) {
-    return this.engine.deleteSchedule(id);
+  deleteSchedule(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.engine.deleteSchedule(auth, id);
   }
 
   @ExportAction()
@@ -189,12 +215,12 @@ export class DocumentEngineController {
   }
 
   @Get('jobs')
-  listJobs(@Query() q: Record<string, unknown>) {
-    return this.engine.listJobs(q);
+  listJobs(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.engine.listJobs(auth, q);
   }
 
   @Get('audit')
-  listAudit(@Query() q: Record<string, unknown>) {
-    return this.engine.listAudit(q);
+  listAudit(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.engine.listAudit(auth, q);
   }
 }

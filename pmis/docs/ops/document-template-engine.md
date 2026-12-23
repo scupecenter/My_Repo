@@ -23,16 +23,35 @@ preview and scheduled exports of any export kind.
 4. **Approve / apply** — `POST .../submit` and `POST .../decisions` delegate
    to the pipeline's submit/decide, inside the request transaction, with the
    existing entry/review permissions and region rules.
+   `require_preview_before_apply` is enforced: submit, an approving decision
+   and Master apply are refused while the batch/run is still staged and this
+   caller has not seen its preview/diff through the engine (the preview is
+   recorded in the unified job detail). `require_approval` is enforced: an
+   approving decision cannot run straight from the staged preview, and direct
+   approval (`admin_approve`, Master `approve_directly`) is refused.
 5. **Rollback** — `POST .../rollback` delegates to the pipeline undo door
-   (step-up inside), gated by `allow_rollback`.
+   (step-up inside), gated by `allow_rollback` and by
+   `rollback_window_hours` counted from the recorded apply time.
 6. **Master import** — `POST /document-engine/master-imports`, `GET .../{id}`,
    `GET .../{id}/diffs`, `POST .../{id}/apply` delegate to
    `MasterImportService`.
-7. **Wizard preview** — `POST /document-engine/mapping-preview` (exact, alias,
-   then similar headers at `mapping_min_score_percent`) and
-   `POST /document-engine/cleanup-preview` (whitespace, dates, numbers,
-   yes/no, list matching with suggestions). Both store nothing; the stored
-   import still runs the guarded pipeline.
+7. **Import wizard (FR-16)** — `POST /document-engine/templates/{templateId}/wizard`
+   with a multipart file and `mode`: `analyse` checks the file with the Excel
+   package guard, reads it in the isolated reader, scans the first 10 rows for
+   the header row, and answers the mapping proposal (exact, alias from
+   `register_fields.import_aliases`, then similar at
+   `mapping_min_score_percent`), fix counts with examples and unmatched list
+   values with suggestions; the person's edited mapping is accepted and
+   re-analysed. `file` answers the cleaned workbook in the approved
+   template's own form with the selected fix kinds (whitespace, date, number,
+   yes_no, list) applied. Both need import on templates and write
+   `import_wizard.analyse` / `import_wizard.file` audit rows; nothing is
+   stored and no batch is started, so the cleaned file goes through the
+   normal guarded upload. The Data hub screen carries the full wizard
+   (template, file, analyse, edit mapping, choose fixes, unmatched values,
+   download, settings link). `POST /document-engine/mapping-preview` and
+   `POST /document-engine/cleanup-preview` remain the JSON previews behind it,
+   behind the same permission.
 8. **Export** — `POST /document-engine/exports`, `GET /document-engine/exports`,
    `GET /document-engine/exports/{id}/download` delegate to the one export
    door, so each kind keeps its permission, owner, audit and expiry rules.

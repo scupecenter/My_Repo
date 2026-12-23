@@ -48415,6 +48415,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/document-engine/templates/{templateId}/wizard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["runDocumentEngineImportWizard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/document-engine/exports": {
         parameters: {
             query?: never;
@@ -48547,6 +48563,33 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        DocumentEngineWizardAnalysis: {
+            template_id?: string;
+            sheet?: string;
+            header_row?: number;
+            rows?: number;
+            settings?: {
+                [key: string]: unknown;
+            };
+            mapping?: {
+                code?: string;
+                header?: string;
+                source?: number | null;
+                source_header?: string | null;
+                how?: "exact" | "alias" | "similar" | null;
+                score?: number;
+            }[];
+            source_headers?: string[];
+            unmapped_source?: {
+                [key: string]: unknown;
+            }[];
+            fixes?: {
+                [key: string]: unknown;
+            }[];
+            unmatched_values?: {
+                [key: string]: unknown;
+            }[];
+        };
         DrillTrailStep: {
             label: string;
             path: string;
@@ -161871,6 +161914,56 @@ export interface operations {
             200: {
                 headers: { [name: string]: unknown };
                 content: { "application/json": Record<string, never> };
+            };
+        };
+    };
+    runDocumentEngineImportWizard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    file: string;
+                    mode: "analyse" | "file";
+                    mapping?: string;
+                    fix_kinds?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The analysis (mode=analyse) or the cleaned workbook (mode=file). */
+            200: {
+                headers: { [name: string]: unknown };
+                content: {
+                    "application/json": components["schemas"]["DocumentEngineWizardAnalysis"];
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            /** @description A signed-in user is required. */
+            401: {
+                headers: { [name: string]: unknown };
+                content?: never;
+            };
+            /** @description Forbidden by permission (import on templates) or an engine switch. */
+            403: {
+                headers: { [name: string]: unknown };
+                content?: never;
+            };
+            /** @description The template does not exist or is not active. */
+            404: {
+                headers: { [name: string]: unknown };
+                content?: never;
+            };
+            /** @description The file is not accepted, has no header row, or the template is not a register template. */
+            422: {
+                headers: { [name: string]: unknown };
+                content?: never;
             };
         };
     };

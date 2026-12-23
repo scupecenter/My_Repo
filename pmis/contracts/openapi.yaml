@@ -66536,6 +66536,69 @@ paths:
           description: A signed-in user is required.
         '403':
           description: Forbidden by permission or an engine switch.
+  /document-engine/templates/{templateId}/wizard:
+    post:
+      tags: [document-engine]
+      operationId: runDocumentEngineImportWizard
+      summary: FR-16 import wizard on a register template - analyse an .xlsx or download the cleaned file (12703).
+      description: >-
+        Multipart form with the file and mode. mode=analyse answers the column
+        mapping proposal (exact, alias from import_aliases, then similar at the
+        configured score, header row scanned within the first 10 rows), fix
+        counts with examples and unmatched list values with suggestions; the
+        person's edited mapping (JSON object of column code to source index or
+        null) is accepted and re-analysed. mode=file answers the cleaned .xlsx
+        in the approved template's own form with the selected fix_kinds
+        (whitespace, date, number, yes_no, list) applied. The file is checked
+        by the Excel package guard and read in the isolated reader; nothing is
+        stored and no batch is started, so the cleaned file goes through the
+        normal guarded upload. Needs import on templates; both modes are
+        audited (import_wizard.analyse / import_wizard.file).
+      parameters:
+      - name: templateId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, mode]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                mode:
+                  type: string
+                  enum: [analyse, file]
+                mapping:
+                  type: string
+                  description: JSON object of template column code to source column index (0-based) or null.
+                fix_kinds:
+                  type: string
+                  description: Comma-separated fix kinds for mode=file; absent means every kind switched on.
+      responses:
+        '200':
+          description: The analysis (mode=analyse) or the cleaned workbook (mode=file).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentEngineWizardAnalysis'
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission (import on templates) or an engine switch.
+        '404':
+          description: The template does not exist or is not active.
+        '422':
+          description: The file is not accepted, has no header row, or the template is not a register template.
   /document-engine/exports:
     post:
       tags: [document-engine]
@@ -94176,6 +94239,60 @@ components:
         requested_by: { type: [object, 'null'], additionalProperties: true }
         mine: { type: boolean }
         second_approved: { type: boolean }
+    DocumentEngineWizardAnalysis:
+      type: object
+      properties:
+        template_id:
+          type: string
+        sheet:
+          type: string
+        header_row:
+          type: integer
+        rows:
+          type: integer
+        settings:
+          type: object
+          additionalProperties: true
+        mapping:
+          type: array
+          items:
+            type: object
+            properties:
+              code:
+                type: string
+              header:
+                type: string
+              source:
+                type: integer
+                nullable: true
+              source_header:
+                type: string
+                nullable: true
+              how:
+                type: string
+                nullable: true
+                enum: [exact, alias, similar, null]
+              score:
+                type: number
+        source_headers:
+          type: array
+          items:
+            type: string
+        unmapped_source:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        fixes:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        unmatched_values:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
     DocumentEngineSettingsUpdate:
       type: object
       required: [reason, enabled, template_generation, import_enabled, master_import_enabled, export_enabled, scheduled_exports_enabled, unattended_schedules, require_preview_before_apply, require_approval, allow_rollback, rollback_window_hours, mapping_wizard_enabled, mapping_min_score_percent, cleanup_whitespace, cleanup_dates, cleanup_lists, max_preview_rows, max_schedules_per_user, schedule_min_interval_hours, audit_retention_days, job_retention_days, notify_on_done, notify_on_failure]

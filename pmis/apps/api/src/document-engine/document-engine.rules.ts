@@ -203,7 +203,12 @@ export interface WizardColumn {
   code: string;
   header: string;
   type: string;
+  /** Template column kind (site, record_type, field, custom, record_id, info, task); derived/id/info columns are never mapped. */
+  kind?: string;
   options?: string[];
+  derived?: boolean;
+  multiple?: boolean;
+  allow_other?: boolean;
 }
 
 export type MapHow = 'exact' | 'alias' | 'similar';
@@ -273,13 +278,15 @@ export function mapColumns(
   const out: ColumnMatch[] = cols.map((c) => ({
     code: c.code, header: c.header, source: null, source_header: null, how: null, score: 0,
   }));
-  // Pass 1: exact. Pass 2: alias. Pass 3: similar, best score first.
+  const mappable = (c: WizardColumn): boolean => !c.derived && c.kind !== 'record_id' && c.kind !== 'info';
+  // Pass 1: exact (header or column code). Pass 2: alias. Pass 3: similar, best score first.
   cols.forEach((c, i) => {
-    const idx = foldedSources.findIndex((h, j) => h === fold(c.header) && !used.has(j));
+    if (!mappable(c)) return;
+    const idx = foldedSources.findIndex((h, j) => h !== '' && (h === fold(c.header) || h === fold(c.code)) && !used.has(j));
     if (idx >= 0 && take(idx)) Object.assign(out[i]!, { source: idx, source_header: sourceHeaders[idx], how: 'exact', score: 1 });
   });
   cols.forEach((c, i) => {
-    if (out[i]!.source !== null) return;
+    if (!mappable(c) || out[i]!.source !== null) return;
     for (const alias of aliasesByCode.get(c.code) ?? []) {
       const idx = foldedSources.findIndex((h, j) => h === fold(alias) && !used.has(j));
       if (idx >= 0 && take(idx)) {
@@ -289,12 +296,20 @@ export function mapColumns(
     }
   });
   const similar: { i: number; j: number; score: number }[] = [];
+  const contained = (a: string, b: string): boolean => {
+    const x = fold(a).split(' ').filter(Boolean);
+    const y = fold(b).split(' ').filter(Boolean);
+    if (!x.length || !y.length) return false;
+    const [short, long] = x.length <= y.length ? [x, y] : [y, x];
+    return short.every((w) => long.includes(w)) && short.join('').length >= 3;
+  };
   cols.forEach((c, i) => {
-    if (out[i]!.source !== null) return;
+    if (!mappable(c) || out[i]!.source !== null) return;
     sourceHeaders.forEach((h, j) => {
-      if (used.has(j)) return;
-      const score = likeness(c.header, h);
-      if (score >= minScore) similar.push({ i, j, score });
+      if (used.has(j) || !h.trim()) return;
+      const names = [c.header, ...(aliasesByCode.get(c.code) ?? [])];
+      const score = names.some((n) => contained(n, h)) ? Math.max(0.8, minScore) : Math.max(...names.map((n) => likeness(n, h)));
+      if (score >= minScore) similar.push({ i, j, score: Math.round(score * 1000) / 1000 });
     });
   });
   similar.sort((a, b) => b.score - a.score);
@@ -311,17 +326,38 @@ export interface CellFix { kind: FixKind; before: string; after: string }
 export interface CleanedCell { value: unknown; fixes: CellFix[]; unmatched: boolean }
 export interface CleanOptions { whitespace: boolean; dates: boolean; lists: boolean }
 
-/** Parse a day written as YYYY-MM-DD, DD/MM/YYYY or DD-MM-YYYY; null otherwise. */
+const MONTHS: Record<string, number> = {
+  jan: 1, january: 1, feb: 2, february: 2, mar: 3, march: 3, apr: 4, april: 4, may: 5, jun: 6, june: 6,
+  jul: 7, july: 7, aug: 8, august: 8, sep: 9, sept: 9, september: 9, oct: 10, october: 10, nov: 11,
+  november: 11, dec: 12, december: 12,
+};
+
+/** Arabic-Indic and Eastern Arabic digits as Latin digits, so ٢٣/١٢/٢٠٢٦ reads as a day. */
+export function toLatinDigits(text: string): string {
+  return text.replace(/[\u0660-\u0669\u06f0-\u06f9]/g, (d) => {
+    const c = d.charCodeAt(0);
+    return String(c >= 0x6f0 ? c - 0x6f0 : c - 0x660);
+  });
+}
+
+/**
+ * Parse a day as YYYY-MM-DD: ISO, day-first DD/MM/YYYY (the project works day
+ * first), DD-MM-YYYY, 12 Mar 2026 and Mar 12, 2026; null otherwise.
+ */
 export function parseDay(text: string): string | null {
-  const t = text.trim();
-  let m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(t);
+  const t = toLatinDigits(text).trim().replace(/\s+/g, ' ');
+  let m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[ T].*)?$/.exec(t);
   if (m) return isoDay(Number(m[1]), Number(m[2]), Number(m[3]));
-  m = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec(t);
+  m = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/.exec(t);
   if (m) return isoDay(Number(m[3]), Number(m[2]), Number(m[1]));
+  m = /^(\d{1,2})[ -]([A-Za-z]{3,9})[ ,-]+(\d{4})$/.exec(t);
+  if (m && MONTHS[m[2]!.toLowerCase()]) return isoDay(Number(m[3]), MONTHS[m[2]!.toLowerCase()]!, Number(m[1]));
+  m = /^([A-Za-z]{3,9}) (\d{1,2}),? (\d{4})$/.exec(t);
+  if (m && MONTHS[m[1]!.toLowerCase()]) return isoDay(Number(m[3]), MONTHS[m[1]!.toLowerCase()]!, Number(m[2]));
   return null;
 }
 function isoDay(y: number, mo: number, d: number): string | null {
-  if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+  if (y < 1900 || y > 2100 || mo < 1 || mo > 12 || d < 1 || d > 31) return null;
   const dt = new Date(Date.UTC(y, mo - 1, d));
   if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return null;
   return dt.toISOString().slice(0, 10);
@@ -337,51 +373,187 @@ export function closestOptions(value: string, options: readonly string[], n = 3)
 }
 
 /**
- * Clean one cell for preview: whitespace, date and number shapes, yes/no and
- * list matching. The preview reports every fix; the stored import still runs
- * the existing guarded pipeline, so a fix here never writes by itself.
+ * Clean one cell: whitespace, date and number shapes (Arabic digits included),
+ * yes/no and list matching (multi-value lists split on ";", allow-other lists
+ * never flag). Every fix is named; a value needing no change returns unchanged.
+ * Only the kinds switched on in `opts` are applied, so the wizard file and the
+ * preview report exactly the fixes the person selected.
  */
 export function cleanCell(col: WizardColumn, raw: unknown, opts: CleanOptions): CleanedCell {
   const fixes: CellFix[] = [];
   if (raw === null || raw === undefined || raw === '') return { value: null, fixes, unmatched: false };
-  let text = String(raw);
+  if (raw instanceof Date) {
+    return { value: col.type === 'date' ? raw.toISOString().slice(0, 10) : raw.toISOString(), fixes, unmatched: false };
+  }
+  if (typeof raw !== 'string') {
+    // Numbers and booleans from the workbook already carry their type.
+    if (col.type === 'yes_no' && typeof raw === 'boolean') return { value: raw ? 'Yes' : 'No', fixes, unmatched: false };
+    return { value: raw, fixes, unmatched: false };
+  }
+  let text = raw;
   if (opts.whitespace) {
-    const cleaned = text.replace(/\s+/g, ' ').trim();
+    const cleaned = text.replace(/[\u00a0\u200b-\u200f\u202a-\u202e]/g, ' ').replace(/\s+/g, ' ').trim();
     if (cleaned !== text) fixes.push({ kind: 'whitespace', before: text, after: cleaned });
     text = cleaned;
   }
+  if (text === '') return { value: null, fixes, unmatched: false };
   const type = col.type.toLowerCase();
-  if (type.includes('date') && opts.dates) {
+  if (type === 'date' && opts.dates) {
     const day = parseDay(text);
     if (day) {
       if (day !== text) fixes.push({ kind: 'date', before: text, after: day });
       return { value: day, fixes, unmatched: false };
     }
-    return { value: text, fixes, unmatched: true };
+    return { value: text, fixes, unmatched: !/^\d{4}-\d{2}-\d{2}$/.test(text) };
   }
-  if (type.includes('number') || type.includes('int') || type.includes('decimal')) {
-    const num = Number(text.replace(/[,\s]/g, ''));
-    if (Number.isFinite(num)) {
+  if ((type === 'number' || type.includes('int') || type.includes('decimal')) && opts.dates) {
+    const latin = toLatinDigits(text).replace(/[,\s]/g, '');
+    const num = Number(latin);
+    if (latin !== '' && Number.isFinite(num)) {
       if (String(num) !== text) fixes.push({ kind: 'number', before: text, after: String(num) });
       return { value: num, fixes, unmatched: false };
     }
     return { value: text, fixes, unmatched: true };
   }
-  if (type.includes('bool') || type.includes('yes')) {
+  if (type === 'yes_no' && opts.lists) {
     const f = fold(text);
-    if (['yes', 'y', 'true', '1', 'نعم'].includes(f)) return { value: true, fixes: f === text ? fixes : [...fixes, { kind: 'yes_no', before: text, after: 'yes' }], unmatched: false };
-    if (['no', 'n', 'false', '0', 'لا'].includes(f)) return { value: false, fixes: f === text ? fixes : [...fixes, { kind: 'yes_no', before: text, after: 'no' }], unmatched: false };
-    return { value: text, fixes, unmatched: true };
+    const a = ['yes', 'y', 'true', '1', 'x', 'نعم'].includes(f) ? 'Yes'
+      : ['no', 'n', 'false', '0', 'لا'].includes(f) ? 'No' : null;
+    if (a && a !== text) fixes.push({ kind: 'yes_no', before: text, after: a });
+    return { value: a ?? text, fixes, unmatched: a === null };
   }
-  if (col.options?.length && opts.lists) {
-    const exact = col.options.find((o) => fold(o) === fold(text));
-    if (exact) {
-      if (exact !== text) fixes.push({ kind: 'list', before: text, after: exact });
-      return { value: exact, fixes, unmatched: false };
+  if ((type.includes('bool') || type.includes('yes')) && opts.lists) {
+    const f = fold(text);
+    if (['yes', 'y', 'true', '1', 'x', 'نعم'].includes(f)) {
+      return { value: true, fixes: f === text ? fixes : [...fixes, { kind: 'yes_no', before: text, after: 'yes' }], unmatched: false };
+    }
+    if (['no', 'n', 'false', '0', 'لا'].includes(f)) {
+      return { value: false, fixes: f === text ? fixes : [...fixes, { kind: 'yes_no', before: text, after: 'no' }], unmatched: false };
     }
     return { value: text, fixes, unmatched: true };
   }
+  if (col.options?.length && opts.lists && col.kind !== 'record_id') {
+    const parts = col.multiple ? text.split(';').map((x) => x.trim()).filter(Boolean) : [text];
+    let unmatched = false;
+    const out = parts.map((part) => {
+      if (col.options!.includes(part)) return part;
+      const hit = col.options!.filter((o) => fold(o) === fold(part));
+      if (hit.length === 1) {
+        fixes.push({ kind: 'list', before: part, after: hit[0]! });
+        return hit[0]!;
+      }
+      if (!col.allow_other) unmatched = true;
+      return part;
+    });
+    return { value: out.join(col.multiple ? '; ' : ''), fixes, unmatched };
+  }
   return { value: text, fixes, unmatched: false };
+}
+
+export const FIX_KINDS: readonly FixKind[] = ['whitespace', 'date', 'number', 'yes_no', 'list'];
+
+/** The cleanup switches one wizard run applies: engine settings narrowed by the fix kinds the person selected (null = every kind). */
+export function wizardCleanOptions(
+  s: Pick<DocumentEngineSettings, 'cleanup_whitespace' | 'cleanup_dates' | 'cleanup_lists'>,
+  kinds: ReadonlySet<FixKind> | null,
+): CleanOptions {
+  const on = (k: FixKind): boolean => kinds === null || kinds.has(k);
+  return {
+    whitespace: s.cleanup_whitespace && on('whitespace'),
+    dates: s.cleanup_dates && (on('date') || on('number')),
+    lists: s.cleanup_lists && (on('list') || on('yes_no')),
+  };
+}
+
+/** Apply the person's edited mapping over the proposal: code -> source index or null (unmapped). Unknown codes are ignored. */
+export function applyMappingOverride(
+  mapping: readonly ColumnMatch[],
+  sourceHeaders: readonly string[],
+  override: ReadonlyMap<string, number | null> | null,
+): ColumnMatch[] {
+  if (!override) return mapping.map((m) => ({ ...m }));
+  return mapping.map((m) => {
+    if (!override.has(m.code)) return { ...m };
+    const i = override.get(m.code) ?? null;
+    return i === null || !sourceHeaders[i]
+      ? { ...m, source: null, source_header: null, how: null, score: 0 }
+      : { ...m, source: i, source_header: sourceHeaders[i]!, how: 'exact' as const, score: 1 };
+  });
+}
+
+/** The header row of a sheet: the first of the first `scanRows` rows holding at least two filled cells; -1 when none. */
+export function findHeaderRow(rows: readonly (readonly unknown[])[], scanRows = 10): number {
+  const limit = Math.min(scanRows, rows.length);
+  for (let n = 0; n < limit; n += 1) {
+    const filled = rows[n]!.filter((c) => c !== null && c !== undefined && String(c).trim() !== '').length;
+    if (filled >= 2) return n;
+  }
+  return -1;
+}
+
+// ------------------------------------------------------- enforcement gates
+// require_preview_before_apply / require_approval / rollback_window_hours are
+// enforced in the service through these pure decisions, not only stored.
+
+export interface GateDecision { ok: boolean; detail: string }
+
+/** A staged batch may be submitted/applied only after its preview was seen, when the setting requires it. */
+export function previewGate(
+  s: Pick<DocumentEngineSettings, 'require_preview_before_apply'>,
+  previewSeen: boolean,
+  status: string,
+): GateDecision {
+  if (!s.require_preview_before_apply || previewSeen) return { ok: true, detail: '' };
+  // A batch already past the staged preview (submitted/decided) was previewed to get there.
+  if (!['validated', 'parsing', 'processing', 'previewed', 'staging'].includes(status)) return { ok: true, detail: '' };
+  return {
+    ok: false,
+    detail: 'Preview the staged rows first (Settings > Data > Document engine requires a preview before apply).',
+  };
+}
+
+/**
+ * Approval gate: when approval is required, a decision that approves may only
+ * run on a submitted batch (in review/approval), never straight from the
+ * staged preview, and a direct admin approval does not skip the level.
+ */
+export function approvalGate(
+  s: Pick<DocumentEngineSettings, 'require_approval'>,
+  action: string,
+  status: string,
+): GateDecision {
+  if (!s.require_approval) return { ok: true, detail: '' };
+  if (action === 'admin_approve' || action === 'approve_directly') {
+    return {
+      ok: false,
+      detail: 'Direct approval is switched off: approval is required (Settings > Data > Document engine). Send the batch through review and approval.',
+    };
+  }
+  if ((action === 'approve' || action === 'review') && ['validated', 'parsing', 'processing'].includes(status)) {
+    return {
+      ok: false,
+      detail: 'Submit the batch for review and approval first: approval is required before apply (Settings > Data > Document engine).',
+    };
+  }
+  return { ok: true, detail: '' };
+}
+
+/** Rollback window: an applied batch may be rolled back only inside rollback_window_hours of its apply time. */
+export function rollbackGate(
+  s: Pick<DocumentEngineSettings, 'allow_rollback' | 'rollback_window_hours'>,
+  appliedAt: Date | null,
+  now: Date,
+): GateDecision {
+  if (!s.allow_rollback) {
+    return { ok: false, detail: 'Import rollback is switched off by a System Admin (Settings > Data > Document engine).' };
+  }
+  if (appliedAt && now.getTime() - appliedAt.getTime() > s.rollback_window_hours * 3_600_000) {
+    return {
+      ok: false,
+      detail: `The rollback window of ${s.rollback_window_hours} hour(s) has passed since this batch was applied (Settings > Data > Document engine).`,
+    };
+  }
+  return { ok: true, detail: '' };
 }
 
 // ------------------------------------------------------------------ preview diff

@@ -2,9 +2,10 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  canTransition, cleanCell, closestOptions, DOCUMENT_ENGINE_DEFAULTS, fold, isTerminal,
-  LEGACY_DOORS, likeness, mapColumns, nextRun, normalizeDocumentEngineSettings,
-  parseDay, scheduleIntervalHours, summarizeDiff,
+  applyMappingOverride, approvalGate, canTransition, cleanCell, closestOptions,
+  DOCUMENT_ENGINE_DEFAULTS, findHeaderRow, fold, isTerminal, LEGACY_DOORS, likeness,
+  mapColumns, nextRun, normalizeDocumentEngineSettings, parseDay, previewGate,
+  rollbackGate, scheduleIntervalHours, summarizeDiff, wizardCleanOptions,
 } from '../src/document-engine/document-engine.rules';
 
 const root = join(__dirname, '..', '..', '..');
@@ -134,5 +135,112 @@ describe('document engine wiring (12703)', () => {
     }
     // No Excel seed/layout/default is introduced by the engine.
     expect(svc).not.toMatch(/seed|layout.*default/i);
+  });
+});
+
+describe('import wizard file rules (FR-16)', () => {
+  const opts = { whitespace: true, dates: true, lists: true };
+  it('scans the first 10 rows for the header row', () => {
+    expect(findHeaderRow([[null, ''], ['title'], ['Site ID', 'Region'], ['S1', 'Tripoli']])).toBe(2);
+    expect(findHeaderRow([['only'], [null]])).toBe(-1);
+    expect(findHeaderRow(Array.from({ length: 11 }, (_, i) => (i === 10 ? ['a', 'b'] : [null])))).toBe(-1);
+  });
+
+  it('never maps derived, record_id or info columns, and matches the column code exactly', () => {
+    const cols = [
+      { code: 'site_code', header: 'Site Code', type: 'text', kind: 'site' },
+      { code: 'record_id', header: 'Record', type: 'text', kind: 'record_id' },
+      { code: 'calc', header: 'Calc', type: 'number', kind: 'field', derived: true },
+    ];
+    const items = mapColumns(cols, ['site_code', 'Record', 'Calc'], new Map());
+    expect(items[0]).toMatchObject({ source: 0, how: 'exact' });
+    expect(items[1]!.source).toBeNull();
+    expect(items[2]!.source).toBeNull();
+  });
+
+  it('applies the person edited mapping over the proposal', () => {
+    const cols = [{ code: 'region', header: 'Region', type: 'list', options: ['Tripoli'] }];
+    const proposal = mapColumns(cols, ['Area', 'Region'], new Map());
+    expect(proposal[0]!.source).toBe(1);
+    expect(applyMappingOverride(proposal, ['Area', 'Region'], new Map([['region', 0]]))[0])
+      .toMatchObject({ source: 0, source_header: 'Area' });
+    expect(applyMappingOverride(proposal, ['Area', 'Region'], new Map([['region', null]]))[0]!.source).toBeNull();
+  });
+
+  it('cleans yes_no, multi-value lists, allow-other and Arabic digits', () => {
+    expect(cleanCell({ code: 'y', header: 'Y', type: 'yes_no' }, 'نعم', opts))
+      .toMatchObject({ value: 'Yes', unmatched: false });
+    expect(cleanCell({ code: 'y', header: 'Y', type: 'yes_no' }, 'maybe', opts).unmatched).toBe(true);
+    const multi = { code: 'tags', header: 'Tags', type: 'list', options: ['A', 'B'], multiple: true };
+    expect(cleanCell(multi, 'a; b', opts)).toMatchObject({ value: 'A; B', unmatched: false });
+    const other = { code: 'region', header: 'Region', type: 'list', options: ['Tripoli'], allow_other: true };
+    expect(cleanCell(other, 'Misrata', opts)).toMatchObject({ value: 'Misrata', unmatched: false });
+    expect(cleanCell({ code: 'n', header: 'N', type: 'number' }, '١٢٥٠', opts).value).toBe(1250);
+    expect(parseDay('٢٣/١٢/٢٠٢٦')).toBe('2026-12-23');
+    expect(parseDay('12 Mar 2026')).toBe('2026-03-12');
+    expect(parseDay('Mar 12, 2026')).toBe('2026-03-12');
+  });
+
+  it('narrows cleanup by the selected fix kinds and the engine switches', () => {
+    const s = { cleanup_whitespace: true, cleanup_dates: true, cleanup_lists: false };
+    expect(wizardCleanOptions(s, new Set(['date']))).toEqual({ whitespace: false, dates: true, lists: false });
+    expect(wizardCleanOptions(s, null)).toEqual({ whitespace: true, dates: true, lists: false });
+    expect(wizardCleanOptions(s, new Set())).toEqual({ whitespace: false, dates: false, lists: false });
+  });
+});
+
+describe('preview, approval and rollback enforcement', () => {
+  it('requires a seen preview before submit/apply only while staged', () => {
+    const s = { require_preview_before_apply: true };
+    expect(previewGate(s, false, 'validated').ok).toBe(false);
+    expect(previewGate(s, false, 'previewed').ok).toBe(false);
+    expect(previewGate(s, true, 'validated').ok).toBe(true);
+    expect(previewGate(s, false, 'in_approval').ok).toBe(true);
+    expect(previewGate({ require_preview_before_apply: false }, false, 'validated').ok).toBe(true);
+  });
+
+  it('requires approval: no decision from the staged preview, no direct approval', () => {
+    const s = { require_approval: true };
+    expect(approvalGate(s, 'approve', 'validated').ok).toBe(false);
+    expect(approvalGate(s, 'approve', 'in_approval').ok).toBe(true);
+    expect(approvalGate(s, 'admin_approve', 'in_approval').ok).toBe(false);
+    expect(approvalGate(s, 'approve_directly', 'previewed').ok).toBe(false);
+    expect(approvalGate(s, 'reject', 'validated').ok).toBe(true);
+    expect(approvalGate({ require_approval: false }, 'admin_approve', 'validated').ok).toBe(true);
+  });
+
+  it('enforces the rollback switch and window from the apply time', () => {
+    const s = { allow_rollback: true, rollback_window_hours: 24 };
+    const applied = new Date('2026-12-22T00:00:00Z');
+    expect(rollbackGate(s, applied, new Date('2026-12-22T12:00:00Z')).ok).toBe(true);
+    expect(rollbackGate(s, applied, new Date('2026-12-23T00:00:01Z')).ok).toBe(false);
+    expect(rollbackGate({ allow_rollback: false, rollback_window_hours: 24 }, applied, applied).ok).toBe(false);
+    expect(rollbackGate(s, null, new Date()).ok).toBe(true);
+  });
+});
+
+describe('import wizard wiring (FR-16)', () => {
+  it('the wizard reads a real file behind the guard, aliases from the database, audited', () => {
+    const svc = read('apps/api/src/document-engine/document-engine.service.ts');
+    for (const needle of [
+      "hasGrant(auth, 'templates', 'import')",
+      'guardXlsx(file.originalname, file.buffer)',
+      'openWorkbook(file',
+      'HEADER_SCAN_ROWS = 10',
+      'import_aliases FROM register_fields',
+      "log_audit_write('import_wizard.analyse'",
+      "log_audit_write('import_wizard.file'",
+      'this.templates.build(t, t.columns, rows',
+      'previewGate(s,', 'approvalGate(s,', 'rollbackGate(s,',
+      'markPreview(auth,',
+    ]) expect(svc).toContain(needle);
+  });
+
+  it('every document-engine route carries @Auth, including wizard, schedules, jobs and audit', () => {
+    const ctrl = read('apps/api/src/document-engine/document-engine.controller.ts');
+    const handlers = [...ctrl.matchAll(/@(Get|Post|Put|Delete)\('([^']*)'\)[\s\S]{0,300}?\n  (?:async )?\w+\(([^)]*)\)/g)];
+    expect(handlers.length).toBeGreaterThanOrEqual(23);
+    for (const h of handlers) expect(h[3], h[2]).toContain('@Auth()');
+    expect(ctrl).toContain("@Post('templates/:templateId/wizard')");
   });
 });

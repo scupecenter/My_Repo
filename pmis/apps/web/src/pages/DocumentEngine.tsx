@@ -9,6 +9,7 @@ import {
 import { PageHeader } from '@/components/PageHeader';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { DocumentEngineWizard } from './DocumentEngineWizard';
 
 /**
  * Unified Document & Template Engine (12703): one screen for the whole cycle —
@@ -91,6 +92,8 @@ export function DocumentEnginePage() {
           <Link className="font-semibold text-accent" to="/templates">{t('documentEngine.upload_preview_approve')}</Link>
         </p>
       </section>
+
+      <DocumentEngineWizard catalogue={c} />
 
       <section className="card mb-6 p-4" aria-labelledby="de-schedules">
         <h2 id="de-schedules" className="mb-2 text-lg font-bold">{t('documentEngine.schedules')}</h2>

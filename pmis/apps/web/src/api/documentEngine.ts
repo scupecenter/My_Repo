@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, downloadFile } from './client';
+import { api, downloadFile, postBlobDownload, type ApiError } from './client';
 
 /** Unified Document & Template Engine (12703): one client over /document-engine and its settings door. */
 export interface DocumentEngineSettings {
@@ -16,7 +16,7 @@ export type DocumentEngineSettingsInput = Omit<DocumentEngineSettings, 'version'
 
 export interface DocumentEngineCatalogue {
   settings: DocumentEngineSettings;
-  templates: { template_id: string; name_en: string; name_ar?: string | null; register_key?: string | null; stream?: string | null; current_version: number }[];
+  templates: { template_id: string; name_en: string; name_ar?: string | null; register_key?: string | null; stream?: string | null; template_kind?: string; current_version: number }[];
   import_profiles: unknown[];
   template_kinds: unknown[];
   export_kinds: { key: string; label_en?: string; formats?: string[] }[];
@@ -87,3 +87,50 @@ export function useRunDocumentEngineSchedule() {
 /** Generate the system template for a register (signed identity, values-only return). */
 export const downloadDocumentEngineTemplate = (templateId: string, prefill = false) =>
   downloadFile(`/document-engine/templates/${templateId}/download`, prefill ? { prefill: true } : undefined);
+
+/** FR-16 import wizard: analyse an arbitrary .xlsx against a register template, then download the cleaned file. */
+export type WizardFixKind = 'whitespace' | 'date' | 'number' | 'yes_no' | 'list';
+export interface WizardColumnMatch {
+  code: string; header: string; source: number | null; source_header: string | null;
+  how: 'exact' | 'alias' | 'similar' | null; score: number;
+}
+export interface WizardAnalysis {
+  template_id: string; sheet: string; header_row: number; rows: number;
+  settings: {
+    mapping_wizard_enabled: boolean; mapping_min_score_percent: number;
+    cleanup_whitespace: boolean; cleanup_dates: boolean; cleanup_lists: boolean;
+  };
+  mapping: WizardColumnMatch[];
+  source_headers: string[];
+  unmapped_source: { index: number; header: string }[];
+  fixes: { kind: WizardFixKind; count: number; examples: { kind: WizardFixKind; before: string; after: string }[] }[];
+  unmatched_values: { column: string; value: string; count: number; suggestions: { option: string; score: number }[] }[];
+}
+export interface WizardInput {
+  templateId: string; file: File;
+  mapping?: Record<string, number | null>; fixKinds?: WizardFixKind[];
+}
+
+function wizardForm(v: WizardInput, mode: 'analyse' | 'file'): FormData {
+  const fd = new FormData();
+  fd.append('file', v.file);
+  fd.append('mode', mode);
+  if (v.mapping && Object.keys(v.mapping).length > 0) fd.append('mapping', JSON.stringify(v.mapping));
+  if (mode === 'file' && v.fixKinds) fd.append('fix_kinds', v.fixKinds.join(','));
+  return fd;
+}
+
+export function useWizardAnalyse() {
+  return useMutation<WizardAnalysis, ApiError, WizardInput>({
+    mutationFn: (v) => api.post<WizardAnalysis>(
+      `/document-engine/templates/${encodeURIComponent(v.templateId)}/wizard`, { body: wizardForm(v, 'analyse') }),
+  });
+}
+
+export function useWizardFile() {
+  return useMutation<string, ApiError, WizardInput>({
+    mutationFn: async (v) => (await postBlobDownload(
+      `/document-engine/templates/${encodeURIComponent(v.templateId)}/wizard`,
+      { body: wizardForm(v, 'file') })).filename,
+  });
+}
