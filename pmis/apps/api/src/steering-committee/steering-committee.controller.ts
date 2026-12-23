@@ -25,6 +25,8 @@ export class SteeringCommitteeController {
   @Post("submissions/:id/connect-meeting") @HttpCode(201) scheduleMeeting(@Auth() a: AuthContext, @Param("id") id: string, @Body() b: unknown) { return this.svc.scheduleMeeting(a, id, b); }
   @Post("submissions/:id/connect-meeting/minutes-capture") @HttpCode(200) captureMinutes(@Auth() a: AuthContext, @Param("id") id: string, @Body() b: unknown) { return this.svc.captureMinutes(a, id, b); }
   @Post("submissions/:id/effects/retry") @HttpCode(200) retryEffects(@Auth() a: AuthContext, @Param("id") id: string, @Body() b: unknown) { return this.svc.retryEffects(a, id, b); }
+  @Get("proposal-mirror") proposalMirrorStatus(@Auth() a: AuthContext) { return this.svc.proposalMirrorStatus(a); }
+  @Post("proposal-mirror/backfill") @HttpCode(200) proposalMirrorBackfill(@Auth() a: AuthContext, @Body() b: unknown) { return this.svc.proposalMirrorBackfill(a, b); }
   @Post("tick") @HttpCode(200) tick(@Auth() a: AuthContext) { return this.svc.tick(a); }
   @Post("activation-test") @HttpCode(200) activationTest(@Auth() a: AuthContext) { return this.svc.activationTest(a); }
   @Post("activation-wipe") @HttpCode(200) activationWipe(@Auth() a: AuthContext, @Body() b: unknown) { return this.svc.activationWipe(a, b); }
