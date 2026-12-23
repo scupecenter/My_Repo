@@ -4,7 +4,9 @@ import type { DbService } from '../db/db.service';
  * Report2 A2 (migration 8040): the one gate every background loop asks before a scheduled pass, and the canonical list of
  * registry codes. A code is the job_runs name of the pass, so the registry row, the run history and the audit context agree.
  * The Settings door is the existing job_registry panel (Logs > Job runs): switch with a reason, version and audit
- * (admin_save_job_registry, migration 1097). For a loop seeded ON, a missing row or a failed read means ON: a registry
+ * (admin_save_job_registry, migration 1097) — except the four fail-closed loops below, which since migration
+ * 99984 activate only through their loop-activation screen (prerequisites, recorded test, step-up, audit;
+ * the generic panel refuses to switch them on and can only switch them off). For a loop seeded ON, a missing row or a failed read means ON: a registry
  * problem must never silently stop a safety loop (security alerts, backup check, data-reset cool-off). A loop seeded OFF
  * is the opposite — its seed is a declared activation lock (sales_readiness, migration 9968: wiring complete, activation
  * is the separate admin decision) — so for those codes the gate fails closed: a missing row or a failed read means OFF,
@@ -28,9 +30,8 @@ export const JOB_REGISTRY_CODES = [
 export type JobRegistryCode = (typeof JOB_REGISTRY_CODES)[number];
 
 /** Codes seeded OFF in job_registry: the seed is an activation lock, so the gate fails closed for them. */
-// jira_sync is NOT seeded-off (9625): its loop does nothing while the Jira integration itself
-// is off, so the integration toggle is the one activation decision; the gate fails open for it.
-const SEEDED_OFF_CODES: ReadonlySet<JobRegistryCode> = new Set(['sales_readiness', 'ext_sync', 'approval_escalation', 'automation_event_bus']);
+export const FAIL_CLOSED_LOOP_CODES = ['sales_readiness', 'ext_sync', 'jira_sync', 'approval_escalation'] as const;
+const SEEDED_OFF_CODES: ReadonlySet<JobRegistryCode> = new Set([...FAIL_CLOSED_LOOP_CODES, 'automation_event_bus']);
 
 /**
  * True when the registry allows this loop. Seeded-ON codes fail open (a missing row or a read error never stops a
