@@ -36580,7 +36580,7 @@ paths:
       tags: [settings]
       operationId: resetSelfHealingCircuit
       summary: Reset one circuit breaker (reason, audited)
-      description: 0.15.12702. `admin.integrations` or `admin.settings` edit. Body: key, reason.
+      description: "0.15.12702. `admin.integrations` or `admin.settings` edit. Body: key, reason."
       requestBody:
         required: true
         content:

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
@@ -48,15 +48,12 @@ export function SelfHealingPanel() {
     queryFn: () => api.get<Overview>('/settings/integrations/self-healing'),
   });
   const [reason, setReason] = useState('');
-  const [sup, setSup] = useState<Record<string, unknown> | null>(null);
-  const [heal, setHeal] = useState<Record<string, unknown> | null>(null);
+  const [supEdit, setSup] = useState<Record<string, unknown> | null>(null);
+  const [healEdit, setHeal] = useState<Record<string, unknown> | null>(null);
+  const sup = supEdit ?? q.data?.suppression_settings ?? null;
+  const heal = healEdit ?? q.data?.self_healing_settings ?? null;
   const [secret, setSecret] = useState('');
   const [manual, setManual] = useState({ channel: 'email', identity: '', kind: 'manual' });
-
-  useEffect(() => {
-    if (q.data && !sup) setSup({ ...q.data.suppression_settings });
-    if (q.data && !heal) setHeal({ ...q.data.self_healing_settings });
-  }, [q.data, sup, heal]);
 
   const invalidate = () => {
     void qc.invalidateQueries({ queryKey: ['self-healing-overview'] });

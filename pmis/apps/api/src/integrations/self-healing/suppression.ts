@@ -310,7 +310,7 @@ export const suppressionSettingsSchema = z.object({
     gone: z.boolean().default(true),
     soft_bounce: z.boolean().default(true),
     manual: z.boolean().default(true),
-  }).default({}),
+  }).default({ hard_bounce: true, complaint: true, dropped: true, invalid_recipient: true, blocked: true, unsubscribed: true, gone: true, soft_bounce: true, manual: true }),
   soft_threshold: z.number().int().min(1).max(100).default(3),
   soft_window_days: z.number().int().min(1).max(365).default(30),
   expiry_days: z.number().int().min(0).max(3650).default(0),

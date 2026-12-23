@@ -687,7 +687,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
   }
 
   /** One attempt through the adapter of the channel. Never throws; the key is read here and goes nowhere but the adapter. */
-  private async sendOne(d: { id: string; channel: string; target: string; payload: Record<string, unknown>; provider?: string; sender: string; secret_enc: string | null; templates: Record<string, unknown>; definition?: Record<string, unknown> | null }): Promise<{ ok: boolean; retry: boolean; id?: string; http?: number; error?: string }> {
+  private async sendOne(d: { id: string; channel: string; target: string; payload: Record<string, unknown>; provider?: string; sender: string; secret_enc: string | null; templates: Record<string, unknown>; definition?: Record<string, unknown> | null }): Promise<{ ok: boolean; retry: boolean; id?: string; http?: number; error?: string; retryAfterSeconds?: number }> {
     try {
       if (CUSTOM_KEY.test(d.channel)) return await this.sendCustom(d);
       const adapter = this.adapters[d.channel as MessengerChannelKey];
@@ -709,7 +709,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
   }
 
   /** One attempt through an admin-defined channel: definition from the claim, SSRF resolve+pin like a webhook, secret decrypted here only. Never throws. */
-  private async sendCustom(d: { id: string; channel: string; target: string; payload: Record<string, unknown>; sender: string; secret_enc: string | null; templates: Record<string, unknown>; definition?: Record<string, unknown> | null }): Promise<{ ok: boolean; retry: boolean; id?: string; http?: number; error?: string }> {
+  private async sendCustom(d: { id: string; channel: string; target: string; payload: Record<string, unknown>; sender: string; secret_enc: string | null; templates: Record<string, unknown>; definition?: Record<string, unknown> | null }): Promise<{ ok: boolean; retry: boolean; id?: string; http?: number; error?: string; retryAfterSeconds?: number }> {
     const def = (d.definition ?? {}) as unknown as CustomChannelDefinition;
     const errs = validateCustomChannel(def);
     if (errs.length || def.key !== d.channel) return { ok: false, retry: false, error: "definition not valid" };

@@ -150,11 +150,9 @@ BEGIN
   EXECUTE 'DROP POLICY IF EXISTS rls_definer ON public.mail_suppressions';
   EXECUTE 'CREATE POLICY rls_definer ON public.mail_suppressions '
        || 'TO pmis_definer, pmis_reset_owner USING (true) WITH CHECK (true)';
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    EXECUTE 'REVOKE ALL ON public.mail_suppressions FROM pmis_app';
-  END IF;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
-    EXECUTE 'REVOKE ALL ON public.mail_suppressions FROM sham_app';
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('sham_app','pmis_app')) THEN
+    EXECUTE format('REVOKE ALL ON public.mail_suppressions FROM %s',
+      (SELECT string_agg(quote_ident(rolname), ', ') FROM pg_roles WHERE rolname IN ('sham_app','pmis_app')));
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
     EXECUTE 'GRANT SELECT, UPDATE ON public.mail_suppressions TO pmis_reset_owner';

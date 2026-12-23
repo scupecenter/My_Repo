@@ -70,7 +70,7 @@ type FetchFn = (url: string, init: { method: string; headers: Record<string, str
 async function tokenCallOnce(
   cfg: OAuthProviderConfig, clientSecret: string, form: Record<string, string>, fetchFn: FetchFn | undefined, timeoutMs: number,
 ): Promise<OAuthTokens> {
-  let res: { status: number; text(): Promise<string> };
+  let res: { status: number; text(): Promise<string>; headers?: { get(name: string): string | null } };
   const bodyText = new URLSearchParams({ ...form, client_id: cfg.clientId, client_secret: clientSecret }).toString();
   const headers = { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' };
   try {
