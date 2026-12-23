@@ -17,6 +17,12 @@ export class AbsencesController {
     return this.svc.list(auth, q);
   }
 
+  /** 9919: absence approval-delegation settings and counts. Declared before :id so it is never read as an absence id. */
+  @Get('delegation-status')
+  delegationStatus(@Auth() auth: AuthContext) {
+    return this.svc.delegationStatus(auth);
+  }
+
   @Post()
   @HttpCode(201)
   async create(@Auth() auth: AuthContext, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<AbsenceDto> {
