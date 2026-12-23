@@ -144,13 +144,39 @@ jobs:
           # global-setup reuses it instead of replaying every migration a
           # second time in this job (TEST_TEMPLATE_PREBUILT below).
           psql -h 127.0.0.1 -U postgres -v ON_ERROR_STOP=1 -c 'DROP DATABASE IF EXISTS sham_api_test_tpl WITH (FORCE)' -c 'CREATE DATABASE sham_api_test_tpl TEMPLATE mig_probe'
+      # On main (push/dispatch) the same suite runs with lcov coverage and
+      # uploads it as a per-commit artifact, so the SonarQube workflow
+      # consumes that artifact instead of re-running both suites. Pull
+      # requests and merge groups keep the plain run: the 8 required checks
+      # are unchanged in scope and speed.
       - name: Test (suite, dashboard-perf and data-reset excluded)
+        if: github.ref != 'refs/heads/main' || (github.event_name != 'push' && github.event_name != 'workflow_dispatch')
         working-directory: pmis/apps/api
         env:
           TEST_PG_ADMIN_URL: postgresql://postgres:${{ env.CI_PG_SUPERUSER_PASSWORD }}@127.0.0.1:5432/postgres
           TEST_PG_APP_PASSWORD: ${{ env.CI_SHAM_APP_PASSWORD }}
           TEST_TEMPLATE_PREBUILT: '1'
         run: npx vitest run --exclude test/dashboard-perf.test.ts --exclude test/settings-data-reset.test.ts
+      - name: Test with lcov coverage (suite, dashboard-perf and data-reset excluded)
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        working-directory: pmis/apps/api
+        env:
+          TEST_PG_ADMIN_URL: postgresql://postgres:${{ env.CI_PG_SUPERUSER_PASSWORD }}@127.0.0.1:5432/postgres
+          TEST_PG_APP_PASSWORD: ${{ env.CI_SHAM_APP_PASSWORD }}
+          TEST_TEMPLATE_PREBUILT: '1'
+        run: |
+          vitest_version="$(node -p "require('./node_modules/vitest/package.json').version")"
+          npm install --no-save --ignore-scripts --no-audit --no-fund "@vitest/coverage-v8@$vitest_version"
+          npx vitest run --coverage --coverage.provider=v8 --coverage.reporter=lcov --coverage.reportsDirectory=coverage --exclude test/dashboard-perf.test.ts --exclude test/settings-data-reset.test.ts
+          test -s coverage/lcov.info
+      - name: Upload API lcov coverage for SonarQube
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2, pinned by commit (S-5)
+        with:
+          name: lcov-api-${{ github.sha }}
+          path: pmis/apps/api/coverage/lcov.info
+          if-no-files-found: error
+          retention-days: 7
       - name: Test (dashboard perf, serial)
         if: github.event_name == 'push'
         working-directory: pmis/apps/api
@@ -203,8 +229,28 @@ jobs:
         run: npm run lint
 
       - name: Unit tests
+        if: github.ref != 'refs/heads/main' || (github.event_name != 'push' && github.event_name != 'workflow_dispatch')
         working-directory: pmis/apps/web
         run: npm test
+
+      # Same unit suite with lcov coverage on main only (see the API job):
+      # the artifact feeds SonarQube so it does not re-run the suite.
+      - name: Unit tests with lcov coverage
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        working-directory: pmis/apps/web
+        run: |
+          vitest_version="$(node -p "require('./node_modules/vitest/package.json').version")"
+          npm install --no-save --ignore-scripts --no-audit --no-fund "@vitest/coverage-v8@$vitest_version"
+          npx vitest run --coverage --coverage.provider=v8 --coverage.reporter=lcov --coverage.reportsDirectory=coverage
+          test -s coverage/lcov.info
+      - name: Upload web lcov coverage for SonarQube
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2, pinned by commit (S-5)
+        with:
+          name: lcov-web-${{ github.sha }}
+          path: pmis/apps/web/coverage/lcov.info
+          if-no-files-found: error
+          retention-days: 7
 
       # `npm run build` is `tsc --noEmit && vite build`; the Typecheck step above already ran tsc on this tree, so only vite builds here.
       - name: Build
