@@ -3,7 +3,7 @@ import { api } from './client';
 
 export type EntityKind = 'site' | 'company' | 'task' | 'snag' | 'document' | 'warehouse_item';
 export interface EntityRelatedGroup {
-  group: 'register' | 'task' | 'snag' | 'document' | 'warehouse_movement';
+  group: 'register' | 'task' | 'snag' | 'document' | 'warehouse_movement' | 'daily_plan';
   register_key: string | null;
   count: number;
   truncated: boolean;
@@ -15,4 +15,19 @@ export const useEntityRelated = (kind: EntityKind, id: string | null | undefined
   useQuery({
     queryKey: ['entity-related', kind, id], enabled: !!id,
     queryFn: () => api.get<{ groups: EntityRelatedGroup[] }>(`/entities/${kind}/${id}/related`).then((r) => r.groups),
+  });
+
+interface EntityImpact {
+  kind: string; id: string; depth: number; truncated: boolean; registers: string[];
+  paths: { depth: number; nodes: { key: string; kind: string; id: string; title: string; register_key: string | null; href: string | null }[] }[];
+  link_triggers: { id: string; register_key: string; field_code: string; target_register: string; source_field: string; target_field: string; enabled: boolean }[];
+  automation_flows: { id: string; code: string; enabled: boolean; trigger_register_key: string | null; action_types: string[] }[];
+  cross_control: { baseline: { title: string }[]; risk: { title: string }[]; allocation: { title: string }[]; change: { title: string }[]; approval_required: boolean; summary: string };
+  trace: { step: number; kind: string; register_key: string | null; field: string | null; value: string | null; ref_id: string | null; detail: string }[];
+}
+/** GET /entities/{kind}/{id}/impact: paths, affected triggers/flows and value trace before editing. */
+export const useEntityImpact = (kind: EntityKind, id: string | null | undefined, depth: number, field: string, value: string, enabled: boolean) =>
+  useQuery({
+    queryKey: ['entity-impact', kind, id, depth, field, value], enabled: !!id && enabled,
+    queryFn: () => api.get<EntityImpact>(`/entities/${kind}/${id}/impact?depth=${depth}${field && value ? `&field=${encodeURIComponent(field)}&value=${encodeURIComponent(value)}` : ''}`),
   });
