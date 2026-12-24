@@ -554,7 +554,7 @@ export interface paths {
         put?: never;
         /**
          * Push every due sync link of one integration now (reason, audited)
-         * @description 0.15.9632. System Admin (403 `action_forbidden` otherwise). `kind` is `erp` or `jira`. Pushes every due
+         * @description 0.15.96311. System Admin (403 `action_forbidden` otherwise). `kind` is `erp` or `jira`. Pushes every due
          *     link now, ignoring `sync_interval_minutes`, through the same provider-call path as the scheduled tick;
          *     each attempt is recorded in `sync_events`. A system that is off or not fully configured is skipped.
          *     `reason` 3 to 1000 characters.

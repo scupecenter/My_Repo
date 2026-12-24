@@ -216,7 +216,7 @@ describe('external integrations and releases (4296)', () => {
     expect((links.body.items as Record<string, unknown>[]).some((l) => l.external_id === `erp-${TAG}`)).toBe(true);
   });
 
-  it('ERP cannot be enabled without a company code; the scheduled tick only pushes due links (9632)', async () => {
+  it('ERP cannot be enabled without a company code; the scheduled tick only pushes due links (96311)', async () => {
     const { api } = await adminApi(app, db);
     // (a) The gate: enabling ERP without a company code is refused, like Jira without a project key.
     expect((await api.call('put', '/settings/integrations/external/erp', {
