@@ -164,10 +164,11 @@ export class PmoSettingsDigestService {
     const body = `The portfolio board's weekly summary of PMO settings changes: ${changes.length} changes to ${groupCount} settings.`;
     const link = `/dashboard/pmo-settings-digest?week=${monday}`;
     if (recipients.length > 0) {
-      for (const userId of recipients) {
-        await this.db.rows(Prisma.sql`INSERT INTO notifications (user_id, channel, kind, title, body, link, module_key)
-          VALUES (${userId}::uuid, ${channel}::text, 'pmo_settings_digest'::text, ${title}::text, ${body}::text, ${link}::text, 'pmo'::text) RETURNING id`);
-      }
+      // The one central notification unit (notify -> notify_emit) writes the
+      // rows, so the policy gate and personal layer govern this digest like
+      // every other notice; the stored channel stays in the audit/response.
+      await this.db.rows(Prisma.sql`SELECT notify('pmo_settings_digest'::text, 'setting'::text, ${null}::uuid,
+        ${recipients}::uuid[], ${title}::text, ${body}::text, ${link}::text) AS n`);
     }
     await this.db.rows(Prisma.sql`SELECT log_audit_write('pmo_settings_digest.send'::text, 'setting'::text, ${DIGEST_KEY}::text, NULL,
       ${JSON.stringify({ week: monday, recipients, channel, change_count: changes.length, groups: groupCount })}::jsonb, ${b.reason}::text)`);
