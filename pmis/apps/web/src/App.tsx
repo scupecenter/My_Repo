@@ -196,7 +196,7 @@ function SteeringCommitteeAlias() {
 }
 
 /**
- * 143: internal/development surfaces (design48, plc-*, qal, complete, pmo14, ask29, ai-report22)
+ * 143: internal/development surfaces (design48, plc-*, qal, complete, ask29, ai-report22)
  * are specialist-only: they stay reachable for a System Admin (links and tests keep working) and
  * are hidden from every other staff user, who lands on the functional door instead. They were
  * never menu entries; this closes the direct-link door too. External contractors never reach

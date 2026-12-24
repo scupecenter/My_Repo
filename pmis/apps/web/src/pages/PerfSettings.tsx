@@ -102,7 +102,7 @@ export function PerfSettings() {
         <label className="flex items-center gap-2 text-sm">{t('perf.skeleton_cards')} {num('skeletonCards')}</label>
         <label className="flex items-center gap-2 text-sm">{t('perf.skeleton_row_height')} {num('skeletonRowHeightPx')}</label>
         <label className="flex items-center gap-2 text-sm">{t('perf.skeleton_card_height')} {num('skeletonCardHeightPx')}</label>
-        <LoadingSkeleton variant="cards" testid="perf-skeleton-preview" />
+        <LoadingSkeleton variant="cards" testid="perf-skeleton-preview" decorative />
       </section>
 
       <section className="card space-y-3 p-4" data-testid="perf-images">
