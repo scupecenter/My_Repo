@@ -471,3 +471,4 @@ historical exceptions so the gate can run on any tree.
 | 10423 | pmo_register_templates | #4011 (rebuilt wave4c on main 50d750cd38a5) |
 | 99871 | pmo_unification_contracts | #4011 (rebuilt wave4c on main 50d750cd38a5) |
 | 99872 | pmo_unification_benefits | #4011 (rebuilt wave4c on main 50d750cd38a5) |
+| 99960 | settings_key_matrix | #4398 (settings key matrix over the 9639/9640 registry: one definition, owner door, shipped default, declared consumers and declared rollback per key in every domain; missing owner/consumers filled without guessing, generated settings_key_matrix_json reader; 99960 verified free on main and in this registry 2026-12-24, sorts after 9639/9640 and before the 9997 policy sweep and 9998 definer patch) |

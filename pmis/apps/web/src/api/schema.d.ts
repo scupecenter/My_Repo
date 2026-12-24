@@ -30562,6 +30562,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/engine/matrix": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The settings key matrix, generated from the registry (99960)
+         * @description Migration 99960. Every registered key in every domain (group) with exactly one definition, its owner door,
+         *     shipped default (masked when sensitive), screen, declared consumers and declared rollback (clear the layer
+         *     through POST /settings/engine/rollback, falling back to the next layer then the registry default), plus
+         *     per-domain and summary completeness counts naming every key still missing an owner, a consumer or a screen.
+         *     Needs `admin.settings` view. Read only.
+         */
+        get: operations["getSettingsKeyMatrix"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/engine/rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Roll back one setting layer to the next layer, then the registry default (99960)
+         * @description Migration 99960. The declared rollback of every registered key: clears the named layer through the one delete
+         *     door (admin_delete_setting) with a required reason, declared-scope validation, step-up when the declared audit
+         *     policy says so and one audit row; resolution then falls back to the next layer and finally to the registry
+         *     default. Needs `admin.settings` edit.
+         */
+        post: operations["rollbackSettingValue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/engine/search": {
         parameters: {
             query?: never;
@@ -134389,6 +134436,59 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getSettingsKeyMatrix: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The generated key matrix. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    rollbackSettingValue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScopedSettingDeleteInput"];
+            };
+        };
+        responses: {
+            /** @description The rollback result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     searchSettingsRegistry: {
