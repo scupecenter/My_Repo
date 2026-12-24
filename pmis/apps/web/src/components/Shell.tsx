@@ -245,8 +245,9 @@ function ShellFrame() {
       onResume: () => { void qc.invalidateQueries({ queryKey: ['connect-mobile-interface'] }); },
     }).then((r) => { if (live) remove = r.remove; else void r.remove(); });
     return () => { live = false; void remove?.(); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- native listeners install once; location reads through the ref
-  }, [mobile.native]);
+    // nav and qc are stable, so the listeners still install once per native
+    // surface; the current location is read through the ref at press time.
+  }, [mobile.native, nav, qc]);
   useEffect(() => {
     if (mobile.native && mobile.settings?.enabled && !mobile.settings.killSwitch && mobile.pushEnabled) {
       void registerPush();
