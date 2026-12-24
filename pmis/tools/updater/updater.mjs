@@ -512,8 +512,50 @@ export class Updater {
   }
 }
 
+/** Claim one queued command from the API ledger, execute it, report the run. */
+export async function pollOnce(updater, { apiUrl, token, fetchImpl } = {}) {
+  const doFetch = fetchImpl ?? globalThis.fetch;
+  const headers = { 'content-type': 'application/json', authorization: `Bearer ${token}` };
+  const claimRes = await doFetch(`${apiUrl.replace(/\/$/, '')}/settings/updater/host/claims`, {
+    method: 'POST', headers, body: '{}',
+  });
+  if (!claimRes.ok) fail('CLAIM_FAILED', `host claim answered ${claimRes.status}`);
+  const claim = await claimRes.json();
+  // Settings from the ledger drive this run (mode, feed, window, backup, air-gapped).
+  if (claim.settings) {
+    updater.cfg.mode = claim.settings.mode ?? updater.cfg.mode;
+    updater.cfg.feedUrl = claim.settings.feed_url || updater.cfg.feedUrl;
+    updater.cfg.requireBackup = claim.settings.require_backup !== false;
+    updater.cfg.airgappedAllowed = claim.settings.airgapped === true;
+    updater.cfg.maintenanceWindow = claim.settings.maintenance_window ?? updater.cfg.maintenanceWindow;
+    updater.cfg.healthUrl = claim.settings.health_url || updater.cfg.healthUrl;
+  }
+  if (!claim.command) return { status: 'idle' };
+  let result;
+  try {
+    if (claim.command.kind === 'check') {
+      const r = await updater.pullAndMaybeApply();
+      result = { status: r.status === 'available' ? 'available' : r.status, version: r.version };
+    } else if (claim.command.kind === 'apply') {
+      result = await updater.apply(await updater.check());
+    } else if (claim.command.kind === 'import') {
+      result = await updater.apply(await updater.importBundle(claim.command.payload?.file));
+    } else {
+      result = { status: 'failed', error: `unknown command ${claim.command.kind}` };
+    }
+  } catch (e) {
+    result = { status: 'failed', error: `${e.code ?? 'ERROR'}: ${String(e.message).slice(0, 400)}` };
+  }
+  const reportRes = await doFetch(`${apiUrl.replace(/\/$/, '')}/settings/updater/host/reports`, {
+    method: 'POST', headers,
+    body: JSON.stringify({ command_id: claim.command.id, status: result.status, result }),
+  });
+  if (!reportRes.ok) fail('REPORT_FAILED', `host report answered ${reportRes.status}`);
+  return result;
+}
+
 /** Host HTTP service: loopback by default, bearer token, no API dependency. */
-export function serve(updater, { host = '127.0.0.1', port = 8791, token = '' } = {}) {
+export function serve(updater, { host = '127.0.0.1', port = 8791, token = '', apiUrl = '', pollMs = 15000 } = {}) {
   const server = createServer(async (req, res) => {
     const send = (code, body) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)); };
     try {
@@ -545,6 +587,11 @@ export function serve(updater, { host = '127.0.0.1', port = 8791, token = '' } =
     }
   });
   server.listen(port, host);
+  if (apiUrl && token) {
+    const tick = () => { pollOnce(updater, { apiUrl, token }).catch((e) => updater.audit('poll_failed', { message: String(e.message).slice(0, 300) })); };
+    tick();
+    server.pollTimer = setInterval(tick, pollMs);
+  }
   return server;
 }
 
@@ -577,7 +624,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     else if (cmd === 'serve') {
       const token = process.env.UPDATER_HOST_TOKEN ?? '';
       if (!token) fail('CONFIG', 'UPDATER_HOST_TOKEN is required to serve (from the host env file, never the API)');
-      serve(updater, { host: process.env.UPDATER_HOST ?? '127.0.0.1', port: Number(process.env.UPDATER_PORT ?? 8791), token });
+      serve(updater, { host: process.env.UPDATER_HOST ?? '127.0.0.1', port: Number(process.env.UPDATER_PORT ?? 8791), token, apiUrl: process.env.UPDATER_API_URL ?? '' });
       console.log('updater host service listening');
     } else {
       console.error('usage: updater.mjs status|check|apply|import <bundle.shamupd>|serve');
