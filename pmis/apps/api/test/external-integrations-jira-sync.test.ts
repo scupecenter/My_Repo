@@ -56,7 +56,7 @@ async function putJira(api: Api,
   await seedJiraProof(config);
   const r = await api.call('put', '/settings/integrations/external/jira',
     { enabled: true, config, secret: JSON.stringify({ api_token: SECRET }), reason });
-  expect(r.status).toBe(200);
+  expect(r.status, JSON.stringify(r.body)).toBe(200);
   expect(JSON.stringify(r.body)).not.toContain(JIRA_ACTIVATION_PROOF_KEY);
   expect(JSON.stringify(r.body)).not.toContain(SECRET);
   return r;

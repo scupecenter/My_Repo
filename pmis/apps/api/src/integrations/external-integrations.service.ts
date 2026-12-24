@@ -47,7 +47,7 @@ const configSchema = z.object({
   // Empty maps mean the provider default; unmapped values pass through unchanged. The other sync
   // fields (provider, project_key, direction, conflict_policy, sync_interval_minutes, push_path)
   // come from adoptedConfigShape below, the one shared shape.
-  issue_type_map: z.record(z.enum(['task', 'record', 'site', 'contractor', 'invoice', 'document']),
+  issue_type_map: z.partialRecord(z.enum(['task', 'record', 'site', 'contractor', 'invoice', 'document']),
     z.string().trim().min(1).max(100)).refine((m) => Object.keys(m).length <= 6).optional(),
   status_map: z.record(z.string().trim().min(1).max(100),
     z.string().trim().min(1).max(100)).refine((m) => Object.keys(m).length <= 50).optional(),
