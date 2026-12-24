@@ -37,7 +37,7 @@ export type ExtKind = (typeof EXT_KINDS)[number];
  *  only adds its company_code gate + scheduled sync tick over the shared sync_links/outbox doors. */
 export const ERP_CONNECTOR_REGISTRATION = { kind: 'erp', category: 'erp', owner_engine: 'integration', capabilities: ['sync', 'scheduled_tick'] } as const;
 
-/** One scheduled-sync pass for one system (migration 9631). */
+/** One scheduled-sync pass for one system (migration 9632). */
 export interface ExtSyncTickResult {
   system: 'erp' | 'jira';
   /** Links due this pass (at most SYNC_TICK_MAX_LINKS). */
@@ -49,7 +49,7 @@ export interface ExtSyncTickResult {
 }
 
 /**
- * FT-34 audit gap #2 (migration 9631): the scheduled sync tick, every minute. A pass only pushes the links whose
+ * FT-34 audit gap #2 (migration 9632): the scheduled sync tick, every minute. A pass only pushes the links whose
  * last successful push is older than the integration's sync_interval_minutes (5-1440, set by the System Admin
  * with the toggle). No interval configured means nothing is scheduled; the integration stays off by default.
  */
@@ -1120,7 +1120,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
 
   /**
    * One scheduled-sync tick for one system, or both when no kind is given. Reads the stored setting as the
-   * signed ext_sync_tick job (migration 9631), so it runs with no signed-in person. A system that is off,
+   * signed ext_sync_tick job (migration 9632), so it runs with no signed-in person. A system that is off,
    * has no sync_interval_minutes, or is not fully configured is skipped, never pushed.
    */
   async runSyncTick(rawKind?: string): Promise<{ systems: ExtSyncTickResult[] }> {

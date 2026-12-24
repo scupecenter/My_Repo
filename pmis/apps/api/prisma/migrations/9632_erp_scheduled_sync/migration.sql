@@ -1,5 +1,5 @@
--- 9631_erp_scheduled_sync: the ERP scheduled sync (FT-34 audit gap #2).
--- Mirror: db/sql/9631_erp_scheduled_sync.sql (kept identical to prisma/migrations/9631_erp_scheduled_sync/migration.sql).
+-- 9632_erp_scheduled_sync: the ERP scheduled sync (FT-34 audit gap #2).
+-- Mirror: db/sql/9632_erp_scheduled_sync.sql (kept identical to prisma/migrations/9632_erp_scheduled_sync/migration.sql).
 --
 -- WHAT THIS CHANGES.
 --   1. The scheduled sync tick is a signed job, ext_sync_tick (API: ExternalIntegrationsService, every minute).
@@ -29,7 +29,7 @@ DECLARE
     ARRAY['public.sync_event_outbound(uuid,text,jsonb,text)',
       $q$  PERFORM public.calc_require_admin('admin.settings', true);
   PERFORM public.calc_require_reason(p_reason);$q$,
-      $q$  -- 9631: the scheduled sync tick (signed job ext_sync_tick, no person) records its pushes here; anyone
+      $q$  -- 9632: the scheduled sync tick (signed job ext_sync_tick, no person) records its pushes here; anyone
   -- else still needs the signed-in System Admin proof.
   IF public.app_actor() IS NULL THEN
     IF public.app_ctx_get('job_name') IS DISTINCT FROM 'ext_sync_tick' THEN
@@ -41,7 +41,7 @@ DECLARE
   PERFORM public.calc_require_reason(p_reason);$q$],
     ARRAY['public.sync_event_mark(uuid,text,text)',
       $q$  PERFORM public.ext_require_write();  -- in-DB proof: the signed-in actor may write integrations (admin check inside the database)$q$,
-      $q$  -- 9631: the scheduled sync tick (signed job ext_sync_tick, no person) marks its pushes here; anyone
+      $q$  -- 9632: the scheduled sync tick (signed job ext_sync_tick, no person) marks its pushes here; anyone
   -- else still needs the signed-in integration write right.
   IF public.app_actor() IS NULL THEN
     IF public.app_ctx_get('job_name') IS DISTINCT FROM 'ext_sync_tick' THEN

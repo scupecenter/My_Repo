@@ -12,7 +12,7 @@
 -- so the central notification settings, personal preferences and governed channels decide delivery; a failed alert
 -- never fails the ingest. No new table, no new permission key: the admin door keeps admin.settings, a reason and an
 -- audit row, like admin_save_inbound_pull (9433). inbound_ingest, admin_inbound_retry and inbound_overview_json are
--- patched in place from pg_get_functiondef() by exact text replacement (the 9433/9631 convention): a drifted definition
+-- patched in place from pg_get_functiondef() by exact text replacement (the 9433/9632 convention): a drifted definition
 -- raises, a second run finds nothing to change. Owner, signature and ACL of the patched doors stay.
 
 ALTER TABLE inbound_sources ADD COLUMN IF NOT EXISTS retry_policy_enabled boolean NOT NULL DEFAULT false;
