@@ -270,6 +270,26 @@ export class DbDoorService extends DoorService {
   }
 
   /**
+   * A void door in its own transaction after a prepare step: the statement
+   * runs through $executeRaw, never $queryRaw, so a void result column is
+   * never deserialized by the driver adapter. Error mapping is the shared
+   * door mapping, exactly like doorRInOwnTransaction.
+   */
+  async doorExecuteInOwnTransaction(prepare: (tx: Tx) => Promise<void>, sql: Prisma.Sql): Promise<void> {
+    try {
+      await this.db.client.$transaction(async (tx) => {
+        await prepare(tx);
+        await tx.$executeRaw(sql);
+      });
+    } catch (e) {
+      if (e instanceof ProblemException) throw e;
+      const p = mapDbError(e);
+      if (!p) throw e;
+      throw p;
+    }
+  }
+
+  /**
    * A proof-checked session creation in its own transaction: prepare sets
    * the verified context, the proof statement records the sign-in result,
    * the sign-in pause gate is read, the caller creates the session inside

@@ -245,6 +245,16 @@ export class SsoService {
     )) ?? {};
   }
 
+  /** A void public door (state create, sign-in audit) as its signed job. */
+  private async doorJobExecute(sql: Prisma.Sql, job: string): Promise<void> {
+    if (this.doorSvc.underlyingDb().inRequestTx) {
+      throw new ProblemException(500, 'internal_error', { detail: 'A public SSO door was called inside a request transaction.' });
+    }
+    await this.doorSvc.doorExecuteInOwnTransaction(
+      (tx) => applyContext(tx, jobContext(job)), sql,
+    );
+  }
+
   /**
    * Issue the proof-checked SSO session shared by the OIDC, LDAP and SAML carriers: the same
    * context shape and the same auth_sso_result proof, differing only in provider, external id
@@ -672,7 +682,7 @@ export class SsoService {
     const { verifier, challenge } = await newPkce();
     const state = newState();
     const nonce = newNonce();
-    await this.doorJob(
+    await this.doorJobExecute(
       Prisma.sql`SELECT sso_state_create(${sha256Hex(state)}::text, ${'oidc'}::text, ${nonce}::text, ${verifier}::text, ${redirectAfter}::text)`,
       'sso_login',
     );
@@ -832,7 +842,7 @@ export class SsoService {
     };
     const auditFailure = async (reason: string): Promise<void> => {
       // Best effort: a failed audit write never changes the sign-in answer.
-      await this.doorJob(
+      await this.doorJobExecute(
         Prisma.sql`SELECT sso_signin_audit(NULL::uuid, ${'ldap'}::text, ${sha256Hex(username.toLowerCase())}::text, ${'failure'}::text, ${reason}::text)`,
         'sso_callback',
       ).catch(() => undefined);
@@ -1004,7 +1014,7 @@ export class SsoService {
     }
     const requestId = newSamlRequestId();
     // Gap 4 (9634): the state is bound to the IdP that started sign-in (null = single-IdP settings).
-    await this.doorJob(
+    await this.doorJobExecute(
       Prisma.sql`SELECT sso_state_create_idp(${sha256Hex(requestId)}::text, ${'saml'}::text, ${requestId}::text, ${'saml'}::text, ${redirectAfter}::text, ${idpId ?? null}::uuid)`,
       'sso_login',
     );
@@ -1035,7 +1045,7 @@ export class SsoService {
     const fail = (code: SsoErrorCode): { token: null; redirect: string } =>
       ({ token: null, redirect: `/login?sso_error=${code}` });
     const auditFailure = async (reason: string, identifier: string): Promise<void> => {
-      await this.doorJob(
+      await this.doorJobExecute(
         Prisma.sql`SELECT sso_signin_audit(NULL::uuid, ${'saml'}::text, ${sha256Hex(identifier.toLowerCase())}::text, ${'failure'}::text, ${reason}::text)`,
         'sso_callback',
       ).catch(() => undefined);

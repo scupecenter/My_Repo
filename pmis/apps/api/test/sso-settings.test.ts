@@ -168,7 +168,7 @@ describe('SSO settings (9632)', () => {
     expect(tested.body.ok).toBe(false);
     expect(tested.body.code).toBe('idp_unreachable');
     const login = await request(app.getHttpServer()).get(`${API}/auth/sso/saml/sign-in`).redirects(0);
-    expect(login.status).toBe(302);
+    expect(login.status, JSON.stringify(login.body)).toBe(302);
     expect(String(login.headers.location)).toContain('https://idp.example.invalid/sso?SAMLRequest=');
     const pub = await request(app.getHttpServer()).get(`${API}/settings/sso/public`);
     expect(pub.body.saml_enabled).toBe(true);
