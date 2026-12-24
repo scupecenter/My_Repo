@@ -20,7 +20,7 @@ export const askContextBody = z
     language: z.enum(["ar", "en"]).optional(),
     /** PMO39: the one project this question is scoped to (server-enforced membership + record filter). */
     project_id: z.string().uuid().optional(),
-    /** The one portfolio this question is scoped to (server-enforced membership + record filter, audit carries portfolio_id). */
+    /** Item 131: the one portfolio this question is scoped to (server-enforced membership; audited). */
     portfolio_id: z.string().uuid().optional(),
   })
   .strict();
@@ -44,6 +44,8 @@ export interface AskBundle {
   version: 1;
   request_id: string | null;
   execution_status: "answered" | "needs_clarification" | "no_evidence";
+  /** Hard server policy: AI/Ask never executes; a human approves and acts (HITL). */
+  can_execute: false;
   answer: string;
   table: { columns: string[]; rows: { kind: string; display: string; field: string; value: string | number | boolean | null; citation_id: string }[]; truncated: boolean };
   chart: { type: "bar"; title_en: string; title_ar: string; series: { label: string; value: number; citation_ids: string[] }[] };
@@ -180,6 +182,7 @@ export function buildBundle(args: {
     version: 1,
     request_id: args.requestId,
     execution_status: args.clarification ? "needs_clarification" : args.records.length === 0 ? "no_evidence" : "answered",
+    can_execute: false,
     answer: args.answer,
     table: { columns: ["kind", "display", "field", "value", "citation_id"], rows, truncated: rows.length >= 500 },
     chart: {

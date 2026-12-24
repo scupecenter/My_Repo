@@ -702,7 +702,19 @@ export class AiService {
    * semantic_index like any feature call (byte counts, status, prompt text only with keep_text on). No streaming; the
    * reply is one vector. Throws a 502 like runFeature when no provider answers.
    */
-  async runEmbeddings(text: string): Promise<number[]> {
+  /** Item 131: external parties are refused at the one AI gateway entry,
+   * before provider keys are read, cost is counted or any model runs.
+   * Fail-closed: an unresolvable caller context refuses, never passes. */
+  private async assertInternalCaller(): Promise<{ roles?: string[] }> {
+    const caller = await aiPlatformCallerContext(this.db).catch(() => null);
+    if (!caller) throw new ProblemException(403, "action_forbidden", { detail: "AI/Ask is internal only; the caller could not be verified." });
+    const refused = externalPartyRefusal({ roles: caller.roles });
+    if (refused) throw new ProblemException(403, "action_forbidden", { detail: refused });
+    return caller;
+  }
+
+  async runEmbeddings(text: string, opts: { portfolio_id?: string | null } = {}): Promise<number[]> {
+    await this.assertInternalCaller();
     const { cfg, keys } = await this.connection();
     const clean = redactText(text, cfg.redact ?? []);
     const primary = cfg.provider;
@@ -715,6 +727,9 @@ export class AiService {
         .map((kind) => ({ kind, model: cfg.providers[kind].embeddings_model ?? "" })),
       Buffer.byteLength(clean), 0);
     const callId = await this.one<string>(Prisma.sql`SELECT ai_call_begin('semantic_index'::text, ${primary}::text, ${cfg.providers[primary].embeddings_model || ""}::text, ${Buffer.byteLength(clean)}::int, ${clean}::text) AS r`);
+    // Item 131: every AI call audit carries its portfolio scope (null while
+    // unscoped) and the hard can_execute=false.
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_trace(${callId}::uuid, ${JSON.stringify({ portfolio_id: opts.portfolio_id ?? null, can_execute: false })}::jsonb)`);
     let lastCode = "error";
     const attemptPrices: number[] = [];
     let lastKind: AiProviderKind = primary;
@@ -763,23 +778,21 @@ export class AiService {
    */
   async runFeature(
     feature: AiFeature, prompt: string, images: { mime: string; data_base64: string }[] = [], sourceKinds: string[] = [],
-    opts: { language?: "ar" | "en"; sensitivity?: AiSensitivity; forceProvider?: AiProviderKind; forceModel?: string; model?: string; cited_values?: number[]; allowExternal?: boolean; project_id?: string; portfolio_id?: string } = {},
+    opts: { language?: "ar" | "en"; sensitivity?: AiSensitivity; forceProvider?: AiProviderKind; forceModel?: string; model?: string; cited_values?: number[]; allowExternal?: boolean; portfolio_id?: string | null } = {},
   ): Promise<{
     id: string; text: string; trace: AiTrace | null;
     routing: { order: AiProviderKind[]; reason: string; rule_id: string | null; provider_used: AiProviderKind };
     prompt_version: string | null; agent_version: string | null;
     knowledge: ReturnType<typeof citationFreshness>[];
   }> {
+    // Item 131 first: external isolation before keys, cost or model.
+    const caller = await this.assertInternalCaller();
     const { cfg, keys } = await this.connection();
     const gov = normalizeGovernance((cfg as { governance?: unknown }).governance);
     // AI platform pre-flight (AI-01/SYS-07/SEC): hierarchy, kill switch, classification/egress,
     // secret block and tool contract before any model call; inert while the platform is off.
     const platform = await this.platformSettings();
     const sensitivity0: AiSensitivity = opts.sensitivity ?? "internal";
-    const caller = await aiPlatformCallerContext(this.db).catch(() => ({}) as { roles?: string[] });
-    // Item 131: external parties are refused at the one gateway entry, before cost.
-    const externalRefused = externalPartyRefusal({ roles: caller.roles });
-    if (externalRefused) throw new ProblemException(403, "action_forbidden", { detail: externalRefused });
     const spentToday = platform.limits.max_cost_per_day > 0 ? (await aiCostSpentToday(this.db)).spent : 0;
     const spentMonth = platform.limits.max_cost_per_month > 0 ? (await aiCostSpentThisMonth(this.db)).spent : 0;
     const gate = platformGate(platform, {
@@ -829,11 +842,9 @@ export class AiService {
     // Every call is stamped with model (ai_calls.model) + prompt/agent version while versioning is
     // on, sampled or not; the routing reason/language/sensitivity ride the same stamp (8404/8407).
     const stamp = {
-      // Scope isolation in the audit: a project/portfolio-scoped run stamps
-      // its scope on the ai_calls row, so scoped runs are never audited as
-      // unscoped and one portfolio's runs stay separable from another's.
-      ...(opts.project_id ? { project_id: opts.project_id } : {}),
-      ...(opts.portfolio_id ? { portfolio_id: opts.portfolio_id } : {}),
+      // Item 131: portfolio scope on every AI call audit (null unscoped).
+      portfolio_id: opts.portfolio_id ?? null,
+      can_execute: false,
       trace_id: trace?.trace_id ?? null,
       prompt_version: gov.versioning.enabled ? gov.versioning.prompt_version : trace?.prompt_version ?? null,
       agent_version: gov.versioning.enabled ? gov.versioning.agent_version : trace?.agent_version ?? null,
@@ -841,8 +852,9 @@ export class AiService {
       routing_reason: gov.routing.enabled || opts.forceProvider ? decision.reason : null,
       language, sensitivity,
     };
-    if (trace || gov.versioning.enabled || gov.routing.enabled || opts.forceProvider || opts.project_id || opts.portfolio_id)
-      await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_trace(${callId}::uuid, ${JSON.stringify(stamp)}::jsonb)`);
+    // Always stamped: the portfolio scope and can_execute=false ride every
+    // ai_calls audit row, sampled or not.
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_trace(${callId}::uuid, ${JSON.stringify(stamp)}::jsonb)`);
     let lastCode = "error";
     let attempted = 0;
     const attemptPrices: number[] = [];

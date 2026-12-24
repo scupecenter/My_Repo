@@ -18,7 +18,7 @@ export interface AskContext {
   locale?: string;
   /** PMO39: the one project this question is scoped to (server-enforced membership + record filter). */
   project_id?: string;
-  /** The one portfolio this question is scoped to (server-enforced membership + record filter, audit carries portfolio_id). */
+  /** Item 131: the one portfolio this question is scoped to (server-enforced membership; audited). */
   portfolio_id?: string;
 }
 

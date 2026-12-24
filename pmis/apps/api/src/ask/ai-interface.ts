@@ -38,7 +38,7 @@ export interface AiInterface {
    * Deterministic Ask answers never call this, so reaching the cap stops model spend only,
    * never the Ask feature itself. Throws 429 while either cap is already spent. */
   assertCostHeadroom(): Promise<void>;
-  runFeature(feature: AiAskFeature, prompt: string, citedValues?: number[], sourceKinds?: string[], scope?: { project_id?: string; portfolio_id?: string }): Promise<{ id: string; text: string }>;
+  runFeature(feature: AiAskFeature, prompt: string, citedValues?: number[], sourceKinds?: string[], opts?: { portfolio_id?: string | null }): Promise<{ id: string; text: string }>;
   readRecords(
     anchors: { kind: string; id: string }[] | undefined,
     question: string,
@@ -77,7 +77,7 @@ export async function loadAiInterface(
     if (!aiMod?.AiService) return null;
     const ai = moduleRef.get(aiMod.AiService, { strict: false }) as
       | {
-          runFeature?: (feature: string, prompt: string, images?: unknown[], sourceKinds?: string[], opts?: { cited_values?: number[]; project_id?: string; portfolio_id?: string }) => Promise<{ id: string; text: string }>;
+          runFeature?: (feature: string, prompt: string, images?: unknown[], sourceKinds?: string[], opts?: { cited_values?: number[]; portfolio_id?: string | null }) => Promise<{ id: string; text: string }>;
           askSettings?: () => Promise<Partial<AiAskSettingsLike>>;
           assertCostHeadroom?: () => Promise<void>;
         }
@@ -103,8 +103,9 @@ export async function loadAiInterface(
       // it is a no-op and the call-time hard gate in runFeature still refuses exceedance.
       assertCostHeadroom: async () => { await ai.assertCostHeadroom?.(); },
       // Source kinds ride along so the knowledge allowlist/blocklist governs this path too.
-      runFeature: (feature, prompt, citedValues, sourceKinds, scope) =>
-        ai.runFeature!(featureOf(feature), prompt, [], [...new Set(sourceKinds ?? [])], { cited_values: citedValues ?? [], ...(scope?.project_id ? { project_id: scope.project_id } : {}), ...(scope?.portfolio_id ? { portfolio_id: scope.portfolio_id } : {}) }),
+      runFeature: (feature, prompt, citedValues, sourceKinds, opts) =>
+        ai.runFeature!(featureOf(feature), prompt, [], [...new Set(sourceKinds ?? [])],
+          { cited_values: citedValues ?? [], portfolio_id: opts?.portfolio_id ?? null }),
       readRecords: reader,
     };
   } catch {
