@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: Telecom Site Delivery Workspace EPM API
-  version: 0.15.12708
+  version: 0.15.12730
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.12730 (2026-12-24, migration 12730, mirror `db/sql/12730_contractors_vendors_portal_workspace.sql`): contractors/vendors gateway carrier 2, the one portal task workspace (web + mobile shell, one sign-in routed by the company binding synced from the carrier 1 identity): own tasks, actual/forecast date proposals into internal approval, task documents through the existing documents engine, related procurement records with the existing 3-way match, signed download links re-checked at redemption, offline flush guard; contractors_portal switches all off until Settings activation; IPC/RFI/submittal off (IPC is a separate later carrier). Additive.
     - 0.15.12708 (2026-12-24, migration 12708 + guard 99968, mirrors `db/sql/12708_contractors_vendors_gateway.sql` and `db/sql/99968_external_gateway_registry_guard.sql`): contractors/vendors gateway carrier 1, off by default. External identity bound to the existing contractors register company (no second register); CONTRACTOR_TEAM_LEADER capped at data_entry level entry (level 1), can_hold_matrix_levels=false, never the internal team_lead capability; SUPPLIER_VIEWER read-only; external_assignments is the only isolation source, opening after work actually started and locking on PO/WO close/suspend/cancel; short HMAC-signed invitation over the existing invitation engine with MFA required and enforced; default-deny route guard (AI/Ask, Connect, search, export, download closed) with error code `external_forbidden`; RLS forced, audited definer doors, sessions revoked at once on suspend/revoke/switch-off. New paths `GET`/`PUT /settings/external-gateway`, `GET /external-gateway/identities`, `POST /external-gateway/identities/{user_id}/status`, `GET`/`POST /external-gateway/invitations`, `POST /external-gateway/invitations/{id}/revoke`, `POST /external-gateway/invitations/accept` (public), `GET`/`POST /external-gateway/assignments`, `POST /external-gateway/assignments/{id}/lock`, `GET /external-gateway/me/tasks`, `GET /external-gateway/me/tasks/{task_id}`, `POST /external-gateway/me/tasks/{task_id}/submit`.
     - 0.15.12701 (2026-12-23, migration 12701, mirror `db/sql/12701_auto02_04_automation_suite.sql`): AUTO-02 predictive SLA alerts (configurable lead hours, default 48/24, PTW/HSE/DLP/PMO-gate sources, existing Teams/Slack/in-app channels, signed single-use one-tap approval), AUTO-03 zero-touch signed compliance PDF packs on committee/stage-gate/project-closure decisions (minutes, attendance, decision, approval chain, audit), AUTO-04 nightly PMIS/ERP/Jira reconciliation reported only on difference. All off by default, settings in Settings > Alerts > Automation suite, Jira token sealed write-only. Additive.
     - 0.15.10140 (2026-12-22): Report visibility (migration 10140, mirror `db/sql/10140_report_visibility.sql`). Additive. Role visibility + PMO-type depth + single-engine reconciliation: `GET /reports/visibility` (memberships with per-portfolio depth, live type profile, role depths), `GET /reports/visibility/depth`, `GET /reports/visibility/reconciliation`, `POST /reports/visibility/reconciliation/runs`, `POST /reports/visibility/reconciliation/register`, `PUT /reports/visibility/roles/{level}`, `POST /reports/visibility/members`, `GET /reports/visibility/metrics/{key}/value` (the one PMO-09 dictionary door). New schemas ReportVisibility, PmoTypeDepth, RoleDepth, ReconciliationItem, ReconcileResult.
@@ -1057,6 +1058,189 @@ tags:
   - name: gis
     description: "ISDP-08 GIS network layer (migration 12308) and Google Maps settings option (migration 9635): project, then network, then site; OpenStreetMap base, Google only with the admin write-only key."
 paths:
+  /portal/workspace:
+    get:
+      tags: [contractors]
+      operationId: getPortalWorkspace
+      summary: My contractors/vendors portal identity and switches (12730, all off until Settings activation)
+      description: The signed-in account's company binding and the portal switches. Staff get 404; a suspended company is reported, never hidden.
+      responses:
+        '200': { description: Portal workspace., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /portal/tasks:
+    get:
+      tags: [contractors]
+      operationId: listPortalTasks
+      summary: My company's tasks only, with baseline (read-only), forecast and actual dates
+      description: Tasks whose external party is the caller's company. Refused while the portal or tasks switch is off, or the company/member is suspended.
+      responses:
+        '200': { description: Portal tasks., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /portal/tasks/{id}/date-proposals:
+    post:
+      tags: [contractors]
+      operationId: proposePortalDates
+      summary: Propose actual/forecast dates for internal approval (baseline never moves)
+      description: The proposal writes nothing on the task. Internal approval writes actual_start/actual_date and the forecast (planned_start/planned_date) only; baseline_date is asserted unchanged.
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                actual_start: { type: string, format: date, nullable: true }
+                actual_date: { type: string, format: date, nullable: true }
+                forecast_start: { type: string, format: date, nullable: true }
+                forecast_date: { type: string, format: date, nullable: true }
+                note: { type: string, maxLength: 1000, nullable: true }
+      responses:
+        '201': { description: Proposal created., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /portal/related:
+    get:
+      tags: [contractors]
+      operationId: listPortalRelated
+      summary: Related PO/WO, delivery, invoice and contract records of my company (EntityRelated only, with 3-way match flags)
+      description: Rows come from EntityRelated's company anchor only. IPC/RFI/submittal have no register yet; their switches are off and IPC is a separate later carrier.
+      responses:
+        '200': { description: Related records., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /portal/tasks/{id}/documents:
+    get:
+      tags: [contractors]
+      operationId: listPortalTaskDocuments
+      summary: Document slots/files of my company's task (versions, sha256, EXIF/GPS, scan state)
+      description: Through the existing documents engine. A pending_rescan (quarantine) or infected file is listed as such and cannot be downloaded.
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: Document slots., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /portal/tasks/{id}/documents/{slotId}/files:
+    post:
+      tags: [contractors]
+      operationId: uploadPortalDocument
+      summary: Upload a document/photo into a slot of my company's task (existing documents engine)
+      description: Sniff/format/size as the internal upload; storage scans with clamd before storing, EXIF capture date and media_geo GPS are recorded, and the versioned file row carries sha256.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: slotId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+                replaces_file_group_id: { type: string, format: uuid }
+      responses:
+        '201': { description: File stored., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /portal/documents/files/{fileId}/download-link:
+    post:
+      tags: [contractors]
+      operationId: issuePortalDownloadLink
+      summary: Issue a short signed download link for a clean file of my company
+      description: Only the token hash is stored. Redemption re-checks suspension, expiry, revocation and scan state, so a suspension kills live links.
+      parameters: [{ name: fileId, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '201': { description: Signed link., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /portal/offline/flush-check:
+    post:
+      tags: [contractors]
+      operationId: portalFlushCheck
+      summary: May the offline queue flush these actions now?
+      description: Refused after the company/member is suspended or the named PO/WO has ended; refused actions stay queued as attention. Every write door re-checks server-side.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [actions]
+              properties:
+                actions:
+                  type: array
+                  maxItems: 200
+                  items:
+                    type: object
+                    required: [id, kind]
+                    properties:
+                      id: { type: string }
+                      kind: { type: string }
+                      po_ref: { type: string, nullable: true }
+      responses:
+        '200': { description: Per-action decision., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /portal/admin/date-proposals:
+    get:
+      tags: [contractors]
+      operationId: listPortalAdminProposals
+      summary: Internal approval queue of portal date proposals (Contractors/Procurement edit)
+      description: A portal member never sees or decides this queue (no self-approval).
+      parameters: [{ name: status, in: query, required: false, schema: { type: string, enum: [pending, approved, rejected, withdrawn, all] } }]
+      responses:
+        '200': { description: Proposals., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /portal/admin/date-proposals/{id}/decide:
+    post:
+      tags: [contractors]
+      operationId: decidePortalProposal
+      summary: Approve or reject a portal date proposal (actual/forecast only, baseline asserted unchanged)
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [approve]
+              properties:
+                approve: { type: boolean }
+                note: { type: string, maxLength: 1000, nullable: true }
+      responses:
+        '200': { description: Decided proposal., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /settings/contractors-portal:
+    get:
+      tags: [settings]
+      operationId: getContractorsPortalSettings
+      summary: Contractors/vendors portal switches (all off until activation)
+      responses:
+        '200': { description: Portal settings., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      tags: [settings]
+      operationId: putContractorsPortalSettings
+      summary: Save the portal switches (System Admin, reason, step-up, If-Match)
+      parameters: [{ name: If-Match, in: header, required: true, schema: { type: string } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200': { description: Saved settings., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /pmo-integration/connectors:
     get:
       tags: [dashboard]
@@ -75333,6 +75517,7 @@ components:
         - delegate_forbidden
         - guest_read_only
         - external_forbidden
+        - portal_only
         - last_admin
         - not_found
         - method_not_allowed
@@ -76249,6 +76434,11 @@ components:
           description: Delegations I hold now (banner "X on behalf of System Admin").
           items: { $ref: '#/components/schemas/Delegation' }
         effective: { $ref: '#/components/schemas/EffectivePermissions' }
+        external_portal:
+          description: '12730: the contractors/vendors portal binding of this account, or null for staff. Shells route a bound account to the one portal workspace automatically (one sign-in, no internal/external selector).'
+          nullable: true
+          type: object
+          additionalProperties: true
     EffectivePermissions:
       type: object
       required: [grants, nav]

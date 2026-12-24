@@ -32,6 +32,7 @@ const AnnouncementPopup = lazy(() => import('@/components/AnnouncementPopup').th
 const PmoSettingsDigest = lazy(() => import('@/pages/PmoSettingsDigest').then((m) => ({ default: m.PmoSettingsDigest })));
 const Home = lazy(() => import('@/components/Home').then((m) => ({ default: m.Home })));
 const Portal = lazy(() => import('@/pages/Portal').then((m) => ({ default: m.Portal })));
+const ContractorPortal = lazy(() => import('@/pages/ContractorPortal').then((m) => ({ default: m.ContractorPortal })));
 const ChangePassword = lazy(() => import('@/pages/ChangePassword').then((m) => ({ default: m.ChangePassword })));
 const InviteAccept = lazy(() => import('@/pages/InviteAccept').then((m) => ({ default: m.InviteAccept })));
 const ConnectExternalAccept = lazy(() => import('@/pages/ConnectExternalAccept').then((m) => ({ default: m.ConnectExternalAccept })));
@@ -253,6 +254,19 @@ function GuestOrStaff() {
   const me = useMe(true);
   useEffect(() => { if (me.data) void loadPerfSettingsOnce(); }, [me.data]);
   if (me.isLoading || !me.data) return <ScreenSkeleton testid="gate-loading" />;
+  // 12730: a contractors/vendors account is routed by its company binding to the one
+  // portal workspace automatically (one sign-in, no internal/external selector).
+  if ((me.data as { external_portal?: unknown }).external_portal) {
+    return (
+      <RouteErrorBoundary><Suspense fallback={<ScreenSkeleton />}>
+      <Routes>
+        <Route path="portal" element={<ContractorPortal me={me.data} />} />
+        {changePasswordRoute}
+        {wildcardRoute(<Navigate to="/portal" replace />)}
+      </Routes>
+      </Suspense></RouteErrorBoundary>
+    );
+  }
   if (guestAssignment(me.data)) {
     return (
       <RouteErrorBoundary><Suspense fallback={<ScreenSkeleton />}>

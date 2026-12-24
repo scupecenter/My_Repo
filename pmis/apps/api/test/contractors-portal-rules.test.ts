@@ -1,0 +1,77 @@
+import { describe, expect, it } from 'vitest';
+import { portalMayCall } from '../src/auth/guest-routes';
+import {
+  classifyRelated, dateProposalErrors, flushDecision, normalizePortalSettings,
+  PORTAL_DEFAULTS, portalFeatureOn, relatedKindVisible,
+} from '../src/contractors/portal.rules';
+
+describe('contractors/vendors portal rules (12730)', () => {
+  it('everything is off until activation, IPC/RFI/submittal included', () => {
+    const s = normalizePortalSettings({});
+    expect(s).toEqual(PORTAL_DEFAULTS);
+    expect(s.enabled).toBe(false);
+    expect(portalFeatureOn(s, 'tasks_enabled')).toBe(false);
+    expect(portalFeatureOn({ ...s, enabled: true, tasks_enabled: true }, 'tasks_enabled')).toBe(true);
+    expect(portalFeatureOn({ ...s, tasks_enabled: true }, 'tasks_enabled')).toBe(false);
+  });
+
+  it('settings normalization clamps the signed-link TTL and task cap', () => {
+    const s = normalizePortalSettings({ signed_link_ttl_minutes: 99999, max_tasks: 0, enabled: 'yes' });
+    expect(s.signed_link_ttl_minutes).toBe(1440);
+    expect(s.max_tasks).toBe(1);
+    expect(s.enabled).toBe(false);
+  });
+
+  it('a date proposal never carries baseline and needs a real date', () => {
+    expect(dateProposalErrors({ baseline_date: '2027-01-01', actual_date: '2026-12-24' })
+      .map((e) => e.code)).toContain('baseline_read_only');
+    expect(dateProposalErrors({}).map((e) => e.code)).toContain('empty_proposal');
+    expect(dateProposalErrors({ actual_start: '2026-12-24', actual_date: '2026-12-23' })
+      .map((e) => e.code)).toContain('before_start');
+    expect(dateProposalErrors({ forecast_start: '2026-12-24', forecast_date: '2026-12-31' })).toEqual([]);
+    expect(dateProposalErrors({ actual_date: '24-12-2026' }).map((e) => e.code)).toContain('invalid_date');
+  });
+
+  it('related records classify PO/WO, delivery, invoice, contract; IPC/RFI/submittal stay hidden while off', () => {
+    expect(classifyRelated('register', 'procurement')).toBe('po_wo');
+    expect(classifyRelated('register', 'warehouse')).toBe('delivery');
+    expect(classifyRelated('register', 'invoices')).toBe('invoice');
+    expect(classifyRelated('register', 'contract_boq')).toBe('contract');
+    expect(classifyRelated('register', 'contractors', 'contract')).toBe('contract');
+    expect(classifyRelated('register', 'quality', 'rfi')).toBe('rfi');
+    expect(classifyRelated('register', 'quality', 'submittal')).toBe('submittal');
+    expect(classifyRelated('register', 'invoices', 'ipc')).toBe('ipc');
+    const on = { ...PORTAL_DEFAULTS, enabled: true, related_enabled: true };
+    expect(relatedKindVisible('po_wo', on)).toBe(true);
+    expect(relatedKindVisible('ipc', on)).toBe(false);
+    expect(relatedKindVisible('rfi', on)).toBe(false);
+    expect(relatedKindVisible('submittal', on)).toBe(false);
+  });
+
+  it('the offline queue is not flushed after suspension or a PO/WO end', () => {
+    const base = {
+      settings: { ...PORTAL_DEFAULTS, enabled: true, offline_enabled: true },
+      memberStatus: 'active' as const, companySuspended: false, today: '2026-12-24',
+    };
+    expect(flushDecision(base)).toEqual({ allowed: true });
+    expect(flushDecision({ ...base, companySuspended: true })).toEqual({ allowed: false, reason: 'company_suspended' });
+    expect(flushDecision({ ...base, memberStatus: 'suspended' })).toEqual({ allowed: false, reason: 'member_suspended' });
+    expect(flushDecision({ ...base, poWoEndedOn: '2026-12-23' })).toEqual({ allowed: false, reason: 'po_wo_ended' });
+    expect(flushDecision({ ...base, poWoEndedOn: '2026-12-24' })).toEqual({ allowed: true });
+    expect(flushDecision({ ...base, settings: PORTAL_DEFAULTS })).toEqual({ allowed: false, reason: 'portal_off' });
+  });
+
+  it('a portal account is confined to the workspace routes', () => {
+    expect(portalMayCall('GET', '/portal/tasks')).toBe(true);
+    expect(portalMayCall('POST', '/portal/tasks/x/date-proposals')).toBe(true);
+    expect(portalMayCall('POST', '/portal/offline/flush-check')).toBe(true);
+    expect(portalMayCall('GET', '/portal/admin/date-proposals')).toBe(false);
+    expect(portalMayCall('POST', '/portal/admin/members')).toBe(false);
+    expect(portalMayCall('GET', '/sites')).toBe(false);
+    expect(portalMayCall('GET', '/registers/procurement')).toBe(false);
+    expect(portalMayCall('POST', '/messages')).toBe(false);
+    expect(portalMayCall('GET', '/me')).toBe(true);
+    expect(portalMayCall('POST', '/auth/logout')).toBe(true);
+    expect(portalMayCall('PUT', '/settings/contractors-portal')).toBe(false);
+  });
+});

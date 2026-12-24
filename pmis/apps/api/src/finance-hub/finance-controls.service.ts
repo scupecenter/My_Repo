@@ -59,11 +59,33 @@ export class FinanceControlsService {
     return regionVisibility(this.access, key, alias);
   }
 
-  private async match(tol: number, only: string | null): Promise<FinanceControls['match']> {
+  /**
+   * 12730 (contractors/vendors portal): the same 3-way match, for the PO/WO
+   * orders of one company only. The portal service has already proven the
+   * orders belong to the caller's party, so the internal register-region
+   * visibility does not apply; the comparison itself is this one logic.
+   */
+  async portalMatch(orderIds: string[]): Promise<FinanceControls['match']> {
+    if (orderIds.length === 0) return { orders_checked: 0, flagged: 0, rows: [], truncated: false };
+    const s = (await this.db.tx.$queryRaw<{ s: { match_tolerance_pct?: number } | null }[]>(
+      Prisma.sql`SELECT ui_features_json() -> 'sections' -> 'finance_hub' AS s`))[0]?.s ?? null;
+    const tol = typeof s?.match_tolerance_pct === 'number' && s.match_tolerance_pct >= 0 ? s.match_tolerance_pct : 5;
+    const rows: MatchRow[] = [];
+    let checked = 0;
+    for (const id of [...new Set(orderIds)].slice(0, 200)) {
+      const m = await this.match(tol, id, true);
+      if (!m) continue;
+      checked += m.orders_checked;
+      rows.push(...m.rows);
+    }
+    return { orders_checked: checked, flagged: rows.length, rows, truncated: orderIds.length > 200 };
+  }
+
+  private async match(tol: number, only: string | null, portalScope = false): Promise<FinanceControls['match']> {
     const one = (col: string) => (only === null ? Prisma.sql`true` : Prisma.sql`${Prisma.raw(col)} = ${only}`);
-    const bv = await this.vis('contract_boq', 'r');
-    const iv = await this.vis('invoices', 'r');
-    const wv = await this.vis('warehouse', 'r');
+    const bv = portalScope ? Prisma.sql`true` : await this.vis('contract_boq', 'r');
+    const iv = portalScope ? Prisma.sql`true` : await this.vis('invoices', 'r');
+    const wv = portalScope ? Prisma.sql`true` : await this.vis('warehouse', 'r');
     if (bv === null || iv === null) return null;
     const lines = await this.db.tx.$queryRaw<{ po: string; item: string | null; qty: string; price: string | null }[]>(Prisma.sql`
       SELECT r.data ->> 'procurement_record_id' AS po, nullif(r.data ->> 'warehouse_item_id', '') AS item,

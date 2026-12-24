@@ -455,6 +455,8 @@ import { CompanyOnboardingController } from './contractors/company-onboarding.co
 import { CompanyOnboardingService } from './contractors/company-onboarding.service';
 import { CompanyRecordsController } from './contractors/company-records.controller';
 import { CompanyRecordsService } from './contractors/company-records.service';
+import { PortalController } from './contractors/portal.controller'; // 12730 contractors/vendors portal workspace
+import { PortalService } from './contractors/portal.service'; // 12730
 import { ContractorPerformanceService } from './contractors/contractor-performance.service';
 import { ExportsController } from './exports/exports.controller';
 import { MasterExportService } from './exports/master-export.service';
@@ -621,7 +623,7 @@ GuestAccessController,
       MailController, HealthController, SecurityCompletionController,
       ListCataloguesController,
       MasterImportController, TemplateMappingController,
-      ContractorsController, ExternalGatewayController,
+      ContractorsController, ExternalGatewayController, PortalController,
       CompanyScoreController,
       ...REPORTS_CONTROLLERS, // Report Center area (reports.providers)
       ReportVisibilityController, // 10140 report visibility
@@ -755,7 +757,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       { provide: MailPort, useClass: OutboxMail },
       { provide: UserMailPort, useExisting: MailService },
       MasterImportService, MappingService,
-      ContractorsService, ExternalGatewayService,
+      ContractorsService, ExternalGatewayService, PortalService,
       CompanyRecordsService, CompanyOnboardingService,
       ContractorPerformanceService,
       CompanyScoreService,

@@ -12,6 +12,7 @@ import { SecurityLogService } from './security-log.service';
 import { contextFromRequest } from '../common/context';
 import { apiPath, guestMayCall } from './guest-routes';
 import { externalMayCall } from './external-routes';
+import { apiPath, guestMayCall, portalMayCall } from './guest-routes';
 import { TrialGateService } from './trial-gate.service';
 import { globalRatePlan } from '../common/ops-limits';
 import { SyslogService } from '../db/syslog.service';
@@ -95,6 +96,7 @@ export class SessionGuard implements CanActivate {
 
     this.guestGate(req, state);
     this.externalGate(req, state, session.twoFactor);
+    this.portalGate(req, state);
 
     await this.trialGate(req, user.id, state.isAdmin);
     if (!incompleteOk) {
@@ -136,6 +138,13 @@ export class SessionGuard implements CanActivate {
       throw new ProblemException(403, 'guest_read_only', { detail: 'A guest account can only view the pages shared with it.' });
     }
   }
+  /** Portal account (12730): confined to the one workspace routes. Applies to session and API-token callers alike. */
+  private portalGate(req: Request, state: Awaited<ReturnType<UserStateService['get']>>): void {
+    if (!state.portalMember || state.isAdmin) return;
+    if (!portalMayCall(req.method, apiPath(req.originalUrl))) {
+      throw new ProblemException(403, 'portal_only', { detail: 'A contractors/vendors account can only use its portal workspace.' });
+    }
+  }
   /**
    * 10860: an expired trial is enforced, not only stored. read_only refuses every write except sign-out,
    * the own password change, step-up and the presence heartbeat; block_signin refuses everything except
@@ -174,6 +183,7 @@ export class SessionGuard implements CanActivate {
     // A token minted before the account became a guest must not keep working on its scopes.
     this.guestGate(req, state);
     this.externalGate(req, state, false);
+    this.portalGate(req, state);
     await this.trialGate(req, owner.id, state.isAdmin);
     if (state.mustChange && !incompleteOk) throw new ProblemException(403, 'password_change_required', { detail: 'The owner of this token must change the password first.' });
     if (state.pending && !incompleteOk) throw new ProblemException(403, 'pending_assignment', { detail: 'The owner of this token is waiting for an assignment by an administrator.' });

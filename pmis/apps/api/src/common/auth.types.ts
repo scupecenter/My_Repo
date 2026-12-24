@@ -42,6 +42,8 @@ export interface UserState {
   externalGuest: boolean;
   /** 12708: set for a contractors/vendors gateway identity; null for everyone else. */
   external: { kind: string; roleCode: string; status: string; partyId: string; enabled: boolean } | null;
+  /** 12730: bound to a contractors/vendors company; confined to the portal workspace routes. */
+  portalMember: boolean;
 }
 
 export interface AuthContext {

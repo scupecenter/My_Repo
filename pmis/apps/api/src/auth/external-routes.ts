@@ -11,14 +11,25 @@
  * supplier submission again).
  */
 const READ_PATHS = new Set(['/auth/session', '/me', '/health', '/external-gateway/me/tasks']);
+const READ_PREFIXES = ['/settings/ui-features', '/settings/identity', '/ui'];
 const READ_PATTERNS = [/^\/external-gateway\/me\/tasks\/[0-9a-f-]{36}$/i];
 const CONTRACTOR_WRITE_PATTERNS = [/^\/external-gateway\/me\/tasks\/[0-9a-f-]{36}\/submit$/i];
 const WRITE_PATHS = new Set(['/auth/logout', '/auth/local/password']);
 
 export function externalMayCall(method: string, path: string, roleCode: string): boolean {
   if (WRITE_PATHS.has(path)) return method === 'POST';
+  // One workspace (carrier 2, 12730): the same external account also uses the
+  // portal task workspace; its doors re-check membership (synced from the
+  // identity), company suspension and the Settings switches, and the internal
+  // portal admin doors stay closed. A supplier viewer stays read-only there.
+  if (path === '/portal' || path.startsWith('/portal/')) {
+    if (path === '/portal/admin' || path.startsWith('/portal/admin/')) return false;
+    if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') return true;
+    return method === 'POST' && roleCode === 'CONTRACTOR_TEAM_LEADER';
+  }
   if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') {
-    return READ_PATHS.has(path) || READ_PATTERNS.some((re) => re.test(path));
+    return READ_PATHS.has(path) || READ_PATTERNS.some((re) => re.test(path))
+      || READ_PREFIXES.some((p) => path === p || path.startsWith(p + '/'));
   }
   if (method === 'POST' && roleCode === 'CONTRACTOR_TEAM_LEADER') {
     return CONTRACTOR_WRITE_PATTERNS.some((re) => re.test(path));
