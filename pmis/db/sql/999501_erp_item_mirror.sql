@@ -215,7 +215,17 @@ CREATE OR REPLACE FUNCTION public.sync_event_outbound(p_link uuid, p_dedup text,
 RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE link public.sync_links%ROWTYPE; ev public.sync_events%ROWTYPE; v_direction text;
 BEGIN
-  PERFORM public.calc_require_admin('admin.settings', true);
+  -- 96311 guard kept: this restatement sorts after 96311_erp_scheduled_sync, so it must carry
+  -- that patch itself or the signed ext_sync_tick job loses its push door. The scheduled sync
+  -- tick (signed job ext_sync_tick, no person) records its pushes here; anyone else still needs
+  -- the signed-in System Admin proof.
+  IF public.app_actor() IS NULL THEN
+    IF public.app_ctx_get('job_name') IS DISTINCT FROM 'ext_sync_tick' THEN
+      RAISE EXCEPTION 'permission denied: this door runs only as the signed ext_sync_tick job' USING ERRCODE = 'insufficient_privilege';
+    END IF;
+  ELSE
+    PERFORM public.calc_require_admin('admin.settings', true);
+  END IF;
   PERFORM public.calc_require_reason(p_reason);
   SELECT * INTO link FROM public.sync_links WHERE id = p_link FOR UPDATE;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
