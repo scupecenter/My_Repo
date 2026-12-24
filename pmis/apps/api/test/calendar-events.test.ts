@@ -2,14 +2,20 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { q } from './calc-helpers';
-import { startApp, superDb } from './helpers';
+import { makeAdmin, startApp, superDb } from './helpers';
 
 /** Migration 4031 (unification U-25): calendar_events(from, to, site), one shape for the dated lines of vehicles and people. */
 let app: NestExpressApplication;
 let db: PgClient;
+let adminId: string;
 beforeAll(async () => {
   app = await startApp();
   db = await superDb();
+  // Only the admin's id is used below (the absence row's owner/recorder);
+  // creating it here keeps a login and step-up out of the 30 s test budget,
+  // which parallel suites on the shared database pushed past the limit on
+  // CI (run 51476864656: this test timed out at 30000 ms).
+  adminId = (await makeAdmin(db)).id;
 });
 afterAll(async () => {
   await db.end();
@@ -28,9 +34,7 @@ describe('calendar_events', () => {
   });
 
   it('reads absences only through the absences reader (none without a signed-in actor)', async () => {
-    const { plainAdmin } = await import('./wf-helpers');
-    const admin = await plainAdmin(app, db);
-    const uid = admin.user.id;
+    const uid = adminId;
     await db.query(`INSERT INTO absences (user_id, kind, from_date, to_date, recorded_by) VALUES ($1, 'annual', '2031-03-03', '2031-03-05', $1)`, [uid]);
     // no signed-in actor (the plain database session): the absence branch gives nothing
     expect(await q(db, `SELECT 1 FROM calendar_events('2031-03-01', '2031-03-31') WHERE kind = 'absence'`)).toHaveLength(0);

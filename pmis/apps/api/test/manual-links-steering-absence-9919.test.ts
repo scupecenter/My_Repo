@@ -2,8 +2,8 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { randomBytes } from 'node:crypto';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { beginAs, loggedIn, makeAdmin, startApp, superDb } from './helpers';
-import { actor, plainAdmin } from './wf-helpers';
+import { beginAs, loggedIn, makeAdmin, makeUser, startApp, superDb } from './helpers';
+import { actor, addAssignment } from './wf-helpers';
 
 /**
  * Migration 9919, the three gaps in one carrier:
@@ -165,11 +165,27 @@ describe('orphan proposals behind steering_* (9919)', () => {
   });
 });
 
+/**
+ * The absent person and the delegate never sign in in these two tests: only
+ * their ids and their assignments (level, region 3, default grants) decide
+ * the delegation. actor() would add a login and a step-up per person inside
+ * the 30 s test budget, which parallel suites on the shared database pushed
+ * past the limit on CI (run 51476864656: both tests timed out at 30000 ms).
+ * The assignment written here is exactly the one actor() writes.
+ */
+async function absencePerson(level: 'entry' | 'approve'): Promise<{ user: { id: string } }> {
+  const user = await makeUser(db, { status: 'active' });
+  await addAssignment(db, user.id, { level, regions: [3] });
+  return { user };
+}
+
 describe('absence approval delegation (9919)', () => {
   it('creates the delegation from the stand-in settings, notifies, and cancels on absence delete', async () => {
-    const admin = await plainAdmin(app, db);
-    const absent = await actor(app, db, { level: 'entry', regions: [3] });
-    const delegate = await actor(app, db, { level: 'approve', regions: [3] });
+    // The file's signed-in admin records the absence: the absences doors
+    // require no step-up, so a fresh plainAdmin login per test is setup
+    // cost inside the test budget, not part of what is proved.
+    const absent = await absencePerson('entry');
+    const delegate = await absencePerson('approve');
     // only this person's stand-in is set; every other absence is untouched
     await db.query(
       `UPDATE settings SET value = jsonb_set(value, '{standins}', jsonb_build_object($1::text, $2::text))
@@ -181,7 +197,7 @@ describe('absence approval delegation (9919)', () => {
       d.setUTCDate(d.getUTCDate() + n);
       return d.toISOString().slice(0, 10);
     };
-    const created = await admin.api.call('post', '/absences', {
+    const created = await api.call('post', '/absences', {
       user_id: absent.user.id, kind: 'annual', from_date: addDays(10), to_date: addDays(12),
     });
     expect(created.status, JSON.stringify(created.body)).toBe(201);
@@ -207,11 +223,11 @@ describe('absence approval delegation (9919)', () => {
       [created.body.id]);
     expect(audit.rows.map((r) => r.action)).toContain('absence_delegation_created');
 
-    const status = await admin.api.call('get', '/absences/delegation-status');
+    const status = await api.call('get', '/absences/delegation-status');
     expect(status.status).toBe(200);
     expect(status.body.settings.enabled).toBe(true);
 
-    const removed = await admin.api.call('delete', `/absences/${created.body.id}`, undefined, { 'If-Match': `"${created.body.version}"` });
+    const removed = await api.call('delete', `/absences/${created.body.id}`, undefined, { 'If-Match': `"${created.body.version}"` });
     expect(removed.status).toBe(204);
     const after = await db.query(`SELECT revoked FROM delegations WHERE id = $1`, [delegationId]);
     expect(after.rows[0].revoked).toBe(true);
@@ -226,13 +242,12 @@ describe('absence approval delegation (9919)', () => {
   });
 
   it('expires a delegation with its notice through the cancel path the tick uses', async () => {
-    const admin = await plainAdmin(app, db);
-    const absent = await actor(app, db, { level: 'entry', regions: [3] });
-    const delegate = await actor(app, db, { level: 'approve', regions: [3] });
+    const absent = await absencePerson('entry');
+    const delegate = await absencePerson('approve');
     await db.query(
       `UPDATE settings SET value = jsonb_set(value, '{standins}', jsonb_build_object($1::text, $2::text))
         WHERE key = 'absence.delegation'`, [absent.user.id, delegate.user.id]);
-    const created = await admin.api.call('post', '/absences', {
+    const created = await api.call('post', '/absences', {
       user_id: absent.user.id, kind: 'annual', from_date: '2020-01-06', to_date: '2020-01-07',
     });
     expect(created.status, JSON.stringify(created.body)).toBe(201);
