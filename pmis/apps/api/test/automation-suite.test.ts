@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  complianceHtml, effectiveSettings, leadBucket, manifestLines, minimalPdf, nightlyDue,
+  activationReadiness, complianceHtml, effectiveSettings, leadBucket, manifestLines, minimalPdf, nightlyDue,
   reconcileDiffs, sha256Hex, signApprovalToken, signPack, sourceEnabled, verifyApprovalToken,
 } from '../src/automation-suite/automation-suite.rules';
 
@@ -13,6 +13,7 @@ describe('AUTO-02 predictive SLA rules', () => {
     expect(s.predictive_enabled).toBe(false);
     expect(s.compliance_enabled).toBe(false);
     expect(s.reconciliation_enabled).toBe(false);
+    expect(s.reconciliation_auto_fix_enabled).toBe(false);
   });
 
   it('buckets 48h then 24h and honours configured leads', () => {
@@ -108,5 +109,39 @@ describe('AUTO-02/03/04 wiring (static)', () => {
     expect(service).toContain('auto_channel_queue');
     expect(service).toContain('slackDispatchQueued');
     expect(service).toContain('integration_conflicts_json');
+  });
+});
+
+describe('activation readiness + durable nightly claim (12704)', () => {
+  it('readiness fails without an absolute approval base and passes with one', () => {
+    const bare = effectiveSettings({});
+    expect(activationReadiness(bare, false).ready).toBe(false);
+    const ready = effectiveSettings({ approval_link_base: 'https://pmis.example.ly' });
+    const r = activationReadiness(ready, false);
+    expect(r.ready).toBe(true);
+    expect(r.checks.find((c) => c.key === 'reconciliation_auto_fix')?.detail).toContain('OFF');
+    const jira = effectiveSettings({ approval_link_base: 'https://pmis.example.ly',
+      jira: { enabled: true, base_url: 'https://jira.example.ly' } });
+    expect(activationReadiness(jira, false).ready).toBe(false);
+    expect(activationReadiness(jira, true).ready).toBe(true);
+  });
+
+  it('nightly claim is in the database, not process memory (restart-safe)', () => {
+    const root = join(__dirname, '..');
+    const service = readFileSync(join(root, 'src/automation-suite/automation-suite.service.ts'), 'utf8');
+    expect(service).not.toContain('lastNightlyKey');
+    expect(service).toContain('auto_suite_nightly_claim');
+    expect(service).toContain('appBaseUrl');
+    expect(service).toContain('teamsDispatchSystem');
+    const mig = readFileSync(join(root, 'prisma/migrations/12704_automation_activation_seen/migration.sql'), 'utf8');
+    const mirror = readFileSync(join(root, '../../db/sql/12704_automation_activation_seen.sql'), 'utf8');
+    expect(mirror).toBe(mig);
+    expect(mig).toContain('last_nightly_key');
+    expect(mig).toContain('IS DISTINCT FROM');
+    expect(mig).toContain('pmo_connector_seen');
+    expect(mig).toContain('last_seen_at = now()');
+    const controller = readFileSync(join(root, 'src/settings/automation-suite.controller.ts'), 'utf8');
+    expect(controller).toContain('settings/automation-suite/readiness');
+    expect(controller).toContain('settings/automation-suite/activate-all');
   });
 });

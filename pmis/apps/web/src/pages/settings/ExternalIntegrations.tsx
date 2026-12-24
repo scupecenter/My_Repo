@@ -1,7 +1,7 @@
 import { PlugZap } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useExternalIntegrations, useGoogleMeetTest, useSaveExternalIntegration, useSlackMessages, useSlackNotify, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsSubscriptions, useTeamsTestConnection, useGoogleMeetImported, useGoogleMeetOauthStart, useGoogleMeetSync, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting } from '@/api/settings';
+import { useExternalIntegrations, useGoogleMeetTest, useM365Copy, useM365CreateFolder, useM365DefaultFolders, useM365DeleteItem, useM365Download, useM365Invite, useM365Items, useM365Libraries, useM365LinkDecision, useM365Links, useM365OAuthCallback, useM365OAuthStart, useM365Permissions, useM365ProcessQueue, useM365Roundtrip, useM365ShareLink, useM365Status, useM365Synchronization, useM365Test, useM365Upload, useSaveExternalIntegration, useSlackMessages, useSlackNotify, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting, useTeamsSubscriptions, useGoogleMeetImported, useGoogleMeetOauthStart, useGoogleMeetSync } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -28,6 +28,34 @@ const SYNC_FIELDS: FieldDef[] = [
   { key: 'conflict_policy', label: 'extint.conflict_policy', type: 'select', options: CONFLICT_OPTIONS },
   { key: 'sync_interval_minutes', label: 'extint.sync_interval_minutes', type: 'number' },
   { key: 'push_path', label: 'extint.push_path', type: 'text' },
+];
+
+const m365Fields = (target: FieldDef[]): FieldDef[] => [
+  { key: 'tenant_id', label: 'extint.tenant_id', type: 'text' },
+  { key: 'client_id', label: 'extint.client_id', type: 'text' },
+  { key: 'auth_mode', label: 'extint.auth_mode', type: 'select', options: [{ value: 'client_credentials', label: 'extint.auth_app' }, { value: 'delegated_refresh', label: 'extint.auth_delegated' }] },
+  { key: 'cloud', label: 'extint.cloud', type: 'select', options: ['global', 'gcc', 'gcc_high', 'dod', 'china'].map((v) => ({ value: v, label: `extint.cloud_${v}` })) },
+  ...target,
+  { key: 'drive_id', label: 'extint.drive_id', type: 'text' },
+  { key: 'root_folder', label: 'extint.root_folder', type: 'text' },
+  { key: 'decision_folder', label: 'extint.decision_folder', type: 'text' },
+  { key: 'auto_link_on_decision', label: 'extint.auto_link_on_decision', type: 'bool' },
+  { key: 'sharing_scope', label: 'extint.sharing_scope', type: 'select', options: ['anonymous', 'organization', 'users'].map((v) => ({ value: v, label: `extint.scope_${v}` })) },
+  { key: 'sharing_type', label: 'extint.sharing_type', type: 'select', options: ['view', 'edit', 'embed'].map((v) => ({ value: v, label: `extint.share_${v}` })) },
+  { key: 'max_upload_mb', label: 'extint.max_upload_mb', type: 'number' },
+  { key: 'oauth_redirect_uri', label: 'extint.oauth_redirect_uri', type: 'text' },
+  { key: 'library_name', label: 'extint.library_name', type: 'text' },
+  { key: 'sync_enabled', label: 'extint.sync_enabled', type: 'bool' },
+  { key: 'direction', label: 'extint.direction', type: 'select', options: DIRECTION_OPTIONS },
+  { key: 'conflict_policy', label: 'extint.conflict_policy', type: 'select', options: CONFLICT_OPTIONS },
+  { key: 'sync_interval_minutes', label: 'extint.sync_interval_minutes', type: 'number' },
+  { key: 'sync_delete_propagation', label: 'extint.sync_delete_propagation', type: 'bool' },
+  { key: 'sync_folder', label: 'extint.sync_folder', type: 'text' },
+  { key: 'sync_max_items', label: 'extint.sync_max_items', type: 'number' },
+  { key: 'project_folder_template', label: 'extint.project_folder_template', type: 'text' },
+  { key: 'record_folder_template', label: 'extint.record_folder_template', type: 'text' },
+  { key: 'register_folder_template', label: 'extint.register_folder_template', type: 'text' },
+  { key: 'default_subfolders', label: 'extint.default_subfolders', type: 'text' },
 ];
 
 /** Every kind's full config surface: the admin enters data here and activates, nothing else. */
@@ -105,6 +133,14 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'deployment_mode', label: 'extint.deployment_mode', type: 'select', options: [{ value: 'cloud', label: 'intfw.deployment_cloud' }] },
     { key: 'lobby_bypass', label: 'extint.lobby_bypass', type: 'select', options: ['organizer', 'organization', 'organizationAndFederated', 'everyone', 'invited'].map((v) => ({ value: v, label: `extint.lobby_${v}` })) },
   ],
+  sharepoint: m365Fields([
+    { key: 'site_hostname', label: 'extint.site_hostname', type: 'text' },
+    { key: 'site_path', label: 'extint.site_path', type: 'text' },
+  ]),
+  onedrive: m365Fields([
+    { key: 'user_principal_name', label: 'extint.user_principal_name', type: 'text' },
+  ]),
+  // __MORE_KIND_FIELDS__
   slack: [
     { key: 'channel', label: 'extint.channel', type: 'text' },
     { key: 'workspace_name', label: 'extint.workspace_name', type: 'text' },
@@ -186,7 +222,7 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
               <input className="input w-full" data-testid={`extint-field-${item.kind}-${f.key}`} value={typeof config[f.key] === 'string' ? (config[f.key] as string) : ''} onChange={(e) => setField(f.key, e.target.value)} />
             )}
             {f.type === 'number' && (
-              <input className="input w-full" type="number" min={5} max={1440} data-testid={`extint-field-${item.kind}-${f.key}`} value={typeof config[f.key] === 'number' ? (config[f.key] as number) : ''} onChange={(e) => setField(f.key, e.target.value === '' ? '' : Number(e.target.value))} />
+              <input className="input w-full" type="number" min={1} max={1440} data-testid={`extint-field-${item.kind}-${f.key}`} value={typeof config[f.key] === 'number' ? (config[f.key] as number) : ''} onChange={(e) => setField(f.key, e.target.value === '' ? '' : Number(e.target.value))} />
             )}
             {f.type === 'select' && (
               <Select className="input w-full" data-testid={`extint-field-${item.kind}-${f.key}`} value={typeof config[f.key] === 'string' ? (config[f.key] as string) : ''} onChange={(e) => setField(f.key, e.target.value)}>
@@ -365,6 +401,197 @@ function ChannelActivity({ kind, ar, list, notify, testConnection, testReason, e
           ))}
         </ul>
       )}
+    </div>
+  );
+}
+
+function M365Activity({ kind, ar, item }: { kind: string; ar: boolean; item?: ExtIntegrationSetting }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const status = useM365Status(kind);
+  const test = useM365Test(kind);
+  const enabled = status.data?.enabled === true;
+  const items = useM365Items(kind, enabled);
+  const links = useM365Links(kind);
+  const createFolder = useM365CreateFolder(kind);
+  const upload = useM365Upload(kind);
+  const shareLink = useM365ShareLink(kind);
+  const linkDecision = useM365LinkDecision(kind);
+  const processQueue = useM365ProcessQueue(kind);
+  const download = useM365Download(kind);
+  const copyItem = useM365Copy(kind);
+  const deleteItem = useM365DeleteItem(kind);
+  const permissions = useM365Permissions(kind);
+  const invite = useM365Invite(kind);
+  const oauthStart = useM365OAuthStart(kind);
+  const oauthCallback = useM365OAuthCallback(kind);
+  const libraries = useM365Libraries(kind, enabled);
+  const defaultFolders = useM365DefaultFolders(kind);
+  const synchronization = useM365Synchronization(kind);
+  const roundtrip = useM365Roundtrip(kind);
+  const saveIntegration = useSaveExternalIntegration();
+  const [syncResult, setSyncResult] = useState('');
+  const [roundtripResult, setRoundtripResult] = useState('');
+  const [folderEntity, setFolderEntity] = useState('project');
+  const [folderLocalId, setFolderLocalId] = useState('');
+  const [folderName2, setFolderName2] = useState('');
+  const [folderRegister, setFolderRegister] = useState('');
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [permCount, setPermCount] = useState<number | null>(null);
+  const [folderName, setFolderName] = useState('');
+  const [decisionId, setDecisionId] = useState('');
+  const [sharedUrl, setSharedUrl] = useState('');
+  const [pending, setPending] = useState<{ run: (reason: string) => Promise<void> } | null>(null);
+  const ask = (run: (reason: string) => Promise<void>) => setPending({ run });
+  return (
+    <div className="rounded border border-border p-3" data-testid={`extint-activity-${kind}`}>
+      <h3 className="font-semibold">{t(`extint.kind_${kind}`)}</h3>
+      <p className="text-sm text-mute">
+        {enabled ? t('extint.on') : t('extint.off')}
+        {status.data?.last_test ? ` · ${t('extint.last_test')}: ${status.data.last_test.ok ? t('extint.test_ok') : t('extint.test_failed')} · ${fmtDateTime(status.data.last_test.tested_at, ar ? 'ar' : 'en')}` : ''}
+      </p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <button className="btn" disabled={!enabled || test.isPending} onClick={() => ask(async (reason) => { await test.mutateAsync({ reason }); toast(t('extint.test_ok')); })}>{t('extint.test_connection')}</button>
+        <button className="btn" disabled={!enabled || processQueue.isPending} onClick={() => ask(async (reason) => { const r = await processQueue.mutateAsync({ reason }); toast(`${r.done}/${r.queued}`); })}>{t('extint.process_queue')}</button>
+        <button className="btn" disabled={oauthStart.isPending} onClick={() => ask(async (reason) => { const r = await oauthStart.mutateAsync({ reason }); window.open(r.authorize_url, '_blank', 'noopener'); })}>{t('extint.connect_oauth')}</button>
+        <button className="btn" data-testid={`extint-${kind}-synchronization`} disabled={!enabled || synchronization.isPending} onClick={() => ask(async (reason) => { const r = await synchronization.mutateAsync({ dry_run: false, reason }); setSyncResult(`${t('extint.sync_result')}: ${r.applied}/${r.scanned} · ${t('extint.sync_conflicts')}: ${r.conflicts.length} · ${t('extint.sync_missing')}: ${r.missing.length}`); toast(t('settings.audited')); })}>{t('extint.synchronization')}</button>
+        <button className="btn" data-testid={`extint-${kind}-synchronization-dry`} disabled={!enabled || synchronization.isPending} onClick={() => ask(async (reason) => { const r = await synchronization.mutateAsync({ dry_run: true, reason }); setSyncResult(`${t('extint.sync_dry_result')}: ${r.scanned} · ${JSON.stringify(r.counts)}`); })}>{t('extint.synchronization_dry')}</button>
+        <button className="btn" data-testid={`extint-${kind}-roundtrip`} disabled={!enabled || roundtrip.isPending} onClick={() => ask(async (reason) => { const r = await roundtrip.mutateAsync({ keep_file: false, reason }); setRoundtripResult(`${t('extint.roundtrip_ok')}: ${r.downloaded_bytes}/${r.size} · ${r.sha256.slice(0, 12)}`); toast(t('extint.roundtrip_ok')); })}>{t('extint.roundtrip')}</button>
+        <button className="btn" disabled={oauthCallback.isPending} onClick={() => {
+          const params = new URLSearchParams(window.location.search);
+          const code = params.get('code') ?? '';
+          const state = params.get('state') ?? '';
+          if (!code || !state) { toast(t('extint.oauth_no_code')); return; }
+          ask(async (reason) => { await oauthCallback.mutateAsync({ code, state, reason }); toast(t('extint.connected')); });
+        }}>{t('extint.finish_oauth')}</button>
+      </div>
+      {test.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(test.error, t)}</p>}
+      {syncResult && <p className="mt-2 text-sm" role="status" data-testid={`extint-${kind}-sync-result`}>{syncResult}</p>}
+      {synchronization.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(synchronization.error, t)}</p>}
+      {roundtripResult && <p className="mt-2 text-sm" role="status" data-testid={`extint-${kind}-roundtrip-result`}>{roundtripResult}</p>}
+      {roundtrip.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(roundtrip.error, t)}</p>}
+      <h4 className="mt-4 font-semibold">{t('extint.libraries')}</h4>
+      {!enabled || !libraries.data || libraries.data.items.length === 0 ? (
+        <p className="text-sm text-mute">{t('extint.empty_libraries')}</p>
+      ) : (
+        <ul className="mt-2 divide-y divide-border">
+          {libraries.data.items.map((library) => (
+            <li key={library.id} className="flex items-center justify-between gap-2 py-2 text-sm">
+              <span>
+                <span className="font-medium">{library.name}</span>
+                <span className="text-mute"> · {library.drive_type ?? ''}{library.selected ? ` · ${t('extint.library_selected')}` : ''}</span>
+              </span>
+              <span className="flex gap-2">
+                {library.web_url && <a className="btn" href={library.web_url} target="_blank" rel="noreferrer">{t('extint.open')}</a>}
+                <button className="btn" disabled={!item || library.selected || saveIntegration.isPending} onClick={() => ask(async (reason) => {
+                  if (!item) return;
+                  await saveIntegration.mutateAsync({ kind, enabled: item.enabled, config: pruneConfig({ ...item.config, drive_id: library.id, library_name: library.name }), reason });
+                  toast(t('settings.audited'));
+                })}>{t('extint.library_use')}</button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form className="mt-3 grid gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); ask(async (reason) => { const r = await defaultFolders.mutateAsync({ entity_type: folderEntity, local_id: folderLocalId, name: folderName2 || undefined, register: folderRegister || undefined, reason }); setSyncResult(`${t('extint.default_folder_ready')}: ${r.path}`); toast(t('settings.audited')); }); }}>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.entity')}</span>
+          <select className="input w-full" value={folderEntity} onChange={(e) => setFolderEntity(e.target.value)}>
+            {['project', 'record', 'register', 'decision', 'document', 'task', 'site', 'contractor', 'invoice'].map((v) => <option key={v} value={v}>{v}</option>)}
+          </select>
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.local_id')}</span>
+          <input className="input w-full" value={folderLocalId} onChange={(e) => setFolderLocalId(e.target.value)} required />
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.folder_entity_name')}</span>
+          <input className="input w-full" value={folderName2} onChange={(e) => setFolderName2(e.target.value)} />
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.folder_register')}</span>
+          <input className="input w-full" value={folderRegister} onChange={(e) => setFolderRegister(e.target.value)} />
+        </label>
+        <div className="flex items-end"><button className="btn" type="submit" disabled={!enabled || !folderLocalId || defaultFolders.isPending}>{t('extint.default_folder')}</button></div>
+      </form>
+      {defaultFolders.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(defaultFolders.error, t)}</p>}
+      <form className="mt-3 grid gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); ask(async (reason) => { await createFolder.mutateAsync({ name: folderName, reason }); setFolderName(''); toast(t('settings.audited')); }); }}>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.folder_name')}</span>
+          <input className="input w-full" value={folderName} onChange={(e) => setFolderName(e.target.value)} required />
+        </label>
+        <div className="flex items-end"><button className="btn" type="submit" disabled={!enabled || !folderName || createFolder.isPending}>{t('extint.create_folder')}</button></div>
+      </form>
+      <label className="mt-3 block text-sm">
+        <span className="mb-1 block font-medium">{t('extint.upload_file')}</span>
+        <input className="input w-full" type="file" disabled={!enabled || upload.isPending} onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          ask(async (reason) => {
+            const buf = new Uint8Array(await file.arrayBuffer());
+            let binary = '';
+            buf.forEach((byte) => { binary += String.fromCharCode(byte); });
+            await upload.mutateAsync({ name: file.name, content_base64: btoa(binary), content_type: file.type || undefined, reason });
+            toast(t('settings.audited'));
+          });
+        }} />
+      </label>
+      {upload.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(upload.error, t)}</p>}
+      <form className="mt-3 grid gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); ask(async (reason) => { await linkDecision.mutateAsync({ decision_id: decisionId, reason }); setDecisionId(''); toast(t('settings.audited')); }); }}>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.decision_id')}</span>
+          <input className="input w-full" value={decisionId} onChange={(e) => setDecisionId(e.target.value)} required />
+        </label>
+        <div className="flex items-end"><button className="btn" type="submit" disabled={!enabled || !decisionId || linkDecision.isPending}>{t('extint.link_decision')}</button></div>
+      </form>
+      {linkDecision.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(linkDecision.error, t)}</p>}
+      <h4 className="mt-4 font-semibold">{t('extint.files')}</h4>
+      {!enabled || !items.data || items.data.items.length === 0 ? (
+        <p className="text-sm text-mute">{t('extint.empty_files')}</p>
+      ) : (
+        <ul className="mt-2 divide-y divide-border">
+          {items.data.items.map((item) => (
+            <li key={item.id} className="flex items-center justify-between gap-2 py-2 text-sm">
+              <span>
+                <span className="font-medium">{item.name}</span>
+                <span className="text-mute"> · {item.is_folder ? t('extint.folder') : t('extint.file')}{item.modified_at ? ` · ${fmtDateTime(item.modified_at, ar ? 'ar' : 'en')}` : ''}</span>
+              </span>
+              <span className="flex gap-2">
+                {item.web_url && <a className="btn" href={item.web_url} target="_blank" rel="noreferrer">{t('extint.open')}</a>}
+                <button className="btn" disabled={shareLink.isPending} onClick={() => ask(async (reason) => { const r = await shareLink.mutateAsync({ item_id: item.id, reason }); setSharedUrl(r.link.webUrl ?? ''); })}>{t('extint.share')}</button>
+                {!item.is_folder && <button className="btn" disabled={download.isPending} onClick={async () => { const r = await download.mutateAsync({ item_id: item.id }); window.open(r.download_url, '_blank', 'noopener'); }}>{t('extint.download')}</button>}
+                <button className="btn" disabled={copyItem.isPending} onClick={() => ask(async (reason) => { await copyItem.mutateAsync({ item_id: item.id, reason }); toast(t('settings.audited')); })}>{t('extint.copy')}</button>
+                <button className="btn" disabled={permissions.isPending} onClick={async () => { const r = await permissions.mutateAsync({ item_id: item.id }); setPermCount(r.items.length); }}>{t('extint.permissions')}</button>
+                <button className="btn" disabled={!inviteEmail || invite.isPending} onClick={() => ask(async (reason) => { await invite.mutateAsync({ item_id: item.id, email: inviteEmail, reason }); toast(t('settings.audited')); })}>{t('extint.invite')}</button>
+                <button className="btn" disabled={deleteItem.isPending} onClick={() => ask(async (reason) => { await deleteItem.mutateAsync({ item_id: item.id, reason }); toast(t('settings.audited')); })}>{t('extint.delete_item')}</button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {sharedUrl && <p className="mt-2 break-all text-sm">{sharedUrl}</p>}
+      <label className="mt-3 block text-sm">
+        <span className="mb-1 block font-medium">{t('extint.invite_email')}</span>
+        <input className="input w-full" type="email" value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} />
+      </label>
+      {permCount !== null && <p className="mt-2 text-sm">{t('extint.permissions')}: {permCount}</p>}
+      <h4 className="mt-4 font-semibold">{t('extint.links')}</h4>
+      {!links.data || links.data.items.length === 0 ? (
+        <p className="text-sm text-mute">{t('extint.empty_links')}</p>
+      ) : (
+        <ul className="mt-2 divide-y divide-border">
+          {links.data.items.map((link) => (
+            <li key={link.id} className="py-2 text-sm">
+              <span className="font-medium">{link.name}</span>
+              <span className="text-mute"> · {link.entity_type} · {link.local_id} · {fmtDateTime(link.created_at, ar ? 'ar' : 'en')}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <FormDialog open={pending !== null} onClose={() => setPending(null)} title={t(`extint.kind_${kind}`)} testid={`extint-m365-${kind}`} onSubmit={async (reason) => {
+        await pending?.run(reason);
+        setPending(null);
+      }} />
     </div>
   );
 }
@@ -550,8 +777,9 @@ function GoogleMeetActivity() {
   );
 }
 
-function KindActivity({ kind, ar }: { kind: string; ar: boolean }) {
+function KindActivity({ kind, ar, item }: { kind: string; ar: boolean; item?: ExtIntegrationSetting }) {
   if (kind === 'teams') return <TeamsActivity ar={ar} />;
+  if (kind === 'sharepoint' || kind === 'onedrive') return <M365Activity kind={kind} ar={ar} item={item} />;
   if (kind === 'zoom') return <ZoomActivity ar={ar} />;
   if (kind === 'slack') return <SlackActivity ar={ar} />;
   if (kind === 'google_meet') return <GoogleMeetActivity />;
@@ -572,7 +800,7 @@ export function ExternalIntegrations() {
         <p className="text-sm text-mute">{t('extint.note')}</p>
       </div>
       {list.data.items.map((item) => <IntegrationCard key={item.kind} item={item} />)}
-      {list.data.items.map((item) => <KindActivity key={`act-${item.kind}`} kind={item.kind} ar={ar} />)}
+      {list.data.items.map((item) => <KindActivity key={`act-${item.kind}`} kind={item.kind} ar={ar} item={item} />)}
       <IntegrationFramework />
     </section>
   );
