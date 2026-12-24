@@ -19,7 +19,7 @@ import { ldapAuthenticate, ldapBindTest, ldapStableId } from './ldap';
 import { buildAuthnRedirectUrl, buildLogoutResponse, buildSamlLogoutRedirectUrl, buildSpMetadata, mapSamlGroups, newSamlRequestId, parseIdpMetadata, verifySamlLogoutRequest, verifySamlResponse } from './saml';
 import type { SamlGroupMapping } from './saml';
 import { X509Certificate } from 'node:crypto';
-import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/outbound.service';
+import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/pinned-https';
 import { loginLimits } from '../common/ops-limits';
 
 type Json = Record<string, unknown>;
