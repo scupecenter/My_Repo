@@ -8,10 +8,16 @@
 -- decision enforcement and steering delegation routing. Absence
 -- delegations never widen a row. Additive, SAFE TO REPEAT.
 SELECT set_config('app.region_ids', '*', true);
-INSERT INTO public.settings (key, value, description, updated_at) VALUES
+DO $$
+BEGIN
+  -- 12705 replays before settings exists in lexicographic order; seed only when present (code defaults cover fresh installs until first save).
+  IF to_regclass('public.settings') IS NOT NULL THEN
+    INSERT INTO public.settings (key, value, description, updated_at) VALUES
   ('governance.authority_matrix', '{"enabled": false, "rows": [{"kind": "business_case", "approver_roles": ["pmo_manager"], "recommender_roles": ["pmo_secretary"], "notify_roles": ["sponsor", "pmo_secretary"], "max_amount": null, "currency": null, "max_schedule_days": 14, "tolerance_pct": 0, "always_committee": false}, {"kind": "charter", "approver_roles": ["pmo_manager"], "recommender_roles": ["pmo_secretary"], "notify_roles": ["sponsor", "pmo_secretary"], "max_amount": null, "currency": null, "max_schedule_days": 14, "tolerance_pct": 0, "always_committee": false}, {"kind": "plan", "approver_roles": ["pmo_manager"], "recommender_roles": ["pmo_secretary"], "notify_roles": ["sponsor", "pmo_secretary"], "max_amount": null, "currency": null, "max_schedule_days": 14, "tolerance_pct": 0, "always_committee": false}, {"kind": "report", "approver_roles": ["pmo_manager"], "recommender_roles": ["pmo_secretary"], "notify_roles": ["sponsor", "pmo_secretary"], "max_amount": null, "currency": null, "max_schedule_days": 14, "tolerance_pct": 0, "always_committee": false}, {"kind": "risk", "approver_roles": ["pmo_manager"], "recommender_roles": ["pmo_secretary"], "notify_roles": ["sponsor", "pmo_secretary"], "max_amount": null, "currency": null, "max_schedule_days": 14, "tolerance_pct": 0, "always_committee": false}, {"kind": "change", "approver_roles": ["pmo_manager"], "recommender_roles": ["pmo_secretary"], "notify_roles": ["sponsor", "pmo_secretary"], "max_amount": null, "currency": null, "max_schedule_days": 14, "tolerance_pct": 0, "always_committee": false}, {"kind": "gate", "approver_roles": ["chair"], "recommender_roles": ["pmo_secretary"], "notify_roles": ["sponsor", "pmo_secretary"], "max_amount": null, "currency": null, "max_schedule_days": null, "tolerance_pct": 0, "always_committee": true}, {"kind": "gate_pmbok", "approver_roles": ["chair"], "recommender_roles": ["pmo_secretary"], "notify_roles": ["sponsor", "pmo_secretary"], "max_amount": null, "currency": null, "max_schedule_days": null, "tolerance_pct": 0, "always_committee": true}, {"kind": "gate_prince2", "approver_roles": ["chair"], "recommender_roles": ["pmo_secretary"], "notify_roles": ["sponsor", "pmo_secretary"], "max_amount": null, "currency": null, "max_schedule_days": null, "tolerance_pct": 0, "always_committee": true}, {"kind": "waiver", "approver_roles": ["pmo_manager"], "recommender_roles": ["pmo_secretary"], "notify_roles": ["sponsor", "pmo_secretary"], "max_amount": null, "currency": null, "max_schedule_days": 14, "tolerance_pct": 0, "always_committee": false}, {"kind": "reprioritization", "approver_roles": ["pmo_manager"], "recommender_roles": ["pmo_secretary"], "notify_roles": ["sponsor", "pmo_secretary"], "max_amount": null, "currency": null, "max_schedule_days": 14, "tolerance_pct": 0, "always_committee": false}, {"kind": "investment", "approver_roles": ["pmo_manager"], "recommender_roles": ["pmo_secretary"], "notify_roles": ["sponsor", "pmo_secretary"], "max_amount": null, "currency": null, "max_schedule_days": 14, "tolerance_pct": 0, "always_committee": false}, {"kind": "document", "approver_roles": ["pmo_manager"], "recommender_roles": ["pmo_secretary"], "notify_roles": ["sponsor", "pmo_secretary"], "max_amount": null, "currency": null, "max_schedule_days": 14, "tolerance_pct": 0, "always_committee": false}, {"kind": "other", "approver_roles": ["pmo_manager"], "recommender_roles": ["pmo_secretary"], "notify_roles": ["sponsor", "pmo_secretary"], "max_amount": null, "currency": null, "max_schedule_days": 14, "tolerance_pct": 0, "always_committee": false}]}'::jsonb,
    'Authority & Tolerance Matrix (12705): per decision kind approver/recommender/notify roles and financial/time tolerance; off by default. Edited from PMO governance settings.', now())
 ON CONFLICT (key) DO NOTHING;
+  END IF;
+END $$;
 SELECT set_config('app.region_ids', '*', true);
 DO $$
 BEGIN
@@ -23,7 +29,12 @@ BEGIN
     ON CONFLICT (key) DO NOTHING;
   END IF;
 END $$;
-INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
+DO $$
+BEGIN
+  IF to_regclass('public.audit_log') IS NOT NULL THEN
+    INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('authority_tolerance_matrix_applied', 'workflow', NULL,
         jsonb_build_object('migration', 12705, 'settings_key', 'governance.authority_matrix'),
         'Authority & Tolerance Matrix settings key (migration 12705).');
+  END IF;
+END $$;
