@@ -16,12 +16,12 @@ import { z } from 'zod';
  * for the enqueue triggers, so both sides agree and the rules are
  * unit-tested without a database.
  */
-export const SUPPRESSION_CHANNELS = [
+const SUPPRESSION_CHANNELS = [
   'in_app', 'email', 'sms', 'whatsapp', 'telegram', 'web_push', 'webhook', 'chat',
 ] as const;
 export type SuppressionChannel = (typeof SUPPRESSION_CHANNELS)[number] | `custom_${string}`;
 
-export const CUSTOM_CHANNEL_RE = /^custom_[a-z][a-z0-9_]{1,39}$/;
+const CUSTOM_CHANNEL_RE = /^custom_[a-z][a-z0-9_]{1,39}$/;
 export const isSuppressionChannel = (v: string): v is SuppressionChannel =>
   (SUPPRESSION_CHANNELS as readonly string[]).includes(v) || CUSTOM_CHANNEL_RE.test(v);
 
@@ -73,11 +73,6 @@ export function normaliseIdentity(channel: string, raw: unknown): string | null 
       }
     }
   }
-}
-
-/** Stored lookup key: the raw identity is never needed to enforce. */
-export function identityHash(channel: string, identity: string): string {
-  return createHash('sha256').update(`${channel}|${identity}`).digest('hex');
 }
 
 /** What an admin list may show: enough to recognise, never the full secret-bearing target. */
@@ -264,7 +259,7 @@ export function feedbackDedupKey(e: FeedbackEvent, rawBody: string): string {
 }
 
 /** Signed feedback intake: HMAC-SHA256 over `<timestamp>.<raw body>`. */
-export const FEEDBACK_SKEW_SECONDS = 300;
+const FEEDBACK_SKEW_SECONDS = 300;
 export function signFeedback(secret: string, timestamp: string, rawBody: string): string {
   return createHmac('sha256', secret).update(`${timestamp}.${rawBody}`).digest('hex');
 }

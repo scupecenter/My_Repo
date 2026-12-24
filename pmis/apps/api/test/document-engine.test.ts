@@ -6,7 +6,7 @@ import {
   DOCUMENT_ENGINE_DEFAULTS, findHeaderRow, fold, isTerminal, LEGACY_DOORS, likeness,
   mapColumns, nextRun, normalizeDocumentEngineSettings, parseDay, previewGate,
   rollbackGate, scheduleIntervalHours, summarizeDiff, wizardCleanOptions,
-} from '../src/document-engine/document-engine.rules';
+} from '../src/document-lifecycle/document-engine.rules';
 
 const root = join(__dirname, '..', '..', '..');
 const read = (p: string) => readFileSync(join(root, p), 'utf8');
@@ -128,7 +128,7 @@ describe('document engine wiring (12703)', () => {
   });
 
   it('the service delegates to the existing doors instead of forking them', () => {
-    const svc = read('apps/api/src/document-engine/document-engine.service.ts');
+    const svc = read('apps/api/src/document-lifecycle/document-engine.service.ts');
     for (const call of ['this.templates.download', 'this.imports.upload', 'this.imports.submit',
       'this.imports.decide', 'this.imports.revert', 'this.masterImport.upload',
       'this.masterImport.apply', 'this.exportDoor.start', 'this.exportDoor.download']) {
@@ -222,7 +222,7 @@ describe('preview, approval and rollback enforcement', () => {
 
 describe('import wizard wiring (FR-16)', () => {
   it('the wizard reads a real file behind the guard, aliases from the database, audited', () => {
-    const svc = read('apps/api/src/document-engine/document-engine.service.ts');
+    const svc = read('apps/api/src/document-lifecycle/document-engine.service.ts');
     for (const needle of [
       "hasGrant(auth, 'templates', 'import')",
       'package guard runs inside the isolated reader',
@@ -238,7 +238,7 @@ describe('import wizard wiring (FR-16)', () => {
   });
 
   it('every document-engine route carries @Auth, including wizard, schedules, jobs and audit', () => {
-    const ctrl = read('apps/api/src/document-engine/document-engine.controller.ts');
+    const ctrl = read('apps/api/src/document-lifecycle/document-engine.controller.ts');
     const handlers = [...ctrl.matchAll(/@(Get|Post|Put|Delete)\('([^']*)'\)/g)];
     expect(handlers.length).toBeGreaterThanOrEqual(23);
     for (const h of handlers) expect(ctrl.slice(h.index, h.index + 400), h[2]).toContain('@Auth() auth');

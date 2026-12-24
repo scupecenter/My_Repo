@@ -18,10 +18,10 @@ function split(raw: unknown): { reason: string | null; rest: Record<string, unkn
 }
 
 /** The sensitive-change notification setting (migration 10182, contract 0.15.10182). */
-export type SettingsSystemChannel = 'in_app' | 'email';
-export type SettingsSystemSensitive = 'security' | 'identity' | 'mail-policy' | 'retention' | 'pmo';
+type SettingsSystemChannel = 'in_app' | 'email';
+type SettingsSystemSensitive = 'security' | 'identity' | 'mail-policy' | 'retention' | 'pmo';
 
-export interface SettingsSystemNotify {
+interface SettingsSystemNotify {
   enabled: boolean;
   channel: SettingsSystemChannel;
   sensitive: SettingsSystemSensitive[];

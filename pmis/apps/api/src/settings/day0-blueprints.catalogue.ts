@@ -8,9 +8,9 @@
  * weekly-status rules), and projects stay optional exactly as everywhere else.
  */
 
-export type BlueprintRuleKind = 'rule' | 'loop' | 'escalation' | 'report';
+type BlueprintRuleKind = 'rule' | 'loop' | 'escalation' | 'report';
 
-export interface BlueprintRuleTemplate {
+interface BlueprintRuleTemplate {
   suffix: string;
   kind: BlueprintRuleKind;
   name_en: string;

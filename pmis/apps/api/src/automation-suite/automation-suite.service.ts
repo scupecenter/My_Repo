@@ -13,7 +13,7 @@ import { APP_CONFIG, type AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { Prisma } from '../generated/prisma/client';
 import { ExternalIntegrationsService } from '../integrations/external-integrations.service';
-import { checkWebhookUrl } from '../integrations/outbound.service';
+import { checkWebhookUrl } from '../integrations/pinned-https';
 import { PdfService } from '../pdf/pdf.service';
 import { DbDoorService } from '../platform/db-door';
 import { TickingJobService } from '../platform/ticking-job.service';

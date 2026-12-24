@@ -30,7 +30,7 @@ export const JOB_REGISTRY_CODES = [
 export type JobRegistryCode = (typeof JOB_REGISTRY_CODES)[number];
 
 /** Codes seeded OFF in job_registry: the seed is an activation lock, so the gate fails closed for them. */
-export const FAIL_CLOSED_LOOP_CODES = ['sales_readiness', 'ext_sync', 'jira_sync', 'approval_escalation'] as const;
+const FAIL_CLOSED_LOOP_CODES = ['sales_readiness', 'ext_sync', 'jira_sync', 'approval_escalation'] as const;
 const SEEDED_OFF_CODES: ReadonlySet<JobRegistryCode> = new Set([...FAIL_CLOSED_LOOP_CODES, 'automation_event_bus']);
 
 /**

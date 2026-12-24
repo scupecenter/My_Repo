@@ -1,23 +1,8 @@
 import { api } from './client';
+import type { AutomationSuiteSettings as AutomationSuiteConfig } from '../../../../packages/contracts/src/shared/automation-suite.types';
 
-export interface AutomationSuiteConfig {
-  predictive_enabled: boolean;
-  lead_hours: number[];
-  sources: { ptw: boolean; hse: boolean; dlp: boolean; pmo_gate: boolean };
-  channels: { in_app: boolean; teams: boolean; slack: boolean; mobile: boolean };
-  gate_sla_days: number;
-  approval_link_base: string;
-  approval_token_hours: number;
-  compliance_enabled: boolean;
-  compliance_triggers: { committee: boolean; stage_gate: boolean; project_closure: boolean };
-  signer_name: string;
-  reconciliation_enabled: boolean;
-  reconciliation_hour: number;
-  reconciliation_timezone: string;
-  jira: { enabled: boolean; base_url: string; email: string; jql: string; jira_key_field: string; erp_ref_field: string };
-  erp: { enabled: boolean };
-  report_channels: { teams: boolean; slack: boolean; in_app: boolean };
-}
+export type { AutomationSuiteConfig };
+
 
 interface AutomationSuiteSettings {
   config: AutomationSuiteConfig;

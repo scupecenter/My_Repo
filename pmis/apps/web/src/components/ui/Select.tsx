@@ -20,7 +20,7 @@ import { uiDir } from './dir';
  *  Choosing the already-chosen value again still reports it, so a saved
  *  view can be re-applied. `onBlur` fires when focus truly leaves the control, not when the panel
  *  opens and takes focus, so inline editors can commit on blur as before. */
-export interface SelectOption { value: string; label: ReactNode; disabled?: boolean; title?: string; dataAttrs?: Record<string, string | undefined> }
+interface SelectOption { value: string; label: ReactNode; disabled?: boolean; title?: string; dataAttrs?: Record<string, string | undefined> }
 interface SelectProps {
   options?: SelectOption[];
   children?: ReactNode;

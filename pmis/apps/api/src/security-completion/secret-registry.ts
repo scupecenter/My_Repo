@@ -5,7 +5,7 @@
  * else; the inventory screen shows a secret only to its own permission (or a
  * System Admin). Values never appear here: has_secret, key id and times only.
  */
-export type SecretRotation = 'rewrap' | 'generate' | 'replace';
+type SecretRotation = 'rewrap' | 'generate' | 'replace';
 
 export interface SecretDef {
   /** Stable key, e.g. `transport.smtp`, `integrations.<connection key>`. */
@@ -54,8 +54,3 @@ export function secretDef(key: string): SecretDef | null {
   }
   return null;
 }
-
-export const SECRET_MODULE_KEYS: readonly string[] = [
-  ...new Set(SECRET_DEFS.map((d) => d.moduleKey)),
-  'admin.secret_integrations',
-];

@@ -305,7 +305,7 @@ import { NewDeviceService } from './auth/new-device.service';
 import { PasskeyController } from './security/passkeys.controller';
 import { PasskeyService } from './auth/passkeys.service';
 import { ExportLockInterceptor } from './security/export-lock';
-import { UiIdentityService } from './settings/ui-identity.service';
+import { UiIdentityService } from './platform/ui-identity.service';
 import { CapacityController } from './capacity/capacity.controller';
 import { CapacityService } from './capacity/capacity.service';
 import { PmoAllocationController, PmoAllocationSimulationsController, PmoWorkforceController, PmoInitiationResourceDraftsController } from './pmo-allocation/pmo-allocation.controller';
@@ -465,8 +465,8 @@ import { BoardPackController } from './board-pack/board-pack.controller';
 import { BoardPackService } from './board-pack/board-pack.service';
 import { ExportKindRegistry } from './exports/kinds'; // 0.15.10900
 import { EnginesController as TemplateEnginesController } from './template-engine/engines.controller'; // 0.15.10900
-import { DocumentEngineController } from './document-engine/document-engine.controller'; // 12703 unified document & template engine
-import { DocumentEngineService } from './document-engine/document-engine.service'; // 12703
+import { DocumentEngineController } from './document-lifecycle/document-engine.controller'; // 12703 unified document & template engine
+import { DocumentEngineService } from './document-lifecycle/document-engine.service'; // 12703
 import { DocumentEngineSettingsController } from './settings/document-engine-settings.controller'; // 12703
 import { ReportDesignerController } from './reports/report-designer.controller';
 import { ReportDesignerService } from './reports/report-designer.service';

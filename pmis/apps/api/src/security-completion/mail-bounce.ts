@@ -10,7 +10,7 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
  * (generic, Resend, SendGrid, Mailgun, SES via SNS) are normalised to one
  * event; anything unrecognised is refused, never guessed.
  */
-export type BounceKind = 'hard_bounce' | 'soft_bounce' | 'complaint' | 'dropped';
+type BounceKind = 'hard_bounce' | 'soft_bounce' | 'complaint' | 'dropped';
 
 export interface BounceEvent {
   kind: BounceKind;
@@ -19,7 +19,7 @@ export interface BounceEvent {
   detail: string;
 }
 
-export const BOUNCE_SKEW_SECONDS = 300;
+const BOUNCE_SKEW_SECONDS = 300;
 
 export function signBounce(secret: string, timestamp: string, rawBody: string): string {
   return createHmac('sha256', secret).update(`${timestamp}.${rawBody}`).digest('hex');
