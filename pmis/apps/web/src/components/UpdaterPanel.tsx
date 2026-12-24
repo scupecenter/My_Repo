@@ -5,6 +5,7 @@ import { useRotateUpdaterToken, useSaveUpdater, useUpdater, useUpdaterCommand, t
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 /**
  * Settings > Security > Updates (99967): the on-prem pull updater. Off by
@@ -102,6 +103,7 @@ export function UpdaterPanel() {
         {cur.runs.length === 0 && <p className="text-mute">{t('updater.no_runs')}</p>}
       </div>
 
+      <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ reason, settings: v }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />
       {pending === 'save' && (
         <FormDialog open onClose={close} testid="updater-dialog" title={t('updater.title')} busy={save.isPending} error={err(save)}
           onSubmit={(reason) => save.mutate({ reason, settings: v }, { onSuccess: () => { toast(t('settings.audited')); close(); setDraft(null); } })}>

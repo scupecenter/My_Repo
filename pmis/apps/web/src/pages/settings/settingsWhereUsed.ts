@@ -137,6 +137,7 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'security/limits': { en: 'The operational limits of the system, applied across screens and jobs.', ar: 'الحدود التشغيلية للنظام، وتُطبق في الشاشات والمهام.' },
   'security/alerts': { en: 'The security alert rules and what they flag.', ar: 'قواعد تنبيهات الأمان وما تُبلغ عنه.' },
   'security/support': { en: 'Time-limited support access to the workspace.', ar: 'وصول الدعم المحدود بوقت إلى مساحة العمل.' },
+  'security/updater': { en: 'On-prem pull updates: signed packages, backup, health gate and automatic rollback by the host service.', ar: 'التحديثات المسحوبة محلياً: حزم موقعة ونسخة احتياطية وبوابة صحة وتراجع تلقائي بخدمة المضيف.' },
   'security/newdevice': { en: 'The code asked when someone signs in from a new device.', ar: 'الرمز المطلوب عند تسجيل الدخول من جهاز جديد.' },
   'security/passkeys': { en: 'Whether people may sign in with passkeys.', ar: 'هل يستطيع الناس تسجيل الدخول بمفاتيح المرور.' },
   'security/signinblock': { en: 'Pauses sign-in for everyone except System Admins, for example during an incident.', ar: 'إيقاف تسجيل الدخول مؤقتاً للجميع باستثناء مديري النظام، مثلاً أثناء حادث.' },
