@@ -1,4 +1,4 @@
--- 99968_whatif_scenario_settings (contract 0.15.99968, item 80): the what-if
+-- 999946_whatif_scenario_settings (contract 0.15.999946, item 80): the what-if
 -- scenarios of the site timeline get their settings. Web only: a scenario is a
 -- picture on the screen, nothing is saved and no API is called; this migration
 -- only teaches ui.features the whatif section so an admin can govern it.
@@ -8,9 +8,9 @@
 --   many days either way), max_moves 1..50 (5: moves in one scenario),
 --   show_float_impact (true: CPM float under the scenario next to the result).
 -- ui_features_seed() and ui_features_validate(jsonb) are patched IN PLACE and
--- idempotently (the 9956 pattern; 99968 sorts after 9956 and before the 9998
+-- idempotently (the 9956 pattern; 999946 sorts after 9956 and the 9998
 -- definer doors). No table, grant, permission or role change.
--- Mirror: db/sql/99968_whatif_scenario_settings.sql (kept byte-identical).
+-- Mirror: db/sql/999946_whatif_scenario_settings.sql (kept byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
 
