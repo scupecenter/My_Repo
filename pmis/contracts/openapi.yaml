@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: Telecom Site Delivery Workspace EPM API
-  version: 0.15.12701
+  version: 0.15.12708
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.12708 (2026-12-24, migration 12708 + guard 99968, mirrors `db/sql/12708_contractors_vendors_gateway.sql` and `db/sql/99968_external_gateway_registry_guard.sql`): contractors/vendors gateway carrier 1, off by default. External identity bound to the existing contractors register company (no second register); CONTRACTOR_TEAM_LEADER capped at data_entry level entry (level 1), can_hold_matrix_levels=false, never the internal team_lead capability; SUPPLIER_VIEWER read-only; external_assignments is the only isolation source, opening after work actually started and locking on PO/WO close/suspend/cancel; short HMAC-signed invitation over the existing invitation engine with MFA required and enforced; default-deny route guard (AI/Ask, Connect, search, export, download closed) with error code `external_forbidden`; RLS forced, audited definer doors, sessions revoked at once on suspend/revoke/switch-off. New paths `GET`/`PUT /settings/external-gateway`, `GET /external-gateway/identities`, `POST /external-gateway/identities/{user_id}/status`, `GET`/`POST /external-gateway/invitations`, `POST /external-gateway/invitations/{id}/revoke`, `POST /external-gateway/invitations/accept` (public), `GET`/`POST /external-gateway/assignments`, `POST /external-gateway/assignments/{id}/lock`, `GET /external-gateway/me/tasks`, `GET /external-gateway/me/tasks/{task_id}`, `POST /external-gateway/me/tasks/{task_id}/submit`.
     - 0.15.12701 (2026-12-23, migration 12701, mirror `db/sql/12701_auto02_04_automation_suite.sql`): AUTO-02 predictive SLA alerts (configurable lead hours, default 48/24, PTW/HSE/DLP/PMO-gate sources, existing Teams/Slack/in-app channels, signed single-use one-tap approval), AUTO-03 zero-touch signed compliance PDF packs on committee/stage-gate/project-closure decisions (minutes, attendance, decision, approval chain, audit), AUTO-04 nightly PMIS/ERP/Jira reconciliation reported only on difference. All off by default, settings in Settings > Alerts > Automation suite, Jira token sealed write-only. Additive.
     - 0.15.10140 (2026-12-22): Report visibility (migration 10140, mirror `db/sql/10140_report_visibility.sql`). Additive. Role visibility + PMO-type depth + single-engine reconciliation: `GET /reports/visibility` (memberships with per-portfolio depth, live type profile, role depths), `GET /reports/visibility/depth`, `GET /reports/visibility/reconciliation`, `POST /reports/visibility/reconciliation/runs`, `POST /reports/visibility/reconciliation/register`, `PUT /reports/visibility/roles/{level}`, `POST /reports/visibility/members`, `GET /reports/visibility/metrics/{key}/value` (the one PMO-09 dictionary door). New schemas ReportVisibility, PmoTypeDepth, RoleDepth, ReconciliationItem, ReconcileResult.
     - 0.15.99995 (2026-12-22, migration 99981, mirror `db/sql/99981_durable_job_queue.sql`): the one durable job engine on PostgreSQL, no Redis: `durable_jobs` queue with atomic FOR UPDATE SKIP LOCKED claim across worker processes, transactional enqueue with a unique (queue, idempotency_key), lease + heartbeat + claim-token fencing, restart recovery on lease expiry, exponential-backoff retry, dead letter with audit, admin alert and audited requeue, pg_notify wake-up with polling fallback, job_registry code durable_jobs seeded ON. No new path, operation, permission key or role; the existing loops keep their doors.
@@ -30799,6 +30800,330 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/external-gateway:
+    get:
+      tags: [settings]
+      operationId: getExternalGateway
+      summary: The contractors/vendors gateway setting (System Admin only) (0.15.12708)
+      description: System Admin only (403 `action_forbidden` otherwise). `enabled` is `false` until a System Admin turns it on; `require_mfa` is always true for external identities.
+      x-db-path: external_gateway_state
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExternalGatewaySetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setExternalGateway
+      summary: Turn the gateway on or off and set its limits (System Admin, reason, step-up, If-Match, audited) (0.15.12708)
+      description: |
+        System Admin only. A reason, a step-up and `If-Match` are required. `invite_ttl_hours` is 1 to 72, `max_assignment_days` 1 to 730, `default_assignment_days` 1 to `max_assignment_days`.
+        Saving the values already in force is 409 `invalid_transition`. Audited `external_gateway_update`. Turning it off locks every live assignment and revokes every external session at once.
+      x-step-up: true
+      x-db-path: external_gateway_set_setting
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ExternalGatewaySettingInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExternalGatewaySetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /external-gateway/identities:
+    get:
+      tags: [users]
+      operationId: listExternalIdentities
+      summary: The external gateway identities with their company (System Admin only) (0.15.12708)
+      x-db-path: external_gateway_identities
+      responses:
+        '200':
+          description: Identities.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/ExternalIdentity' } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /external-gateway/identities/{user_id}/status:
+    post:
+      tags: [users]
+      operationId: setExternalIdentityStatus
+      summary: Suspend, revoke or reactivate an external identity (System Admin, step-up, reason) (0.15.12708)
+      description: Suspending or revoking revokes every session of the user at once and locks (revoke closes) their assignments. A revoked identity is not reopened (409 `invalid_transition`). Audited `external_identity_suspended` / `external_identity_revoked` / `external_identity_active`.
+      x-step-up: true
+      x-db-path: external_gateway_identity_set
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ExternalIdentityStatusInput'}
+      responses:
+        '200':
+          description: The identity.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExternalIdentity'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /external-gateway/invitations:
+    get:
+      tags: [users]
+      operationId: listExternalInvitations
+      summary: The external gateway invitations (System Admin only) (0.15.12708)
+      x-db-path: external_gateway_invitations
+      responses:
+        '200':
+          description: Invitations.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/ExternalInvitation' } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [users]
+      operationId: createExternalInvitation
+      summary: Invite an external person of a contractors-register company (System Admin, step-up, reason) (0.15.12708)
+      description: |
+        Needs the gateway on (409 `invalid_transition` while off) and an active company from the existing contractors register (422 otherwise).
+        Creates an ordinary invitation with MFA required and enforced and exactly the capped external assignment (CONTRACTOR_TEAM_LEADER at level entry with the data_entry ceiling, or SUPPLIER_VIEWER read-only), then mails a short HMAC-signed one-time link expiring within `invite_ttl_hours`. The token is never returned. Audited `external_invitation_created`.
+      x-step-up: true
+      x-db-path: external_gateway_invite_record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ExternalInvitationInput'}
+      responses:
+        '201':
+          description: The invitation.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExternalInvitation'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /external-gateway/invitations/{id}/revoke:
+    post:
+      tags: [users]
+      operationId: revokeExternalInvitation
+      summary: Revoke a pending external invitation (System Admin, step-up, reason) (0.15.12708)
+      x-step-up: true
+      x-db-path: external_gateway_invite_revoke
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: The invitation.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExternalInvitation'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /external-gateway/invitations/accept:
+    post:
+      tags: [users]
+      operationId: acceptExternalInvitation
+      summary: Accept a signed external gateway invitation (public) (0.15.12708)
+      description: Public and rate-limited. The HMAC signature and expiry are verified first; a forged, expired, used or revoked link answers the same 404 `invitation_invalid`. Accepting creates the account through the ordinary invitation accept and the external identity bound to its company in the same transaction; MFA enrolment is then required before any gateway route opens.
+      x-db-path: inv_accept
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ExternalInvitationAcceptInput'}
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [created, two_factor_enrolment_pending]
+                properties:
+                  created: { type: boolean }
+                  two_factor_enrolment_pending: { type: boolean }
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /external-gateway/assignments:
+    get:
+      tags: [users]
+      operationId: listExternalAssignments
+      summary: The external assignments, the only isolation source (System Admin only) (0.15.12708)
+      x-db-path: external_gateway_assignments
+      responses:
+        '200':
+          description: Assignments.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/ExternalAssignment' } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [users]
+      operationId: createExternalAssignment
+      summary: Assign a task and/or PO/WO order of the identity company (System Admin, step-up, reason) (0.15.12708)
+      description: The task and the order must belong to the identity company in the contractors register (422 otherwise) and, when both are named, to the same site. The assignment stays `pending` until work actually started (task `actual_start` set, task open) and locks automatically when the PO/WO closes, suspends or cancels. Audited `external_assignment_created`.
+      x-step-up: true
+      x-db-path: external_gateway_assignment_create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ExternalAssignmentInput'}
+      responses:
+        '201':
+          description: The assignment.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExternalAssignment'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /external-gateway/assignments/{id}/lock:
+    post:
+      tags: [users]
+      operationId: lockExternalAssignment
+      summary: Lock or close an external assignment (System Admin, step-up, reason) (0.15.12708)
+      x-step-up: true
+      x-db-path: external_gateway_assignment_lock
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ExternalAssignmentLockInput'}
+      responses:
+        '200':
+          description: The assignment.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExternalAssignment'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /external-gateway/me/tasks:
+    get:
+      tags: [users]
+      operationId: listMyExternalTasks
+      summary: My open assigned tasks/orders (external session only) (0.15.12708)
+      description: Only live `open` rows of `external_assignments` for the caller; pending, locked, expired and other companies' work does not exist here. Every other route is 403 `external_forbidden` for an external session.
+      x-db-path: external_my_tasks
+      responses:
+        '200':
+          description: The identity and its open assignments.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExternalMyTasks'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /external-gateway/me/tasks/{task_id}:
+    get:
+      tags: [users]
+      operationId: getMyExternalTask
+      summary: One of my open assigned tasks (external session only) (0.15.12708)
+      description: A task without a live open assignment for the caller answers 404, whatever company it belongs to.
+      x-db-path: external_my_task
+      parameters:
+      - name: task_id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: The assignment, task and submissions.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExternalMyTask'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /external-gateway/me/tasks/{task_id}/submit:
+    post:
+      tags: [users]
+      operationId: submitMyExternalTask
+      summary: Level-1 entry submission on my open assigned task (contractor team leader only) (0.15.12708)
+      description: A supplier viewer is read-only (403 `action_forbidden`, and the route guard refuses the write). An unassigned, pending or locked task answers 404. Internal review and approval stay with internal holders. Audited `external_submission_created`.
+      x-db-path: external_my_submit
+      parameters:
+      - name: task_id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ExternalSubmissionInput'}
+      responses:
+        '201':
+          description: The submission.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExternalSubmission'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/guest-access:
     get:
       tags: [settings]
@@ -75007,6 +75332,7 @@ components:
         - self_beneficiary
         - delegate_forbidden
         - guest_read_only
+        - external_forbidden
         - last_admin
         - not_found
         - method_not_allowed
@@ -88064,6 +88390,187 @@ components:
             enabled: { type: boolean }
             max_hours: { type: integer, minimum: 1, maximum: 168 }
             default_hours: { type: integer, minimum: 1, maximum: 168 }
+    ExternalGatewaySetting:
+      type: object
+      description: '0.15.12708. The contractors/vendors gateway setting (`security.external_gateway`, migration 12708).'
+      required: [enabled, invite_ttl_hours, default_assignment_days, max_assignment_days, require_mfa, version, can_edit]
+      properties:
+        enabled: { type: boolean, description: 'false until a System Admin turns it on.' }
+        invite_ttl_hours: { type: integer, minimum: 1, maximum: 72, description: 'Lifetime of the signed external invitation link.' }
+        default_assignment_days: { type: integer, minimum: 1, maximum: 730 }
+        max_assignment_days: { type: integer, minimum: 1, maximum: 730 }
+        require_mfa: { type: boolean, description: 'Always true; MFA cannot be switched off or exempted for an external identity.' }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean }
+    ExternalGatewaySettingInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [enabled, invite_ttl_hours, default_assignment_days, max_assignment_days]
+          properties:
+            enabled: { type: boolean }
+            invite_ttl_hours: { type: integer, minimum: 1, maximum: 72 }
+            default_assignment_days: { type: integer, minimum: 1, maximum: 730 }
+            max_assignment_days: { type: integer, minimum: 1, maximum: 730 }
+    ExternalIdentity:
+      type: object
+      description: '0.15.12708. An external gateway user bound to one company of the contractors register.'
+      required: [user_id, display_name, email, party_id, party_name, kind, role_code, status, mfa_required, created_at, open_assignments]
+      properties:
+        user_id: { type: string, format: uuid }
+        display_name: { type: string }
+        email: { type: string, format: email }
+        party_id: { type: string, format: uuid, description: 'The contractors register entity (external_parties.id).' }
+        party_name: { type: string }
+        kind: { type: string, enum: [contractor, supplier] }
+        role_code: { type: string, enum: [CONTRACTOR_TEAM_LEADER, SUPPLIER_VIEWER] }
+        status: { type: string, enum: [active, suspended, revoked] }
+        mfa_required: { type: boolean }
+        created_at: { type: string, format: date-time }
+        created_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        ended_at: { type: [string, 'null'], format: date-time }
+        end_reason: { type: [string, 'null'] }
+        open_assignments: { type: integer }
+    ExternalIdentityStatusInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [status]
+          properties:
+            status: { type: string, enum: [active, suspended, revoked] }
+    ExternalInvitation:
+      type: object
+      description: '0.15.12708. A short signed external invitation (the token itself is only mailed, never returned).'
+      required: [id, invitation_id, email, party_id, party_name, kind, role_code, status, expires_at, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        invitation_id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        party_id: { type: string, format: uuid }
+        party_name: { type: string }
+        kind: { type: string, enum: [contractor, supplier] }
+        role_code: { type: string, enum: [CONTRACTOR_TEAM_LEADER, SUPPLIER_VIEWER] }
+        status: { type: string, enum: [pending, accepted, revoked, expired] }
+        expires_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+        accepted_user_id: { type: [string, 'null'], format: uuid }
+    ExternalInvitationInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [email, display_name, party_id, kind]
+          properties:
+            email: { type: string, format: email }
+            display_name: { type: string, minLength: 1, maxLength: 200 }
+            party_id: { type: string, format: uuid, description: 'An active company from the existing contractors register.' }
+            kind: { type: string, enum: [contractor, supplier] }
+    ExternalInvitationAcceptInput:
+      type: object
+      required: [token, password]
+      properties:
+        token: { type: string, description: 'The signed one-time link token.' }
+        password: { type: string, format: password }
+    ExternalAssignment:
+      type: object
+      description: '0.15.12708. One external_assignments row, the only isolation source of the gateway.'
+      required: [id, user_id, party_id, party_name, state, valid_from, valid_to, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        user_id: { type: string, format: uuid }
+        display_name: { type: string }
+        party_id: { type: string, format: uuid }
+        party_name: { type: string }
+        task_id: { type: [string, 'null'], format: uuid }
+        procurement_record_id: { type: [string, 'null'], format: uuid }
+        po_wo_no: { type: [string, 'null'] }
+        order_status: { type: [string, 'null'] }
+        task_state: { type: [string, 'null'] }
+        task_actual_start: { type: [string, 'null'], format: date }
+        state: { type: string, enum: [pending, open, locked, closed] }
+        valid_from: { type: string, format: date-time }
+        valid_to: { type: string, format: date-time }
+        opened_at: { type: [string, 'null'], format: date-time }
+        locked_at: { type: [string, 'null'], format: date-time }
+        lock_reason: { type: [string, 'null'] }
+        created_at: { type: string, format: date-time }
+    ExternalAssignmentInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [user_id]
+          properties:
+            user_id: { type: string, format: uuid }
+            task_id: { type: [string, 'null'], format: uuid }
+            procurement_record_id: { type: [string, 'null'], format: uuid }
+            days: { type: [integer, 'null'], minimum: 1, maximum: 730, description: 'Omitted = default_assignment_days.' }
+    ExternalAssignmentLockInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          properties:
+            close: { type: boolean, description: 'true closes for good; false locks.' }
+    ExternalMyTasks:
+      type: object
+      required: [identity, items]
+      properties:
+        identity: { $ref: '#/components/schemas/ExternalIdentity' }
+        items:
+          type: array
+          items:
+            type: object
+            required: [assignment_id, state, valid_to]
+            properties:
+              assignment_id: { type: string, format: uuid }
+              state: { type: string, enum: [open] }
+              valid_to: { type: string, format: date-time }
+              task_id: { type: [string, 'null'], format: uuid }
+              task_state: { type: [string, 'null'] }
+              actual_start: { type: [string, 'null'], format: date }
+              planned_date: { type: [string, 'null'], format: date }
+              due_date: { type: [string, 'null'], format: date }
+              site_id: { type: [string, 'null'], format: uuid }
+              procurement_record_id: { type: [string, 'null'], format: uuid }
+              po_wo_no: { type: [string, 'null'] }
+              order_status: { type: [string, 'null'] }
+              scope: { type: [string, 'null'] }
+    ExternalMyTask:
+      type: object
+      required: [assignment, task, submissions]
+      properties:
+        assignment: { $ref: '#/components/schemas/ExternalAssignment' }
+        task:
+          type: object
+          required: [id, state, site_id, region_id]
+          properties:
+            id: { type: string, format: uuid }
+            state: { type: string }
+            site_id: { type: string, format: uuid }
+            region_id: { type: integer }
+            actual_start: { type: [string, 'null'], format: date }
+            planned_date: { type: [string, 'null'], format: date }
+            due_date: { type: [string, 'null'], format: date }
+            values: { type: object, additionalProperties: true }
+        submissions:
+          type: array
+          items: { $ref: '#/components/schemas/ExternalSubmission' }
+    ExternalSubmissionInput:
+      type: object
+      required: [note]
+      properties:
+        note: { type: string, minLength: 3, maxLength: 4000 }
+        progress_percent: { type: [integer, 'null'], minimum: 0, maximum: 100 }
+    ExternalSubmission:
+      type: object
+      required: [id, assignment_id, task_id, note, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        assignment_id: { type: string, format: uuid }
+        task_id: { type: string, format: uuid }
+        note: { type: string }
+        progress_percent: { type: [integer, 'null'] }
+        created_at: { type: string, format: date-time }
     GuestAccessSetting:
       type: object
       description: '0.15.730. The guest access setting (`security.guest_access`, migration 0872).'

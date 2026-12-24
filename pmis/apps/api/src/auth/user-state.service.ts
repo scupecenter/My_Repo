@@ -11,6 +11,7 @@ interface StateRow {
   must_change: boolean | null;
   guest: { expires_at: string; ended: boolean } | null;
   external_guest: boolean;
+  external: { kind: string; role_code: string; status: string; party_id: string; enabled: boolean } | null;
 }
 
 /**
@@ -32,11 +33,14 @@ export class UserStateService {
                auth_user_has_assignment(${userId}::uuid) AS has_assignment,
                (SELECT l.must_change FROM auth_local_lookup(${email}) l) AS must_change,
                guest_session_state(${userId}::uuid) AS guest,
-               msg_external_guest_active(${userId}::uuid) AS external_guest`);
+               msg_external_guest_active(${userId}::uuid) AS external_guest,
+               external_session_state(${userId}::uuid) AS external`);
       const r = rows[0];
       base = { isAdmin: r?.is_admin ?? false, hasAssignment: r?.has_assignment ?? false, mustChange: r?.must_change ?? false,
         guest: r?.guest ? { expiresAt: new Date(r.guest.expires_at), ended: r.guest.ended } : null,
-        externalGuest: r?.external_guest ?? false };
+        externalGuest: r?.external_guest ?? false,
+        external: r?.external ? { kind: r.external.kind, roleCode: r.external.role_code, status: r.external.status,
+          partyId: r.external.party_id, enabled: r.external.enabled } : null };
       this.cache.set(userId, { at: Date.now(), state: base });
     }
     // 8078: an external guest holds no assignment by design; their live guest participant row is the pass instead

@@ -11,6 +11,7 @@ import { tokenMayCall } from './token-routes';
 import { SecurityLogService } from './security-log.service';
 import { contextFromRequest } from '../common/context';
 import { apiPath, guestMayCall } from './guest-routes';
+import { externalMayCall } from './external-routes';
 import { TrialGateService } from './trial-gate.service';
 import { globalRatePlan } from '../common/ops-limits';
 import { SyslogService } from '../db/syslog.service';
@@ -93,6 +94,7 @@ export class SessionGuard implements CanActivate {
     await this.globalRate(user.id, req.ip ?? null);
 
     this.guestGate(req, state);
+    this.externalGate(req, state, session.twoFactor);
 
     await this.trialGate(req, user.id, state.isAdmin);
     if (!incompleteOk) {
@@ -104,6 +106,27 @@ export class SessionGuard implements CanActivate {
       }
     }
     return true;
+  }
+  /**
+   * External gateway identity (migration 12708): default-deny route allowlist
+   * (auth/external-routes.ts), MFA-passed session only, and a suspended/revoked identity or a
+   * switched-off gateway ends access at once (sessions are also revoked in the database).
+   * Applies to session and API-token callers alike; an API token never passes (no MFA).
+   */
+  private externalGate(req: Request, state: Awaited<ReturnType<UserStateService['get']>>, twoFactor: boolean): void {
+    if (!state.external) return;
+    const path = apiPath(req.originalUrl);
+    if (state.external.status !== 'active' || !state.external.enabled) {
+      if (req.method === 'POST' && path === '/auth/logout') return;
+      throw problems.unauthenticated('The external gateway access has ended.');
+    }
+    if (!twoFactor) {
+      if (req.method === 'POST' && (path === '/auth/logout' || path === '/auth/local/password')) return;
+      throw new ProblemException(403, 'mfa_required', { detail: 'Multi-factor authentication is required for external gateway accounts.' });
+    }
+    if (!externalMayCall(req.method, path, state.external.roleCode)) {
+      throw new ProblemException(403, 'external_forbidden', { detail: 'An external gateway account may only use its assigned tasks and orders.' });
+    }
   }
   /** Guest account (migration 0872): stops at its end date or when an admin ends it, and only reads (guest-routes.ts). Applies to session and API-token callers alike (TEST2-20261218-06). */
   private guestGate(req: Request, state: Awaited<ReturnType<UserStateService['get']>>): void {
@@ -150,6 +173,7 @@ export class SessionGuard implements CanActivate {
     const state = await this.states.get(owner.id, owner.email, owner.status);
     // A token minted before the account became a guest must not keep working on its scopes.
     this.guestGate(req, state);
+    this.externalGate(req, state, false);
     await this.trialGate(req, owner.id, state.isAdmin);
     if (state.mustChange && !incompleteOk) throw new ProblemException(403, 'password_change_required', { detail: 'The owner of this token must change the password first.' });
     if (state.pending && !incompleteOk) throw new ProblemException(403, 'pending_assignment', { detail: 'The owner of this token is waiting for an assignment by an administrator.' });

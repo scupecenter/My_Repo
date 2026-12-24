@@ -9,16 +9,16 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 
 | Segment | Routes | Example |
 |---|---|---|
-| `submit` | 8 | `POST /import-batches/:id/submit` |
+| `submit` | 10 | `POST /import-batches/:id/submit` |
 | `approve` | 7 | `POST /contract-lifecycle/:id/amendments/:amendmentId/approve` |
 | `reject` | 6 | `POST /connect/advanced/actions/:id/reject` |
 | `decide` | 13 | `POST /admin/attendance/entries/:id/decide` |
 | `apply` | 7 | `POST /contract-lifecycle/:id/amendments/:amendmentId/apply` |
-| `revoke` | 14 | `POST /dashboard/share-links/:id/revoke` |
+| `revoke` | 15 | `POST /dashboard/share-links/:id/revoke` |
 | `cancel` | 6 | `POST /meetings/:id/cancel` |
 | `claim` | 5 | `DELETE /daily-plans/:date/regions/:regionId/claim` |
 | `confirm` | 5 | `POST /auth/local/2fa/enrol/confirm` |
-| `accept` | 1 | `POST /messages/external/accept` |
+| `accept` | 2 | `POST /messages/external/accept` |
 | `complete` | 1 | `POST /contract-lifecycle/:id/renewal/complete` |
 | `close` | 1 | `POST /incident-investigations/close` |
 | `open` | 2 | `GET /field-trips/open` |
@@ -72,7 +72,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | `deactivate` | 4 | `POST /saved-views/:id/deactivate` |
 | `enable` | 1 | `POST /custom-registers/:key/enable` |
 | `disable` | 2 | `POST /me/two-factor/disable` |
-| `lock` | 5 | `DELETE /registers/:key/columns/:field/lock` |
+| `lock` | 6 | `DELETE /registers/:key/columns/:field/lock` |
 | `unlock` | 1 | `POST /daily-plans/:date/regions/:regionId/unlock` |
 
 ## Assignment, sharing and misc actions
@@ -168,3 +168,12 @@ file-transfer segments of the doors it fronts, on its own resources:
 `GET /document-engine/exports/:id/download`) and `run` 26 -> 27
 (`POST /document-engine/schedules/:id/run`). The gate baseline was raised to
 the measured counts in the same change, as the gate prescribes.
+
+## Contractors/vendors gateway carrier 1 additions (12708, 2026-12-24)
+
+The external gateway doors reuse the classified workflow-transition segments
+on their own resources: `accept` 1 -> 2 (`POST /external-gateway/invitations/accept`),
+`revoke` 14 -> 15 (`POST /external-gateway/invitations/:id/revoke`), `lock` 5 -> 6
+(`POST /external-gateway/assignments/:id/lock`) and `submit` 9 -> 10
+(`POST /external-gateway/me/tasks/:task_id/submit`). The gate baseline was raised
+to the measured counts in the same change, as the gate prescribes.
