@@ -156,6 +156,7 @@ export const NON_RETRYABLE_REASONS: Record<string, string> = {
   ai_semantic_ingest_dashboards: 'ingest queue drain', ai_semantic_tombstones: 'ingest queue drain',
   ai_visual_retention: 'runs inside the daily pass', ai48_triggers: 'runs inside the daily pass',
   steering_committee: 'runs inside the daily pass', automation_event_bus: 'event bus drain is continuous',
+  automation_reliability: 'hourly reliability tick owns its saga retries and conflict reviews, seeded OFF',
   durable_jobs: 'durable queue drain is continuous', absence_delegation: 'runs inside the daily pass',
   connector_maintenance: 'hourly connector maintenance tick owns its renewals',
   connector_self_healing: 'self-healing tick owns its probes',
