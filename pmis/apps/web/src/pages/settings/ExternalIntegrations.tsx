@@ -1,6 +1,12 @@
 import { PlugZap } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import {
+  useDeleteExternalIntegration, useEsignAdapters, useEsignPolicies, useEsignTestSend, useEsignTests,
+  useExternalIntegrations, useSaveEsignAdapter, useSaveEsignPolicy, useSaveExternalIntegration,
+  useTeamsMessages, useTeamsNotify,
+  type EsignAdapter, type EsignPolicy, type EsignTestRun, type ExtIntegrationSetting,
+} from '@/api/settings';
 import { useExternalIntegrations, useGoogleMeetTest, useM365Copy, useM365CreateFolder, useM365DefaultFolders, useM365DeleteItem, useM365Download, useM365Invite, useM365Items, useM365Libraries, useM365LinkDecision, useM365Links, useM365OAuthCallback, useM365OAuthStart, useM365Permissions, useM365ProcessQueue, useM365Roundtrip, useM365ShareLink, useM365Status, useM365Synchronization, useM365Test, useM365Upload, useSaveExternalIntegration, useSlackMessages, useSlackNotify, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting, useTeamsSubscriptions, useGoogleMeetImported, useGoogleMeetOauthStart, useGoogleMeetSync } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
@@ -9,7 +15,7 @@ import { fmtDateTime } from '@/lib/time';
 import { IntegrationFramework } from './IntegrationFramework';
 import { Select } from '@/components/ui/Select'; // 9991 (own line)
 
-type FieldDef = { key: string; label: string; type: 'text' | 'number' | 'select' | 'multi' | 'bool' | 'boolean'; options?: { value: string; label: string }[] };
+type FieldDef = { key: string; label: string; type: 'text' | 'select' | 'multi' | 'textarea' | 'bool' | 'boolean' | 'number'; options?: { value: string; label: string }[]; defaultOn?: boolean };
 const NOTIFY_EVENTS = ['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published', 'meeting_created', 'meeting_cancelled', 'meeting_decision', 'minutes_ready', 'recording_ready', 'transcript_ready'] as const;
 const ENTITY_TYPES = ['task', 'record', 'site', 'contractor', 'invoice', 'document'] as const;
 
@@ -133,6 +139,41 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'deployment_mode', label: 'extint.deployment_mode', type: 'select', options: [{ value: 'cloud', label: 'intfw.deployment_cloud' }] },
     { key: 'lobby_bypass', label: 'extint.lobby_bypass', type: 'select', options: ['organizer', 'organization', 'organizationAndFederated', 'everyone', 'invited'].map((v) => ({ value: v, label: `extint.lobby_${v}` })) },
   ],
+  esign: [
+    { key: 'provider', label: 'extint.provider', type: 'select', options: [
+      { value: 'docusign', label: 'extint.provider_docusign' },
+      { value: 'dropbox_sign', label: 'extint.provider_dropbox_sign' },
+      { value: 'generic', label: 'extint.provider_generic' },
+    ] },
+    { key: 'base_url', label: 'extint.base_url', type: 'text' },
+    { key: 'esign_account_id', label: 'extint.esign_account_id', type: 'text' },
+    { key: 'esign_auth_mode', label: 'extint.esign_auth_mode', type: 'select', options: [
+      { value: 'bearer', label: 'extint.auth_bearer' },
+      { value: 'oauth_client_credentials', label: 'extint.auth_oauth_client_credentials' },
+      { value: 'oauth_jwt', label: 'extint.auth_oauth_jwt' },
+    ] },
+    { key: 'esign_oauth_client_id', label: 'extint.esign_oauth_client_id', type: 'text' },
+    { key: 'esign_oauth_token_url', label: 'extint.esign_oauth_token_url', type: 'text' },
+    { key: 'esign_oauth_scope', label: 'extint.esign_oauth_scope', type: 'text' },
+    { key: 'esign_oauth_user_id', label: 'extint.esign_oauth_user_id', type: 'text' },
+    { key: 'esign_userinfo_url', label: 'extint.esign_userinfo_url', type: 'text' },
+    { key: 'esign_download_path', label: 'extint.esign_download_path', type: 'text' },
+    { key: 'esign_void_path', label: 'extint.esign_void_path', type: 'text' },
+    { key: 'esign_reminder_path', label: 'extint.esign_reminder_path', type: 'text' },
+    { key: 'esign_webhook_tolerance_seconds', label: 'extint.esign_webhook_tolerance_seconds', type: 'number' },
+    { key: 'trust_ca_pem', label: 'extint.trust_ca_pem', type: 'textarea' },
+    { key: 'trust_intermediate_pem', label: 'extint.trust_intermediate_pem', type: 'textarea' },
+    { key: 'trust_require_chain', label: 'extint.trust_require_chain', type: 'bool' },
+    { key: 'trust_tsa_url', label: 'extint.trust_tsa_url', type: 'text' },
+    { key: 'trust_tsa_policy_oid', label: 'extint.trust_tsa_policy_oid', type: 'text' },
+    { key: 'trust_require_timestamp', label: 'extint.trust_require_timestamp', type: 'bool' },
+    { key: 'trust_pades_enabled', label: 'extint.trust_pades_enabled', type: 'bool', defaultOn: true },
+    { key: 'trust_cades_enabled', label: 'extint.trust_cades_enabled', type: 'bool', defaultOn: true },
+    { key: 'trust_ocsp_url', label: 'extint.trust_ocsp_url', type: 'text' },
+    { key: 'trust_require_ocsp', label: 'extint.trust_require_ocsp', type: 'bool' },
+    { key: 'trust_crl_url', label: 'extint.trust_crl_url', type: 'text' },
+    { key: 'trust_require_crl', label: 'extint.trust_require_crl', type: 'bool' },
+  ],
   sharepoint: m365Fields([
     { key: 'site_hostname', label: 'extint.site_hostname', type: 'text' },
     { key: 'site_path', label: 'extint.site_path', type: 'text' },
@@ -186,6 +227,8 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
   const { t } = useTranslation();
   const toast = useToast();
   const save = useSaveExternalIntegration();
+  const remove = useDeleteExternalIntegration();
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [enabled, setEnabled] = useState(item.enabled);
   const [config, setConfig] = useState<Record<string, unknown>>(item.config);
   const [secret, setSecret] = useState('');
@@ -223,6 +266,15 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
             )}
             {f.type === 'number' && (
               <input className="input w-full" type="number" min={1} max={1440} data-testid={`extint-field-${item.kind}-${f.key}`} value={typeof config[f.key] === 'number' ? (config[f.key] as number) : ''} onChange={(e) => setField(f.key, e.target.value === '' ? '' : Number(e.target.value))} />
+            )}
+            {f.type === 'textarea' && (
+              <textarea className="input w-full mono" rows={4} data-testid={`extint-field-${f.key}`} value={typeof config[f.key] === 'string' ? (config[f.key] as string) : ''} onChange={(e) => setField(f.key, e.target.value)} />
+            )}
+            {f.type === 'bool' && (
+              <input type="checkbox" data-testid={`extint-field-${f.key}`} checked={f.defaultOn ? config[f.key] !== false : config[f.key] === true} onChange={(e) => setField(f.key, e.target.checked)} />
+            )}
+            {f.type === 'number' && (
+              <input type="number" className="input w-full" data-testid={`extint-field-${f.key}`} value={typeof config[f.key] === 'number' ? String(config[f.key]) : ''} onChange={(e) => setField(f.key, e.target.value === '' ? undefined : Number(e.target.value))} />
             )}
             {f.type === 'select' && (
               <Select className="input w-full" data-testid={`extint-field-${item.kind}-${f.key}`} value={typeof config[f.key] === 'string' ? (config[f.key] as string) : ''} onChange={(e) => setField(f.key, e.target.value)}>
@@ -300,6 +352,16 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
         }} />
       )}
       {save.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(save.error, t)}</p>}
+      {remove.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(remove.error, t)}</p>}
+      <FormDialog open={deleteOpen} onClose={() => setDeleteOpen(false)} title={t('extint.delete')} testid={`extint-delete-confirm-${item.kind}`} onSubmit={async (reason) => {
+        await remove.mutateAsync({ kind: item.kind, reason });
+        toast(t('settings.audited'));
+        setEnabled(false);
+        setConfig({});
+        setSecret('');
+        setClearSecret(false);
+        setDeleteOpen(false);
+      }} />
       <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.save')} testid={`extint-save-${item.kind}`} onSubmit={async (reason) => {
         await save.mutateAsync({ kind: item.kind, enabled, config: pruneConfig(config), secret: effectiveSecret || undefined, clear_secret: clearSecret || undefined, reason });
         toast(t('settings.audited'));
@@ -405,6 +467,121 @@ function ChannelActivity({ kind, ar, list, notify, testConnection, testReason, e
   );
 }
 
+function EsignToggleRow({ title, detail, enabled, disabled, onToggle }: {
+  title: string; detail: string; enabled: boolean; disabled: boolean; onToggle: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <li className="flex items-center justify-between gap-2 py-2 text-sm">
+      <span>
+        <span className="font-medium">{title}</span>
+        <span className="text-mute">{detail}</span>
+      </span>
+      <button className="btn" disabled={disabled} onClick={onToggle}>
+        {enabled ? t('extint.off') : t('extint.on')}
+      </button>
+    </li>
+  );
+}
+
+function EsignActivity({ ar }: { ar: boolean }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const tests = useEsignTests();
+  const adapters = useEsignAdapters();
+  const policies = useEsignPolicies();
+  const testSend = useEsignTestSend();
+  const saveAdapter = useSaveEsignAdapter();
+  const savePolicy = useSaveEsignPolicy();
+  const [pending, setPending] = useState<null | { title: string; run: (reason: string) => Promise<unknown> }>(null);
+  const [lastTest, setLastTest] = useState<EsignTestRun | null>(null);
+  if (!tests.data || !adapters.data || !policies.data) {
+    return <QueryFallback queries={[tests, adapters, policies]} testid="esign-loading" />;
+  }
+  const runs: EsignTestRun[] = tests.data.items;
+  const adapterRows: EsignAdapter[] = adapters.data.items;
+  const policyRows: EsignPolicy[] = policies.data.items;
+  const ask = (title: string, run: (reason: string) => Promise<unknown>) => setPending({ title, run });
+  return (
+    <div className="rounded border border-border p-3" data-testid="extint-activity-esign">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="font-semibold">{t('extint.kind_esign')}</h3>
+        <button className="btn" disabled={testSend.isPending}
+          onClick={() => ask(t('extint.test_send'), async (reason) => {
+            setLastTest(await testSend.mutateAsync({ reason }));
+          })}>
+          {t('extint.test_send')}
+        </button>
+      </div>
+      <p className="text-sm text-mute">{t('extint.test_send_hint')}</p>
+      {lastTest?.trust_checks && (
+        <div data-testid="extint-trust-checks">
+          <h4 className="mt-4 font-semibold">{t('extint.trust_checks')}</h4>
+          <ul className="mt-2 divide-y divide-border">
+            {lastTest.trust_checks.map((c) => (
+              <li key={c.service} className="py-2 text-sm">
+                <span className="font-medium">{c.service}</span>
+                <span className="text-mute"> · {c.ok ? t('extint.test_ok') : t('extint.test_failed')} · {c.detail}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <h4 className="mt-4 font-semibold">{t('extint.adapter')}</h4>
+      {adapterRows.length === 0 ? <p className="text-sm text-mute">{t('extint.desc_esign')}</p> : (
+        <ul className="mt-2 divide-y divide-border">
+          {adapterRows.map((a) => (
+            <EsignToggleRow key={a.id} title={t(`extint.provider_${a.provider}`)}
+              detail={` · ${a.scope_kind}${a.scope_id ? `:${a.scope_id}` : ''} · ${a.enabled ? t('extint.on') : t('extint.off')}`}
+              enabled={a.enabled} disabled={saveAdapter.isPending}
+              onToggle={() => ask(t('extint.adapter'), (reason) =>
+                saveAdapter.mutateAsync({ scope_kind: a.scope_kind, scope_id: a.scope_id || undefined,
+                  provider: a.provider, enabled: !a.enabled, config: a.config, reason }))} />
+          ))}
+        </ul>
+      )}
+      <h4 className="mt-4 font-semibold">{t('extint.policy')}</h4>
+      {policyRows.length === 0 ? <p className="text-sm text-mute">{t('extint.policy')}</p> : (
+        <ul className="mt-2 divide-y divide-border">
+          {policyRows.map((p) => (
+            <EsignToggleRow key={p.id} title={`${p.scope_kind}${p.scope_id ? `:${p.scope_id}` : ''}`}
+              detail={` · ${p.requirement ?? ''} · ${t('extint.quorum')} ${p.quorum ?? ''} · ${p.routing_mode === 'parallel' ? t('extint.routing_parallel') : t('extint.routing_sequential')} · ${p.enabled ? t('extint.on') : t('extint.off')}`}
+              enabled={p.enabled ?? false} disabled={savePolicy.isPending}
+              onToggle={() => ask(t('extint.policy'), (reason) =>
+                savePolicy.mutateAsync({ scope_kind: p.scope_kind, scope_id: p.scope_id || undefined,
+                  enabled: !(p.enabled ?? false), reason }))} />
+          ))}
+        </ul>
+      )}
+      <h4 className="mt-4 font-semibold">{t('extint.tests')}</h4>
+      {runs.length === 0 ? <p className="text-sm text-mute">{t('extint.empty_tests')}</p> : (
+        <ul className="mt-2 divide-y divide-border">
+          {runs.map((r) => (
+            <li key={r.id} className="py-2 text-sm">
+              <span className="font-medium">{r.ok ? t('extint.test_ok') : t('extint.test_failed')}</span>
+              <span className="text-mute">
+                {' · '}{t(`extint.provider_${r.provider}`)}{' · '}{r.auth_mode}{' · '}{r.endpoint_host}
+                {' · '}{fmtDateTime(r.created_at, ar ? 'ar' : 'en')}{r.error ? ` · ${r.error}` : ''}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {(testSend.isError || saveAdapter.isError || savePolicy.isError) && (
+        <p className="mt-2 text-sm text-danger" role="alert">
+          {errText(testSend.error ?? saveAdapter.error ?? savePolicy.error, t)}
+        </p>
+      )}
+      <FormDialog open={pending !== null} onClose={() => setPending(null)}
+        title={pending?.title ?? ''} testid="extint-esign-action" onSubmit={async (reason) => {
+          await pending?.run(reason);
+          toast(t('settings.audited'));
+          setPending(null);
+        }} />
+    </div>
+  );
+}
+
 function M365Activity({ kind, ar, item }: { kind: string; ar: boolean; item?: ExtIntegrationSetting }) {
   const { t } = useTranslation();
   const toast = useToast();
@@ -493,6 +670,17 @@ function M365Activity({ kind, ar, item }: { kind: string; ar: boolean; item?: Ex
           ))}
         </ul>
       )}
+      {(testSend.isError || saveAdapter.isError || savePolicy.isError) && (
+        <p className="mt-2 text-sm text-danger" role="alert">
+          {errText(testSend.error ?? saveAdapter.error ?? savePolicy.error, t)}
+        </p>
+      )}
+      <FormDialog open={pending !== null} onClose={() => setPending(null)}
+        title={pending?.title ?? ''} testid="extint-esign-action" onSubmit={async (reason) => {
+          await pending?.run(reason);
+          toast(t('settings.audited'));
+          setPending(null);
+        }} />
       <form className="mt-3 grid gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); ask(async (reason) => { const r = await defaultFolders.mutateAsync({ entity_type: folderEntity, local_id: folderLocalId, name: folderName2 || undefined, register: folderRegister || undefined, reason }); setSyncResult(`${t('extint.default_folder_ready')}: ${r.path}`); toast(t('settings.audited')); }); }}>
         <label className="block text-sm">
           <span className="mb-1 block font-medium">{t('extint.entity')}</span>
@@ -779,6 +967,7 @@ function GoogleMeetActivity() {
 
 function KindActivity({ kind, ar, item }: { kind: string; ar: boolean; item?: ExtIntegrationSetting }) {
   if (kind === 'teams') return <TeamsActivity ar={ar} />;
+  if (kind === 'esign') return <EsignActivity ar={ar} />;
   if (kind === 'sharepoint' || kind === 'onedrive') return <M365Activity kind={kind} ar={ar} item={item} />;
   if (kind === 'zoom') return <ZoomActivity ar={ar} />;
   if (kind === 'slack') return <SlackActivity ar={ar} />;
