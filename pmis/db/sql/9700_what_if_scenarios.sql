@@ -383,6 +383,219 @@ BEGIN
   RETURN public.what_if_scenario_json(sc.id);
 END $$;
 
+
+-- Insight inputs producer (G1): the five non-WBS adapters read real registers
+-- only, through this one door. A source that is not installed, or has no
+-- reading for this site, contributes no key at all, so its adapter answers
+-- available:false naming the missing input -- never an invented number.
+-- Region/project isolation is re-checked here (external blocking): a caller
+-- outside the scenario's region/project gets an empty object, and every
+-- cross-site aggregate below is region-filtered the same way.
+CREATE OR REPLACE FUNCTION public.what_if_insight_inputs(p_id uuid) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE
+  sc public.what_if_scenarios%ROWTYPE;
+  v jsonb := '{}'::jsonb;
+  v_part jsonb; v_evm jsonb;
+  v_cap numeric := 40;
+  v_shift integer; v_from date; v_to date;
+BEGIN
+  SELECT * INTO sc FROM public.what_if_scenarios
+   WHERE id = p_id AND removed_at IS NULL
+     AND public.what_if_region_ok(region_id)
+     AND public.what_if_project_ok(project_id);
+  IF NOT FOUND THEN RETURN '{}'::jsonb; END IF;
+  v_shift := COALESCE(sc.finish_shift_days, 0);
+  SELECT min(COALESCE(a.to_planned_start, a.from_planned_start)),
+         max(COALESCE(a.to_planned_finish, a.from_planned_finish))
+    INTO v_from, v_to
+    FROM public.what_if_adjustments a WHERE a.scenario_id = sc.id;
+  v_from := COALESCE(v_from, sc.base_finish, CURRENT_DATE);
+  v_to := GREATEST(COALESCE(v_to, sc.scenario_finish, sc.base_finish, v_from), v_from);
+
+  -- pmo-allocation: this site's requested/committed allocations overlapping
+  -- the scenario window, as reallocation candidates. Weekly hours follow
+  -- the allocation mode; capacity is the pmo.allocation setting; load is
+  -- the person's real weekly load across region-visible allocations.
+  IF to_regclass('public.pmo_allocations') IS NOT NULL THEN
+    SELECT COALESCE(NULLIF((value->>'default_weekly_hours')::numeric, 0), 40)
+      INTO v_cap FROM public.settings WHERE key = 'pmo.allocation';
+    v_cap := COALESCE(NULLIF(v_cap, 0), 40);
+    EXECUTE $q$
+      WITH allalloc AS (
+        SELECT a.*,
+          COALESCE(a.person_id::text, a.person_name) AS team,
+          GREATEST(1, ceil((a.end_date - a.start_date + 1) / 7.0)::integer) AS dur,
+          CASE WHEN a.mode = 'percentages' THEN round(a.pct * $4 / 100, 2)
+               ELSE round(a.hours / GREATEST(1, ceil((a.end_date - a.start_date + 1) / 7.0)), 2)
+          END AS weekly
+        FROM public.pmo_allocations a
+        WHERE a.removed_at IS NULL AND a.status IN ('requested', 'committed')
+          AND public.what_if_region_ok(a.region_id)
+      ), cand AS (
+        SELECT * FROM allalloc
+         WHERE site_id = $1 AND start_date <= $3 AND end_date >= $2
+      ), origin AS (SELECT min(start_date) AS o FROM cand)
+      SELECT COALESCE(jsonb_agg(jsonb_build_object(
+        'id', c.id::text, 'team', c.team, 'weeklyHours', c.weekly,
+        'capacityHours', $4,
+        'startWeek', floor((c.start_date - (SELECT o FROM origin)) / 7.0)::integer,
+        'durationWeeks', c.dur,
+        'goLiveWeek', floor((COALESCE($5, c.end_date) - (SELECT o FROM origin)) / 7.0)::integer,
+        'maxLoadPct', round(GREATEST(COALESCE(ld.max_load, 0), c.weekly) / $4 * 100),
+        'overWeeks', COALESCE(ld.over_weeks, 0)) ORDER BY c.start_date, c.id), '[]'::jsonb)
+      FROM cand c
+      LEFT JOIN LATERAL (
+        SELECT max(w.load) AS max_load,
+               count(*) FILTER (WHERE w.load > $4) AS over_weeks
+        FROM (
+          SELECT (SELECT COALESCE(sum(x.weekly), 0) FROM allalloc x
+                   WHERE x.team = c.team
+                     AND x.start_date <= c.start_date + g * 7 + 6
+                     AND x.end_date >= c.start_date + g * 7) AS load
+          FROM generate_series(0, c.dur - 1) g
+        ) w
+      ) ld ON true
+    $q$ INTO v_part USING sc.site_id, v_from, v_to, v_cap,
+      COALESCE(sc.scenario_finish, sc.base_finish);
+    IF v_part IS NOT NULL AND jsonb_array_length(v_part) > 0 THEN
+      v := v || jsonb_build_object('allocation_candidates', v_part);
+    END IF;
+  END IF;
+
+  -- pmo-baseline: the one EVM door (9681) for this site, read-only. Only a
+  -- valid single-currency reading is passed; pv is the door's own ev/spi.
+  IF to_regprocedure('public.pmo_evm_status(uuid)') IS NOT NULL THEN
+    BEGIN
+      EXECUTE 'SELECT public.pmo_evm_status($1)' INTO v_evm USING sc.site_id;
+    EXCEPTION WHEN OTHERS THEN
+      v_evm := NULL;
+    END;
+    IF v_evm->>'status' = 'valid'
+       AND (v_evm->>'planned') IS NOT NULL AND (v_evm->>'earned') IS NOT NULL
+       AND (v_evm->>'actual') IS NOT NULL
+       AND COALESCE((v_evm->>'spi')::numeric, 0) > 0 THEN
+      v := v || jsonb_build_object('evm', jsonb_build_object(
+        'bac', (v_evm->>'planned')::numeric,
+        'pv', round((v_evm->>'earned')::numeric / (v_evm->>'spi')::numeric, 2),
+        'ev', (v_evm->>'earned')::numeric,
+        'ac', (v_evm->>'actual')::numeric));
+    END IF;
+  END IF;
+
+  -- pmo-predictive: this site's captured risk-exposure snapshots (9794),
+  -- latest reading per day, region-visible only; fewer than two readings
+  -- forecast nothing and contribute no key.
+  IF to_regclass('public.pmo_risk_exposure_snapshots') IS NOT NULL THEN
+    EXECUTE $q$
+      SELECT COALESCE(jsonb_agg(x ORDER BY x->>'week'), '[]'::jsonb) FROM (
+        SELECT jsonb_build_object('week', s.snapshot_date::text,
+                 'exposure', s.total_exposure) AS x
+        FROM (
+          SELECT DISTINCT ON (snapshot_date) snapshot_date, total_exposure
+          FROM public.pmo_risk_exposure_snapshots
+          WHERE scope = 'site' AND site_id = $1
+            AND (region_ids IS NULL OR $2 = ANY (region_ids))
+          ORDER BY snapshot_date DESC, captured_at DESC
+          LIMIT 12
+        ) s
+      ) t
+    $q$ INTO v_part USING sc.site_id, sc.region_id;
+    IF v_part IS NOT NULL AND jsonb_array_length(v_part) >= 2 THEN
+      v := v || jsonb_build_object('exposure_points', v_part);
+    END IF;
+  END IF;
+
+  -- vehicle_reservations: this site's reserved vehicles shifted by the
+  -- scenario finish shift, plus other region-visible bookings of the same
+  -- vehicles unshifted, so an overlap the shift would create is counted.
+  -- No reserved vehicle for this site in the window: no key.
+  IF to_regclass('public.vehicle_reservations') IS NOT NULL
+     AND to_regclass('public.register_records') IS NOT NULL THEN
+    EXECUTE $q$
+      WITH mine AS (
+        SELECT vr.vehicle_entity_id,
+               lower(vr.period) + $4 AS from_date,
+               upper(vr.period) - 1 + $4 AS to_date
+        FROM public.vehicle_reservations vr
+        JOIN public.register_records r ON r.id = vr.booking_record_id
+        WHERE vr.state = 'reserved' AND r.site_id = $1
+          AND daterange(lower(vr.period) + $4, upper(vr.period) - 1 + $4, '[]')
+              && daterange($2, $3, '[]')
+      ), others AS (
+        SELECT vr.vehicle_entity_id,
+               lower(vr.period) AS from_date,
+               upper(vr.period) - 1 AS to_date
+        FROM public.vehicle_reservations vr
+        JOIN public.register_records r ON r.id = vr.booking_record_id
+        WHERE vr.state = 'reserved' AND r.site_id IS DISTINCT FROM $1
+          AND public.what_if_region_ok(r.region_id)
+          AND EXISTS (SELECT 1 FROM mine m
+                       WHERE m.vehicle_entity_id = vr.vehicle_entity_id
+                         AND daterange(lower(vr.period), upper(vr.period) - 1, '[]')
+                             && daterange(m.from_date, m.to_date, '[]'))
+      )
+      SELECT jsonb_build_object(
+        'mine', (SELECT count(*) FROM mine),
+        'items', COALESCE((SELECT jsonb_agg(jsonb_build_object(
+            'vehicle_id', u.vehicle_entity_id::text,
+            'from_date', u.from_date, 'to_date', u.to_date))
+          FROM (SELECT * FROM mine UNION ALL SELECT * FROM others LIMIT 200) u),
+          '[]'::jsonb))
+    $q$ INTO v_part USING sc.site_id, v_from, v_to, v_shift;
+    IF COALESCE((v_part->>'mine')::integer, 0) > 0 THEN
+      v := v || jsonb_build_object('vehicle_reservations', v_part->'items');
+    END IF;
+  END IF;
+
+  -- portfolio-insight: the projects of a portfolio scenario linked to this
+  -- scenario (9694), else the scenario's own project. Risk count is the
+  -- open Risks register rows of the project's region-visible sites.
+  IF to_regclass('public.register_records') IS NOT NULL THEN
+    v_part := NULL;
+    IF to_regclass('public.pmo_scenario_projects') IS NOT NULL
+       AND to_regclass('public.pmo_portfolio_scenarios') IS NOT NULL THEN
+      EXECUTE $q$
+        SELECT COALESCE(jsonb_agg(jsonb_build_object(
+          'project_id', sp.project_id::text,
+          'finish_shift_days', $2,
+          'risk_count', (SELECT count(*) FROM public.register_records r
+                          JOIN public.sites st ON st.id = r.site_id
+                          WHERE r.register_key = 'risks' AND r.is_current
+                            AND r.state <> 'voided'
+                            AND lower(btrim(COALESCE(r.data->>'status', ''))) <> 'closed'
+                            AND st.project_id = sp.project_id
+                            AND (r.is_global OR public.what_if_region_ok(r.region_id))))
+          ORDER BY sp.project_id), '[]'::jsonb)
+        FROM public.pmo_portfolio_scenarios ps
+        JOIN public.pmo_scenario_projects sp ON sp.scenario_id = ps.id
+        WHERE ps.what_if_scenario_id = $1
+      $q$ INTO v_part USING sc.id, v_shift;
+    END IF;
+    IF (v_part IS NULL OR jsonb_array_length(v_part) = 0)
+       AND sc.project_id IS NOT NULL THEN
+      EXECUTE $q$
+        SELECT jsonb_build_array(jsonb_build_object(
+          'project_id', $1::text,
+          'finish_shift_days', $2,
+          'risk_count', (SELECT count(*) FROM public.register_records r
+                          JOIN public.sites st ON st.id = r.site_id
+                          WHERE r.register_key = 'risks' AND r.is_current
+                            AND r.state <> 'voided'
+                            AND lower(btrim(COALESCE(r.data->>'status', ''))) <> 'closed'
+                            AND st.project_id = $1
+                            AND (r.is_global OR public.what_if_region_ok(r.region_id)))))
+      $q$ INTO v_part USING sc.project_id, v_shift;
+    END IF;
+    IF v_part IS NOT NULL AND jsonb_array_length(v_part) > 0 THEN
+      v := v || jsonb_build_object('portfolio', v_part);
+    END IF;
+  END IF;
+
+  RETURN v;
+END $$;
+
 -- Compare: scenario vs current plan, stage by stage, with conflicts named.
 CREATE OR REPLACE FUNCTION public.what_if_scenario_compare(p_id uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER
@@ -396,6 +609,7 @@ BEGIN
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
   RETURN jsonb_build_object(
     'scenario', public.what_if_scenario_json(sc.id),
+    'insight_inputs', public.what_if_insight_inputs(sc.id),
     'card', jsonb_build_object(
       'input_fingerprint', sc.input_fingerprint,
       'current_fingerprint', public.what_if_input_fingerprint(sc.site_id),
@@ -641,7 +855,7 @@ BEGIN
       'what_if_scenario_simulate(uuid,text)', 'what_if_governance_ok(uuid,uuid)',
       'what_if_scenario_governance(uuid,uuid,uuid,text)',
       'what_if_input_fingerprint(uuid)', 'what_if_child_project()',
-      'what_if_outbox_emit()'] LOOP
+      'what_if_outbox_emit()', 'what_if_insight_inputs(uuid)'] LOOP
       EXECUTE format('ALTER FUNCTION public.%s OWNER TO %I', f, r);
       EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
       EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO %I', f, r);

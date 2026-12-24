@@ -9,7 +9,10 @@ import { analyseWbs } from '../pmo-wbs/pmo-wbs-graph';
  * What-If insight card (9700, sole carrier #4423): adapters over the existing
  * engines only -- pmo-wbs (graph/CPM), pmo-allocation (evaluatePlan),
  * pmo-baseline (evmAnalysis, read-only), pmo-predictive (forecastExposure)
- * and vehicle_reservations (overlap of supplied reservations). No second
+ * and vehicle_reservations (overlap of supplied reservations). The inputs
+ * are produced by what_if_insight_inputs in migration 9700 from the real
+ * registers (region/project filtered); a source with no reading contributes
+ * no key. No second
  * engine, no table, no write: an adapter with no real input reading answers
  * available:false with the missing input named, never an invented number.
  * The four AI points are proposal drafts over this card only, behind the
@@ -68,6 +71,25 @@ const dayNumber = (d: string | null): number | null => {
 };
 /** Near-critical threshold in days, matching the web CPM defaults (near_days). */
 const NEAR_FLOAT_DAYS = 5;
+
+/**
+ * Untrusted text (stage codes, status, dates from the compare card) never
+ * reaches an AI draft verbatim: a label keeps only code characters, a status
+ * must be a lifecycle word and a date must be ISO, so a crafted scenario
+ * cannot smuggle an instruction into a proposal draft (prompt injection).
+ */
+const safeLabel = (value: unknown): string => {
+  const cleaned = typeof value === 'string'
+    ? value.replace(/[^A-Za-z0-9_.\/-]/g, '').slice(0, 40) : '';
+  return cleaned || 'stage';
+};
+const safeStatus = (value: unknown): string =>
+  ['draft', 'simulated', 'approved', 'rejected', 'applied', 'archived']
+    .includes(value as string) ? (value as string) : 'draft';
+const safeDate = (value: unknown): string =>
+  typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : 'unknown';
+const finite = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value);
 
 /**
  * Server CPM float for the scenario (folded from #4422 scenarioFloats; the
@@ -174,7 +196,7 @@ export function buildWhatIfInsights(compare: CompareShape, settings: WhatIfInsig
   const citations = [
     ...(scenario.id ? [{ source: 'what_if_scenarios', id: scenario.id }] : []),
     ...(scenario.site_id ? [{ source: 'sites', id: scenario.site_id }] : []),
-    ...rows.filter((r) => r.moved).map((r) => ({ source: 'what_if_adjustments', id: r.stage_code })),
+    ...rows.filter((r) => r.moved).map((r) => ({ source: 'what_if_adjustments', id: safeLabel(r.stage_code) })),
   ];
 
   // pmo-wbs: sequential stage graph over scenario dates (CPM critical chain).
@@ -194,32 +216,52 @@ export function buildWhatIfInsights(compare: CompareShape, settings: WhatIfInsig
         float_impact_days: float.available ? float.float_impact_days : null,
         stale_stages: rows.filter((r) => r.stale).map((r) => r.stage_code) };
 
-  const allocation = inputs.allocation_candidates?.length
-    ? { engine: 'pmo-allocation', available: true as const, can_execute: false as const,
-        ...evaluatePlan(inputs.allocation_candidates) }
-    : unavailable('pmo-allocation', 'allocation_candidates (team capacity)');
-  const baseline = inputs.evm
-    ? { engine: 'pmo-baseline', available: true as const, can_execute: false as const,
-        read_only: true as const, ...evmAnalysis(inputs.evm) }
-    : unavailable('pmo-baseline', 'evm (bac/pv/ev/ac)');
-  const predictive = inputs.exposure_points && inputs.exposure_points.length >= 2
-    ? { engine: 'pmo-predictive', can_execute: false as const,
-        ...forecastExposure(inputs.exposure_points, 4), available: true as const }
-    : unavailable('pmo-predictive', 'exposure_points (at least two readings)');
-  const reservations = inputs.vehicle_reservations;
-  const vehicle = reservations
-    ? { engine: 'vehicle_reservations', available: true as const, can_execute: false as const,
-        conflicts: reservations.filter((a, i) => reservations.some((b, j) =>
-          j > i && a.vehicle_id === b.vehicle_id
-          && a.from_date <= b.to_date && b.from_date <= a.to_date)).length }
-    : unavailable('vehicle_reservations', 'vehicle_reservations');
+  // The adapters setting gates every adapter, not only pmo-wbs: off by
+  // default in what_if.completion until a System Admin enables it.
+  const adaptersOff = settings.adapters === false;
+  const off = (engine: string) => unavailable(engine, 'enabled what_if adapters setting');
+  const allocIn = inputs.allocation_candidates;
+  const allocation = adaptersOff ? off('pmo-allocation')
+    : allocIn?.length && allocIn.every((c) => finite(c.weeklyHours)
+        && finite(c.capacityHours) && c.capacityHours > 0
+        && finite(c.startWeek) && finite(c.durationWeeks) && c.durationWeeks > 0
+        && finite(c.goLiveWeek) && finite(c.maxLoadPct) && finite(c.overWeeks))
+      ? { engine: 'pmo-allocation', available: true as const, can_execute: false as const,
+          ...evaluatePlan(allocIn) }
+      : unavailable('pmo-allocation', 'allocation_candidates (team capacity)');
+  const evmIn = inputs.evm;
+  const baseline = adaptersOff ? off('pmo-baseline')
+    : evmIn && finite(evmIn.bac) && finite(evmIn.pv) && finite(evmIn.ev) && finite(evmIn.ac)
+      ? { engine: 'pmo-baseline', available: true as const, can_execute: false as const,
+          read_only: true as const, ...evmAnalysis(evmIn) }
+      : unavailable('pmo-baseline', 'evm (bac/pv/ev/ac)');
+  const exposureIn = (inputs.exposure_points ?? []).filter((pt) => finite(pt.exposure));
+  const predictive = adaptersOff ? off('pmo-predictive')
+    : exposureIn.length >= 2
+      ? { engine: 'pmo-predictive', can_execute: false as const,
+          ...forecastExposure(exposureIn, 4), available: true as const }
+      : unavailable('pmo-predictive', 'exposure_points (at least two readings)');
+  const reservations = (inputs.vehicle_reservations ?? []).filter((r) =>
+    safeDate(r.from_date) !== 'unknown' && safeDate(r.to_date) !== 'unknown'
+    && r.from_date <= r.to_date);
+  const vehicle = adaptersOff ? off('vehicle_reservations')
+    : reservations.length
+      ? { engine: 'vehicle_reservations', available: true as const, can_execute: false as const,
+          reservations: reservations.length,
+          conflicts: reservations.filter((a, i) => reservations.some((b, j) =>
+            j > i && a.vehicle_id === b.vehicle_id
+            && a.from_date <= b.to_date && b.from_date <= a.to_date)).length }
+      : unavailable('vehicle_reservations', 'vehicle_reservations');
 
-  const portfolio = inputs.portfolio?.length
-    ? { engine: 'portfolio-insight', available: true as const, can_execute: false as const,
-        projects_affected: inputs.portfolio.length,
-        max_finish_shift_days: Math.max(...inputs.portfolio.map((x) => x.finish_shift_days)),
-        total_risks: inputs.portfolio.reduce((n, x) => n + x.risk_count, 0) }
-    : unavailable('portfolio-insight', 'portfolio (affected projects)');
+  const portfolioIn = (inputs.portfolio ?? []).filter((x) =>
+    finite(x.finish_shift_days) && finite(x.risk_count));
+  const portfolio = adaptersOff ? off('portfolio-insight')
+    : portfolioIn.length
+      ? { engine: 'portfolio-insight', available: true as const, can_execute: false as const,
+          projects_affected: portfolioIn.length,
+          max_finish_shift_days: Math.max(...portfolioIn.map((x) => x.finish_shift_days)),
+          total_risks: portfolioIn.reduce((n, x) => n + x.risk_count, 0) }
+      : unavailable('portfolio-insight', 'portfolio (affected projects)');
   const moved = rows.filter((r) => r.moved);
   const stale = rows.filter((r) => r.stale);
   const draft = (kind: string, on: boolean | undefined, text: string) => {
@@ -236,15 +278,15 @@ export function buildWhatIfInsights(compare: CompareShape, settings: WhatIfInsig
   const shift = scenario.finish_shift_days ?? 0;
   const ai_suggestions = [
     draft('draft_scenario', settings.ai_draft_scenario,
-      `Draft only, not saved: ${moved.map((r) => `${r.stage_code} ${r.delta_days >= 0 ? '+' : ''}${r.delta_days}d`).join(', ') || 'no moves'}; finish shift ${shift} days. A person saves it explicitly.`),
+      `Draft only, not saved: ${moved.map((r) => `${safeLabel(r.stage_code)} ${r.delta_days >= 0 ? '+' : ''}${r.delta_days}d`).join(', ') || 'no moves'}; finish shift ${shift} days. A person saves it explicitly.`),
     draft('compare_explain', settings.ai_compare_explain,
-      `Scenario finish ${scenario.scenario_finish ?? 'unknown'} against current ${scenario.base_finish ?? 'unknown'} (${shift} days), from ${moved.length} moved stage(s) on the compare card.`),
+      `Scenario finish ${safeDate(scenario.scenario_finish)} against current ${safeDate(scenario.base_finish)} (${shift} days), from ${moved.length} moved stage(s) on the compare card.`),
     draft('conflict_risk_review', settings.ai_conflict_risk,
       stale.length
-        ? `Stale stage(s) ${stale.map((r) => r.stage_code).join(', ')}: the approved plan changed since save; apply will refuse whole until re-saved.`
+        ? `Stale stage(s) ${stale.map((r) => safeLabel(r.stage_code)).join(', ')}: the approved plan changed since save; apply will refuse whole until re-saved.`
         : 'No stale stage on the compare card; adapter conflicts, when available, are named on the card. No automatic fix.'),
     draft('verification_governance_draft', settings.ai_verification_governance,
-      `Governance draft: status ${scenario.status ?? 'draft'}; second-person approval, change_control/steering_decisions linkage when strategic, planned dates only, stale refusal. This draft approves and applies nothing.`),
+      `Governance draft: status ${safeStatus(scenario.status)}; second-person approval, change_control/steering_decisions linkage when strategic, planned dates only, stale refusal. This draft approves and applies nothing.`),
   ];
 
   return {

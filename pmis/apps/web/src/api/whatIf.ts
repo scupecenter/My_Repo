@@ -25,9 +25,18 @@ interface WhatIfCompare {
       conflict_count: number; moved_stages: number; stale_stages: string[] };
     adapters: Record<string, { engine: string; available: boolean; can_execute: false; reason?: string;
       cpm_float?: { available: boolean; critical_stages?: string[]; near_stages?: string[];
-        min_total_float_days?: number; float_impact_days?: number | null } }>;
+        min_total_float_days?: number; float_impact_days?: number | null };
+      candidates?: number; bookingConflicts?: number; excessHours?: number;
+      displaced?: number; goLiveHitPct?: number;
+      cpi?: number | null; spi?: number | null; percent_complete?: number | null;
+      estimate_at_completion?: number | null; read_only?: boolean;
+      slope_per_week?: number | null; warning?: string;
+      forecast?: { week: string; exposure: number }[];
+      reservations?: number; conflicts?: number;
+      projects_affected?: number; max_finish_shift_days?: number; total_risks?: number }>;
     ai_suggestions: { kind: string; available: boolean; can_execute: false;
-      approval_required: true; draft?: string; reason?: string;
+      approval_required: true; proposal_only?: boolean; saved?: boolean;
+      draft?: string; reason?: string;
       citations: { source: string; id: string }[] }[];
   };
   rows: {

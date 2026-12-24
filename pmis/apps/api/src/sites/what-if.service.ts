@@ -67,7 +67,11 @@ export class WhatIfService {
     const card = await this.door(
       Prisma.sql`SELECT what_if_scenario_compare(${id}::uuid) AS r`);
     const settings = (await this.completion()) as WhatIfInsightSettings;
-    return { ...card, insights: buildWhatIfInsights(card, settings) };
+    // insight_inputs is the adapters' raw register reading (team load, EVM
+    // money, vehicle bookings): it feeds the insight card server-side and
+    // is never returned to the client (external blocking).
+    const { insight_inputs, ...publicCard } = card; void insight_inputs;
+    return { ...publicCard, insights: buildWhatIfInsights(card, settings) };
   }
 
   async compareAb(aId: string, bId: string): Promise<Json> {
@@ -86,7 +90,8 @@ export class WhatIfService {
     const card = await this.door(Prisma.sql`SELECT what_if_scenario_simulate(
       ${id}::uuid, ${b.reason}::text) AS r`);
     const settings = (await this.completion()) as WhatIfInsightSettings;
-    return { ...card, insights: buildWhatIfInsights(card, settings) };
+    const { insight_inputs, ...publicCard } = card; void insight_inputs;
+    return { ...publicCard, insights: buildWhatIfInsights(card, settings) };
   }
 
   async decide(id: string, raw: unknown): Promise<Json> {

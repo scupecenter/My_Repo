@@ -70800,7 +70800,7 @@ paths:
       operationId: compare_a_scenario_against_the_current_plan_stage_by_stage
       parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
       responses:
-        '200': { description: Current vs scenario dates with stale flags. }
+        '200': { description: 'Current vs scenario dates with stale flags, insight adapters fed server-side by what_if_insight_inputs (raw inputs never returned) and four proposal-only AI drafts.' }
         '403': { $ref: '#/components/responses/Forbidden' }
   /sites/what-if/scenarios/{a}/compare-ab/{b}:
     get:
@@ -70818,13 +70818,14 @@ paths:
       operationId: simulate_a_scenario_compare_card_simulated_event
       parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
       responses:
-        '200': { description: Simulated compare card with insights. }
+        '200': { description: 'Simulated compare card with insights (adapters and AI drafts as on compare).' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
   /sites/what-if/scenarios/{id}/decide:
     post:
       summary: Approve or reject a draft scenario (second person)
       operationId: approve_or_reject_a_draft_scenario_second_person
+      description: 'Body: decision, reason, and optional change_request_id / steering_decision_id governance links (approval needs an approved change_control request; a strategic 30+ day shift also an approved steering decision).'
       parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
       responses:
         '200': { description: Decided scenario. }

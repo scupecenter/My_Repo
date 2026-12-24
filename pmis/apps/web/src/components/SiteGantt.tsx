@@ -31,6 +31,15 @@ export function SiteGantt({ site, today, cpm, whatif }: { site: SiteDetail; toda
   const applyScenario = useApplyWhatIfScenario(siteId);
   const [scenarioName, setScenarioName] = useState('');
   const [scenarioReason, setScenarioReason] = useState('');
+  // Governance linkage for approval (G3): approval needs an approved
+  // change_control request, and a strategic scenario (30+ day shift) also
+  // an approved steering decision; both ids are entered here and sent with
+  // the decide call, so approval is never blocked for a missing input.
+  const [changeRequestId, setChangeRequestId] = useState('');
+  const [steeringDecisionId, setSteeringDecisionId] = useState('');
+  const uuidOk = (v: string) => v.trim() === ''
+    || /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v.trim());
+  const governanceOk = uuidOk(changeRequestId) && uuidOk(steeringDecisionId);
   const [compareId, setCompareId] = useState<string | null>(null);
   const compare = useWhatIfCompare(compareId);
   const abCompare = useWhatIfCompareAb(scenarioA, scenarioB);
@@ -181,6 +190,19 @@ export function SiteGantt({ site, today, cpm, whatif }: { site: SiteDetail; toda
             })}>
             {t('gantt.whatif_save')}
           </button>
+          <label>{t('gantt.whatif_change_request')}
+            <input className="input ms-1 w-64" data-testid="gantt-whatif-change-request"
+              value={changeRequestId} placeholder="change_request_id"
+              aria-invalid={!uuidOk(changeRequestId)}
+              onChange={(e) => setChangeRequestId(e.target.value)} />
+          </label>
+          <label>{t('gantt.whatif_steering_decision')}
+            <input className="input ms-1 w-64" data-testid="gantt-whatif-steering-decision"
+              value={steeringDecisionId} placeholder="steering_decision_id"
+              aria-invalid={!uuidOk(steeringDecisionId)}
+              onChange={(e) => setSteeringDecisionId(e.target.value)} />
+          </label>
+          <span className="basis-full text-mute">{t('gantt.whatif_governance_hint')}</span>
         </div>
         {(scenarios.data?.items ?? []).length > 0 && (
           <ul className="mt-2 space-y-1">
@@ -189,6 +211,13 @@ export function SiteGantt({ site, today, cpm, whatif }: { site: SiteDetail; toda
                 <span className="font-medium">{sc.name}</span>
                 <span className="text-mute">{t('gantt.whatif_status')}: {sc.status}</span>
                 <span className="text-mute">{t('gantt.whatif_shift')}: {sc.finish_shift_days ?? '—'}</span>
+                {(sc.change_request_id || sc.steering_decision_id) && (
+                  <span className="text-mute" data-testid={`gantt-whatif-linked-${sc.id}`}>
+                    {t('gantt.whatif_linked', {
+                      change: sc.change_request_id ?? '—',
+                      steering: sc.steering_decision_id ?? '—' })}
+                  </span>
+                )}
                 <button type="button" className="btn btn-ghost" onClick={() => setCompareId(sc.id)}>{t('gantt.whatif_compare')}</button>
                 {(sc.status === 'draft' || sc.status === 'simulated') && (
                   <>
@@ -199,8 +228,12 @@ export function SiteGantt({ site, today, cpm, whatif }: { site: SiteDetail; toda
                         { onSuccess: () => setCompareId(sc.id) })}>
                       {t('gantt.whatif_simulate')}
                     </button>
-                    <button type="button" className="btn btn-ghost" disabled={scenarioReason.trim().length < 3}
-                      onClick={() => decideScenario.mutate({ id: sc.id, decision: 'approved', reason: scenarioReason.trim() })}>
+                    <button type="button" className="btn btn-ghost" data-testid={`gantt-whatif-approve-${sc.id}`}
+                      disabled={scenarioReason.trim().length < 3 || !governanceOk}
+                      onClick={() => decideScenario.mutate({ id: sc.id, decision: 'approved',
+                        reason: scenarioReason.trim(),
+                        ...(changeRequestId.trim() ? { change_request_id: changeRequestId.trim() } : {}),
+                        ...(steeringDecisionId.trim() ? { steering_decision_id: steeringDecisionId.trim() } : {}) })}>
                       {t('gantt.whatif_approve')}
                     </button>
                     <button type="button" className="btn btn-ghost" disabled={scenarioReason.trim().length < 3}
@@ -228,6 +261,48 @@ export function SiteGantt({ site, today, cpm, whatif }: { site: SiteDetail; toda
                 {r.stale ? ' ⚠' : ''}
               </p>
             ))}
+          </div>
+        )}
+        {compare.data?.insights && (
+          <div className="mt-2" data-testid="gantt-whatif-insights">
+            <p className="font-semibold">{t('gantt.whatif_adapters')}</p>
+            <ul className="space-y-1">
+              {Object.values(compare.data.insights.adapters).map((adapter) => (
+                <li key={adapter.engine} data-testid={`gantt-whatif-adapter-${adapter.engine}`}
+                  data-available={adapter.available ? 'true' : 'false'}>
+                  <span className="font-medium">{adapter.engine}</span>{' '}
+                  {adapter.available ? (
+                    <span>
+                      {t('gantt.whatif_adapter_available')}
+                      {adapter.candidates !== undefined && <> · {t('gantt.whatif_metric_candidates', { count: adapter.candidates, conflicts: adapter.bookingConflicts ?? 0 })}</>}
+                      {adapter.cpi !== undefined && <> · CPI {adapter.cpi ?? '—'} · SPI {adapter.spi ?? '—'}</>}
+                      {adapter.slope_per_week !== undefined && <> · {t('gantt.whatif_metric_slope', { slope: adapter.slope_per_week ?? '—', warning: adapter.warning ?? '' })}</>}
+                      {adapter.conflicts !== undefined && <> · {t('gantt.whatif_metric_vehicle', { count: adapter.reservations ?? 0, conflicts: adapter.conflicts })}</>}
+                      {adapter.projects_affected !== undefined && <> · {t('gantt.whatif_metric_portfolio', { count: adapter.projects_affected, days: adapter.max_finish_shift_days ?? 0, risks: adapter.total_risks ?? 0 })}</>}
+                      {adapter.cpm_float?.available && <> · {t('gantt.whatif_float_impact', { critical: adapter.cpm_float.critical_stages?.length ?? 0, near: adapter.cpm_float.near_stages?.length ?? 0 })}</>}
+                    </span>
+                  ) : (
+                    <span className="text-mute">{t('gantt.whatif_adapter_unavailable')}
+                      {adapter.reason ? <> — {adapter.reason}</> : null}</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 font-semibold">{t('gantt.whatif_ai_drafts')}</p>
+            <ul className="space-y-1">
+              {compare.data.insights.ai_suggestions.map((point) => (
+                <li key={point.kind} data-testid={`gantt-whatif-ai-${point.kind}`}
+                  data-available={point.available ? 'true' : 'false'}>
+                  <span className="font-medium">{t(`gantt.whatif_ai_kind_${point.kind}`, { defaultValue: point.kind })}</span>{' '}
+                  {point.available && point.draft
+                    ? <span>{point.draft}</span>
+                    : <span className="text-mute">{point.reason ?? t('gantt.whatif_adapter_unavailable')}</span>}
+                  <span className="ms-1 text-mute">
+                    {t('gantt.whatif_ai_proposal_only', { count: point.citations.length })}
+                  </span>
+                </li>
+              ))}
+            </ul>
           </div>
         )}
       </div>
