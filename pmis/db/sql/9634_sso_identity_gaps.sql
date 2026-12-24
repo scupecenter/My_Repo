@@ -252,8 +252,16 @@ BEGIN
   END IF;
   before_v := CASE p_provider WHEN 'oidc' THEN u.oidc_link_allowed
                               WHEN 'saml' THEN u.saml_link_allowed ELSE u.ldap_link_allowed END;
-  IF before_v = p_allow THEN
+  IF before_v = p_allow AND p_allow THEN
     PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'This value is already set.'));
+  END IF;
+  IF before_v = p_allow THEN
+    -- Withdrawing consent that is already withdrawn (for example on an
+    -- already-linked account, where granting is refused above) is the
+    -- state the admin asked for: answer it, write nothing, audit nothing.
+    RETURN jsonb_build_object('user_id', p_user, 'provider', p_provider, 'link_allowed', p_allow,
+      'oidc_link_allowed', u.oidc_link_allowed, 'saml_link_allowed', u.saml_link_allowed,
+      'ldap_link_allowed', u.ldap_link_allowed);
   END IF;
   UPDATE public.users SET
     oidc_link_allowed = CASE WHEN p_provider = 'oidc' THEN p_allow ELSE oidc_link_allowed END,

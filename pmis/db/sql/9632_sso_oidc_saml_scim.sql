@@ -1296,21 +1296,31 @@ BEGIN
     'sso_ldap_groups_sync(uuid,text[])', 'sso_saml_groups_sync(uuid,text[])', 'sso_oidc_groups_sync(uuid,text[])',
     'sso_identity_sid(text,text,text)', 'sso_logout_revoke(text,text,text)', 'sso_test_audit(text,boolean,text)',
     'sso_saml_assertion_consume(text,timestamptz)',
-    'scim_member_ids(jsonb)', 'scim_group_json(uuid)', 'scim_group_set_members(uuid,text[])', 'scim_group_upsert(jsonb)', 'scim_group_get(text)',
-    'scim_group_patch(jsonb)', 'scim_group_deactivate(text)', 'scim_groups_json()'] LOOP
+    'scim_member_ids(jsonb)', 'scim_group_json(uuid)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
   -- SSO links write users, so those doors belong to the identity owner (the only writer the users guard allows),
   -- like the 4296 SCIM user doors.
-  FOREACH f IN ARRAY ARRAY['sso_identity_lookup(text,text)', 'sso_identity_provision(text,text,text,text,boolean)'] LOOP
+  FOREACH f IN ARRAY ARRAY['sso_identity_lookup(text,text)', 'sso_identity_provision(text,text,text,text,boolean)',
+      'scim_group_set_members(uuid,text[])', 'scim_group_upsert(jsonb)', 'scim_group_get(text)',
+      'scim_group_patch(jsonb)', 'scim_group_deactivate(text)', 'scim_groups_json()'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_identity_owner', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_identity_owner', f);
   END LOOP;
   GRANT SELECT, INSERT, UPDATE ON public.sso_identities TO pmis_identity_owner;
   GRANT SELECT, INSERT, UPDATE ON public.users TO pmis_identity_owner;
-  GRANT EXECUTE ON FUNCTION sso_audit(text,text,text,jsonb,jsonb,text), wf_err(text, jsonb) TO pmis_identity_owner;
+  -- The SCIM group doors write the identity tables groups/group_members, whose
+  -- backstop lets only the identity owner write them (0009/0143), exactly like
+  -- the 4296 SCIM user doors; the link table and nested doors follow.
+  GRANT SELECT, INSERT, UPDATE ON public.groups TO pmis_identity_owner;
+  GRANT SELECT, INSERT, DELETE ON public.group_members TO pmis_identity_owner;
+  GRANT SELECT, INSERT, UPDATE, DELETE ON public.sso_scim_group_links TO pmis_identity_owner;
+  GRANT SELECT ON public.scim_identities TO pmis_identity_owner;
+  GRANT EXECUTE ON FUNCTION sso_audit(text,text,text,jsonb,jsonb,text), wf_err(text, jsonb),
+    scim_member_ids(jsonb), scim_group_json(uuid), ext_require_enabled(text) TO pmis_identity_owner;
   -- The SSO session creator runs as the identity owner, like auth_session_create (0014): the app role never inserts
   -- a session row directly.
   ALTER FUNCTION auth_session_create_sso(uuid,text,text,inet,text) OWNER TO pmis_identity_owner;
@@ -1650,6 +1660,10 @@ BEGIN
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
+  -- inv_create/inv_resend (identity-owner doors) call inv_assert_invitable
+  -- nested: the identity owner needs EXECUTE or every invitation is refused.
+  GRANT EXECUTE ON FUNCTION inv_assert_invitable(text) TO pmis_identity_owner;
+  GRANT EXECUTE ON FUNCTION ops_limit(text) TO pmis_definer;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION inv_domains_state(), admin_set_inv_domains(jsonb, text, integer) TO pmis_app;
   END IF;

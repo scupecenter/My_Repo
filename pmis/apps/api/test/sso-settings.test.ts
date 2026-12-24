@@ -105,8 +105,12 @@ describe('SSO settings (9632)', () => {
     expect(meta.status).toBe(200);
     expect(meta.headers['content-type']).toContain('application/xml');
     expect(meta.text).toContain('EntityDescriptor');
-    const acs = await request(app.getHttpServer()).post(`${API}/auth/sso/saml/acs`).send({ SAMLResponse: 'x' });
-    expect(acs.status).toBe(403);
+    const acs = await request(app.getHttpServer()).post(`${API}/auth/sso/saml/acs`).send({ SAMLResponse: 'x' }).redirects(0);
+    // Every ACS failure redirects to the sign-in page with the generic sso_error
+    // and no session cookie; SAML off is the same refusal, never a sign-in.
+    expect(acs.status).toBe(302);
+    expect(String(acs.headers.location)).toContain('/login?sso_error=sso_off');
+    expect(String(acs.headers['set-cookie'] ?? '')).not.toContain('sham_session');
   });
 
   it('PUT without a reason is refused; a System Admin saves it and the secrets are never returned', async () => {
