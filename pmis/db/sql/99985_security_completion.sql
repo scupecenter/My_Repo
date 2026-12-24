@@ -83,7 +83,8 @@ BEGIN
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format('DROP POLICY IF EXISTS rls_definer ON public.%I', t);
-    EXECUTE format('CREATE POLICY rls_definer ON public.%I TO pmis_definer, pmis_reset_owner USING (true) WITH CHECK (true)', t);
+    EXECUTE format('CREATE POLICY rls_definer ON public.%I TO pmis_definer, sham_definer, pmis_reset_owner, sham_reset_owner USING (true) WITH CHECK (true)', t);
+    EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO pmis_definer, sham_definer', t);
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app')
        AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
       EXECUTE format('REVOKE ALL ON public.%I FROM sham_app, pmis_app', t);
@@ -92,6 +93,9 @@ BEGIN
     END IF;
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
       EXECUTE format('GRANT SELECT, UPDATE ON public.%I TO pmis_reset_owner', t);
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_reset_owner') THEN
+      EXECUTE format('GRANT SELECT, UPDATE ON public.%I TO sham_reset_owner', t);
     END IF;
   END LOOP;
 END $$;
@@ -694,3 +698,20 @@ VALUES ('security_completion_applied', 'workflow', NULL,
           'tables', jsonb_build_array('secret_permissions', 'secret_store', 'mail_suppressions',
             'mail_bounce_events', 'mobile_build_attempts')),
         'Security completion (99985): per-secret permissions and rotation, build-trigger limits and attempt audit, signed mail bounce webhook with suppression before sending.');
+
+
+-- The sessionless build doors are executed by the application role under both
+-- role namings (sham_app / pmis_app); grant both, guarded by existence.
+DO $$
+DECLARE f text; r text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['mobile_build_inventory(text,text,text,text,text,text)',
+    'mobile_build_release_register(text,text,text,text,text,text,text,text,bigint,text,text,boolean,text)'] LOOP
+    IF to_regprocedure('public.' || f) IS NULL THEN CONTINUE; END IF;
+    FOREACH r IN ARRAY ARRAY['sham_app', 'pmis_app', 'sham_definer', 'pmis_definer'] LOOP
+      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+        EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO %I', f, r);
+      END IF;
+    END LOOP;
+  END LOOP;
+END $$;
