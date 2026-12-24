@@ -55,7 +55,7 @@ async function putJira(api: Api,
   config: Record<string, unknown>) {
   await seedJiraProof(config);
   const r = await api.call('put', '/settings/integrations/external/jira',
-    { enabled: true, config, secret: SECRET, reason });
+    { enabled: true, config, secret: JSON.stringify({ api_token: SECRET }), reason });
   expect(r.status).toBe(200);
   expect(JSON.stringify(r.body)).not.toContain(JIRA_ACTIVATION_PROOF_KEY);
   expect(JSON.stringify(r.body)).not.toContain(SECRET);
@@ -82,11 +82,11 @@ describe('jira sync (9625)', () => {
     const tooMany: Record<string, string> = {};
     for (let i = 0; i < 51; i += 1) tooMany[`s${i}`] = 'To Do';
     expect((await api.call('put', '/settings/integrations/external/jira',
-      { enabled: true, config: jiraConfig({ status_map: tooMany }), secret: SECRET, reason })).status).toBe(422);
+      { enabled: true, config: jiraConfig({ status_map: tooMany }), secret: JSON.stringify({ api_token: SECRET }), reason })).status).toBe(422);
     const tooLong: Record<string, string> = {};
     for (let i = 0; i < 7; i += 1) tooLong[`e${i}`] = 'Task';
     expect((await api.call('put', '/settings/integrations/external/jira',
-      { enabled: true, config: jiraConfig({ issue_type_map: tooLong }), secret: SECRET, reason })).status).toBe(422);
+      { enabled: true, config: jiraConfig({ issue_type_map: tooLong }), secret: JSON.stringify({ api_token: SECRET }), reason })).status).toBe(422);
   });
 
   it('the tick is due with no runs, and not due right after a pass', async () => {
@@ -326,11 +326,11 @@ describe('jira sync (9625)', () => {
     const noSecret = await put({ enabled: true, config: cfg, reason });
     expect(noSecret.status).toBe(422);
     expect((await jiraRow())?.enabled).toBe(false);
-    const untested = await put({ enabled: true, config: cfg, secret: SECRET, reason });
+    const untested = await put({ enabled: true, config: cfg, secret: JSON.stringify({ api_token: SECRET }), reason });
     expect(untested.status).toBe(422);
     expect(JSON.stringify(untested.body)).not.toContain(SECRET);
     expect((await jiraRow())?.enabled).toBe(false);
-    expect((await put({ enabled: false, config: cfg, secret: SECRET, reason })).status).toBe(200);
+    expect((await put({ enabled: false, config: cfg, secret: JSON.stringify({ api_token: SECRET }), reason })).status).toBe(200);
     expect((await jiraRow())?.has_secret).toBe(true);
     expect((await put({ enabled: true, config: cfg, reason })).status).toBe(422);
     await seedJiraProof(cfg, SECRET, Date.now() - 1000);
@@ -346,7 +346,7 @@ describe('jira sync (9625)', () => {
     expect(JSON.stringify(await jiraRow())).not.toContain(JIRA_ACTIVATION_PROOF_KEY);
     expect((await put({ enabled: true, config: jiraConfig({ base_url: 'https://jira.example.test' }), reason })).status).toBe(422);
     expect((await put({ enabled: true, config: jiraConfig({ project_key: 'OTHER' }), reason })).status).toBe(422);
-    expect((await put({ enabled: true, config: cfg, secret: 'another-secret-0123456789', reason })).status).toBe(422);
+    expect((await put({ enabled: true, config: cfg, secret: JSON.stringify({ api_token: 'another-secret-0123456789' }), reason })).status).toBe(422);
     expect((await put({ enabled: true, config: cfg, clear_secret: true, reason })).status).toBe(422);
     const after = await jiraRow();
     expect(after?.enabled).toBe(true);

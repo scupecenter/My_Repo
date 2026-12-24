@@ -143,7 +143,7 @@ describe('external integrations and releases (4296)', () => {
     expect((await api.call('put', '/settings/integrations/external/jira', {
       enabled: true,
       config: { base_url: 'https://127.0.0.1', project_key: 'OPS', direction: 'two_way' },
-      secret: SECRET, reason,
+      secret: JSON.stringify({ api_token: SECRET }), reason,
     })).status).toBe(200);
     expect((await api.call('put', '/settings/integrations/external/erp', {
       enabled: true,
