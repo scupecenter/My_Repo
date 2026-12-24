@@ -54,7 +54,7 @@ export function PmoCommandCenter() {
     ask.mutate({
       question: copilotPrompt(template, i18n.language, focus),
       context: {
-        surface: 'dashboard', selection: [], language: i18n.language.startsWith('ar') ? 'ar' : 'en',
+        surface: 'dashboard', selection: [], locale: i18n.language.startsWith('ar') ? 'ar' : 'en',
         filters: { pmo_copilot_template: template.key, pmo_copilot_mode: template.mode, proposal_only: true },
       },
     });
