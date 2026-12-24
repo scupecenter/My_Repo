@@ -29,6 +29,7 @@ import { RouteErrorBoundary, ScreenSkeleton } from '@/components/States';
 const StepUpProvider = lazy(() => import('@/components/StepUp').then((m) => ({ default: m.StepUpProvider })));
 const ChangePreviewProvider = lazy(() => import('@/components/ChangePreview').then((m) => ({ default: m.ChangePreviewProvider })));
 const AnnouncementPopup = lazy(() => import('@/components/AnnouncementPopup').then((m) => ({ default: m.AnnouncementPopup })));
+const PmoSettingsDigest = lazy(() => import('@/pages/PmoSettingsDigest').then((m) => ({ default: m.PmoSettingsDigest })));
 const Home = lazy(() => import('@/components/Home').then((m) => ({ default: m.Home })));
 const Portal = lazy(() => import('@/pages/Portal').then((m) => ({ default: m.Portal })));
 const ChangePassword = lazy(() => import('@/pages/ChangePassword').then((m) => ({ default: m.ChangePassword })));
@@ -65,6 +66,7 @@ const AiPlcExternal = lazy(() => import('@/pages/AiPlcExternal').then((m) => ({ 
 const PeopleAdminLayout = lazy(() => import('@/components/PeopleAdmin').then((m) => ({ default: m.PeopleAdminLayout })));
 const StaffRegistry = lazy(() => import('@/pages/StaffRegistry').then((m) => ({ default: m.StaffRegistry })));
 const Approvals = lazy(() => import('@/pages/Approvals').then((m) => ({ default: m.Approvals })));
+const AutomationApprove = lazy(() => import('@/pages/AutomationSuite').then((m) => ({ default: m.AutomationApprove })));
 const PendingDecisions = lazy(() => import('@/pages/PendingDecisions').then((m) => ({ default: m.PendingDecisions })));
 const Field = lazy(() => import('@/pages/Field').then((m) => ({ default: m.Field })));
 const PerfSettings = lazy(() => import('@/pages/PerfSettings').then((m) => ({ default: m.PerfSettings })));
@@ -293,6 +295,7 @@ function staffRoutes() {
         <Route path="mail" element={<Mail />} />
         <Route path="my-work/timesheet" element={<Timesheet />} />
         <Route path="approvals" element={<Approvals />} />
+        <Route path="automation-suite/approve" element={<AutomationApprove />} />
         <Route path="approvals/requests" element={<PendingDecisions />} />
         <Route path="inbox" element={<Inbox />} />
         <Route path="link-proposals" element={<LinkProposals />} />
@@ -311,6 +314,7 @@ function staffRoutes() {
         <Route path="reports/contractors" element={<Navigate to="/companies?tab=ranking" replace />} />
         <Route path="status-updates" element={<StatusUpdates />} />
         <Route path="dashboard" element={<Dashboard />} />
+        <Route path="dashboard/pmo-settings-digest" element={<PmoSettingsDigest />} />
         <Route path="pmo/dashboards" element={<PmoDashboardsPage />} />
         <Route path="pmo/risks" element={<PmoRiskPage />} />
         <Route path="ask" element={<Ask />} />

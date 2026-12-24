@@ -183,8 +183,9 @@ describe('announcement pop-up', () => {
     expect(screen.getByTestId('ann-popup-body').className).toContain('whitespace-pre-wrap');
     await u.click(screen.getByTestId('ann-popup-agree'));
     await waitFor(() => expect(screen.queryByTestId('ann-popup')).toBeNull());
-    // the settled marker the e2e helper waits on: pending list loaded, nothing left to answer
-    expect(await screen.findByTestId('ann-popup-settled')).toBeInTheDocument();
+    // the settled state the e2e helper waits on: pending list loaded, nothing left to answer
+    await waitFor(() => expect(screen.getByTestId('ann-popup-state')).toHaveAttribute('data-state', 'settled'));
+    expect(screen.getByTestId('ann-popup-none')).toBeInTheDocument();
   });
 
   it('keeps the announcement and shows a message when the server answers note_required', async () => {
