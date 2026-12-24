@@ -2763,7 +2763,7 @@ export const settingsHandlers = [
     const b = await body<Record<string, unknown>>(request);
     if (typeof b.reason !== 'string' || b.reason.trim().length < 3) return fields({ path: '/reason', code: 'required' });
     if (!stepUpValid()) return stepUp();
-    const { reason: _reason, report_token_hash: _hash, ...rest } = b;
+    const rest = { ...b }; delete rest.reason; delete rest.report_token_hash;
     Object.assign(updaterMock.settings, rest);
     return HttpResponse.json(updaterMockView());
   }),
@@ -2797,7 +2797,7 @@ export const settingsHandlers = [
     const b = await body<Record<string, unknown>>(request);
     if (typeof b.reason !== 'string' || b.reason.trim().length < 3) return fields({ path: '/reason', code: 'required' });
     if (!stepUpValid()) return stepUp();
-    const { reason: _reason, webhook_secret: _secret, ...rest } = b;
+    const rest = { ...b }; delete rest.reason; delete rest.webhook_secret;
     Object.assign(supportCentreMock, rest);
     return HttpResponse.json({ settings: supportCentreMock, webhook_secret_set: false });
   }),
