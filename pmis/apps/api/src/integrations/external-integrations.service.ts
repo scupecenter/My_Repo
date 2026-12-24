@@ -1744,16 +1744,6 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       local_id: b.local_id, event_type: b.event_type, title: b.title, text: b.text,
       dedup_key: randomUUID(), payload: {},
     })}::jsonb, ${b.reason}::text) AS r`);
-    let error: string | null;
-    let externalId: string | null = null;
-    if (botToken) {
-      const r = await this.slackBotPost(s, botToken, '/chat.postMessage',
-        { channel: s.config.channel, ...(this.slackBlocks(s.config, b) as Json) });
-      error = r.error;
-      externalId = typeof r.data.ts === 'string' ? r.data.ts : null;
-    } else {
-      error = await this.slackWebhookPost(webhookUrl, this.slackBlocks(s.config, b));
-    }
     const { error, externalId } = await this.slackPost(s, webhookUrl, botToken, b);
     return this.door(Prisma.sql`SELECT slack_message_mark(${created.id as string}::uuid,
       ${error ? 'failed' : 'sent'}::text, ${error ?? 'posted'}::text, ${externalId}::text) AS r`);
