@@ -2,30 +2,34 @@ import { expect, test } from '@playwright/test';
 import { login } from './helpers';
 
 /**
- * Contractors/vendors gateway (carrier 3 acceptance, linked to the API
- * acceptance suite contractors-gateway-automation.test.ts): the gateway
- * settings screen is reachable from Settings and ships OFF — the master
- * switch must read off until an admin activates it. The portal surface
- * itself is carrier 1/2; while its route is not merged yet this spec
- * verifies the settings door only and skips the portal leg explicitly
- * instead of pretending it ran.
+ * Contractors/vendors gateway acceptance (carrier 3, linked to the API
+ * acceptance suite contractors-gateway-automation.test.ts). The real
+ * surfaces are carrier 1/2 in this same stack: the portal switches live
+ * on Settings > Contractors (/admin/settings/contractors), the external
+ * gateway switch beside guest access (/admin/settings/guests), and the
+ * one portal workspace at /portal, routed by the company binding only.
+ * Everything ships OFF until a System Admin activates it, and a staff
+ * account never sees the external workspace.
  */
-test('contractors gateway settings ship OFF until activation', async ({ page }) => {
+test('contractors portal and external gateway settings ship OFF until activation', async ({ page }) => {
   await login(page, 'pm');
-  await page.goto('/admin/settings/contractors/gateway');
-  const master = page.getByTestId('portal-enabled');
-  if (await master.count() === 0) {
-    test.skip(true, 'gateway settings screen not merged yet (carrier 1/2 surface)');
-  }
+  await page.goto('/admin/settings/contractors');
+  const master = page.getByTestId('contractors-portal-set-enabled');
   await expect(master).toBeVisible();
   await expect(master).not.toBeChecked();
+  await expect(page.getByTestId('contractors-portal-set-ipc_enabled')).not.toBeChecked();
+  await expect(page.getByTestId('contractors-portal-set-rfi_enabled')).not.toBeChecked();
+  await expect(page.getByTestId('contractors-portal-set-submittal_enabled')).not.toBeChecked();
+
+  await page.goto('/admin/settings/guests');
+  const gateway = page.getByTestId('external-enabled');
+  await expect(gateway).toBeVisible();
+  await expect(gateway).not.toBeChecked();
 });
 
-test('contractors gateway portal leg (skips until the portal route merges)', async ({ page }) => {
+test('staff account does not enter the contractors/vendors workspace', async ({ page }) => {
   await login(page, 'pm');
-  const res = await page.goto('/contractors/gateway');
-  if (!res || res.status() === 404 || /\/login/.test(page.url())) {
-    test.skip(true, 'portal route not merged yet (carrier 1/2 surface)');
-  }
-  await expect(page.getByTestId('contractors-gateway')).toBeVisible();
+  await page.goto('/portal');
+  await expect(page.getByTestId('gate-loading')).toHaveCount(0);
+  await expect(page.getByTestId('contractor-portal')).toHaveCount(0);
 });
