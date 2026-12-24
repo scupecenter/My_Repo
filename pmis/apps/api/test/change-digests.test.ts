@@ -108,7 +108,7 @@ describe('weekly PMO settings digest (C2-6)', () => {
     const week = pastWeek(2);
     await seedWeek(k.pmo, other.user.id, week);
     await seedWeek(k.pmo, admin.user.id, week);
-    await q(db, `DELETE FROM notification WHERE kind = 'pmo_settings_digest' AND user_id = $1`, [other.user.id]);
+    await q(db, `DELETE FROM notifications WHERE kind = 'pmo_settings_digest' AND user_id = $1`, [other.user.id]);
     const cur = await admin.api.call('get', '/pmo/settings-digest/settings');
     expect(cur.status).toBe(200);
     expect(cur.body.enabled).toBe(false);
@@ -116,15 +116,15 @@ describe('weekly PMO settings digest (C2-6)', () => {
     const saved = await admin.api.call('put', '/pmo/settings-digest/settings',
       { enabled: true, day: 1, time: '09:00', channel: 'in_app', recipients: [other.user.id], unsubscribed: [], reason: 'Board asked for it' },
       { 'If-Match': etag });
-    expect(saved.status).toBe(200);
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
     expect(saved.body.recipients).toEqual([other.user.id]);
     const sent = await admin.api.call('post', '/pmo/settings-digest/deliveries', { reason: 'Weekly board summary', week });
-    expect(sent.status).toBe(200);
+    expect(sent.status, JSON.stringify(sent.body)).toBe(200);
     // 2 changes: the two PMO rows seeded into that week above.
     expect(sent.body).toMatchObject({ sent: true, change_count: 2, channel: 'in_app' });
     expect(sent.body.recipients).toEqual([other.user.id]);
     const notes = await q<{ user_id: string; kind: string }>(db,
-      `SELECT user_id, kind FROM notification WHERE kind = 'pmo_settings_digest' AND user_id = $1`, [other.user.id]);
+      `SELECT user_id, kind FROM notifications WHERE kind = 'pmo_settings_digest' AND user_id = $1`, [other.user.id]);
     expect(notes.map((n) => n.user_id)).toEqual([other.user.id]);
     const audit = await q<{ action: string }>(db, `SELECT action FROM audit_log WHERE action = 'pmo_settings_digest.send' ORDER BY id DESC LIMIT 1`);
     expect(audit).toHaveLength(1);
@@ -140,9 +140,9 @@ describe('weekly PMO settings digest (C2-6)', () => {
     const saved = await admin.api.call('put', '/pmo/settings-digest/settings',
       { enabled: true, day: 1, time: '09:00', channel: 'in_app', recipients: [other.user.id], unsubscribed: [], reason: 'Board asked for it' },
       { 'If-Match': String(cur.headers.etag) });
-    expect(saved.status).toBe(200);
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
     const out = await other.api.call('post', '/pmo/settings-digest/unsubscriptions', {});
-    expect(out.status).toBe(200);
+    expect(out.status, JSON.stringify(out.body)).toBe(200);
     expect(out.body.unsubscribed).toContain(other.user.id);
     const sent = await admin.api.call('post', '/pmo/settings-digest/deliveries', { reason: 'Weekly board summary', week });
     expect(sent.body.recipients).toEqual([]);

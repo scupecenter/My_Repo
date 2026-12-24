@@ -459,3 +459,4 @@ historical exceptions so the gate can run on any tree.
 | 9944 | settings_system_registry_guard | #4009 (rebuilt wave4c on main a169f33523a3) |
 | 10361 | pmo_settings_digest | #3981 (rebuilt wave4c on main 7cbbb3ced98d) |
 | 9912 | pmo_settings_digest_registry_guard | #3981 (rebuilt wave4c on main 7cbbb3ced98d) |
+| 99973 | pmo_settings_digest_doors | #4289 (C2-6 digest write doors: admin-gated settings save and send, self-only board-member unsubscribe, audited; sorts after 10361/9640/9912 and 99972, before the 9997 policy sweep and the 9998 definer patch, in lexicographic order; 99973 verified free on this tree and in this registry) |
