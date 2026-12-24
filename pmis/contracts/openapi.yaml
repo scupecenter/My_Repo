@@ -88179,7 +88179,7 @@ components:
           required: [mode, feed_url, maintenance_window, require_backup, allow_airgapped_import, signing_public_key]
           properties:
             mode: { type: string, enum: [off, manual_approve, auto_in_window] }
-            feed_url: { type: string, description: HTTPS manifest URL, empty by default. }
+            feed_url: { type: string, description: 'HTTPS manifest URL, empty by default.' }
             maintenance_window:
               type: object
               required: [days, start, end]
@@ -88198,7 +88198,7 @@ components:
           required: [version]
           properties:
             version: { type: string }
-            manifest: { type: object, additionalProperties: true, description: Optional signed manifest, verified when supplied. }
+            manifest: { type: object, additionalProperties: true, description: 'Optional signed manifest, verified when supplied.' }
             allow_downgrade_override: { type: boolean, description: Explicit customer-admin anti-rollback override. }
     UpdaterImportInput:
       allOf:
