@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Header, Param, Post, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, HttpCode, Param, Post, Put } from '@nestjs/common';
 import { ExternalCall } from '../auth/decorators';
 import { ExternalIntegrationsService } from '../integrations/external-integrations.service';
 
@@ -16,6 +16,12 @@ export class ExternalSettingsController {
   @Put(':kind')
   save(@Param('kind') kind: string, @Body() body: unknown) {
     return this.svc.saveSetting(kind, body);
+  }
+
+  @Delete(':kind')
+  @HttpCode(200)
+  remove(@Param('kind') kind: string, @Body() body: unknown) {
+    return this.svc.deleteSetting(kind, body);
   }
 
   @Post(':kind/sync/links')

@@ -309,6 +309,11 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 | map_google_key | KEEP | The Google Maps API key, encrypted, one row (migration 9635): a service credential with no site data, kept like the other integration secrets so the map keeps working after a reset. |
 | scim_identities | KEEP | SCIM identity links (migration 4296): the IdP identity behind each provisioned account. Identity evidence. |
 | esign_envelopes | KEEP | E-signature envelopes (migration 4296): provider, signers, status, certificate and signed-copy references. Signing evidence. |
+| esign_test_runs | KEEP | E-signature test-send runs (migration 12314): provider, sign-in mode, account id, endpoint host and result. Credential-validation history. |
+| esign_provider_adapters | KEEP | E-sign provider adapter per scope (migration 12314): provider, config, enabled, encrypted secret slot. |
+| esign_policy_rules | KEEP | E-sign policy per scope (migration 12314): requirement, assurance, routing, quorum, deadline, reminders, automation. |
+| esign_signers | KEEP | Envelope signers (migration 12314): sequence, status, signed/declined evidence. |
+| esign_webhook_events | KEEP | Provider webhook ledger (migration 12314): idempotency key, payload hash, outcome. |
 | sync_links | KEEP | External-system sync links (migration 4296): local and external ids and versions. Integration history. |
 | sync_events | KEEP | External-system sync events (migration 4296): the deduplicated inbound/outbound event log. Integration audit history. |
 | releases | KEEP | Releases (migration 4296): version labels, status and target dates. Organisation records. |
