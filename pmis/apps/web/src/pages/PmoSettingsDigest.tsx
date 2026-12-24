@@ -6,6 +6,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { diffConfig } from '@/lib/configDiff';
 import { fmtDateTime } from '@/lib/time';
+import { useUnsavedGuard } from '@/lib/unsavedGuard';
 
 const SIGN = { added: '+', removed: '-', changed: '~' } as const;
 const TONE = { added: 'text-okText', removed: 'text-dangerText', changed: 'text-warnText' } as const;
@@ -48,6 +49,14 @@ export function PmoSettingsDigest() {
     if (!v) return;
     setForm({ ...v, recipients: text.split('\n').map((x) => x.trim()).filter(Boolean) });
   };
+  useUnsavedGuard({
+    scope: 'settings', dirty: !!form, needsReason: true, label: t('pmoDigest.settings_title'),
+    onSave: async (reason) => {
+      if (!v || badRecipients.length > 0) return false;
+      await save.mutateAsync({ input: { enabled: v.enabled, day: v.day, time: v.time, channel: v.channel, recipients: v.recipients, unsubscribed: v.unsubscribed, reason }, version: saved?.version ?? 1 });
+      setForm(null); toast(t('settings.audited')); return true;
+    },
+  });
   return (
     <div className="space-y-4" data-testid="page-pmo-digest">
       <div>
