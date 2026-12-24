@@ -12,7 +12,7 @@ export interface UpdaterSettings {
   auto_rollback: boolean;
   health_url: string;
 }
-export interface UpdaterState {
+interface UpdaterState {
   settings: UpdaterSettings;
   can_edit: boolean;
   host_token_set: boolean;

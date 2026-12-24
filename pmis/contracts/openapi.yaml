@@ -30853,7 +30853,7 @@ paths:
         required: true
         content: {application/json: {schema: {type: object, additionalProperties: true}}}
       responses:
-        '200': {description: New token, shown once., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '200': {description: 'New token, shown once.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
   /settings/updater/host/claims:
@@ -30867,7 +30867,7 @@ paths:
         required: true
         content: {application/json: {schema: {type: object, additionalProperties: true}}}
       responses:
-        '200': {description: Command and settings, or command null., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '200': {description: 'Command and settings, or command null.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
   /settings/updater/host/reports:
