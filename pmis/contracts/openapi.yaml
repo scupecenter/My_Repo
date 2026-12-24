@@ -28514,6 +28514,58 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/ai/registry81:
+    get:
+      operationId: getAiRegistry81
+      summary: AI capability posture and citation/eval enforcement settings (admin, item 81)
+      description: Decision 551 posture (can_read, can_review and can_draft true; can_execute false and HITL mandatory, never a setting) plus the ai.registry_citations_eval settings (OFF by default) and their validation. Admin of `ai` view.
+      tags: [Settings]
+      responses:
+        '200': { description: The posture and settings., content: { application/json: { schema: { type: object, required: [posture, settings, validation], properties: { posture: { type: object, required: [can_read, can_review, can_draft, can_execute, hitl_required], properties: { can_read: { type: boolean, const: true }, can_review: { type: boolean, const: true }, can_draft: { type: boolean, const: true }, can_execute: { type: boolean, const: false }, hitl_required: { type: boolean, const: true } } }, settings: { type: object, required: [enabled, citation_mode, require_citations, min_citations, freshness_max_age_days, block_stale_citations, eval_min_pass_rate, eval_category_min, eval_regression_drop, rollback_on_regression, feedback_window_days, posture], properties: { enabled: { type: boolean }, citation_mode: { type: string, enum: [reject, flag] }, require_citations: { type: boolean }, min_citations: { type: integer }, freshness_max_age_days: { type: integer }, block_stale_citations: { type: boolean }, eval_min_pass_rate: { type: number }, eval_category_min: { type: object, additionalProperties: { type: number } }, eval_regression_drop: { type: number }, rollback_on_regression: { type: boolean }, feedback_window_days: { type: integer }, posture: { type: object } } }, validation: { type: object } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /settings/ai/runs/{id}/links:
+    get:
+      operationId: getAiRunLinks
+      summary: One AI run with its cited records, HITL approvals, review flags and audit rows (item 81)
+      description: The run owner or an admin of `ai` edit only, enforced inside ai81_run_links; anyone else answers 404. Cited records carry the origin link confirmed as the caller.
+      tags: [Settings]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: The run and everything linked to it., content: { application/json: { schema: { type: object, required: [run, cited_records, hitl_approvals, review_flags, audit_log], properties: { run: { type: object }, cited_records: { type: array, items: { type: object } }, hitl_approvals: { type: array, items: { type: object } }, review_flags: { type: array, items: { type: object } }, audit_log: { type: array, items: { type: object } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /settings/ai/review-flags:
+    get:
+      operationId: getAiReviewFlags
+      summary: The open AI citation review queue (admin, item 81)
+      description: Uncited or unverified answers flagged for human review, newest first. Admin of `ai` edit.
+      tags: [Settings]
+      responses:
+        '200': { description: The open queue., content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { type: object } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /settings/ai/review-flags/{id}/resolve:
+    post:
+      operationId: resolveAiReviewFlag
+      summary: Resolve one AI citation review flag (admin, item 81)
+      description: Records the human resolution on the flag. Admin of `ai` edit. Resolving never executes a proposed action (can_execute=false).
+      tags: [Settings]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody: { required: false, content: { application/json: { schema: { type: object, properties: { resolution: { type: string, maxLength: 1000 } } } } } }
+      responses:
+        '200': { description: Resolved., content: { application/json: { schema: { type: object } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /ai/answers:
     post:
       operationId: postAiAnswer
