@@ -21,6 +21,9 @@ let app: NestExpressApplication;
 let db: PgClient;
 let adminId: string;
 let api: Awaited<ReturnType<typeof loggedIn>>;
+let absenceAdmin: Awaited<ReturnType<typeof plainAdmin>>;
+let absent: Awaited<ReturnType<typeof actor>>;
+let delegate: Awaited<ReturnType<typeof actor>>;
 
 beforeAll(async () => {
   app = await startApp();
@@ -28,6 +31,11 @@ beforeAll(async () => {
   const admin = await makeAdmin(db);
   adminId = admin.id;
   api = await loggedIn(app, admin);
+  // Actor creation is the slow part under the shared-database suite load;
+  // it belongs in the hook (120s), not inside each 30s test.
+  absenceAdmin = await plainAdmin(app, db);
+  absent = await actor(app, db, { level: 'entry', regions: [3] });
+  delegate = await actor(app, db, { level: 'approve', regions: [3] });
 });
 afterAll(async () => {
   // leave the shared settings exactly as seeded
@@ -167,9 +175,7 @@ describe('orphan proposals behind steering_* (9919)', () => {
 
 describe('absence approval delegation (9919)', () => {
   it('creates the delegation from the stand-in settings, notifies, and cancels on absence delete', async () => {
-    const admin = await plainAdmin(app, db);
-    const absent = await actor(app, db, { level: 'entry', regions: [3] });
-    const delegate = await actor(app, db, { level: 'approve', regions: [3] });
+    const admin = absenceAdmin;
     // only this person's stand-in is set; every other absence is untouched
     await db.query(
       `UPDATE settings SET value = jsonb_set(value, '{standins}', jsonb_build_object($1::text, $2::text))
@@ -226,9 +232,7 @@ describe('absence approval delegation (9919)', () => {
   });
 
   it('expires a delegation with its notice through the cancel path the tick uses', async () => {
-    const admin = await plainAdmin(app, db);
-    const absent = await actor(app, db, { level: 'entry', regions: [3] });
-    const delegate = await actor(app, db, { level: 'approve', regions: [3] });
+    const admin = absenceAdmin;
     await db.query(
       `UPDATE settings SET value = jsonb_set(value, '{standins}', jsonb_build_object($1::text, $2::text))
         WHERE key = 'absence.delegation'`, [absent.user.id, delegate.user.id]);
