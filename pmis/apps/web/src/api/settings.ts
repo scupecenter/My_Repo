@@ -1146,7 +1146,7 @@ export const useM365ProcessQueue = (kind: string) => {
 /** Zoom (migration 9987): test, OAuth connect, meetings, invites, recordings/transcripts, queue. */
 type ZoomMeeting = { id: string; connect_meeting_id: string | null; entity_type: string | null; local_id: string | null; zoom_meeting_id: string | null; topic: string; starts_at: string | null; join_url: string | null; status: string; note: string | null; invites: { id: string; email: string; name: string; role: string; status: string; join_url: string | null }[]; artifacts: { id: string; kind: string; file_type: string | null; status: string; has_transcript: boolean; transcript_text: string | null }[]; attendance: { id: string; email: string | null; name: string | null; join_time: string | null; leave_time: string | null; duration_seconds: number | null; source: string }[]; created_at: string };
 export const useZoomMeetings = () => useQuery({ queryKey: ['zoom-meetings'], queryFn: () => api.get<{ items: ZoomMeeting[]; queue: unknown[]; events: unknown[] }>('/settings/integrations/external/zoom/meetings') });
-export const useZoomTest = () => useMutation<{ ok: boolean; enabled: boolean; email: string | null; account_id: string | null }, ApiError, { reason: string }>({
+export const useZoomTest = () => useMutation<{ ok: boolean; enabled: boolean; email: string | null; account_id: string | null; checks?: { name: string; ok: boolean; detail: string }[]; expiry?: string; webhook_url_path?: string }, ApiError, { reason: string }>({
   mutationFn: (body) => api.post('/settings/integrations/external/zoom/test', { body }),
 });
 export const useZoomOauthStart = () => useMutation<{ authorize_url: string }, ApiError, { redirect_uri: string; reason: string }>({
@@ -1173,6 +1173,24 @@ export const useZoomProcessQueue = () => {
     onSettled: () => refresh(qc, 'zoom-meetings'),
   });
 };
+
+/** Connector activation (99979): Teams subscriptions, Meet OAuth connect + import/sync. */
+export const useTeamsSubscriptions = () => useMutation<{ ok: boolean; subscriptions: { event: string; ok: boolean; detail?: string }[] }, ApiError, { reason: string }>({
+  mutationFn: (body) => api.post('/settings/integrations/external/teams/subscriptions', { body }),
+});
+export const useGoogleMeetOauthStart = () => useMutation<{ authorize_url: string }, ApiError, { redirect_uri: string; reason: string }>({
+  mutationFn: (body) => api.post('/settings/integrations/external/google-meet/oauth/start', { body }),
+});
+type GoogleMeetImported = { id: string; google_event_id: string; join_url: string | null; summary: string | null; starts_at: string | null; attendance: { email: string | null; response_status: string }[]; synced_at: string };
+export const useGoogleMeetSync = () => {
+  const qc = useQueryClient();
+  return useMutation<{ ok: boolean; imported: number; scanned: number; items: GoogleMeetImported[] }, ApiError, { reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/google-meet/sync', { body }),
+    onSettled: () => refresh(qc, 'google-meet-imported'),
+  });
+};
+export const useGoogleMeetImported = () => useQuery({ queryKey: ['google-meet-imported'], retry: false,
+  queryFn: () => api.get<{ items: GoogleMeetImported[] }>('/settings/integrations/external/google-meet/imported') });
 
 /** Channel chat (migration 9986): message log + post a notification now. */
 export const useSlackMessages = () => useQuery({ queryKey: ['slack-messages'], queryFn: () => api.get<{ items: ExtIntegrationMessage[] }>('/settings/integrations/external/slack/messages') });
