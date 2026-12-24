@@ -27,6 +27,7 @@ let expiryPair: { absent: AbsencePerson; delegate: AbsencePerson };
 type CreatedAbsence = { status: number; body: J };
 let absenceCreated: CreatedAbsence;
 let expiryCreated: CreatedAbsence;
+let addDays: (n: number) => string;
 
 /**
  * The absent person and the delegate never sign in in the absence tests:
@@ -42,7 +43,7 @@ let expiryCreated: CreatedAbsence;
  * absent people, so no other test's absence is touched; afterAll restores
  * the seeded empty map.
  *
- * Recording the two absences also runs in beforeAll, for the same reason:
+ * Recording the two absences also runs in beforeAll hooks, for the same reason:
  * a POST /absences is not one insert on the shared database the parallel
  * suites have populated -- it fires the delegation sync and its notices,
  * the lead notification scan over the active users, and the read-back
@@ -55,8 +56,12 @@ let expiryCreated: CreatedAbsence;
  * notices, audit -- still runs unchanged inside the tests below; the
  * delete and expiry state changes under test also stay in the tests.
  * Only the recording itself moves under the 120 s hook budget, next to
- * the people and the stand-in map it depends on. No timeout is raised
- * and no assertion is dropped or softened.
+ * the people and the stand-in map it depends on. Each recording gets
+ * its own hook: recordAbsence may make 3 attempts against a 30 s
+ * request transaction with 5 s and 10 s pauses, so one recording fits
+ * the 120 s budget while both recordings plus app startup in a single
+ * hook do not (run 51640944436: HookTimeoutError at 120000 ms). No
+ * timeout is raised and no assertion is dropped or softened.
  */
 async function absencePerson(level: 'entry' | 'approve'): Promise<AbsencePerson> {
   const user = await makeUser(db, { status: 'active' });
@@ -120,14 +125,18 @@ beforeAll(async () => {
      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`,
     [absencePair.absent.user.id, absencePair.delegate.user.id, expiryPair.absent.user.id, expiryPair.delegate.user.id]);
   const today = (await db.query('SELECT cal_today()::text AS d')).rows[0].d as string;
-  const addDays = (n: number): string => {
+  addDays = (n: number): string => {
     const d = new Date(`${today}T00:00:00Z`);
     d.setUTCDate(d.getUTCDate() + n);
     return d.toISOString().slice(0, 10);
   };
+});
+beforeAll(async () => {
   absenceCreated = await recordAbsence({
     user_id: absencePair.absent.user.id, kind: 'annual', from_date: addDays(10), to_date: addDays(12),
   });
+});
+beforeAll(async () => {
   expiryCreated = await recordAbsence({
     user_id: expiryPair.absent.user.id, kind: 'annual', from_date: '2020-01-06', to_date: '2020-01-07',
   });
