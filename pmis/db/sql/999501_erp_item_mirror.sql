@@ -312,5 +312,5 @@ INSERT INTO job_registry (code, label_en, label_ar, cadence, is_active) VALUES
 ON CONFLICT (code) DO NOTHING;
 
 -- The Integration ops menu entry (web NAV_SIDE key `integration`, group data) joins the catalogue like every other screen.
-INSERT INTO nav_item_catalogue (key, default_group, ord, added_in) VALUES ('integration', 'data', 95, '99970')
+INSERT INTO nav_item_catalogue (key, default_group, ord, added_in) VALUES ('integration', 'data', 95, '999501')
 ON CONFLICT (key) DO NOTHING;
