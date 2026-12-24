@@ -73,4 +73,18 @@ describe('relationship and trigger impact', () => {
     const card = crossControlCard([{ depth: 1, nodes: [node('a'), n('b', 'pmo-baseline'), n('r', 'pmo-risk'), n('al', 'pmo-allocation'), n('c', 'change-requests')] }]);
     expect([card.baseline.length, card.risk.length, card.allocation.length, card.change.length, card.approval_required]).toEqual([1, 1, 1, 1, true]);
   });
+  it('Cross-Control card names a missing source explicitly and keeps approval required (item 30)', () => {
+    const n = (key: string, rk: string): ImpactNode => ({ key, kind: 'register', id: key, title: key, register_key: rk, href: null });
+    const card = crossControlCard([{ depth: 1, nodes: [node('a'), n('b', 'pmo-baseline')] }]);
+    expect(card.sources.baseline.state).toBe('present');
+    expect(card.sources.risk.state).toBe('missing');
+    expect(card.sources.allocation.state).toBe('missing');
+    expect(card.missing_sources).toEqual(['risk', 'allocation']);
+    expect(card.approval_required).toBe(true);
+    expect(card.summary).toContain('missing source(s): risk, allocation');
+    const empty = crossControlCard([]);
+    expect(empty.missing_sources).toEqual(['baseline', 'risk', 'allocation']);
+    expect(empty.approval_required).toBe(true);
+  });
+
 });

@@ -140,7 +140,13 @@ export class EntityRelatedService {
       paths,
       link_triggers: trig,
       automation_flows: flows,
-      cross_control: crossControlCard(paths),
+      cross_control: await (async () => {
+        const card = crossControlCard(paths);
+        // Audit the pre-approval card view itself (who saw which sources,
+        // including explicit missing sources) through the one audit door.
+        await this.db.tx.$queryRaw`SELECT log_audit_write('cross_control_card_view', 'entity', ${id}::text, NULL, ${JSON.stringify({ kind, baseline: card.baseline.length, risk: card.risk.length, allocation: card.allocation.length, missing_sources: card.missing_sources, approval_required: card.approval_required })}::jsonb, NULL)`;
+        return card;
+      })(),
       trace: field !== null && value !== null ? traceValue(field, value, trig, flows) : [],
     };
   }

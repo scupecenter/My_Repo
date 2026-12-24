@@ -7,6 +7,7 @@ import { applyContext, jobContext } from '../common/context';
 import { JobRunsService } from './job-runs.service';
 import { DashboardExtrasService } from '../dashboard/dashboard-extras.service';
 import { AutomationFlowsService } from './automation-flows.service';
+import { AUTOMATION_ENGINE_PRIORITY } from './event-coverage-registry';
 import { jobHour, onJobHoursChange } from '../common/job-hours';
 import { gated, jobEnabled } from './job-gate';
 import { AiService } from '../ai/ai.service';
@@ -184,12 +185,23 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (reset > 0) result.calendarReset = reset;
         const escalated = await this.slaEscalations();
         if (escalated > 0) result.slaEscalations = escalated;
-        const ruleNotes = await this.alertRules();
-        if (ruleNotes > 0) result.alertRules = ruleNotes;
-        const proposed = await this.linkTriggers();
-        if (proposed > 0) result.linkProposals = proposed;
-        const automated = await this.automationFlows();
-        if (automated > 0) result.automationFlows = automated;
+        // One engine priority at dispatch (item 29): the daily engine steps run in
+        // AUTOMATION_ENGINE_PRIORITY order - link proposals, automation actions,
+        // then alert notifications (derive_rules evaluates at write time in the
+        // database). resolveEngineConflicts is the same order for reactions to
+        // one event; settings may disable/reprioritise per engine in the tower.
+        for (const step of AUTOMATION_ENGINE_PRIORITY) {
+          if (step.engine === 'link_triggers') {
+            const proposed = await this.linkTriggers();
+            if (proposed > 0) result.linkProposals = proposed;
+          } else if (step.engine === 'automation_flows') {
+            const automated = await this.automationFlows();
+            if (automated > 0) result.automationFlows = automated;
+          } else if (step.engine === 'alert_rules') {
+            const ruleNotes = await this.alertRules();
+            if (ruleNotes > 0) result.alertRules = ruleNotes;
+          }
+        }
         const noGrants = await this.noGrantNotices();
         if (noGrants > 0) result.noGrantNotices = noGrants;
         const expiring = await this.expiryRadar();

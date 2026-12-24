@@ -52,15 +52,47 @@ export const AUTOMATION_ENGINE_PRIORITY = [
 ] as const;
 export type AutomationEngine = typeof AUTOMATION_ENGINE_PRIORITY[number]['engine'];
 export interface EngineReaction { engine: AutomationEngine; target: string; field?: string | null; value?: unknown; refId: string }
-export function resolveEngineConflicts(reactions: EngineReaction[]): { accepted: EngineReaction[]; suppressed: EngineReaction[] } {
-  const order = new Map(AUTOMATION_ENGINE_PRIORITY.map((e) => [e.engine, e.priority]));
+export interface EngineConflictSettings { enabled?: Partial<Record<AutomationEngine, boolean>>; priority?: Partial<Record<AutomationEngine, number>> }
+export interface EngineConflictAudit { refId: string; engine: AutomationEngine; target: string; field: string | null; decision: 'accepted' | 'suppressed'; reason: 'priority' | 'conflict' | 'duplicate' | 'disabled'; winnerRefId: string | null }
+/**
+ * One deterministic conflict resolution for reactions of the four engines to
+ * the same event, wired into the daily dispatch order (jobs.service runs the
+ * engine steps in AUTOMATION_ENGINE_PRIORITY order) and the Control Tower
+ * read model. Settings may disable an engine or reprioritise it; a disabled
+ * engine's reactions are suppressed, never executed. Data-writing reactions
+ * claim target+field once (highest priority wins, loser audited); exact
+ * duplicates (same engine, target, field and value) are echo-suppressed so a
+ * trigger loop or a repeated notification cannot fire twice.
+ */
+export function resolveEngineConflicts(
+  reactions: EngineReaction[],
+  settings: EngineConflictSettings = {},
+): { accepted: EngineReaction[]; suppressed: EngineReaction[]; audit: EngineConflictAudit[] } {
+  const order = new Map(AUTOMATION_ENGINE_PRIORITY.map((e) => [e.engine, settings.priority?.[e.engine] ?? e.priority]));
   const sorted = [...reactions].sort((a, b) => (order.get(a.engine)! - order.get(b.engine)!) || a.refId.localeCompare(b.refId));
-  const claimed = new Set<string>(); const accepted: EngineReaction[] = []; const suppressed: EngineReaction[] = [];
+  const claimed = new Map<string, string>();
+  const seen = new Set<string>();
+  const accepted: EngineReaction[] = []; const suppressed: EngineReaction[] = []; const audit: EngineConflictAudit[] = [];
   for (const r of sorted) {
-    const key = `${r.target}|${r.field ?? ''}`;
+    const field = r.field ?? null;
+    const base = { refId: r.refId, engine: r.engine, target: r.target, field };
+    if (settings.enabled?.[r.engine] === false) {
+      suppressed.push(r); audit.push({ ...base, decision: 'suppressed', reason: 'disabled', winnerRefId: null }); continue;
+    }
+    const dupeKey = `${r.engine}|${r.target}|${field ?? ''}|${JSON.stringify(r.value ?? null)}`;
+    if (seen.has(dupeKey)) {
+      suppressed.push(r); audit.push({ ...base, decision: 'suppressed', reason: 'duplicate', winnerRefId: null }); continue;
+    }
+    seen.add(dupeKey);
+    const key = `${r.target}|${field ?? ''}`;
     // Notifications do not claim a data field; every data-writing reaction claims target+field once.
-    if (r.engine !== 'alert_rules' && claimed.has(key)) suppressed.push(r);
-    else { accepted.push(r); if (r.engine !== 'alert_rules') claimed.add(key); }
+    if (r.engine !== 'alert_rules' && claimed.has(key)) {
+      suppressed.push(r); audit.push({ ...base, decision: 'suppressed', reason: 'conflict', winnerRefId: claimed.get(key)! });
+    } else {
+      accepted.push(r);
+      if (r.engine !== 'alert_rules') claimed.set(key, r.refId);
+      audit.push({ ...base, decision: 'accepted', reason: 'priority', winnerRefId: null });
+    }
   }
-  return { accepted, suppressed };
+  return { accepted, suppressed, audit };
 }

@@ -3,6 +3,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Client as PgClient } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { EVENT_COVERAGE_REGISTRY, EVENT_COVERAGE_SOURCES, AUTOMATION_ENGINE_PRIORITY, resolveEngineConflicts } from '../src/jobs/event-coverage-registry';
+import { RULE_ENGINE_KEYS, TOWER_DEFAULTS, orderedEngines, normalizeTowerSettings } from '../src/automation-tower/engine-adapters';
 import { beginAs, startApp, superDb } from './helpers';
 import { type Actor, plainAdmin } from './wf-helpers';
 
@@ -136,4 +137,38 @@ describe('event coverage registry (99965)', () => {
     expect(r.accepted.map((x) => x.refId)).toEqual(['l1', 'a1']);
     expect(r.suppressed.map((x) => x.refId)).toEqual(['f1']);
   });
+  it('one canonical priority in settings defaults, adapters and conflict resolution (item 29)', () => {
+    expect(RULE_ENGINE_KEYS).toEqual(AUTOMATION_ENGINE_PRIORITY.map((e) => e.engine));
+    expect(orderedEngines(normalizeTowerSettings(null)).map((a) => a.key))
+      .toEqual(AUTOMATION_ENGINE_PRIORITY.map((e) => e.engine));
+    for (const e of AUTOMATION_ENGINE_PRIORITY) {
+      expect(TOWER_DEFAULTS.engines[e.engine].priority).toBe(e.priority);
+    }
+    // One event, four engines, one deterministic outcome; loser audited.
+    const r = resolveEngineConflicts([
+      { engine: 'alert_rules', target: 'x', field: 'due', value: '2027-01-01', refId: 'a1' },
+      { engine: 'automation_flows', target: 'x', field: 'due', value: '2027-01-01', refId: 'f1' },
+      { engine: 'derive_rules', target: 'x', field: 'due', value: '2027-01-01', refId: 'd1' },
+      { engine: 'link_triggers', target: 'x', field: 'due', value: '2027-01-01', refId: 'l1' },
+    ]);
+    expect(r.accepted.map((x) => x.refId)).toEqual(['l1', 'a1']);
+    expect(r.suppressed.map((x) => x.refId)).toEqual(['d1', 'f1']);
+    expect(r.audit.filter((a) => a.decision === 'suppressed').map((a) => [a.refId, a.reason, a.winnerRefId]))
+      .toEqual([['d1', 'conflict', 'l1'], ['f1', 'conflict', 'l1']]);
+    // Echo/duplicate guard: the same notification twice fires once.
+    const dup = resolveEngineConflicts([
+      { engine: 'alert_rules', target: 'x', field: 'due', value: 'v', refId: 'a1' },
+      { engine: 'alert_rules', target: 'x', field: 'due', value: 'v', refId: 'a2' },
+    ]);
+    expect(dup.accepted.map((x) => x.refId)).toEqual(['a1']);
+    expect(dup.audit[1]).toMatchObject({ refId: 'a2', decision: 'suppressed', reason: 'duplicate' });
+    // Disabling an engine in settings removes it from resolution, rest intact.
+    const off = resolveEngineConflicts([
+      { engine: 'link_triggers', target: 'x', field: 'due', refId: 'l1' },
+      { engine: 'derive_rules', target: 'x', field: 'due', refId: 'd1' },
+    ], { enabled: { link_triggers: false } });
+    expect(off.accepted.map((x) => x.refId)).toEqual(['d1']);
+    expect(off.audit[0]).toMatchObject({ refId: 'l1', reason: 'disabled' });
+  });
+
 });
