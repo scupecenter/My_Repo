@@ -410,12 +410,23 @@ describe("pmo features (contract 0.15.9690)", () => {
     await db.query("SELECT pg_advisory_lock(770101)"); // the benefits register suite's lock (region 2 holders)
     try {
       const bt = await team(app, db, "benefits_realization", "benefits_realization", 2);
+      await db.query(`UPDATE sites SET project_id = $1 WHERE id = $2`, [projectA, bt.site.id]);
+      for (const a of [bt.entry, bt.review, bt.approve]) {
+        await db.query(`INSERT INTO project_members (project_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [projectA, a.user.id]);
+        // Membership alone grants nothing (12312): the assignment must name the project too.
+        await db.query(
+          `INSERT INTO user_role_assignment_projects (assignment_id, project_id)
+           SELECT id, $2 FROM user_role_assignments WHERE user_id = $1 ON CONFLICT DO NOTHING`,
+          [a.user.id, projectA]);
+      }
       const mkBenefit = async (code: string, portfolioCode: string, realized: number, target: number) => {
         const rec = await createRec(bt, {
           benefit_code: code, title: `Rollup benefit ${code}`, category: "Operational",
           business_owner: bt.entry.user.id, baseline_value: 0, baseline_date: "2026-01-01",
           target_value: target, target_date: "2027-06-30", realized_value: realized,
           status: "Planned", portfolio_code: portfolioCode,
+          linkage_source: "direct", project_ref: projectA,
+          responsible_user: bt.entry.user.id, due_date: "2027-01-31",
         });
         const done = await approveFlex(bt, rec.id, rec.version);
         expect(done).toMatchObject({ state: "approved", is_current: true });

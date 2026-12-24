@@ -125,6 +125,31 @@ const quality: RegisterDefinition = (() => {
     ],
   };
 })();
+// The Risk Register fields the shipped starter template (migration 10423) and the risk-options door use: the generic
+// title/remark pair stays, and the real risk columns join it so template rows keep their values in the mock.
+const risks: RegisterDefinition = (() => {
+  const base = more('risks', 'Risk Register', 'سجل المخاطر', 'risks', false);
+  return {
+    ...base,
+    fields: [
+      ...base.fields,
+      F('risk_id', 'Risk ID', 'معرف الخطر', 'text', 'Risk', { in_list: true }),
+      F('risk_statement', 'Risk statement', 'بيان الخطر', 'text', 'Risk', { in_list: true }),
+      F('category', 'Category', 'الفئة', 'list', 'Risk', { options: ['Schedule', 'External', 'Technical', 'Compliance'] }),
+      F('scope', 'Scope', 'النطاق', 'list', 'Risk', { options: ['Site', 'Program'] }),
+      F('affected_sites', 'Affected sites', 'المواقع المتأثرة', 'number', 'Risk'),
+      F('probability', 'Probability', 'الاحتمالية', 'number', 'Assessment', { in_list: true }),
+      F('impact', 'Impact', 'الأثر', 'number', 'Assessment', { in_list: true }),
+      F('response', 'Response', 'الاستجابة', 'list', 'Response', { options: ['Mitigate', 'Avoid', 'Transfer', 'Accept'] }),
+      F('mitigation_action', 'Mitigation action', 'إجراء التخفيف', 'text', 'Response'),
+      F('risk_owner', 'Risk owner', 'مالك الخطر', 'text', 'Response'),
+      F('target_date', 'Target date', 'التاريخ المستهدف', 'date', 'Response'),
+      F('status', 'Status', 'الحالة', 'list', 'Response', { in_list: true, options: ['Open', 'Closed'] }),
+      F('trend', 'Trend', 'الاتجاه', 'list', 'Response', { options: ['Stable', 'Rising', 'Falling'] }),
+      F('next_review_date', 'Next review date', 'تاريخ المراجعة التالية', 'date', 'Response'),
+    ],
+  };
+})();
 const ACTION_STATUS = { code: 'ActionStatus', status: 'pending' as const, critical: false, allow_other: false };
 export const meetings: RegisterDefinition = {
   register_key: 'meetings', name_en: 'Meetings', name_ar: 'الاجتماعات', module_key: 'meetings', site_scoped: false, multiple_per_site: true, approval_levels: 2,
@@ -576,7 +601,7 @@ const ppeIssues: RegisterDefinition = {
 export const REGISTER_DEFS: RegisterDefinition[] = [
   procurement, contractors, gecol, hlc, permits,
   more('warehouse', 'Warehouse', 'المخزن', 'warehouse', false, ['te_dn', 'cw_dn', 'te_rn', 'cw_rn', 'pl', 'open', 'adj']),
-  quality, more('issues', 'Issue Log', 'سجل المشاكل', 'issues', true), more('risks', 'Risk Register', 'سجل المخاطر', 'risks', false),
+  quality, more('issues', 'Issue Log', 'سجل المشاكل', 'issues', true), risks,
   more('change_control', 'Change Control', 'ضبط التغيير', 'change_control', true), more('readiness_handover', 'Readiness & Handover', 'الجاهزية والتسليم', 'readiness', true),
   more('as_built', 'As-Built', 'كما نُفّذ', 'as_built', true, ['cw_part', 'te_part']), meetings,
   more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, acceptanceTests, contractBoq, warrantyDlp, hseIndicators, tenders, correctiveWorkOrders, invoices, deliverables, toolsEquipment, permitToWork, ehsCertificates, ppeIssues, smsConnectors, calendarConnectors, siteDailyReports,

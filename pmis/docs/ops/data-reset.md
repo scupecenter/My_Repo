@@ -536,6 +536,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | register_sections | KEEP | Register form sections. |
 | register_task_sources | KEEP | Register to task date sources. |
 | register_column_locks | KEEP | Column locks of register fields (configuration, not records). |
+| pmo_register_templates | KEEP | PMO register templates (10423): starter-row configuration per register, kept with the registers. |
+| register_bulk_operations | KEEP | Bulk-operation log rows (10423): one row per bulk apply, kept as a log. |
+| pmo_content_library | KEEP | Content library items (9928): prompts, letters, minutes, reports and the common-mistakes guide, configuration. |
 | structure_proposals | KEEP | Proposals to change the structure of a register through a modified template (configuration history, not records). |
 | task_field_sources | KEEP | Task fields fed by registers. |
 | permit_types | KEEP | Permit types. |

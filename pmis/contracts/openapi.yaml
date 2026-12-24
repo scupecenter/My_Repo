@@ -18,6 +18,8 @@ info:
     - 0.15.99996 (2026-12-12): state-kind colour overrides (L4-4, v2 wave 0, migrations 99995 and 99996). Additive. The setting `state_kinds.colours` (one colour per kind, or null for the shared default tone): `GET /settings/state-kind-colours` (every signed-in user) and `PUT /settings/state-kind-colours` (System Admin, reason, If-Match, audited `state_kind_colours_update`). The eight reconciled kinds default to null; the ten PMO kinds (project health on-track/at-risk/late, gate outcome pass/conditional/kill, risk low/medium/high/critical) carry their named colours. No new notification type, no grant change beyond the new functions.
     - 0.15.99995 (2026-12-12): state kinds reconciled to the closed eight (L4-4, v2 wave 0, migration 99995). Additive. `list_values.kind` (open, progress, waiting, done, late, rejected, neutral, lock; default neutral), backfilled from the value names (wait becomes waiting; progress and rejected re-inferred; lock stays lock with its distinct colour). `ListValue`, `ListValueInput` and `ListValuePatch` gain `kind`; `admin_save_list_value` accepts it. Settings > Registers > Lists shows the kind and lets it be picked per value (suggested from the label).
     - 0.15.99994 (2026-12-21, architecture audit item 45, migration 99994, mirror `db/sql/99994_integration_circuit_deadletter.sql`, carrier #4068): circuit breaker per integration (ERP link, outbound destination, messenger channel, Connect connection) with per-integration failure-threshold/open-seconds/half-open-probe/success-threshold settings, fail-fast deferral without burning delivery attempts, audited and alerted open/close transitions; `GET /integration/circuits` and `POST /integration/circuits/{key}/reset`. Automated dead-letter requeue with audit and alert: automation event bus (`outbox_dead_letter_auto` off by default, delay and max-replay settings on OrchestrationSettings), ERP deliveries (link dlq policy measured from dead_at) and outbound deliveries (`integrations.global.dead_letter`). OAuth refresh-token status/expiry/failure recorded, audited, alerted and returned on the Connect connection list — never silent; Connect config gains `circuit_breaker`, link policies gain `circuit`.
+    - 0.15.99872 (2026-12-20, migrations 99871 and 99872 (renumbered from 12623 and 12636, then from 9994 and 9995 on the union with main a3ac8596 because 9994 is site_hub_automation_late_binding and 9995 is deviation_alerts on main; 99871/99872 sort after 9613/9628/9699/9975 and before the 9997/9998 final sweeps), carrier #4011): PMO register unification hardening. Benefits linkage fields are required=true and refused incomplete by the database guard; contracts linkage is all-or-none with FK/CHECK and a procurement column; restrictive project-isolation RLS and one-register two-perspectives register doors filter rows, search and totals by project. No new path or operation.
+    - 0.15.9928 (2026-12-12): Content library (migration 9928, mirror `db/sql/9928_pmo_content_library.sql`), hosted in the PMO register-templates carrier. Additive, off by default (`content.library`): ready bilingual AI prompts, letters, minutes and reports with `{{variables}}`, and the common-mistakes guide (20 seeded items; admins add their own while `allow_custom` is on). New paths `GET`/`PUT /pmo-register-templates/content/settings` (the library settings; save needs admin edit, a reason, and is audited), `GET /pmo-register-templates/content` (search by `kind` and `q`; 404 `not_found` while the library is off) and `POST /pmo-register-templates/content` (save one bilingual item by code, reason, audited, admins notified centrally when `notify_admins` is on). Settings are edited in Settings > Registers > PMO register templates > Content library.
     - 0.15.9985 (2026-12-19, migration 9985, mirror `db/sql/9985_connect_mobile_activation.sql`): Connect Mobile activation-only completion. Additive, off by default. The push-keys state gains `google_services_configured`, `ios_certificate_configured` and `ios_profile_configured`; new write-only doors `PUT /settings/connect-mobile-google-services` and `PUT /settings/connect-mobile-ios-signing` enter google-services.json and the iOS distribution certificate/provisioning profile from Settings > Connect > Mobile, sealed AES-256-GCM, reason + step-up, audited `connect_mobile_build_secret_update`, non-secret metadata mirrored into the contract (`notifications.googleServices`, `release.ios`). The push sender reads only the APNs/FCM keys. The settings contract gains a `branding` section (white-label native identity, off by default: display/short names Arabic + English, primary/accent/background/splash/icon-background colours, status-bar style); the build inventory carries it resolved beside `distribution.bundleId` and the runner stamps it into the Android/iOS files, which are distributed only from the system's own App Marketplace.
     - 0.15.12312 (2026-12-19, migration 12312, mirror `db/sql/12312_assignment_project_scope.sql`): assignment project scope. `Assignment.project_ids` is required: `all` (explicit delegated portfolio authority: exactly the projects of the portfolios the person is an explicit member of, refused without that delegation and never inferred from a role name), a list of project ids (one project or several named projects), or an empty list (no project, fail closed). `AssignmentPatch.project_ids` and `BulkAssignRequest.defaults.project_ids` accept `all` or a non-empty list of 1 to 500 project ids; an empty list is refused. Rights are independent per project: the same position on project A and project B are separate rows whose rights never union.
     - 0.15.12417 (2026-12-20, Site Hub structure review queue, migration 9911, mirror `db/sql/9911_site_hub_excel_seed_retirement.sql`, carrier #1156): the non-matching Master columns (added at any order, inactive, unknown section) and the unproven orphan template assignments that 9911 queues in `site_hub_structure_review` are read and decided from the system screens (Settings > Registers > Columns). `GET /site-master/structure-review` (`listSiteHubStructureReview`) lists the pending rows and `POST /site-master/structure-review/{id}/decision` (`decideSiteHubStructureReview`, step-up, a mandatory note) decides one: `accept_system` returns the column to `structure_origin` `system` (every pending reason of the column together), `keep_review` leaves it `review`; both are documented on the queue row and in one audit row, and neither deletes a value or an assignment nor regenerates anything from a file. Only a proven TPL-MASTER orphan part is deleted by the migration; a template task field row is never deleted. No new permission key: `admin.settings` edit reads and decides, checked in the database doors `site_hub_structure_review_json` and `site_hub_structure_review_decide`, granted to `sham_app` and `pmis_app`. The same contract also carries the slice 3 gap fixes (migration 12415, same carrier): the generation blockers include `automation_disabled` and `flow_disabled` in the database guard and the plan door, a direct insert of an `applied` plan is judged by the same guard, the source-event door accepts no event type from the caller (sending one is a 422; the type is derived server-side from the saved record) under one deterministic dedupe key without the event type, and a failed emit is recorded as a pending outbox row for one retry instead of being swallowed.
@@ -943,6 +945,8 @@ tags:
     description: Versioned workflow definition and site migration (ADR 0010).
   - name: pmo
     description: "PMO stage gates, decision rights and the maturity ladder (PMO-03, migration 9795); PMO demand intake, scoring, funding decisions and funding scenarios (PMO-02, 0.15.9612)."
+  - name: pmo-register-templates
+    description: "PMO register templates and the content library (migrations 10423 and 9928): starter rows per PMO register, applied through the normal create path."
   - name: pmo-risk
     description: "PMO portfolio risk (0.15.9905): Risks register roll-up, responses, exposure snapshots and pmo.risk settings in the caller's risks regions."
   - name: audit
@@ -33026,7 +33030,217 @@ paths:
                         kind: {type: string, enum: [team_scope, no_contract, permit_expired]}
                         message: {type: string}
         '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /pmo-register-templates:
+    get:
+      tags: [pmo-register-templates]
+      operationId: listPmoRegisterTemplates
+      summary: The templates of one register (0.15.10423)
+      description: Active templates of the register, the default first, each with the current PMO type and whether it is enabled for that type.
+      parameters:
+        - {name: register_key, in: query, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{0,80}$'}}
+      responses:
+        '200':
+          description: Active templates, the default first, with the current PMO type.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoRegisterTemplateList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [pmo-register-templates]
+      operationId: savePmoRegisterTemplate
+      summary: Save a custom template of starter rows (0.15.10423)
+      description: Admin only. Creates a custom template of 1 to 20 starter rows; every row is validated against the register's active fields.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoRegisterTemplateInput'}
+      responses:
+        '201':
+          description: The template.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoRegisterTemplate'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-register-templates/{id}:
+    patch:
+      tags: [pmo-register-templates]
+      operationId: updatePmoRegisterTemplate
+      summary: Edit a template (0.15.10423)
+      description: Admin only, If-Match. Edits a template's name, starter rows and enabled PMO types.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoRegisterTemplateUpdateInput'}
+      responses:
+        '200':
+          description: The template.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoRegisterTemplate'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /pmo-register-templates/{id}/default:
+    post:
+      tags: [pmo-register-templates]
+      operationId: setPmoRegisterTemplateDefault
+      summary: Make a template the default of its register (0.15.10423)
+      description: Admin only. Makes the template the organisation default of its register; one default per register.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoRegisterTemplateReasonInput'}
+      responses:
+        '200':
+          description: The template.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoRegisterTemplate'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-register-templates/{id}/archive:
+    post:
+      tags: [pmo-register-templates]
+      operationId: archivePmoRegisterTemplate
+      summary: Hide a template (0.15.10423)
+      description: Stays stored, drops out of the list. Never deleted. A shipped template or the default cannot be hidden.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoRegisterTemplateReasonInput'}
+      responses:
+        '200':
+          description: The hidden template.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoRegisterTemplate'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-register-templates/{id}/apply:
+    post:
+      tags: [pmo-register-templates]
+      operationId: applyPmoRegisterTemplate
+      summary: Create the starter rows of a template (0.15.10423)
+      description: One record per starter row through the normal create path; a row that fails is reported and the rest still land.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoRegisterTemplateApplyInput'}
+      responses:
+        '201':
+          description: How many rows were created and how many were refused.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoRegisterTemplateApplyResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-register-templates/content/settings:
+    get:
+      tags: [pmo-register-templates]
+      operationId: getContentLibrarySettings
+      summary: The content library settings (0.15.9928)
+      description: |
+        0.15.9928. The `content.library` setting: `enabled` (false by default), the enabled `kinds` (`prompt`, `letter`, `minutes`, `report`, `mistake`), `allow_custom` and `notify_admins`. `version` is the settings etag.
+      responses:
+        '200':
+          description: The settings state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContentLibrarySettingsState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [pmo-register-templates]
+      operationId: setContentLibrarySettings
+      summary: Save the content library settings (reason, audited) (0.15.9928)
+      description: |
+        0.15.9928. Admin only (403 `action_forbidden` otherwise). Only the known settings keys and a boolean `enabled` are accepted (422 `validation_failed` otherwise); `version`, when sent, must match the current etag (412 `precondition_failed`). One audit row `content_library_settings_update` with the reason.
+      x-db-path: admin_set_content_library_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ContentLibrarySettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContentLibrarySettingsState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-register-templates/content:
+    get:
+      tags: [pmo-register-templates]
+      operationId: listContentLibrary
+      summary: The content library items (0.15.9928)
+      description: |
+        0.15.9928. Active bilingual prompts, letters, minutes, reports and common mistakes, searched by kind and by text over the English and Arabic titles and the code. While the library is off it answers 404 `not_found`.
+      parameters:
+        - {name: kind, in: query, required: false, schema: {type: string, enum: [prompt, letter, minutes, report, mistake]}}
+        - {name: q, in: query, required: false, schema: {type: string, maxLength: 200}}
+      responses:
+        '200':
+          description: The settings and the matching items.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContentLibrary'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      tags: [pmo-register-templates]
+      operationId: saveContentLibraryItem
+      summary: Save one content library item by code (0.15.9928)
+      description: |
+        0.15.9928. Admin only, with a reason; audited, and admins are notified through the central notification engine when `notify_admins` is on. Saving an existing code updates that item and moves its version; a new custom item is refused while `allow_custom` is off (422 `validation_failed`), and while the library is off the door answers 404 `not_found`.
+      x-db-path: content_library_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ContentLibraryItemInput'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContentLibrarySaveResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /registers/{key}/link-options/{field}:
     get:
@@ -80733,6 +80947,88 @@ components:
         can_edit: { type: boolean }
         count: { type: integer }
         entries: { type: array, items: {$ref: '#/components/schemas/PmoLedgerEntry'} }
+    PmoRegisterTemplate:
+      type: object
+      required: [id, register_key, name_en, name_ar, record_type, pmo_types, is_default, is_system, is_active, rows, version, created_at, updated_at]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid}
+        register_key: {type: string}
+        name_en: {type: string, minLength: 1, maxLength: 60}
+        name_ar: {type: [string, 'null']}
+        record_type: {type: [string, 'null']}
+        pmo_types: {type: array, items: {type: string, enum: [supportive, controlling, directive, strategic]}}
+        is_default: {type: boolean}
+        is_system: {type: boolean}
+        is_active: {type: boolean}
+        rows: {type: array, minItems: 1, maxItems: 20, items: {type: object, maxProperties: 200, additionalProperties: {$ref: '#/components/schemas/RecordTemplateValue'}}}
+        enabled_for_current_type: {type: boolean}
+        version: {type: integer}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    PmoRegisterTemplateInput:
+      type: object
+      required: [register_key, name_en, rows, reason]
+      additionalProperties: false
+      properties:
+        register_key: {type: string, pattern: '^[a-z][a-z0-9_-]{0,80}$'}
+        name_en: {type: string, minLength: 1, maxLength: 60}
+        name_ar: {type: string, maxLength: 60}
+        record_type: {type: [string, 'null']}
+        pmo_types: {type: array, maxItems: 4, items: {type: string, enum: [supportive, controlling, directive, strategic]}}
+        rows: {type: array, minItems: 1, maxItems: 20, items: {type: object, maxProperties: 200, additionalProperties: {$ref: '#/components/schemas/RecordTemplateValue'}}}
+        reason: {type: string, minLength: 3, maxLength: 1000}
+    PmoRegisterTemplateUpdateInput:
+      type: object
+      required: [name_en, rows, reason]
+      additionalProperties: false
+      properties:
+        name_en: {type: string, minLength: 1, maxLength: 60}
+        name_ar: {type: string, maxLength: 60}
+        record_type: {type: [string, 'null']}
+        pmo_types: {type: array, maxItems: 4, items: {type: string, enum: [supportive, controlling, directive, strategic]}}
+        rows: {type: array, minItems: 1, maxItems: 20, items: {type: object, maxProperties: 200, additionalProperties: {$ref: '#/components/schemas/RecordTemplateValue'}}}
+        reason: {type: string, minLength: 3, maxLength: 1000}
+    PmoRegisterTemplateReasonInput:
+      type: object
+      required: [reason]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+    PmoRegisterTemplateList:
+      type: object
+      required: [register_key, current_pmo_type, items]
+      additionalProperties: false
+      properties:
+        register_key: {type: string}
+        current_pmo_type: {type: string, enum: [supportive, controlling, directive, strategic]}
+        items: {type: array, items: {$ref: '#/components/schemas/PmoRegisterTemplate'}}
+    PmoRegisterTemplateApplyInput:
+      type: object
+      required: []
+      additionalProperties: false
+      properties:
+        site_id: {type: string, format: uuid}
+    PmoRegisterTemplateApplyResult:
+      type: object
+      required: [template_id, register_key, created, rejected, created_ids, rejected_rows, bulk_action_id]
+      additionalProperties: false
+      properties:
+        template_id: {type: string, format: uuid}
+        register_key: {type: string}
+        created: {type: integer}
+        rejected: {type: integer}
+        created_ids: {type: array, items: {type: string, format: uuid}}
+        rejected_rows:
+          type: array
+          items:
+            type: object
+            required: [index, reason]
+            additionalProperties: false
+            properties:
+              index: {type: integer}
+              reason: {type: string}
+        bulk_action_id: {type: string, format: uuid}
     PmoLedgerEntryInput:
       type: object
       required: [reason, source, entry_ref, entry_date, amount, currency]
@@ -82087,7 +82383,80 @@ components:
       required: [id, version]
       properties:
         id: { type: string, format: uuid }
-        version: { type: integer }
+        display_name: { type: string }
+        employee_id: { type: [string, 'null'], pattern: '^[0-9]{4}$', description: '0.3.1: null for a local account created without an employee ID.' }
+    # ---------------------------------------------------------- common
+    ContentLibrarySettings:
+      description: '0.15.9928: the content library settings (Settings > Registers > PMO register templates > Content library), off by default.'
+      type: object
+      required: [enabled, kinds, allow_custom, notify_admins]
+      additionalProperties: false
+      properties:
+        enabled: {type: boolean, default: false, description: 'The library switch; while off every library door answers 404 not_found.'}
+        kinds: {type: array, items: {type: string, enum: [prompt, letter, minutes, report, mistake]}, default: [prompt, letter, minutes, report, mistake]}
+        allow_custom: {type: boolean, default: true, description: 'Admins may add their own items.'}
+        notify_admins: {type: boolean, default: true}
+    ContentLibrarySettingsState:
+      type: object
+      required: [settings, version]
+      properties:
+        settings: {$ref: '#/components/schemas/ContentLibrarySettings'}
+        version: {type: integer, description: 'The settings etag; send it back as version on save.'}
+        updated_at: {type: [string, 'null'], format: date-time}
+    ContentLibrarySettingsInput:
+      type: object
+      required: [settings, reason]
+      additionalProperties: false
+      properties:
+        settings: {$ref: '#/components/schemas/ContentLibrarySettings'}
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        version: {type: [integer, 'null']}
+    ContentLibraryItem:
+      type: object
+      required: [id, kind, code, title_en, title_ar, category, body_en, body_ar, is_system, status, version]
+      properties:
+        id: {type: string, format: uuid}
+        kind: {type: string, enum: [prompt, letter, minutes, report, mistake]}
+        code: {type: string, pattern: '^[a-z0-9][a-z0-9._-]{0,59}$'}
+        title_en: {type: string}
+        title_ar: {type: [string, 'null']}
+        category: {type: [string, 'null']}
+        body_en: {type: string, description: 'May carry {{variables}}.'}
+        body_ar: {type: [string, 'null'], description: 'May carry {{variables}}.'}
+        is_system: {type: boolean}
+        status: {type: string, enum: [active, archived]}
+        version: {type: integer}
+    ContentLibrary:
+      type: object
+      required: [settings, items]
+      properties:
+        settings: {$ref: '#/components/schemas/ContentLibrarySettings'}
+        items: {type: array, items: {$ref: '#/components/schemas/ContentLibraryItem'}}
+    ContentLibraryItemInput:
+      type: object
+      required: [record, reason]
+      additionalProperties: false
+      properties:
+        record:
+          type: object
+          required: [kind, code, title_en, body_en]
+          additionalProperties: false
+          properties:
+            kind: {type: string, enum: [prompt, letter, minutes, report, mistake]}
+            code: {type: string, pattern: '^[a-z0-9][a-z0-9._-]{0,59}$'}
+            title_en: {type: string}
+            title_ar: {type: string}
+            category: {type: string}
+            body_en: {type: string}
+            body_ar: {type: string}
+            status: {type: string, enum: [active, archived]}
+        reason: {type: string, minLength: 3, maxLength: 1000}
+    ContentLibrarySaveResult:
+      type: object
+      required: [id, version]
+      properties:
+        id: {type: string, format: uuid}
+        version: {type: integer}
     AlertRulesResponse:
       type: object
       required: [rules, source_states, catalogue]

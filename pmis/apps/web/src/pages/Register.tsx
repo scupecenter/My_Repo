@@ -37,6 +37,7 @@ import {
 } from "react-router-dom";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useMe } from "@/api/hooks";
+import { usePmoRegisterTemplates } from "@/api/pmoRegisterTemplates";
 import { useSelectAllMax } from "@/api/display";
 import {
   downloadTemplate,
@@ -90,6 +91,7 @@ import { BulkLinkDialog, commonSiteId } from "@/components/BulkLinkDialog";
 import { useRegisterLinks } from "@/api/p4c";
 import { RegisterQuickPreview } from "@/components/RegisterQuickPreview";
 import { SplitNewButton } from "@/components/SplitNewButton";
+import { PmoTemplateApplyDialog } from "@/components/PmoTemplateApplyDialog";
 import { WhatsNewHint } from "@/components/WhatsNewHint";
 import { RegisterDrawer, RegisterRecordBody, STATE_TONE, TRIAGE_TONE } from "@/components/RegisterDrawer";
 import { RecordProjects } from "@/pages/ProjectLinks";
@@ -309,6 +311,8 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     null,
   );
   const templates = useTemplates();
+  const pmoTpls = usePmoRegisterTemplates(key);
+  const [tplOpen, setTplOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [legacy, setLegacy] = useState(false); // 0063 (Q139): the one-time migration of the legacy HLC requests
   // The saved-views control mounts once the first page has settled; the list keeps its previous data, so a filter change does not unmount it.
@@ -1102,11 +1106,18 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
           />
         }
         primary={
-          <SplitNewButton
-            onNew={() => setRecord("new")}
-            onImport={() => setUploading(true)}
-            canImport={!!tpl}
-          />
+          <span className="flex items-center gap-2">
+            <SplitNewButton
+              onNew={() => setRecord("new")}
+              onImport={() => setUploading(true)}
+              canImport={!!tpl}
+            />
+            {(pmoTpls.data?.items.length ?? 0) > 0 && (
+              <button type="button" className="btn" data-testid="register-from-template" onClick={() => setTplOpen(true)}>
+                {t("pmoTemplates.apply_title_short")}
+              </button>
+            )}
+          </span>
         }
         columns={view === "vertical" ? <ColumnMenu density={false} api={tbl} label={label} /> : undefined}
         exporter={
@@ -1275,6 +1286,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
         />
       )}
       {grid.dialogs}
+      {def && <PmoTemplateApplyDialog def={def} open={tplOpen} onClose={() => setTplOpen(false)} />}
       {key === "hlc" && (
         <HlcLegacyDialog open={legacy} onClose={() => setLegacy(false)} />
       )}
