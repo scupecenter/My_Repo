@@ -5,6 +5,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { diffConfig } from '@/lib/configDiff';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { fmtDateTime } from '@/lib/time';
 
 const SIGN = { added: '+', removed: '-', changed: '~' } as const;
@@ -133,6 +134,8 @@ export function PmoSettingsDigest() {
             <button type="button" className="btn btn-accent" data-testid="pmo-save" disabled={!form || badRecipients.length > 0 || save.isPending} onClick={() => setSaveOpen(true)}>{t('common.save')}</button>
             <button type="button" className="btn" data-testid="pmo-discard" disabled={!form} onClick={() => setForm(null)}>{t('common.cancel')}</button>
           </div>
+          <UnsavedGuard scope="settings" dirty={!!form && badRecipients.length === 0} needsReason label={t('ui.guard_settings')}
+            onSave={(reason) => new Promise<boolean>((res) => save.mutate({ input: { enabled: v.enabled, day: v.day, time: v.time, channel: v.channel, recipients: v.recipients, unsubscribed: v.unsubscribed, reason }, version: saved.version }, { onSuccess: () => { setForm(null); res(true); }, onError: () => res(false) }))} />
         </section>
       )}
       {sendOpen && (
