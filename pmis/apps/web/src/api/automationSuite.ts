@@ -53,7 +53,7 @@ export const saveGateWatch = (body: {
   gate_key: string; subject_id: string; title: string; due_at: string; reason: string;
 }) => api.post('/automation-suite/gate-watches', { body });
 
-export interface ReadinessCheck { key: string; ok: boolean; detail: string }
+interface ReadinessCheck { key: string; ok: boolean; detail: string }
 export interface ActivationReadiness {
   ready: boolean; checks: ReadinessCheck[];
   reconciliation_enabled: boolean; reconciliation_auto_fix_enabled: boolean;
