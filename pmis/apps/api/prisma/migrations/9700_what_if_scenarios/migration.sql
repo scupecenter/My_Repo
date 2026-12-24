@@ -72,7 +72,7 @@ BEGIN
   IF to_regclass('public.settings') IS NOT NULL THEN
     INSERT INTO public.settings (key, value, description, updated_at) VALUES
       ('what_if.completion',
-       '{"enabled": false, "save": true, "compare": true, "approve": true, "apply": true, "outbox_events": true, "require_second_approver": true, "ai_proposals": false}'::jsonb,
+       '{"enabled": false, "save": true, "compare": true, "approve": true, "apply": true, "outbox_events": true, "require_second_approver": true, "ai_suggestions": false}'::jsonb,
        'What-If scenarios (9700): save, compare, approve and apply site Gantt scenarios. Off by default.',
        now())
     ON CONFLICT (key) DO NOTHING;
@@ -81,7 +81,7 @@ BEGIN
     INSERT INTO public.settings_registry
       (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
       ('what_if.completion', 'planning', 'object',
-       '{"enabled": false, "save": true, "compare": true, "approve": true, "apply": true, "outbox_events": true, "require_second_approver": true, "ai_proposals": false}'::jsonb,
+       '{"enabled": false, "save": true, "compare": true, "approve": true, "apply": true, "outbox_events": true, "require_second_approver": true, "ai_suggestions": false}'::jsonb,
        'admin_save_setting', '/settings',
        'What-If scenarios (migration 9700): save/compare/approve/apply site Gantt scenarios, automation Outbox events. Off by default.',
        'what-if scenarios (9700)', now(), ARRAY['global'],

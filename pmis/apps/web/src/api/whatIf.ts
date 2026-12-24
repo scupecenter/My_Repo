@@ -26,7 +26,7 @@ interface WhatIfCompare {
 }
 interface WhatIfCompletion {
   enabled: boolean; save: boolean; compare: boolean; approve: boolean;
-  apply: boolean; outbox_events: boolean; require_second_approver: boolean; ai_proposals: boolean;
+  apply: boolean; outbox_events: boolean; require_second_approver: boolean; ai_suggestions: boolean;
 }
 
 export const useWhatIfScenarios = (siteId: string | undefined) => useQuery({

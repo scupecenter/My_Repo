@@ -24,7 +24,7 @@ const reasonBody = z.object({ reason }).strict();
 const completionBody = z.object({
   enabled: z.boolean(), save: z.boolean(), compare: z.boolean(),
   approve: z.boolean(), apply: z.boolean(), outbox_events: z.boolean(),
-  require_second_approver: z.boolean(), ai_proposals: z.boolean().default(false), reason,
+  require_second_approver: z.boolean(), ai_suggestions: z.boolean().default(false), reason,
 }).strict();
 
 /**
@@ -83,7 +83,7 @@ export class WhatIfService {
   async completion(): Promise<Json> {
     return this.door(Prisma.sql`SELECT COALESCE(
       (SELECT value FROM settings WHERE key = 'what_if.completion'),
-      '{"enabled": false, "save": true, "compare": true, "approve": true, "apply": true, "outbox_events": true, "require_second_approver": true, "ai_proposals": false}'::jsonb) AS r`);
+      '{"enabled": false, "save": true, "compare": true, "approve": true, "apply": true, "outbox_events": true, "require_second_approver": true, "ai_suggestions": false}'::jsonb) AS r`);
   }
 
   async saveCompletion(raw: unknown): Promise<Json> {
