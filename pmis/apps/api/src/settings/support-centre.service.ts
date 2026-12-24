@@ -14,7 +14,7 @@ import { parseEncKey } from '../common/totp';
 import { MailService } from '../mail/mail.service';
 import { SupportAccessService } from '../security/support-access.service';
 import {
-  assertWebhookUrl, redactDiagnostics, redactText, sha256Hex, validateAttachment, webhookSignature,
+  assertAttachmentContent, assertWebhookUrl, containsEicar, redactDiagnostics, redactText, sha256Hex, validateAttachment, webhookSignature,
   DELIVERY_MODES, TICKET_CATEGORIES, TICKET_PRIORITIES,
 } from './support-centre-core';
 
@@ -160,15 +160,21 @@ export class SupportCentreService {
     const b = parse(attachBody, raw);
     const content = Buffer.from(b.content_base64, 'base64');
     const maxMb = Number((await this.setting('support.max_attachment_mb')) ?? 10) || 10;
-    try { validateAttachment(b.name, b.content_type, content.length, maxMb); } catch (e) {
+    try { validateAttachment(b.name, b.content_type, content.length, maxMb); assertAttachmentContent(b.content_type, content); } catch (e) {
       throw problems.validation([{ path: '/attachment', code: 'invalid', message: e instanceof Error ? e.message : 'Invalid attachment.' }]);
+    }
+    if (containsEicar(content)) {
+      throw problems.validation([{ path: '/attachment', code: 'infected', message: 'The attachment failed the virus scan (EICAR signature) and was not stored.' }]);
     }
     let scanState = 'unscanned';
     if (this.config.scan.mode === 'clamd') {
       const scanner = new ClamdScanner({ socket: this.config.scan.socket, host: this.config.scan.host, port: this.config.scan.port, timeoutMs: this.config.scan.timeoutMs });
       try {
         const verdict = await scanner.scan(content);
-        scanState = verdict.infected ? 'infected' : 'clean';
+        if (verdict.infected) {
+          throw problems.validation([{ path: '/attachment', code: 'infected', message: 'The attachment failed the virus scan and was not stored.' }]);
+        }
+        scanState = 'clean';
       } catch {
         if (this.config.scan.onFailure === 'fail_closed') throw new ProblemException(503, 'service_unavailable', { detail: 'The virus scanner is unavailable; the attachment was refused (fail closed).' });
         scanState = 'unscanned';

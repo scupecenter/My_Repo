@@ -65,3 +65,82 @@ test('mode off never applies; auto applies only inside the window', () => {
   assert.equal(decideMode(config({ mode: 'auto_in_window', maintenanceWindow: { start: '01:00', end: '05:00' } }), manifest(), night).action, 'apply');
   assert.equal(decideMode(config({ mode: 'auto_in_window', maintenanceWindow: { start: '01:00', end: '05:00' } }), manifest(), new Date('2026-12-24T12:00:00')).action, 'await_window');
 });
+
+test('acceptance 4: compatibility gates Node, PostgreSQL and free disk', async () => {
+  const { checkCompatibility } = await import('./updater.mjs');
+  assert.throws(() => checkCompatibility(manifest(), { node: '20.0.0', postgres: '16', freeBytes: 10 ** 9 }), /Node/);
+  assert.throws(() => checkCompatibility(manifest(), { node: '24.0.0', postgres: '14', freeBytes: 10 ** 9 }), /Postgres/);
+  assert.throws(() => checkCompatibility(manifest(), { node: '24.0.0', postgres: '16', freeBytes: 1 }), /free space/);
+  assert.equal(checkCompatibility(manifest(), { node: '24.0.0', postgres: '16', freeBytes: 10 ** 9 }).ok, true);
+});
+
+test('acceptance 5: destructive SQL in expand/migrate is refused; contract may drop', async () => {
+  const { assertNonDestructive } = await import('./updater.mjs');
+  assert.throws(() => assertNonDestructive('DROP TABLE t;', 'expand'), /destructive/);
+  assert.throws(() => assertNonDestructive('ALTER TABLE t DROP COLUMN c;', 'migrate'), /destructive/);
+  assert.throws(() => assertNonDestructive('DELETE FROM t;', 'expand'), /destructive/);
+  assert.doesNotThrow(() => assertNonDestructive('DELETE FROM t WHERE id = 1;', 'expand'));
+  assert.doesNotThrow(() => assertNonDestructive('DROP TABLE t;', 'contract'));
+});
+
+test('acceptance 6: sequence anti-rollback and channel mismatch are refused', async () => {
+  const { assertNotRollback } = await import('./updater.mjs');
+  assert.throws(() => assertNotRollback(manifest({ sequence: 5 }), '1.0.0', { currentSequence: 5 }), /sequence/);
+  assert.throws(() => assertNotRollback(manifest({ sequence: 4 }), '1.0.0', { currentSequence: 5 }), /sequence/);
+  assert.doesNotThrow(() => assertNotRollback(manifest({ sequence: 6 }), '1.0.0', { currentSequence: 5 }));
+  assert.throws(() => assertNotRollback(manifest({ channel: 'beta' }), '1.0.0', { channel: 'stable' }), /channel/);
+});
+
+test('acceptance 7: one .shamupd tar file imports with the same verification; traversal refused', async () => {
+  const { writeTar, readTar } = await import('./updater.mjs');
+  const artifact = writeTar([['app.txt', 'v2']]);
+  const m = manifest({ package_file: 'artifact.tar', package_sha256: sha256Hex(artifact), package_size: artifact.length });
+  const bundle = writeTar([['manifest.json', JSON.stringify(m)], ['artifact.tar', artifact]]);
+  const parsed = parseAirGappedBundle(bundle, config());
+  assert.equal(parsed.manifest.version, '2.0.0');
+  assert.equal(parsed.pkg.length, artifact.length);
+  assert.throws(() => parseAirGappedBundle(bundle, config({ allowAirgappedImport: false })), /switched off/);
+  assert.throws(() => readTar(writeTar([['../evil.txt', 'x']])), /unsafe path/);
+});
+
+test('acceptance 8: staged apply backs up, switches current, contracts after health; unhealthy rolls back', async () => {
+  const { writeTar } = await import('./updater.mjs');
+  const { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const root = mkdtempSync(join(tmpdir(), 'sham-updater-'));
+  mkdirSync(join(root, 'current'), { recursive: true });
+  writeFileSync(join(root, 'current', 'app.txt'), 'v1');
+  const expandSql = 'CREATE TABLE IF NOT EXISTS t (id int);';
+  const contractSql = 'DROP TABLE IF EXISTS old_t;';
+  const artifact = writeTar([['app.txt', 'v2'], ['migrations/expand.sql', expandSql], ['migrations/contract.sql', contractSql]]);
+  const m = manifest({ package_sha256: sha256Hex(artifact), package_size: artifact.length, sequence: 7,
+    migrations: [{ phase: 'expand', file: 'expand.sql', sha256: sha256Hex(Buffer.from(expandSql)) },
+      { phase: 'contract', file: 'contract.sql', sha256: sha256Hex(Buffer.from(contractSql)) }] });
+  const order = [];
+  const stagedDeps = (healthy) => ({
+    probe: async () => ({ node: '24.1.0', postgres: '16.2', freeBytes: 10 ** 9 }),
+    audit: async () => {}, exec: async () => ({ code: 0, out: '', err: '' }),
+    migrationRunner: async (phase) => { order.push(phase); },
+    restart: async () => { order.push('restart'); },
+    health: async () => { order.push('health'); if (!healthy) throw new Error('unhealthy'); return true; },
+  });
+  const cfg = config({ installDir: root, staged: true, commands: {}, currentSequence: 6, healthUrl: '' });
+  const rec = await applyUpdate({ config: cfg, manifest: m, pkg: artifact, deps: stagedDeps(true) });
+  assert.equal(rec.state, 'succeeded');
+  assert.deepEqual(order, ['expand', 'restart', 'health', 'contract']);
+  assert.equal(readFileSync(join(root, 'current', 'app.txt'), 'utf8'), 'v2');
+  assert.ok(existsSync(join(root, 'updater-state.json')));
+
+  // Unhealthy new release: automatic rollback restores the previous files.
+  const root2 = mkdtempSync(join(tmpdir(), 'sham-updater-'));
+  mkdirSync(join(root2, 'current'), { recursive: true });
+  writeFileSync(join(root2, 'current', 'app.txt'), 'v1');
+  let healthCalls = 0;
+  const d2 = stagedDeps(true);
+  d2.health = async () => { if (++healthCalls === 1) throw new Error('unhealthy'); return true; };
+  await assert.rejects(
+    () => applyUpdate({ config: { ...cfg, installDir: root2 }, manifest: m, pkg: artifact, deps: d2 }),
+    /unhealthy/);
+  assert.equal(readFileSync(join(root2, 'current', 'app.txt'), 'utf8'), 'v1');
+});

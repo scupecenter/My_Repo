@@ -11,6 +11,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 const CATEGORIES = ['incident', 'question', 'access', 'data', 'performance', 'integration', 'other'];
 const PRIORITIES = ['P1', 'P2', 'P3', 'P4'];
@@ -59,6 +60,23 @@ export function SupportCentre() {
   const s = (admin.data?.settings ?? {}) as Record<string, unknown>;
   const sv = (k: string, dflt: unknown) => (draft && k in draft ? draft[k] : (s[`support.${k}`] ?? dflt));
   const setSv = (k: string, v: unknown) => setDraft({ ...(draft ?? {}), [k]: v });
+
+  const settingsPayload = (reason: string) => ({
+            company_name: String(sv('company_name', '')), company_email: String(sv('company_email', '')),
+            company_phone: String(sv('company_phone', '')), company_whatsapp: String(sv('company_whatsapp', '')),
+            working_hours: String(sv('working_hours', '')), portal_url: String(sv('portal_url', '')),
+            emergency_note: String(sv('emergency_note', '')), ticketing_enabled: Boolean(sv('ticketing_enabled', false)),
+            delivery_mode: String(sv('delivery_mode', 'email')), webhook_url: String(sv('webhook_url', '')),
+            ...(draft?.webhook_secret ? { webhook_secret: String(draft.webhook_secret) } : {}),
+            allowed_roles_to_open_ticket: sv('allowed_roles_to_open_ticket', []),
+            include_diagnostics_default: Boolean(sv('include_diagnostics_default', true)),
+            max_attachment_mb: Number(sv('max_attachment_mb', 10)),
+            redact_extra_patterns: sv('redact_extra_patterns', []),
+            break_glass_enabled: Boolean(sv('break_glass_enabled', false)),
+            break_glass_max_ttl_hours: Number(sv('break_glass_max_ttl_hours', 24)),
+            break_glass_require_ticket_ref: Boolean(sv('break_glass_require_ticket_ref', true)),
+            reason,
+          });
 
   return (
     <section className="card space-y-5 p-4" data-testid="page-support-centre">
@@ -198,6 +216,7 @@ export function SupportCentre() {
         </div>
       )}
 
+      <UnsavedGuard scope="settings" dirty={draft !== null} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save.mutate(settingsPayload(reason) as never, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />
       {pending?.kind === 'send' && pending.ticket && (
         <FormDialog open onClose={() => setPending(null)} testid="support-dialog" title={t('supportcentre.send')} busy={send.isPending} error={err(send)}
           onSubmit={(reason) => send.mutate({ id: pending.ticket!.id, reason }, {
@@ -214,22 +233,7 @@ export function SupportCentre() {
       )}
       {pending?.kind === 'save' && (
         <FormDialog open onClose={() => setPending(null)} testid="support-dialog" title={t('supportcentre.settings_title')} busy={save.isPending} error={err(save)}
-          onSubmit={(reason) => save.mutate({
-            company_name: String(sv('company_name', '')), company_email: String(sv('company_email', '')),
-            company_phone: String(sv('company_phone', '')), company_whatsapp: String(sv('company_whatsapp', '')),
-            working_hours: String(sv('working_hours', '')), portal_url: String(sv('portal_url', '')),
-            emergency_note: String(sv('emergency_note', '')), ticketing_enabled: Boolean(sv('ticketing_enabled', false)),
-            delivery_mode: String(sv('delivery_mode', 'email')), webhook_url: String(sv('webhook_url', '')),
-            ...(draft?.webhook_secret ? { webhook_secret: String(draft.webhook_secret) } : {}),
-            allowed_roles_to_open_ticket: sv('allowed_roles_to_open_ticket', []),
-            include_diagnostics_default: Boolean(sv('include_diagnostics_default', true)),
-            max_attachment_mb: Number(sv('max_attachment_mb', 10)),
-            redact_extra_patterns: sv('redact_extra_patterns', []),
-            break_glass_enabled: Boolean(sv('break_glass_enabled', false)),
-            break_glass_max_ttl_hours: Number(sv('break_glass_max_ttl_hours', 24)),
-            break_glass_require_ticket_ref: Boolean(sv('break_glass_require_ticket_ref', true)),
-            reason,
-          }, { onSuccess: () => { toast(t('settings.audited')); setPending(null); setDraft(null); } })}>
+          onSubmit={(reason) => save.mutate(settingsPayload(reason) as never, { onSuccess: () => { toast(t('settings.audited')); setPending(null); setDraft(null); } })}>
           <p className="text-sm text-mute">{t('supportcentre.confirm_save')}</p>
         </FormDialog>
       )}

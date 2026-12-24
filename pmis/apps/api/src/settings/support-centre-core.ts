@@ -85,3 +85,41 @@ export function assertWebhookUrl(raw: string): URL {
   }
   return url;
 }
+
+/** Magic-byte attachment sniffing: the file name and declared type are never trusted. */
+export function sniffAttachment(buf: Buffer): 'png' | 'jpeg' | 'gif' | 'webp' | 'pdf' | 'zip' | 'text' | null {
+  if (buf.length >= 8 && buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'png';
+  if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'jpeg';
+  if (buf.subarray(0, 6).toString('ascii').startsWith('GIF8')) return 'gif';
+  if (buf.length >= 12 && buf.subarray(0, 4).toString('ascii') === 'RIFF' && buf.subarray(8, 12).toString('ascii') === 'WEBP') return 'webp';
+  if (buf.subarray(0, 5).toString('ascii') === '%PDF-') return 'pdf';
+  if (buf.length >= 4 && buf[0] === 0x50 && buf[1] === 0x4b && (buf[2] === 0x03 || buf[2] === 0x05 || buf[2] === 0x07)) return 'zip';
+  const sample = buf.subarray(0, 4096);
+  if (sample.length && !sample.includes(0) && [...sample].every((b) => b === 9 || b === 10 || b === 13 || (b >= 32 && b !== 127) || b >= 128)) return 'text';
+  return null;
+}
+
+const SNIFFED_FOR: Record<string, string> = {
+  'image/png': 'png', 'image/jpeg': 'jpeg', 'image/gif': 'gif', 'image/webp': 'webp',
+  'application/pdf': 'pdf', 'application/zip': 'zip',
+  'text/plain': 'text', 'text/csv': 'text', 'application/json': 'text',
+};
+
+/** Refuse an attachment whose bytes do not match its declared type. */
+export function assertAttachmentContent(contentType: string, buf: Buffer): void {
+  const expected = SNIFFED_FOR[contentType];
+  if (!expected) throw new Error(`attachment type ${contentType} is not allowed`);
+  const sniffed = sniffAttachment(buf);
+  if (sniffed !== expected) {
+    throw new Error(`attachment content (${sniffed ?? 'unknown'}) does not match its declared type ${contentType} (magic-byte check)`);
+  }
+  if (contentType === 'application/json') {
+    try { JSON.parse(buf.toString('utf8')); } catch { throw new Error('attachment declares JSON but does not parse as JSON'); }
+  }
+}
+
+const EICAR = 'X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*';
+/** The EICAR test signature is always refused, scanner or no scanner. */
+export function containsEicar(buf: Buffer): boolean {
+  return buf.includes(Buffer.from(EICAR, 'ascii'));
+}

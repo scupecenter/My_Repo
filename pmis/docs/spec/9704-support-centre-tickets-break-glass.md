@@ -1,0 +1,28 @@
+# Support Centre, tickets and break-glass (9704, items 124-129)
+
+Administration > Settings > Security > Support Centre, plus a report button
+in the top bar and on error screens for authorized roles only (403
+otherwise). Contact details come from `support.*` settings only
+(company_name/email/phone/whatsapp/working_hours/portal_url/emergency_note);
+ticketing and break-glass are off by default, delivery defaults to email,
+and every key is declared in the settings registry and written through the
+one settings-engine door with reason, step-up and audit.
+
+Tickets carry `TKT-YYYY-XXXX` references, P1-P4 priorities and categories,
+and move draft -> sent -> acknowledged -> in_progress -> resolved -> closed
+through a database state machine. Attachments are magic-byte type-checked
+against their declared type, size-capped (`support.max_attachment_mb`),
+EICAR-refused always, and ClamAV-scanned when configured (infected or
+scanner-unavailable fail-closed refusals are never stored). Diagnostics are
+secret-redacted and previewed before sending. Delivery is email by default
+(mail outbox), HMAC-SHA256 webhook with the secret sealed in the Secret
+Vault and an SSRF guard, air-gapped file, or multi; failures are recorded
+per channel, dead-lettered after 3 attempts, retryable, with a file
+fallback always available. Events go to the support_events Outbox and the
+Automation Tower intake; no private cron.
+
+Break-glass rides the existing SupportAccess delegation (0291) — no
+parallel system: `support.break_glass_enabled=false` by default, TTL capped
+by `support.break_glass_max_ttl_hours`, ticket reference required by
+default, the gate is checked in the database before the grant, expiry and
+revoke close it, and `support.access_opened/expired/revoked` are audited.

@@ -17,6 +17,9 @@ const putBody = z.object({
   require_backup: z.boolean(),
   allow_airgapped_import: z.boolean(),
   signing_public_key: z.string().trim().max(4000),
+  channel: z.string().trim().regex(/^[a-z0-9][a-z0-9_-]{0,31}$/i).optional(),
+  auto_rollback: z.boolean().optional(),
+  health_url: z.string().trim().max(500).optional(),
   report_token_hash: z.string().trim().regex(/^([0-9a-f]{64})?$/).optional(),
   reason,
 }).strict();
@@ -36,7 +39,7 @@ const reportBody = z.object({
 type Json = Record<string, unknown>;
 
 /**
- * On-Prem Pull Updater administration (items 118-123, migration 97031).
+ * On-Prem Pull Updater administration (items 118-123, migration 9703).
  * The API never downloads or applies anything: the host service outside the
  * API pulls, verifies, backs up, applies and rolls back. Here a System Admin
  * configures the updater.* settings-engine keys (step-up, reason, audited by
@@ -73,6 +76,7 @@ export class UpdaterService {
     await this.requireAdmin();
     const b = parse(putBody, raw);
     if (b.feed_url && !b.feed_url.startsWith('https://')) throw problems.validation([{ path: '/feed_url', code: 'invalid', message: 'updater.feed_url must be https.' }]);
+    if (b.health_url && !/^https?:\/\//.test(b.health_url)) throw problems.validation([{ path: '/health_url', code: 'invalid', message: 'updater.health_url must be an http(s) URL.' }]);
     await this.stepUp.require(auth);
     const entries: [string, unknown][] = [
       ['updater.mode', b.mode], ['updater.feed_url', b.feed_url], ['updater.maintenance_window', b.maintenance_window],
@@ -80,6 +84,9 @@ export class UpdaterService {
       ['updater.signing_public_key', b.signing_public_key],
     ];
     if (b.report_token_hash !== undefined) entries.push(['updater.report_token_hash', b.report_token_hash]);
+    if (b.channel !== undefined) entries.push(['updater.channel', b.channel]);
+    if (b.auto_rollback !== undefined) entries.push(['updater.auto_rollback', b.auto_rollback]);
+    if (b.health_url !== undefined) entries.push(['updater.health_url', b.health_url]);
     for (const [key, value] of entries) {
       await this.db.tx.$queryRaw(Prisma.sql`SELECT admin_save_setting(${key}::text, 'global'::text, NULL::text, NULL::uuid, NULL::text, ${JSON.stringify(value)}::jsonb, ${b.reason}::text, NULL::int) AS j`);
     }
@@ -96,7 +103,7 @@ export class UpdaterService {
     const current = String((await this.setting('updater.current_version')) ?? '');
     try {
       const manifest = verifyManifest(manifestRaw as UpdateManifest, pub);
-      assertNotRollback(manifest, current, override);
+      assertNotRollback(manifest, current, override, 0, String((await this.setting('updater.channel')) ?? '') || null);
       return manifest;
     } catch (e) {
       throw new ProblemException(422, 'validation_failed', { detail: e instanceof Error ? e.message : 'The update manifest was refused.' });

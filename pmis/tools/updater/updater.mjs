@@ -18,8 +18,10 @@
  */
 import { createHash, createPublicKey, verify as cryptoVerify } from 'node:crypto';
 import { appendFile, mkdir, readFile, statfs, writeFile } from 'node:fs/promises';
+import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { spawn } from 'node:child_process';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const UPDATER_EVENTS = ['updater.available', 'updater.started', 'updater.succeeded', 'updater.failed', 'updater.rolled_back'];
@@ -54,6 +56,17 @@ export function validateManifestShape(m) {
   if (!/^\d+\.\d+\.\d+([.-][0-9A-Za-z.-]+)?$/.test(String(m.version))) throw new Error('manifest version is not a dotted version');
   if (!/^[0-9a-f]{64}$/.test(String(m.package_sha256))) throw new Error('manifest package_sha256 is not a SHA-256 hex digest');
   if (!Number.isSafeInteger(m.package_size) || m.package_size <= 0) throw new Error('manifest package_size must be a positive integer');
+  if (m.sequence !== undefined && (!Number.isSafeInteger(m.sequence) || m.sequence < 1)) throw new Error('manifest sequence must be a positive integer');
+  if (m.channel !== undefined && (typeof m.channel !== 'string' || !/^[a-z0-9][a-z0-9_-]{0,31}$/i.test(m.channel))) throw new Error('manifest channel is invalid');
+  if (m.migrations !== undefined) {
+    if (!Array.isArray(m.migrations)) throw new Error('manifest migrations must be an array');
+    for (const mig of m.migrations) {
+      if (!['expand', 'migrate', 'contract'].includes(mig?.phase) || typeof mig?.file !== 'string'
+        || basename(mig.file) !== mig.file || !/^[0-9a-f]{64}$/.test(mig?.sha256 ?? '')) {
+        throw new Error('manifest migration entry is invalid (phase, file, sha256 required)');
+      }
+    }
+  }
   return m;
 }
 
@@ -82,7 +95,13 @@ export function verifyPackage(manifest, pkg) {
 }
 
 /** Anti-rollback: older (or same) is refused unless the customer admin explicitly overrides on the host. */
-export function assertNotRollback(manifest, currentVersion, { allowDowngradeOverride = false } = {}) {
+export function assertNotRollback(manifest, currentVersion, { allowDowngradeOverride = false, currentSequence = 0, channel = null } = {}) {
+  if (manifest.channel && channel && manifest.channel !== channel) {
+    throw new Error(`manifest channel ${manifest.channel} does not match the configured channel ${channel}: refused`);
+  }
+  if (manifest.sequence !== undefined && Number(currentSequence) > 0 && manifest.sequence <= Number(currentSequence) && !allowDowngradeOverride) {
+    throw new Error(`manifest sequence ${manifest.sequence} is not greater than the installed sequence ${currentSequence}: anti-rollback refused`);
+  }
   const cmp = compareVersions(manifest.version, currentVersion);
   if (cmp > 0) return { upgrade: true };
   if (allowDowngradeOverride === true) return { upgrade: false, override: true };
@@ -149,6 +168,9 @@ async function defaultHealth(url, fetchFn) {
  * backup it rolls back and rethrows with record.rolled_back = true.
  */
 export async function applyUpdate({ config, manifest, pkg, deps = {} }) {
+  if (config.staged === true || (config.installDir && !config.commands?.apply)) {
+    return applyStagedPackage({ config, manifest, pkg, deps });
+  }
   const exec = deps.exec ?? defaultExec;
   const fetchFn = deps.fetch ?? globalThis.fetch;
   const now = deps.now ?? (() => new Date());
@@ -176,7 +198,7 @@ export async function applyUpdate({ config, manifest, pkg, deps = {} }) {
   };
   verifyManifest(manifest, config.publicKeyPem);
   verifyPackage(manifest, pkg);
-  assertNotRollback(manifest, config.currentVersion, { allowDowngradeOverride: config.allowDowngradeOverride === true });
+  assertNotRollback(manifest, config.currentVersion, { allowDowngradeOverride: config.allowDowngradeOverride === true, currentSequence: config.currentSequence ?? 0, channel: config.channel ?? null });
   const probe = deps.probe ?? (async () => {
     let freeBytes = null;
     try { const s = await statfs(config.installDir ?? '.'); freeBytes = Number(s.bavail) * Number(s.bsize); } catch { /* probe command below may still answer */ }
@@ -203,7 +225,7 @@ export async function applyUpdate({ config, manifest, pkg, deps = {} }) {
     record.state = 'failed'; record.detail = String(e?.message ?? e).slice(0, 1000);
     await audit({ at: now().toISOString(), event: 'updater.failed', version: manifest.version, detail: record.detail });
     await report('updater.failed', record);
-    if (backedUp) {
+    if (backedUp && config.autoRollback !== false) {
       try {
         await step('restore', () => cmd('restore'));
         await step('restart_previous', () => cmd('restart'));
@@ -242,19 +264,250 @@ export async function pullFromFeed(config, deps = {}) {
 
 /** One air-gapped file: {manifest, package_base64}. Same signature/SHA/anti-rollback checks as the pull path. */
 export function parseAirGappedBundle(text, config) {
-  if (config.allowAirgappedImport === false) throw new Error('air-gapped import is switched off (updater.allow_airgapped_import)');
+  if (config.allowAirgappedImport !== true) throw new Error('air-gapped import is switched off (updater.allow_airgapped_import)');
+  if (Buffer.isBuffer(text) && text[0] !== 0x7b) return parseTarBundle(text, config);
   let bundle;
-  try { bundle = JSON.parse(text); } catch { throw new Error('air-gapped bundle is not valid JSON'); }
+  try { bundle = JSON.parse(Buffer.isBuffer(text) ? text.toString('utf8') : text); } catch { throw new Error('air-gapped bundle is not valid JSON'); }
   const manifest = verifyManifest(bundle.manifest, config.publicKeyPem);
   if (typeof bundle.package_base64 !== 'string') throw new Error('air-gapped bundle carries no package_base64');
   const pkg = verifyPackage(manifest, Buffer.from(bundle.package_base64, 'base64'));
-  assertNotRollback(manifest, config.currentVersion, { allowDowngradeOverride: config.allowDowngradeOverride === true });
+  assertNotRollback(manifest, config.currentVersion, { allowDowngradeOverride: config.allowDowngradeOverride === true, currentSequence: config.currentSequence ?? 0, channel: config.channel ?? null });
   return { manifest, pkg };
+}
+
+/** Destructive SQL is refused outside the contract phase (expand/migrate stay backward compatible). */
+const DESTRUCTIVE_SQL = [
+  /\bDROP\s+(TABLE|COLUMN|DATABASE|SCHEMA|INDEX|TYPE|FUNCTION)\b/i,
+  /\bTRUNCATE\b/i,
+  /\bDELETE\s+FROM\b(?![\s\S]*\bWHERE\b)/i,
+  /\bALTER\s+TABLE\b[\s\S]*\bDROP\b/i,
+];
+export function assertNonDestructive(sql, phase) {
+  if (phase === 'contract') return;
+  for (const re of DESTRUCTIVE_SQL) {
+    if (re.test(String(sql))) throw new Error(`${phase} migration contains a destructive statement; destructive work belongs in the contract phase after /health`);
+  }
+}
+
+/** Minimal ustar reader for staged packages and .shamupd bundles; refuses path traversal. */
+export function readTar(buf) {
+  const files = new Map();
+  let off = 0;
+  while (off + 512 <= buf.length) {
+    const header = buf.subarray(off, off + 512);
+    if (header.every((x) => x === 0)) break;
+    const name = header.subarray(0, 100).toString('utf8').replace(/\0.*$/, '');
+    const prefix = header.subarray(345, 500).toString('utf8').replace(/\0.*$/, '');
+    const path = prefix ? `${prefix}/${name}` : name;
+    const size = parseInt(header.subarray(124, 136).toString('ascii').trim() || '0', 8);
+    const type = String.fromCharCode(header[156] || 48);
+    if (!Number.isFinite(size) || size < 0) throw new Error(`bad tar entry size for ${path}`);
+    const data = buf.subarray(off + 512, off + 512 + size);
+    if (type === '0' || type === '\0') {
+      const clean = path.replace(/^\.\//, '');
+      if (!clean || clean.startsWith('/') || clean.split('/').includes('..')) throw new Error(`unsafe path in bundle: ${path}`);
+      files.set(clean, Buffer.from(data));
+    }
+    off += 512 + Math.ceil(size / 512) * 512;
+  }
+  return files;
+}
+
+/** ustar writer for vendor packaging tests and air-gapped export. */
+export function writeTar(entries) {
+  const chunks = [];
+  for (const [name, data] of entries) {
+    const body = Buffer.isBuffer(data) ? data : Buffer.from(String(data));
+    const header = Buffer.alloc(512, 0);
+    header.write(name.slice(0, 100), 0, 'utf8');
+    header.write('0000644\0', 100, 'ascii');
+    header.write('0000000\0', 108, 'ascii');
+    header.write('0000000\0', 116, 'ascii');
+    header.write(`${body.length.toString(8).padStart(11, '0')}\0`, 124, 'ascii');
+    header.write('00000000000\0', 136, 'ascii');
+    header.write('        ', 148, 'ascii');
+    header.write('0', 156, 'ascii');
+    header.write('ustar\0', 257, 'ascii');
+    let sum = 0; for (const x of header) sum += x;
+    header.write(`${sum.toString(8).padStart(6, '0')}\0 `, 148, 'ascii');
+    chunks.push(header, body);
+    const pad = (512 - (body.length % 512)) % 512;
+    if (pad) chunks.push(Buffer.alloc(pad, 0));
+  }
+  chunks.push(Buffer.alloc(1024, 0));
+  return Buffer.concat(chunks);
+}
+
+/** One .shamupd tar file: manifest.json (signed) + the artifact it names. Same checks as pull. */
+export function parseTarBundle(buf, config) {
+  const entries = readTar(buf);
+  const manifestBytes = entries.get('manifest.json');
+  if (!manifestBytes) throw new Error('air-gapped bundle must contain manifest.json');
+  const manifest = verifyManifest(JSON.parse(manifestBytes.toString('utf8')), config.publicKeyPem);
+  const artifactName = basename(String(manifest.package_file ?? 'artifact.tar.gz'));
+  const pkg = entries.get(artifactName);
+  if (!pkg) throw new Error(`air-gapped bundle is missing ${artifactName}`);
+  verifyPackage(manifest, pkg);
+  assertNotRollback(manifest, config.currentVersion, {
+    allowDowngradeOverride: config.allowDowngradeOverride === true,
+    currentSequence: config.currentSequence ?? 0, channel: config.channel ?? null,
+  });
+  return { manifest, pkg };
+}
+
+async function healthLoop(config, fetchFn, deps) {
+  if (deps.health) return deps.health();
+  if (!config.healthUrl) return true;
+  const deadline = Date.now() + (config.healthTimeoutMs ?? 90_000);
+  let last = 'no answer';
+  for (;;) {
+    try {
+      const r = await fetchFn(config.healthUrl, { signal: AbortSignal.timeout(15000) });
+      const body = await r.json().catch(() => ({}));
+      const checks = body.checks ?? {};
+      if (r.ok && body.status !== 'down' && checks.database !== 'down' && checks.migrations !== 'down') return body;
+      last = `status=${body.status ?? r.status}`;
+    } catch (e) { last = String(e?.message ?? e); }
+    if (Date.now() >= deadline) throw new Error(`/health did not become healthy: ${last}`);
+    await new Promise((res) => setTimeout(res, config.healthPollMs ?? 1000));
+  }
+}
+
+/**
+ * Real staged apply on the customer host (no placeholder commands): verified
+ * backup (pg_dump read back with pg_restore -l, plus a files snapshot),
+ * stage the signed tar artifact into releases/<version>, expand/migrate
+ * migrations with the destructive guard, atomic `current` switch, restart,
+ * /health loop, then contract. Any failure after the backup restores the
+ * database dump and files snapshot and switches back (automatic rollback,
+ * unless updater.auto_rollback is explicitly off).
+ */
+export async function applyStagedPackage({ config, manifest, pkg, deps = {} }) {
+  const exec = deps.exec ?? defaultExec;
+  const fetchFn = deps.fetch ?? globalThis.fetch;
+  const now = deps.now ?? (() => new Date());
+  if (!config.installDir) throw new Error('updater installDir is not configured on the host');
+  const root = resolve(config.installDir);
+  verifyManifest(manifest, config.publicKeyPem);
+  verifyPackage(manifest, pkg);
+  assertNotRollback(manifest, config.currentVersion, {
+    allowDowngradeOverride: config.allowDowngradeOverride === true,
+    currentSequence: config.currentSequence ?? 0, channel: config.channel ?? null,
+  });
+  const audit = deps.audit ?? (async (row) => {
+    const file = config.auditLog ?? join(root, 'updater-audit.jsonl');
+    await mkdir(dirname(file), { recursive: true });
+    await appendFile(file, `${JSON.stringify(row)}\n`, 'utf8');
+  });
+  const record = { version: manifest.version, from_version: config.currentVersion, state: 'started', started_at: now().toISOString(), steps: [] };
+  const step = async (name, fn) => { await audit({ at: now().toISOString(), event: 'updater.step', step: name, version: manifest.version }); record.steps.push(name); return fn(); };
+  const db = config.database ?? {};
+  const dbArgs = () => [...(db.host ? ['-h', db.host] : []), ...(db.port ? ['-p', String(db.port)] : []), ...(db.user ? ['-U', db.user] : [])];
+  const restart = async () => {
+    if (deps.restart) return deps.restart();
+    const argv = config.commands?.restart;
+    if (Array.isArray(argv) && argv.length) return exec(argv.map(String));
+    return null;
+  };
+  const runMigrations = async (stagedDir, phases) => {
+    for (const phase of phases) {
+      for (const mig of (manifest.migrations ?? []).filter((m) => m.phase === phase)) {
+        const file = join(stagedDir, 'migrations', mig.file);
+        if (!existsSync(file)) throw new Error(`migration file missing from artifact: ${mig.file}`);
+        const sql = readFileSync(file);
+        if (sha256Hex(sql) !== mig.sha256) throw new Error(`migration ${mig.file} SHA-256 does not match the signed manifest`);
+        assertNonDestructive(sql.toString('utf8'), phase);
+        if (deps.migrationRunner) await deps.migrationRunner(phase, file, sql.toString('utf8'));
+        else if (db.name) await exec(['psql', '-v', 'ON_ERROR_STOP=1', '-f', file, ...dbArgs(), db.name]);
+        await audit({ at: now().toISOString(), event: 'updater.migration', phase, file: mig.file, version: manifest.version });
+      }
+    }
+  };
+  let backup = null;
+  const stagedDir = join(root, 'releases', manifest.version);
+  const current = join(root, 'current');
+  try {
+    const probe = deps.probe ?? (async () => {
+      let freeBytes = null;
+      try { const s = await statfs(root); freeBytes = Number(s.bavail) * Number(s.bsize); } catch { /* compatibility reports it */ }
+      return { node: process.versions.node, postgres: config.postgresVersion ?? null, freeBytes };
+    });
+    await step('compatibility', async () => checkCompatibility(manifest, await probe()));
+    if (config.requireBackup !== false) {
+      backup = await step('backup', async () => {
+        const stamp = now().toISOString().replace(/[:.]/g, '-');
+        const dir = join(root, 'backups', stamp);
+        mkdirSync(dir, { recursive: true });
+        let dump = null;
+        if (db.name) {
+          dump = join(dir, `${db.name}.dump`);
+          await exec(['pg_dump', '-Fc', '-f', dump, ...dbArgs(), db.name]);
+          await exec(['pg_restore', '-l', dump]); // read the dump back before anything changes
+        }
+        if (existsSync(current)) cpSync(current, join(dir, 'files-current'), { recursive: true, dereference: true });
+        writeFileSync(join(dir, 'backup.json'), JSON.stringify({ at: now().toISOString(), dump, from_version: config.currentVersion }, null, 2));
+        return { dir, dump };
+      });
+    }
+    await step('stage', async () => {
+      rmSync(stagedDir, { recursive: true, force: true });
+      mkdirSync(stagedDir, { recursive: true });
+      const tar = pkg.subarray(0, 2).equals(Buffer.from([0x1f, 0x8b])) ? gunzipSync(pkg) : pkg;
+      for (const [name, data] of readTar(tar)) {
+        const dest = join(stagedDir, name);
+        if (!resolve(dest).startsWith(`${resolve(stagedDir)}${sep}`)) throw new Error(`unsafe artifact path: ${name}`);
+        mkdirSync(dirname(dest), { recursive: true });
+        writeFileSync(dest, data);
+      }
+    });
+    await step('expand', () => runMigrations(stagedDir, ['expand', 'migrate']));
+    await step('switch', async () => {
+      const next = join(root, '.current.next');
+      rmSync(next, { force: true });
+      symlinkSync(stagedDir, next);
+      if (existsSync(current) && !lstatSync(current).isSymbolicLink()) {
+        const legacy = join(root, 'releases', `legacy-${config.currentVersion}`);
+        rmSync(legacy, { recursive: true, force: true });
+        mkdirSync(dirname(legacy), { recursive: true });
+        renameSync(current, legacy);
+      }
+      renameSync(next, current);
+    });
+    await step('restart', restart);
+    await step('health', () => healthLoop(config, fetchFn, deps));
+    await step('contract', () => runMigrations(stagedDir, ['contract']));
+    mkdirSync(root, { recursive: true });
+    writeFileSync(join(root, 'updater-state.json'), `${JSON.stringify({ version: manifest.version, sequence: manifest.sequence ?? Number(config.currentSequence ?? 0) + 1, at: now().toISOString() }, null, 2)}\n`);
+    record.state = 'succeeded'; record.finished_at = now().toISOString();
+    await audit({ at: record.finished_at, event: 'updater.succeeded', version: manifest.version, from_version: config.currentVersion, backup: backup?.dir ?? null });
+    return record;
+  } catch (e) {
+    record.state = 'failed'; record.detail = String(e?.message ?? e).slice(0, 1000);
+    await audit({ at: now().toISOString(), event: 'updater.failed', version: manifest.version, detail: record.detail });
+    if (backup && config.autoRollback !== false) {
+      try {
+        await step('restore', async () => {
+          if (backup.dump && db.name) await exec(['pg_restore', '--clean', '--if-exists', '-d', db.name, ...dbArgs(), backup.dump]);
+          const files = join(backup.dir, 'files-current');
+          if (existsSync(files)) { rmSync(current, { recursive: true, force: true }); cpSync(files, current, { recursive: true }); }
+        });
+        await step('restart_previous', restart);
+        await step('health_previous', () => healthLoop(config, fetchFn, deps));
+        record.state = 'rolled_back'; record.rolled_back = true;
+        await audit({ at: now().toISOString(), event: 'updater.rolled_back', version: manifest.version, from_version: config.currentVersion, backup: backup.dir });
+      } catch (re) {
+        record.detail += `; rollback also failed: ${String(re?.message ?? re).slice(0, 500)}`;
+        await audit({ at: now().toISOString(), event: 'updater.rollback_failed', version: manifest.version, detail: record.detail });
+      }
+    }
+    record.finished_at = now().toISOString();
+    const err = new Error(record.detail); err.record = record; throw err;
+  }
 }
 
 export async function loadConfig(path) {
   const raw = JSON.parse(await readFile(path, 'utf8'));
-  return { mode: 'off', requireBackup: true, allowAirgappedImport: true, ...raw };
+  return { mode: 'off', requireBackup: true, allowAirgappedImport: false, autoRollback: true, channel: 'stable', ...raw };
 }
 
 async function main(argv) {
@@ -264,7 +517,7 @@ async function main(argv) {
   if (command === 'status') { console.log(JSON.stringify({ currentVersion: config.currentVersion, mode: config.mode, feedConfigured: Boolean(config.feedUrl) })); return 0; }
   if (command === 'check' || command === 'apply') {
     const { manifest, fetchPackage } = await pullFromFeed(config);
-    assertNotRollback(manifest, config.currentVersion, { allowDowngradeOverride: config.allowDowngradeOverride === true });
+    assertNotRollback(manifest, config.currentVersion, { allowDowngradeOverride: config.allowDowngradeOverride === true, currentSequence: config.currentSequence ?? 0, channel: config.channel ?? null });
     const decision = decideMode(config, manifest);
     console.log(JSON.stringify({ event: 'updater.available', version: manifest.version, decision }));
     if (command === 'check' || decision.action !== 'apply') return 0;
@@ -273,7 +526,7 @@ async function main(argv) {
   }
   if (command === 'import') {
     if (!arg) throw new Error('usage: updater.mjs import <bundle-file>');
-    const { manifest, pkg } = parseAirGappedBundle(await readFile(arg, 'utf8'), config);
+    const { manifest, pkg } = parseAirGappedBundle(await readFile(arg), config);
     const record = await applyUpdate({ config, manifest, pkg });
     console.log(JSON.stringify(record)); return 0;
   }

@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { assertWebhookUrl, redactDiagnostics, redactText, validateAttachment, webhookSignature } from '../src/settings/support-centre-core';
+import { assertAttachmentContent, assertWebhookUrl, containsEicar, redactDiagnostics, redactText, sniffAttachment, validateAttachment, webhookSignature } from '../src/settings/support-centre-core';
 
 describe('support centre core (9704)', () => {
   it('acceptance: diagnostics are secret-redacted, including nested and extra patterns', () => {
@@ -30,5 +30,14 @@ describe('support centre core (9704)', () => {
     expect(() => assertWebhookUrl('http://support.example.com/hook')).toThrow(/https/);
     expect(() => assertWebhookUrl('https://127.0.0.1/hook')).toThrow(/private/);
     expect(() => assertWebhookUrl('https://192.168.1.5/hook')).toThrow(/private/);
+  });
+  it('attachments are magic-byte checked and EICAR is always refused', () => {
+    const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from('rest')]);
+    expect(sniffAttachment(png)).toBe('png');
+    expect(() => assertAttachmentContent('image/png', png)).not.toThrow();
+    expect(() => assertAttachmentContent('image/png', Buffer.from('%PDF-1.7 fake'))).toThrow(/magic-byte/);
+    expect(() => assertAttachmentContent('application/json', Buffer.from('not json'))).toThrow(/JSON/);
+    expect(containsEicar(Buffer.from('X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*'))).toBe(true);
+    expect(containsEicar(png)).toBe(false);
   });
 });
