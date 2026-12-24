@@ -361,6 +361,27 @@ BEGIN
   IF def = before THEN RAISE EXCEPTION 'fa_rules: anchors not found'; END IF;
   EXECUTE def;
 
+  -- fleet_extend_booking: bookings are site-scoped now; the child carries the
+  -- parent site/region and the assignment link (was: global, no assignment).
+  def := pg_get_functiondef('public.fleet_extend_booking(uuid,date)'::regprocedure); before := def;
+  def := replace(def, 'public.reg_require_grant(''car_dispatcher'', NULL, ''create'')',
+                      'public.reg_require_grant(''car_dispatcher'', r.region_id, ''create'')');
+  def := replace(def, 'public.reg_entry_holders(''car_dispatcher'', NULL)',
+                      'public.reg_entry_holders(''car_dispatcher'', r.region_id)');
+  def := replace(def, 'RETURN public.reg_save_record(''car_dispatcher'', NULL, NULL, NULL, ''booking''',
+                      'RETURN public.reg_save_record(''car_dispatcher'', NULL, NULL, cur.site_id, ''booking''');
+  def := replace(def, '''procurement_record_id'', cur.data ->> ''procurement_record_id'', ''site_id''',
+                      '''assignment_record_id'', cur.data ->> ''assignment_record_id'', ''procurement_record_id'', cur.data ->> ''procurement_record_id'', ''site_id''');
+  IF def = before THEN RAISE EXCEPTION 'fleet_extend_booking: anchors not found'; END IF;
+  EXECUTE def;
+
+  -- fin_top_up: the child advance keeps the assignment link too.
+  def := pg_get_functiondef('public.fin_top_up(uuid,numeric,date)'::regprocedure); before := def;
+  def := replace(def, '''procurement_record_id'', cur.data ->> ''procurement_record_id'', ''advance_scope''',
+                      '''assignment_record_id'', cur.data ->> ''assignment_record_id'', ''procurement_record_id'', cur.data ->> ''procurement_record_id'', ''advance_scope''');
+  IF def = before THEN RAISE EXCEPTION 'fin_top_up: anchor not found'; END IF;
+  EXECUTE def;
+
   -- fa_after: field_assignments approval opens drafts + readiness; booking/advance
   -- approval syncs by either link; unified Outbox events on approval/closure.
   def := pg_get_functiondef('public.fa_after()'::regprocedure); before := def;

@@ -55,10 +55,11 @@ async function scopedActor(modules: string[], projects: string[]): Promise<Actor
   }
   const asg = await db.query('SELECT id FROM user_role_assignments WHERE user_id = $1', [a.user.id]);
   for (const row of asg.rows) {
-    await db.query('UPDATE user_role_assignments SET project_scope_enforced = true WHERE id = $1', [row.id]);
+    // projects first: assignment_scope_check refuses enforcing scope with none
     for (const p of projects) {
       await db.query('INSERT INTO user_role_assignment_projects (assignment_id, project_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [row.id, p]);
     }
+    await db.query('UPDATE user_role_assignments SET project_scope_enforced = true WHERE id = $1', [row.id]);
   }
   return a;
 }
@@ -73,7 +74,7 @@ async function seedRecord(key: string, rt: string | null, site: string | null, m
     const r = await db.query(
       `INSERT INTO register_records (entity_id, register_key, record_type, site_id, region_id, is_global, is_current, state, data)
        VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, false, 'entry', $6::jsonb) RETURNING id, entity_id`,
-      [key, rt, site, site ? R : null, site === null, JSON.stringify({ demix_marker: marker })]);
+      [key, rt, site, site ? R : null, site === null, JSON.stringify({ demix_marker: marker, rfd_date: '2026-01-01' })]);
     await db.query('COMMIT');
     return r.rows[0] as { id: string; entity_id: string };
   } catch (e) {

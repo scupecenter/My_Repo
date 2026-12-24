@@ -26,6 +26,24 @@ UPDATE register_definitions d SET
  WHERE d.owner_unit IS NULL OR d.register_class IS NULL;
 ALTER TABLE register_definitions ALTER COLUMN owner_unit SET NOT NULL;
 ALTER TABLE register_definitions ALTER COLUMN register_class SET NOT NULL;
+-- Later inserts (admin-defined custom registers) name neither column: derive
+-- the same deterministic owner/class instead of failing the NOT NULL.
+CREATE OR REPLACE FUNCTION public.reg_definition_owner_defaults() RETURNS trigger
+LANGUAGE plpgsql VOLATILE SET search_path = pg_catalog, public AS $$
+BEGIN
+  NEW.owner_unit := coalesce(nullif(NEW.owner_unit, ''), nullif(NEW.rules ->> 'owner_unit', ''),
+    CASE WHEN NEW.module_key = 'pmo' OR NEW.module_key LIKE 'pmo.%' THEN 'PMO'
+         ELSE upper(NEW.module_key) END);
+  NEW.register_class := coalesce(nullif(NEW.register_class, ''),
+    CASE WHEN NEW.owner_unit = 'PMO' THEN 'pmo-central'
+         WHEN NEW.site_scoped THEN 'project-site'
+         ELSE 'global-master' END);
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS a_reg_definition_owner_defaults ON register_definitions;
+CREATE TRIGGER a_reg_definition_owner_defaults
+  BEFORE INSERT OR UPDATE OF owner_unit, register_class, module_key, site_scoped, rules
+  ON register_definitions FOR EACH ROW EXECUTE FUNCTION public.reg_definition_owner_defaults();
 DO $$ BEGIN
   ALTER TABLE register_definitions ADD CONSTRAINT register_definitions_class_check
     CHECK (register_class IN ('pmo-central', 'project-site', 'global-master'));

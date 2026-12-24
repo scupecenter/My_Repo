@@ -160,8 +160,11 @@ UPDATE register_fields SET applies_to_types = ARRAY['company']
  WHERE register_key = 'contractors' AND code IN ('contractor_name', 'company_type', 'company_status');
 UPDATE register_fields SET applies_to_types = ARRAY['team']
  WHERE register_key = 'contractors'
-   AND code IN ('team_name', 'team_type', 'contractor', 'specialization', 'more_specializations',
+   AND code IN ('team_name', 'team_type', 'specialization', 'more_specializations',
                 'safety_cert_expiry', 'team_lead_user', 'team_status');
+-- a contract record names its company through the same contractor field
+UPDATE register_fields SET applies_to_types = ARRAY['team', 'contract']
+ WHERE register_key = 'contractors' AND code = 'contractor';
 UPDATE register_fields SET applies_to_types = ARRAY['contract']
  WHERE register_key = 'contractors'
    AND code IN ('contract_scopes', 'contract_status', 'contract_ref', 'contract_start', 'contract_end');
