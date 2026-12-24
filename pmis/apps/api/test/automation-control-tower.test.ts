@@ -189,4 +189,62 @@ describe('engine conflict runtime completeness (item 29 acceptance)', () => {
     expect(web).toContain('at-engine-conflict-policy');
     expect(web).toContain('at-engine-dispatch-plan');
   });
+
+  it('database emit/dispatch/drain are gated by the tower switch, fail-closed, pending, audited (999995)', () => {
+    const root = join(__dirname, '..', '..', '..');
+    const mig = readFileSync(join(root, 'apps/api/prisma/migrations/999995_automation_tower_emit_gate/migration.sql'), 'utf8');
+    const mirror = readFileSync(join(root, 'db/sql/999995_automation_tower_emit_gate.sql'), 'utf8');
+    expect(mirror).toBe(mig);
+    // Numbering: lexicographically after the final bodies it patches
+    // (99990 tower cfg, 99994 drain), before 99999/9999 catalogue.
+    expect('999995_automation_tower_emit_gate' > '99994_integration_circuit_deadletter').toBe(true);
+    expect('999995_automation_tower_emit_gate' > '99990_engine_priority_defaults_derive_gate').toBe(true);
+    expect('999995_automation_tower_emit_gate' < '99999_arch46_upload_ai_memory').toBe(true);
+    const registry = readFileSync(join(root, 'docs/reference/migration-reservations.md'), 'utf8');
+    expect(registry).toContain('| 999995 | automation_tower_emit_gate | #4425');
+    expect(registry).toContain('| 99990 | engine_priority_defaults_derive_gate | #4425');
+    // One gate helper: tower master, automation_flows engine, and
+    // unreadable tower settings all suppress, fail-closed.
+    expect(mig).toContain('automation_tower_flows_gate()');
+    expect(mig).toContain("'tower_master_disabled'");
+    expect(mig).toContain("'automation_flows_disabled'");
+    expect(mig).toContain("'tower_settings_unreadable'");
+    expect(mig).toContain('EXCEPTION WHEN OTHERS');
+    expect(mig).toContain("cfg -> 'engines' -> 'automation_flows' ->> 'enabled'");
+    // All three doors patched in place on their stored text, never
+    // rebuilt from an old copy; a missing anchor fails loudly.
+    for (const door of [
+      'public.automation_emit_dispatch(text,text,jsonb,text)',
+      'public.automation_emit_event(text,text,jsonb,text)',
+      'public.automation_outbox_drain(integer)',
+    ]) expect(mig).toContain(`pg_get_functiondef('${door}'::regprocedure)`);
+    expect(mig).toContain('tower gate anchor was not found');
+    expect(mig).not.toContain('CREATE OR REPLACE FUNCTION automation_emit_event');
+    expect(mig).not.toContain('CREATE OR REPLACE FUNCTION automation_emit_dispatch');
+    expect(mig).not.toContain('CREATE OR REPLACE FUNCTION automation_outbox_drain');
+    // Dispatch: suppressed before any flow fires, audited once per
+    // occurrence, same suppressed/decision/reason shape as the resolver.
+    expect(mig).toContain("'automation_event_suppressed'");
+    expect(mig).toContain("'status', 'suppressed', 'suppressed', true");
+    expect(mig).toContain("'decision', 'suppressed', 'reason', tower_gate ->> 'reason'");
+    // Emit: synchronous dispatch only while the gate allows the engine;
+    // suppressed with event_intake on queues the occurrence pending in
+    // the one Outbox instead of firing or losing it.
+    expect(mig).toContain("AND coalesce((tower_gate ->> 'allowed')::boolean, false) THEN");
+    expect(mig).toContain('queue the');
+    expect(mig).toContain('event queued pending');
+    expect(mig).toContain("'tower_gate', tower_gate");
+    // Drain: gate before the orchestration switches and the dead-letter
+    // auto-replay, queued rows stay pending, suppression audited
+    // (throttled), and a mid-drain flip leaves the row pending untouched
+    // instead of marking it done on an empty errors list.
+    expect(mig).toContain('no dead letter auto-replays');
+    expect(mig).toContain("'pending', (SELECT count(*) FROM public.automation_event_outbox WHERE status = 'pending')");
+    expect(mig).toContain("res ->> 'status' IN ('suppressed', 'off')");
+    expect(mig).toContain('never done, never dead');
+    expect(mig.indexOf("res ->> 'status' IN ('suppressed', 'off')"))
+      .toBeLessThan(mig.lastIndexOf("jsonb_array_length(res -> 'errors')"));
+    // Helper grants restated, PUBLIC has nothing.
+    expect(mig).toContain('REVOKE ALL ON FUNCTION public.automation_tower_flows_gate() FROM PUBLIC');
+  });
 });
