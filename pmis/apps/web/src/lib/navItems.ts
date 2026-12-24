@@ -30,7 +30,7 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'ste
   { key: 'pmo_command_center', to: '/pmo/command-center', icon: 'dashboard', group: 'registers' },
   // Ask (3210/9939): drawn only while the one Ask gate (useAskGate) is visible (Shell and the command palette filter it otherwise)
   { key: 'ask', to: '/ask', icon: 'ask', group: 'ai' },
-  { key: 'messages', to: '/messages', icon: 'message', group: 'connect' },
+  { key: 'messages', to: '/connect/chat', icon: 'message', group: 'connect' },
   // 0.15.1661: the AI screen (one tab per feature); opens for anyone with the ai module view right
   { key: 'ai', to: '/ai', icon: 'message', group: 'ai' },
   { key: 'sites', to: '/sites', icon: 'site', group: 'site_register' },
