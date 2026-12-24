@@ -98,11 +98,13 @@ describe('Cross-Control Change Impact acceptance (item 30, 6/6)', () => {
     expect(card.missing_sources).toEqual([]);
     expect(card.counts).toEqual({ baseline: 1, risk: 1, allocation: 1, change: 0, total: 3 });
     expect(card.sources.baseline.state).toBe('present');
+    expect(card.complete).toBe(true); expect(card.truncated).toBe(false);
   });
   it('2/6 a missing source is explicit, never a silent zero, approval stays required', () => {
     const card = crossControlCard([{ depth: 1, nodes: [anchor, n('r', 'risks')] }]);
     expect(card.missing_sources).toEqual(['baseline', 'allocation']);
     expect(card.sources.baseline).toEqual({ state: 'missing', nodes: [] });
+    expect(card.complete).toBe(false);
     expect(card.approval_required).toBe(true);
   });
   it('3/6 the same node reached by many paths is counted once', () => {
@@ -125,11 +127,19 @@ describe('Cross-Control Change Impact acceptance (item 30, 6/6)', () => {
     expect(card.counts).toEqual({ baseline: 0, risk: 0, allocation: 0, change: 0, total: 2 });
     const titled = crossControlCard([{ depth: 1, nodes: [anchor, n('t', null, 'Schedule baseline')] }]);
     expect(titled.baseline).toHaveLength(1);
+    const ambiguous = crossControlCard([{ depth: 1, nodes: [anchor, n('u', null, 'Risk cost allocation')] }]);
+    expect(ambiguous.counts.baseline + ambiguous.counts.risk + ambiguous.counts.allocation).toBe(1);
+    expect(ambiguous.complete).toBe(false);
   });
   it('6/6 change nodes are named and the summary states counts before approval', () => {
     const card = crossControlCard([{ depth: 1, nodes: [anchor, n('c', 'change-requests'), n('b', 'cost-baseline')] }]);
     expect(card.change.map((x) => x.key)).toEqual(['c']);
     expect(card.summary).toContain('Baseline 1, risk 0, allocation 0');
     expect(card.summary).toContain('approval required before Change Request approval');
+    const capped = crossControlCard([{ depth: 1, nodes: [anchor, n('b', 'pmo-baseline'), n('r', 'pmo-risk'), n('al', 'pmo-allocation')] }], { truncated: true });
+    expect(capped.missing_sources).toEqual([]);
+    expect(capped.complete).toBe(false); expect(capped.truncated).toBe(true);
+    expect(capped.approval_required).toBe(true);
+    expect(capped.summary).toContain('impact paths capped, card incomplete');
   });
 });

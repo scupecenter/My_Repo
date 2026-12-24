@@ -109,12 +109,17 @@ export function traceValue(field: string, value: string, triggers: ImpactTrigger
   return steps;
 }
 
+export type CrossControlSourceKey = 'baseline' | 'risk' | 'allocation';
 export interface CrossControlSource { state: 'present' | 'missing'; nodes: ImpactNode[] }
 export interface CrossControlCard {
   baseline: ImpactNode[]; risk: ImpactNode[]; allocation: ImpactNode[]; change: ImpactNode[];
-  sources: { baseline: CrossControlSource; risk: CrossControlSource; allocation: CrossControlSource };
-  missing_sources: string[];
+  sources: Record<CrossControlSourceKey, CrossControlSource>;
+  missing_sources: CrossControlSourceKey[];
   counts: { baseline: number; risk: number; allocation: number; change: number; total: number };
+  /** True only when every source was reached and the impact paths were not capped. */
+  complete: boolean;
+  /** True when the impact paths hit their cap, so a 'missing' source is unproven, not absent. */
+  truncated: boolean;
   approval_required: boolean; summary: string;
 }
 const CROSS_CONTROL_REGISTERS: Record<'baseline' | 'risk' | 'allocation', string[]> = {
@@ -127,16 +132,23 @@ const CROSS_CONTROL_REGISTERS: Record<'baseline' | 'risk' | 'allocation', string
  * baseline, risk and allocation impact already reached by the permission-
  * filtered impact paths (live sources only, no second register or engine).
  * A source with no reached node is an explicit 'missing' state, never a
- * silent zero, and a missing source keeps approval required so a Change
- * Request is never approved on an incomplete card.
+ * silent zero, and a missing source (or capped impact paths, which leave a
+ * source unproven rather than absent) makes the card incomplete and keeps
+ * approval required, so a Change Request is never approved on an incomplete
+ * card. A register-less node whose title matches several sources counts
+ * once, for the first matching source, so one ambiguous title cannot mark
+ * every source present.
  */
-export function crossControlCard(paths: ImpactPath[]): CrossControlCard {
+export function crossControlCard(paths: ImpactPath[], opts: { truncated?: boolean } = {}): CrossControlCard {
   const nodes = new Map<string, ImpactNode>();
   for (const p of paths) for (const n of p.nodes.slice(1)) nodes.set(n.key, n);
   const all = [...nodes.values()];
-  const pick = (source: 'baseline' | 'risk' | 'allocation', re: RegExp) => all.filter((n) =>
-    (n.register_key !== null && CROSS_CONTROL_REGISTERS[source].includes(n.register_key))
-    || (n.register_key === null && re.test(`${n.kind} ${n.title}`.toLowerCase())));
+  const claimed = new Set<string>();
+  const pick = (source: CrossControlSourceKey, re: RegExp) => all.filter((n) => {
+    if (n.register_key !== null) return CROSS_CONTROL_REGISTERS[source].includes(n.register_key);
+    if (claimed.has(n.key) || !re.test(`${n.kind} ${n.title}`.toLowerCase())) return false;
+    claimed.add(n.key); return true;
+  });
   const baseline = pick('baseline', /baseline|schedule|cost/);
   const risk = pick('risk', /risk|issue/);
   const allocation = pick('allocation', /allocation|resource/);
@@ -149,13 +161,17 @@ export function crossControlCard(paths: ImpactPath[]): CrossControlCard {
     risk: { state: risk.length ? 'present' as const : 'missing' as const, nodes: risk },
     allocation: { state: allocation.length ? 'present' as const : 'missing' as const, nodes: allocation },
   };
-  const missing_sources = Object.entries(sources).filter(([, s]) => s.state === 'missing').map(([k]) => k);
-  const approval_required = baseline.length + risk.length + allocation.length > 0 || missing_sources.length > 0;
-  return { baseline, risk, allocation, change, sources, missing_sources,
+  const missing_sources = (Object.entries(sources) as [CrossControlSourceKey, CrossControlSource][])
+    .filter(([, s]) => s.state === 'missing').map(([k]) => k);
+  const truncated = opts.truncated === true;
+  const complete = missing_sources.length === 0 && !truncated;
+  const approval_required = baseline.length + risk.length + allocation.length > 0 || !complete;
+  return { baseline, risk, allocation, change, sources, missing_sources, complete, truncated,
     counts: { baseline: baseline.length, risk: risk.length, allocation: allocation.length,
       change: change.length, total: all.length },
     approval_required,
     summary: `Baseline ${baseline.length}, risk ${risk.length}, allocation ${allocation.length}`
       + (missing_sources.length ? `; missing source(s): ${missing_sources.join(', ')}` : '')
+      + (truncated ? '; impact paths capped, card incomplete' : '')
       + `; approval ${approval_required ? 'required' : 'not required'} before Change Request approval.` };
 }
