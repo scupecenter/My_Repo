@@ -1,0 +1,157 @@
+-- 9703_onprem_pull_updater: On-Prem Pull Updater (items 118-123, decision 559).
+-- Mirror: db/sql/9703_onprem_pull_updater.sql (kept byte-identical).
+-- A host service OUTSIDE the API (tools/updater) pulls a signed manifest and
+-- package from updater.feed_url, or imports one air-gapped bundle file; both
+-- paths verify Ed25519 + SHA-256 and refuse older versions (anti-rollback).
+-- This migration adds only the record: updater_runs (one row per check,
+-- approval, import and host-reported apply), updater_events (the Outbox the
+-- Automation Tower consumes; no private cron), the updater.* settings-engine
+-- keys (sensitive ones off/empty by default) and definer doors. Additive,
+-- SAFE TO REPEAT. 9703 sorts after 9640 (settings engine) and before the
+-- 9997 RLS policy sweep / 9998 definer patch, so those stay final.
+SELECT set_config('app.region_ids', '*', true);
+
+CREATE TABLE IF NOT EXISTS public.updater_runs (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  kind text NOT NULL CHECK (kind IN ('check','approve','import','apply','rollback')),
+  state text NOT NULL CHECK (state IN ('available','awaiting_approval','approved','started','succeeded','failed','rolled_back','refused')),
+  from_version text,
+  to_version text NOT NULL,
+  source text NOT NULL DEFAULT 'pull' CHECK (source IN ('pull','airgapped','host_report')),
+  detail text,
+  actor_id uuid,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  finished_at timestamptz
+);
+CREATE INDEX IF NOT EXISTS updater_runs_created ON public.updater_runs (created_at DESC);
+
+CREATE TABLE IF NOT EXISTS public.updater_events (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  event text NOT NULL CHECK (event IN ('updater.available','updater.started','updater.succeeded','updater.failed','updater.rolled_back')),
+  run_id uuid REFERENCES public.updater_runs(id),
+  payload jsonb NOT NULL DEFAULT '{}'::jsonb,
+  dedupe_key text NOT NULL UNIQUE,
+  occurred_at timestamptz NOT NULL DEFAULT now(),
+  processed_at timestamptz,
+  attempts int NOT NULL DEFAULT 0,
+  last_error text
+);
+CREATE INDEX IF NOT EXISTS updater_events_due ON public.updater_events (id) WHERE processed_at IS NULL;
+
+ALTER TABLE public.updater_runs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.updater_runs FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.updater_events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.updater_events FORCE ROW LEVEL SECURITY;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.updater_runs, public.updater_events TO pmis_definer;
+GRANT SELECT, UPDATE, DELETE ON public.updater_runs, public.updater_events TO pmis_reset_owner;
+REVOKE ALL ON public.updater_runs, public.updater_events FROM PUBLIC;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN EXECUTE 'REVOKE ALL ON public.updater_runs, public.updater_events FROM sham_app'; END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN EXECUTE 'REVOKE ALL ON public.updater_runs, public.updater_events FROM pmis_app'; END IF;
+END $$;
+
+INSERT INTO public.settings (key, value, description, updated_at) VALUES
+  ('updater.mode', '"off"'::jsonb, 'Pull updater mode: off, manual_approve or auto_in_window. Off by default; nothing is pulled or applied while off.', now()),
+  ('updater.feed_url', '""'::jsonb, 'HTTPS URL of the signed update manifest the host updater pulls from. Empty by default.', now()),
+  ('updater.maintenance_window', '{"days":[],"start":"01:00","end":"05:00"}'::jsonb, 'Maintenance window for auto_in_window mode (host local time).', now()),
+  ('updater.require_backup', 'true'::jsonb, 'A full backup is taken before any update change; a failed backup stops the update.', now()),
+  ('updater.allow_airgapped_import', 'true'::jsonb, 'Allow importing one signed air-gapped bundle file with the same verification as the pull path.', now()),
+  ('updater.signing_public_key', '""'::jsonb, 'Ed25519 public key (PEM) that must verify every update manifest. Empty refuses every package.', now()),
+  ('updater.current_version', '""'::jsonb, 'Installed version reported by the host updater; anti-rollback compares against it.', now()),
+  ('updater.approved_version', '""'::jsonb, 'Version the customer admin approved in manual_approve mode.', now()),
+  ('updater.report_token_hash', '""'::jsonb, 'SHA-256 hash of the host updater report token. The token itself is never stored.', now())
+ON CONFLICT (key) DO NOTHING;
+
+INSERT INTO public.settings_registry
+  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+  ('updater.mode', 'updater', 'text', '"off"'::jsonb, 'admin_save_setting', '/admin/settings/data/updater', 'Pull updater mode: off, manual_approve or auto_in_window. Off by default; nothing is pulled or applied while off.', 'settings registry updater key (9703)', now(), ARRAY['global'], '{}'::jsonb, '{"control":"text","section":"data/updater","label_en":"updater.mode","label_ar":"updater.mode"}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/data/updater","en":"On-prem pull updater","ar":"التحديث عن بُعد"},{"surface":"api","route":"updater","en":"Host updater report and approval","ar":"تقرير واعتماد المحدّث"}]'::jsonb),
+  ('updater.feed_url', 'updater', 'text', '""'::jsonb, 'admin_save_setting', '/admin/settings/data/updater', 'HTTPS URL of the signed update manifest the host updater pulls from. Empty by default.', 'settings registry updater key (9703)', now(), ARRAY['global'], '{}'::jsonb, '{"control":"text","section":"data/updater","label_en":"updater.feed_url","label_ar":"updater.feed_url"}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/data/updater","en":"On-prem pull updater","ar":"التحديث عن بُعد"},{"surface":"api","route":"updater","en":"Host updater report and approval","ar":"تقرير واعتماد المحدّث"}]'::jsonb),
+  ('updater.maintenance_window', 'updater', 'object', '{"days":[],"start":"01:00","end":"05:00"}'::jsonb, 'admin_save_setting', '/admin/settings/data/updater', 'Maintenance window for auto_in_window mode (host local time).', 'settings registry updater key (9703)', now(), ARRAY['global'], '{}'::jsonb, '{"control":"object","section":"data/updater","label_en":"updater.maintenance_window","label_ar":"updater.maintenance_window"}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/data/updater","en":"On-prem pull updater","ar":"التحديث عن بُعد"},{"surface":"api","route":"updater","en":"Host updater report and approval","ar":"تقرير واعتماد المحدّث"}]'::jsonb),
+  ('updater.require_backup', 'updater', 'bool', 'true'::jsonb, 'admin_save_setting', '/admin/settings/data/updater', 'A full backup is taken before any update change; a failed backup stops the update.', 'settings registry updater key (9703)', now(), ARRAY['global'], '{}'::jsonb, '{"control":"bool","section":"data/updater","label_en":"updater.require_backup","label_ar":"updater.require_backup"}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/data/updater","en":"On-prem pull updater","ar":"التحديث عن بُعد"},{"surface":"api","route":"updater","en":"Host updater report and approval","ar":"تقرير واعتماد المحدّث"}]'::jsonb),
+  ('updater.allow_airgapped_import', 'updater', 'bool', 'true'::jsonb, 'admin_save_setting', '/admin/settings/data/updater', 'Allow importing one signed air-gapped bundle file with the same verification as the pull path.', 'settings registry updater key (9703)', now(), ARRAY['global'], '{}'::jsonb, '{"control":"bool","section":"data/updater","label_en":"updater.allow_airgapped_import","label_ar":"updater.allow_airgapped_import"}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/data/updater","en":"On-prem pull updater","ar":"التحديث عن بُعد"},{"surface":"api","route":"updater","en":"Host updater report and approval","ar":"تقرير واعتماد المحدّث"}]'::jsonb),
+  ('updater.signing_public_key', 'updater', 'text', '""'::jsonb, 'admin_save_setting', '/admin/settings/data/updater', 'Ed25519 public key (PEM) that must verify every update manifest. Empty refuses every package.', 'settings registry updater key (9703)', now(), ARRAY['global'], '{}'::jsonb, '{"control":"text","section":"data/updater","label_en":"updater.signing_public_key","label_ar":"updater.signing_public_key"}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/data/updater","en":"On-prem pull updater","ar":"التحديث عن بُعد"},{"surface":"api","route":"updater","en":"Host updater report and approval","ar":"تقرير واعتماد المحدّث"}]'::jsonb),
+  ('updater.current_version', 'updater', 'text', '""'::jsonb, 'admin_save_setting', '/admin/settings/data/updater', 'Installed version reported by the host updater; anti-rollback compares against it.', 'settings registry updater key (9703)', now(), ARRAY['global'], '{}'::jsonb, '{"control":"text","section":"data/updater","label_en":"updater.current_version","label_ar":"updater.current_version"}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/data/updater","en":"On-prem pull updater","ar":"التحديث عن بُعد"},{"surface":"api","route":"updater","en":"Host updater report and approval","ar":"تقرير واعتماد المحدّث"}]'::jsonb),
+  ('updater.approved_version', 'updater', 'text', '""'::jsonb, 'admin_save_setting', '/admin/settings/data/updater', 'Version the customer admin approved in manual_approve mode.', 'settings registry updater key (9703)', now(), ARRAY['global'], '{}'::jsonb, '{"control":"text","section":"data/updater","label_en":"updater.approved_version","label_ar":"updater.approved_version"}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/data/updater","en":"On-prem pull updater","ar":"التحديث عن بُعد"},{"surface":"api","route":"updater","en":"Host updater report and approval","ar":"تقرير واعتماد المحدّث"}]'::jsonb),
+  ('updater.report_token_hash', 'updater', 'text', '""'::jsonb, 'admin_save_setting', '/admin/settings/data/updater', 'SHA-256 hash of the host updater report token. The token itself is never stored.', 'settings registry updater key (9703)', now(), ARRAY['global'], '{}'::jsonb, '{"control":"text","section":"data/updater","label_en":"updater.report_token_hash","label_ar":"updater.report_token_hash"}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/data/updater","en":"On-prem pull updater","ar":"التحديث عن بُعد"},{"surface":"api","route":"updater","en":"Host updater report and approval","ar":"تقرير واعتماد المحدّث"}]'::jsonb)
+ON CONFLICT (key) DO NOTHING;
+
+-- One Outbox row + the Automation Tower intake (guarded: absent intake never fails the write).
+CREATE OR REPLACE FUNCTION public.updater_emit(p_event text, p_run uuid, p_payload jsonb) RETURNS void
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v_dedupe text := p_event || ':' || coalesce(p_run::text, md5(p_payload::text)) || ':' || extract(epoch FROM clock_timestamp())::bigint::text;
+BEGIN
+  INSERT INTO public.updater_events (event, run_id, payload, dedupe_key) VALUES (p_event, p_run, coalesce(p_payload, '{}'::jsonb), v_dedupe)
+  ON CONFLICT (dedupe_key) DO NOTHING;
+  IF to_regprocedure('public.automation_emit_event(text,text,text,text)') IS NOT NULL THEN
+    BEGIN
+      PERFORM public.automation_emit_event('updater', p_event, coalesce(p_run::text, p_event), v_dedupe);
+    EXCEPTION WHEN OTHERS THEN NULL; -- the Outbox row above is the durable record
+    END;
+  END IF;
+END $$;
+
+-- Record one run. A signed-in System Admin (approval/import in the API) or the
+-- host report door (the API verified the report token hash first and calls
+-- under the updater_report job context) — nobody else.
+CREATE OR REPLACE FUNCTION public.updater_record(p_kind text, p_state text, p_from text, p_to text, p_source text, p_detail text, p_reason text)
+RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v_id uuid; v_event text;
+BEGIN
+  IF NOT (coalesce(public.app_actor_is_system_admin(), false) OR public.app_actor() IS NULL) THEN -- no-actor = the API host-report door, which verified the report token hash before calling; EXECUTE is granted to the app role only
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only a System Admin or the host updater records update runs.'));
+  END IF;
+  IF p_kind NOT IN ('check','approve','import','apply','rollback') OR p_state NOT IN ('available','awaiting_approval','approved','started','succeeded','failed','rolled_back','refused') THEN
+    PERFORM public.wfe_err1('/state', 'invalid', 'Unknown updater run kind or state.');
+  END IF;
+  INSERT INTO public.updater_runs (kind, state, from_version, to_version, source, detail, actor_id, finished_at)
+  VALUES (p_kind, p_state, p_from, p_to, coalesce(p_source, 'pull'), left(p_detail, 2000), public.app_actor(),
+          CASE WHEN p_state IN ('succeeded','failed','rolled_back','refused','approved') THEN now() END)
+  RETURNING id INTO v_id;
+  v_event := CASE p_state WHEN 'available' THEN 'updater.available' WHEN 'awaiting_approval' THEN 'updater.available'
+    WHEN 'approved' THEN 'updater.available' WHEN 'started' THEN 'updater.started' WHEN 'succeeded' THEN 'updater.succeeded'
+    WHEN 'rolled_back' THEN 'updater.rolled_back' ELSE 'updater.failed' END;
+  PERFORM public.updater_emit(v_event, v_id, jsonb_build_object('kind', p_kind, 'state', p_state, 'from_version', p_from, 'to_version', p_to, 'source', p_source));
+  IF p_state = 'succeeded' THEN
+    UPDATE public.settings SET value = to_jsonb(p_to), updated_at = now() WHERE key = 'updater.current_version';
+  END IF;
+  PERFORM public.log_audit_write('updater_' || p_state, 'updater_run', v_id::text, NULL,
+    jsonb_build_object('kind', p_kind, 'from_version', p_from, 'to_version', p_to, 'source', p_source), coalesce(nullif(btrim(p_reason), ''), 'On-prem pull updater'));
+  RETURN jsonb_build_object('id', v_id, 'kind', p_kind, 'state', p_state, 'from_version', p_from, 'to_version', p_to, 'source', p_source);
+END $$;
+
+-- Admin read door: settings (never the report token hash), last runs, pending events.
+CREATE OR REPLACE FUNCTION public.updater_state() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF NOT coalesce(public.app_actor_is_system_admin(), false) THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only a System Admin manages the on-prem updater.'));
+  END IF;
+  RETURN jsonb_build_object(
+    'settings', coalesce((SELECT jsonb_object_agg(key, value) FROM public.settings WHERE key LIKE 'updater.%' AND key <> 'updater.report_token_hash'), '{}'::jsonb),
+    'report_token_set', coalesce((SELECT value <> '""'::jsonb FROM public.settings WHERE key = 'updater.report_token_hash'), false),
+    'runs', coalesce((SELECT jsonb_agg(r ORDER BY r.created_at DESC) FROM (
+      SELECT id, kind, state, from_version, to_version, source, detail, created_at, finished_at
+      FROM public.updater_runs ORDER BY created_at DESC LIMIT 50) r), '[]'::jsonb),
+    'pending_events', (SELECT count(*)::int FROM public.updater_events WHERE processed_at IS NULL));
+END $$;
+
+REVOKE ALL ON FUNCTION public.updater_emit(text, uuid, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.updater_record(text, text, text, text, text, text, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.updater_state() FROM PUBLIC;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION public.updater_record(text, text, text, text, text, text, text), public.updater_state() TO sham_app';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION public.updater_record(text, text, text, text, text, text, text), public.updater_state() TO pmis_app';
+  END IF;
+END $$;
+
+DO $$ BEGIN
+  IF to_regclass('public.audit_log') IS NOT NULL THEN
+    INSERT INTO public.audit_log (action, entity_type, entity_id, after, reason)
+    VALUES ('onprem_pull_updater_applied', 'workflow', NULL, jsonb_build_object('migration', 9703), 'On-Prem Pull Updater (migration 9703, items 118-123).');
+  END IF;
+END $$;

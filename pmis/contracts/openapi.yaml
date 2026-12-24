@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: Telecom Site Delivery Workspace EPM API
-  version: 0.15.12701
+  version: 0.15.9703
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9703 (2026-12-24, migration 9703, mirror `db/sql/9703_onprem_pull_updater.sql`): On-Prem Pull Updater (items 118-123): a host service outside the API pulls a signed manifest/package from `updater.feed_url` or imports one air-gapped bundle; Ed25519 + SHA-256, anti-rollback, compatibility, full backup, expand -> /health -> contract, automatic rollback, audit log. Settings-engine keys `updater.mode` (off by default), `feed_url`, `maintenance_window`, `require_backup`, `allow_airgapped_import`, `signing_public_key`, `current_version`, `approved_version`, `report_token_hash`. New paths `GET`/`PUT /settings/updater`, `POST /settings/updater/approve`, `POST /settings/updater/import`, `POST /updater/report` (host token hash). Events `updater.available/started/succeeded/failed/rolled_back` through the updater_events Outbox and the Automation Tower intake; no private cron. Additive.
     - 0.15.12701 (2026-12-23, migration 12701, mirror `db/sql/12701_auto02_04_automation_suite.sql`): AUTO-02 predictive SLA alerts (configurable lead hours, default 48/24, PTW/HSE/DLP/PMO-gate sources, existing Teams/Slack/in-app channels, signed single-use one-tap approval), AUTO-03 zero-touch signed compliance PDF packs on committee/stage-gate/project-closure decisions (minutes, attendance, decision, approval chain, audit), AUTO-04 nightly PMIS/ERP/Jira reconciliation reported only on difference. All off by default, settings in Settings > Alerts > Automation suite, Jira token sealed write-only. Additive.
     - 0.15.10140 (2026-12-22): Report visibility (migration 10140, mirror `db/sql/10140_report_visibility.sql`). Additive. Role visibility + PMO-type depth + single-engine reconciliation: `GET /reports/visibility` (memberships with per-portfolio depth, live type profile, role depths), `GET /reports/visibility/depth`, `GET /reports/visibility/reconciliation`, `POST /reports/visibility/reconciliation/runs`, `POST /reports/visibility/reconciliation/register`, `PUT /reports/visibility/roles/{level}`, `POST /reports/visibility/members`, `GET /reports/visibility/metrics/{key}/value` (the one PMO-09 dictionary door). New schemas ReportVisibility, PmoTypeDepth, RoleDepth, ReconciliationItem, ReconcileResult.
     - 0.15.99995 (2026-12-22, migration 99981, mirror `db/sql/99981_durable_job_queue.sql`): the one durable job engine on PostgreSQL, no Redis: `durable_jobs` queue with atomic FOR UPDATE SKIP LOCKED claim across worker processes, transactional enqueue with a unique (queue, idempotency_key), lease + heartbeat + claim-token fencing, restart recovery on lease expiry, exponential-backoff retry, dead letter with audit, admin alert and audited requeue, pg_notify wake-up with polling fallback, job_registry code durable_jobs seeded ON. No new path, operation, permission key or role; the existing loops keep their doors.
@@ -30799,6 +30800,113 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/updater:
+    get:
+      tags: [settings]
+      operationId: getUpdater
+      summary: On-prem pull updater settings, runs and pending events (System Admin only) (0.15.9703)
+      description: System Admin only (403 `action_forbidden` otherwise). The report token hash is never returned, only `report_token_set`.
+      x-db-path: updater_state
+      responses:
+        '200':
+          description: The updater state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UpdaterState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setUpdater
+      summary: Save updater.* settings (System Admin, reason, step-up, audited) (0.15.9703)
+      description: Writes each updater.* key through the one settings-engine door. `feed_url` must be https. Mode `off` by default.
+      x-step-up: true
+      x-db-path: admin_save_setting
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdaterSettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UpdaterState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/updater/approve:
+    post:
+      tags: [settings]
+      operationId: approveUpdate
+      summary: Approve one exact version for the host updater (System Admin, reason, step-up) (0.15.9703)
+      description: Manual-approve mode. A supplied manifest is verified (Ed25519, anti-rollback) and must name the approved version.
+      x-step-up: true
+      x-db-path: updater_record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdaterApproveInput'}
+      responses:
+        '201':
+          description: Approved run recorded.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UpdaterRun'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/updater/import:
+    post:
+      tags: [settings]
+      operationId: importUpdateBundle
+      summary: Validate one air-gapped bundle and approve its version (System Admin, reason, step-up) (0.15.9703)
+      description: Same Ed25519 + SHA-256 + anti-rollback checks as the pull path. The host service applies the bundle.
+      x-step-up: true
+      x-db-path: updater_record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdaterImportInput'}
+      responses:
+        '201':
+          description: Bundle validated and approved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UpdaterRun'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /updater/report:
+    post:
+      tags: [settings]
+      operationId: reportUpdaterRun
+      summary: Host updater reports a run (report-token hash proof, no session) (0.15.9703)
+      description: The `x-updater-token` header is compared by SHA-256 hash in constant time; the token itself is never stored. Records the run and emits the updater.* event to the Outbox.
+      x-db-path: updater_record
+      parameters:
+      - name: x-updater-token
+        in: header
+        required: true
+        schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdaterReportInput'}
+      responses:
+        '201':
+          description: Recorded.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UpdaterRun'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/guest-access:
     get:
       tags: [settings]
@@ -88042,6 +88150,74 @@ components:
               site_id: { type: [string, 'null'], format: uuid }
               region_id: { type: [integer, 'null'] }
         entity_types: { type: array, items: { type: string }, description: The types currently recorded. }
+    UpdaterRun:
+      type: object
+      description: '0.15.9703. One updater run (migration 9703).'
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [check, approve, import, apply, rollback] }
+        state: { type: string, enum: [available, awaiting_approval, approved, started, succeeded, failed, rolled_back, refused] }
+        from_version: { type: [string, 'null'] }
+        to_version: { type: string }
+        source: { type: string, enum: [pull, airgapped, host_report] }
+        detail: { type: [string, 'null'] }
+        created_at: { type: string, format: date-time }
+        finished_at: { type: [string, 'null'], format: date-time }
+    UpdaterState:
+      type: object
+      description: '0.15.9703. Updater settings (never the report token hash), last runs, pending Outbox events.'
+      required: [settings, report_token_set, runs, pending_events]
+      properties:
+        settings: { type: object, additionalProperties: true }
+        report_token_set: { type: boolean }
+        runs: { type: array, items: {$ref: '#/components/schemas/UpdaterRun'} }
+        pending_events: { type: integer }
+    UpdaterSettingsInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [mode, feed_url, maintenance_window, require_backup, allow_airgapped_import, signing_public_key]
+          properties:
+            mode: { type: string, enum: [off, manual_approve, auto_in_window] }
+            feed_url: { type: string, description: HTTPS manifest URL, empty by default. }
+            maintenance_window:
+              type: object
+              required: [days, start, end]
+              properties:
+                days: { type: array, items: { type: integer, minimum: 0, maximum: 6 } }
+                start: { type: string, pattern: '^\d{2}:\d{2}$' }
+                end: { type: string, pattern: '^\d{2}:\d{2}$' }
+            require_backup: { type: boolean }
+            allow_airgapped_import: { type: boolean }
+            signing_public_key: { type: string, description: Ed25519 public key PEM; empty refuses every package. }
+            report_token_hash: { type: string, pattern: '^([0-9a-f]{64})?$', description: SHA-256 of the host report token; the token itself is never stored. }
+    UpdaterApproveInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [version]
+          properties:
+            version: { type: string }
+            manifest: { type: object, additionalProperties: true, description: Optional signed manifest, verified when supplied. }
+            allow_downgrade_override: { type: boolean, description: Explicit customer-admin anti-rollback override. }
+    UpdaterImportInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [manifest, package_base64]
+          properties:
+            manifest: { type: object, additionalProperties: true }
+            package_base64: { type: string }
+            allow_downgrade_override: { type: boolean }
+    UpdaterReportInput:
+      type: object
+      required: [event, version]
+      properties:
+        event: { type: string, enum: [updater.available, updater.started, updater.succeeded, updater.failed, updater.rolled_back] }
+        version: { type: string }
+        from_version: { type: [string, 'null'] }
+        state: { type: string, enum: [available, started, succeeded, failed, rolled_back] }
+        detail: { type: [string, 'null'] }
     SupportAccessSetting:
       type: object
       description: '0.15.191. The support access setting (`security.support_access`, migration 0291).'

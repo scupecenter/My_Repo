@@ -1,0 +1,16 @@
+# On-Prem Pull Updater (items 118-123, migration 9703)
+
+- Host service outside the API (`tools/updater`, systemd + Docker overlay):
+  pulls a signed manifest/package from `updater.feed_url` (HTTPS only) or
+  imports one air-gapped bundle file; Ed25519 + SHA-256 verification,
+  anti-rollback, Node/Postgres/space compatibility, full backup first,
+  expand -> health -> contract migrations, automatic rollback on failure,
+  JSONL audit log.
+- Settings-engine keys `updater.mode` (off by default), `feed_url`,
+  `maintenance_window`, `require_backup`, `allow_airgapped_import`,
+  `signing_public_key`, `current_version`, `approved_version`,
+  `report_token_hash`; Administration > Settings > Data > On-prem updater.
+- `updater_runs` + `updater_events` Outbox (Automation Tower intake, no
+  private cron): `updater.available/started/succeeded/failed/rolled_back`.
+- API: `GET/PUT /settings/updater`, `POST /settings/updater/approve`,
+  `POST /settings/updater/import`, `POST /updater/report` (token hash).

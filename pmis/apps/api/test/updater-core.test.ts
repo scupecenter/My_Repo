@@ -1,0 +1,37 @@
+import { generateKeyPairSync, sign, createHash } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import { assertNotRollback, canonical, compareVersions, reportTokenMatches, verifyManifest, verifyPackage } from '../src/settings/updater-core';
+
+const { publicKey, privateKey } = generateKeyPairSync('ed25519');
+const pub = publicKey.export({ type: 'spki', format: 'pem' }) as string;
+const pkg = Buffer.from('pkg-v2');
+function manifest(over: Record<string, unknown> = {}) {
+  const m: Record<string, unknown> = { version: '2.0.0', released_at: '2026-12-24T00:00:00Z', package_sha256: createHash('sha256').update(pkg).digest('hex'), package_size: pkg.length, ...over };
+  m.signature = sign(null, Buffer.from(canonical(m), 'utf8'), privateKey).toString('base64');
+  return m as never;
+}
+
+describe('on-prem pull updater core (9703)', () => {
+  it('refuses unsigned and forged manifests', () => {
+    const unsigned = manifest() as Record<string, unknown>; delete unsigned.signature;
+    expect(() => verifyManifest(unsigned as never, pub)).toThrow(/unsigned/);
+    const forged = manifest() as Record<string, unknown>; forged.version = '9.9.9';
+    expect(() => verifyManifest(forged as never, pub)).toThrow(/does not verify/);
+    expect(verifyManifest(manifest(), pub).version).toBe('2.0.0');
+  });
+  it('refuses older versions (anti-rollback) unless the customer admin overrides', () => {
+    expect(compareVersions('1.10.0', '1.9.9')).toBe(1);
+    expect(() => assertNotRollback(manifest({ version: '0.9.0' }), '1.0.0')).toThrow(/anti-rollback/);
+    expect(() => assertNotRollback(manifest({ version: '0.9.0' }), '1.0.0', true)).not.toThrow();
+  });
+  it('verifies package size and SHA-256 against the signed manifest', () => {
+    expect(() => verifyPackage(manifest(), pkg)).not.toThrow();
+    expect(() => verifyPackage(manifest(), Buffer.from('tampered'))).toThrow(/size|SHA-256/);
+  });
+  it('matches the host report token only against its stored hash', () => {
+    const hash = createHash('sha256').update('host-token').digest('hex');
+    expect(reportTokenMatches('host-token', hash)).toBe(true);
+    expect(reportTokenMatches('wrong', hash)).toBe(false);
+    expect(reportTokenMatches('host-token', '')).toBe(false);
+  });
+});

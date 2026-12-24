@@ -1,0 +1,43 @@
+# On-Prem Pull Updater
+
+A host service **outside the API** (items 118-123). It only ever pulls; nothing
+inbound is opened and no vendor connection is accepted.
+
+## How an update runs
+
+1. `check` pulls the manifest from `feedUrl` (HTTPS only) and verifies the
+   Ed25519 signature over the canonical manifest, then anti-rollback against
+   `currentVersion`. Unsigned, forged or older manifests are refused.
+2. `apply` (manual approval of one exact version, or automatically inside the
+   maintenance window) downloads the package and verifies size + SHA-256
+   against the signed manifest.
+3. Compatibility (Node, Postgres, free space), then a **full backup**, then
+   expand migrations (additive only), package apply, restart, `/health`
+   probe, and only then contract migrations.
+4. Any failure after the backup restores the backup, restarts the previous
+   version and probes `/health` again (automatic rollback).
+5. Every step is appended to the JSONL audit log and reported to the API
+   (`updater.available/started/succeeded/failed/rolled_back`) when
+   `reportUrl` + `reportToken` are configured. Only the token's SHA-256 hash
+   is stored in the system (`updater.report_token_hash`).
+
+Air-gapped sites import **one bundle file** instead:
+`node updater.mjs import bundle.json` where the bundle is
+`{"manifest": {...signed...}, "package_base64": "..."}`. The same signature,
+SHA-256 and anti-rollback checks apply; `allowAirgappedImport: false` refuses it.
+
+A downgrade is refused unless the customer admin explicitly sets
+`allowDowngradeOverride: true` in the host config (never remotely).
+
+## Install
+
+Copy `updater.config.example.json` to `updater.config.json` on the host, fill
+in the signing public key, feed URL, commands for your deployment
+(backup/expand/apply/restart/health/contract/restore as argv arrays, no shell),
+then run under systemd (`sham-updater.service` + timer) or Docker
+(`docker-compose.updater.yml`). Settings in Administration > Settings > Data >
+On-prem updater mirror the same values (`updater.mode`, `updater.feed_url`,
+`updater.maintenance_window`, `updater.require_backup`,
+`updater.allow_airgapped_import`); mode is `off` by default.
+
+Tests: `node --test tools/updater/updater.test.mjs`.

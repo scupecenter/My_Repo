@@ -1,0 +1,27 @@
+{
+  "mode": "off",
+  "feedUrl": "https://updates.example.com/manifest.json",
+  "publicKeyPem": "-----BEGIN PUBLIC KEY-----\n...\n-----END PUBLIC KEY-----\n",
+  "currentVersion": "1.0.0",
+  "approvedVersion": null,
+  "maintenanceWindow": { "days": [], "start": "01:00", "end": "05:00" },
+  "requireBackup": true,
+  "allowAirgappedImport": true,
+  "allowDowngradeOverride": false,
+  "installDir": "/opt/sham",
+  "packagePath": "/var/lib/sham-updater/package.bin",
+  "auditLog": "/var/log/sham-updater/audit.jsonl",
+  "healthUrl": "http://127.0.0.1:3000/api/v1/health",
+  "postgresVersion": "16",
+  "reportUrl": "http://127.0.0.1:3000/api/v1/updater/report",
+  "reportToken": "",
+  "commands": {
+    "backup": ["/opt/sham/tools/backup.sh"],
+    "migrateExpand": ["/opt/sham/tools/migrate.sh", "expand"],
+    "apply": ["/opt/sham/tools/apply-package.sh", "{version}"],
+    "restart": ["systemctl", "restart", "sham-api"],
+    "health": ["curl", "-fsS", "http://127.0.0.1:3000/api/v1/health"],
+    "migrateContract": ["/opt/sham/tools/migrate.sh", "contract"],
+    "restore": ["/opt/sham/tools/restore.sh"]
+  }
+}
