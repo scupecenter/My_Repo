@@ -8,8 +8,8 @@ interface WhatIfAdjustment {
   to_planned_start: string | null; to_planned_finish: string | null;
 }
 interface WhatIfScenario {
-  id: string; site_id: string; name: string; description: string | null;
-  status: 'draft' | 'approved' | 'rejected' | 'applied' | 'archived';
+  id: string; site_id: string; project_id: string | null; name: string; description: string | null;
+  status: 'draft' | 'simulated' | 'approved' | 'rejected' | 'applied' | 'archived';
   base_finish: string | null; scenario_finish: string | null;
   finish_shift_days: number | null; can_execute: false; version: number;
   change_request_id?: string | null; steering_decision_id?: string | null;
@@ -61,6 +61,21 @@ export const useWhatIfCompare = (id: string | null) => useQuery({
   queryKey: ['what-if-compare', id], retry: false, enabled: !!id,
   queryFn: () => api.get<WhatIfCompare>(`/sites/what-if/scenarios/${id}/compare`),
 });
+
+export const useWhatIfCompareAb = (a: string | null, b: string | null) => useQuery({
+  queryKey: ['what-if-compare-ab', a, b], retry: false, enabled: !!a && !!b,
+  queryFn: () => api.get<{ can_execute: false;
+    delta: { finish_shift_days: number | null; moved_stages: number; stale_stages: number } }>(
+    `/sites/what-if/scenarios/${a}/compare-ab/${b}`),
+});
+
+export const useSimulateWhatIfScenario = (siteId: string | undefined) => {
+  const qc = useQueryClient();
+  return useMutation<WhatIfCompare & { simulated: true }, ApiError, { id: string; reason: string }>({
+    mutationFn: ({ id, reason }) => api.post(`/sites/what-if/scenarios/${id}/simulate`, { body: { reason } }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['what-if-scenarios', siteId] }); },
+  });
+};
 
 export const useDecideWhatIfScenario = (siteId: string | undefined) => {
   const qc = useQueryClient();

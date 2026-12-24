@@ -30,6 +30,7 @@ interface WhatIfInsightInputs {
   evm?: EvmInput;
   exposure_points?: ExposurePoint[];
   vehicle_reservations?: { vehicle_id: string; from_date: string; to_date: string }[];
+  portfolio?: { project_id: string; finish_shift_days: number; risk_count: number }[];
 }
 export interface WhatIfInsightSettings {
   ai_suggestions?: boolean;
@@ -105,6 +106,12 @@ export function buildWhatIfInsights(compare: CompareShape, settings: WhatIfInsig
           && a.from_date <= b.to_date && b.from_date <= a.to_date)).length }
     : unavailable('vehicle_reservations', 'vehicle_reservations');
 
+  const portfolio = inputs.portfolio?.length
+    ? { engine: 'portfolio-insight', available: true as const, can_execute: false as const,
+        projects_affected: inputs.portfolio.length,
+        max_finish_shift_days: Math.max(...inputs.portfolio.map((x) => x.finish_shift_days)),
+        total_risks: inputs.portfolio.reduce((n, x) => n + x.risk_count, 0) }
+    : unavailable('portfolio-insight', 'portfolio (affected projects)');
   const moved = rows.filter((r) => r.moved);
   const stale = rows.filter((r) => r.stale);
   const draft = (kind: string, on: boolean | undefined, text: string) => {
@@ -136,7 +143,28 @@ export function buildWhatIfInsights(compare: CompareShape, settings: WhatIfInsig
     can_execute: false as const,
     citations,
     adapters: { 'pmo-wbs': wbs, 'pmo-allocation': allocation, 'pmo-baseline': baseline,
-      'pmo-predictive': predictive, vehicle_reservations: vehicle },
+      'pmo-predictive': predictive, vehicle_reservations: vehicle,
+      'portfolio-insight': portfolio },
     ai_suggestions,
+  };
+}
+
+/** One A/B comparison card from two server compare cards (137): deltas are
+ * computed here, never in the web client. */
+export function buildWhatIfAbCard(a: CompareShape, b: CompareShape,
+  settings: WhatIfInsightSettings = {}) {
+  const shift = (c: CompareShape) => c.scenario?.finish_shift_days ?? null;
+  const movedCount = (c: CompareShape) => (c.rows ?? []).filter((r) => r.moved).length;
+  const staleCount = (c: CompareShape) => (c.rows ?? []).filter((r) => r.stale).length;
+  const sa = shift(a); const sb = shift(b);
+  return {
+    can_execute: false as const,
+    a: { scenario: a.scenario ?? {}, insights: buildWhatIfInsights(a, settings) },
+    b: { scenario: b.scenario ?? {}, insights: buildWhatIfInsights(b, settings) },
+    delta: {
+      finish_shift_days: sa === null || sb === null ? null : sb - sa,
+      moved_stages: movedCount(b) - movedCount(a),
+      stale_stages: staleCount(b) - staleCount(a),
+    },
   };
 }

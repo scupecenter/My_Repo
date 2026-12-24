@@ -11,11 +11,12 @@
 CREATE TABLE IF NOT EXISTS public.what_if_scenarios (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   site_id uuid NOT NULL REFERENCES public.sites (id),
+  project_id uuid REFERENCES public.projects (id),
   region_id integer,
   name text NOT NULL CHECK (char_length(btrim(name)) BETWEEN 1 AND 200),
   description text CHECK (description IS NULL OR char_length(description) <= 2000),
   status text NOT NULL DEFAULT 'draft'
-    CHECK (status IN ('draft', 'approved', 'rejected', 'applied', 'archived')),
+    CHECK (status IN ('draft', 'simulated', 'approved', 'rejected', 'applied', 'archived')),
   base_finish date,
   scenario_finish date,
   finish_shift_days integer,
@@ -27,16 +28,25 @@ CREATE TABLE IF NOT EXISTS public.what_if_scenarios (
   removed_at timestamptz,
   change_request_id uuid,
   steering_decision_id uuid,
+  input_fingerprint text,
+  simulated_at timestamptz,
   version integer NOT NULL DEFAULT 1,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS what_if_scenarios_site_idx
   ON public.what_if_scenarios (site_id, created_at DESC) WHERE removed_at IS NULL;
+-- project_id/RLS: the scenario carries its site's project so project
+-- isolation (9432) applies to this register too, not region scope alone.
+ALTER TABLE public.what_if_scenarios
+  ADD COLUMN IF NOT EXISTS project_id uuid REFERENCES public.projects (id);
+CREATE INDEX IF NOT EXISTS what_if_scenarios_project_idx
+  ON public.what_if_scenarios (project_id, created_at DESC) WHERE removed_at IS NULL;
 
 CREATE TABLE IF NOT EXISTS public.what_if_adjustments (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   scenario_id uuid NOT NULL REFERENCES public.what_if_scenarios (id) ON DELETE CASCADE,
+  project_id uuid REFERENCES public.projects (id),
   pos integer NOT NULL DEFAULT 0,
   stage_code text NOT NULL CHECK (char_length(btrim(stage_code)) BETWEEN 1 AND 100),
   task_id uuid REFERENCES public.task_instances (id),
@@ -53,12 +63,53 @@ CREATE TABLE IF NOT EXISTS public.what_if_adjustments (
 CREATE TABLE IF NOT EXISTS public.what_if_scenario_events (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   scenario_id uuid NOT NULL REFERENCES public.what_if_scenarios (id) ON DELETE CASCADE,
-  event text NOT NULL CHECK (event IN ('created', 'updated', 'approved', 'rejected', 'applied', 'archived', 'hidden')),
+  project_id uuid REFERENCES public.projects (id),
+  event text NOT NULL CHECK (event IN ('created', 'updated', 'simulated', 'approved', 'rejected', 'rejected_stale', 'applied', 'archived', 'hidden')),
   actor_id uuid REFERENCES public.users (id),
   reason text CHECK (reason IS NULL OR char_length(reason) <= 2000),
   detail jsonb NOT NULL DEFAULT '{}'::jsonb,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- Replay-safe columns (137/139): input fingerprint, child project_id.
+ALTER TABLE public.what_if_scenarios ADD COLUMN IF NOT EXISTS input_fingerprint text;
+ALTER TABLE public.what_if_scenarios ADD COLUMN IF NOT EXISTS simulated_at timestamptz;
+ALTER TABLE public.what_if_adjustments ADD COLUMN IF NOT EXISTS project_id uuid REFERENCES public.projects (id);
+ALTER TABLE public.what_if_scenario_events ADD COLUMN IF NOT EXISTS project_id uuid REFERENCES public.projects (id);
+CREATE INDEX IF NOT EXISTS what_if_adjustments_project_idx
+  ON public.what_if_adjustments (project_id, scenario_id);
+CREATE INDEX IF NOT EXISTS what_if_scenario_events_project_idx
+  ON public.what_if_scenario_events (project_id, scenario_id, created_at);
+-- Every child row carries its scenario's project (RLS project_isolation on
+-- all three tables below); filled by trigger so no door can forget it.
+CREATE OR REPLACE FUNCTION public.what_if_child_project() RETURNS trigger
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF NEW.project_id IS NULL THEN
+    SELECT project_id INTO NEW.project_id FROM public.what_if_scenarios
+     WHERE id = NEW.scenario_id;
+  END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS what_if_adjustments_project_trg ON public.what_if_adjustments;
+CREATE TRIGGER what_if_adjustments_project_trg BEFORE INSERT ON public.what_if_adjustments
+  FOR EACH ROW EXECUTE FUNCTION public.what_if_child_project();
+DROP TRIGGER IF EXISTS what_if_scenario_events_project_trg ON public.what_if_scenario_events;
+CREATE TRIGGER what_if_scenario_events_project_trg BEFORE INSERT ON public.what_if_scenario_events
+  FOR EACH ROW EXECUTE FUNCTION public.what_if_child_project();
+-- Input fingerprint: hash of every approved-plan input the scenario reads
+-- (planned/actual dates of the site stages). Captured at save/simulate;
+-- apply recomputes it and refuses stale (rejected_stale) on any change.
+CREATE OR REPLACE FUNCTION public.what_if_input_fingerprint(p_site uuid) RETURNS text
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT md5(COALESCE(string_agg(
+    t.id::text || '|' || COALESCE(t.planned_start::text, '') || '|' ||
+    COALESCE(t.planned_date::text, '') || '|' ||
+    COALESCE(t.actual_date::text, '') || '|' || t.is_na::text,
+    ';' ORDER BY t.id), 'empty'))
+  FROM public.task_instances t WHERE t.site_id = p_site
+$$;
 
 -- Settings: what_if.completion, off until a System Admin activates it.
 CREATE OR REPLACE FUNCTION public.what_if_on(p_part text) RETURNS boolean
@@ -74,7 +125,7 @@ BEGIN
   IF to_regclass('public.settings') IS NOT NULL THEN
     INSERT INTO public.settings (key, value, description, updated_at) VALUES
       ('what_if.completion',
-       '{"enabled": false, "save": true, "compare": true, "approve": true, "apply": true, "outbox_events": true, "require_second_approver": true, "ai_suggestions": false, "ai_draft_scenario": false, "ai_compare_explain": false, "ai_conflict_risk": false, "ai_verification_governance": false, "adapters": false, "change_control": true, "steering_decisions": true}'::jsonb,
+       '{"enabled": false, "save": false, "compare": false, "approve": false, "apply": false, "outbox_events": false, "require_second_approver": true, "ai_suggestions": false, "ai_draft_scenario": false, "ai_compare_explain": false, "ai_conflict_risk": false, "ai_verification_governance": false, "adapters": false, "change_control": false, "steering_decisions": false}'::jsonb,
        'What-If scenarios (9700): save, compare, approve and apply site Gantt scenarios. Off by default.',
        now())
     ON CONFLICT (key) DO NOTHING;
@@ -83,7 +134,7 @@ BEGIN
     INSERT INTO public.settings_registry
       (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
       ('what_if.completion', 'planning', 'object',
-       '{"enabled": false, "save": true, "compare": true, "approve": true, "apply": true, "outbox_events": true, "require_second_approver": true, "ai_suggestions": false, "ai_draft_scenario": false, "ai_compare_explain": false, "ai_conflict_risk": false, "ai_verification_governance": false, "adapters": false, "change_control": true, "steering_decisions": true}'::jsonb,
+       '{"enabled": false, "save": false, "compare": false, "approve": false, "apply": false, "outbox_events": false, "require_second_approver": true, "ai_suggestions": false, "ai_draft_scenario": false, "ai_compare_explain": false, "ai_conflict_risk": false, "ai_verification_governance": false, "adapters": false, "change_control": false, "steering_decisions": false}'::jsonb,
        'admin_save_setting', '/settings',
        'What-If scenarios (migration 9700): save/compare/approve/apply site Gantt scenarios, automation Outbox events. Off by default.',
        'what-if scenarios (9700)', now(), ARRAY['global'],
@@ -116,6 +167,23 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   END
 $$;
 
+-- Project isolation in the doors (9432 helpers, dynamic so replay order
+-- never breaks): while isolation is on, a caller sees a scenario only as a
+-- member of its project; project-less scenarios stay visible (9432 rule).
+CREATE OR REPLACE FUNCTION public.what_if_project_ok(p_project uuid) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v boolean;
+BEGIN
+  IF to_regprocedure('public.app_project_isolation_on()') IS NULL
+     OR to_regprocedure('public.app_project_visible(uuid)') IS NULL THEN
+    RETURN true;
+  END IF;
+  EXECUTE 'SELECT NOT public.app_project_isolation_on() OR public.app_project_visible($1)'
+    INTO v USING p_project;
+  RETURN COALESCE(v, false);
+END $$;
+
 -- Governance linkage (no second register): change_control is
 -- pmo_change_requests (9692), steering is steering_decisions (12340).
 -- Validated dynamically so replay order never breaks this migration.
@@ -125,7 +193,7 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v_status text; v_outcome text;
 BEGIN
-  IF p_change IS NOT NULL AND public.what_if_on('change_control') THEN
+  IF p_change IS NOT NULL THEN
     IF to_regclass('public.pmo_change_requests') IS NULL THEN
       PERFORM public.wf_err('validation_failed', jsonb_build_object(
         'detail', 'change_control (pmo_change_requests) is not installed.'));
@@ -137,7 +205,7 @@ BEGIN
         'detail', 'The linked change_control request is not approved.'));
     END IF;
   END IF;
-  IF p_steering IS NOT NULL AND public.what_if_on('steering_decisions') THEN
+  IF p_steering IS NOT NULL THEN
     IF to_regclass('public.steering_decisions') IS NULL THEN
       PERFORM public.wf_err('validation_failed', jsonb_build_object(
         'detail', 'steering_decisions is not installed.'));
@@ -160,9 +228,10 @@ BEGIN
   PERFORM public.calc_require_reason(p_reason);
   SELECT * INTO sc FROM public.what_if_scenarios
    WHERE id = p_id AND removed_at IS NULL
-     AND public.what_if_region_ok(region_id) FOR UPDATE;
+     AND public.what_if_region_ok(region_id)
+     AND public.what_if_project_ok(project_id) FOR UPDATE;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
-  IF sc.status NOT IN ('draft', 'approved') THEN
+  IF sc.status NOT IN ('draft', 'simulated', 'approved') THEN
     PERFORM public.wf_err('conflict', jsonb_build_object(
       'detail', 'Governance links attach to a draft or approved scenario only.'));
   END IF;
@@ -183,7 +252,7 @@ BEGIN
   SELECT * INTO sc FROM public.what_if_scenarios WHERE id = p_id AND removed_at IS NULL;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
   RETURN jsonb_build_object(
-    'id', sc.id, 'site_id', sc.site_id, 'region_id', sc.region_id,
+    'id', sc.id, 'site_id', sc.site_id, 'project_id', sc.project_id, 'region_id', sc.region_id,
     'name', sc.name, 'description', sc.description, 'status', sc.status,
     'base_finish', sc.base_finish, 'scenario_finish', sc.scenario_finish,
     'finish_shift_days', sc.finish_shift_days, 'can_execute', false,
@@ -191,6 +260,8 @@ BEGIN
     'approved_at', sc.approved_at, 'applied_by', sc.applied_by,
     'applied_at', sc.applied_at, 'change_request_id', sc.change_request_id,
     'steering_decision_id', sc.steering_decision_id, 'version', sc.version,
+    'input_fingerprint', sc.input_fingerprint, 'simulated_at', sc.simulated_at,
+    'strategic', abs(COALESCE(sc.finish_shift_days, 0)) >= 30,
     'created_at', sc.created_at, 'updated_at', sc.updated_at,
     'adjustments', COALESCE((
       SELECT jsonb_agg(jsonb_build_object(
@@ -216,6 +287,7 @@ BEGIN
     SELECT jsonb_agg(public.what_if_scenario_json(sc.id) ORDER BY sc.created_at DESC)
     FROM public.what_if_scenarios sc
     WHERE sc.removed_at IS NULL AND public.what_if_region_ok(sc.region_id)
+      AND public.what_if_project_ok(sc.project_id)
       AND (p_site IS NULL OR sc.site_id = p_site)), '[]'::jsonb));
 END $$;
 
@@ -242,15 +314,19 @@ BEGIN
       'detail', 'A scenario needs at least one stage move.'));
   END IF;
   IF v_id IS NULL THEN
-    INSERT INTO public.what_if_scenarios (site_id, region_id, name, description, created_by)
-    VALUES (v_site, site.region_id, btrim(p_json->>'name'),
+    IF NOT public.what_if_project_ok(site.project_id) THEN
+      PERFORM public.wf_err('not_found');
+    END IF;
+    INSERT INTO public.what_if_scenarios (site_id, project_id, region_id, name, description, created_by)
+    VALUES (v_site, site.project_id, site.region_id, btrim(p_json->>'name'),
       NULLIF(btrim(COALESCE(p_json->>'description', '')), ''), public.app_actor())
     RETURNING * INTO sc;
   ELSE
     SELECT * INTO sc FROM public.what_if_scenarios
-     WHERE id = v_id AND site_id = v_site AND removed_at IS NULL FOR UPDATE;
+     WHERE id = v_id AND site_id = v_site AND removed_at IS NULL
+       AND public.what_if_project_ok(project_id) FOR UPDATE;
     IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
-    IF sc.status NOT IN ('draft', 'rejected') THEN
+    IF sc.status NOT IN ('draft', 'simulated', 'rejected') THEN
       PERFORM public.wf_err('conflict', jsonb_build_object(
         'detail', 'Only a draft or rejected scenario can be edited.'));
     END IF;
@@ -295,6 +371,7 @@ BEGIN
       ON a.scenario_id = sc.id AND a.task_id = t.id
    WHERE t.site_id = v_site AND NOT t.is_na;
   UPDATE public.what_if_scenarios SET
+    input_fingerprint = public.what_if_input_fingerprint(v_site),
     base_finish = v_base, scenario_finish = v_scen,
     finish_shift_days = CASE WHEN v_base IS NULL OR v_scen IS NULL THEN NULL
                              ELSE v_scen - v_base END,
@@ -314,10 +391,19 @@ DECLARE sc public.what_if_scenarios%ROWTYPE;
 BEGIN
   PERFORM public.what_if_require('compare');
   SELECT * INTO sc FROM public.what_if_scenarios WHERE id = p_id AND removed_at IS NULL
-     AND public.what_if_region_ok(region_id);
+     AND public.what_if_region_ok(region_id)
+     AND public.what_if_project_ok(project_id);
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
   RETURN jsonb_build_object(
     'scenario', public.what_if_scenario_json(sc.id),
+    'card', jsonb_build_object(
+      'input_fingerprint', sc.input_fingerprint,
+      'current_fingerprint', public.what_if_input_fingerprint(sc.site_id),
+      'stale', sc.input_fingerprint IS DISTINCT FROM
+        public.what_if_input_fingerprint(sc.site_id),
+      'finish_shift_days', sc.finish_shift_days,
+      'strategic', abs(COALESCE(sc.finish_shift_days, 0)) >= 30,
+      'can_execute', false),
     'rows', COALESCE((
       SELECT jsonb_agg(jsonb_build_object(
         'stage_code', td.code, 'name', td.name_en,
@@ -336,6 +422,40 @@ BEGIN
       WHERE t.site_id = sc.site_id AND NOT t.is_na), '[]'::jsonb));
 END $$;
 
+-- Simulate: the compare card, recorded. Writes the 'simulated' lifecycle
+-- event (Outbox what_if.simulated through the one intake) and moves a
+-- draft to simulated; approved/applied emit their own events the same way.
+-- Nothing approved is written: planned dates change only on apply.
+CREATE OR REPLACE FUNCTION public.what_if_scenario_simulate(
+  p_id uuid, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE sc public.what_if_scenarios%ROWTYPE;
+BEGIN
+  PERFORM public.what_if_require('compare');
+  PERFORM public.calc_require_reason(p_reason);
+  SELECT * INTO sc FROM public.what_if_scenarios
+   WHERE id = p_id AND removed_at IS NULL
+     AND public.what_if_region_ok(region_id)
+     AND public.what_if_project_ok(project_id) FOR UPDATE;
+  IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+  IF sc.status NOT IN ('draft', 'simulated') THEN
+    PERFORM public.wf_err('conflict', jsonb_build_object(
+      'detail', 'Only a draft scenario can be simulated.'));
+  END IF;
+  UPDATE public.what_if_scenarios SET
+    status = 'simulated', version = version + 1, updated_at = now(),
+    simulated_at = now(),
+    input_fingerprint = public.what_if_input_fingerprint(sc.site_id),
+    base_finish = (SELECT max(t.planned_date) FROM public.task_instances t
+                    WHERE t.site_id = sc.site_id AND NOT t.is_na)
+   WHERE id = sc.id RETURNING * INTO sc;
+  INSERT INTO public.what_if_scenario_events (scenario_id, event, actor_id, reason)
+  VALUES (sc.id, 'simulated', public.app_actor(), btrim(p_reason));
+  RETURN public.what_if_scenario_compare(sc.id) ||
+    jsonb_build_object('simulated', true);
+END $$;
+
 -- Approve/reject: second person when the setting requires it.
 CREATE OR REPLACE FUNCTION public.what_if_scenario_decide(
   p_id uuid, p_decision text, p_reason text) RETURNS jsonb
@@ -351,21 +471,26 @@ BEGIN
   END IF;
   SELECT * INTO sc FROM public.what_if_scenarios
    WHERE id = p_id AND removed_at IS NULL
-     AND public.what_if_region_ok(region_id) FOR UPDATE;
+     AND public.what_if_region_ok(region_id)
+     AND public.what_if_project_ok(project_id) FOR UPDATE;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
-  IF sc.status <> 'draft' THEN
+  IF sc.status NOT IN ('draft', 'simulated') THEN
     PERFORM public.wf_err('conflict', jsonb_build_object(
-      'detail', 'Only a draft scenario can be decided.'));
+      'detail', 'Only a draft or simulated scenario can be decided.'));
   END IF;
   IF public.what_if_on('require_second_approver')
-     AND sc.created_by IS NOT NULL AND sc.created_by = public.app_actor() THEN
+     AND (sc.created_by IS NULL OR sc.created_by = public.app_actor()) THEN
     PERFORM public.wf_err('action_forbidden', jsonb_build_object(
       'detail', 'A second person must approve this scenario.'));
   END IF;
   IF p_decision = 'approved' AND abs(COALESCE(sc.finish_shift_days, 0)) >= 30
-     AND public.what_if_on('steering_decisions') AND sc.steering_decision_id IS NULL THEN
+     AND sc.steering_decision_id IS NULL THEN
     PERFORM public.wf_err('conflict', jsonb_build_object(
       'detail', 'A strategic scenario (finish shift 30+ days) needs an approved steering_decisions record before approval.'));
+  END IF;
+  IF p_decision = 'approved' AND sc.change_request_id IS NULL THEN
+    PERFORM public.wf_err('conflict', jsonb_build_object(
+      'detail', 'Approval needs an approved change_control request linked first.'));
   END IF;
   PERFORM public.what_if_governance_ok(sc.change_request_id, sc.steering_decision_id);
   UPDATE public.what_if_scenarios SET
@@ -387,13 +512,29 @@ BEGIN
   PERFORM public.calc_require_reason(p_reason);
   SELECT * INTO sc FROM public.what_if_scenarios
    WHERE id = p_id AND removed_at IS NULL
-     AND public.what_if_region_ok(region_id) FOR UPDATE;
+     AND public.what_if_region_ok(region_id)
+     AND public.what_if_project_ok(project_id) FOR UPDATE;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
   IF sc.status <> 'approved' THEN
     PERFORM public.wf_err('conflict', jsonb_build_object(
       'detail', 'Only an approved scenario can be applied.'));
   END IF;
+  IF sc.change_request_id IS NULL THEN
+    PERFORM public.wf_err('conflict', jsonb_build_object(
+      'detail', 'Apply runs through change_control only: link an approved change_control request first; there is no direct write path.'));
+  END IF;
   PERFORM public.what_if_governance_ok(sc.change_request_id, sc.steering_decision_id);
+  IF sc.input_fingerprint IS DISTINCT FROM public.what_if_input_fingerprint(sc.site_id) THEN
+    UPDATE public.what_if_scenarios SET status = 'simulated',
+      version = version + 1, updated_at = now()
+     WHERE id = sc.id RETURNING * INTO sc;
+    INSERT INTO public.what_if_scenario_events (scenario_id, event, actor_id, reason, detail)
+    VALUES (sc.id, 'rejected_stale', public.app_actor(), btrim(p_reason),
+      jsonb_build_object('input_fingerprint', sc.input_fingerprint,
+        'current_fingerprint', public.what_if_input_fingerprint(sc.site_id)));
+    RETURN public.what_if_scenario_json(sc.id) ||
+      jsonb_build_object('rejected_stale', true, 'stages_moved', 0);
+  END IF;
   FOR a IN SELECT * FROM public.what_if_adjustments WHERE scenario_id = sc.id ORDER BY pos LOOP
     UPDATE public.task_instances SET
       planned_start = COALESCE(a.to_planned_start, planned_start),
@@ -428,6 +569,7 @@ BEGIN
   PERFORM public.calc_require_reason(p_reason);
   UPDATE public.what_if_scenarios SET removed_at = now(), updated_at = now()
    WHERE id = p_id AND removed_at IS NULL AND public.what_if_region_ok(region_id)
+     AND public.what_if_project_ok(project_id)
    RETURNING * INTO sc;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
   INSERT INTO public.what_if_scenario_events (scenario_id, event, actor_id, reason)
@@ -444,7 +586,7 @@ BEGIN
     RETURN NEW;
   END IF;
   IF NOT public.what_if_on('outbox_events') THEN RETURN NEW; END IF;
-  PERFORM public.automation_emit_event('what_if', 'scenario_' || NEW.event,
+  PERFORM public.automation_emit_event('what_if', 'what_if.' || NEW.event,
     jsonb_build_object('scenario_id', NEW.scenario_id, 'event', NEW.event,
       'actor_id', NEW.actor_id),
     'what_if:scenario:' || NEW.scenario_id::text || ':' || NEW.id::text);
@@ -469,6 +611,21 @@ BEGIN
   END LOOP;
 END $$;
 
+-- Restrictive project_isolation policy on the register itself (9432 shape),
+-- so direct table access is project-scoped as well as the doors above.
+DO $$
+DECLARE t text; expr text := 'NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() OR public.app_project_visible(project_id)';
+BEGIN
+  IF to_regprocedure('public.app_project_isolation_on()') IS NOT NULL
+     AND to_regprocedure('public.app_project_visible(uuid)') IS NOT NULL
+     AND to_regprocedure('public.app_is_seeding()') IS NOT NULL THEN
+    FOREACH t IN ARRAY ARRAY['what_if_scenarios', 'what_if_adjustments', 'what_if_scenario_events'] LOOP
+      EXECUTE format('DROP POLICY IF EXISTS project_isolation ON public.%I', t);
+      EXECUTE format('CREATE POLICY project_isolation ON public.%I AS RESTRICTIVE FOR ALL USING (%s) WITH CHECK (%s)', t, expr, expr);
+    END LOOP;
+  END IF;
+END $$;
+
 DO $$
 DECLARE r text; f text;
 BEGIN
@@ -480,8 +637,10 @@ BEGIN
       'what_if_scenarios_json(uuid)', 'what_if_scenario_save(jsonb,text)',
       'what_if_scenario_compare(uuid)', 'what_if_scenario_decide(uuid,text,text)',
       'what_if_scenario_apply(uuid,text)', 'what_if_scenario_hide(uuid,text)',
-      'what_if_region_ok(integer)', 'what_if_governance_ok(uuid,uuid)',
+      'what_if_region_ok(integer)', 'what_if_project_ok(uuid)',
+      'what_if_scenario_simulate(uuid,text)', 'what_if_governance_ok(uuid,uuid)',
       'what_if_scenario_governance(uuid,uuid,uuid,text)',
+      'what_if_input_fingerprint(uuid)', 'what_if_child_project()',
       'what_if_outbox_emit()'] LOOP
       EXECUTE format('ALTER FUNCTION public.%s OWNER TO %I', f, r);
       EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
@@ -493,6 +652,7 @@ BEGIN
       public.what_if_scenario_save(jsonb,text), public.what_if_scenario_compare(uuid),
       public.what_if_scenario_decide(uuid,text,text), public.what_if_scenario_apply(uuid,text),
       public.what_if_scenario_hide(uuid,text), public.what_if_on(text),
+      public.what_if_scenario_simulate(uuid,text),
       public.what_if_scenario_governance(uuid,uuid,uuid,text) TO sham_app;
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
@@ -500,6 +660,7 @@ BEGIN
       public.what_if_scenario_save(jsonb,text), public.what_if_scenario_compare(uuid),
       public.what_if_scenario_decide(uuid,text,text), public.what_if_scenario_apply(uuid,text),
       public.what_if_scenario_hide(uuid,text), public.what_if_on(text),
+      public.what_if_scenario_simulate(uuid,text),
       public.what_if_scenario_governance(uuid,uuid,uuid,text) TO pmis_app;
   END IF;
 END $$;
@@ -519,7 +680,7 @@ DO $$
 DECLARE
   def text;
   seed_marker text := '"panel": {';
-  wi_seed text := '"whatif": {"enabled": true, "max_delta_days": 365, "max_moves": 5, "show_float_impact": true}, ';
+  wi_seed text := '"whatif": {"enabled": false, "max_delta_days": 365, "max_moves": 5, "show_float_impact": false}, ';
   list_marker text := ''') THEN errs := errs || public.reg_err_item(''/sections/'' || k, ''unknown_key'', ''Unknown section.'')';
   block_marker text := '  s := p_sections -> ''panel'';';
   wi_block text := $blk$  s := p_sections -> 'whatif';

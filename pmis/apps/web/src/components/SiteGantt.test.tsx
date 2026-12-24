@@ -34,18 +34,14 @@ describe('SiteGantt', () => {
     expect(screen.getByTestId('gantt-critical-summary')).toBeTruthy();
   });
 
-  it('what-if draws ghosts for the stages that would move and nothing is saved', () => {
+  it('what-if form computes nothing locally: no result or ghost before the server card (137)', () => {
     const site = { pipeline: [node('A', undefined, '2026-02-10'), node('B', '2026-03-01'), node('C', '2026-03-20')] } as never;
-    render(<SiteGantt site={site} today="2026-02-25" />);
-    expect(screen.queryByTestId('gantt-whatif-result')).toBeNull();
+    render(<SiteGantt site={site} today="2026-02-25" whatif={{ enabled: true, show_float_impact: true }} />);
     fireEvent.change(screen.getByTestId('gantt-whatif-stage-0'), { target: { value: 'B' } });
     fireEvent.change(screen.getByTestId('gantt-whatif-days-0'), { target: { value: '10' } });
-    expect(screen.getByTestId('gantt-whatif-result')).toBeTruthy();
-    expect(screen.getByTestId('gantt-ghost-B')).toBeTruthy();
-    expect(screen.getByTestId('gantt-ghost-C')).toBeTruthy();
-    expect(screen.queryByTestId('gantt-ghost-A')).toBeNull();
-    fireEvent.click(screen.getByTestId('gantt-whatif-reset'));
+    expect(screen.queryByTestId('gantt-whatif-result')).toBeNull();
     expect(screen.queryByTestId('gantt-ghost-B')).toBeNull();
+    expect((screen.getByTestId('gantt-whatif-save-a') as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('switches to the network layout: the same stages as boxes, a red arrow where the order is broken (C-092)', async () => {
@@ -69,15 +65,10 @@ describe('SiteGantt', () => {
     expect(screen.queryByTestId('gantt-float-C')).toBeNull();
   });
 
-  it('compares scenario A against B and shows CPM float impact (folded from #4422)', () => {
+  it('A/B compare is a server card: nothing shown without saved scenarios (137)', () => {
     const site = { pipeline: [node('A', undefined, '2026-02-10'), node('B', '2026-03-01'), node('C', '2026-03-20')] } as never;
-    render(<SiteGantt site={site} today="2026-02-25" />);
-    fireEvent.change(screen.getByTestId('gantt-whatif-stage-0'), { target: { value: 'B' } });
-    fireEvent.change(screen.getByTestId('gantt-whatif-days-0'), { target: { value: '7' } });
-    expect(screen.getByTestId('gantt-whatif-float')).toBeTruthy();
-    fireEvent.click(screen.getByTestId('gantt-whatif-save-a'));
-    fireEvent.change(screen.getByTestId('gantt-whatif-days-0'), { target: { value: '14' } });
-    fireEvent.click(screen.getByTestId('gantt-whatif-save-b'));
-    expect(screen.getByTestId('gantt-whatif-ab-compare')).toBeTruthy();
+    render(<SiteGantt site={site} today="2026-02-25" whatif={{ enabled: true, show_float_impact: true }} />);
+    expect(screen.queryByTestId('gantt-whatif-ab-compare')).toBeNull();
+    expect(screen.queryByTestId('gantt-whatif-float')).toBeNull();
   });
 });

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { buildWhatIfInsights } from '../src/sites/what-if-insights';
+import { buildWhatIfAbCard, buildWhatIfInsights } from '../src/sites/what-if-insights';
 
 /** Item 80 acceptance guards (9700): register, doors, settings off, outbox, wiring. */
 const root = join(__dirname, '..', '..', '..');
@@ -24,6 +24,18 @@ describe('what-if scenarios (9700)', () => {
     // planned dates only, stale plan refuses, second approver
     expect(sql).toContain('planned_date = COALESCE(a.to_planned_finish, planned_date)');
     expect(sql).toContain('require_second_approver');
+    // project_id/RLS: register carries its site's project, doors and the
+    // restrictive policy enforce project isolation (9432), not region alone
+    for (const name of ['project_id uuid REFERENCES public.projects (id)',
+      'what_if_project_ok', 'project_isolation', 'app_project_visible(project_id)'])
+      expect(sql).toContain(name);
+    // Outbox lifecycle: simulated/approved/applied through the one intake
+    for (const name of ["'simulated'", 'what_if_scenario_simulate',
+      "'what_if.' || NEW.event"]) expect(sql).toContain(name);
+    // second approver fails closed and approval/apply need change_control
+    expect(sql).toContain('sc.created_by IS NULL OR sc.created_by = public.app_actor()');
+    expect(sql).toContain('Approval needs an approved change_control request');
+    expect(sql).toContain('Apply needs an approved change_control request');
     expect(sql).not.toContain('actual_date =');
   });
 
@@ -34,6 +46,12 @@ describe('what-if scenarios (9700)', () => {
     expect(sql).toContain('automation_emit_event');
     expect(sql).toContain("'can_execute', false");
     expect(sql).toContain('"ai_suggestions": false');
+    // every what_if.completion part off by default (second-approver guard on)
+    for (const part of ['"save": false', '"compare": false', '"approve": false',
+      '"apply": false', '"outbox_events": false', '"change_control": false',
+      '"steering_decisions": false', '"require_second_approver": true'])
+      expect(sql).toContain(part);
+    expect(sql).toContain('"whatif": {"enabled": false');
     expect(sql).toContain('/sections/whatif');
     expect(sql).not.toMatch(/CREATE.*cron|schedule.*cron/i);
   });
@@ -44,7 +62,10 @@ describe('what-if scenarios (9700)', () => {
     const web = read('apps/web/src/api/whatIf.ts');
     const gantt = read('apps/web/src/components/SiteGantt.tsx');
     for (const name of ['what_if_scenario_save', 'what_if_scenario_compare',
-      'what_if_scenario_decide', 'what_if_scenario_apply']) expect(svc).toContain(name);
+      'what_if_scenario_simulate', 'what_if_scenario_decide',
+      'what_if_scenario_apply']) expect(svc).toContain(name);
+    expect(ctl).toContain('what-if/scenarios/:id/simulate');
+    expect(web).toContain('useSimulateWhatIfScenario');
     expect(ctl).toContain('what-if/scenarios');
     expect(web).toContain('useSaveWhatIfScenario');
     expect(gantt).toContain('gantt-whatif-scenarios');
@@ -93,5 +114,54 @@ describe('what-if scenarios (9700)', () => {
       expect(point.can_execute).toBe(false);
       if ('saved' in point) expect(point.saved).toBe(false);
     }
+  });
+
+  it('acceptance 1: input fingerprint captured at save/simulate, stale apply is rejected_stale with no write', () => {
+    const sql = read('db/sql/9700_what_if_scenarios.sql');
+    for (const name of ['what_if_input_fingerprint', 'input_fingerprint', "'rejected_stale'",
+      'current_fingerprint', "'stages_moved', 0"]) expect(sql).toContain(name);
+  });
+
+  it('acceptance 2: strategic approval needs steering_decisions and apply runs through change_control only, unconditionally', () => {
+    const sql = read('db/sql/9700_what_if_scenarios.sql');
+    expect(sql).toContain('needs an approved steering_decisions record');
+    expect(sql).toContain('Apply runs through change_control only');
+    expect(sql).not.toContain("what_if_on('change_control') AND sc.change_request_id IS NULL");
+    expect(sql).not.toContain("what_if_on('steering_decisions') AND sc.steering_decision_id IS NULL");
+  });
+
+  it('acceptance 3: project_id and restrictive RLS on all three What-If tables', () => {
+    const sql = read('db/sql/9700_what_if_scenarios.sql');
+    expect(sql).toContain('what_if_child_project');
+    expect(sql).toContain("ARRAY['what_if_scenarios', 'what_if_adjustments', 'what_if_scenario_events']");
+    expect(sql).toContain('project_isolation ON public.%I AS RESTRICTIVE');
+  });
+
+  it('acceptance 4: six adapters and one server A/B card with exact deltas', () => {
+    const row = (code: string, delta: number) => ({ stage_code: code,
+      current_start: '2027-01-01', current_finish: '2027-01-10',
+      scenario_start: '2027-01-01', scenario_finish: '2027-01-10',
+      delta_days: delta, moved: delta !== 0, stale: false });
+    const a = { scenario: { id: 'a', finish_shift_days: 5 }, rows: [row('A', 5)] };
+    const b = { scenario: { id: 'b', finish_shift_days: 12 }, rows: [row('A', 5), row('B', 7)] };
+    const card = buildWhatIfAbCard(a, b, { adapters: true });
+    expect(card.can_execute).toBe(false);
+    expect(card.delta).toEqual({ finish_shift_days: 7, moved_stages: 1, stale_stages: 0 });
+    expect(Object.keys(card.a.insights.adapters)).toEqual(
+      ['pmo-wbs', 'pmo-allocation', 'pmo-baseline', 'pmo-predictive',
+       'vehicle_reservations', 'portfolio-insight']);
+    expect(card.a.insights.adapters['portfolio-insight'].available).toBe(false);
+  });
+
+  it('acceptance 5: no parallel client calculation; 13+ setting groups off by default', () => {
+    const gantt = read('apps/web/src/lib/gantt.ts');
+    for (const name of ['export function whatIf(', 'export function whatIfScenario',
+      'export function compareScenarios', 'export function scenarioFloats'])
+      expect(gantt).not.toContain(name);
+    const sql = read('db/sql/9700_what_if_scenarios.sql');
+    const seed = sql.match(/'what_if\.completion',\s*'(\{[^']+\})'/)?.[1] ?? '';
+    const value = JSON.parse(seed) as Record<string, boolean>;
+    expect(Object.values(value).filter((v) => v === false).length).toBeGreaterThanOrEqual(13);
+    expect(value.require_second_approver).toBe(true);
   });
 });

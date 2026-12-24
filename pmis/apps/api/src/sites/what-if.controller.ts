@@ -24,6 +24,18 @@ export class WhatIfController {
     return this.svc.compare(id);
   }
 
+  @Get('what-if/scenarios/:a/compare-ab/:b')
+  @Header('Cache-Control', 'no-store')
+  compareAb(@Param('a') a: string, @Param('b') b: string) {
+    return this.svc.compareAb(a, b);
+  }
+
+  @Post('what-if/scenarios/:id/simulate')
+  @HttpCode(200)
+  simulate(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.simulate(id, body);
+  }
+
   @Post('what-if/scenarios/:id/decide')
   @HttpCode(200)
   decide(@Param('id') id: string, @Body() body: unknown) {

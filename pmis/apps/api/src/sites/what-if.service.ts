@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { runDbDoor } from '../platform/db-door';
-import { buildWhatIfInsights, type WhatIfInsightSettings } from './what-if-insights';
+import { buildWhatIfAbCard, buildWhatIfInsights, type WhatIfInsightSettings } from './what-if-insights';
 
 type Json = Record<string, unknown>;
 const reason = z.string().trim().min(3).max(2000);
@@ -31,8 +31,8 @@ const completionBody = z.object({
   ai_draft_scenario: z.boolean().default(false), ai_compare_explain: z.boolean().default(false),
   ai_conflict_risk: z.boolean().default(false),
   ai_verification_governance: z.boolean().default(false),
-  adapters: z.boolean().default(false), change_control: z.boolean().default(true),
-  steering_decisions: z.boolean().default(true), reason,
+  adapters: z.boolean().default(false), change_control: z.boolean().default(false),
+  steering_decisions: z.boolean().default(false), reason,
 }).strict();
 
 /**
@@ -70,6 +70,25 @@ export class WhatIfService {
     return { ...card, insights: buildWhatIfInsights(card, settings) };
   }
 
+  async compareAb(aId: string, bId: string): Promise<Json> {
+    parse(uuidSchema, aId); parse(uuidSchema, bId);
+    const [a, b] = await Promise.all([
+      this.door(Prisma.sql`SELECT what_if_scenario_compare(${aId}::uuid) AS r`),
+      this.door(Prisma.sql`SELECT what_if_scenario_compare(${bId}::uuid) AS r`),
+    ]);
+    const settings = (await this.completion()) as WhatIfInsightSettings;
+    return buildWhatIfAbCard(a, b, settings) as unknown as Json;
+  }
+
+  async simulate(id: string, raw: unknown): Promise<Json> {
+    parse(uuidSchema, id);
+    const b = parse(reasonBody, raw);
+    const card = await this.door(Prisma.sql`SELECT what_if_scenario_simulate(
+      ${id}::uuid, ${b.reason}::text) AS r`);
+    const settings = (await this.completion()) as WhatIfInsightSettings;
+    return { ...card, insights: buildWhatIfInsights(card, settings) };
+  }
+
   async decide(id: string, raw: unknown): Promise<Json> {
     parse(uuidSchema, id);
     const b = parse(decideBody, raw);
@@ -99,7 +118,7 @@ export class WhatIfService {
   async completion(): Promise<Json> {
     return this.door(Prisma.sql`SELECT COALESCE(
       (SELECT value FROM settings WHERE key = 'what_if.completion'),
-      '{"enabled": false, "save": true, "compare": true, "approve": true, "apply": true, "outbox_events": true, "require_second_approver": true, "ai_suggestions": false, "ai_draft_scenario": false, "ai_compare_explain": false, "ai_conflict_risk": false, "ai_verification_governance": false, "adapters": false, "change_control": true, "steering_decisions": true}'::jsonb) AS r`);
+      '{"enabled": false, "save": false, "compare": false, "approve": false, "apply": false, "outbox_events": false, "require_second_approver": true, "ai_suggestions": false, "ai_draft_scenario": false, "ai_compare_explain": false, "ai_conflict_risk": false, "ai_verification_governance": false, "adapters": false, "change_control": false, "steering_decisions": false}'::jsonb) AS r`);
   }
 
   async saveCompletion(raw: unknown): Promise<Json> {

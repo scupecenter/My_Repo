@@ -70475,6 +70475,25 @@ paths:
       responses:
         '200': { description: Current vs scenario dates with stale flags. }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /sites/what-if/scenarios/{a}/compare-ab/{b}:
+    get:
+      summary: One A/B comparison card for two saved scenarios (server deltas)
+      operationId: compare_two_what_if_scenarios_ab_card
+      parameters:
+        - { name: a, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: b, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: A/B card with finish-shift, moved and stale deltas and six adapters. }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /sites/what-if/scenarios/{id}/simulate:
+    post:
+      summary: Simulate a scenario (compare card, simulated lifecycle event)
+      operationId: simulate_a_scenario_compare_card_simulated_event
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: Simulated compare card with insights. }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /sites/what-if/scenarios/{id}/decide:
     post:
       summary: Approve or reject a draft scenario (second person)
@@ -75227,10 +75246,10 @@ components:
       type: object
       description: 'Items 80+137 (migration 9700, folded from #4422): what-if scenarios of the site timeline (Settings > Screens > Interface). A picture only until saved through the What-If doors; AI proposals are proposal-only (can_execute false).'
       properties:
-        enabled: { type: boolean, description: 'Show the what-if scenario controls on the site timeline (default true).' }
+        enabled: { type: boolean, description: 'Show the what-if scenario controls on the site timeline (default false).' }
         max_delta_days: { type: integer, minimum: 1, maximum: 3650, description: 'A single move is clamped to this many days either way (default 365).' }
         max_moves: { type: integer, minimum: 1, maximum: 50, description: 'At most this many moves in one scenario (default 5).' }
-        show_float_impact: { type: boolean, description: 'Show the CPM float under the scenario next to the result (default true).' }
+        show_float_impact: { type: boolean, description: 'Show the CPM float under the scenario next to the result (default false).' }
     UiPmoWbs:
       type: object
       description: '0.15.9648 (PMO-06): the WBS with what-if and resource-levelled scheduling (Settings > Screens > Interface); while off every /pmo-wbs/* route answers 404.'

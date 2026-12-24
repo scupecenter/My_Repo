@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { components } from '@/api/schema';
-import { buildGantt, compareScenarios, CPM_DEFAULTS, type CpmSettings, pos, scenarioFloats, stageFloats, WHATIF_DEFAULTS, whatIfScenario, type WhatIfMove, type WhatIfScenario, type WhatIfSettings } from '@/lib/gantt';
+import { buildGantt, CPM_DEFAULTS, type CpmSettings, pos, stageFloats, WHATIF_DEFAULTS, type WhatIfMove, type WhatIfSettings } from '@/lib/gantt';
 import { SiteNetwork } from './SiteNetwork';
 import { Select } from '@/components/ui/Select';
 import {
   useApplyWhatIfScenario, useDecideWhatIfScenario, useSaveWhatIfScenario,
-  useSaveWhatIfCompletion, useWhatIfCompare, useWhatIfCompletion, useWhatIfScenarios,
+  useSaveWhatIfCompletion, useWhatIfCompare, useWhatIfCompareAb, useWhatIfCompletion, useWhatIfScenarios,
 } from '@/api/whatIf';
 
 type SiteDetail = components['schemas']['SiteDetail'];
@@ -19,8 +19,8 @@ export function SiteGantt({ site, today, cpm, whatif }: { site: SiteDetail; toda
   const m = buildGantt(site.pipeline, today ?? new Date().toISOString().slice(0, 10));
   const wiCfg = { ...WHATIF_DEFAULTS, ...whatif };
   const [wiMoves, setWiMoves] = useState<WhatIfMove[]>([{ code: '', delta: 0 }]);
-  const [scenarioA, setScenarioA] = useState<WhatIfScenario | null>(null);
-  const [scenarioB, setScenarioB] = useState<WhatIfScenario | null>(null);
+  const [scenarioA, setScenarioA] = useState<string | null>(null);
+  const [scenarioB, setScenarioB] = useState<string | null>(null);
   const siteId = (site as { id?: string }).id;
   const completion = useWhatIfCompletion();
   const saveCompletion = useSaveWhatIfCompletion();
@@ -32,12 +32,18 @@ export function SiteGantt({ site, today, cpm, whatif }: { site: SiteDetail; toda
   const [scenarioReason, setScenarioReason] = useState('');
   const [compareId, setCompareId] = useState<string | null>(null);
   const compare = useWhatIfCompare(compareId);
+  const abCompare = useWhatIfCompareAb(scenarioA, scenarioB);
   if (!m) return null;
-  const wi = wiCfg.enabled ? whatIfScenario(m, wiMoves.filter((x) => x.code && x.delta !== 0), wiCfg) : null;
-  const wiFloats = wi && wiCfg.show_float_impact ? scenarioFloats(m, wi, cpmCfg) : null;
-  const abCmp = scenarioA && scenarioB ? compareScenarios(scenarioA, scenarioB) : null;
-  // the scale widens to hold the moved dates, so the real dates and the ghosts share one ruler
-  const sm = wi ? { ...m, min: Math.min(m.min, ...Object.values(wi.moved)), max: Math.max(m.max, ...Object.values(wi.moved)) } : m;
+  // No parallel calculation in the client (137): the ghost dates and every
+  // delta come from the server compare card of a saved scenario.
+  const ghost: Record<string, number> = {};
+  for (const r of compare.data?.rows ?? []) {
+    if (r.moved && r.scenario_finish) ghost[r.stage_code] = Date.parse(r.scenario_finish) / 86_400_000;
+  }
+  const ghostDays = Object.values(ghost);
+  const sm = ghostDays.length
+    ? { ...m, min: Math.min(m.min, ...ghostDays), max: Math.max(m.max, ...ghostDays) } : m;
+  const formMoves = wiMoves.filter((x) => x.code && x.delta !== 0);
   const movable = m.rows.filter((r) => r.actual === null && (r.actual ?? r.planned ?? r.baseline) !== null);
   const nm = (n: { name_en: string; name_ar?: string | null }) => (i18n.language === 'ar' && n.name_ar) || n.name_en;
   const dot = (d: number | null, cls: string, label: string) => d === null ? null : (
@@ -104,21 +110,20 @@ export function SiteGantt({ site, today, cpm, whatif }: { site: SiteDetail; toda
         ))}
         <button type="button" className="btn btn-ghost" data-testid="gantt-whatif-add" disabled={wiMoves.length >= wiCfg.max_moves} onClick={() => setWiMoves([...wiMoves, { code: '', delta: 0 }])}>{t('gantt.whatif_add_move')}</button>
         <button type="button" className="btn btn-ghost" data-testid="gantt-whatif-reset" onClick={() => { setWiMoves([{ code: '', delta: 0 }]); setScenarioA(null); setScenarioB(null); }}>{t('gantt.whatif_reset')}</button>
-        <button type="button" className="btn btn-ghost" data-testid="gantt-whatif-save-a" disabled={!wi} onClick={() => wi && setScenarioA(wi)}>{t('gantt.whatif_save_a')}</button>
-        <button type="button" className="btn btn-ghost" data-testid="gantt-whatif-save-b" disabled={!wi} onClick={() => wi && setScenarioB(wi)}>{t('gantt.whatif_save_b')}</button>
-        {wi && (
+        <button type="button" className="btn btn-ghost" data-testid="gantt-whatif-save-a" disabled={!compareId} onClick={() => setScenarioA(compareId)}>{t('gantt.whatif_save_a')}</button>
+        <button type="button" className="btn btn-ghost" data-testid="gantt-whatif-save-b" disabled={!compareId} onClick={() => setScenarioB(compareId)}>{t('gantt.whatif_save_b')}</button>
+        {compare.data && (
           <span className="basis-full" data-testid="gantt-whatif-result" role="status">
-            {t('gantt.whatif_result', { count: Object.keys(wi.moved).length, shift: wi.finishShift > 0 ? `+${wi.finishShift}` : String(wi.finishShift), date: wi.finish === null ? '' : iso(wi.finish) })}
-            {wi.varianceDays !== null && <> {t(wi.varianceDays > 0 ? 'gantt.critical_late' : 'gantt.critical_ontime', { days: Math.abs(wi.varianceDays) })}</>}
-            {wi.conflicts.length > 0 && <span className="ms-1 text-late" data-testid="gantt-whatif-conflicts">{t('gantt.whatif_conflicts', { count: wi.conflicts.length })}</span>}
-            {wi.rejected.length > 0 && <span className="ms-1 text-late" data-testid="gantt-whatif-rejected">{t('gantt.whatif_rejected', { count: wi.rejected.length })}</span>}
-            {wiFloats && <span className="ms-1" data-testid="gantt-whatif-float">{t('gantt.whatif_float_impact', { critical: Object.values(wiFloats).filter((f) => f.state === 'critical').length, near: Object.values(wiFloats).filter((f) => f.state === 'near').length })}</span>}
+            {t('gantt.whatif_result', { count: compare.data.rows.filter((r) => r.moved).length,
+              shift: String(compare.data.scenario.finish_shift_days ?? 0),
+              date: compare.data.scenario.scenario_finish ?? '' })}
             <span className="ms-1 text-mute">{t('gantt.whatif_note')}</span>
           </span>
         )}
-        {abCmp && (
+        {abCompare.data && (
           <span className="basis-full" data-testid="gantt-whatif-ab-compare" role="status">
-            {t('gantt.whatif_ab_compare', { days: abCmp.finishDelta ?? 0, conflicts: abCmp.conflictDelta, moved: abCmp.movedDelta })}
+            {t('gantt.whatif_ab_compare', { days: abCompare.data.delta.finish_shift_days ?? 0,
+              conflicts: abCompare.data.delta.stale_stages, moved: abCompare.data.delta.moved_stages })}
           </span>
         )}
       </div>
@@ -148,10 +153,10 @@ export function SiteGantt({ site, today, cpm, whatif }: { site: SiteDetail; toda
               onChange={(e) => setScenarioReason(e.target.value)} />
           </label>
           <button type="button" className="btn" data-testid="gantt-whatif-save"
-            disabled={!wi || !scenarioName.trim() || scenarioReason.trim().length < 3 || saveScenario.isPending}
-            onClick={() => wi && saveScenario.mutate({
+            disabled={!formMoves.length || !scenarioName.trim() || scenarioReason.trim().length < 3 || saveScenario.isPending}
+            onClick={() => saveScenario.mutate({
               name: scenarioName.trim(),
-              moves: wi.applied.map((mv) => ({ stage_code: mv.code, delta_days: mv.delta })),
+              moves: formMoves.map((mv) => ({ stage_code: mv.code, delta_days: mv.delta })),
               reason: scenarioReason.trim(),
             })}>
             {t('gantt.whatif_save')}
@@ -225,8 +230,8 @@ export function SiteGantt({ site, today, cpm, whatif }: { site: SiteDetail; toda
                   {dot(r.baseline, 'border-2 border-mute bg-card', t('gantt.baseline'))}
                   {dot(r.planned, 'border-2 border-accent bg-card', t('gantt.planned'))}
                   {dot(r.actual, 'bg-accent', t('gantt.actual'))}
-                  {wi?.moved[r.code] !== undefined && (
-                    <span data-testid={`gantt-ghost-${r.code}`} title={t('gantt.whatif_ghost')} className="absolute top-1/2 z-10 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-dashed border-late bg-card" style={{ left: `${pos(sm, wi.moved[r.code]!)}%` }} />
+                  {ghost[r.code] !== undefined && (
+                    <span data-testid={`gantt-ghost-${r.code}`} title={t('gantt.whatif_ghost')} className="absolute top-1/2 z-10 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-dashed border-late bg-card" style={{ left: `${pos(sm, ghost[r.code]!)}%` }} />
                   )}
                 </span>
               </li>
