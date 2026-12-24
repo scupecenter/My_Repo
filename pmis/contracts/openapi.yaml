@@ -75223,6 +75223,14 @@ components:
         deadline: { type: string, enum: [baseline, none], description: 'Float is measured against the finish the baselines give (baseline) or against the site own finish (none, default baseline).' }
         deadline_offset_days: { type: integer, minimum: -365, maximum: 365, description: 'Days added to the baseline finish (default 0).' }
         min_duration_days: { type: integer, minimum: 0, maximum: 30, description: 'No stage counts as shorter than this many days (default 0).' }
+    UiWhatIf:
+      type: object
+      description: 'Items 80+137 (migration 9700, folded from #4422): what-if scenarios of the site timeline (Settings > Screens > Interface). A picture only until saved through the What-If doors; AI proposals are proposal-only (can_execute false).'
+      properties:
+        enabled: { type: boolean, description: 'Show the what-if scenario controls on the site timeline (default true).' }
+        max_delta_days: { type: integer, minimum: 1, maximum: 3650, description: 'A single move is clamped to this many days either way (default 365).' }
+        max_moves: { type: integer, minimum: 1, maximum: 50, description: 'At most this many moves in one scenario (default 5).' }
+        show_float_impact: { type: boolean, description: 'Show the CPM float under the scenario next to the result (default true).' }
     UiPmoWbs:
       type: object
       description: '0.15.9648 (PMO-06): the WBS with what-if and resource-levelled scheduling (Settings > Screens > Interface); while off every /pmo-wbs/* route answers 404.'
@@ -83042,6 +83050,7 @@ components:
         contract_lifecycle: { $ref: '#/components/schemas/UiContractLifecycle' }
         quality_capa: { $ref: '#/components/schemas/UiQualityCapa' }
         cpm: { $ref: '#/components/schemas/UiCpm' }
+        whatif: { $ref: '#/components/schemas/UiWhatIf' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
         pmo_wbs: { $ref: '#/components/schemas/UiPmoWbs' }
     UiFeaturesPatch:
@@ -83082,6 +83091,7 @@ components:
         contract_lifecycle: { $ref: '#/components/schemas/UiContractLifecycle' }
         quality_capa: { $ref: '#/components/schemas/UiQualityCapa' }
         cpm: { $ref: '#/components/schemas/UiCpm' }
+        whatif: { $ref: '#/components/schemas/UiWhatIf' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
         pmo_wbs: { $ref: '#/components/schemas/UiPmoWbs' }
     UiFeaturesSetting:

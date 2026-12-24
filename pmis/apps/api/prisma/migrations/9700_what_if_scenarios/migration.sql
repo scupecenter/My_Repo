@@ -72,7 +72,7 @@ BEGIN
   IF to_regclass('public.settings') IS NOT NULL THEN
     INSERT INTO public.settings (key, value, description, updated_at) VALUES
       ('what_if.completion',
-       '{"enabled": false, "save": true, "compare": true, "approve": true, "apply": true, "outbox_events": true, "require_second_approver": true}'::jsonb,
+       '{"enabled": false, "save": true, "compare": true, "approve": true, "apply": true, "outbox_events": true, "require_second_approver": true, "ai_proposals": false}'::jsonb,
        'What-If scenarios (9700): save, compare, approve and apply site Gantt scenarios. Off by default.',
        now())
     ON CONFLICT (key) DO NOTHING;
@@ -81,7 +81,7 @@ BEGIN
     INSERT INTO public.settings_registry
       (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
       ('what_if.completion', 'planning', 'object',
-       '{"enabled": false, "save": true, "compare": true, "approve": true, "apply": true, "outbox_events": true, "require_second_approver": true}'::jsonb,
+       '{"enabled": false, "save": true, "compare": true, "approve": true, "apply": true, "outbox_events": true, "require_second_approver": true, "ai_proposals": false}'::jsonb,
        'admin_save_setting', '/settings',
        'What-If scenarios (migration 9700): save/compare/approve/apply site Gantt scenarios, automation Outbox events. Off by default.',
        'what-if scenarios (9700)', now(), ARRAY['global'],
@@ -114,7 +114,7 @@ BEGIN
     'id', sc.id, 'site_id', sc.site_id, 'region_id', sc.region_id,
     'name', sc.name, 'description', sc.description, 'status', sc.status,
     'base_finish', sc.base_finish, 'scenario_finish', sc.scenario_finish,
-    'finish_shift_days', sc.finish_shift_days,
+    'finish_shift_days', sc.finish_shift_days, 'can_execute', false,
     'created_by', sc.created_by, 'approved_by', sc.approved_by,
     'approved_at', sc.approved_at, 'applied_by', sc.applied_by,
     'applied_at', sc.applied_at, 'version', sc.version,
@@ -421,3 +421,60 @@ SELECT 'what_if_scenarios_applied', 'workflow', NULL,
     'tables', jsonb_build_array('what_if_scenarios', 'what_if_adjustments', 'what_if_scenario_events')),
   'Saved What-If scenarios for the site Gantt: save, compare, approve, apply planned dates only (migration 9700).'
 WHERE to_regclass('public.audit_log') IS NOT NULL;
+
+-- Folded from #4422 (items 80+137): ui.features whatif section (A/B compare
+-- and CPM float impact settings) lives in THIS migration only -- there is no
+-- second what-if settings migration. Patched in place, idempotently, and
+-- only when the ui_features doors already exist (fresh replay order).
+DO $$
+DECLARE
+  def text;
+  seed_marker text := '"panel": {';
+  wi_seed text := '"whatif": {"enabled": true, "max_delta_days": 365, "max_moves": 5, "show_float_impact": true}, ';
+  list_marker text := ''') THEN errs := errs || public.reg_err_item(''/sections/'' || k, ''unknown_key'', ''Unknown section.'')';
+  block_marker text := '  s := p_sections -> ''panel'';';
+  wi_block text := $blk$  s := p_sections -> 'whatif';
+  IF s IS NOT NULL THEN
+    IF jsonb_typeof(s) <> 'object' THEN
+      errs := errs || public.reg_err_item('/sections/whatif', 'invalid', 'An object.');
+    ELSE
+      FOR kk IN SELECT jsonb_object_keys(s) LOOP
+        IF kk NOT IN ('enabled', 'max_delta_days', 'max_moves', 'show_float_impact') THEN errs := errs || public.reg_err_item('/sections/whatif/' || kk, 'unknown_key', 'Unknown key.'); END IF;
+      END LOOP;
+      FOREACH kk IN ARRAY ARRAY['enabled', 'show_float_impact'] LOOP
+        IF s -> kk IS NOT NULL AND jsonb_typeof(s -> kk) IS DISTINCT FROM 'boolean' THEN
+          errs := errs || public.reg_err_item('/sections/whatif/' || kk, 'invalid', 'A boolean.');
+        END IF;
+      END LOOP;
+      IF s -> 'max_delta_days' IS NOT NULL AND (jsonb_typeof(s -> 'max_delta_days') IS DISTINCT FROM 'number' OR CASE WHEN (s ->> 'max_delta_days') ~ '^[0-9]{1,4}$' THEN (s ->> 'max_delta_days')::int NOT BETWEEN 1 AND 3650 ELSE true END) THEN
+        errs := errs || public.reg_err_item('/sections/whatif/max_delta_days', 'out_of_range', 'A whole number from 1 to 3650.');
+      END IF;
+      IF s -> 'max_moves' IS NOT NULL AND (jsonb_typeof(s -> 'max_moves') IS DISTINCT FROM 'number' OR CASE WHEN (s ->> 'max_moves') ~ '^[0-9]{1,2}$' THEN (s ->> 'max_moves')::int NOT BETWEEN 1 AND 50 ELSE true END) THEN
+        errs := errs || public.reg_err_item('/sections/whatif/max_moves', 'out_of_range', 'A whole number from 1 to 50.');
+      END IF;
+    END IF;
+  END IF;
+
+$blk$;
+  n int;
+BEGIN
+  IF to_regprocedure('public.ui_features_seed()') IS NULL
+     OR to_regprocedure('public.ui_features_validate(jsonb)') IS NULL THEN
+    RETURN;
+  END IF;
+  def := pg_get_functiondef('public.ui_features_seed()'::regprocedure);
+  IF position('"whatif"' IN def) = 0 AND position(seed_marker IN def) > 0 THEN
+    EXECUTE replace(def, seed_marker, wi_seed || seed_marker);
+  END IF;
+  def := pg_get_functiondef('public.ui_features_validate(jsonb)'::regprocedure);
+  IF position('/sections/whatif' IN def) = 0 THEN
+    n := (length(def) - length(replace(def, list_marker, ''))) / length(list_marker);
+    IF n = 1 THEN
+      EXECUTE replace(def, list_marker, ''', ''whatif'') THEN errs := errs || public.reg_err_item(''/sections/'' || k, ''unknown_key'', ''Unknown section.'')');
+      def := pg_get_functiondef('public.ui_features_validate(jsonb)'::regprocedure);
+    END IF;
+  END IF;
+  IF position('p_sections -> ''whatif''' IN def) = 0 AND position(block_marker IN def) > 0 THEN
+    EXECUTE replace(def, block_marker, wi_block || block_marker);
+  END IF;
+END $$;

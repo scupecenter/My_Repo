@@ -31,6 +31,9 @@ describe('what-if scenarios (9700)', () => {
     expect(sql).toContain("'what_if.completion'");
     expect(sql).toContain('"enabled": false');
     expect(sql).toContain('automation_emit_event');
+    expect(sql).toContain("'can_execute', false");
+    expect(sql).toContain('"ai_proposals": false');
+    expect(sql).toContain('/sections/whatif');
     expect(sql).not.toMatch(/CREATE.*cron|schedule.*cron/i);
   });
 

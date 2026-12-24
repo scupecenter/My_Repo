@@ -11,7 +11,7 @@ interface WhatIfScenario {
   id: string; site_id: string; name: string; description: string | null;
   status: 'draft' | 'approved' | 'rejected' | 'applied' | 'archived';
   base_finish: string | null; scenario_finish: string | null;
-  finish_shift_days: number | null; version: number;
+  finish_shift_days: number | null; can_execute: false; version: number;
   adjustments: WhatIfAdjustment[];
   events: { event: string; actor_id: string | null; reason: string | null; created_at: string }[];
 }
@@ -26,7 +26,7 @@ interface WhatIfCompare {
 }
 interface WhatIfCompletion {
   enabled: boolean; save: boolean; compare: boolean; approve: boolean;
-  apply: boolean; outbox_events: boolean; require_second_approver: boolean;
+  apply: boolean; outbox_events: boolean; require_second_approver: boolean; ai_proposals: boolean;
 }
 
 export const useWhatIfScenarios = (siteId: string | undefined) => useQuery({

@@ -38,8 +38,8 @@ describe('SiteGantt', () => {
     const site = { pipeline: [node('A', undefined, '2026-02-10'), node('B', '2026-03-01'), node('C', '2026-03-20')] } as never;
     render(<SiteGantt site={site} today="2026-02-25" />);
     expect(screen.queryByTestId('gantt-whatif-result')).toBeNull();
-    fireEvent.change(screen.getByTestId('gantt-whatif-stage'), { target: { value: 'B' } });
-    fireEvent.change(screen.getByTestId('gantt-whatif-days'), { target: { value: '10' } });
+    fireEvent.change(screen.getByTestId('gantt-whatif-stage-0'), { target: { value: 'B' } });
+    fireEvent.change(screen.getByTestId('gantt-whatif-days-0'), { target: { value: '10' } });
     expect(screen.getByTestId('gantt-whatif-result')).toBeTruthy();
     expect(screen.getByTestId('gantt-ghost-B')).toBeTruthy();
     expect(screen.getByTestId('gantt-ghost-C')).toBeTruthy();
@@ -67,5 +67,17 @@ describe('SiteGantt', () => {
     unmount();
     render(<SiteGantt site={site} today="2026-02-25" cpm={{ show_float: false }} />);
     expect(screen.queryByTestId('gantt-float-C')).toBeNull();
+  });
+
+  it('compares scenario A against B and shows CPM float impact (folded from #4422)', () => {
+    const site = { pipeline: [node('A', undefined, '2026-02-10'), node('B', '2026-03-01'), node('C', '2026-03-20')] } as never;
+    render(<SiteGantt site={site} today="2026-02-25" />);
+    fireEvent.change(screen.getByTestId('gantt-whatif-stage-0'), { target: { value: 'B' } });
+    fireEvent.change(screen.getByTestId('gantt-whatif-days-0'), { target: { value: '7' } });
+    expect(screen.getByTestId('gantt-whatif-float')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('gantt-whatif-save-a'));
+    fireEvent.change(screen.getByTestId('gantt-whatif-days-0'), { target: { value: '14' } });
+    fireEvent.click(screen.getByTestId('gantt-whatif-save-b'));
+    expect(screen.getByTestId('gantt-whatif-ab-compare')).toBeTruthy();
   });
 });

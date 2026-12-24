@@ -55907,6 +55907,16 @@ export interface components {
             /** @description No stage counts as shorter than this many days (default 0). */
             min_duration_days?: number;
         };
+        UiWhatIf: {
+            /** @description Show the what-if scenario controls on the site timeline (default true). */
+            enabled?: boolean;
+            /** @description A single move is clamped to this many days either way (default 365). */
+            max_delta_days?: number;
+            /** @description At most this many moves in one scenario (default 5). */
+            max_moves?: number;
+            /** @description Show the CPM float under the scenario next to the result (default true). */
+            show_float_impact?: boolean;
+        };
         /** @description 0.15.9648 (PMO-06): the WBS with what-if and resource-levelled scheduling (Settings > Screens > Interface); while off every /pmo-wbs/* route answers 404. */
         UiPmoWbs: {
             enabled?: boolean;
@@ -63990,6 +64000,7 @@ export interface components {
             contract_lifecycle: components["schemas"]["UiContractLifecycle"];
             quality_capa?: components["schemas"]["UiQualityCapa"];
             cpm: components["schemas"]["UiCpm"];
+            whatif: components["schemas"]["UiWhatIf"];
             field_first: components["schemas"]["UiFieldFirst"];
             pmo_wbs: components["schemas"]["UiPmoWbs"];
         };
@@ -64028,6 +64039,7 @@ export interface components {
             contract_lifecycle?: components["schemas"]["UiContractLifecycle"];
             quality_capa?: components["schemas"]["UiQualityCapa"];
             cpm?: components["schemas"]["UiCpm"];
+            whatif?: components["schemas"]["UiWhatIf"];
             field_first?: components["schemas"]["UiFieldFirst"];
             pmo_wbs?: components["schemas"]["UiPmoWbs"];
         };
