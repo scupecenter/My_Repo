@@ -17,6 +17,9 @@ mode off and air-gapped off by default, backup required by default).
 Host env file (`/etc/sham/updater.env`, mode 600): `UPDATER_HOST_TOKEN`
 (shown once when rotated in Settings), `UPDATER_ROOT`, `UPDATER_MODE`,
 `UPDATER_FEED_URL`, `UPDATER_AIRGAPPED`, `UPDATER_DB_NAME` (+ host/port/user),
+`UPDATER_API_URL` (API base, e.g. `http://127.0.0.1:3000/api/v1`; with the host
+token set, `serve` polls the command ledger, applies the ledger settings,
+executes check/apply/import commands and reports each run back),
 or `UPDATER_CONFIG` pointing at a JSON file with the same fields plus
 `restartCommand`, `maintenanceWindow`, `dataDirs` and `installed`.
 

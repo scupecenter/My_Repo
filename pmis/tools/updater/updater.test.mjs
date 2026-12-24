@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { gzipSync } from 'node:zlib';
-import { Updater, sha256Hex, writeTar } from './updater.mjs';
+import { Updater, pollOnce, sha256Hex, writeTar } from './updater.mjs';
 
 const { publicKey, privateKey } = generateKeyPairSync('ed25519');
 const pubPem = publicKey.export({ type: 'spki', format: 'pem' });
@@ -135,4 +135,31 @@ test('acceptance 8: pull mode off contacts nothing; auto outside the window defe
   const r = await updater.pullAndMaybeApply();
   assert.equal(r.status, 'deferred');
   assert.ok(existsSync(join(updater.root, 'updater-audit.jsonl')));
+});
+
+test('host poll: claims a queued command from the API ledger, applies settings, reports the run', async () => {
+  const { updater } = makeUpdater({ mode: 'off' });
+  const seen = [];
+  const fetchImpl = async (url, init) => {
+    seen.push([url, init.headers.authorization]);
+    if (url.endsWith('/host/claims')) {
+      return { ok: true, status: 200, json: async () => ({
+        settings: { mode: 'manual', feed_url: 'https://updates.example.test/feed', require_backup: true, airgapped: false },
+        command: { id: 'cmd-1', kind: 'check', payload: {} },
+      }) };
+    }
+    return { ok: true, status: 200, json: async () => ({ recorded: true }) };
+  };
+  // check pulls from the feed through the updater fetch; point it at a signed package
+  updater.cfg.fetchImpl = async (url) => {
+    const p = pkg();
+    const body = url.endsWith('manifest.json') ? p.manifestBytes : url.endsWith('.sig') ? p.signature : p.artifact;
+    return { ok: true, status: 200, arrayBuffer: async () => body, json: async () => ({ status: 'ok', checks: {} }) };
+  };
+  const r = await pollOnce(updater, { apiUrl: 'http://127.0.0.1:3000/api/v1', token: 'host-token', fetchImpl });
+  assert.equal(r.status, 'available');
+  assert.equal(updater.cfg.mode, 'manual');
+  assert.equal(seen.length, 2);
+  assert.ok(seen.every(([, auth]) => auth === 'Bearer host-token'));
+  assert.ok(seen[1][0].endsWith('/host/reports'));
 });
