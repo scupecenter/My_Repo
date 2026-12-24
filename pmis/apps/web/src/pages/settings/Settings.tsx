@@ -145,7 +145,7 @@ import { WarrantyDefaultMonths } from './WarrantyDefaultMonths';
 import { DraftRegion } from '@/components/DraftRegion';
 import { WeatherSettings } from './WeatherSettings';
 import { LinkTriggers } from './LinkTriggers';
-import { AutomationCentre } from './AutomationCentre';
+import { AutomationCentre, AutomationReliability } from './AutomationCentre';
 import { AutomationSuite } from '../AutomationSuite';
 import { Orchestration } from './Orchestration';
 import { AutomationFlows } from './AutomationFlows';
@@ -673,6 +673,7 @@ export function SettingsRoutes() {
           <Route path="automation" element={<AutomationCentre />} />
           <Route path="automation-suite" element={<AutomationSuite />} />
           <Route path="automation-flows" element={<AutomationFlows />} />
+          <Route path="automation-reliability" element={<AutomationReliability />} />
           <Route path="sector-blueprints" element={<SectorBlueprints />} />
           <Route path="orchestration" element={<Orchestration />} />
           <Route path="outbound" element={<OutboundSettings />} />
