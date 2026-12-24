@@ -8,7 +8,7 @@ import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 /**
- * Settings > Security > Updates (99967): the on-prem pull updater. Off by
+ * Settings > Security > Updates (999673): the on-prem pull updater. Off by
  * default; the independent host service does the signed pull/import, backup,
  * Expand-Migrate-Contract apply, /health gate and automatic rollback.
  */

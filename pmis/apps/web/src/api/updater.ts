@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './client';
 
-/** On-prem pull updater (99967): settings, queued host commands and run history. */
+/** On-prem pull updater (999673): settings, queued host commands and run history. */
 export interface UpdaterSettings {
   mode: 'off' | 'check_only' | 'manual' | 'auto';
   feed_url: string;

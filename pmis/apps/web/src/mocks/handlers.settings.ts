@@ -2744,7 +2744,7 @@ export const settingsHandlers = [
     return HttpResponse.json(supportDto(r));
   }),
 
-  // ------------------------------------------------------------------ 0.15.99967: on-prem pull updater
+  // ------------------------------------------------------------------ 0.15.999673: on-prem pull updater
   http.get(`${B}/settings/updater`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(updaterView()); }),
   http.put(`${B}/settings/updater/settings`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
