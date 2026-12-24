@@ -1,0 +1,39 @@
+/**
+ * Event Coverage Registry (migration 99999): every core unit and the events
+ * it emits through the one intake `automation_emit_event` into the
+ * transactional Outbox (`automation_event_outbox`). This is the TypeScript
+ * mirror of the seeded `automation_event_coverage_registry` table; the
+ * event-coverage test asserts the two agree exactly, that every
+ * coverage_trigger unit really has its trigger installed, and that a real
+ * core write lands an Outbox row. Units with an existing door keep that
+ * door; units that had no emitter emit from the coverage trigger on their
+ * core table, in the same transaction as the core write. Activation is the
+ * existing automation.orchestration settings (master, event_intake, outbox,
+ * batch, attempts, retry minutes; OFF by default) — no code after.
+ */
+export interface EventCoverageUnit {
+  unit: string;
+  source: string;
+  events: string[];
+  emitterKind: 'existing_door' | 'coverage_trigger';
+  emitterRef: string;
+  tableName: string | null;
+  sortOrder: number;
+}
+
+export const EVENT_COVERAGE_REGISTRY: EventCoverageUnit[] = [
+  { unit: 'pmo', source: 'pmo', events: ['gate_decided', 'project_changed', 'portfolio_changed', 'programme_changed', 'plc_stage_transitioned'], emitterKind: 'existing_door', emitterRef: 'pmo doors (9643/9690/9795/12085) + plc-event-contract', tableName: null, sortOrder: 10 },
+  { unit: 'approval', source: 'approval', events: ['approval_changed'], emitterKind: 'coverage_trigger', emitterRef: 'trigger on approval_decisions', tableName: 'approval_decisions', sortOrder: 20 },
+  { unit: 'task', source: 'task', events: ['task_changed'], emitterKind: 'coverage_trigger', emitterRef: 'trigger on task_instances', tableName: 'task_instances', sortOrder: 30 },
+  { unit: 'register', source: 'register', events: ['created', 'updated'], emitterKind: 'existing_door', emitterRef: 'register_records source-write trigger (12415)', tableName: null, sortOrder: 40 },
+  { unit: 'finance', source: 'finance', events: ['finance_changed'], emitterKind: 'coverage_trigger', emitterRef: 'trigger on pmo_ledger_entries', tableName: 'pmo_ledger_entries', sortOrder: 50 },
+  { unit: 'integration', source: 'integration', events: ['integration_changed'], emitterKind: 'coverage_trigger', emitterRef: 'trigger on integration_runs', tableName: 'integration_runs', sortOrder: 60 },
+  { unit: 'notification', source: 'notification', events: ['notification_created'], emitterKind: 'coverage_trigger', emitterRef: 'trigger on notifications; legacy channel_failed emits as notifications (4038)', tableName: 'notifications', sortOrder: 70 },
+  { unit: 'report', source: 'report', events: ['report_changed'], emitterKind: 'coverage_trigger', emitterRef: 'trigger on pmo_report_runs', tableName: 'pmo_report_runs', sortOrder: 80 },
+  { unit: 'document', source: 'document', events: ['document_changed'], emitterKind: 'coverage_trigger', emitterRef: 'trigger on document_engine_jobs', tableName: 'document_engine_jobs', sortOrder: 90 },
+  { unit: 'calendar', source: 'calendar', events: ['calendar_changed'], emitterKind: 'coverage_trigger', emitterRef: 'trigger on meetings', tableName: 'meetings', sortOrder: 100 },
+  { unit: 'settings', source: 'settings', events: ['settings_changed'], emitterKind: 'existing_door', emitterRef: 'settings engine door (4297/9640)', tableName: null, sortOrder: 110 },
+];
+
+/** The engine sources the automation catalogue offers: exactly the registry. */
+export const EVENT_COVERAGE_SOURCES: string[] = EVENT_COVERAGE_REGISTRY.map((u) => u.source);
