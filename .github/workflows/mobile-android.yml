@@ -2,18 +2,20 @@
 # Builds the Capacitor Android app from pmis/apps/web and uploads the
 # installable debug-signed APK and AAB as a workflow artifact, listed for
 # download in the in-system App Marketplace (mobile:connect-mobile-android).
-# Release signing: the keystore is never committed. The admin enters the one
-# signing key once in Settings > Connect > Mobile (generated there or an
-# existing PKCS#12 keystore imported), it persists sealed in the system, and
-# its export is sealed into the CI secrets CONNECT_KEYSTORE_BASE64,
-# CONNECT_STORE_PASSWORD, CONNECT_KEY_ALIAS and CONNECT_KEY_PASSWORD. Every
-# build then signs with that same key, so updates install over earlier
-# builds. When CONNECT_SIGNING_CERT_SHA256 (secret or variable) carries the
-# persisted certificate fingerprint, this workflow prints the decoded
-# keystore's fingerprint and fails the build on any mismatch, so a swapped
-# keystore can never silently sign a build. Without the keystore secret it
-# builds the debug-signed test APK/AAB, clearly logged as such. The
-# mobile.features release settings hold only the non-secret state/metadata.
+# Activation only: the admin enters everything once in Settings > Connect >
+# Mobile (push keys, google-services.json, the one Android signing key
+# generated there or an existing PKCS#12 keystore imported, version) and
+# presses Build. The server dispatches this workflow with a one-time
+# build_token; the runner exchanges it plus its GitHub OIDC identity for the
+# sealed inventory (mobile/build_exchange.py), builds and signs with that
+# same key every time so updates install over earlier builds, then registers
+# the finished APK back into the system's own App Marketplace, the only
+# distribution channel. The persisted certificate fingerprint from settings
+# is enforced: a swapped keystore fails the build. Pull-request/push test
+# builds carry no build token: they fall back to the CI secrets
+# CONNECT_KEYSTORE_BASE64 / CONNECT_STORE_PASSWORD / CONNECT_KEY_ALIAS /
+# CONNECT_KEY_PASSWORD / CONNECT_GOOGLE_SERVICES_JSON_BASE64 when present,
+# and otherwise build the debug-signed test APK/AAB, clearly logged as such.
 name: Connect Mobile Android
 
 on:
@@ -22,6 +24,11 @@ on:
       # checkov:skip=CKV_GHA_7: server_url is an intentional, documented build input: it only selects the production server origin baked into the mobile build, must be an exact member of the CONNECT_SERVER_URL_ALLOWLIST repository variable (bare https origins only, fail closed when unconfigured) in the resolve step below, and blank falls back to the CONNECT_SERVER_URL repository variable. Removing it would remove a required build function.
       server_url:
         description: 'Production server origin, e.g. https://pmis.example.com (blank = CONNECT_SERVER_URL variable)'
+        required: false
+        type: string
+      # checkov:skip=CKV_GHA_7: build_token is the one-time token the system itself mints when the admin presses Build in Settings > Connect > Mobile; it is worthless alone (the runner must also prove its GitHub OIDC identity to exchange it for the sealed inventory) and is consumed on first exchange. Removing it would remove the activation-only build function.
+      build_token:
+        description: 'One-time build token minted by the system (blank = test build)'
         required: false
         type: string
   # Pull requests and pushes that touch the native shell, the Capacitor
@@ -40,6 +47,9 @@ on:
       - 'pmis/apps/web/tsconfig.json'
       - 'pmis/apps/web/tsconfig.check.json'
       - 'pmis/apps/connectmobile/**'
+      - 'pmis/apps/web/mobile/**'
+      - 'pmis/apps/web/src/lib/mobileSqliteStore.ts'
+      - 'pmis/apps/web/src/lib/fieldStore.ts'
       - 'pmis/packages/**'
       - 'pmis/tools/checks/server-url-allowlist.sh'
   push:
@@ -59,6 +69,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write
 
 concurrency:
   group: mobile-android-${{ github.ref }}
@@ -112,39 +123,59 @@ jobs:
           # server_url must be listed in CONNECT_SERVER_URL_ALLOWLIST.
           SERVER_URL="$(bash pmis/tools/checks/server-url-allowlist.sh "$INPUT_SERVER_URL" "$VAR_SERVER_URL" "$SERVER_URL_ALLOWLIST")"
           if [ -n "$SERVER_URL" ]; then
-            echo "VITE_API_BASE_URL=${SERVER_URL}/api/v1" >> "$GITHUB_ENV"
-            echo "production server: ${SERVER_URL}"
+            if ! [[ "$SERVER_URL" =~ ^https://(\[[0-9A-Fa-f:]+\]|[A-Za-z0-9.-]+)(:[0-9]{1,5})?/?$ ]]; then
+              echo "server_url must be a bare https origin, e.g. https://pmis.example.com"; exit 1
+            fi
+            echo "VITE_API_BASE_URL=${SERVER_URL%/}/api/v1" >> "$GITHUB_ENV"
+            echo "CONNECT_SERVER_URL_RESOLVED=${SERVER_URL%/}" >> "$GITHUB_ENV"
+            echo "production server: ${SERVER_URL%/}"
           else
             echo "production server: unset, app uses on-device runtime override / same-origin"
           fi
+
+      - name: Exchange the one-time build token for the sealed settings inventory
+        env:
+          BUILD_TOKEN: ${{ inputs.build_token }}
+          INPUT_SERVER_URL: ${{ inputs.server_url }}
+        run: python3 pmis/apps/web/mobile/build_exchange.py inventory android
 
       - name: Build web assets and sync Capacitor Android
         working-directory: pmis/apps/web
         run: |
           npm run build
           npx cap sync android
+          python3 mobile/apply_branding.py android
 
       - name: Decode google-services.json for FCM (only when sealed secret exists)
         env:
           CONNECT_GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.CONNECT_GOOGLE_SERVICES_JSON_BASE64 }}
         run: |
-          if [ -n "$CONNECT_GOOGLE_SERVICES_JSON_BASE64" ]; then
+          if [ -n "$CONNECT_GOOGLE_SERVICES_PATH" ]; then
+            cp "$CONNECT_GOOGLE_SERVICES_PATH" pmis/apps/web/android/app/google-services.json
+            echo "FCM: google-services.json from system settings, push plugin applies"
+          elif [ -n "$CONNECT_GOOGLE_SERVICES_JSON_BASE64" ]; then
             echo "$CONNECT_GOOGLE_SERVICES_JSON_BASE64" | base64 -d > pmis/apps/web/android/app/google-services.json
             echo "FCM: google-services.json present, push plugin applies"
           else
-            echo "FCM: no google-services secret, push stays off (placeholder)"
+            echo "FCM: no google-services.json from settings or secret, push stays off"
           fi
 
       - name: Decode release keystore (only when sealed secrets exist)
         env:
           CONNECT_KEYSTORE_BASE64: ${{ secrets.CONNECT_KEYSTORE_BASE64 }}
         run: |
-          if [ -n "$CONNECT_KEYSTORE_BASE64" ]; then
+          CONNECT_STORE_PASSWORD="${CONNECT_STORE_PASSWORD:-$CONNECT_STORE_PASSWORD_INVENTORY}"
+          CONNECT_KEY_ALIAS="${CONNECT_KEY_ALIAS:-$CONNECT_KEY_ALIAS_INVENTORY}"
+          CONNECT_KEY_PASSWORD="${CONNECT_KEY_PASSWORD:-$CONNECT_KEY_PASSWORD_INVENTORY}"
+          export CONNECT_STORE_PASSWORD CONNECT_KEY_ALIAS CONNECT_KEY_PASSWORD
+          if [ -n "$CONNECT_KEYSTORE_PATH" ]; then
+            echo "release signing: official keystore from system settings"
+          elif [ -n "$CONNECT_KEYSTORE_BASE64" ]; then
             echo "$CONNECT_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/connect-release.keystore"
             echo "CONNECT_KEYSTORE_PATH=$RUNNER_TEMP/connect-release.keystore" >> "$GITHUB_ENV"
             echo "release signing: official keystore present"
           else
-            echo "release signing: WARNING no CONNECT_KEYSTORE_BASE64 secret, debug-signed TEST build only (not an update for installed apps)"
+            echo "release signing: WARNING no keystore from settings or secret, debug-signed TEST build only (not an update for installed apps)"
           fi
 
       - name: Verify the persisted signing certificate fingerprint
@@ -153,6 +184,7 @@ jobs:
           EXPECTED_SECRET: ${{ secrets.CONNECT_SIGNING_CERT_SHA256 }}
           EXPECTED_VAR: ${{ vars.CONNECT_SIGNING_CERT_SHA256 }}
         run: |
+          CONNECT_STORE_PASSWORD="${CONNECT_STORE_PASSWORD:-$CONNECT_STORE_PASSWORD_INVENTORY}"
           if [ -z "$CONNECT_KEYSTORE_PATH" ]; then
             echo "signing fingerprint: no release keystore, debug-signed test build, nothing to verify"
             exit 0
@@ -164,7 +196,7 @@ jobs:
             | openssl x509 -noout -fingerprint -sha256 | sed 's/^[^=]*=//')"
           [ -n "$ACTUAL" ] || { echo "signing fingerprint: could not read the keystore certificate (PKCS#12 keystore and matching store password required)"; exit 1; }
           echo "signing certificate SHA-256: $ACTUAL"
-          EXPECTED="${EXPECTED_SECRET:-$EXPECTED_VAR}"
+          EXPECTED="${CONNECT_SIGNING_CERT_SHA256_INVENTORY:-${EXPECTED_SECRET:-$EXPECTED_VAR}}"
           if [ -n "$EXPECTED" ]; then
             NORM_ACTUAL="$(printf '%s' "$ACTUAL" | tr -d ': ' | tr '[:lower:]' '[:upper:]')"
             NORM_EXPECTED="$(printf '%s' "$EXPECTED" | tr -d ': ' | tr '[:lower:]' '[:upper:]')"
@@ -172,7 +204,7 @@ jobs:
               echo "signing fingerprint MISMATCH: keystore certificate $ACTUAL does not match the persisted CONNECT_SIGNING_CERT_SHA256; refusing to build, a different signing key breaks updates"
               exit 1
             fi
-            echo "signing fingerprint: matches the persisted CONNECT_SIGNING_CERT_SHA256"
+            echo "signing fingerprint: matches the persisted fingerprint from settings"
           else
             echo "signing fingerprint: CONNECT_SIGNING_CERT_SHA256 not set, fingerprint printed above is not enforced"
           fi
@@ -184,6 +216,10 @@ jobs:
           CONNECT_KEY_ALIAS: ${{ secrets.CONNECT_KEY_ALIAS }}
           CONNECT_KEY_PASSWORD: ${{ secrets.CONNECT_KEY_PASSWORD }}
         run: |
+          CONNECT_STORE_PASSWORD="${CONNECT_STORE_PASSWORD:-$CONNECT_STORE_PASSWORD_INVENTORY}"
+          CONNECT_KEY_ALIAS="${CONNECT_KEY_ALIAS:-$CONNECT_KEY_ALIAS_INVENTORY}"
+          CONNECT_KEY_PASSWORD="${CONNECT_KEY_PASSWORD:-$CONNECT_KEY_PASSWORD_INVENTORY}"
+          export CONNECT_STORE_PASSWORD CONNECT_KEY_ALIAS CONNECT_KEY_PASSWORD
           if [ -n "$CONNECT_KEYSTORE_PATH" ]; then
             [ -n "$CONNECT_STORE_PASSWORD" ] && [ -n "$CONNECT_KEY_ALIAS" ] && [ -n "$CONNECT_KEY_PASSWORD" ] || { echo "release signing: CONNECT_STORE_PASSWORD, CONNECT_KEY_ALIAS and CONNECT_KEY_PASSWORD must be sealed with the keystore"; exit 1; }
             ./gradlew assembleRelease bundleRelease --stacktrace
@@ -194,6 +230,16 @@ jobs:
       - name: List build outputs
         run: |
           find pmis/apps/web/android/app/build/outputs -type f \( -name '*.apk' -o -name '*.aab' \) -exec ls -l {} \;
+
+      - name: Register the finished APK in the system App Marketplace
+        if: inputs.build_token != ''
+        env:
+          BUILD_TOKEN: ${{ inputs.build_token }}
+          INPUT_SERVER_URL: ${{ inputs.server_url }}
+        run: |
+          APK="$(find pmis/apps/web/android/app/build/outputs/apk -name '*.apk' -type f | head -n 1)"
+          SIGNED=false; [ -n "$CONNECT_KEYSTORE_PATH" ] && SIGNED=true
+          python3 pmis/apps/web/mobile/build_exchange.py register android "$APK" "$SIGNED" "${CONNECT_VERSION_NAME:-0.0.0}"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2, pinned by commit (S-5)
         with:

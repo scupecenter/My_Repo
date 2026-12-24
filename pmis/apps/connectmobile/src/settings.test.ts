@@ -224,3 +224,55 @@ test('release key generation: off by default, resolver whitelists and clamps', (
   const junk = resolveConnectMobileSettings({ release: { android: { keyGeneration: 'on' } } });
   assert.deepEqual(junk.release.android.keyGeneration, s.release.android.keyGeneration);
 });
+
+test('push keys, google-services and iOS signing are activation-only settings, OFF by default', () => {
+  const s = resolveConnectMobileSettings(null);
+  assert.equal(s.notifications.fcmEnabled, false);
+  assert.equal(s.notifications.apnsEnabled, false);
+  assert.deepEqual(s.notifications.googleServices, { configured: false, projectId: '', packageName: '', uploadedAt: '' });
+  assert.equal(s.release.ios.signingEnabled, false);
+  assert.equal(s.release.ios.signingStyle, 'manual');
+  assert.deepEqual(s.release.ios.certificate, { configured: false, fingerprint: '', expiresAt: '', uploadedAt: '' });
+  assert.deepEqual(s.release.ios.provisioningProfile, { configured: false, name: '', expiresAt: '', uploadedAt: '' });
+  const on = resolveConnectMobileSettings({
+    notifications: { googleServices: { configured: true, projectId: 'proj-1', packageName: 'app.sham.connect', uploadedAt: '2026-12-19T00:00:00Z' } },
+    release: { ios: { signingEnabled: true, teamId: 'TEAM123456', signingStyle: 'automatic',
+      certificate: { configured: true, fingerprint: 'ab'.repeat(32), expiresAt: '2027-12-19T00:00:00Z', uploadedAt: '2026-12-19T00:00:00Z' },
+      provisioningProfile: { configured: true, name: 'Connect Mobile', expiresAt: '2027-12-19T00:00:00Z', uploadedAt: '2026-12-19T00:00:00Z' } } },
+  });
+  assert.equal(on.notifications.googleServices.configured, true);
+  assert.equal(on.notifications.googleServices.projectId, 'proj-1');
+  assert.equal(on.release.ios.signingEnabled, true);
+  assert.equal(on.release.ios.signingStyle, 'automatic');
+  assert.equal(on.release.ios.certificate.configured, true);
+  assert.equal(on.release.ios.provisioningProfile.name, 'Connect Mobile');
+  const junk = resolveConnectMobileSettings({ notifications: { googleServices: 'x' }, release: { ios: { signingStyle: 'bogus', certificate: 7 } } });
+  assert.deepEqual(junk.notifications.googleServices, s.notifications.googleServices);
+  assert.equal(junk.release.ios.signingStyle, 'manual');
+  assert.deepEqual(junk.release.ios.certificate, s.release.ios.certificate);
+});
+
+test('white-label branding is off by default and junk colours/styles fall back', () => {
+  const s = resolveConnectMobileSettings(null);
+  assert.deepEqual(s.branding, {
+    enabled: false, appNameEn: '', appNameAr: '', shortNameEn: '', shortNameAr: '',
+    primaryColor: '', accentColor: '', backgroundColor: '', splashColor: '',
+    iconBackgroundColor: '', statusBarStyle: 'default',
+  });
+  const on = resolveConnectMobileSettings({
+    branding: {
+      enabled: true, appNameEn: 'Acme Connect', appNameAr: 'أكمي كونكت',
+      shortNameEn: 'Acme', shortNameAr: 'أكمي', primaryColor: '#12545C',
+      accentColor: '#c8a24a', backgroundColor: '#ffffff', splashColor: '#0b2e35',
+      iconBackgroundColor: '#12545c', statusBarStyle: 'light',
+    },
+  });
+  assert.equal(on.branding.enabled, true);
+  assert.equal(on.branding.appNameAr, 'أكمي كونكت');
+  assert.equal(on.branding.primaryColor, '#12545c');
+  assert.equal(on.branding.statusBarStyle, 'light');
+  const junk = resolveConnectMobileSettings({
+    branding: { enabled: 'yes', primaryColor: 'red', splashColor: '#12345', statusBarStyle: 'neon' },
+  });
+  assert.deepEqual(junk.branding, s.branding);
+});
