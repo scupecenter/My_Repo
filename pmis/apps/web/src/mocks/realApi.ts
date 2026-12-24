@@ -2297,6 +2297,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/field-trips/status'],
   ['post', '/field-trips/escalate'],
   ['get', '/registers/procurement/records/:id/readiness'],
+  ['get', '/registers/field_assignments/records/:id/readiness'], // 999641 field assignments register
   ['post', '/list-catalogues/:code/values/import'],
   ['get', '/entity-locks'],
   ['post', '/entity-locks/columns/:x/:x'],

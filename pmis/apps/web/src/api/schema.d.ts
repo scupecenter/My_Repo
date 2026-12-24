@@ -25110,6 +25110,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/field_assignments/records/{record_id}/readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The readiness of a field assignment (Ready to mobilize)
+         * @description 0.15.999641. Field assignments are their own register (999641), separated from Procurement; this is the same readiness
+         *     as the legacy Procurement route, read from the field_assignments record. `ready_to_mobilize` when the record is approved AND
+         *     (vehicle not required with its reason, or every booking is `reserved`, `on_trip` or `returned`) AND (advance not required
+         *     with its reason, or every individual advance is at least `disbursed`). Needs the Field Assignments module in the record's region.
+         */
+        get: operations["getFieldAssignmentReadiness"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/site-master/sections": {
         parameters: {
             query?: never;
@@ -125427,6 +125450,31 @@ export interface operations {
         };
     };
     getAssignmentReadiness: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The readiness. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssignmentReadiness"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getFieldAssignmentReadiness: {
         parameters: {
             query?: never;
             header?: never;
