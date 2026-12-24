@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { buildWhatIfInsights } from '../src/sites/what-if-insights';
 
 /** Item 80 acceptance guards (9700): register, doors, settings off, outbox, wiring. */
 const root = join(__dirname, '..', '..', '..');
@@ -47,5 +48,50 @@ describe('what-if scenarios (9700)', () => {
     expect(ctl).toContain('what-if/scenarios');
     expect(web).toContain('useSaveWhatIfScenario');
     expect(gantt).toContain('gantt-whatif-scenarios');
+  });
+
+  it('governance via change_control/steering_decisions, region isolation, no baseline write', () => {
+    const sql = read('db/sql/9700_what_if_scenarios.sql');
+    for (const name of ['pmo_change_requests', 'steering_decisions',
+      'what_if_scenario_governance', 'what_if_region_ok', 'change_request_id',
+      'steering_decision_id']) expect(sql).toContain(name);
+    expect(sql).not.toMatch(/UPDATE public\.baseline|INSERT INTO public\.baseline/);
+    expect(sql).toContain('"ai_draft_scenario": false');
+    expect(sql).toContain('"adapters": false');
+  });
+
+  it('adapters over existing engines; missing input is unavailable, never invented', () => {
+    const card = buildWhatIfInsights({
+      scenario: { id: 's1', site_id: 'site1', status: 'draft', finish_shift_days: 5,
+        base_finish: '2027-01-10', scenario_finish: '2027-01-15' },
+      rows: [{ stage_code: 'A', current_start: '2027-01-01', current_finish: '2027-01-10',
+        scenario_start: '2027-01-06', scenario_finish: '2027-01-15',
+        delta_days: 5, moved: true, stale: false }],
+    }, { adapters: true });
+    expect(card.can_execute).toBe(false);
+    expect(card.adapters['pmo-wbs'].available).toBe(true);
+    expect(card.adapters['pmo-baseline'].available).toBe(false);
+    expect(card.adapters.vehicle_reservations.available).toBe(false);
+    expect(card.citations).toContainEqual({ source: 'what_if_scenarios', id: 's1' });
+  });
+
+  it('four AI points are proposal-only, off by default, can_execute false, cited', () => {
+    const compare = { scenario: { id: 's1', site_id: 'site1', status: 'draft',
+      finish_shift_days: 0 }, rows: [] };
+    const off = buildWhatIfInsights(compare, {});
+    expect(off.ai_suggestions).toHaveLength(4);
+    for (const point of off.ai_suggestions) {
+      expect(point.available).toBe(false);
+      expect(point.can_execute).toBe(false);
+      expect(point.citations.length).toBeGreaterThan(0);
+    }
+    const on = buildWhatIfInsights(compare, { ai_suggestions: true,
+      ai_draft_scenario: true, ai_compare_explain: true,
+      ai_conflict_risk: true, ai_verification_governance: true });
+    for (const point of on.ai_suggestions) {
+      expect(point.available).toBe(true);
+      expect(point.can_execute).toBe(false);
+      if ('saved' in point) expect(point.saved).toBe(false);
+    }
   });
 });

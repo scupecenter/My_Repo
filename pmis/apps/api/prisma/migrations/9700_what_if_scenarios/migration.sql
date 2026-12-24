@@ -25,6 +25,8 @@ CREATE TABLE IF NOT EXISTS public.what_if_scenarios (
   applied_by uuid REFERENCES public.users (id),
   applied_at timestamptz,
   removed_at timestamptz,
+  change_request_id uuid,
+  steering_decision_id uuid,
   version integer NOT NULL DEFAULT 1,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
@@ -72,7 +74,7 @@ BEGIN
   IF to_regclass('public.settings') IS NOT NULL THEN
     INSERT INTO public.settings (key, value, description, updated_at) VALUES
       ('what_if.completion',
-       '{"enabled": false, "save": true, "compare": true, "approve": true, "apply": true, "outbox_events": true, "require_second_approver": true, "ai_suggestions": false}'::jsonb,
+       '{"enabled": false, "save": true, "compare": true, "approve": true, "apply": true, "outbox_events": true, "require_second_approver": true, "ai_suggestions": false, "ai_draft_scenario": false, "ai_compare_explain": false, "ai_conflict_risk": false, "ai_verification_governance": false, "adapters": false, "change_control": true, "steering_decisions": true}'::jsonb,
        'What-If scenarios (9700): save, compare, approve and apply site Gantt scenarios. Off by default.',
        now())
     ON CONFLICT (key) DO NOTHING;
@@ -81,7 +83,7 @@ BEGIN
     INSERT INTO public.settings_registry
       (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
       ('what_if.completion', 'planning', 'object',
-       '{"enabled": false, "save": true, "compare": true, "approve": true, "apply": true, "outbox_events": true, "require_second_approver": true, "ai_suggestions": false}'::jsonb,
+       '{"enabled": false, "save": true, "compare": true, "approve": true, "apply": true, "outbox_events": true, "require_second_approver": true, "ai_suggestions": false, "ai_draft_scenario": false, "ai_compare_explain": false, "ai_conflict_risk": false, "ai_verification_governance": false, "adapters": false, "change_control": true, "steering_decisions": true}'::jsonb,
        'admin_save_setting', '/settings',
        'What-If scenarios (migration 9700): save/compare/approve/apply site Gantt scenarios, automation Outbox events. Off by default.',
        'what-if scenarios (9700)', now(), ARRAY['global'],
@@ -103,6 +105,76 @@ BEGIN
   END IF;
 END $$;
 
+-- External isolation: a caller scoped to regions sees only its own scenarios
+-- (absent/'*' scope is the internal/system door, as in the other registers).
+CREATE OR REPLACE FUNCTION public.what_if_region_ok(p_region integer) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT CASE
+    WHEN COALESCE(current_setting('app.region_ids', true), '') IN ('', '*') THEN true
+    WHEN p_region IS NULL THEN false
+    ELSE p_region::text = ANY (string_to_array(current_setting('app.region_ids', true), ','))
+  END
+$$;
+
+-- Governance linkage (no second register): change_control is
+-- pmo_change_requests (9692), steering is steering_decisions (12340).
+-- Validated dynamically so replay order never breaks this migration.
+CREATE OR REPLACE FUNCTION public.what_if_governance_ok(
+  p_change uuid, p_steering uuid) RETURNS void
+LANGUAGE plpgsql STABLE SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v_status text; v_outcome text;
+BEGIN
+  IF p_change IS NOT NULL AND public.what_if_on('change_control') THEN
+    IF to_regclass('public.pmo_change_requests') IS NULL THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object(
+        'detail', 'change_control (pmo_change_requests) is not installed.'));
+    END IF;
+    EXECUTE 'SELECT status FROM public.pmo_change_requests WHERE id = $1'
+      INTO v_status USING p_change;
+    IF v_status IS NULL OR v_status NOT IN ('approved', 'implemented') THEN
+      PERFORM public.wf_err('conflict', jsonb_build_object(
+        'detail', 'The linked change_control request is not approved.'));
+    END IF;
+  END IF;
+  IF p_steering IS NOT NULL AND public.what_if_on('steering_decisions') THEN
+    IF to_regclass('public.steering_decisions') IS NULL THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object(
+        'detail', 'steering_decisions is not installed.'));
+    END IF;
+    EXECUTE 'SELECT outcome FROM public.steering_decisions WHERE id = $1'
+      INTO v_outcome USING p_steering;
+    IF v_outcome IS NULL OR v_outcome NOT IN ('approved', 'approved_with_conditions') THEN
+      PERFORM public.wf_err('conflict', jsonb_build_object(
+        'detail', 'The linked steering_decisions record is not an approval.'));
+    END IF;
+  END IF;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.what_if_scenario_governance(
+  p_id uuid, p_change uuid, p_steering uuid, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE sc public.what_if_scenarios%ROWTYPE;
+BEGIN
+  PERFORM public.calc_require_reason(p_reason);
+  SELECT * INTO sc FROM public.what_if_scenarios
+   WHERE id = p_id AND removed_at IS NULL
+     AND public.what_if_region_ok(region_id) FOR UPDATE;
+  IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+  IF sc.status NOT IN ('draft', 'approved') THEN
+    PERFORM public.wf_err('conflict', jsonb_build_object(
+      'detail', 'Governance links attach to a draft or approved scenario only.'));
+  END IF;
+  PERFORM public.what_if_governance_ok(p_change, p_steering);
+  UPDATE public.what_if_scenarios SET
+    change_request_id = COALESCE(p_change, change_request_id),
+    steering_decision_id = COALESCE(p_steering, steering_decision_id),
+    updated_at = now()
+   WHERE id = sc.id RETURNING * INTO sc;
+  RETURN public.what_if_scenario_json(sc.id);
+END $$;
+
 CREATE OR REPLACE FUNCTION public.what_if_scenario_json(p_id uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
@@ -117,7 +189,8 @@ BEGIN
     'finish_shift_days', sc.finish_shift_days, 'can_execute', false,
     'created_by', sc.created_by, 'approved_by', sc.approved_by,
     'approved_at', sc.approved_at, 'applied_by', sc.applied_by,
-    'applied_at', sc.applied_at, 'version', sc.version,
+    'applied_at', sc.applied_at, 'change_request_id', sc.change_request_id,
+    'steering_decision_id', sc.steering_decision_id, 'version', sc.version,
     'created_at', sc.created_at, 'updated_at', sc.updated_at,
     'adjustments', COALESCE((
       SELECT jsonb_agg(jsonb_build_object(
@@ -142,7 +215,8 @@ BEGIN
   RETURN jsonb_build_object('items', COALESCE((
     SELECT jsonb_agg(public.what_if_scenario_json(sc.id) ORDER BY sc.created_at DESC)
     FROM public.what_if_scenarios sc
-    WHERE sc.removed_at IS NULL AND (p_site IS NULL OR sc.site_id = p_site)), '[]'::jsonb));
+    WHERE sc.removed_at IS NULL AND public.what_if_region_ok(sc.region_id)
+      AND (p_site IS NULL OR sc.site_id = p_site)), '[]'::jsonb));
 END $$;
 
 -- Save: moves are stage code + delta days; from/to planned dates are read
@@ -239,7 +313,8 @@ SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE sc public.what_if_scenarios%ROWTYPE;
 BEGIN
   PERFORM public.what_if_require('compare');
-  SELECT * INTO sc FROM public.what_if_scenarios WHERE id = p_id AND removed_at IS NULL;
+  SELECT * INTO sc FROM public.what_if_scenarios WHERE id = p_id AND removed_at IS NULL
+     AND public.what_if_region_ok(region_id);
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
   RETURN jsonb_build_object(
     'scenario', public.what_if_scenario_json(sc.id),
@@ -275,7 +350,8 @@ BEGIN
       'detail', 'Decision is approved or rejected.'));
   END IF;
   SELECT * INTO sc FROM public.what_if_scenarios
-   WHERE id = p_id AND removed_at IS NULL FOR UPDATE;
+   WHERE id = p_id AND removed_at IS NULL
+     AND public.what_if_region_ok(region_id) FOR UPDATE;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
   IF sc.status <> 'draft' THEN
     PERFORM public.wf_err('conflict', jsonb_build_object(
@@ -286,6 +362,12 @@ BEGIN
     PERFORM public.wf_err('action_forbidden', jsonb_build_object(
       'detail', 'A second person must approve this scenario.'));
   END IF;
+  IF p_decision = 'approved' AND abs(COALESCE(sc.finish_shift_days, 0)) >= 30
+     AND public.what_if_on('steering_decisions') AND sc.steering_decision_id IS NULL THEN
+    PERFORM public.wf_err('conflict', jsonb_build_object(
+      'detail', 'A strategic scenario (finish shift 30+ days) needs an approved steering_decisions record before approval.'));
+  END IF;
+  PERFORM public.what_if_governance_ok(sc.change_request_id, sc.steering_decision_id);
   UPDATE public.what_if_scenarios SET
     status = p_decision, approved_by = public.app_actor(),
     approved_at = now(), version = version + 1, updated_at = now()
@@ -304,12 +386,14 @@ BEGIN
   PERFORM public.what_if_require('apply');
   PERFORM public.calc_require_reason(p_reason);
   SELECT * INTO sc FROM public.what_if_scenarios
-   WHERE id = p_id AND removed_at IS NULL FOR UPDATE;
+   WHERE id = p_id AND removed_at IS NULL
+     AND public.what_if_region_ok(region_id) FOR UPDATE;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
   IF sc.status <> 'approved' THEN
     PERFORM public.wf_err('conflict', jsonb_build_object(
       'detail', 'Only an approved scenario can be applied.'));
   END IF;
+  PERFORM public.what_if_governance_ok(sc.change_request_id, sc.steering_decision_id);
   FOR a IN SELECT * FROM public.what_if_adjustments WHERE scenario_id = sc.id ORDER BY pos LOOP
     UPDATE public.task_instances SET
       planned_start = COALESCE(a.to_planned_start, planned_start),
@@ -343,7 +427,8 @@ DECLARE sc public.what_if_scenarios%ROWTYPE;
 BEGIN
   PERFORM public.calc_require_reason(p_reason);
   UPDATE public.what_if_scenarios SET removed_at = now(), updated_at = now()
-   WHERE id = p_id AND removed_at IS NULL RETURNING * INTO sc;
+   WHERE id = p_id AND removed_at IS NULL AND public.what_if_region_ok(region_id)
+   RETURNING * INTO sc;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
   INSERT INTO public.what_if_scenario_events (scenario_id, event, actor_id, reason)
   VALUES (sc.id, 'hidden', public.app_actor(), btrim(p_reason));
@@ -395,6 +480,8 @@ BEGIN
       'what_if_scenarios_json(uuid)', 'what_if_scenario_save(jsonb,text)',
       'what_if_scenario_compare(uuid)', 'what_if_scenario_decide(uuid,text,text)',
       'what_if_scenario_apply(uuid,text)', 'what_if_scenario_hide(uuid,text)',
+      'what_if_region_ok(integer)', 'what_if_governance_ok(uuid,uuid)',
+      'what_if_scenario_governance(uuid,uuid,uuid,text)',
       'what_if_outbox_emit()'] LOOP
       EXECUTE format('ALTER FUNCTION public.%s OWNER TO %I', f, r);
       EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
@@ -405,13 +492,15 @@ BEGIN
     GRANT EXECUTE ON FUNCTION public.what_if_scenarios_json(uuid),
       public.what_if_scenario_save(jsonb,text), public.what_if_scenario_compare(uuid),
       public.what_if_scenario_decide(uuid,text,text), public.what_if_scenario_apply(uuid,text),
-      public.what_if_scenario_hide(uuid,text), public.what_if_on(text) TO sham_app;
+      public.what_if_scenario_hide(uuid,text), public.what_if_on(text),
+      public.what_if_scenario_governance(uuid,uuid,uuid,text) TO sham_app;
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION public.what_if_scenarios_json(uuid),
       public.what_if_scenario_save(jsonb,text), public.what_if_scenario_compare(uuid),
       public.what_if_scenario_decide(uuid,text,text), public.what_if_scenario_apply(uuid,text),
-      public.what_if_scenario_hide(uuid,text), public.what_if_on(text) TO pmis_app;
+      public.what_if_scenario_hide(uuid,text), public.what_if_on(text),
+      public.what_if_scenario_governance(uuid,uuid,uuid,text) TO pmis_app;
   END IF;
 END $$;
 

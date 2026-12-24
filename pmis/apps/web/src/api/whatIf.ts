@@ -12,11 +12,20 @@ interface WhatIfScenario {
   status: 'draft' | 'approved' | 'rejected' | 'applied' | 'archived';
   base_finish: string | null; scenario_finish: string | null;
   finish_shift_days: number | null; can_execute: false; version: number;
+  change_request_id?: string | null; steering_decision_id?: string | null;
   adjustments: WhatIfAdjustment[];
   events: { event: string; actor_id: string | null; reason: string | null; created_at: string }[];
 }
 interface WhatIfCompare {
   scenario: WhatIfScenario;
+  insights?: {
+    can_execute: false;
+    citations: { source: string; id: string }[];
+    adapters: Record<string, { engine: string; available: boolean; can_execute: false; reason?: string }>;
+    ai_suggestions: { kind: string; available: boolean; can_execute: false;
+      approval_required: true; draft?: string; reason?: string;
+      citations: { source: string; id: string }[] }[];
+  };
   rows: {
     stage_code: string; name: string;
     current_start: string | null; current_finish: string | null;
@@ -27,6 +36,9 @@ interface WhatIfCompare {
 interface WhatIfCompletion {
   enabled: boolean; save: boolean; compare: boolean; approve: boolean;
   apply: boolean; outbox_events: boolean; require_second_approver: boolean; ai_suggestions: boolean;
+  ai_draft_scenario?: boolean; ai_compare_explain?: boolean; ai_conflict_risk?: boolean;
+  ai_verification_governance?: boolean; adapters?: boolean;
+  change_control?: boolean; steering_decisions?: boolean;
 }
 
 export const useWhatIfScenarios = (siteId: string | undefined) => useQuery({
@@ -52,8 +64,9 @@ export const useWhatIfCompare = (id: string | null) => useQuery({
 
 export const useDecideWhatIfScenario = (siteId: string | undefined) => {
   const qc = useQueryClient();
-  return useMutation<WhatIfScenario, ApiError, { id: string; decision: 'approved' | 'rejected'; reason: string }>({
-    mutationFn: ({ id, ...body }) => api.post(`/sites/what-if/scenarios/${id}/decide`, { body }),
+  return useMutation<WhatIfScenario, ApiError, { id: string; decision: 'approved' | 'rejected'; reason: string; change_request_id?: string; steering_decision_id?: string }>({
+    mutationFn: ({ id, ...body }) =>
+      api.post(`/sites/what-if/scenarios/${id}/decide`, { body }),
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['what-if-scenarios', siteId] }); },
   });
 };
