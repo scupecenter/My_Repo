@@ -13,7 +13,8 @@ import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../common/context';
-import { checkWebhookUrl, requestPinnedHttps, requestPinnedHttpsBody, resolveWebhookUrl, type ResolvedWebhookUrl } from './outbound.service';
+import { checkWebhookUrl, requestPinnedHttps, requestPinnedHttpsBody, resolveWebhookUrl, retryAfterOf, type ResolvedWebhookUrl } from './outbound.service';
+import { adaptiveBackoffSeconds } from './self-healing/suppression';
 import { buildGoogleMeetEvent, googleMeetCalendarPath, googleMeetMissing, googleMeetSendUpdates, googleMeetTokenBody, parseGoogleMeetEvent, GOOGLE_MEET_HOSTS } from './google-meet'; // 99989
 import { gated } from '../jobs/job-gate';
 import { connectorTemplate, evaluateSmokeGate, expiryState } from './framework/connector-templates'; // 99979
@@ -263,10 +264,24 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     Promise<{ status: number; ok: boolean; json: () => Promise<Json>; text: () => Promise<string>; arrayBuffer: () => Promise<ArrayBuffer> }> {
     const resolved = await resolveWebhookUrl(url);
     if ('error' in resolved) throw new Error(`provider URL refused: ${resolved.error}`);
-    const res = await requestPinnedHttpsBody(resolved.target, {
+    // AUTO-01: adaptive backoff on a 429/503 provider answer (Retry-After
+    // honoured, bounded; a long window returns the 429 to the caller and
+    // its queue/circuit instead of blocking the request).
+    let res = await requestPinnedHttpsBody(resolved.target, {
       method: init.method ?? 'GET', headers: init.headers ?? {}, body: init.body,
       timeoutMs: 20_000, maxResponseBytes: 25 * 1024 * 1024,
     });
+    for (let attempt = 0; (res.status === 429 || res.status === 503) && attempt < 2; attempt += 1) {
+      const wait = adaptiveBackoffSeconds(
+        { backoff_base_seconds: 1, backoff_max_seconds: 30 }, attempt,
+        retryAfterOf(res.headers) ?? null, url);
+      if (wait > 10) break;
+      await new Promise((r) => { const t = setTimeout(r, wait * 1000); t.unref?.(); });
+      res = await requestPinnedHttpsBody(resolved.target, {
+        method: init.method ?? 'GET', headers: init.headers ?? {}, body: init.body,
+        timeoutMs: 20_000, maxResponseBytes: 25 * 1024 * 1024,
+      });
+    }
     const text = res.body.toString('utf8');
     return {
       status: res.status, ok: res.status >= 200 && res.status < 300,
@@ -1684,6 +1699,60 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       ok: error === null, mode, message_id: created.id, team,
       checks: [{ name: mode === 'bot' ? 'auth.test' : 'webhook_post', ok: error === null, detail: error ?? 'ok' }],
     };
+  }
+
+  /** AUTO-02/04 (12701): drain queued outbound Slack rows (automation suite) as the
+   * signed slack_dispatch job; a provider failure marks the row failed with the error. */
+  async slackDispatchQueued(): Promise<{ sent: number; failed: number }> {
+    let s: { enabled: boolean; config: Json; secret: string | null };
+    let webhookUrl: string;
+    let botToken: string;
+    try {
+      ({ s, webhookUrl, botToken } = await this.slackSetting());
+    } catch {
+      return { sent: 0, failed: 0 };
+    }
+    const queued = await this.doorJob(Prisma.sql`SELECT slack_queued(50) AS r`, 'slack_dispatch');
+    const messages = (queued.messages as Json[]) ?? [];
+    let sent = 0;
+    let failed = 0;
+    for (const m of messages) {
+      const b = {
+        event_type: String(m.event_type ?? 'sla_breach'),
+        title: String(m.title ?? ''), text: String(m.text ?? ''),
+      };
+      let error: string | null = null;
+      let externalId: string | null = null;
+      if (botToken) {
+        const apiBase = (typeof s.config.base_url === 'string' ? s.config.base_url : 'https://slack.com/api').replace(/\/$/, '');
+        const url = `${apiBase}/chat.postMessage`;
+        const bad = await checkWebhookUrl(url);
+        if (bad) error = `provider URL refused: ${bad}`;
+        else {
+          try {
+            const res = await fetch(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${botToken}` },
+              body: JSON.stringify({ channel: s.config.channel, ...(this.slackBlocks(s.config, b) as Json) }),
+              signal: AbortSignal.timeout(10_000),
+              redirect: 'error',
+            });
+            const data = (await res.json().catch(() => ({}))) as Json;
+            if (!res.ok || data.ok !== true) error = `provider answered ${res.status}`;
+            else externalId = typeof data.ts === 'string' ? data.ts : null;
+          } catch {
+            error = 'provider request failed';
+          }
+        }
+      } else {
+        error = await this.slackWebhookPost(webhookUrl, this.slackBlocks(s.config, b));
+      }
+      await this.doorJob(Prisma.sql`SELECT slack_message_mark_job(${String(m.id)}::uuid,
+        ${error ? 'failed' : 'sent'}::text, ${error ?? 'dispatched by scheduler'}::text,
+        ${externalId}::text) AS r`, 'slack_dispatch').catch(() => undefined);
+      if (error) failed += 1; else sent += 1;
+    }
+    return { sent, failed };
   }
 
   async slackMessages(): Promise<Json> {

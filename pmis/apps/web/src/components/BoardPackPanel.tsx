@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { useBoardPackSettings, useBoardPackSettingsSave, useBoardPacks, useTelecomCompute } from "@/api/boardPack";
+import { Select } from '@/components/ui/Select';
 /** Governance board pack rendering/scheduling and telecom compute keys (11722). Off by default. */
 export function BoardPackPanel() {
   const { t } = useTranslation();
@@ -19,11 +20,11 @@ export function BoardPackPanel() {
             format: v.format, sections: (s.sections ?? []), recipients: (s.recipients ?? []) } }); }}>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="enabled" defaultChecked={s.enabled} data-testid="board-pack-enabled" />{t("boardPack.enabled")}</label>
         <label className="block text-sm">{t("boardPack.cadence")}
-          <select name="cadence" defaultValue={s.cadence} className="input mt-1 block w-full" data-testid="board-pack-cadence">
-            <option value="monthly">{t("boardPack.monthly")}</option><option value="weekly">{t("boardPack.weekly")}</option></select></label>
+          <Select name="cadence" defaultValue={s.cadence} className="input mt-1 block w-full" data-testid="board-pack-cadence">
+            <option value="monthly">{t("boardPack.monthly")}</option><option value="weekly">{t("boardPack.weekly")}</option></Select></label>
         <label className="block text-sm">{t("boardPack.format")}
-          <select name="format" defaultValue={s.format} className="input mt-1 block w-full">
-            <option value="markdown">Markdown</option><option value="html">HTML</option></select></label>
+          <Select name="format" defaultValue={s.format} className="input mt-1 block w-full">
+            <option value="markdown">Markdown</option><option value="html">HTML</option></Select></label>
         <label className="block text-sm">{t("boardPack.day_of_month")}<input type="number" name="day_of_month" min={1} max={28} defaultValue={s.day_of_month} className="input mt-1 block w-full" /></label>
         <label className="block text-sm">{t("boardPack.hour_utc")}<input type="number" name="hour_utc" min={0} max={23} defaultValue={s.hour_utc} className="input mt-1 block w-full" /></label>
         <label className="block text-sm">{t("boardPack.reason")}<input name="reason" required minLength={3} className="input mt-1 block w-full" data-testid="board-pack-reason" /></label>

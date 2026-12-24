@@ -10,6 +10,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { Select } from '@/components/ui/Select';
 
 /**
  * Settings > Connect > Advanced (migration 8082, contract 0.15.9882). Moderation, eDiscovery, DLP,
@@ -80,16 +81,16 @@ export function ConnectAdvancedSettings() {
           </label>
         ))}
         <label className="flex items-center gap-2 text-sm">dlp action
-          <select className="input" data-testid="connect-advanced-dlp_action" value={v.dlp_action ?? 'block'}
+          <Select className="input" data-testid="connect-advanced-dlp_action" value={v.dlp_action ?? 'block'}
             onChange={(e) => patch({ dlp_action: e.target.value as ConnectAdvanced['dlp_action'] })}>
             <option value="block">block</option><option value="warn">warn</option><option value="quarantine">quarantine</option>
-          </select></label>
+          </Select></label>
         <label className="flex items-center gap-2 text-sm">edit history bodies
-          <select className="input" data-testid="connect-advanced-edit_history_show_bodies_to"
+          <Select className="input" data-testid="connect-advanced-edit_history_show_bodies_to"
             value={v.edit_history_show_bodies_to ?? 'author_admin'}
             onChange={(e) => patch({ edit_history_show_bodies_to: e.target.value as ConnectAdvanced['edit_history_show_bodies_to'] })}>
             <option value="author_admin">author_admin</option><option value="participants">participants</option>
-          </select></label>
+          </Select></label>
         {LISTS.map((k) => (
           <label key={k} className="block text-sm">{label(k)} (comma separated)
             <input className="input w-full" data-testid={`connect-advanced-${k}`} value={(v[k] ?? []).join(', ')}

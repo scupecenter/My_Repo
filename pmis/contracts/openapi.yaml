@@ -1,9 +1,18 @@
 openapi: 3.1.0
 info:
   title: Telecom Site Delivery Workspace EPM API
-  version: 0.15.99994
+  version: 0.15.12701
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.12701 (2026-12-23, migration 12701, mirror `db/sql/12701_auto02_04_automation_suite.sql`): AUTO-02 predictive SLA alerts (configurable lead hours, default 48/24, PTW/HSE/DLP/PMO-gate sources, existing Teams/Slack/in-app channels, signed single-use one-tap approval), AUTO-03 zero-touch signed compliance PDF packs on committee/stage-gate/project-closure decisions (minutes, attendance, decision, approval chain, audit), AUTO-04 nightly PMIS/ERP/Jira reconciliation reported only on difference. All off by default, settings in Settings > Alerts > Automation suite, Jira token sealed write-only. Additive.
+    - 0.15.10140 (2026-12-22): Report visibility (migration 10140, mirror `db/sql/10140_report_visibility.sql`). Additive. Role visibility + PMO-type depth + single-engine reconciliation: `GET /reports/visibility` (memberships with per-portfolio depth, live type profile, role depths), `GET /reports/visibility/depth`, `GET /reports/visibility/reconciliation`, `POST /reports/visibility/reconciliation/runs`, `POST /reports/visibility/reconciliation/register`, `PUT /reports/visibility/roles/{level}`, `POST /reports/visibility/members`, `GET /reports/visibility/metrics/{key}/value` (the one PMO-09 dictionary door). New schemas ReportVisibility, PmoTypeDepth, RoleDepth, ReconciliationItem, ReconcileResult.
+    - 0.15.99995 (2026-12-22, migration 99981, mirror `db/sql/99981_durable_job_queue.sql`): the one durable job engine on PostgreSQL, no Redis: `durable_jobs` queue with atomic FOR UPDATE SKIP LOCKED claim across worker processes, transactional enqueue with a unique (queue, idempotency_key), lease + heartbeat + claim-token fencing, restart recovery on lease expiry, exponential-backoff retry, dead letter with audit, admin alert and audited requeue, pg_notify wake-up with polling fallback, job_registry code durable_jobs seeded ON. No new path, operation, permission key or role; the existing loops keep their doors.
+    - 0.15.99996 (2026-12-22, migration 99982, mirror `db/sql/99982_durable_job_circuit_settings.sql`): the durable job engine completed: a circuit breaker per (queue, kind) shared in the database (failure threshold opens it, the claim skips that kind without burning an attempt for the open seconds, half-open probes, success threshold closes it, audited and alerted transitions, admin reset), the full engine settings in the settings store under `jobs.durable` declared in the central registry (automation switch, concurrency, poll, lease, retention, default attempts, retry backoff base/cap and the circuit settings; defaults are the 99981 compiled-in values), and the admin monitor on Logs > Job runs. New paths: `GET /settings/durable-jobs` (`getDurableJobs`), `PUT /settings/durable-jobs/settings` (`setDurableJobSettings`, reason, version, audited `durable_job_settings_update`), `POST /settings/durable-jobs/dead/{id}/requeue` (`requeueDurableDeadJob`, reason, audited) and `POST /settings/durable-jobs/circuits/reset` (`resetDurableJobCircuit`, reason, audited). `admin.settings` edit in the database doors; no new permission key or role.
+    - 0.15.99977 (2026-12-23, migration 99977, mirror `db/sql/99977_automation_flows_entry_holders_cross_register.sql`): the three proven differences of #4127 inside the existing automation_flows engine (4297/4298), no second engine and #4127 untouched. Audience `entry_holders` beside the six (resolved through `reg_entry_holders(register, region)` of the record); cross-register rules (`register_key` optional for `state_changed`/`record_idle`/`record_event` and the new `version_created`, still required for `date_reached`; a cross-register rule takes no conditions tree) with `armed_at` anti-flood (switching a rule on arms it then, off clears it; state/version triggers only see versions changed/created at or after `armed_at`, already-enabled rules armed at migration time); four seeded OFF starter rules (`starter-late-approval`, `starter-idle-entry`, `starter-returned`, `starter-weekly-status`, `is_starter` true, listed first). Preview now truly simulates a switched-off rule as if armed now and writes nothing. New `GET /register-records/{record_id}/automations` (`getRecordAutomations`): the record Automations tab, fired (any version of the entity) and watching (enabled rules of its register), for any reader of the record; a record the caller cannot read answers 404. No new table, permission, setting or mail kind.
+    - 0.15.12702 (2026-12-23, items 03 + AUTO-01, migration 12702, mirror `db/sql/12702_outbound_suppression_self_healing.sql`): unified bounce/suppression for every outbound channel (in_app, email, sms, whatsapp, telegram, web_push, webhook, chat, custom_*) — one list, one policy (hard/complaint/dropped/invalid/blocked/unsubscribed/gone at once, soft after a threshold), signed provider feedback `POST /integrations/feedback/{channel}` (HMAC, off until enabled with a sealed secret), enqueue triggers plus claim-time checks on the outbound/mail/push workers, permanent send failures fed back automatically, and the #4375 mail-suppression list bridged in when present. Connector self-healing: the registered `connector_self_healing` job refreshes expiring OAuth tokens before use, probes open circuits, sweeps dead letters and expired suppressions and records health with audit/alert; 429/503 answers defer by bounded Retry-After/exponential backoff without burning attempts. Admin doors under `/settings/integrations/self-healing` (overview, settings, manual suppress/release, DLQ replay, circuit reset, run now), `admin.integrations` or `admin.settings`, reason, audited; new delegable right `integrations.edit`.
+    - 0.15.99985 (2026-12-23, migration 99985, mirror `db/sql/99985_security_completion.sql`): security completion. Additive, off by default where a switch exists. Secret registry: `GET /settings/secrets` (only the secrets the caller may view, never a value) and `POST /settings/secrets/{key}/rotation` (step-up plus the secret's own edit permission, reason, audited `secret_rotated`; rewrap, generate-once for the bounce signing secret, or 409 `invalid_transition` for replace-on-its-own-screen). Mail bounce: `GET`/`PUT /settings/mail-bounce` and `POST /settings/mail-bounce/suppressions` (step-up, reason, audited), plus the public signed `POST /mail/bounce-webhook` (HMAC-SHA256 `x-mail-signature` over `<x-mail-timestamp>.<raw body>`, 5-minute window, rate-limited, one uniform 401 refusal). Build guard: `GET`/`PUT /settings/build-guard` (dispatch/exchange/release ceilings, token TTL, exact `server_url` origin allowlist, the one build repository) and `POST /settings/build-guard/verify-token` (step-up; proves the stored token is a fine-grained Actions-only PAT on that one repository, 422 with findings otherwise, every verdict audited as a build attempt).
+    - 0.15.99983 (2026-12-23, migration 99983, mirror `db/sql/99983_paste_cap_display.sql`): E4 table paste rebuilt from #1993 on the merged table engine. Additive. `TableDisplay` (GET/PUT `/settings/table-display`) gains the optional integer `pastemax` (10 to 5000, default 500; 422 `invalid` at `/defaults/pastemax` otherwise), the most cells one paste or fill-down may write. Same setting row, same rights (System Admin or all-regions `admin.settings` delegate), reason, If-Match and audit as the other Display defaults; the wide table's range copy, paste preview and fill down save every accepted cell through the screen's existing one-cell edit, so its validation, version check and audit apply. No table, grant, role or permission change; info.version stays 0.15.99994.
+    - 0.15.99974 (2026-12-23, migration 99974, mirror `db/sql/99974_day0_sector_blueprints.sql`): Day-0 onboarding wizard (Settings > Client Setup > Day-0) over the 9962 setup steps plus positions/permissions, connectors with recorded connection tests, initial data and activation, with live verification, resumable state, full settings (`client.day0_wizard`), reason and audit, screen-only with no code or manual environment file; sector automation blueprints (Settings > Alerts > Sector blueprints, telecom first then general sectors) as rule/loop/escalation/report templates previewed before apply and applied as ordinary automation flows, with enable/disable/delete, full settings (`automation.sector_blueprints`, off by default) and audit, and no forced programme layer. Additive.
     - 0.15.99994 (2026-12-22, migration 99984, mirror `db/sql/99984_loop_activation_guard.sql`): safe activation for the four fail-closed scheduler loops (sales_readiness, ext_sync, jira_sync, approval_escalation), seeded OFF and never switched by the migration. `GET /settings/loop-activation` lists each loop with its prerequisites, missing keys, latest recorded test and can_activate; `POST /settings/loop-activation/{code}/tests` runs and records the activation test (reason, audited `loop_activation_test`, switches nothing); `PUT /settings/loop-activation/{code}` activates only with every prerequisite holding, a passing test in the last 24 hours, a reason, If-Match and a step-up (audited `loop_activation_update`), and refuses safely naming each missing condition otherwise; deactivation is always allowed with a reason. The generic `PUT /settings/job-registry` can no longer switch one of the four on. The approval_escalation tick now runs on the hourly step behind its registry switch.
     - 0.15.12612 (2026-12-22, migration 12612, mirror `db/sql/12612_client_branding_font_theme.sql`): client branding (white-label, Settings > Client Setup > Branding) gains `font_family` (`default`|`arabic_first`|`system`|`serif`, curated stacks shipped with the product, no external font fetched) and `default_theme` (`user`|`light`|`dark`|`system`, the theme a person with no choice of their own starts in; an explicit personal choice wins) inside the existing guarded `client.branding` setting. Both are optional on `PUT /settings/client-setup/branding` input (old clients keep saving; the database stores the defaults) and always present on the branding read and on the public `GET /ui/public/client-branding` fingerprint while it is served. Same door as 10860: System Admin or an all-regions delegate of `settings` edit, reason, step-up and If-Match, one `client_branding_update` audit row; reset to the built-in look is the same audited save with the defaults. No new table, key, permission or route. Additive, off by default.
     - 0.15.99996 (2026-12-12): state-kind colour overrides (L4-4, v2 wave 0, migrations 99995 and 99996). Additive. The setting `state_kinds.colours` (one colour per kind, or null for the shared default tone): `GET /settings/state-kind-colours` (every signed-in user) and `PUT /settings/state-kind-colours` (System Admin, reason, If-Match, audited `state_kind_colours_update`). The eight reconciled kinds default to null; the ten PMO kinds (project health on-track/at-risk/late, gate outcome pass/conditional/kill, risk low/medium/high/critical) carry their named colours. No new notification type, no grant change beyond the new functions.
@@ -189,6 +198,11 @@ info:
     - 0.15.9612 (2026-12-13): server-side API performance measurement (migration 9612, mirror `db/sql/9612_api_perf_measurement.sql`). Additive. Per request: total time, database time inside calls through the request transaction client, query count per route template, safe labels only (method, route template, status class, timings, counts, query fingerprint; never ids, query strings, bodies or argument values). Setting `observability.api_perf` with sampling, retention, flush/buffer/refresh cadences, query budget (count and database time, warn or enforce in-flight; total time alert-only), N+1 threshold, aggregated alerts with channels, regression thresholds and excluded routes. New `GET`/`PUT /settings/api-perf` (settings view/edit, reason, audited; the GET answers per-route p50/p95/p99 with split database time and the aggregated alerts) and `POST /settings/api-perf/alerts/{id}/ack`. New tables `api_perf_samples` and `api_perf_alerts` (FORCE RLS, definer doors only, KEEP in the data reset). No permission key or role change.
     - 0.15.9364 (2026-12-08): Report2 client error receiver and settings coverage, one carrier, ordered fixes: (1) migration 9113 the receiver store and alert doors, (2) migration 9126 the daily quota per signed-in user, (3) migration 9337 the log text of a client error, (4) migration 9364 `client_error_purge()` runs only as the signed background job named `client_error_purge` (mirror `db/sql/9364_client_error_purge_job_only.sql`, identical; plan `docs/plans/2026-12-06-portfolio-merge-order.md`). Contract-visible change: new `GET /settings/coverage` (`getSettingsCoverage`, admin only). Additive, no table or key removed.
     - 0.15.11711 (2026-12-13): report governance (migration 11711, mirror `db/sql/11711_report_governance.sql`). Additive. Definition versioning with an approval workflow (`GET/POST /reports/source-index/versions/{reportKey}`, submit/approve/reject, diff, rollback into a new draft; an approval supersedes the previous approved version), approval publishes the version (`published_at`), certification binds to the exact published version and hash and is flagged stale when a newer version is published, certification can require an approved version when the admin enables it, a quality monitor over source quality history (`GET /reports/source-index/quality-monitor`: trend, changes, flapping, critical-since and stale-measurement alerts), and the full governance settings (`GET/PUT /reports/source-index/governance/settings`, System Admin, reason, If-Match, audit). Certification, lineage and current quality status (10321) are not rebuilt.
+    - 0.15.10182 (2026-12-12): the settings of the Settings (migration 10182, mirror `db/sql/10182_settings_system.sql`). Additive. Six personal preferences on the profile (`settings_default_page` start/all/last, default start; `settings_show_goals`, `settings_show_changed_by_others`, `settings_show_changed_dots`, `settings_show_defaults`, `settings_search_shortcut`, all on/off, default on). `GET /settings/system` and `PUT /settings/system` (`getSettingsSystem`, `setSettingsSystem`, view/edit on `admin.settings`): the sensitive-change notification — on or off (default off), the channel (in-app or mail, default in-app) and the sensitive list (security, identity, mail-policy, retention, pmo — all by default). A change to a sensitive key writes one in-app notice to the System Admins (and one mail when the channel is mail and the kind would not already be mailed); a retention reduction also raises the mandatory critical alert. Read-only shipped defaults stay on `GET /settings/defaults`.
+    - 0.15.10181 (2026-12-12): the shipped defaults of the settings (migration 10181, mirror `db/sql/10181_settings_defaults.sql`). Additive. `GET /settings/defaults` (`getSettingsDefaults`, view on `admin.settings`): one row per setting key that has an audit row — the shipped value (the value before the earliest audit row that carries a `before`), the current value, whether it changed, and the source (`audit` when the shipped value comes from an audit row, `seed` when no row carries a `before`). Limits: retention may delete the earliest rows, so shipped becomes the oldest kept `before`; a setting never saved has no row and does not appear; a creation row with no `before` is excluded from the shipped basis; scoped and personal-appearance settings get no Changed dot. Read-only; no table, no grant change.
+    - 0.15.10180 (2026-12-12): confirmation preferences as personal appearance dimensions (migration 10180, mirror `db/sql/10180_confirm_prefs.sql`). Additive. `show_confirmations` (`on`, default `on`; `off` skips the bulk-action confirmation) and `confirm_countdown` (`0`, `3`, `5`, `8`, `10`, `15`, `30` seconds, default `5`; the delay on the submit button of destructive confirmations) join `ui_pref_options()` and `ui_pref_defaults()`, so they are accepted, validated, audited, defaulted and locked like every other dimension (`PATCH /me/profile` `ui_prefs`, `PUT /settings/identity` defaults). No table, no grant change.
+    - 0.15.10425 (2026-12-12, C3-4): selection status bar and export totals (no migration; device settings only). Additive. `ExportView.include_totals` (boolean, default false): a view export appends a totals block under the exported rows — a scope line naming the exported filtered rows, then sum, average, count, min and max per numeric column, over exactly the rows and permitted columns the sheet writes; a column the caller cannot read contributes nothing. A full or partial Master export never carries the block. The register screen shows a live status bar over the selected rows (local, loaded page only, and it says so) beside the server total over the filtered set, which is the reference figure and, on PMO registers, the decision reference; the selected-rows CSV carries the same totals block labelled with its selected-rows scope. No new path, table, grant, role or permission key.
+    - 0.15.10183 (2026-12-12, G3-2 carried into C3-4 by package I): `GET /registers/{register_key}/records/totals` (`getRegisterRecordTotals`) — totals of the numeric columns (count, sum, average, min, max) server-side over the permitted, filtered, latest-version records, sharing the list filter (`recordConds`) so the figure can never disagree with the page; at most 20 columns, unknown/non-numeric/derived/duplicate column answers 422, no `view` answers 403. One totals carrier: this PR; the duplicate totals PR is closed as carried. No table, grant or permission key change.
     - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
     - 0.15.9677 (2026-12-11): PMO bundle J-2, the PMO path settings and metrics (migration 9677, mirror `db/sql/9677_pmo_path_settings.sql`; spec `docs/specs/pmo-bundle-j2-path-automation.md`). The `pmo.path` settings document (demand intake limits, gate notification and due defaults, automation switch, tick parameters, governance board seat default, approval-area switch) with a Settings > Data > PMO path page (System Admin, reason, audited, deep merge so a partial save never drops sibling keys) and live path metrics (`GET /settings/pmo-path`, `PUT /settings/pmo-path`, `GET /pmo/path/metrics`; `admin_save_pmo_path_settings`, `pmo_path_metrics`).
     - 0.15.9676 (2026-12-11): PMO bundle J-2, the PMO decision areas and the funding quorum (migration 9676, mirror `db/sql/9676_pmo_approval_areas.sql`; spec `docs/specs/pmo-bundle-j2-path-automation.md`). Four PMO areas in `approval_areas()` (`pmo_demand`, `pmo_stage_gate`, `pmo_allocation`, `pmo_contract`) that reuse the quorum engine (9120): a funding decision is blocked until its `pmo_demand` quorum policy is approved, and the deciders follow the governance route (`GET /pmo/approval-areas`, `GET /pmo/demands/{id}/funding-quorum`, `GET /pmo/demands/{id}/funding-deciders`; `pmo_approval_areas_json`, `pmo_funding_quorum_check`, `pmo_funding_deciders`).
@@ -2464,6 +2478,65 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/RecordLinkList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /record-links/coverage:
+    get:
+      tags: [registers]
+      operationId: getRecordLinkCoverage
+      summary: Register coverage of the link store (9919)
+      description: |
+        9919. Every active register definition with its declared register_links counts (out and in) and whether it is covered: by a declared link field, by the manual link type (any register record links to any other by hand), or both. `uncovered` names the registers covered by neither, so coverage of all registers is proved, never assumed. Anyone signed in reads it; it holds no records.
+      responses:
+        '200': {description: The coverage., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /record-links/manual:
+    post:
+      tags: [registers]
+      operationId: createManualRecordLink
+      summary: Link two records by hand (9919)
+      description: |
+        9919. Creates a manual link (link type `manual`, source `manual`) between any two records of the entity catalogue. The caller must hold the edit right of both ends' modules for both ends' regions (a register record's module is its register's); a missing or uneditable end answers 404. A reason is required while the relations.manual_links setting says so, the per-record cap applies, a record never links to itself, and the create is audited. Repeating the same link returns the existing row with `already_existed`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [from_kind, from_id, to_kind, to_id]
+              properties:
+                from_kind: {type: string, pattern: '^[a-z][a-z0-9_]{1,40}$'}
+                from_id: {type: string, format: uuid}
+                to_kind: {type: string, pattern: '^[a-z][a-z0-9_]{1,40}$'}
+                to_id: {type: string, format: uuid}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '201': {description: The manual link., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /record-links/manual/{link_id}:
+    delete:
+      tags: [registers]
+      operationId: deleteManualRecordLink
+      summary: Delete a hand-made link (9919)
+      description: |
+        9919. Deletes one manual link by its row id. Derived register-field links are never deleted here (404). The caller must hold the edit right of both ends' modules for both regions, deletion must be allowed by the relations.manual_links setting, and the delete is audited with the row it removed.
+      parameters:
+      - {name: link_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200': {description: The deleted manual link., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -10921,6 +10994,115 @@ paths:
         '428': { $ref: '#/components/responses/PreconditionRequired' }
 
   # ------------------------------------------------------------------ PMO stage gates (PMO-03, 9795)
+  /settings/automation-suite:
+    get:
+      tags: [settings]
+      operationId: getAutomationSuiteSettings
+      summary: Automation suite settings — AUTO-02/03/04 switches (0.15.12701)
+      description: System Admin or admin.settings view. The sealed Jira token is never returned; only has_jira_token.
+      responses:
+        '200':
+          description: The settings.
+          headers: {ETag: {$ref: '#/components/headers/ETag'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/AutomationSuiteSettings'}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: saveAutomationSuiteSettings
+      summary: Save automation suite settings (reason, step-up, If-Match, audited)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/AutomationSuiteSettingsInput'}}}
+      responses:
+        '200':
+          description: The saved settings.
+          headers: {ETag: {$ref: '#/components/headers/ETag'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/AutomationSuiteSettings'}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /automation-suite/runs:
+    post:
+      tags: [settings]
+      operationId: runAutomationSuite
+      summary: Run predictive scan, compliance packs and reconciliation now (admin.settings edit, reason)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [reason], properties: {reason: {type: string, minLength: 3, maxLength: 1000}}}}}
+      responses:
+        '200': {description: Per-engine results., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /automation-suite/alerts:
+    get:
+      tags: [settings]
+      operationId: listAutomationAlerts
+      summary: Predictive SLA alerts (AUTO-02)
+      parameters: [{name: status, in: query, schema: {type: string, enum: [pending, approved, dismissed, expired]}}]
+      responses:
+        '200': {description: Alerts., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /automation-suite/gate-watches:
+    post:
+      tags: [settings]
+      operationId: saveAutomationGateWatch
+      summary: Watch a PMO gate deadline for predictive alerts (admin.settings edit, reason)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [gate_key, subject_id, title, due_at, reason], properties: {gate_key: {type: string}, subject_id: {type: string}, title: {type: string}, due_at: {type: string, format: date-time}, approver_id: {type: [string, 'null'], format: uuid}, reason: {type: string}}}}}
+      responses:
+        '200': {description: The watch., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /automation-suite/alert-decisions:
+    post:
+      tags: [settings]
+      operationId: approveAutomationAlert
+      summary: One-tap approval from the signed Teams/Slack/mobile link (single-use nonce, named approver)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [token], properties: {token: {type: string}, action: {type: string, enum: [approve, dismiss], default: approve}}}}}
+      responses:
+        '200': {description: The decision., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /automation-suite/compliance-packs:
+    get:
+      tags: [settings]
+      operationId: listCompliancePacks
+      summary: Zero-touch compliance packs (AUTO-03)
+      responses:
+        '200': {description: Packs., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /automation-suite/compliance-packs/{id}/pdf:
+    get:
+      tags: [settings]
+      operationId: downloadCompliancePackPdf
+      summary: Download a signed compliance pack PDF (X-Pack-Sha256 header)
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        '200': {description: The PDF., content: {application/pdf: {schema: {type: string, format: binary}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /automation-suite/reconciliation-runs:
+    get:
+      tags: [settings]
+      operationId: listReconciliationRuns
+      summary: Nightly PMIS/ERP/Jira reconciliation runs (AUTO-04); reported only on difference
+      responses:
+        '200': {description: Runs., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /pmo/stage-gates/settings:
     get:
       tags: [pmo]
@@ -12059,6 +12241,64 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /settings/defaults:
+    get:
+      tags: [settings]
+      operationId: getSettingsDefaults
+      summary: Shipped defaults of the settings (0.15.10181)
+      description: '0.15.10181 (migration 10181). View on `admin.settings` (403 `action_forbidden` otherwise). One row per setting key that has an audit row: the shipped value, the current value, whether it changed, and the source (`audit` or `seed`). Limits: retention may delete the earliest rows, so shipped becomes the oldest kept `before`; a setting never saved has no row and does not appear; a creation row with no `before` is excluded from the shipped basis; scoped and personal-appearance settings get no Changed dot. Read-only.'
+      responses:
+        '200':
+          description: Shipped defaults.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SettingsDefaults'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/system:
+    get:
+      tags: [settings]
+      operationId: getSettingsSystem
+      summary: The settings of the Settings (0.15.10182)
+      description: '0.15.10182 (migration 10182). View on `admin.settings` (403 `action_forbidden` otherwise). The sensitive-change notification: on or off, the channel (in-app or mail) and the sensitive list (security, identity, mail-policy, retention, pmo). The seed is off, in-app, all five.'
+      responses:
+        '200':
+          description: Setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SettingsSystem'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setSettingsSystem
+      summary: Set the sensitive-change notification (Administration > Settings > Data > System)
+      description: |
+        0.15.10182 (migration 10182): System Admin or a delegate of `admin.settings` edit for all regions (403 `action_forbidden` otherwise), a reason of at least 3 characters and If-Match. Closed body: `notify` with `enabled`, `channel` and `sensitive` (each sensitive value once, from security, identity, mail-policy, retention, pmo), each one complete (`unknown_key` at its path, `invalid` for a value outside its list). A part not sent keeps its value. Audited (`settings_system_update`, before and after). A change to a sensitive key writes one in-app notice to the System Admins (and one mail when the channel is mail and the kind would not already be mailed).
+      x-db-path: admin_set_settings_system
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SettingsSystemInput'}
+      responses:
+        '200':
+          description: Setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SettingsSystem'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /me/password:
     post:
       tags: [me]
@@ -19605,6 +19845,315 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/ClientTrial'}
         '401': {$ref: '#/components/responses/Unauthorized'}
+  /settings/client-setup/day0/settings:
+    get:
+      tags: [settings]
+      operationId: getDay0WizardSettings
+      summary: Day-0 wizard settings (client.day0_wizard)
+      description: |
+        0.15.99974 (migration 99974). Day-0 onboarding wizard (identity/white-label, positions and permissions, connectors with connection tests, initial data, activation; resumable and audited, screen-only) and sector automation blueprints (telecom first, then general sectors; rule/loop/escalation/report templates, preview before apply, enable/disable/delete, audited, no forced programme). Admin settings only; writes carry a reason, settings writes If-Match.
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+    put:
+      tags: [settings]
+      operationId: setDay0WizardSettings
+      summary: Change Day-0 wizard settings (reason, If-Match, audited)
+      description: |
+        0.15.99974 (migration 99974). Day-0 onboarding wizard (identity/white-label, positions and permissions, connectors with connection tests, initial data, activation; resumable and audited, screen-only) and sector automation blueprints (telecom first, then general sectors; rule/loop/escalation/report templates, preview before apply, enable/disable/delete, audited, no forced programme). Admin settings only; writes carry a reason, settings writes If-Match.
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/client-setup/day0:
+    get:
+      tags: [settings]
+      operationId: getDay0Wizard
+      summary: Day-0 onboarding wizard state with live verification
+      description: |
+        0.15.99974 (migration 99974). Day-0 onboarding wizard (identity/white-label, positions and permissions, connectors with connection tests, initial data, activation; resumable and audited, screen-only) and sector automation blueprints (telecom first, then general sectors; rule/loop/escalation/report templates, preview before apply, enable/disable/delete, audited, no forced programme). Admin settings only; writes carry a reason, settings writes If-Match.
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/client-setup/day0/steps:
+    post:
+      tags: [settings]
+      operationId: recordDay0WizardStep
+      summary: Record one Day-0 step (reason, audited)
+      description: |
+        0.15.99974 (migration 99974). Day-0 onboarding wizard (identity/white-label, positions and permissions, connectors with connection tests, initial data, activation; resumable and audited, screen-only) and sector automation blueprints (telecom first, then general sectors; rule/loop/escalation/report templates, preview before apply, enable/disable/delete, audited, no forced programme). Admin settings only; writes carry a reason, settings writes If-Match.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/client-setup/day0/completion:
+    post:
+      tags: [settings]
+      operationId: completeDay0Wizard
+      summary: Complete Day-0 activation (required steps done, reason, audited)
+      description: |
+        0.15.99974 (migration 99974). Day-0 onboarding wizard (identity/white-label, positions and permissions, connectors with connection tests, initial data, activation; resumable and audited, screen-only) and sector automation blueprints (telecom first, then general sectors; rule/loop/escalation/report templates, preview before apply, enable/disable/delete, audited, no forced programme). Admin settings only; writes carry a reason, settings writes If-Match.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/automation-blueprints/settings:
+    get:
+      tags: [settings]
+      operationId: getSectorBlueprintSettings
+      summary: Sector blueprint settings (automation.sector_blueprints)
+      description: |
+        0.15.99974 (migration 99974). Day-0 onboarding wizard (identity/white-label, positions and permissions, connectors with connection tests, initial data, activation; resumable and audited, screen-only) and sector automation blueprints (telecom first, then general sectors; rule/loop/escalation/report templates, preview before apply, enable/disable/delete, audited, no forced programme). Admin settings only; writes carry a reason, settings writes If-Match.
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+    put:
+      tags: [settings]
+      operationId: setSectorBlueprintSettings
+      summary: Change sector blueprint settings (reason, If-Match, audited)
+      description: |
+        0.15.99974 (migration 99974). Day-0 onboarding wizard (identity/white-label, positions and permissions, connectors with connection tests, initial data, activation; resumable and audited, screen-only) and sector automation blueprints (telecom first, then general sectors; rule/loop/escalation/report templates, preview before apply, enable/disable/delete, audited, no forced programme). Admin settings only; writes carry a reason, settings writes If-Match.
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/automation-blueprints:
+    get:
+      tags: [settings]
+      operationId: listSectorBlueprints
+      summary: Sector blueprint catalogue, registers and applied instances
+      description: |
+        0.15.99974 (migration 99974). Day-0 onboarding wizard (identity/white-label, positions and permissions, connectors with connection tests, initial data, activation; resumable and audited, screen-only) and sector automation blueprints (telecom first, then general sectors; rule/loop/escalation/report templates, preview before apply, enable/disable/delete, audited, no forced programme). Admin settings only; writes carry a reason, settings writes If-Match.
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/automation-blueprints/previews:
+    post:
+      tags: [settings]
+      operationId: previewSectorBlueprint
+      summary: Preview a sector blueprint without writing
+      description: |
+        0.15.99974 (migration 99974). Day-0 onboarding wizard (identity/white-label, positions and permissions, connectors with connection tests, initial data, activation; resumable and audited, screen-only) and sector automation blueprints (telecom first, then general sectors; rule/loop/escalation/report templates, preview before apply, enable/disable/delete, audited, no forced programme). Admin settings only; writes carry a reason, settings writes If-Match.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/automation-blueprints/instances:
+    post:
+      tags: [settings]
+      operationId: applySectorBlueprint
+      summary: Apply a sector blueprint as automation flows (reason, audited)
+      description: |
+        0.15.99974 (migration 99974). Day-0 onboarding wizard (identity/white-label, positions and permissions, connectors with connection tests, initial data, activation; resumable and audited, screen-only) and sector automation blueprints (telecom first, then general sectors; rule/loop/escalation/report templates, preview before apply, enable/disable/delete, audited, no forced programme). Admin settings only; writes carry a reason, settings writes If-Match.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '201':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/automation-blueprints/instances/{id}/activation:
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    post:
+      tags: [settings]
+      operationId: enableSectorBlueprintInstance
+      summary: Enable a blueprint instance and its flows (reason, audited)
+      description: |
+        0.15.99974 (migration 99974). Day-0 onboarding wizard (identity/white-label, positions and permissions, connectors with connection tests, initial data, activation; resumable and audited, screen-only) and sector automation blueprints (telecom first, then general sectors; rule/loop/escalation/report templates, preview before apply, enable/disable/delete, audited, no forced programme). Admin settings only; writes carry a reason, settings writes If-Match.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/automation-blueprints/instances/{id}/deactivation:
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    post:
+      tags: [settings]
+      operationId: disableSectorBlueprintInstance
+      summary: Disable a blueprint instance and its flows (reason, audited)
+      description: |
+        0.15.99974 (migration 99974). Day-0 onboarding wizard (identity/white-label, positions and permissions, connectors with connection tests, initial data, activation; resumable and audited, screen-only) and sector automation blueprints (telecom first, then general sectors; rule/loop/escalation/report templates, preview before apply, enable/disable/delete, audited, no forced programme). Admin settings only; writes carry a reason, settings writes If-Match.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/automation-blueprints/instances/{id}/deletion:
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    post:
+      tags: [settings]
+      operationId: deleteSectorBlueprintInstance
+      summary: Delete a blueprint instance and its flows (reason, audited)
+      description: |
+        0.15.99974 (migration 99974). Day-0 onboarding wizard (identity/white-label, positions and permissions, connectors with connection tests, initial data, activation; resumable and audited, screen-only) and sector automation blueprints (telecom first, then general sectors; rule/loop/escalation/report templates, preview before apply, enable/disable/delete, audited, no forced programme). Admin settings only; writes carry a reason, settings writes If-Match.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/client-setup/migration-import:
     get:
       tags: [settings]
@@ -21359,6 +21908,16 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /absences/delegation-status:
+    get:
+      tags: [absences]
+      operationId: getAbsenceDelegationStatus
+      summary: Absence approval-delegation settings and counts (9919)
+      description: |
+        9919. The absence.delegation settings (who covers approvals during an absence, the scope, the regions and the notices; saved through the settings registry door absence_delegation_settings_save) and the absence-delegation link counts by state. Recording an absence creates the delegation these settings describe for the absence window; changing or deleting the absence cancels/replaces it, and expiry is notified by the hourly absence_delegation job.
+      responses:
+        '200': {description: The settings and counts., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
   /absences/{absence_id}:
     parameters:
     - {$ref: '#/components/parameters/AbsenceId'}
@@ -21858,7 +22417,7 @@ paths:
       operationId: getAlertRuleDryRun
       summary: What an alert rule would send now, nothing is sent (0.15.1478)
       description: |
-        0.15.1478 (migration 1478): System Admin. Evaluates the rule as the daily run would today inside a sub-transaction that is always rolled back, so nothing is sent and no journal row stays. Works for a switched-off rule too. Targets already notified in the current period are not counted again.
+        0.15.1478 (migration 1478): System Admin. Evaluates the rule as the daily run would today inside a sub-transaction that is always rolled back, so nothing is sent and no journal row stays. Works for a switched-off rule too: it is simulated as if armed now (0.15.99977), so old records do not flood the preview. Targets already notified in the current period are not counted again.
       x-db-path: alert_rule_dry_run_json
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -22038,7 +22597,7 @@ paths:
       operationId: getAutomationFlows
       summary: The automation rules, the reused alert rules and link triggers, and the form catalogues
       description: |
-        0.15.4297 (migration 4297): System Admin. `rules` are the saved automation rules (code, name_en, name_ar, trigger, conditions, actions, enabled, version); `alert_rules` are the alert rules of the two kinds the triggers reuse (`weekly_status_missing`, `record_idle`), read through; `link_triggers` are the link triggers (`links`, `triggers`), read through. `catalogue` lists the closed triggers with their params, the audiences, the action types, the active registers and their date fields, the active groups and roles, and the PM schedules a `pm_draft` action picks from. The database owns the validation.
+        0.15.4297 (migration 4297): System Admin. `rules` are the saved automation rules (code, name_en, name_ar, trigger, conditions, actions, enabled, is_starter, armed_at, version; starters first, 0.15.99977); `alert_rules` are the alert rules of the two kinds the triggers reuse (`weekly_status_missing`, `record_idle`), read through; `link_triggers` are the link triggers (`links`, `triggers`), read through. `catalogue` lists the closed triggers with their params, the audiences, the action types, the active registers and their date fields, the active groups and roles, and the PM schedules a `pm_draft` action picks from. The database owns the validation.
       x-db-path: automation_flows_json
       responses:
         '200':
@@ -22053,7 +22612,7 @@ paths:
       operationId: createAutomationFlow
       summary: Create an automation rule (starts OFF)
       description: |
-        0.15.4297 (migration 4297): System Admin, a reason. Closed body (`unknown_key`): `code` (lowercase letters, digits and dashes, fixed once the rule exists, unique), `name_en`, `name_ar`, `trigger` (closed per kind, field errors at `/trigger/<key>`), `conditions` (a filter tree on screen `register-<key>`, compiled server-side; a weekly rule takes none), `actions` (1 to 10: `notify`, `escalate`, `email`, `webhook`, `assign`, `transition`, `create`, `fill`, `comment`, `link_proposal`, `pm_draft`; new actions and event intake OFF in `automation.orchestration` until a System Admin enables master + per-type), `enabled` (default false). Audited (`automation_flow_create`). A rule never writes an approved record in place.
+        0.15.4297 (migration 4297): System Admin, a reason. Closed body (`unknown_key`): `code` (lowercase letters, digits and dashes, fixed once the rule exists, unique), `name_en`, `name_ar`, `trigger` (closed per kind, field errors at `/trigger/<key>`), `conditions` (a filter tree on screen `register-<key>`, compiled server-side; a weekly rule and a cross-register rule without `register_key` take none, 0.15.99977), `actions` (1 to 10: `notify`, `escalate`, `email`, `webhook`, `assign`, `transition`, `create`, `fill`, `comment`, `link_proposal`, `pm_draft`; new actions and event intake OFF in `automation.orchestration` until a System Admin enables master + per-type), `enabled` (default false). Audited (`automation_flow_create`). A rule never writes an approved record in place.
       x-db-path: admin_automation_flow_save
       requestBody:
         required: true
@@ -22232,6 +22791,25 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /register-records/{record_id}/automations:
+    get:
+      tags: [registers]
+      operationId: getRecordAutomations
+      summary: The Automations tab of a record — what fired and what is watching (0.15.99977)
+      description: |
+        0.15.99977 (migration 99977): any reader of the record (view on the register's module, in its region and project scope, as the register record door decides). `fired` lists the last 50 firings for any version of the record's entity; `watching` lists the enabled rules whose trigger is a record trigger for this register or cross-register (code, names, trigger, enabled, is_starter, armed_at — never actions or conditions). A record that does not exist or is not visible to the caller answers 404; a malformed id answers 422.
+      x-db-path: record_automations_json
+      parameters:
+        - { name: record_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The fired and watching rules of the record.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecordAutomations'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/ui-features:
     get:
       tags: [settings]
@@ -34604,6 +35182,136 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/group-values:
+    get:
+      tags: [settings]
+      operationId: getSettingsGroupValues
+      summary: Live values for the settings group cards, with impact text (C2-7)
+      description: |
+        C2-7. One aggregated call for every group card (no call per card): one live value per settings tab, each
+        bound to a named source door or query, plus the impact text of the high-impact rows of those tabs. A value
+        the caller may not see is null and the card shows no value line, never another number. `tabs` optionally
+        narrows the call to a comma-separated list of tab keys.
+      parameters:
+      - {name: tabs, in: query, required: false, schema: {type: string, maxLength: 500}}
+      responses:
+        '200':
+          description: The live values by tab and the impact rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tabs, impacts]
+                properties:
+                  tabs: {type: object, additionalProperties: {type: object}}
+                  impacts: {type: array, items: {type: object}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/where-used/{key}:
+    get:
+      tags: [settings]
+      operationId: getSettingWhereUsed
+      summary: Where one setting is used - projects, inheritance and gates (C2-7)
+      description: |
+        C2-7. Needs `admin.settings` view (403 `action_forbidden`). The effective value of the key, the projects
+        that override it through the scoped layers (paged with `limit` and `offset`, `scope` portfolio or project),
+        the impact text when the row is high-impact, and for a PMO setting the gates it feeds. 404 `not_found` when
+        the key has no where-used record and is not a PMO setting.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string}}
+      - {name: scope, in: query, required: false, schema: {type: string, enum: [portfolio, project], default: portfolio}}
+      - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+      - {name: offset, in: query, required: false, schema: {type: integer, minimum: 0, default: 0}}
+      responses:
+        '200':
+          description: The where-used record of the setting.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [key, scope, effective, impact, projects, gates, projects_note]
+                properties:
+                  key: {type: string}
+                  scope: {type: string}
+                  effective: {type: [object, 'null']}
+                  impact: {type: [object, 'null']}
+                  projects: {type: object}
+                  gates: {type: array, items: {type: object}}
+                  projects_note: {type: [object, 'null']}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/ui-prefs:
+    get:
+      tags: [settings]
+      operationId: getSettingsUiPrefs
+      summary: The settings sidebar state of the signed-in user (C2-9)
+      description: |
+        C2-9. Every signed-in user reads only their own state: the collapsed tab groups, the read sections, the last
+        visited section, the optional home (`default` or `last_section`) and the mobile drawer choice, kept in
+        `users.ui_prefs` under `settings_sidebar` (no new migration). `version` is the profile version for If-Match.
+      responses:
+        '200':
+          description: The settings sidebar state.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [settings_sidebar, version]
+                properties:
+                  settings_sidebar:
+                    type: object
+                    properties:
+                      collapsed: {type: array, items: {type: string}, maxItems: 50}
+                      read: {type: array, items: {type: string}, maxItems: 500}
+                      last_section: {type: [string, 'null']}
+                      home: {type: string, enum: [default, last_section]}
+                      mobile_collapsed: {type: boolean}
+                  version: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: saveSettingsUiPrefs
+      summary: Save the settings sidebar state of the signed-in user (C2-9)
+      description: |
+        C2-9. Replaces the whole `settings_sidebar` object (PUT semantics) for the caller only. If-Match on the
+        profile version is required (428 when missing, 412 when stale). The merged `ui_prefs` object is written
+        through `idm_update_own_profile`, so the personal sidebar and appearance dimensions are never wiped and the
+        change is audited once (`profile_updated`). The settings sidebar is not an appearance dimension, so the
+        administrator appearance lock does not block it.
+      x-db-path: idm_update_own_profile
+      parameters:
+      - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [settings_sidebar]
+              properties:
+                settings_sidebar:
+                  type: object
+                  properties:
+                    collapsed: {type: array, items: {type: string}, maxItems: 50}
+                    read: {type: array, items: {type: string}, maxItems: 500}
+                    last_section: {type: [string, 'null']}
+                    home: {type: string, enum: [default, last_section]}
+                    mobile_collapsed: {type: boolean}
+      responses:
+        '200':
+          description: The saved settings sidebar state.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [settings_sidebar, version]
+                properties:
+                  settings_sidebar: {type: object}
+                  version: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/resolved:
     get:
       tags: [settings]
@@ -36939,6 +37647,130 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
+  /settings/integrations/self-healing:
+    get:
+      tags: [settings]
+      operationId: getSelfHealing
+      summary: Unified suppression list, settings and connector health board (0.15.12702)
+      description: 0.15.12702. `admin.integrations` or `admin.settings` view. Identities are masked; no secret is returned.
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/self-healing/settings:
+    put:
+      tags: [settings]
+      operationId: saveSelfHealingSettings
+      summary: Save suppression and self-healing settings (reason, audited)
+      description: "0.15.12702. `admin.integrations` or `admin.settings` edit. Body: suppression and/or self_healing objects, optional write-only feedback_secret, reason. Audited `outbound_suppression_settings_saved` / `self_healing_settings_saved`."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/self-healing/suppressions:
+    post:
+      tags: [settings]
+      operationId: suppressRecipient
+      summary: Suppress one recipient manually (reason, audited)
+      description: "0.15.12702. `admin.integrations` or `admin.settings` edit. Body: channel, identity, kind, reason."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/self-healing/suppressions/{id}/release:
+    post:
+      tags: [settings]
+      operationId: releaseSuppression
+      summary: Release one suppression (reason, audited)
+      description: 0.15.12702. `admin.integrations` or `admin.settings` edit, audited `outbound_suppression_released`.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/integrations/self-healing/dlq/replay:
+    post:
+      tags: [settings]
+      operationId: replayDeadLetters
+      summary: Replay dead outbound deliveries, bounded (reason, audited)
+      description: 0.15.12702. `admin.integrations` or `admin.settings` edit, audited `outbound_dlq_replayed`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/self-healing/circuit-resets:
+    post:
+      tags: [settings]
+      operationId: resetSelfHealingCircuit
+      summary: Reset one circuit breaker (reason, audited)
+      description: "0.15.12702. `admin.integrations` or `admin.settings` edit. Body: key, reason."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/integrations/self-healing/runs:
+    post:
+      tags: [settings]
+      operationId: runSelfHealing
+      summary: Run one self-healing pass now (reason)
+      description: 0.15.12702. `admin.integrations` or `admin.settings` edit. OAuth refresh, circuit probe, DLQ sweep, suppression expiry, health snapshot.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /integrations/feedback/{channel}:
+    post:
+      tags: [settings]
+      operationId: outboundFeedback
+      summary: Signed provider bounce/feedback intake for one channel (0.15.12702)
+      description: "0.15.12702. Public route; proof is `x-feedback-signature: sha256=<HMAC>` over `<x-feedback-timestamp>.<raw body>` with the sealed secret from Settings, 5-minute window, rate-limited, off until enabled. Unknown payload shapes are refused 422."
+      parameters:
+      - {name: channel, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: Recorded.}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/integrations/inbound:
     get:
       tags: [settings]
@@ -37807,6 +38639,244 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/changes:
+    get:
+      tags: [settings]
+      operationId: getSettingsChanges
+      summary: Recent changes of the settings home page, filtered on the server (C2-6, 0.15.10361)
+      description: |
+        0.15.10361. The audit rows the settings saves already write, newest first, through the same reader (`log_audit_read`) as `GET /audit-log`: the page no longer filters in the browser. Defaults: the last 7 days, excluding the caller's own changes. Needs `admin.settings` view (403 `module_forbidden` otherwise); the whole list is hidden from anyone without the audit read right, and a change to a setting the caller may not see is never sent.
+        `section` is the setting key's first segment (`ops` matches `ops.*` and `ops` itself). Served by the partial index of migration 10360.
+      parameters:
+        - { name: days, in: query, schema: { type: integer, minimum: 1, maximum: 30, default: 7 } }
+        - { name: exclude_mine, in: query, schema: { type: boolean, default: true } }
+        - { name: section, in: query, schema: { type: string } }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: The recent changes.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [days, exclude_mine, section, items, page]
+                additionalProperties: false
+                properties:
+                  days: { type: integer }
+                  exclude_mine: { type: boolean }
+                  section: { type: [string, 'null'] }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      properties:
+                        id: { type: integer }
+                        at: { type: string, format: date-time }
+                        actor: { type: [object, 'null'], additionalProperties: true }
+                        action: { type: string }
+                        setting: { type: string }
+                        reason: { type: [string, 'null'] }
+                        before: {}
+                        after: {}
+                  page: { $ref: '#/components/schemas/PageInfo' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /pmo/settings-digest:
+    get:
+      tags: [settings]
+      operationId: getPmoSettingsDigest
+      summary: Weekly summary of PMO settings changes for the portfolio board (C2-6, 0.15.10361)
+      description: |
+        0.15.10361. Generated on demand from the audit log: the `pmo.*` settings rows of one week, grouped by setting, with before/after, the actor and a deep link (`/admin/settings/all#setting:<key>` until the per-setting links of C2-1 land). Empty weeks answer `empty: true` with no groups. At most 1,000 changes (`truncated: true` above that). For the board members, a System Admin, or `admin.settings` view. Today the PMO settings are portfolio-level keys, so the groups are by setting; project-level grouping activates when project-scoped PMO settings land.
+        `week` is any date inside the week (YYYY-MM-DD); it is normalised to that week's Monday.
+      parameters:
+        - { name: week, in: query, description: 'Any date inside the week (YYYY-MM-DD).', schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: The weekly summary.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [week, from, to, empty, truncated, change_count, groups]
+                additionalProperties: false
+                properties:
+                  week: { type: string, format: date }
+                  from: { type: string, format: date-time }
+                  to: { type: string, format: date-time }
+                  empty: { type: boolean }
+                  truncated: { type: boolean }
+                  change_count: { type: integer }
+                  groups:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      properties:
+                        setting: { type: string }
+                        count: { type: integer }
+                        changes:
+                          type: array
+                          items:
+                            type: object
+                            additionalProperties: false
+                            properties:
+                              id: { type: integer }
+                              at: { type: string, format: date-time }
+                              actor: { type: [object, 'null'], additionalProperties: true }
+                              action: { type: string }
+                              setting: { type: string }
+                              reason: { type: [string, 'null'] }
+                              before: {}
+                              after: {}
+                              link: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /pmo/settings-digest/deliveries:
+    post:
+      tags: [settings]
+      operationId: sendPmoSettingsDigest
+      summary: Send the weekly PMO settings digest to the board (C2-6, 0.15.10361)
+      description: |
+        0.15.10361. The manual send: one notification per board member through the unified notifications module (in-app, or an email notification row for the module to deliver, by the channel setting). No new scheduler is switched on here. Empty weeks are skipped (`sent: false, skipped: empty_week`), never sent. The send itself is audited (`pmo_settings_digest.send`). Needs `admin.settings` edit or a System Admin. `recipients` and `channel` default to the digest's own settings; unsubscribed members are always left out.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              additionalProperties: false
+              properties:
+                week: { type: string, format: date }
+                recipients: { type: array, items: { type: string, format: uuid } }
+                channel: { type: string, enum: [in_app, email] }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: Sent, or skipped because the week is empty.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [week, sent, skipped, change_count]
+                additionalProperties: false
+                properties:
+                  week: { type: string, format: date }
+                  sent: { type: boolean }
+                  skipped: { type: [string, 'null'], enum: [empty_week, null] }
+                  change_count: { type: integer }
+                  groups: { type: integer }
+                  recipients: { type: array, items: { type: string, format: uuid } }
+                  channel: { type: string, enum: [in_app, email] }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /pmo/settings-digest/settings:
+    get:
+      tags: [settings]
+      operationId: getPmoSettingsDigestSettings
+      summary: The PMO settings digest's own settings (C2-6, 0.15.10361)
+      description: |
+        0.15.10361. The `pmo.settings_digest` row: the day/time, the recipients (the board members), the channel (in-app/email) and the per-member opt-outs. Off by default. For the board members, a System Admin, or `admin.settings` view.
+      responses:
+        '200':
+          description: The digest settings.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [version, enabled, day, time, channel, recipients, unsubscribed]
+                additionalProperties: false
+                properties:
+                  version: { type: integer }
+                  enabled: { type: boolean }
+                  day: { type: integer, minimum: 0, maximum: 6, description: '0 = Sunday, 1 = Monday.' }
+                  time: { type: string, pattern: '^([01]\d|2[0-3]):[0-5]\d$' }
+                  channel: { type: string, enum: [in_app, email] }
+                  recipients: { type: array, items: { type: string, format: uuid } }
+                  unsubscribed: { type: array, items: { type: string, format: uuid } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [settings]
+      operationId: setPmoSettingsDigestSettings
+      summary: Save the PMO settings digest's settings (reason, If-Match, audited, versioned) (C2-6, 0.15.10361)
+      description: |
+        0.15.10361. System Admin, or a delegation of `admin.settings` edit (403 `action_forbidden` otherwise). The version travels in If-Match; a stale version answers 412. One audit row per save.
+      parameters:
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled, day, time, channel, recipients, unsubscribed, reason]
+              additionalProperties: false
+              properties:
+                enabled: { type: boolean }
+                day: { type: integer, minimum: 0, maximum: 6 }
+                time: { type: string, pattern: '^([01]\d|2[0-3]):[0-5]\d$' }
+                channel: { type: string, enum: [in_app, email] }
+                recipients: { type: array, items: { type: string, format: uuid } }
+                unsubscribed: { type: array, items: { type: string, format: uuid } }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [version, enabled, day, time, channel, recipients, unsubscribed]
+                additionalProperties: false
+                properties:
+                  version: { type: integer }
+                  enabled: { type: boolean }
+                  day: { type: integer, minimum: 0, maximum: 6 }
+                  time: { type: string }
+                  channel: { type: string, enum: [in_app, email] }
+                  recipients: { type: array, items: { type: string, format: uuid } }
+                  unsubscribed: { type: array, items: { type: string, format: uuid } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /pmo/settings-digest/unsubscriptions:
+    post:
+      tags: [settings]
+      operationId: unsubscribePmoSettingsDigest
+      summary: A board member opts out of the PMO settings digest (C2-6, 0.15.10361)
+      description: |
+        0.15.10361. The signed-in user is added to the digest's unsubscribed list (audited); unsubscribed members are always left out of the send. No body.
+      responses:
+        '200':
+          description: The digest settings with the caller opted out.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [version, enabled, day, time, channel, recipients, unsubscribed]
+                additionalProperties: false
+                properties:
+                  version: { type: integer }
+                  enabled: { type: boolean }
+                  day: { type: integer, minimum: 0, maximum: 6 }
+                  time: { type: string }
+                  channel: { type: string, enum: [in_app, email] }
+                  recipients: { type: array, items: { type: string, format: uuid } }
+                  unsubscribed: { type: array, items: { type: string, format: uuid } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /settings/goals:
     get:
       tags: [settings]
@@ -39538,6 +40608,91 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/durable-jobs:
+    get:
+      tags: [settings]
+      operationId: getDurableJobs
+      summary: The durable job monitor (0.15.99996)
+      description: |
+        0.15.99996. Settings in force, the job_registry loop state, live counts per queue and status, every circuit breaker and the dead letter, for Logs > Job runs. Needs admin.settings edit in the database door. ETag of the settings version.
+      responses:
+        '200':
+          description: The monitor.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/durable-jobs/settings:
+    put:
+      tags: [settings]
+      operationId: setDurableJobSettings
+      summary: Save the durable job engine settings (admin.settings edit, reason, version, audited)
+      description: |
+        0.15.99996. The full settings object: automation switch, concurrency, poll interval, lease, retention, default max attempts, retry backoff base/cap and the circuit breaker settings. Every knob is range-validated in the database door, unknown keys are refused, a stale version answers 412, and the save is audited as durable_job_settings_update. Takes effect on the next worker tick, no restart.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Saved; the settings in force.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/durable-jobs/dead/{id}/requeue:
+    post:
+      tags: [settings]
+      operationId: requeueDurableDeadJob
+      summary: Requeue one dead-letter durable job (admin.settings edit, reason, audited)
+      description: |
+        0.15.99996. Attempts reset, due at once, reason audited as durable_job_requeue. Answers applied=false when the row is not in the dead letter.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: The requeue result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/durable-jobs/circuits/reset:
+    post:
+      tags: [settings]
+      operationId: resetDurableJobCircuit
+      summary: Reset one durable job circuit breaker (admin.settings edit, reason, audited)
+      description: |
+        0.15.99996. Closes and zeroes the (queue, kind) circuit so claiming resumes at once; audited as durable_job_circuit_reset. Answers applied=false when no such circuit exists.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: The reset result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/loop-activation:
     get:
       tags: [settings]
@@ -40273,6 +41428,51 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/{register_key}/records/totals:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterKeyPath'}
+    get:
+      tags: [registers]
+      operationId: getRegisterRecordTotals
+      summary: Totals of the numeric columns of a register
+      description: 'G3-2 (0.15.10183): the totals of the numeric columns (count, sum, average, min, max) computed server-side over the permitted, filtered, latest-version records — the same rows the list shows. `columns` (comma-separated, at most 20; left out = every numeric non-derived column, in field order). An unknown, non-numeric or derived column, a duplicated column, or more than 20 columns answers 422 `validation_failed`. A caller without `view` on the register''s module answers 403. `count` counts filled numeric values only; `sum` of no values is 0; average, min and max of no values are null.'
+      parameters:
+      - $ref: '#/components/parameters/FilterTree'
+      - name: site_id
+        in: query
+        schema: {type: string, format: uuid}
+      - name: region_id
+        in: query
+        schema: {$ref: '#/components/schemas/RegionId'}
+      - name: state
+        in: query
+        schema: {$ref: '#/components/schemas/RegisterRecordState'}
+      - name: record_type
+        in: query
+        schema: {type: string}
+      - name: triage
+        in: query
+        description: '0.15.240: only records whose intake triage is in this state (triage-enabled registers).'
+        schema: {$ref: '#/components/schemas/TriageState'}
+      - name: entity_id
+        in: query
+        description: All versions of one logical record.
+        schema: {type: string, format: uuid}
+      - name: columns
+        in: query
+        description: 'Comma-separated field codes to total, at most 20. Left out = every numeric non-derived column, in field order.'
+        schema: {type: string}
+      - $ref: '#/components/parameters/SiteSearch'
+      responses:
+        '200':
+          description: 'The filtered row count and one entry per totalled column.'
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RegisterTotals'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /registers/{register_key}/records/{record_id}:
     parameters:
@@ -51473,6 +52673,183 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /reports/visibility:
+    get:
+      summary: The caller's report visibility
+      operationId: getReportVisibility
+      tags: [reports]
+      responses:
+        '200':
+          description: Memberships with per-portfolio depth, the live type profile, the role depths.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportVisibility'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /reports/visibility/depth:
+    get:
+      summary: The depth profile of the live PMO type
+      operationId: getReportVisibilityDepth
+      tags: [reports]
+      responses:
+        '200':
+          description: The live PMO type and its depth (drill depth, variances, audit, record drill).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoTypeDepth'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /reports/visibility/reconciliation:
+    get:
+      summary: The single-engine reconciliation registry
+      operationId: getReportReconciliation
+      tags: [reports]
+      responses:
+        '200':
+          description: Every Center report and its one dictionary metric, with its status.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ReconciliationItem'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /reports/visibility/reconciliation/runs:
+    post:
+      summary: Run the single-engine reconciliation
+      operationId: runReportReconciliation
+      tags: [reports]
+      responses:
+        '200':
+          description: ok, drift (with the missing metrics), or deferred when the dictionary is absent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReconcileResult'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /reports/visibility/reconciliation/register:
+    post:
+      summary: Register a Center report against one dictionary metric
+      operationId: registerReportReconciliation
+      tags: [reports]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [report_view_id, metric_key, reason]
+              properties:
+                report_view_id:
+                  type: string
+                  format: uuid
+                metric_key:
+                  type: string
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 500
+      responses:
+        '200':
+          description: The registry row.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /reports/visibility/roles/{level}:
+    put:
+      summary: Set the depth of one role level
+      operationId: setReportRoleDepth
+      tags: [reports]
+      parameters:
+        - name: level
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [executive, pmo, delivery]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoleDepth'
+      responses:
+        '200':
+          description: The updated role depth.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /reports/visibility/members:
+    post:
+      summary: Seed or replace one portfolio membership
+      operationId: setReportPortfolioMember
+      tags: [reports]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [portfolio_key, project_key, user_id, role_level, reason]
+              properties:
+                portfolio_key:
+                  type: string
+                project_key:
+                  type: string
+                user_id:
+                  type: string
+                  format: uuid
+                role_level:
+                  type: string
+                  enum: [executive, pmo, delivery]
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 500
+      responses:
+        '200':
+          description: The membership.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /reports/visibility/metrics/{key}/value:
+    get:
+      summary: One metric's value through the single engine
+      operationId: getReportMetricValue
+      tags: [reports]
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: region_id
+          in: query
+          schema:
+            type: integer
+        - name: as_of
+          in: query
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: The dictionary's value for the metric, in the caller's own regions.
+          content:
+            application/json:
+              schema:
+                type: object
+        '404':
+          description: No such metric.
+
   /pmo-reports/metrics:
     get:
       tags: [reports]
@@ -66140,6 +67517,38 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /steering-committee/proposal-mirror:
+    get:
+      tags: [steering]
+      operationId: getSteeringProposalMirror
+      summary: Orphan proposals mirrored behind steering (9919)
+      description: |
+        9919. The settings and the linked/total counts of the three proposal tables #4270 does not cover (structure_proposals, message_task_proposals, link_trigger_proposals), each mirrored into steering_submissions/steering_decisions by trigger. Needs the dashboard or reports view, like the steering screen.
+      responses:
+        '200': {description: The mirror status., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /steering-committee/proposal-mirror/backfill:
+    post:
+      tags: [steering]
+      operationId: backfillSteeringProposalMirror
+      summary: Backfill the orphan-proposal mirror (9919)
+      description: |
+        9919. Mirrors every existing structure, message-task and link-trigger proposal behind steering_* (idempotent; a source switched off in steering.proposal_mirror stays out). Settings edit, step-up and a reason; audited.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200': {description: The mirror status after the backfill., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /steering-committee/activation-test:
     post:
       tags: [pmo]
@@ -66547,6 +67956,65 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /steering-committee/unification:
+    get:
+      tags: [pmo]
+      operationId: getSteeringCommitteeUnification
+      summary: Committee and decision unification status
+      description: '0.15.12623 (wave 5a). steering_* is the one actual reference; the answer carries the steering.unification settings, the link-ledger count and linked/total rows for each of the nine legacy committee/decision tables.'
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /steering-committee/unification/settings:
+    put:
+      tags: [pmo]
+      operationId: putSteeringCommitteeUnificationSettings
+      summary: Save committee and decision unification settings
+      description: '0.15.12623 (wave 5a). Settings edit with step-up and reason; switches for both mirror directions and each routing target. Audited; the answer is the unification status.'
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /steering-committee/unification/backfill:
+    post:
+      tags: [pmo]
+      operationId: postSteeringCommitteeUnificationBackfill
+      summary: Backfill legacy committee and decision links into steering
+      description: '0.15.12623 (wave 5a). Settings edit with step-up and reason; idempotent mirror of every unlinked legacy row into steering_*, nothing moved or deleted. The answer is the unification status.'
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /steering-committee/unification/proposals:
+    post:
+      tags: [pmo]
+      operationId: postSteeringCommitteeUnificationProposal
+      summary: Route one proposal through the unified steering reference
+      description: '0.15.12623 (wave 5a). Creates the proposal on steering_submissions and routes it to plc_decisions; the answer carries submission, committee and plc decision ids.'
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '201': {description: Created., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /steering-committee/unification/decisions:
+    post:
+      tags: [pmo]
+      operationId: postSteeringCommitteeUnificationDecision
+      summary: Route one decision through the unified steering reference
+      description: '0.15.12623 (wave 5a). Records the decision on steering_decisions and routes it to pmo_decision_register, plc_decisions and the initiation register; the answer carries every id and the SC- decision reference.'
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '201': {description: Created., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo/dashboards/hubs/settings:
     get:
       operationId: getPmoHubDashboardSettings
@@ -66787,6 +68255,738 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/secrets:
+    get:
+      tags: [settings]
+      operationId: listSecrets
+      summary: The secret registry the caller may view (99985)
+      description: |
+        0.15.99985. Only secrets whose own view permission the caller holds; a value is never returned. Each item carries `has_secret`, its permission module, whether the caller may rotate it, and how rotation works (`rewrap`, `generate` or `replace` on its own screen). `catalogue` lists every registered key.
+      x-db-path: secret_inventory
+      responses:
+        '200':
+          description: The registry.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SecretRegistry'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /settings/secrets/{key}/rotation:
+    post:
+      tags: [settings]
+      operationId: rotateSecret
+      summary: Rotate one sealed secret (99985)
+      description: |
+        0.15.99985. Step-up plus the secret's own edit permission, re-checked in the database doors; reason 3 to 1000 characters, audited `secret_rotated`. `rewrap` re-seals the stored envelope under the active key inside the API process; `generate` (the mail bounce signing secret) mints a fresh secret returned once as `signing_secret_once` to the rotating admin; `replace` answers 409 `invalid_transition` naming its own screen. An unknown key is 404; nothing stored yet is 409.
+      x-db-path: secret_envelope_put
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 200}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SecretRotateInput'}
+      responses:
+        '200':
+          description: Rotated.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SecretRotateResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/mail-bounce:
+    get:
+      tags: [settings]
+      operationId: getMailBounce
+      summary: Mail bounce settings and suppression list (99985)
+      description: |
+        0.15.99985. Needs the bounce secret's view permission or mail read (403 `action_forbidden` otherwise). The `mail.bounce` settings (off by default), whether a signing secret is stored (`has_secret`, never the value), and up to 200 suppression rows, newest first.
+      x-db-path: mail_suppressions_list
+      responses:
+        '200':
+          description: The settings and suppressions.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MailBounceState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: saveMailBounce
+      summary: Save the mail bounce settings (99985)
+      description: |
+        0.15.99985. Step-up plus the bounce secret's edit permission or `admin.settings` edit (403 `action_forbidden` otherwise); reason 3 to 1000 characters, audited `mail_bounce_cfg_save`. The whole setting is replaced; the signing secret itself is rotated from the secret registry, never sent here.
+      x-db-path: mail_bounce_cfg_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MailBounceCfgInput'}
+      responses:
+        '200':
+          description: The saved settings.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MailBounceCfgSaveResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/mail-bounce/suppressions:
+    post:
+      tags: [settings]
+      operationId: setMailSuppression
+      summary: Suppress or release one mail address (99985)
+      description: |
+        0.15.99985. Step-up plus the bounce secret's edit permission (403 `action_forbidden` otherwise); reason 3 to 1000 characters, audited `mail_suppression_added` or `mail_suppression_released`. Releasing an address that is not suppressed is 404.
+      x-db-path: mail_suppression_set
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MailSuppressionInput'}
+      responses:
+        '200':
+          description: The suppression state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MailSuppressionResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/build-guard:
+    get:
+      tags: [settings]
+      operationId: getBuildGuard
+      summary: Build trigger limits and attempt audit (99985)
+      description: |
+        0.15.99985. Needs the build token secret's view permission or `admin.settings` view (403 `action_forbidden` otherwise). The `mobile.build_guard` settings and up to 200 dispatch, exchange, release and token-verify attempts, newest first.
+      x-db-path: mobile_build_attempts_list
+      responses:
+        '200':
+          description: The settings and attempts.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BuildGuardState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: saveBuildGuard
+      summary: Save the build trigger limits (99985)
+      description: |
+        0.15.99985. Step-up plus the build token secret's edit permission or `admin.settings` edit (403 `action_forbidden` otherwise); reason 3 to 1000 characters, audited `build_guard_cfg_save`. Every `server_url_allowlist` entry must be a bare https origin and `build_repository` one `owner/name` (422 `validation_failed` otherwise); an empty allowlist refuses every explicit build origin.
+      x-db-path: build_guard_cfg_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/BuildGuardCfgInput'}
+      responses:
+        '200':
+          description: The saved settings.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BuildGuardCfg'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/build-guard/verify-token:
+    post:
+      tags: [settings]
+      operationId: verifyBuildToken
+      summary: Prove the stored build token scope (99985)
+      description: |
+        0.15.99985. Step-up; reason 3 to 1000 characters. The stored token is unsealed inside the API process only, must be a fine-grained PAT, and is probed against the fixed GitHub API host: the one configured repository and its workflows answer, a dispatch against a nonexistent ref is refused for the ref, and contents, issues, pull requests, collaborators, hooks and Actions secrets are all denied. Any other answer is 422 `validation_failed` with the findings named; every verdict is audited as a `pat_verify` build attempt and the token is never returned or logged.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/BuildTokenVerifyInput'}
+      responses:
+        '200':
+          description: The verified scope.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BuildTokenVerifyResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /mail/bounce-webhook:
+    post:
+      tags: [settings]
+      operationId: mailBounceWebhook
+      summary: Provider bounce and complaint webhook (public, HMAC-signed, 99985)
+      description: |
+        0.15.99985. Public, no session: `x-mail-signature` (`sha256=<hex>`) is the HMAC-SHA256 of `<x-mail-timestamp>.<raw body>` under the sealed signing secret and the timestamp must be within 5 minutes. Off by default and rate-limited per minute; every refusal (disabled, bad signature, stale timestamp, unrecognised payload) answers the same 401 and records nothing. Generic, Resend, SendGrid, Mailgun and SES payload shapes normalise to hard or soft bounce, complaint or dropped; a redelivered event is a duplicate, not a second suppression hit. Answers carry `Cache-Control: no-store`.
+      security: []
+      parameters:
+      - {name: x-mail-signature, in: header, required: false, schema: {type: string}}
+      - {name: x-mail-timestamp, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+              - {type: object, additionalProperties: true}
+              - {type: array, items: {type: object, additionalProperties: true}}
+      responses:
+        '200':
+          description: Accepted events recorded once.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MailBounceWebhookResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+
+  /document-engine/catalogue:
+    get:
+      tags: [document-engine]
+      operationId: getDocumentEngineCatalogue
+      summary: 'The unified engine catalogue: register templates, import profiles, template kinds, export kinds, legacy doors and lifecycle (12703).'
+      description: 'The unified engine catalogue: register templates, import profiles, template kinds, export kinds, legacy doors and lifecycle (12703).'
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/templates/{templateId}/download:
+    get:
+      tags: [document-engine]
+      operationId: generateDocumentEngineTemplate
+      summary: 'Generate the system template for a register, stream or Master: signed identity and structure, values-only return (12703).'
+      description: 'Generate the system template for a register, stream or Master: signed identity and structure, values-only return (12703).'
+      parameters:
+      - name: templateId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/imports:
+    post:
+      tags: [document-engine]
+      operationId: uploadDocumentEngineImport
+      summary: 'Upload a filled template: security check, staged preview diff, unified job record (12703).'
+      description: 'Upload a filled template: security check, staged preview diff, unified job record (12703).'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '202':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/imports/{id}:
+    get:
+      tags: [document-engine]
+      operationId: previewDocumentEngineImport
+      summary: Preview/diff of a staged import batch with the diff summary (12703).
+      description: Preview/diff of a staged import batch with the diff summary (12703).
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/imports/{id}/submit:
+    post:
+      tags: [document-engine]
+      operationId: submitDocumentEngineImport
+      summary: Submit a staged batch for approval in the normal entry/review flow (12703).
+      description: Submit a staged batch for approval in the normal entry/review flow (12703).
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/imports/{id}/decisions:
+    post:
+      tags: [document-engine]
+      operationId: decideDocumentEngineImport
+      summary: 'Approve or reject rows of a submitted batch: the transactional apply step (12703).'
+      description: 'Approve or reject rows of a submitted batch: the transactional apply step (12703).'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/imports/{id}/rollback:
+    post:
+      tags: [document-engine]
+      operationId: rollbackDocumentEngineImport
+      summary: Roll back an applied import batch through the undo door (12703).
+      description: Roll back an applied import batch through the undo door (12703).
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/master-imports:
+    post:
+      tags: [document-engine]
+      operationId: uploadDocumentEngineMasterImport
+      summary: Upload a Master file for comparison through the unified engine (12703).
+      description: Upload a Master file for comparison through the unified engine (12703).
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/master-imports/{id}:
+    get:
+      tags: [document-engine]
+      operationId: getDocumentEngineMasterRun
+      summary: One Master import run through the unified engine (12703).
+      description: One Master import run through the unified engine (12703).
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/master-imports/{id}/diffs:
+    get:
+      tags: [document-engine]
+      operationId: listDocumentEngineMasterDiffs
+      summary: Master comparison diffs with the diff summary (12703).
+      description: Master comparison diffs with the diff summary (12703).
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/master-imports/{id}/apply:
+    post:
+      tags: [document-engine]
+      operationId: applyDocumentEngineMasterImport
+      summary: Apply a Master import run transactionally (12703).
+      description: Apply a Master import run transactionally (12703).
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/mapping-preview:
+    post:
+      tags: [document-engine]
+      operationId: previewDocumentEngineMapping
+      summary: 'Column-mapping wizard preview: exact, alias, then similar headers (12703).'
+      description: 'Column-mapping wizard preview: exact, alias, then similar headers (12703).'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/cleanup-preview:
+    post:
+      tags: [document-engine]
+      operationId: previewDocumentEngineCleanup
+      summary: Cell-cleanup wizard preview with every fix named (12703).
+      description: Cell-cleanup wizard preview with every fix named (12703).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/templates/{templateId}/wizard:
+    post:
+      tags: [document-engine]
+      operationId: runDocumentEngineImportWizard
+      summary: FR-16 import wizard on a register template - analyse an .xlsx or download the cleaned file (12703).
+      description: >-
+        Multipart form with the file and mode. mode=analyse answers the column
+        mapping proposal (exact, alias from import_aliases, then similar at the
+        configured score, header row scanned within the first 10 rows), fix
+        counts with examples and unmatched list values with suggestions; the
+        person's edited mapping (JSON object of column code to source index or
+        null) is accepted and re-analysed. mode=file answers the cleaned .xlsx
+        in the approved template's own form with the selected fix_kinds
+        (whitespace, date, number, yes_no, list) applied. The file is checked
+        by the Excel package guard and read in the isolated reader; nothing is
+        stored and no batch is started, so the cleaned file goes through the
+        normal guarded upload. Needs import on templates; both modes are
+        audited (import_wizard.analyse / import_wizard.file).
+      parameters:
+      - name: templateId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, mode]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                mode:
+                  type: string
+                  enum: [analyse, file]
+                mapping:
+                  type: string
+                  description: JSON object of template column code to source column index (0-based) or null.
+                fix_kinds:
+                  type: string
+                  description: Comma-separated fix kinds for mode=file; absent means every kind switched on.
+      responses:
+        '200':
+          description: The analysis (mode=analyse) or the cleaned workbook (mode=file).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentEngineWizardAnalysis'
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission (import on templates) or an engine switch.
+        '404':
+          description: The template does not exist or is not active.
+        '422':
+          description: The file is not accepted, has no header row, or the template is not a register template.
+  /document-engine/exports:
+    post:
+      tags: [document-engine]
+      operationId: startDocumentEngineExport
+      summary: Start any export kind through the one export door (12703).
+      description: Start any export kind through the one export door (12703).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+    get:
+      tags: [document-engine]
+      operationId: listDocumentEngineExports
+      summary: The caller's export jobs across kinds (12703).
+      description: The caller's export jobs across kinds (12703).
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/exports/{id}/download:
+    get:
+      tags: [document-engine]
+      operationId: downloadDocumentEngineExport
+      summary: Download a finished export job (12703).
+      description: Download a finished export job (12703).
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/schedules:
+    get:
+      tags: [document-engine]
+      operationId: listDocumentEngineSchedules
+      summary: The caller's scheduled exports plus the legacy export schedules (12703).
+      description: The caller's scheduled exports plus the legacy export schedules (12703).
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+    post:
+      tags: [document-engine]
+      operationId: createDocumentEngineSchedule
+      summary: Create a scheduled export of any export kind (12703).
+      description: Create a scheduled export of any export kind (12703).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '201':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/schedules/{id}:
+    put:
+      tags: [document-engine]
+      operationId: updateDocumentEngineSchedule
+      summary: Update a scheduled export (12703).
+      description: Update a scheduled export (12703).
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+    delete:
+      tags: [document-engine]
+      operationId: deleteDocumentEngineSchedule
+      summary: Delete a scheduled export; audited (12703).
+      description: Delete a scheduled export; audited (12703).
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/schedules/{id}/run:
+    post:
+      tags: [document-engine]
+      operationId: runDocumentEngineSchedule
+      summary: Run a scheduled export now as its owner (12703).
+      description: Run a scheduled export now as its owner (12703).
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '202':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/jobs:
+    get:
+      tags: [document-engine]
+      operationId: listDocumentEngineJobs
+      summary: The caller's unified jobs across templates, imports and exports (12703).
+      description: The caller's unified jobs across templates, imports and exports (12703).
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /document-engine/audit:
+    get:
+      tags: [document-engine]
+      operationId: listDocumentEngineAudit
+      summary: The caller's unified audit trail (12703).
+      description: The caller's unified audit trail (12703).
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+  /settings/document-engine:
+    get:
+      tags: [document-engine]
+      operationId: getDocumentEngineSettings
+      summary: The complete Unified Document & Template Engine settings with version and can_edit (12703).
+      description: The complete Unified Document & Template Engine settings with version and can_edit (12703).
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+    put:
+      tags: [document-engine]
+      operationId: putDocumentEngineSettings
+      summary: Change the document engine settings. System Admin, reason, step-up and If-Match; audited (12703).
+      description: Change the document engine settings. System Admin, reason, step-up and If-Match; audited (12703).
+      parameters:
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentEngineSettingsUpdate'
+      responses:
+        '200':
+          description: Done.
+        '401':
+          description: A signed-in user is required.
+        '403':
+          description: Forbidden by permission or an engine switch.
+
 components:
   securitySchemes:
     cookieAuth:
@@ -68314,6 +70514,21 @@ components:
         quorum_policy_id: {type: [string, 'null'], format: uuid}
         is_active: {type: boolean}
         reason: {type: string}
+    AutomationSuiteSettings:
+      type: object
+      required: [config, version, has_jira_token]
+      properties:
+        config: {type: object, additionalProperties: true, description: 'predictive_enabled, lead_hours (default [48,24]), sources, channels, gate_sla_days, approval_link_base, approval_token_hours, compliance_enabled, compliance_triggers, signer_name, reconciliation_enabled, reconciliation_hour, reconciliation_timezone, jira, erp, report_channels.'}
+        version: {type: integer}
+        has_jira_token: {type: boolean}
+    AutomationSuiteSettingsInput:
+      type: object
+      required: [config, reason]
+      properties:
+        config: {type: object, additionalProperties: true}
+        jira_token: {type: [string, 'null'], description: 'Write-only; sealed at rest, never returned.'}
+        clear_jira_token: {type: boolean}
+        reason: {type: string, minLength: 3, maxLength: 1000}
     StageGateSettings:
       type: object
       description: 0.15.9795. Stage gates settings (migration 9795).
@@ -71614,6 +73829,30 @@ components:
       type: object
       additionalProperties: true
       description: '0.15.10460 (package I). {ok, cycle (closed path or null), order, criticalPath, criticalLength, errors, impact?[{id, depth}]}.'
+    RegisterTotals:
+      type: object
+      additionalProperties: false
+      required: [key, filtered, columns]
+      description: 'G3-2 (0.15.10183). The totals of the numeric columns of a register over the permitted, filtered, latest-version records. `filtered` is the count of those records; `columns` holds one entry per totalled column, in the requested (or field) order.'
+      properties:
+        key: { type: string, description: 'The register key.' }
+        filtered: { type: integer, minimum: 0, description: 'The filtered row count — the same number the list shows.' }
+        columns:
+          type: array
+          maxItems: 20
+          items: { $ref: '#/components/schemas/RegisterTotalsColumn' }
+    RegisterTotalsColumn:
+      type: object
+      additionalProperties: false
+      required: [code, count, sum, avg, min, max]
+      description: 'G3-2 (0.15.10183). The five functions over one numeric column. `count` counts filled numeric values only; `sum` of no values is 0; `avg`, `min` and `max` of no values are null.'
+      properties:
+        code: { type: string, description: 'The field code.' }
+        count: { type: integer, minimum: 0, description: 'How many of the filtered records hold a numeric value in this column.' }
+        sum: { type: number, description: 'The sum of the numeric values (0 when none).' }
+        avg: { type: [number, 'null'], description: 'The average of the numeric values (null when none).' }
+        min: { type: [number, 'null'], description: 'The smallest numeric value (null when none).' }
+        max: { type: [number, 'null'], description: 'The largest numeric value (null when none).' }
     PageInfo:
       type: object
       required: [limit, next_cursor]
@@ -71898,6 +74137,7 @@ components:
         filters: { type: object, additionalProperties: true, description: 'The list query parameters of the screen, as sent to its list endpoint. Applied together with B3 scope.' }
         columns: { type: array, minItems: 1, uniqueItems: true, items: { $ref: '#/components/schemas/ExportColumnCode' }, description: 'Column codes of `source` from `GET /exports/parts?include_columns=true`, in screen order (the visible columns of the screen). A code that does not belong to `source` is 422 `validation_failed` with the path of the item; a column the caller cannot read is omitted.' }
         sort: { type: string, description: 'Sort expression of the list endpoint.' }
+        include_totals: { type: boolean, description: '0.15.10425 (C3-4). Append the totals block (scope line, then sum, average, count, min, max per numeric column) under the exported filtered rows. Default false; only the columns the caller may read are totalled.' }
     MasterExport:
       type: object
       description: The export applied the same field-level rules as the read paths (custom fields and restricted staff fields the caller cannot read are omitted or nulled; System Admin is the only exception).
@@ -77351,6 +79591,15 @@ components:
         self_recorded: { type: boolean }
         open_task_count: { type: integer, description: 'Tasks the person holds now; drives the lead alert.' }
         version: { type: integer }
+        delegation:
+          description: '9919: the approval delegation this absence created from the absence.delegation settings, or null when none was made.'
+          type: [object, 'null']
+          properties:
+            id: { type: [string, 'null'], format: uuid }
+            state: { type: string, enum: [created, cancelled, expired, no_delegate, disabled] }
+            delegate: { $ref: '#/components/schemas/UserRef' }
+            valid_from: { type: [string, 'null'], format: date-time }
+            valid_to: { type: [string, 'null'], format: date-time }
     AbsenceInput:
       type: object
       required: [kind, from_date, to_date]
@@ -78131,6 +80380,107 @@ components:
         updated_by: {type: [object, 'null'], additionalProperties: true}
         version: {type: integer}
         can_edit: {type: boolean}
+    ReportVisibility:
+      type: object
+      properties:
+        pmo_type:
+          $ref: '#/components/schemas/PmoTypeDepth'
+        memberships:
+          type: array
+          items:
+            type: object
+            properties:
+              portfolio_key:
+                type: string
+              project_key:
+                type: string
+              role_level:
+                type: string
+                enum: [executive, pmo, delivery]
+              depth:
+                $ref: '#/components/schemas/RoleDepth'
+        role_depth:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/RoleDepth'
+        viewer_regions:
+          type: [array, 'null']
+          items:
+            type: integer
+    PmoTypeDepth:
+      type: object
+      properties:
+        type:
+          type: string
+          enum: [supportive, controlling, directive, strategic]
+        max_drill_depth:
+          type: integer
+        show_variances:
+          type: boolean
+        show_audit:
+          type: boolean
+        allow_record_drill:
+          type: boolean
+        compliance_mandatory:
+          type: boolean
+        direct_management:
+          type: boolean
+    RoleDepth:
+      type: object
+      properties:
+        domains:
+          type: array
+          items:
+            type: string
+        max_drill_depth:
+          type: integer
+        show_variances:
+          type: boolean
+        show_audit:
+          type: boolean
+        allow_record_drill:
+          type: boolean
+    ReconciliationItem:
+      type: object
+      properties:
+        report_view_id:
+          type: string
+          format: uuid
+        report_name:
+          type: string
+        metric_key:
+          type: string
+        source:
+          type: string
+        status:
+          type: string
+          enum: [unchecked, ok, missing_metric, unregistered_metric, stale]
+        last_checked_at:
+          type: [string, 'null']
+          format: date-time
+        last_detail:
+          type: object
+    ReconcileResult:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [ok, drift, deferred]
+        checked_at:
+          type: string
+          format: date-time
+        missing_metric:
+          type: array
+          items:
+            type: string
+        unregistered_metric:
+          type: array
+          items:
+            type: string
+        stale:
+          type: integer
+        detail:
+          type: string
     PmoMetric:
       type: object
       required: [key, title_en, title_ar, definition_en, definition_ar, kind, formula, inputs, source, drill, unit, active]
@@ -78598,6 +80948,7 @@ components:
         groupbar: { type: boolean, description: '0.15.561 (0652). The count and status distribution bar on the header of each group of a grouped table (My Work). Optional in a PUT (an older client that does not send it keeps working); the GET always returns it (default true).' }
         select_all_max: { type: integer, minimum: 100, maximum: 5000, description: '0.15.852 (0852). The most rows one select-all may take on a register table. Optional in a PUT (an older client keeps working); the GET always returns it (default 2000).' }
         rangeedit: { type: boolean, description: '0.15.832 (0832). Range copy, paste and fill-down on the Site Master grid. Optional in a PUT (an older client that does not send it keeps working); the GET always returns it (default true).' }
+        pastemax: { type: integer, minimum: 10, maximum: 5000, description: '0.15.99983 (99983). The most cells one paste or fill-down may write, a whole number from 10 to 5000. Optional in a PUT (an older client keeps working); the GET always returns it (default 500). Organization default only, not part of a saved view.' }
     TableDisplaySetting:
       type: object
       required: [defaults, version]
@@ -79342,16 +81693,18 @@ components:
                   name_en: { type: string }
     AutomationFlow:
       type: object
-      required: [id, code, name_en, name_ar, trigger, conditions, actions, enabled, version, created_at, updated_at]
+      required: [id, code, name_en, name_ar, trigger, conditions, actions, enabled, is_starter, armed_at, version, created_at, updated_at]
       properties:
         id: { type: string, format: uuid }
         code: { type: string, pattern: '^[a-z0-9][a-z0-9-]{1,60}$' }
         name_en: { type: string, maxLength: 200 }
         name_ar: { type: string, maxLength: 200 }
-        trigger: { type: object, additionalProperties: true, description: 'Closed per kind: state_changed {register_key, to [submitted, in_review, approved, returned]}, date_reached {register_key, date_field, days_before 0..365, days_after 0..365}, record_idle {register_key, state, days 1..3650}, weekly_status_missing {}, pmo_event {event gate_decided|demand_accepted}, engine_event {source, event}, record_event {register_key, event created|updated|field_changed, field?}, scheduled {every_hours 1..720}. Event triggers fire through automation_emit_event intake.' }
-        conditions: { type: [object, 'null'], additionalProperties: true, description: 'A filter tree on screen register-<register_key> (the saved-views grammar), or null. A weekly rule takes none.' }
-        actions: { type: array, minItems: 1, maxItems: 10, items: { type: object, additionalProperties: true }, description: 'notify/escalate/email {audience system_admin|module|group|role|ball_holder|explicit, title_en, title_ar, body_en, body_ar, link?}, webhook {}, assign {user_id}, transition {to_state entry|review}, create {register_key, record_type?, fields?}, fill {field, value}, comment {text}, link_proposal {link_trigger_id}, pm_draft {schedule_id}.' }
+        trigger: { type: object, additionalProperties: true, description: 'Closed per kind (0.15.99977: register_key optional = cross-register except date_reached): state_changed {register_key?, to [submitted, in_review, approved, returned]}, date_reached {register_key, date_field, days_before 0..365, days_after 0..365}, record_idle {register_key?, state, days 1..3650}, version_created {register_key?}, weekly_status_missing {}, pmo_event {event gate_decided|demand_accepted}, engine_event {source, event}, record_event {register_key?, event created|updated|field_changed, field?}, scheduled {every_hours 1..720}, settings_changed {setting_key?, key_prefix?}. Event triggers fire through automation_emit_event intake.' }
+        conditions: { type: [object, 'null'], additionalProperties: true, description: 'A filter tree on screen register-<register_key> (the saved-views grammar), or null. A weekly rule and a cross-register rule (no register_key) take none.' }
+        actions: { type: array, minItems: 1, maxItems: 10, items: { type: object, additionalProperties: true }, description: 'notify/escalate/email {audience system_admin|module|group|role|ball_holder|entry_holders|explicit, title_en, title_ar, body_en, body_ar, link?}, webhook {}, assign {user_id}, transition {to_state entry|review}, create {register_key, record_type?, fields?}, fill {field, value}, comment {text}, link_proposal {link_trigger_id}, pm_draft {schedule_id}.' }
         enabled: { type: boolean, description: 'Rules start OFF.' }
+        is_starter: { type: boolean, description: '0.15.99977: a seeded starter rule (all four start OFF).' }
+        armed_at: { type: [string, 'null'], format: date-time, description: '0.15.99977: when the rule was switched on; state/version triggers only see versions changed/created at or after it. Null while OFF.' }
         version: { type: integer, description: 'The If-Match of PUT /settings/automation-flows/{id}.' }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
@@ -79449,7 +81802,7 @@ components:
             engine_sources: { type: array, items: { type: string } }
             states: { type: array, items: { type: string, enum: [submitted, in_review, approved, returned] } }
             record_states: { type: array, items: { type: string, enum: [entry, in_review, in_approval, approved] } }
-            audiences: { type: array, items: { type: string, enum: [system_admin, module, group, role, ball_holder, explicit] } }
+            audiences: { type: array, items: { type: string, enum: [system_admin, module, group, role, ball_holder, entry_holders, explicit] } }
             action_types: { type: array, items: { type: string, enum: [notify, escalate, email, webhook, assign, transition, create, fill, comment, link_proposal, pm_draft] } }
             registers:
               type: array
@@ -79635,10 +81988,13 @@ components:
 
     AutomationFlowPreview:
       type: object
-      required: [rule_id, dry_run, total, targets, actions]
+      required: [rule_id, dry_run, enabled, is_starter, armed_at, total, targets, actions]
       properties:
         rule_id: { type: string, format: uuid }
         dry_run: { type: boolean }
+        enabled: { type: boolean }
+        is_starter: { type: boolean }
+        armed_at: { type: [string, 'null'], format: date-time }
         total: { type: integer, minimum: 0 }
         targets:
           type: array
@@ -79665,6 +82021,39 @@ components:
               fired_at: { type: string, format: date-time }
               period_key: { type: string }
               target: { type: string }
+    RecordAutomations:
+      type: object
+      description: '0.15.99977: the Automations tab of a record.'
+      required: [record_id, register_key, fired, watching]
+      properties:
+        record_id: { type: string, format: uuid }
+        register_key: { type: string }
+        fired:
+          type: array
+          items:
+            type: object
+            required: [code, name_en, name_ar, trigger, period_key, target, fired_at]
+            properties:
+              code: { type: string }
+              name_en: { type: string }
+              name_ar: { type: string }
+              trigger: { type: object, additionalProperties: true }
+              period_key: { type: string }
+              target: { type: string }
+              fired_at: { type: string, format: date-time }
+        watching:
+          type: array
+          items:
+            type: object
+            required: [code, name_en, name_ar, trigger, enabled, is_starter, armed_at]
+            properties:
+              code: { type: string }
+              name_en: { type: string }
+              name_ar: { type: string }
+              trigger: { type: object, additionalProperties: true }
+              enabled: { type: boolean }
+              is_starter: { type: boolean }
+              armed_at: { type: [string, 'null'], format: date-time }
     AskFeatures:
       type: object
       required: [enabled, tier, confirm_query, max_question_chars, daily_questions_per_user, require_citations, answer_language]
@@ -82394,6 +84783,12 @@ components:
         settings_mode: { type: string, enum: [basic, advanced], description: '0.15.842 (0842): Settings shows every tab (advanced, default) or hides the rarely used ones (basic).' }
         show_confirmations: { type: string, enum: [on, off], description: '0.15.9641 (9641): confirmation dialogs shown (on, default) or skipped for bulk actions (off).' }
         confirm_countdown: { type: string, enum: ['0', '3', '5', '8', '10', '15', '30'], description: '0.15.9641 (9641): seconds a destructive confirmation waits before its button works (0 = no wait, the default).' }
+        settings_default_page: { type: string, enum: [start, all, last], description: '0.15.10182 (10182): the first page of Settings — the start page (default), all sections, or the last section visited.' }
+        settings_show_goals: { type: string, enum: [on, off], description: '0.15.10182 (10182): the goals strip on the Settings start page (on, default).' }
+        settings_show_changed_by_others: { type: string, enum: [on, off], description: '0.15.10182 (10182): the "changed by others" strip on the Settings start page (on, default).' }
+        settings_show_changed_dots: { type: string, enum: [on, off], description: '0.15.10182 (10182): the Changed dots in the Settings navigation (on, default).' }
+        settings_show_defaults: { type: string, enum: [on, off], description: '0.15.10182 (10182): the shipped default beside each setting (on, default).' }
+        settings_search_shortcut: { type: string, enum: [on, off], description: '0.15.10182 (10182): the `/` shortcut that focuses the Settings search (on, default).' }
     UiNav:
       type: object
       description: '0.15.231 (0242): the personal sidebar (proposal item 4). `hidden` the screens the menu does not show, `order` their order inside their heading (a screen the list does not name keeps the organization order, after the named ones), `badge_style` how the count badges draw (full = the number, dot = a dot, none = no badge), `pins` the pinned shortcuts on top (at most 20). A menu key is a short lowercase id (the entries of the side menu; an unknown key is ignored).'
@@ -87164,6 +89559,58 @@ components:
         scenario_refs: {type: integer}
         person_rates: {type: integer}
       required: [versions, sites_with_approved_baseline, cost_matches, periods, scenarios, scenario_refs, person_rates]
+    SettingDefaultRow:
+      type: object
+      required: [key, shipped, current, changed, source, changed_at, changed_by, changes]
+      properties:
+        key: { type: string, description: 'The audit key of the setting (entity_id of its audit rows).' }
+        shipped: { description: 'The value before the earliest audit row that carries a before; the creation value when no row carries one.' }
+        current: { description: 'The value after the latest audit row.' }
+        changed: { type: boolean, description: 'Shipped is distinct from current.' }
+        source: { type: string, enum: [audit, seed], description: '`audit` when the shipped value comes from an audit row, `seed` when no row carries a before.' }
+        changed_at: { type: [string, 'null'], format: date-time }
+        changed_by: { type: [string, 'null'], description: 'The display name of the last actor; null when the change was made by the system.' }
+        changes: { type: integer, minimum: 0, description: 'How many audit rows the setting has.' }
+    SettingDefaultsLimits:
+      type: object
+      required: [retention_note, never_saved_invisible, creation_rows_excluded, scoped_and_personal]
+      properties:
+        retention_note: { type: string }
+        never_saved_invisible: { type: string }
+        creation_rows_excluded: { type: string }
+        scoped_and_personal: { type: string }
+    SettingsDefaults:
+      type: object
+      required: [items, limits]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/SettingDefaultRow' }
+        limits: { $ref: '#/components/schemas/SettingDefaultsLimits' }
+    SettingsSystem:
+      type: object
+      description: '0.15.10182 (migration 10182). The settings of the Settings: the sensitive-change notification.'
+      required: [notify, version]
+      properties:
+        notify: { $ref: '#/components/schemas/SettingsSystemNotify' }
+        version: { type: integer, description: The ETag value. }
+    SettingsSystemNotify:
+      type: object
+      required: [enabled, channel, sensitive]
+      properties:
+        enabled: { type: boolean, description: 'Notify the System Admins when a sensitive setting changes (default off).' }
+        channel: { type: string, enum: [in_app, email], description: 'In-app (default) or mail.' }
+        sensitive:
+          type: array
+          items: { type: string, enum: [security, identity, mail-policy, retention, pmo] }
+          description: 'The sensitive categories (all five by default): security (security.* and security_alerts), identity (ui.identity, ui.product_name, identity.*), mail-policy (mail.policy, mail.notification_kinds), retention (logs.retention and any key holding retention), pmo (pmo.*).'
+    SettingsSystemInput:
+      type: object
+      required: [notify, reason]
+      additionalProperties: false
+      properties:
+        notify: { $ref: '#/components/schemas/SettingsSystemNotify' }
+        reason: { type: string, minLength: 3, description: 'Why the setting changes (audited).' }
     PmoBaselineStatus:
       type: object
       properties:
@@ -94258,6 +96705,85 @@ components:
         requested_by: { type: [object, 'null'], additionalProperties: true }
         mine: { type: boolean }
         second_approved: { type: boolean }
+    DocumentEngineWizardAnalysis:
+      type: object
+      properties:
+        template_id:
+          type: string
+        sheet:
+          type: string
+        header_row:
+          type: integer
+        rows:
+          type: integer
+        settings:
+          type: object
+          additionalProperties: true
+        mapping:
+          type: array
+          items:
+            type: object
+            properties:
+              code:
+                type: string
+              header:
+                type: string
+              source:
+                type: [integer, 'null']
+              source_header:
+                type: [string, 'null']
+              how:
+                type: [string, 'null']
+                enum: [exact, alias, similar, null]
+              score:
+                type: number
+        source_headers:
+          type: array
+          items:
+            type: string
+        unmapped_source:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        fixes:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        unmatched_values:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+    DocumentEngineSettingsUpdate:
+      type: object
+      required: [reason, enabled, template_generation, import_enabled, master_import_enabled, export_enabled, scheduled_exports_enabled, unattended_schedules, require_preview_before_apply, require_approval, allow_rollback, rollback_window_hours, mapping_wizard_enabled, mapping_min_score_percent, cleanup_whitespace, cleanup_dates, cleanup_lists, max_preview_rows, max_schedules_per_user, schedule_min_interval_hours, audit_retention_days, job_retention_days, notify_on_done, notify_on_failure]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+        enabled: { type: boolean }
+        template_generation: { type: boolean }
+        import_enabled: { type: boolean }
+        master_import_enabled: { type: boolean }
+        export_enabled: { type: boolean }
+        scheduled_exports_enabled: { type: boolean }
+        unattended_schedules: { type: boolean }
+        require_preview_before_apply: { type: boolean }
+        require_approval: { type: boolean }
+        allow_rollback: { type: boolean }
+        rollback_window_hours: { type: integer, minimum: 1, maximum: 8760 }
+        mapping_wizard_enabled: { type: boolean }
+        mapping_min_score_percent: { type: integer, minimum: 50, maximum: 100 }
+        cleanup_whitespace: { type: boolean }
+        cleanup_dates: { type: boolean }
+        cleanup_lists: { type: boolean }
+        max_preview_rows: { type: integer, minimum: 1, maximum: 1000 }
+        max_schedules_per_user: { type: integer, minimum: 1, maximum: 500 }
+        schedule_min_interval_hours: { type: integer, minimum: 1, maximum: 720 }
+        audit_retention_days: { type: integer, minimum: 30, maximum: 3650 }
+        job_retention_days: { type: integer, minimum: 7, maximum: 3650 }
+        notify_on_done: { type: boolean }
+        notify_on_failure: { type: boolean }
     EnginesSettingsUpdate:
       type: object
       required:
@@ -100753,3 +103279,208 @@ components:
             rescue_plan: {type: [string, 'null']}
             loto: {type: [string, 'null']}
         note: {type: string, description: 'States that a person reviews and approves and the draft never approves.'}
+    SecretRegistryItem:
+      description: '0.15.99985. One sealed secret the caller may view; never a value.'
+      type: object
+      required: [key, has_secret, module_key, can_rotate, label_en, label_ar, rotation, replace_screen]
+      properties:
+        key: {type: string}
+        has_secret: {type: boolean}
+        module_key: {type: string, description: 'The permission module that guards this secret.'}
+        can_rotate: {type: boolean}
+        label_en: {type: string}
+        label_ar: {type: string}
+        rotation: {type: string, enum: [rewrap, generate, replace]}
+        replace_screen: {type: [string, 'null'], description: 'Where the value is replaced when rotation is replace.'}
+        provider: {type: [string, 'null'], description: 'Integration connections only.'}
+        key_id: {type: [string, 'null']}
+        rotated_at: {type: [string, 'null'], format: date-time}
+    SecretRegistry:
+      type: object
+      required: [items, catalogue]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/SecretRegistryItem'}
+        catalogue:
+          type: array
+          items: {type: string}
+    SecretRotateInput:
+      type: object
+      required: [reason]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+    SecretRotateResult:
+      type: object
+      required: [key, rotated]
+      properties:
+        key: {type: string}
+        rotated: {type: boolean, enum: [true]}
+        key_id: {type: [string, 'null']}
+        rotation: {type: string, enum: [rewrap, generate]}
+        signing_secret_once: {type: string, description: 'Generate rotation only: shown once to the rotating admin, to enter at the provider.'}
+    MailBounceCfg:
+      description: '0.15.99985. The mail.bounce setting; off by default.'
+      type: object
+      required: [enabled, provider, suppress_hard_bounce, suppress_complaint, suppress_dropped, soft_bounce_threshold, soft_window_days, notify_admins, exempt_mandatory, suppression_days, rate_limit_per_minute]
+      properties:
+        enabled: {type: boolean}
+        provider: {type: string, enum: [generic, resend, sendgrid, mailgun, ses]}
+        suppress_hard_bounce: {type: boolean}
+        suppress_complaint: {type: boolean}
+        suppress_dropped: {type: boolean}
+        soft_bounce_threshold: {type: integer, minimum: 1, maximum: 100}
+        soft_window_days: {type: integer, minimum: 1, maximum: 90}
+        notify_admins: {type: boolean}
+        exempt_mandatory: {type: boolean}
+        suppression_days: {type: integer, minimum: 0, maximum: 3650, description: '0 keeps a suppression until released.'}
+        rate_limit_per_minute: {type: integer, minimum: 1, maximum: 10000}
+    MailBounceCfgInput:
+      type: object
+      required: [reason, enabled, provider, suppress_hard_bounce, suppress_complaint, suppress_dropped, soft_bounce_threshold, soft_window_days, notify_admins, exempt_mandatory, suppression_days, rate_limit_per_minute]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        enabled: {type: boolean}
+        provider: {type: string, enum: [generic, resend, sendgrid, mailgun, ses]}
+        suppress_hard_bounce: {type: boolean}
+        suppress_complaint: {type: boolean}
+        suppress_dropped: {type: boolean}
+        soft_bounce_threshold: {type: integer, minimum: 1, maximum: 100}
+        soft_window_days: {type: integer, minimum: 1, maximum: 90}
+        notify_admins: {type: boolean}
+        exempt_mandatory: {type: boolean}
+        suppression_days: {type: integer, minimum: 0, maximum: 3650}
+        rate_limit_per_minute: {type: integer, minimum: 1, maximum: 10000}
+    MailBounceCfgSaveResult:
+      allOf:
+      - {$ref: '#/components/schemas/MailBounceCfg'}
+      - type: object
+        required: [has_secret]
+        properties:
+          has_secret: {type: boolean, description: 'Whether a webhook signing secret is stored; never the value.'}
+    MailSuppression:
+      type: object
+      required: [address, reason, provider, detail, active, hits, first_at, last_at, expires_at]
+      properties:
+        address: {type: string, format: email}
+        reason: {type: string}
+        provider: {type: string}
+        detail: {type: string}
+        active: {type: boolean}
+        hits: {type: integer, minimum: 0}
+        first_at: {type: string, format: date-time}
+        last_at: {type: string, format: date-time}
+        expires_at: {type: [string, 'null'], format: date-time}
+    MailBounceState:
+      type: object
+      required: [items, cfg, has_secret]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/MailSuppression'}
+        cfg: {$ref: '#/components/schemas/MailBounceCfg'}
+        has_secret: {type: boolean}
+    MailSuppressionInput:
+      type: object
+      required: [reason, address, active]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        address: {type: string, format: email, maxLength: 320}
+        active: {type: boolean, description: 'True suppresses, false releases.'}
+    MailSuppressionResult:
+      type: object
+      required: [address, active]
+      properties:
+        address: {type: string, format: email}
+        active: {type: boolean}
+    MailBounceWebhookEventResult:
+      type: object
+      required: [recorded]
+      properties:
+        recorded: {type: boolean}
+        reason: {type: string}
+        duplicate: {type: boolean}
+        suppressed: {type: boolean}
+        address: {type: string, description: 'Masked address.'}
+    MailBounceWebhookResult:
+      type: object
+      required: [accepted, results]
+      properties:
+        accepted: {type: integer, minimum: 0}
+        results:
+          type: array
+          items: {$ref: '#/components/schemas/MailBounceWebhookEventResult'}
+    BuildGuardCfg:
+      description: '0.15.99985. The mobile.build_guard setting.'
+      type: object
+      required: [dispatch_per_hour, exchange_per_15min, release_per_hour, token_ttl_minutes, server_url_allowlist, build_repository, pat_expires_at]
+      properties:
+        dispatch_per_hour: {type: integer, minimum: 1, maximum: 100}
+        exchange_per_15min: {type: integer, minimum: 1, maximum: 500}
+        release_per_hour: {type: integer, minimum: 1, maximum: 500}
+        token_ttl_minutes: {type: integer, minimum: 5, maximum: 30}
+        server_url_allowlist:
+          type: array
+          maxItems: 20
+          items: {type: string, maxLength: 300}
+          description: 'Exact bare https origins a dispatched build may bake in; empty refuses every explicit origin.'
+        build_repository: {type: string, maxLength: 140, description: 'The one owner/name repository the build token may touch, or empty while unconfigured.'}
+        pat_expires_at: {type: [string, 'null'], format: date}
+    BuildGuardCfgInput:
+      type: object
+      required: [reason, dispatch_per_hour, exchange_per_15min, release_per_hour, token_ttl_minutes]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        dispatch_per_hour: {type: integer, minimum: 1, maximum: 100}
+        exchange_per_15min: {type: integer, minimum: 1, maximum: 500}
+        release_per_hour: {type: integer, minimum: 1, maximum: 500}
+        token_ttl_minutes: {type: integer, minimum: 5, maximum: 30}
+        server_url_allowlist:
+          type: array
+          maxItems: 20
+          items: {type: string, maxLength: 300}
+        build_repository: {type: string, maxLength: 140}
+        pat_expires_at: {type: [string, 'null'], format: date, pattern: '^\d{4}-\d{2}-\d{2}$'}
+    BuildAttempt:
+      type: object
+      required: [door, platform, outcome, reason_code, actor_id, created_at]
+      properties:
+        door: {type: string}
+        platform: {type: [string, 'null']}
+        outcome: {type: string}
+        reason_code: {type: string}
+        actor_id: {type: [string, 'null'], format: uuid}
+        created_at: {type: string, format: date-time}
+    BuildGuardState:
+      type: object
+      required: [items, cfg]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/BuildAttempt'}
+        cfg: {$ref: '#/components/schemas/BuildGuardCfg'}
+    BuildTokenVerifyInput:
+      type: object
+      required: [reason]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+    BuildTokenVerifyResult:
+      type: object
+      required: [verified, repository, token_kind, scope, server_url_allowlist, pat_expires_at, recipe]
+      properties:
+        verified: {type: boolean, enum: [true]}
+        repository: {type: string}
+        token_kind: {type: string, enum: [fine_grained_pat]}
+        scope: {type: string}
+        server_url_allowlist:
+          type: array
+          items: {type: string}
+        pat_expires_at: {type: [string, 'null'], format: date}
+        recipe:
+          type: array
+          items: {type: string}

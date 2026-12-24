@@ -42,7 +42,7 @@ beforeAll(async () => {
       status, headers: { 'Content-Type': 'application/json' },
     });
     if (url.includes('zoom.us/oauth/token')) {
-      return json({ access_token: 'test-access-token', token_type: 'bearer', expires_in: 3600, scope: 'meeting:write' });
+      return json({ access_token: 'test-access-token', token_type: 'bearer', expires_in: 3600, scope: 'meeting:write meeting:read user:read' });
     }
     if (url.includes('/v2/users/me')) return json({ id: 'u1', email: 'host@example.com', account_id: 'acc-1' });
     if (url.includes('/past_meetings/') && url.includes('/participants')) {

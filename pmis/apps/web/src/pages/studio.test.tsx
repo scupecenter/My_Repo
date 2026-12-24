@@ -4,7 +4,7 @@ import { Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { api } from '@/api/client';
 import { resetWorkflowEditorMock } from '@/mocks/handlers.workflowEditor';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { SettingsRoutes } from './settings/Settings';
 
 /** Settings, Workflow, "Workflow Studio" (S1): the tree, the selection, the add menu and screen, the gate conditions, the review and publish screen. */
@@ -127,8 +127,8 @@ describe('Workflow Studio', () => {
     await u.click(await waitForEnabled('studio-add-task-MS1'));
     expect(await screen.findByTestId('studio-add-task')).toBeInTheDocument();
     expect(screen.getByTestId('studio-add-stage')).toHaveValue('MS1');
-    await u.selectOptions(screen.getByTestId('studio-add-after'), 'A1');
-    await u.selectOptions(screen.getByTestId('studio-add-before'), 'A2');
+    await pickSelect(u, screen.getByTestId('studio-add-after'), 'A1');
+    await pickSelect(u, screen.getByTestId('studio-add-before'), 'A2');
     await u.click(screen.getByTestId('studio-add-rewire'));
     expect(await screen.findByTestId('studio-add-rewire-A2')).toHaveTextContent('A1 → ? → A2');
     await u.type(screen.getByTestId('studio-add-code'), 'NEW1');
@@ -174,7 +174,7 @@ describe('Workflow Studio', () => {
     await open();
     await u.click(screen.getByTestId('studio-gate-G1'));
     await u.click(await screen.findByTestId('studio-gate-cond-add-date_field'));
-    await u.selectOptions(await screen.findByTestId('studio-gate-cond-0-dkind'), 'site');
+    await pickSelect(u, await screen.findByTestId('studio-gate-cond-0-dkind'), 'site');
     const off = screen.getByTestId('studio-gate-cond-offset-0');
     await u.clear(off); await u.type(off, '2');
     await u.click(screen.getByTestId('studio-gate-save'));
@@ -191,7 +191,7 @@ describe('Workflow Studio', () => {
     await u.click(await waitForEnabled('studio-review-btn'));
     const sel = await screen.findByTestId('studio-lock-mode');
     expect(sel).toHaveValue('strict');
-    await u.selectOptions(sel, 'open');
+    await pickSelect(u, sel, 'open');
     await reasonAndSave(u);
     await waitFor(async () => {
       const v2 = await api.get<{ lock_mode?: string }>('/workflow/versions/2');
@@ -204,8 +204,8 @@ describe('Workflow Studio', () => {
     await open({ lift: true });
     await u.click(screen.getByTestId('studio-gate-G1'));
     expect(await screen.findByTestId('studio-gate-move-save')).toBeDisabled();
-    await u.selectOptions(screen.getByTestId('studio-gate-from'), 'MS2');
-    await u.selectOptions(screen.getByTestId('studio-gate-to'), 'MS1');
+    await pickSelect(u, screen.getByTestId('studio-gate-from'), 'MS2');
+    await pickSelect(u, screen.getByTestId('studio-gate-to'), 'MS1');
     await u.click(await waitForEnabled('studio-gate-move-save'));
     await reasonAndSave(u);
     await waitFor(async () => {

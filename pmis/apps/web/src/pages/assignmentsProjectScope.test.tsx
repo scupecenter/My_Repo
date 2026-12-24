@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { api, API_BASE } from '@/api/client';
 import { AssignDialog } from '@/components/AssignDialog';
 import { server } from '@/mocks/server';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect, readSelectOptions } from '@/test/utils';
 import { Assignments } from './Assignments';
 import { ProjectAuthoritySettings } from './settings/ProjectAuthority';
 
@@ -61,8 +61,8 @@ describe('assignment project scope (12312)', () => {
     renderApp(<AssignDialog open onClose={() => undefined} initialPeople={[{ id: 'u-1001', display_name: 'Person 1001', employee_id: '1001' }]} />);
     const dlg = await screen.findByTestId('assign-dialog');
     const u = userEvent.setup();
-    await waitFor(() => expect(within(dlg).getByTestId('assign-role-select').querySelectorAll('option').length).toBeGreaterThan(3));
-    await u.selectOptions(within(dlg).getByTestId('assign-role-select'), (within(dlg).getByTestId('assign-role-select').querySelectorAll('option')[3] as HTMLOptionElement).value);
+    await waitFor(async () => expect((await readSelectOptions(u, within(dlg).getByTestId('assign-role-select'))).length).toBeGreaterThan(3));
+    await pickSelect(u, within(dlg).getByTestId('assign-role-select'), 3);
     // Current project A is preselected; clearing it empties the scope and blocks the preview.
     const boxA = await within(dlg).findByTestId(`assign-projects-${A}`);
     await waitFor(() => expect(boxA).toBeChecked());

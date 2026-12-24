@@ -20,6 +20,12 @@ export const uiPrefsSchema = z.object({
   settings_mode: z.enum(UI_PREF_OPTIONS.settings_mode).optional(),
   show_confirmations: z.enum(UI_PREF_OPTIONS.show_confirmations).optional(),
   confirm_countdown: z.enum(UI_PREF_OPTIONS.confirm_countdown).optional(),
+  settings_default_page: z.enum(UI_PREF_OPTIONS.settings_default_page).optional(),
+  settings_show_goals: z.enum(UI_PREF_OPTIONS.settings_show_goals).optional(),
+  settings_show_changed_by_others: z.enum(UI_PREF_OPTIONS.settings_show_changed_by_others).optional(),
+  settings_show_changed_dots: z.enum(UI_PREF_OPTIONS.settings_show_changed_dots).optional(),
+  settings_show_defaults: z.enum(UI_PREF_OPTIONS.settings_show_defaults).optional(),
+  settings_search_shortcut: z.enum(UI_PREF_OPTIONS.settings_search_shortcut).optional(),
 }).strict();
 
 /**
@@ -53,6 +59,26 @@ const connectUiPrefsSchema = z.object({
   dismissed_previews: z.array(z.string().regex(/^[0-9a-f]{64}$/)).max(200).optional(),
 }).strict();
 
+/**
+ * C2-9: the settings sidebar, the key `settings_sidebar` of ui_prefs (no new migration: users.ui_prefs).
+ * `collapsed` the tab groups the user folded, `read` the sections the user has opened (reading-position
+ * tracking), `last_section` the last visited section (`tab/section`), `home` whether Settings opens there
+ * (optional home, default `default`), `mobile_collapsed` whether the mobile nav starts as a drawer (default true).
+ * Like `sidebar`, this is not an appearance dimension, so a change stays allowed when the admin locks appearance.
+ */
+const SECTION_KEY = /^[a-z0-9_]+\/[a-z0-9_]+$/;
+const GROUP_KEY = /^[a-z0-9_]+(\/[a-z0-9_]+)?$/;
+const sectionKeyList = (max: number) => z.array(z.string().regex(SECTION_KEY)).max(max);
+export const settingsSidebarSchema = z.object({
+  // Groups are tabs (`alerts`), so a collapsed id may be a tab or a tab/section; read ids are always tab/section.
+  collapsed: z.array(z.string().regex(GROUP_KEY)).max(50).optional(),
+  read: sectionKeyList(500).optional(),
+  last_section: z.string().regex(SECTION_KEY).nullable().optional(),
+  home: z.enum(['default', 'last_section']).optional(),
+  mobile_collapsed: z.boolean().optional(),
+}).strict();
+export type SettingsSidebarPrefs = z.infer<typeof settingsSidebarSchema>;
+
 /** PATCH /me/profile ui_prefs: the appearance dimensions plus the personal sidebar and connect preferences (never organization defaults). */
-export const profileUiPrefsSchema = uiPrefsSchema.extend({ sidebar: uiNavSchema.optional(), connect: connectUiPrefsSchema.optional() }).strict();
+export const profileUiPrefsSchema = uiPrefsSchema.extend({ sidebar: uiNavSchema.optional(), connect: connectUiPrefsSchema.optional(), settings_sidebar: settingsSidebarSchema.optional() }).strict();
 export type ProfileUiPrefs = z.infer<typeof profileUiPrefsSchema>;

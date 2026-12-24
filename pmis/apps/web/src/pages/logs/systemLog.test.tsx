@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { sysQuery, EMPTY_SYS_FILTER } from '@/api/logs';
 import { Shell } from '@/components/Shell';
 import { ACCOUNTS } from '@/mocks/db';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { entryText, systemLogCsv, SystemLog, tripoliStamp } from './SystemLog';
 
 /** The System Log screen (owner request 2026-11-09, contract 0.15.2, migration 0082). */
@@ -73,7 +73,7 @@ describe('System Log: the page', () => {
     const u = userEvent.setup();
     renderApp(<SystemLog />);
     await waitFor(() => expect(rows().length).toBe(6));
-    await u.selectOptions(screen.getByTestId('syslog-level'), 'error');
+    await pickSelect(u, screen.getByTestId('syslog-level'), 'error');
     await waitFor(() => expect(rows().map((r) => r.getAttribute('data-testid'))).toEqual(['syslog-table-row-80', 'syslog-table-row-76']));
     expect(screen.getByTestId('chip-level')).toHaveTextContent('Error');
     await u.click(screen.getByTestId('chip-remove-level'));

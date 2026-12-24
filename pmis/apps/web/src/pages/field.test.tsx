@@ -6,7 +6,7 @@ import { App } from '@/App';
 import { API_BASE, api } from '@/api/client';
 import { MAP_SEED } from '@/api/mapSettings';
 import { server } from '@/mocks/server';
-import { renderApp, signIn } from '@/test/utils';
+import { pickSelect, readSelectOptions, renderApp, signIn } from '@/test/utils';
 import { normaliseMyTasks } from './Field';
 
 // Field mode (N-093): the bottom tab bar of the field screen switches between Tasks, Snags and the Queue; the badge on the Queue tab counts the waiting and attention actions.
@@ -33,9 +33,9 @@ async function pickFirstSite(ids?: Set<string>) {
   const u = userEvent.setup();
   await u.click(within(bar).getByTestId('field-tab-snags'));
   const select = await screen.findByTestId('field-site');
-  const first = [...(select as HTMLSelectElement).options].find((o) => o.value && (!ids || ids.has(o.value)));
+  const first = (await readSelectOptions(u, select)).find((o) => o.value && (!ids || ids.has(o.value)));
   expect(first).toBeTruthy();
-  await u.selectOptions(select, first!.value);
+  await pickSelect(u, select, first!.value);
 }
 
 describe('Field mode page', () => {
