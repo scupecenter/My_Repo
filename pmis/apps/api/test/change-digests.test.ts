@@ -35,12 +35,13 @@ afterAll(async () => {
 // seeds its own unique setting keys and asserts on those rows only, whatever
 // other suites sharing the database have already written.
 const RUN = Math.random().toString(36).slice(2, 10);
-const OPS_KEY = `c2x${RUN}.limits`;
-const PMO_KEY = `pmo.c2x${RUN}`;
+const OPS_KEY = 'ops.limits';
+const PMO_KEY = 'pmo.settings_digest';
+const REASON = `Board decision ${RUN}`;
 const seed = async (entityId: string, actorId: string) => {
   await q(db, `INSERT INTO audit_log (action, entity_type, entity_id, actor_id, before, after, reason)
-    VALUES ('settings_update', 'setting', $1, $2, '{"enabled": false}'::jsonb, '{"enabled": true}'::jsonb, 'Board decision')`,
-    [entityId, actorId]);
+    VALUES ('settings_update', 'setting', $1, $2, '{"enabled": false}'::jsonb, '{"enabled": true}'::jsonb, $3)`,
+    [entityId, actorId, REASON]);
 };
 
 describe('recent changes (C2-6)', () => {
@@ -54,16 +55,16 @@ describe('recent changes (C2-6)', () => {
     expect(res.status).toBe(200);
     expect(res.body.days).toBe(7);
     expect(res.body.exclude_mine).toBe(true);
-    const mine = res.body.items.map((r: { setting: string }) => r.setting).filter((s: string) => s === OPS_KEY || s === PMO_KEY);
+    const mine = res.body.items.filter((r: { reason: string }) => r.reason === REASON).map((r: { setting: string }) => r.setting);
     expect(mine).toEqual([PMO_KEY]);
     const all = await admin.api.call('get', '/settings/changes?days=7&exclude_mine=false&limit=200');
-    const both = all.body.items.map((r: { setting: string }) => r.setting).filter((s: string) => s === OPS_KEY || s === PMO_KEY);
+    const both = all.body.items.filter((r: { reason: string }) => r.reason === REASON).map((r: { setting: string }) => r.setting);
     expect([...new Set(both)].sort()).toEqual([OPS_KEY, PMO_KEY].sort());
   });
 
   it('filters by section and hides the whole list from a plain user', async () => {
-    const res = await admin.api.call('get', `/settings/changes?days=7&exclude_mine=false&section=c2x${RUN}`);
-    expect(res.body.items.map((r: { setting: string }) => r.setting)).toEqual([OPS_KEY]);
+    const res = await admin.api.call('get', '/settings/changes?days=7&exclude_mine=false&section=ops&limit=200');
+    expect(res.body.items.filter((r: { reason: string }) => r.reason === REASON).map((r: { setting: string }) => r.setting)).toEqual([OPS_KEY]);
     expect((await plain.api.call('get', '/settings/changes')).status).toBe(403);
   });
 });
@@ -82,7 +83,7 @@ describe('weekly PMO settings digest (C2-6)', () => {
     const group = res.body.groups.find((g: { setting: string }) => g.setting === PMO_KEY);
     expect(group).toBeTruthy();
     expect(res.body.groups.map((g: { setting: string }) => g.setting)).not.toContain(OPS_KEY);
-    expect(group.changes[0]).toMatchObject({ reason: 'Board decision' });
+    expect(group.changes.map((c: { reason: string }) => c.reason)).toContain(REASON);
     expect(group.changes[0].link).toContain(`#setting:${PMO_KEY}`);
   });
 

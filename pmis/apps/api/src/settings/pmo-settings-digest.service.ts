@@ -165,7 +165,7 @@ export class PmoSettingsDigestService {
     const link = `/dashboard/pmo-settings-digest?week=${monday}`;
     if (recipients.length > 0) {
       for (const userId of recipients) {
-        await this.db.rows(Prisma.sql`INSERT INTO notification (user_id, channel, kind, title, body, link, module_key)
+        await this.db.rows(Prisma.sql`INSERT INTO notifications (user_id, channel, kind, title, body, link, module_key)
           VALUES (${userId}::uuid, ${channel}::text, 'pmo_settings_digest'::text, ${title}::text, ${body}::text, ${link}::text, 'pmo'::text) RETURNING id`);
       }
     }
