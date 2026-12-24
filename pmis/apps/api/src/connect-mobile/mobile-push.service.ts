@@ -9,6 +9,7 @@ import {
   apnsPayload, apnsProviderToken, fcmMessage, fcmOAuthAssertion, openPushKey, parseFcmServiceAccount,
   type FcmServiceAccount, type MobilePushData,
 } from './push-crypto';
+import { emitMobileOutbox } from './mobile-outbox';
 
 const MOBILE_PUSH_EVERY_MS = 30_000;
 const MOBILE_PUSH_BATCH = 50;
@@ -222,6 +223,29 @@ export class MobilePushService implements OnApplicationBootstrap, OnModuleDestro
         await this.db.client.$transaction(async (tx) => {
           await applyContext(tx, jobContext(MOBILE_PUSH_JOB));
           await tx.$executeRaw(Prisma.sql`SELECT mobile_push_mark(${r.device_row_id}::uuid, ${r.newest}::timestamptz, ${outcome}::text)`);
+          if (outcome === 'ok') {
+            // Item 115: the delivered alert emits mobile.push.alerted
+            // into the existing automation Outbox in this same signed
+            // job transaction; IDs only, deduped per device+newest
+            // notification, off until the automation switches are on.
+            // Behind a savepoint: an intake refusal never rolls back
+            // the cursor mark and re-alerts the device.
+            await emitMobileOutbox(async (e) => {
+              await tx.$executeRaw`SAVEPOINT mobile_push_outbox`;
+              try {
+                const rows = await tx.$queryRaw<{ r: unknown }[]>(Prisma.sql`
+                  SELECT automation_emit_event(${e.source}::text, ${e.event}::text,
+                    ${JSON.stringify(e.subject)}::jsonb, ${e.dedupeKey}::text) AS r`);
+                await tx.$executeRaw`RELEASE SAVEPOINT mobile_push_outbox`;
+                return rows[0]?.r;
+              } catch (err) {
+                await tx.$executeRaw`ROLLBACK TO SAVEPOINT mobile_push_outbox`;
+                throw err;
+              }
+            }, 'mobile.push.alerted', r.notification_id,
+            `${r.device_row_id}:${r.newest}`,
+            { notification_id: r.notification_id, device_id: r.device_row_id });
+          }
         });
         if (outcome === 'ok') sent++; else failed++;
       }

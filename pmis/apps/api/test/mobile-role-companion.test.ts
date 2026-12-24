@@ -11,6 +11,13 @@ import {
   withinQcGeofence,
   type MobilePrincipal,
 } from '../src/connect-mobile/mobile-role-companion.rules';
+import {
+  buildMobileOutboxEmission,
+  emitMobileOutbox,
+  mobileSyncOutboxEvent,
+  mobileSyncRecordId,
+  type MobileOutboxEmission,
+} from '../src/connect-mobile/mobile-outbox';
 
 function principal(partial: Partial<MobilePrincipal>): MobilePrincipal {
   return {
@@ -204,4 +211,112 @@ test('external interface read is narrowed to contractor only (items 105, 113)', 
   });
   assert.deepEqual(narrowInterfacesForExternal({}, true), { contractor: {} });
   assert.equal(narrowInterfacesForExternal(interfaces, false), interfaces);
+});
+
+
+test('Outbox emission: codes, dedupe key and IDs-only subject (item 115)', () => {
+  const e = buildMobileOutboxEmission(
+    'mobile.offline.applied',
+    'task-1',
+    'key-1',
+    {
+      user_id: 'user-1',
+      action_id: 'key-1',
+      record_id: 'task-1',
+      title: 'SECRET TITLE',
+      amount: 5000,
+      push_token: 'secret-token',
+    },
+  );
+  assert.equal(e.source, 'connect_mobile');
+  // The intake accepts underscore codes; the dotted contract name and
+  // the existing dedupe key travel unchanged.
+  assert.equal(e.event, 'mobile_offline_applied');
+  assert.equal(e.eventName, 'mobile.offline.applied');
+  assert.equal(e.dedupeKey, 'mobile.offline.applied:task-1:key-1');
+  assert.deepEqual(e.subject, {
+    event_name: 'mobile.offline.applied',
+    record_id: 'task-1',
+    subject_id: 'task-1',
+    user_id: 'user-1',
+    action_id: 'key-1',
+  });
+  assert.equal(JSON.stringify(e.subject).includes('SECRET'), false);
+  // A long record/action pair still yields one bounded, stable key.
+  const long1 = buildMobileOutboxEmission(
+    'mobile.offline.conflict',
+    'r'.repeat(128),
+    'k'.repeat(128),
+  );
+  const long2 = buildMobileOutboxEmission(
+    'mobile.offline.conflict',
+    'r'.repeat(128),
+    'k'.repeat(128),
+  );
+  assert.ok(long1.dedupeKey.length <= 200);
+  assert.equal(long1.dedupeKey, long2.dedupeKey);
+});
+
+test('sync answers map to applied, conflict and approval.decided (item 115)', () => {
+  assert.equal(
+    mobileSyncOutboxEvent('notification_read', 'done'),
+    'mobile.offline.applied',
+  );
+  assert.equal(
+    mobileSyncOutboxEvent('approval_decide', 'done'),
+    'mobile.approval.decided',
+  );
+  // An online-only approval was not decided on the phone: conflict.
+  assert.equal(
+    mobileSyncOutboxEvent('approval_decide', 'attention'),
+    'mobile.offline.conflict',
+  );
+  assert.equal(mobileSyncOutboxEvent('teleport', 'attention'), 'mobile.offline.conflict');
+  assert.equal(mobileSyncOutboxEvent('notification_read', 'pending'), null);
+  assert.equal(
+    mobileSyncRecordId({
+      id: 'act-1',
+      payload: { notification_id: 'n-1', title: 'x' },
+    }),
+    'n-1',
+  );
+  assert.equal(mobileSyncRecordId({ id: 'act-2', payload: {} }), 'act-2');
+});
+
+test('emission dedupes by key and never fails the door (item 115)', async () => {
+  // A runner standing in for automation_event_outbox: its UNIQUE
+  // dedupe_key inserts the first emission and answers duplicate after.
+  const rows = new Map<string, MobileOutboxEmission>();
+  const run = async (e: MobileOutboxEmission) => {
+    if (rows.has(e.dedupeKey)) return { status: 'duplicate' };
+    rows.set(e.dedupeKey, e);
+    return { status: 'queued' };
+  };
+  const first = await emitMobileOutbox(
+    run,
+    'mobile.interface.routed',
+    'user-1',
+    'session-1',
+    { user_id: 'user-1', session_id: 'session-1' },
+  );
+  const repeat = await emitMobileOutbox(
+    run,
+    'mobile.interface.routed',
+    'user-1',
+    'session-1',
+    { user_id: 'user-1', session_id: 'session-1' },
+  );
+  assert.deepEqual(first, { status: 'queued' });
+  assert.deepEqual(repeat, { status: 'duplicate' });
+  assert.equal(rows.size, 1);
+  // Intake absent/refusing: the door still answers, nothing throws.
+  const refused = await emitMobileOutbox(
+    async () => {
+      throw new Error('intake off');
+    },
+    'mobile.session.locked',
+    'user-1',
+    'session-1',
+  );
+  assert.equal(refused, null);
 });

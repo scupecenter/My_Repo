@@ -20,7 +20,15 @@ import {
 import { MobilePushService } from './mobile-push.service';
 import { StorageService } from '../documents/storage.service';
 import { classifyBuildToken } from '../security-completion/build-dispatch-policy';
-import { narrowInterfacesForExternal } from './mobile-role-companion.rules';
+import {
+  narrowInterfacesForExternal,
+  type MobileCompanionEvent,
+} from './mobile-role-companion.rules';
+import {
+  emitMobileOutbox,
+  mobileSyncOutboxEvent,
+  mobileSyncRecordId,
+} from './mobile-outbox';
 
 // Connect Mobile (migration 9732, contract 0.15.9732): the full settings contract of the Connect Mobile module,
 // behind mobile.features (off by default), edited from the one Settings > Connect > Mobile screen. Capacitor is
@@ -457,7 +465,7 @@ export class ConnectMobileService {
       const v = settings[name];
       return v !== null && typeof v === 'object' ? (v as Record<string, unknown>) : {};
     };
-    return {
+    const result: Record<string, unknown> = {
       enabled: settings.enabled === true || state.enabled === true,
       kill_switch: settings.killSwitch === true,
       // External isolation: a guest/external principal only ever learns
@@ -472,6 +480,40 @@ export class ConnectMobileService {
       offline: { enabled: section('offline').enabled !== false },
       attendance: { enabled: section('attendance').enabled === true },
     };
+    // Item 115 emission: one routed event per session while the module
+    // is on, one locked event per session under the kill switch; the
+    // outbox dedupe key makes repeat reads create nothing. While the
+    // module or the automation switches are off nothing is queued.
+    if (result.kill_switch === true) {
+      await this.emitMobile('mobile.session.locked', auth.user.id, auth.session.id, {
+        user_id: auth.user.id, session_id: auth.session.id,
+      });
+    } else if (result.enabled === true) {
+      await this.emitMobile('mobile.interface.routed', auth.user.id, auth.session.id, {
+        user_id: auth.user.id, session_id: auth.session.id,
+      });
+    }
+    return result;
+  }
+
+  /**
+   * One companion event into the existing automation Outbox
+   * (automation_emit_event), inside this request transaction behind a
+   * savepoint so an intake refusal never poisons the door. IDs only;
+   * off until the automation.orchestration switches are activated.
+   */
+  private async emitMobile(
+    event: MobileCompanionEvent,
+    recordId: string,
+    idempotencyKey: string,
+    ids: Record<string, unknown>,
+  ): Promise<void> {
+    await emitMobileOutbox(async (e) => {
+      const rows = await this.db.guardedRows<{ r: unknown }>(Prisma.sql`
+        SELECT automation_emit_event(${e.source}::text, ${e.event}::text,
+          ${JSON.stringify(e.subject)}::jsonb, ${e.dedupeKey}::text) AS r`);
+      return rows[0]?.r;
+    }, event, recordId, idempotencyKey, ids);
   }
 
   async setFeatures(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
@@ -583,9 +625,21 @@ export class ConnectMobileService {
     const b = parse(syncBody, raw);
     const items: Record<string, unknown>[] = [];
     for (const a of b.actions) {
-      items.push(await this.call<Record<string, unknown>>(Prisma.sql`
+      const item = await this.call<Record<string, unknown>>(Prisma.sql`
         SELECT mobile_sync_action(${a.id}::text, ${a.kind}::text, ${a.group_id ?? null}::text,
-          ${JSON.stringify(a.payload ?? {})}::jsonb) AS r`));
+          ${JSON.stringify(a.payload ?? {})}::jsonb) AS r`);
+      items.push(item);
+      // Item 115: the answered action emits applied/conflict (or
+      // approval.decided for a done approval) with the client action
+      // id as the idempotency key, so a replayed queue dedupes in the
+      // Outbox to the one row of the first answer.
+      const event = mobileSyncOutboxEvent(a.kind, item.state);
+      if (event) {
+        const recordId = mobileSyncRecordId(a);
+        await this.emitMobile(event, recordId, a.id, {
+          user_id: auth.user.id, action_id: a.id, record_id: recordId,
+        });
+      }
     }
     return { items };
   }
@@ -1149,6 +1203,13 @@ export class ConnectMobileService {
       Prisma.sql`SELECT mobile_my_push_devices_for_test() AS r`);
     const out = await this.push.sendTest(r.items ?? []);
     const sent = out.apns.sent + out.fcm.sent;
+    if (sent > 0) {
+      // Item 115: one push.alerted per admin session for the test
+      // alert; the real notification alerts emit from the sender.
+      await this.emitMobile('mobile.push.alerted', auth.user.id, auth.session.id, {
+        user_id: auth.user.id, session_id: auth.session.id,
+      });
+    }
     return { ok: sent > 0, apns: out.apns, fcm: out.fcm, checked_at: new Date().toISOString() };
   }
 

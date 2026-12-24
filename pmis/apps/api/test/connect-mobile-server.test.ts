@@ -462,6 +462,80 @@ describe('connect mobile server (9732)', () => {
   });
 
 
+  it('emits companion events into the existing Outbox once per dedupe key (item 115)', async () => {
+    // The automation Outbox is off until activated: capture its
+    // switches, turn master + event_intake + outbox on for this proof,
+    // and restore them exactly after, whatever happens.
+    const before = await db.query(
+      `SELECT value FROM settings WHERE key = 'automation.orchestration'`);
+    const saved = (before.rows[0]?.value ?? {}) as Record<string, unknown>;
+    const setOrchestration = (on: boolean) => db.query(
+      `INSERT INTO settings (key, value, description, updated_at)
+       VALUES ('automation.orchestration', $1::jsonb, 'Orchestration engine.', now())
+       ON CONFLICT (key) DO UPDATE
+         SET value = settings.value || $1::jsonb, updated_at = now()`,
+      [JSON.stringify(on
+        ? { enabled: true, event_intake: true, outbox: true }
+        : {
+            enabled: saved.enabled === true,
+            event_intake: saved.event_intake === true,
+            outbox: saved.outbox === true,
+          })]);
+    try {
+      await setOrchestration(true);
+      await setMobile({ settings: { enabled: true, killSwitch: false } });
+      const n = await db.query(
+        `INSERT INTO notifications (user_id, channel, kind, title) VALUES ($1, 'in_app', 'assigned', 'x') RETURNING id`,
+        [a.user.id]);
+      const body = {
+        actions: [
+          { id: `act-outbox-read-${U}`, kind: 'notification_read', payload: { notification_id: n.rows[0].id } },
+          { id: `act-outbox-unknown-${U}`, kind: 'teleport', payload: { title: 'SECRET' } },
+        ],
+      };
+      // Each door twice: the second answer is a replay/repeat read and
+      // the Outbox dedupe key must keep exactly one row per event.
+      expect((await a.api.call('get', '/connect-mobile/interface')).status).toBe(200);
+      expect((await a.api.call('get', '/connect-mobile/interface')).status).toBe(200);
+      expect((await a.api.call('post', '/connect-mobile/sync/actions', body)).status).toBe(200);
+      expect((await a.api.call('post', '/connect-mobile/sync/actions', body)).status).toBe(200);
+      const rows = await db.query(
+        `SELECT event, dedupe_key, subject FROM automation_event_outbox
+          WHERE source = 'connect_mobile'
+            AND (dedupe_key LIKE $1 OR dedupe_key LIKE $2 OR dedupe_key LIKE $3)
+          ORDER BY event`,
+        [
+          `mobile.interface.routed:${a.user.id}:%`,
+          `mobile.offline.applied:${n.rows[0].id}:act-outbox-read-${U}`,
+          `mobile.offline.conflict:act-outbox-unknown-${U}:act-outbox-unknown-${U}`,
+        ]);
+      expect(rows.rows.map((r: { event: string }) => r.event)).toEqual([
+        'mobile_interface_routed',
+        'mobile_offline_applied',
+        'mobile_offline_conflict',
+      ]);
+      for (const r of rows.rows as { subject: Record<string, unknown> }[]) {
+        // IDs only: no payload, title or token ever reaches the Outbox.
+        expect(JSON.stringify(r.subject)).not.toContain('SECRET');
+        expect(Object.keys(r.subject).every(
+          (k) => k === 'event_name' || k.endsWith('_id'))).toBe(true);
+      }
+      // The kill switch locks the session: one locked row per session.
+      await setMobile({ settings: { killSwitch: true } });
+      expect((await a.api.call('get', '/connect-mobile/interface')).status).toBe(200);
+      expect((await a.api.call('get', '/connect-mobile/interface')).status).toBe(200);
+      const locked = await db.query(
+        `SELECT count(*)::int AS n FROM automation_event_outbox
+          WHERE source = 'connect_mobile' AND event = 'mobile_session_locked'
+            AND dedupe_key LIKE $1`,
+        [`mobile.session.locked:${a.user.id}:%`]);
+      expect(locked.rows[0].n).toBe(1);
+    } finally {
+      await setMobile({ settings: { enabled: true, killSwitch: false } });
+      await setOrchestration(false);
+    }
+  });
+
   it('tests entered items and builds from the sealed inventory with a one-time token (9985)', async () => {
     const svc = app.get(ConnectMobileService);
     await setMobile({
