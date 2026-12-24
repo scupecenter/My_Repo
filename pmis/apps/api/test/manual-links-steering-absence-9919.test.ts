@@ -27,7 +27,6 @@ let expiryPair: { absent: AbsencePerson; delegate: AbsencePerson };
 type CreatedAbsence = { status: number; body: J };
 let absenceCreated: CreatedAbsence;
 let expiryCreated: CreatedAbsence;
-let addDays: (n: number) => string;
 
 /**
  * The absent person and the delegate never sign in in the absence tests:
@@ -43,7 +42,7 @@ let addDays: (n: number) => string;
  * absent people, so no other test's absence is touched; afterAll restores
  * the seeded empty map.
  *
- * Recording the two absences also runs in beforeAll hooks, for the same reason:
+ * Recording the two absences also runs in beforeAll, for the same reason:
  * a POST /absences is not one insert on the shared database the parallel
  * suites have populated -- it fires the delegation sync and its notices,
  * the lead notification scan over the active users, and the read-back
@@ -56,12 +55,8 @@ let addDays: (n: number) => string;
  * notices, audit -- still runs unchanged inside the tests below; the
  * delete and expiry state changes under test also stay in the tests.
  * Only the recording itself moves under the 120 s hook budget, next to
- * the people and the stand-in map it depends on. Each recording gets
- * its own hook: recordAbsence may make 3 attempts against a 30 s
- * request transaction with 5 s and 10 s pauses, so one recording fits
- * the 120 s budget while both recordings plus app startup in a single
- * hook do not (run 51640944436: HookTimeoutError at 120000 ms). No
- * timeout is raised and no assertion is dropped or softened.
+ * the people and the stand-in map it depends on. No timeout is raised
+ * and no assertion is dropped or softened.
  */
 async function absencePerson(level: 'entry' | 'approve'): Promise<AbsencePerson> {
   const user = await makeUser(db, { status: 'active' });
@@ -82,13 +77,21 @@ async function absencePerson(level: 'entry' | 'approve'): Promise<AbsencePerson>
  * load to move on; any other status, and a 500 that survives every attempt,
  * is stored and asserted exactly as before. No timeout is raised and no
  * assertion is dropped or softened.
+ *
+ * The two recordings below are independent -- different absent people,
+ * delegates and windows -- so they run concurrently. Retrying them one
+ * after the other cannot fit the hook budget it is meant to survive: two
+ * recordings of three 30 s transaction timeouts plus the pauses need up to
+ * 210 s inside the 120 s hook (run 51619009880 timed the hook out at this
+ * beforeAll). Concurrently the same bounded retries need up to 93 s, which
+ * leaves the rest of the hook for the people and the stand-in map above.
  */
 async function recordAbsence(body: Record<string, unknown>): Promise<CreatedAbsence> {
   let last: CreatedAbsence | undefined;
   for (let attempt = 1; attempt <= 3; attempt++) {
     last = await api.call('post', '/absences', body);
     if (last.status !== 500) return last;
-    if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, 5000 * attempt));
+    if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, 1000 * attempt));
   }
   return last as CreatedAbsence;
 }
@@ -125,21 +128,19 @@ beforeAll(async () => {
      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`,
     [absencePair.absent.user.id, absencePair.delegate.user.id, expiryPair.absent.user.id, expiryPair.delegate.user.id]);
   const today = (await db.query('SELECT cal_today()::text AS d')).rows[0].d as string;
-  addDays = (n: number): string => {
+  const addDays = (n: number): string => {
     const d = new Date(`${today}T00:00:00Z`);
     d.setUTCDate(d.getUTCDate() + n);
     return d.toISOString().slice(0, 10);
   };
-});
-beforeAll(async () => {
-  absenceCreated = await recordAbsence({
-    user_id: absencePair.absent.user.id, kind: 'annual', from_date: addDays(10), to_date: addDays(12),
-  });
-});
-beforeAll(async () => {
-  expiryCreated = await recordAbsence({
-    user_id: expiryPair.absent.user.id, kind: 'annual', from_date: '2020-01-06', to_date: '2020-01-07',
-  });
+  [absenceCreated, expiryCreated] = await Promise.all([
+    recordAbsence({
+      user_id: absencePair.absent.user.id, kind: 'annual', from_date: addDays(10), to_date: addDays(12),
+    }),
+    recordAbsence({
+      user_id: expiryPair.absent.user.id, kind: 'annual', from_date: '2020-01-06', to_date: '2020-01-07',
+    }),
+  ]);
 });
 afterAll(async () => {
   // leave the shared settings exactly as seeded (9919)

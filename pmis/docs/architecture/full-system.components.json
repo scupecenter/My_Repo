@@ -182,7 +182,7 @@
         {
           "id": "mobile",
           "name": "Mobile signed release via App Marketplace",
-          "state": "open",
+          "state": "merged",
           "pr": 4066
         },
         {
