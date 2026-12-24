@@ -5,4 +5,7 @@ import { disableFieldWorker } from '@/api/fieldWorker';
 export async function wipeFieldData(): Promise<void> {
   await disableFieldWorker().catch(() => undefined);
   await wipeFieldDatabases().catch(() => undefined);
+  // Native shell: the encrypted SQLite field databases go too.
+  const { wipeSqliteFieldStores } = await import('./mobileSqliteStore').catch(() => ({ wipeSqliteFieldStores: async () => undefined }));
+  await wipeSqliteFieldStores().catch(() => undefined);
 }
