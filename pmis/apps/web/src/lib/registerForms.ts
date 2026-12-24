@@ -106,7 +106,7 @@ export const typeRequired = (key: string): boolean => key in TYPE_FIELDS;
 
 /** True when the field is not one of the chosen record type's (always false for a register without per-type fields, and for custom fields). */
 export function typeHides(key: string, rtype: string, f: RegisterField): boolean {
-  // 99971: a field that declares its record types (applies_to_types) is shown only there;
+  // 999711: a field that declares its record types (applies_to_types) is shown only there;
   // a deprecated duplicate is hidden everywhere (its single source is named in deprecated_by).
   if (f.record_types?.length) return !!rtype && !f.record_types.includes(rtype);
   if (f.deprecated_by) return true;
@@ -143,7 +143,7 @@ export function visibleData(def: RegisterDefinition, d: Data): Data {
 export function patchData(def: RegisterDefinition, before: Data, after: Data): Data {
   const now = visibleData(def, after);
   const ro = new Set(def.fields.filter((f) => f.read_only).map((f) => f.code));
-  // 99971: a deprecated duplicate is never cleared by an edit; its stored value is kept.
+  // 999711: a deprecated duplicate is never cleared by an edit; its stored value is kept.
   const deprecated = new Set(def.fields.filter((f) => f.deprecated_by).map((f) => f.code));
   const cleared = Object.keys(before).filter((c) => !ro.has(c) && !deprecated.has(c) && !(c in now) && before[c] !== null && before[c] !== undefined);
   return { ...now, ...Object.fromEntries(cleared.map((c) => [c, null])) };

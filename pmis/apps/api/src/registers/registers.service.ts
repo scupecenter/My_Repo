@@ -1220,7 +1220,7 @@ export class RegistersService {
     return this.dbCall.call<T>(auth, sql, async (id) => (await this.view.userRefs([id])).get(id));
   }
 
-  /** 99971: a typed record may only carry fields of its record type (legacy untyped records keep every field). */
+  /** 999711: a typed record may only carry fields of its record type (legacy untyped records keep every field). */
   private async assertFieldTypes(key: string, recordType: string | null | undefined, data: Record<string, unknown> | undefined): Promise<void> {
     if (!recordType || !data) return;
     const rows = await this.db.tx.$queryRaw<{ code: string; applies_to_types: string[] }[]>(Prisma.sql`

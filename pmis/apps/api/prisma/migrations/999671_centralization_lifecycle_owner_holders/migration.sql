@@ -1,4 +1,4 @@
--- 99967_centralization_lifecycle_owner_holders: Master decision 549, items 62,64,65.
+-- 999671_centralization_lifecycle_owner_holders: Master decision 549, items 62,64,65.
 --   * 64: every register definition carries an explicit owner_unit and register_class
 --     (backfilled deterministically, then NOT NULL); register_fields gain record_types
 --     restriction (empty = all types) seeded only from proven section/type splits.
@@ -8,7 +8,7 @@
 --     value so a second write in the same transaction is not silently swallowed.
 --   * 65: L1/L2 role holders seeded for the registers whose matrix cells were empty
 --     (only where empty; an admin choice is never overwritten).
--- Mirror: db/sql/99967_centralization_lifecycle_owner_holders.sql (byte-identical).
+-- Mirror: db/sql/999671_centralization_lifecycle_owner_holders.sql (byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
 

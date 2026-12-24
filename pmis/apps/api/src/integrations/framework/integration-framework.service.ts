@@ -19,6 +19,7 @@ import { StepUpService } from '../../auth/step-up.service';
 import type { AuthContext } from '../../common/auth.types';
 import { circuitSettings, circuitSettingsSchema } from './circuit-breaker';
 import { CONNECTOR_TEMPLATES, connectorTemplate, evaluateSmokeGate, expiryState, templateMissing, type SmokeCheck } from './connector-templates';
+import { pmoConnectorSeenKey } from '../../automation-tower/engine-adapters';
 import { createHash } from 'node:crypto';
 
 type Json = Record<string, unknown>;
@@ -762,6 +763,14 @@ export class IntegrationFrameworkService {
       failed_checks: gate.failed_checks, expiry, connection: recorded };
   }
 
+  /** A healthy connector proves itself: refresh pmo_connectors.last_seen_at
+   * so the Control Tower never calls a working connector stale. Best-effort. */
+  private async touchConnectorSeen(key: string): Promise<void> {
+    const seenKey = pmoConnectorSeenKey(key);
+    if (!seenKey) return;
+    await this.door(Prisma.sql`SELECT pmo_connector_seen(${seenKey}::text) AS j`).catch(() => undefined);
+  }
+
   /** Generic connection test: probes the configured endpoint with the stored credential and records the outcome. */
   async test(rawKey: string, raw: unknown): Promise<Json> {
     const key = parse(keySchema, rawKey);
@@ -832,6 +841,7 @@ export class IntegrationFrameworkService {
       ${result.status === 'ok' ? null : result.detail}::text) AS j`).catch(() => undefined);
     const saved = await this.door(Prisma.sql`SELECT intfw_test_record(${key}::text, ${result.status}::text,
       ${result.detail}::text, ${b.reason}::text) AS j`);
+    if (result.status === 'ok') await this.touchConnectorSeen(key);
     return { ...result, connection: saved };
   }
 

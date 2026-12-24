@@ -27,7 +27,7 @@ describe('offline register entry rules', () => {
     expect(entryProblems(DEF, { title: 'x', qty: 'a' })).toEqual(['qty']);
   });
 
-  it('99971: list_code options and multi_list work offline; required file does not; deprecated duplicates are hidden', () => {
+  it('999711: list_code options and multi_list work offline; required file does not; deprecated duplicates are hidden', () => {
     const def = { ...DEF, fields: [
       F('category', 'list', { required: true, options: [{ value: 'Safety', label_en: 'Safety' }] }),
       F('tags', 'multi_list', { options: [{ value: 'A', label_en: 'A' }, { value: 'B', label_en: 'B' }] }),

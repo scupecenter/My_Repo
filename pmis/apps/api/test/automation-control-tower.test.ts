@@ -2,10 +2,10 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  normalizeRule, normalizeTowerSettings, orderedEngines, RULE_ENGINE_ADAPTERS, TOWER_DEFAULTS,
+  NON_RETRYABLE_REASONS, normalizeRule, normalizeTowerSettings, orderedEngines, pmoConnectorSeenKey,
+  RETRY_RUNNER_CODES, retryableCodes, RULE_ENGINE_ADAPTERS, TOWER_DEFAULTS,
 } from '../src/automation-tower/engine-adapters';
 import { classifyConnector, classifyJob, healthWord, shouldNotify } from '../src/automation-tower/silent-failure';
-import { RETRYABLE_CODES } from '../src/automation-tower/automation-tower.service';
 import { JOB_REGISTRY_CODES } from '../src/jobs/job-gate';
 
 const now = new Date('2026-12-23T12:00:00Z');
@@ -74,10 +74,30 @@ describe('silent failure classification (99962)', () => {
     expect(healthWord({ ...s, enabled: false }, 2)).toBe('disabled');
   });
 
-  it('the monitor is a registered loop and retry only names real runners', () => {
+  it('every registry job has a retry path or a recorded reason, heartbeat-backed', () => {
     expect(JOB_REGISTRY_CODES).toContain('silent_failure_monitor');
-    expect(RETRYABLE_CODES).toContain('silent_failure_monitor');
-    expect(RETRYABLE_CODES).toContain('automation_flows');
+    const runners = new Set<string>(RETRY_RUNNER_CODES);
+    for (const code of JOB_REGISTRY_CODES) {
+      const hasRunner = runners.has(code);
+      const hasReason = typeof NON_RETRYABLE_REASONS[code] === 'string' && NON_RETRYABLE_REASONS[code]!.length > 0;
+      expect(hasRunner !== hasReason, code).toBe(true);
+    }
+    // Dynamic derivation: registered + runner-backed only.
+    expect(retryableCodes(['daily', 'mail_send', 'not_a_job'])).toEqual(['daily']);
+    expect([...retryableCodes([...JOB_REGISTRY_CODES])].sort()).toEqual([...RETRY_RUNNER_CODES].sort());
+    // Each runner records a job_runs heartbeat through its existing door.
+    const root = join(__dirname, '..');
+    const tower = readFileSync(join(root, 'src/automation-tower/automation-tower.service.ts'), 'utf8');
+    for (const code of RETRY_RUNNER_CODES) expect(tower).toContain(`'${code}'`);
+    expect(tower).toContain('job_runs');
+    expect(tower).not.toContain('RETRYABLE_CODES = [');
+  });
+
+  it('connector seen keys map to the pmo_connectors catalogue', () => {
+    expect(pmoConnectorSeenKey('teams')).toBe('connect');
+    expect(pmoConnectorSeenKey('erp')).toBe('erp');
+    expect(pmoConnectorSeenKey('mobile')).toBe('mobile');
+    expect(pmoConnectorSeenKey('unknown_kind')).toBeNull();
   });
 
   it('migration and db/sql mirror are byte-identical and seed the monitor', () => {

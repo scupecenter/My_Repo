@@ -7,7 +7,7 @@ import { Actor, actor, makeSite, plainAdmin } from './wf-helpers';
 import { putUiFeatures } from './ui-features-write';
 
 /**
- * Migration 99971, centralization items 66-68.
+ * Migration 999711, centralization items 66-68.
  * 66: de-mixed registers name one source; duplicated fields are deprecated/hidden
  *     with their values kept; benefits/lessons/EHS/PPE have an optional site link.
  * 67: Field mode keys default to [] and are validated server-side (existence,
@@ -82,7 +82,7 @@ async function seedRecord(key: string, rt: string | null, site: string | null, m
   }
 }
 
-describe('centralization de-mix shape (99971, item 66)', () => {
+describe('centralization de-mix shape (999711, item 66)', () => {
   it('record types, deprecated duplicates and single sources are declared; values are kept', async () => {
     const types = async (key: string) =>
       (await db.query('SELECT record_types, site_optional_types, rules FROM register_definitions WHERE register_key = $1', [key])).rows[0];
@@ -117,7 +117,7 @@ describe('centralization de-mix shape (99971, item 66)', () => {
   });
 });
 
-describe('Field mode server validation (99971, item 67)', () => {
+describe('Field mode server validation (999711, item 67)', () => {
   it('keys default to []; unknown, disabled, matrix-only and offline-incapable keys are refused', async () => {
     const admin = await plainAdmin(app, db);
     const cur = await admin.api.call('get', '/settings/ui-features');
@@ -152,7 +152,7 @@ describe('Field mode server validation (99971, item 67)', () => {
   });
 });
 
-describe('automated acceptance: every definition/record_type (99971, item 68)', () => {
+describe('automated acceptance: every definition/record_type (999711, item 68)', () => {
   it('PMO authorized only; A/B isolation in list, count, search and direct read', async () => {
     const defs = await definitions();
     expect(defs.length).toBeGreaterThan(20);

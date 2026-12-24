@@ -1,4 +1,4 @@
--- 99964_field_assignments_centralization: separate field assignments from Procurement and
+-- 999641_field_assignments_centralization: separate field assignments from Procurement and
 -- centralize the four registers in the one register engine (Master decision 548, items 52-58).
 --   * field_assignments (assignment, renewal) is its own site-scoped register; the 11 Assignment
 --     fields move there, procurement keeps purchases only (PR-PO / TPL-MASTER unchanged) and its
@@ -14,7 +14,7 @@
 --   * Unified Outbox events through automation_emit_event (source/event pairs, dedupe keys and
 --     the app.automation_emit echo guard), renewal/closure lifecycle automation with a
 --     settings-engine warn period, and declared register links for the relationship chain.
--- Mirror: db/sql/99964_field_assignments_centralization.sql (byte-identical).
+-- Mirror: db/sql/999641_field_assignments_centralization.sql (byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
 
@@ -22,8 +22,8 @@ SELECT set_config('app.region_ids', '*', true);
 -- 1. The field_assignments register, its fields, sections, template, nav, links
 -- ---------------------------------------------------------------------------
 INSERT INTO list_catalogues (code, name_en, name_ar, critical, status, allow_other, description) VALUES
-  ('AssignmentType', 'Field assignment type', 'نوع التكليف الميداني', false, 'pending', false, 'Field Assignments register (99964).'),
-  ('AssignmentState', 'Field assignment state', 'حالة التكليف الميداني', true, 'pending', false, 'Drives renewal/closure automation of field assignments (99964).')
+  ('AssignmentType', 'Field assignment type', 'نوع التكليف الميداني', false, 'pending', false, 'Field Assignments register (999641).'),
+  ('AssignmentState', 'Field assignment state', 'حالة التكليف الميداني', true, 'pending', false, 'Drives renewal/closure automation of field assignments (999641).')
 ON CONFLICT (code) DO NOTHING;
 INSERT INTO list_values (catalogue_code, code, label_en, label_ar, sort_order) VALUES
   ('AssignmentType', 'Survey', 'Survey', 'مسح', 10),
@@ -84,7 +84,7 @@ ON CONFLICT (template_id) DO NOTHING;
 SELECT tpl_sync_all();
 
 INSERT INTO nav_item_catalogue (key, default_group, ord, added_in)
-VALUES ('field_assignments', 'registers', 45, '99964')
+VALUES ('field_assignments', 'registers', 45, '999641')
 ON CONFLICT (key) DO NOTHING;
 
 -- Declared links: the relationship chain project/site -> field_assignments -> booking/advance,
@@ -467,14 +467,14 @@ END $$;
 INSERT INTO public.settings (key, value, description, updated_at)
 VALUES ('field_assignments.lifecycle',
         '{"enabled": true, "renewal_warn_days": 7}'::jsonb,
-        'Field assignment renewal/closure automation: warn days before planned end (99964).', now())
+        'Field assignment renewal/closure automation: warn days before planned end (999641).', now())
 ON CONFLICT (key) DO NOTHING;
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
   ('field_assignments.lifecycle', 'field_assignments', 'object',
    '{"enabled": true, "renewal_warn_days": 7}'::jsonb, 'admin_save_setting', '/registers/field_assignments',
-   'Field assignment renewal/closure automation (99964): enabled switch and renewal warn days before planned end; alerts the assignment owner and PM, escalates expiry/open custody to FIN_ADVISOR, FLEET_DISPATCHER and PMO Command Center.',
-   'field assignments centralization (99964)', now(), ARRAY['global'],
+   'Field assignment renewal/closure automation (999641): enabled switch and renewal warn days before planned end; alerts the assignment owner and PM, escalates expiry/open custody to FIN_ADVISOR, FLEET_DISPATCHER and PMO Command Center.',
+   'field assignments centralization (999641)', now(), ARRAY['global'],
    '{"required_keys":["enabled","renewal_warn_days"]}'::jsonb,
    '{"control":"json","section":"alerts/automations","label_en":"Field assignment lifecycle","label_ar":"دورة حياة التكليفات الميدانية","order":66}'::jsonb,
    '{"reason_required":true,"step_up":false,"confirm":false}'::jsonb,

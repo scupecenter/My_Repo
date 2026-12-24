@@ -412,7 +412,7 @@ describe('Q142 and Q110: teams, companies and contracts in the Contractors regis
     const s1 = await post(t.entry.api, 'contractors', noRef.body.id, 'submit', noRef.body.version);
     expect(s1.body.errors.map((e: { path: string; code: string }) => `${e.path}:${e.code}`)).toEqual(expect.arrayContaining(['/data/contract_ref:required', '/data/contract_start:required']));
     const teamField = await create({ record_type: 'contract', data: { contractor: name, contract_ref: 'K-0', contract_start: '2026-01-01', contract_scopes: 'CW', team_name: 'x' } });
-    expect(teamField.status).toBe(422); // 99971: a typed write outside the field's record types is refused at once
+    expect(teamField.status).toBe(422); // 999711: a typed write outside the field's record types is refused at once
     expect(teamField.body.errors[0]).toMatchObject({ path: '/data/team_name', code: 'not_applicable' });
     const ok = await create({ record_type: 'contract', data: { contractor: name, contract_ref: 'K-2', contract_start: '2026-01-01', contract_end: '2027-12-31', contract_scopes: 'cw ; tower erection', contract_status: 'Active' } });
     expect(ok.status).toBe(201);

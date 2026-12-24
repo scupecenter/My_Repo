@@ -1,4 +1,4 @@
--- 99971_centralization_demix_field_acceptance: centralization items 66-68.
+-- 999711_centralization_demix_field_acceptance: centralization items 66-68.
 --   66 De-mix duplicated/mixed registers onto one source each, with no data loss:
 --      a field may now declare the record types it belongs to
 --      (register_fields.applies_to_types, empty = every type, legacy untyped
@@ -24,7 +24,7 @@
 --      the existing outbound trigger (no new trigger, echo-guarded). The
 --      automated acceptance suite enumerates every enabled definition and every
 --      record type for PMO-authorized-only and project A/B isolation.
--- Mirror: db/sql/99971_centralization_demix_field_acceptance.sql (byte-identical).
+-- Mirror: db/sql/999711_centralization_demix_field_acceptance.sql (byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
 
@@ -35,11 +35,11 @@ ALTER TABLE register_fields
   ADD COLUMN IF NOT EXISTS applies_to_types text[] NOT NULL DEFAULT ARRAY[]::text[],
   ADD COLUMN IF NOT EXISTS deprecated_by text;
 COMMENT ON COLUMN register_fields.applies_to_types IS
-  '99971: record types this field belongs to; empty = every type (and legacy untyped records). The API refuses a typed write of a field outside its types and the form hides it.';
+  '999711: record types this field belongs to; empty = every type (and legacy untyped records). The API refuses a typed write of a field outside its types and the form hides it.';
 COMMENT ON COLUMN register_fields.deprecated_by IS
-  '99971: single source replacing this duplicated field, as register_key or register_key.record_type or register_key.field. The stored value is kept and readable; the form hides the field.';
+  '999711: single source replacing this duplicated field, as register_key or register_key.record_type or register_key.field. The stored value is kept and readable; the form hides the field.';
 COMMENT ON COLUMN register_definitions.site_optional_types IS
-  'Record types of a site-scoped register that have no site (global rows), for example warehouse PL/OPEN/ADJ and car_dispatcher vehicle. Generalized by 99971: rules.site_link=''optional'' additionally allows a record of any type to carry a site or none (benefits, lessons, EHS certificates, PPE).';
+  'Record types of a site-scoped register that have no site (global rows), for example warehouse PL/OPEN/ADJ and car_dispatcher vehicle. Generalized by 999711: rules.site_link=''optional'' additionally allows a record of any type to carry a site or none (benefits, lessons, EHS certificates, PPE).';
 
 CREATE OR REPLACE FUNCTION reg_field_applies(p_key text, p_code text, p_type text) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
@@ -56,8 +56,8 @@ DECLARE def text; anchor text := '  no_site := NOT d.site_scoped OR coalesce(p_r
 BEGIN
   def := pg_get_functiondef('public.reg_save_record(text,uuid,int,uuid,text,jsonb,jsonb,uuid,boolean)'::regprocedure);
   IF position('site_link' IN def) = 0 THEN
-    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION '99971: reg_save_record no_site anchor not found'; END IF;
-    EXECUTE replace(def, anchor, anchor || E'\n  -- 99971: an optional site link may carry a site or none; a site-optional type still forbids one.\n  IF coalesce(d.rules ->> ''site_link'', '''') = ''optional'' AND p_site IS NULL\n     AND NOT coalesce(p_record_type = ANY (d.site_optional_types), false) THEN no_site := true; END IF;');
+    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION '999711: reg_save_record no_site anchor not found'; END IF;
+    EXECUTE replace(def, anchor, anchor || E'\n  -- 999711: an optional site link may carry a site or none; a site-optional type still forbids one.\n  IF coalesce(d.rules ->> ''site_link'', '''') = ''optional'' AND p_site IS NULL\n     AND NOT coalesce(p_record_type = ANY (d.site_optional_types), false) THEN no_site := true; END IF;');
   END IF;
 END $$;
 
@@ -69,7 +69,7 @@ DECLARE def text; anchor text := '  no_site := NOT d.site_scoped OR coalesce(rty
 BEGIN
   def := pg_get_functiondef('public.imp_stage_register_row(text,jsonb,jsonb,jsonb,uuid,text,int[],int[],int[],int[])'::regprocedure);
   IF position('site_link' IN def) = 0 THEN
-    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION '99971: imp_stage_register_row no_site anchor not found'; END IF;
+    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION '999711: imp_stage_register_row no_site anchor not found'; END IF;
     EXECUTE replace(def, anchor, anchor || E'\n  IF coalesce(d.rules ->> ''site_link'', '''') = ''optional'' AND scode IS NULL\n     AND NOT coalesce(rtype = ANY (d.site_optional_types), false) THEN no_site := true; END IF;');
   END IF;
 END $$;
@@ -249,9 +249,9 @@ DECLARE def text;
 BEGIN
   def := pg_get_functiondef('public.reg_data_for(uuid,text,text,uuid,jsonb)'::regprocedure);
   IF position('benefit_reviews' IN def) = 0 THEN
-    IF position('  RETURN out;' IN def) = 0 THEN RAISE EXCEPTION '99971: reg_data_for RETURN anchor not found'; END IF;
+    IF position('  RETURN out;' IN def) = 0 THEN RAISE EXCEPTION '999711: reg_data_for RETURN anchor not found'; END IF;
     EXECUTE replace(def, '  RETURN out;', $patch$  IF p_key = 'benefits_realization' THEN
-    -- 99971: benefit_reviews is the single source of realized value / review dates.
+    -- 999711: benefit_reviews is the single source of realized value / review dates.
     out := coalesce((SELECT out || jsonb_strip_nulls(jsonb_build_object(
              'realized_value', CASE WHEN rv.data ? 'realized_value' THEN rv.data -> 'realized_value' END,
              'last_review_date', rv.data -> 'review_date',
@@ -317,7 +317,7 @@ DECLARE def text; anchor text := '  IF NOT public.outbound_enabled_now() THEN RE
 BEGIN
   def := pg_get_functiondef('public.outbound_on_register_record()'::regprocedure);
   IF position('reg_emit_change_row' IN def) = 0 THEN
-    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION '99971: outbound_on_register_record anchor not found'; END IF;
+    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION '999711: outbound_on_register_record anchor not found'; END IF;
     EXECUTE replace(def, anchor,
       '  IF TG_OP = ''UPDATE'' THEN PERFORM public.reg_emit_change_row(TG_OP, OLD, NEW); ELSE PERFORM public.reg_emit_change_row(TG_OP, NULL, NEW); END IF;' || E'\n' || anchor);
   END IF;
@@ -335,5 +335,5 @@ END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('centralization_demix_applied', 'workflow', NULL,
-        jsonb_build_object('migration', '99971', 'items', jsonb_build_array(66, 67, 68)),
-        'Centralization items 66-68: de-mixed registers, Field mode server validation, one event per change (migration 99971).');
+        jsonb_build_object('migration', '999711', 'items', jsonb_build_array(66, 67, 68)),
+        'Centralization items 66-68: de-mixed registers, Field mode server validation, one event per change (migration 999711).');

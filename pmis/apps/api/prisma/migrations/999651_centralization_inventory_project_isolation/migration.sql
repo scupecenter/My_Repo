@@ -1,4 +1,4 @@
--- 99965_centralization_inventory_project_isolation: Master decision 549, items 59-61,63.
+-- 999651_centralization_inventory_project_isolation: Master decision 549, items 59-61,63.
 --   * staff_competencies stops being a ghost: its definition and fields are seeded in the
 --     one register engine (the allocation readers already read register_records for it).
 --   * risks, meetings, contract_boq and tenders gain a real project dimension: they become
@@ -6,7 +6,7 @@
 --     (and therefore its project); genuinely portfolio-level records stay global PMO rows.
 --   * daily_plan_rows are isolated by the project of their site, and unit notifications
 --     without a project no longer reach project-scoped holders of other projects.
--- Mirror: db/sql/99965_centralization_inventory_project_isolation.sql (byte-identical).
+-- Mirror: db/sql/999651_centralization_inventory_project_isolation.sql (byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
 
@@ -26,7 +26,7 @@ INSERT INTO register_sections (register_key, name_en, name_ar, sort_order)
 SELECT 'staff_competencies', 'Competency', 'الكفاءة', 10
 WHERE NOT EXISTS (SELECT 1 FROM register_sections s WHERE s.register_key = 'staff_competencies' AND s.name_en = 'Competency');
 INSERT INTO nav_item_catalogue (key, default_group, ord, added_in)
-VALUES ('staff_competencies', 'registers', 46, '99965')
+VALUES ('staff_competencies', 'registers', 46, '999651')
 ON CONFLICT (key) DO NOTHING;
 
 -- 61: project dimension for risks / meetings / contract_boq / tenders.

@@ -721,7 +721,7 @@ Open the app or reply to this email to answer.
     return n;
   }
 
-  /** 99964: field assignment renewal/closure automation (warn period in Settings > field_assignments.lifecycle). */
+  /** 999641: field assignment renewal/closure automation (warn period in Settings > field_assignments.lifecycle). */
   private async fieldAssignmentLifecycle(): Promise<number> {
     if (!(await this.jobEnabled('field_assignment_lifecycle'))) return 0;
     const n = await this.runs.run('field_assignment_lifecycle', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT field_assignment_lifecycle_tick() AS n`)[0]?.n ?? 0));

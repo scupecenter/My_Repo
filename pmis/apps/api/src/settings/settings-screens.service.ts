@@ -248,7 +248,7 @@ export class SettingsScreensService {
   }
 
   /**
-   * Field mode (item 67, migration 99971): field_registers.keys defaults to [] (off).
+   * Field mode (item 67, migration 999711): field_registers.keys defaults to [] (off).
    * The database validator (1502) checks only the shape/regex; here every key must
    * name a register that exists, is active and enabled, is allowed offline (not a
    * matrix-only/scope row, rules.offline_allowed not false) and can actually be
