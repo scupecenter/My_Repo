@@ -194,6 +194,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (noGrants > 0) result.noGrantNotices = noGrants;
         const expiring = await this.expiryRadar();
         if (expiring > 0) result.expiryNotices = expiring;
+        const assignmentLifecycle = await this.fieldAssignmentLifecycle();
+        if (assignmentLifecycle > 0) result.assignmentLifecycleNotices = assignmentLifecycle;
         const changed = await this.templateChanges();
         if (changed > 0) result.templateNotices = changed;
         const overdue = await this.checklistOverdue();
@@ -713,6 +715,18 @@ Open the app or reply to this email to answer.
     if (n === null) {
       this.log.warn('expiry radar failed');
       await this.syslog.write('error', 'expiry radar failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 99966: field assignment renewal/closure automation (warn period in Settings > field_assignments.lifecycle). */
+  private async fieldAssignmentLifecycle(): Promise<number> {
+    if (!(await this.jobEnabled('field_assignment_lifecycle'))) return 0;
+    const n = await this.runs.run('field_assignment_lifecycle', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT field_assignment_lifecycle_tick() AS n`)[0]?.n ?? 0));
+    if (n === null) {
+      this.log.warn('field assignment lifecycle failed');
+      await this.syslog.write('error', 'field assignment lifecycle failed', {});
       return 0;
     }
     return n;

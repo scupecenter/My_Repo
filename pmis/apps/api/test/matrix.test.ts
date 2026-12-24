@@ -39,7 +39,7 @@ interface Row { kind: string; code: string; register_key: string | null; approva
 interface MatrixBody { workflow_version: number; version: number; stages: Row[] }
 
 const REGISTER_CODES = ['site_creation', 'procurement', 'procurement_hlc', 'contractors', 'rf_design', 'acquisition', 'gecol', 'hlc', 'permits_hse', 'permits_hse_te', 'permits_hse_acq', 'permits_hse_om', 'warehouse', 'quality', 'quality_te', 'issues', 'risks', 'change_control',
-  'readiness_handover', 'as_built', 'meetings', 'deliverables', 'car_dispatcher', 'financial_advances', 'daily_plan', 'incidents', 'lessons_learned', 'invoices', 'tools_equipment', 'contract_boq', 'acceptance_tests', 'tenders', 'benefits_realization', 'corrective_work_orders', 'warranty_dlp', 'benefit_reviews', 'site_daily_reports', 'sms_connectors', 'calendar_connectors', 'permit_to_work', 'ehs_certificates', 'ppe_issues', 'hse_indicators'];
+  'readiness_handover', 'as_built', 'meetings', 'deliverables', 'car_dispatcher', 'financial_advances', 'daily_plan', 'incidents', 'lessons_learned', 'invoices', 'tools_equipment', 'contract_boq', 'acceptance_tests', 'tenders', 'benefits_realization', 'corrective_work_orders', 'warranty_dlp', 'benefit_reviews', 'field_assignments', 'site_daily_reports', 'sms_connectors', 'calendar_connectors', 'permit_to_work', 'ehs_certificates', 'ppe_issues', 'hse_indicators'];
 /** Built in migration 0019: the registers suite owns their level count and region cells (it changes them while this suite runs). Migration 0035 (Q90) gives them their L2 holders.
  *  quality_te: the Matrix row of the TE stream of QC snags (migration 0056, Q230), seeded as a copy of the Quality row.
  *  permits_hse_te: the Matrix row of the TE stream of Permits & HSE (migration 0050, Q90), L1 Site Engineers (TE), L2 TE Team Lead.
@@ -47,7 +47,7 @@ const REGISTER_CODES = ['site_creation', 'procurement', 'procurement_hlc', 'cont
  *  procurement_hlc: the Matrix row of the Procurement scope HLC (migration 0042, owner decision 2026-11-02), seeded on two levels from the start. */
 const BUILT = ['procurement', 'procurement_hlc', 'gecol', 'hlc', 'permits_hse', 'permits_hse_te', 'permits_hse_acq', 'permits_hse_om'];
 /** car_dispatcher and financial_advances (migration 0076), incidents (migration 0183) and lessons_learned (migration 0184): built, with empty holders in the seed (the admin names them; B10 sends a holderless level to the System Admins). */
-const EMPTY_SEED = ['car_dispatcher', 'financial_advances', 'incidents', 'lessons_learned', 'invoices', 'tools_equipment', 'sms_connectors', 'calendar_connectors', 'contract_boq', 'acceptance_tests', 'warranty_dlp', 'tenders', 'site_daily_reports', 'benefits_realization', 'benefit_reviews', 'corrective_work_orders']; // +9628/+8102: the new registers seed no matrix cells (the 0076 convention), the admin names the holders
+const EMPTY_SEED = ['car_dispatcher', 'financial_advances', 'incidents', 'lessons_learned', 'invoices', 'tools_equipment', 'sms_connectors', 'calendar_connectors', 'contract_boq', 'acceptance_tests', 'warranty_dlp', 'tenders', 'site_daily_reports', 'benefits_realization', 'benefit_reviews', 'corrective_work_orders', 'field_assignments']; // +99966 field assignments seed no matrix cells; +9628/+8102: the new registers seed no matrix cells (the 0076 convention), the admin names the holders
 const NOT_BUILT = [...REGISTER_CODES.filter((c) => !BUILT.includes(c) && !EMPTY_SEED.includes(c)), 'dismantle'];
 
 const getMatrix = (api: Api, qs = '') => api.call('get', `/matrix${qs}`);
