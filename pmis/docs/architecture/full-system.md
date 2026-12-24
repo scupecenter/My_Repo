@@ -43,7 +43,7 @@ flowchart TB
     nslack["Connect: Slack<br/>open #3883"]
     nzoom["Connect: Zoom<br/>merged"]
     ncalendar["Connect: Calendar sync<br/>open #3884"]
-    nsharepoint["Connect: SharePoint and OneDrive<br/>open #4053"]
+    nsharepoint["Connect: SharePoint and OneDrive<br/>open #4302"]
     njira["Jira sync and template import<br/>open #3908"]
     nerp["ERP template packs<br/>open #3790"]
     nmsproject["MS Project and P6 sync<br/>open #3886"]
@@ -74,7 +74,7 @@ flowchart TB
     nperformance_budget["Performance budget, no fixed system limit, settings-raisable caps<br/>open #1488"]
     nexternal_monitoring["External monitoring heartbeat from settings<br/>open #2734"]
     nidentity_rls["Identity RLS without permissive read policies<br/>open #2948"]
-    noffline_install["Offline install package, explicit-failure rollback<br/>open #4030"]
+    noffline_install["Offline install package, explicit-failure rollback<br/>merged"]
     nbackup_restore["Backup on by default, restore drill, time consistency<br/>open #841"]
     nmerge_gates["Exact-head merge gates, generated hot files, migration reservation<br/>merged"]
     ncode_quality_gates["Behaviour tests, coverage, dead-code and giant-file gates<br/>open #3744"]
@@ -139,4 +139,4 @@ flowchart TB
 | Platform and data | Behaviour tests, coverage, dead-code and giant-file gates | open | #3744 |
 | Platform and data | Unified packages, lockfiles and Dependabot coverage | open | #849 |
 
-Components: 53 (24 merged, 29 open).
+Components: 53 (25 merged, 28 open).

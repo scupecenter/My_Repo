@@ -4,7 +4,7 @@ import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { decodeFilter } from '@/api/views';
 import { server } from '@/mocks/server';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { Dashboard } from './Dashboard';
 
 // ECharts draws in the browser; here the chart is a placeholder.
@@ -57,7 +57,7 @@ describe('Dashboard unified filter', () => {
     await u.click(screen.getByTestId('filter-advanced'));
     const dlg = await screen.findByTestId('filter-dialog');
     await u.click(within(dlg).getByTestId('filter-add-group'));
-    await u.selectOptions(within(dlg).getByTestId('filter-group-0-cond-0-field'), 'overall_status');
+    await pickSelect(u, within(dlg).getByTestId('filter-group-0-cond-0-field'), 'overall_status');
     await u.click(within(dlg).getByTestId('filter-dialog-submit'));
     await waitFor(() => expect(seen.some((x) => x.path.endsWith('/dashboard'))).toBe(true));
     expect(decodeFilter(seen[seen.length - 1]!.filter)).toEqual({ op: 'and', items: [{ op: 'or', items: [{ field: 'overall_status', operator: 'is', value: 'not_started' }] }] });

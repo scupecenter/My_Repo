@@ -8,6 +8,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { Select } from '@/components/ui/Select';
 
 /**
  * Settings > Connect > Meetings (M3 of the 2026-12-02 communication program; migration 2120, contract 0.15.2120). OFF by default:
@@ -43,10 +44,10 @@ export function MeetingsSettings() {
       {toggle('allow_join_links', 'metset-join', 'metset.join', 'metset.join_note')}
       {toggle('allow_maybe', 'metset-maybe', 'metset.maybe', 'metset.maybe_note')}
       <label className="flex items-center gap-2 text-sm">{t('metset.minutes_edit')}
-        <select className="input" data-testid="metset-minutes-edit" disabled={ro || !v.enabled} value={v.minutes_edit} onChange={(e) => patch({ minutes_edit: e.target.value as MeetingFeatures['minutes_edit'] })}>
+        <Select className="input" data-testid="metset-minutes-edit" disabled={ro || !v.enabled} value={v.minutes_edit} onChange={(e) => patch({ minutes_edit: e.target.value as MeetingFeatures['minutes_edit'] })}>
           <option value="organizer">{t('metset.minutes_organizer')}</option>
           <option value="participants">{t('metset.minutes_participants')}</option>
-        </select></label>
+        </Select></label>
       <p className="text-xs text-mute" data-testid="metset-updated">
         {cur.updated_by && cur.updated_at ? t('threads.updated', { name: cur.updated_by.display_name, when: fmtDateTime(cur.updated_at, i18n.language === 'ar' ? 'ar' : 'en') }) : t('threads.never')}
       </p>

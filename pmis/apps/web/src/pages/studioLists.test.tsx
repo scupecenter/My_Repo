@@ -4,7 +4,7 @@ import { Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { api } from '@/api/client';
 import { resetWorkflowEditorMock } from '@/mocks/handlers.workflowEditor';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { SettingsRoutes } from './settings/Settings';
 
 /** Workflow Studio lists: three tables, search, filters, sort, inline edit with one saved batch, the unsaved warning. */
@@ -39,9 +39,9 @@ describe('Workflow Studio lists', () => {
     expect(screen.queryByTestId('studio-trow-A1')).toBeNull();
     expect(screen.getByTestId('studio-trow-B2')).toBeInTheDocument();
     await u.clear(screen.getByTestId('studio-search'));
-    await u.selectOptions(screen.getByTestId('studio-filter-ms'), 'MS2');
+    await pickSelect(u, screen.getByTestId('studio-filter-ms'), 'MS2');
     expect(screen.queryByTestId('studio-trow-A1')).toBeNull();
-    await u.selectOptions(screen.getByTestId('studio-filter-ms'), '');
+    await pickSelect(u, screen.getByTestId('studio-filter-ms'), '');
     await u.click(screen.getByTestId('studio-sort-code'));
     await u.click(screen.getByTestId('studio-sort-code'));
     expect(screen.getByTestId('studio-sort-code').closest('th')).toHaveAttribute('aria-sort', 'descending');
@@ -106,7 +106,7 @@ describe('Workflow Studio lists', () => {
     await u.click(screen.getByTestId('studio-select-B2'));
     expect(screen.getByTestId('studio-bulk-count')).toHaveTextContent('2 selected');
     expect(screen.getByTestId('studio-bulk-apply')).toBeDisabled();           // nothing chosen to change yet
-    await u.selectOptions(screen.getByTestId('studio-bulk-counts'), 'no');
+    await pickSelect(u, screen.getByTestId('studio-bulk-counts'), 'no');
     expect(screen.getByTestId('studio-bulk-apply')).toBeEnabled();
     await u.click(screen.getByTestId('studio-bulk-apply'));
     await reasonAndSave(u);

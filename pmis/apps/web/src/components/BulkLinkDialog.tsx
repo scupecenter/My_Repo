@@ -5,6 +5,7 @@ import type { RegisterLink } from '@/api/p4c';
 import type { RegisterField } from '@/api/types';
 import { fieldLabel } from './RegisterFields';
 import { RecordLinkSelect } from './P4cPanels';
+import { Select } from '@/components/ui/Select';
 
 /** The one site every picked record belongs to, or null when they differ (then the picker lists every record the caller may link to). */
 export function commonSiteId(records: { site_id?: string | null }[]): string | null {
@@ -34,10 +35,10 @@ export function BulkLinkDialog({ open, registerKey, count, siteId, links, fields
           <Dialog.Title className="font-bold">{t('registers.bulk_link_title', { count })}</Dialog.Title>
           <Dialog.Description className="text-sm text-mute">{t('registers.bulk_link_hint')}</Dialog.Description>
           <label htmlFor="bulk-link-field" className="text-sm font-semibold">{t('registers.bulk_link_field')}</label>
-          <select id="bulk-link-field" data-testid="bulk-link-field" className="input" value={code} onChange={(e) => { setCode(e.target.value); setValue(null); }}>
+          <Select id="bulk-link-field" data-testid="bulk-link-field" className="input" value={code} onChange={(e) => { setCode(e.target.value); setValue(null); }}>
             <option value="">{t('registers.bulk_set_pick')}</option>
             {links.map((l) => <option key={l.field} value={l.field}>{label(l.field)}</option>)}
-          </select>
+          </Select>
           {link && (
             <RecordLinkSelect key={code} registerKey={registerKey} field={code} siteId={siteId} value={value} onChange={setValue} editable
               targetLabel={link.target_register || link.target_source || undefined} />

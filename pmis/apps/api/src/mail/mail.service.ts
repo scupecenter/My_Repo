@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy, Optional } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
@@ -16,6 +16,7 @@ import { SmtpError, smtpSend } from './smtp';
 import type { UserMailPort } from '../common/user-mail.port';
 import { renderTemplate } from '../template-engine/template-engine';
 import { getTransport, runtimeTransport, saveTransport, smtpFromTransport } from '../db/transport-settings';
+import { SelfHealingService } from '../integrations/self-healing/self-healing.service';
 import { redactString } from '../common/redact';
 
 /** One mail. `kind` is a lower-case code (for example `identity.email_verify`); `security_alert` is reserved for the database. */
@@ -56,7 +57,7 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
   private busy: Promise<unknown> | null = null;
   private readonly cfg: MailConfig;
 
-  constructor(private readonly db: DbService, @Inject(APP_CONFIG) private readonly config: AppConfig, private readonly runs: JobRunsService) {
+  constructor(private readonly db: DbService, @Inject(APP_CONFIG) private readonly config: AppConfig, private readonly runs: JobRunsService, @Optional() private readonly selfHealing?: SelfHealingService) {
     this.cfg = config.mail ?? { enabled: false, host: '', port: 587, tls: 'starttls', fromAddress: '', fromHeader: '', rejectUnauthorized: true, timeoutMs: 15_000, heloName: 'sham.localdomain' };
   }
 
@@ -163,6 +164,11 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
 
   /** One attempt. Never throws; the outcome goes to mail_mark. */
   private async deliver(m: { id: string; kind: string; to_address: string; subject: string; body_text: string }, cfg: MailConfig = this.cfg): Promise<{ outcome: 'sent' | 'logged' | 'failed' | 'rejected' | 'suppressed'; error: string | null; messageId: string | null }> {
+    // 03: claim-time unified suppression (enqueue trigger is the first line).
+    if (this.selfHealing && !m.kind.startsWith('security_alert')
+        && await this.selfHealing.isSuppressed('mail_send', 'email', m.to_address)) {
+      return { outcome: 'suppressed', error: 'suppressed', messageId: null };
+    }
     // 99985 suppression before sending: checked at claim time as well as at
     // enqueue (trigger), so an address suppressed while queued never sends.
     // A missing door (migration not yet applied) fails open to today's
@@ -189,7 +195,14 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
       return { outcome: 'sent', error: null, messageId: r.messageId };
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'failed';
-      return { outcome: e instanceof SmtpError && e.permanent ? 'rejected' : 'failed', error: this.scrub(msg, cfg), messageId: null };
+      const permanent = e instanceof SmtpError && e.permanent;
+      // 03: a permanent SMTP rejection feeds the unified suppression list
+      // (the #4375 mail-bounce webhook remains the provider-feedback door).
+      if (permanent && this.selfHealing) {
+        await this.selfHealing.recordSendFailure('mail_send', 'email', m.to_address,
+          'hard_bounce', 'smtp', this.scrub(msg, cfg), m.id);
+      }
+      return { outcome: permanent ? 'rejected' : 'failed', error: this.scrub(msg, cfg), messageId: null };
     }
   }
 
