@@ -1,15 +1,16 @@
-import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Query, Res } from "@nestjs/common";
+import { Body, Controller, Get, Headers, HttpCode, Optional, Param, Post, Put, Query, Res } from "@nestjs/common";
 import { ExternalCall } from '../common/decorators';
 import type { Response } from "express";
 import type { AuthContext } from "../auth/auth.types";
 import { Auth } from "../auth/decorators";
 import { etagHeader } from "../common/etag";
 import { AiService, type AiState } from "../ai/ai.service";
+import { AiRegistry81Service } from "../ai/ai-registry81.service";
 
 /** Contract 0.15.1661 (migration 1661): GET and PUT /settings/ai (the AI connection, access off by default: no read, no write), PUT /settings/ai/key (one provider key per provider, write-only), GET /settings/ai/calls (the per-use audit). Contract 0.15.9735 (migration 9735): PUT /settings/ai/semantic (the semantic index's per-source doors and chunking knobs). */
 @Controller()
 export class AiSettingsController {
-  constructor(private readonly svc: AiService) {}
+  constructor(private readonly svc: AiService, @Optional() private readonly registry81?: AiRegistry81Service) {}
 
   @Get("settings/ai")
   async get(@Res({ passthrough: true }) res: Response): Promise<AiState> {
@@ -104,5 +105,29 @@ export class AiSettingsController {
   @Get("settings/ai/calls")
   async calls(@Query("day") day: string | undefined): Promise<{ items: unknown[] }> {
     return this.svc.callsOfDay(day);
+  }
+
+  /** Item 81 (decision 551): posture + citation/eval enforcement settings (flag OFF by default). */
+  @Get("settings/ai/registry81")
+  async registry81State() {
+    return this.registry81!.state();
+  }
+
+  /** Item 81: one AI run with its cited records, HITL approvals, review flags and audit rows. */
+  @Get("settings/ai/runs/:id/links")
+  async runLinks(@Param("id") id: string) {
+    return this.registry81!.runLinks(id);
+  }
+
+  /** Item 81: the open citation review queue (admin). */
+  @Get("settings/ai/review-flags")
+  async reviewFlags() {
+    return this.registry81!.reviewFlags();
+  }
+
+  @Post("settings/ai/review-flags/:id/resolve")
+  @HttpCode(200)
+  async reviewResolve(@Param("id") id: string, @Body() body: { resolution?: string }) {
+    return this.registry81!.reviewResolve(id, String(body?.resolution ?? "").slice(0, 1000));
   }
 }

@@ -200,8 +200,8 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 ## 5. Appendix: every foreign key (parent, then children)
 
 <!-- generated:fk-appendix:start -->
-Generated from the 1072 migration folders under `pmis/apps/api/prisma/migrations` on main
-(753 tables, 1145 foreign keys) by
+Generated from the 1081 migration folders under `pmis/apps/api/prisma/migrations` on main
+(761 tables, 1152 foreign keys) by
 `pmis/tools/quality/architecture/generate-diagrams.mjs`; CI regenerates it on
 every push to main and fails on drift. The part in brackets is the
 referencing column(s). Do not hand-edit between the markers.
@@ -209,7 +209,7 @@ referencing column(s). Do not hand-edit between the markers.
 - **admin_overrides**: `site_gate_state` (historical_open_override)
 - **ai48_records**: `ai48_events` (record_id), `ai48_outbox` (record_id)
 - **ai_ask_sessions**: `ai_ask_turns` (session_id)
-- **ai_calls**: `ai_ask_turns` (call_id), `ai_eval_reviews` (call_id), `ai_feedback` (call_id)
+- **ai_calls**: `ai_ask_turns` (call_id), `ai_cited_records` (call_id), `ai_eval_reviews` (call_id), `ai_feedback` (call_id), `ai_hitl_approvals` (call_id), `ai_review_flags` (call_id)
 - **ai_eval_runs**: `ai_eval_reviews` (run_id)
 - **alert_rules**: `alert_rule_fires` (rule_id), `alert_rule_runs` (rule_id)
 - **announcement_recipients**: `announcement_responses` (announcement_id,user_id)
@@ -220,7 +220,7 @@ referencing column(s). Do not hand-edit between the markers.
 - **attachment_profiles**: `attachments` (profile_key)
 - **attachments**: `attachment_downloads` (attachment_id), `attendance_field_links` (ehs_attachment_id)
 - **attendance_entries**: `attendance_adjustments` (entry_id), `attendance_field_links` (entry_id)
-- **audit_log**: `audit_field_changes` (audit_id), `audit_log_chain` (audit_id)
+- **audit_log**: `ai_cited_records` (audit_log_id), `ai_hitl_approvals` (audit_log_id), `ai_review_flags` (audit_log_id), `audit_field_changes` (audit_id), `audit_log_chain` (audit_id)
 - **automation_flows**: `automation_flow_fires` (rule_id)
 - **baseline_versions**: `baseline_entries` (version_id), `pmo_baseline_cost_matches` (version_id), `pmo_baseline_costs` (version_id), `pmo_change_requests` (baseline_version_id), `pmo_schedule_runs` (baseline_version_id)
 - **change_requests**: `site_scope_exceptions` (change_request_id)
@@ -230,6 +230,7 @@ referencing column(s). Do not hand-edit between the markers.
 - **company_document_types**: `company_documents` (type_code)
 - **company_onboarding_items**: `company_onboarding` (item_code)
 - **connect_meeting_artifacts**: `connect_meeting_action_items` (artifact_id)
+- **connect_meeting_decisions**: `m365_decision_queue` (decision_id)
 - **connect_meetings**: `connect_meeting_action_items` (meeting_id), `connect_meeting_artifacts` (meeting_id), `connect_meeting_decisions` (meeting_id), `connect_meeting_participants` (meeting_id), `connect_thread_contexts` (meeting_id), `google_meet_meeting_links` (meeting_id), `steering_meeting_links` (meeting_id), `teams_meeting_links` (meeting_id), `zoom_decision_links` (connect_meeting_id), `zoom_meetings` (connect_meeting_id), `zoom_sync_queue` (connect_meeting_id)
 - **contract_schemas**: `contract_schema_versions` (key)
 - **daily_plan_row_needs**: `pmo_requests` (need_id)
@@ -273,10 +274,11 @@ referencing column(s). Do not hand-edit between the markers.
 - **link_types**: `record_links` (link_type)
 - **list_catalogues**: `list_catalogues` (parent_catalogue), `list_values` (catalogue_code), `master_columns` (list_catalogue), `register_fields` (list_catalogue), `template_task_fields` (list_catalogue)
 - **list_values**: `list_values` (parent_value_id)
+- **m365_file_links**: `m365_decision_queue` (link_id)
 - **mail_accounts**: `mail_account_secrets` (account_id), `mail_messages` (account_id), `mail_sync_log` (account_id)
 - **mail_messages**: `mail_message_attachments` (message_id)
 - **mail_shared_inboxes**: `mail_shared_items` (inbox_id), `mail_shared_members` (inbox_id)
-- **marketplace_releases**: `marketplace_requests` (release_id)
+- **marketplace_releases**: `connect_mobile_build_files` (release_id), `marketplace_requests` (release_id)
 - **master_columns**: `master_header_aliases` (letter), `template_task_fields` (master_col)
 - **master_reconciliation_runs**: `hrf_stage_marks` (run_id), `import_uploads` (run_id), `master_reconciliation_diffs` (run_id), `master_reconciliation_rows` (run_id), `mi_apply_jobs` (run_id)
 - **matrix_cells**: `matrix_cell_assignees` (cell_id)

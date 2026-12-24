@@ -1,4 +1,4 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client";
 import { ProblemException } from "../common/problem";
 import { z } from "zod";
@@ -26,6 +26,8 @@ import {
 import { aiCostSpentThisMonth, aiCostSpentToday, aiPlatformCallerContext, hardCostRefusal, settledCallCost, worstCaseCallEstimate } from "./ai-platform-context";
 import { SyslogService } from "../db/syslog.service";
 import { visualSettingsBody } from "./ai-visual";
+import { AiRegistry81Service } from "./ai-registry81.service";
+import { candidateGate81 } from "./ai-registry81.rules";
 
 // One feature list for the whole AI system (union of the ask, memory/semantic and report carriers):
 // every switch lives in ai.config.features, off by default, and no carrier's save may drop another's.
@@ -223,6 +225,7 @@ export class AiService {
     private readonly access: AccessService,
     private readonly stepUp: StepUpService,
     private readonly syslog: SyslogService,
+    @Optional() private readonly registry81?: AiRegistry81Service,
   ) {}
 
   private async one<T>(sql: Prisma.Sql): Promise<T> {
@@ -284,9 +287,20 @@ export class AiService {
       const before = candidateFingerprint({ provider: cur.provider, local_model: cur.providers.local.default_model, external_model: cur.providers.external.default_model, prompt_version: curGov.versioning.prompt_version, agent_version: curGov.versioning.agent_version });
       const after = candidateFingerprint({ provider: body.provider, local_model: body.providers.local.default_model, external_model: body.providers.external.default_model, prompt_version: governance.versioning.prompt_version, agent_version: governance.versioning.agent_version });
       if (before !== after) {
-        const latest = await this.one<{ gate: string } | null>(Prisma.sql`SELECT ai_eval_latest(${after}::text) AS r`);
+        const latest = await this.one<{ gate: string; total?: number; passed?: number; pass_rate?: number;
+          by_category?: { category: string; total: number; passed: number; pass_rate: number }[] } | null>(
+          Prisma.sql`SELECT ai_eval_latest(${after}::text) AS r`);
         if (!latest || latest.gate !== "pass")
           throw new ProblemException(422, "validation_failed", { detail: "Evaluation gate: run the golden sets against this candidate (POST /settings/ai/eval with candidate) and pass before activating a model/prompt/provider change." });
+        // Item 81: while the layer is on, the candidate run must also clear
+        // the overall + per-category thresholds (citations/refusal/RLS/masking).
+        if (this.registry81) {
+          const refusal = candidateGate81(await this.registry81.settings(), {
+            gate: latest.gate, total: latest.total ?? 0, passed: latest.passed ?? 0,
+            pass_rate: Number(latest.pass_rate ?? 0), by_category: latest.by_category ?? [],
+          });
+          if (refusal) throw new ProblemException(422, "validation_failed", { detail: `Evaluation gate (item 81): ${refusal}.` });
+        }
       }
     }
     const providers = {
@@ -577,11 +591,21 @@ export class AiService {
       review,
       results: results.map((r) => ({ id: r.id, category: r.category ?? "custom", pass: r.pass, failures: r.failures, call_id: r.call_id ?? null })),
     })}::jsonb) AS r`);
+    // Item 81: thresholds + regression vs the previous run of the same set;
+    // a regression emits ai.eval_regressed and names the rollback prompt
+    // version. Inert (null) while the flag is OFF.
+    const verdict81 = this.registry81 ? await this.registry81.evalAfterRun({
+      run_id: run.id, set_id: set?.id ?? null,
+      summary: { total: gate.total, passed: gate.passed, pass_rate: gate.pass_rate,
+                 by_category: evalByCategory(results) },
+      prompt_versions: gov.versioning.prompt_versions,
+    }) : null;
     if (gov.evaluation.block_on_fail && gate.gate === "fail" && !gate.borderline)
       throw new ProblemException(422, "validation_failed", { detail: `Evaluation gate failed: pass rate ${gate.pass_rate} is below ${gate.min_pass_rate}. Run ${run.id} recorded.` });
     return {
       ...gate, run_id: run.id, fingerprint, set_id: set?.id ?? null, set_version: set?.version ?? null,
       by_category: evalByCategory(results), review_queued: run.reviews,
+      ...(verdict81 ? { registry81: verdict81 } : {}),
       results: results.map((r) => ({ id: r.id, category: r.category ?? "custom", pass: r.pass, failures: r.failures, call_id: r.call_id ?? null })),
     };
   }
