@@ -2904,6 +2904,310 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/integrations/connections/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The connector activation templates
+         * @description 0.15.99999.
+         */
+        get: operations["listConnectorTemplates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/connections/subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * All webhook subscriptions with expiry
+         * @description 0.15.99999.
+         */
+        get: operations["listWebhookSubscriptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/connections/expiry-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check credential and subscription expiries (reason, audited)
+         * @description 0.15.99999.
+         */
+        post: operations["checkConnectorExpiries"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/connections/{key}/apply-template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply a connector template (disabled until the smoke gate passes)
+         * @description 0.15.99999.
+         */
+        post: operations["applyConnectorTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/connections/{key}/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Connector health: state, last success, errors, subscriptions, events
+         * @description 0.15.99999.
+         */
+        get: operations["getConnectorHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/connections/{key}/smoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run the Smoke Test Gate (reason, audited)
+         * @description 0.15.99999.
+         */
+        post: operations["runConnectorSmokeGate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/connections/{key}/smoke-test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run the Smoke Test Gate (real test, scopes, expiry, webhook) without enabling
+         * @description Unified activation framework (points 11-12).
+         */
+        post: operations["smokeTestIntegrationConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/connections/{key}/activation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enable immediately, only when the Smoke Test Gate passes
+         * @description Unified activation framework (points 11-12).
+         */
+        post: operations["enableIntegrationConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/connections/{key}/webhook/renew": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register or renew the webhook subscription with the provider
+         * @description Unified activation framework (points 11-12).
+         */
+        post: operations["renewIntegrationConnectionWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/teams/subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register/renew Teams Graph webhook subscriptions (reason, audited)
+         * @description 0.15.99999.
+         */
+        post: operations["registerTeamsSubscriptions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/google-meet/oauth/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Google Meet OAuth connect (reason, audited)
+         * @description 0.15.99999.
+         */
+        post: operations["startGoogleMeetOauth"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/google-meet/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import/sync Google Meet links and attendance (reason, audited)
+         * @description 0.15.99999.
+         */
+        post: operations["syncGoogleMeet"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/google-meet/imported": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Imported Google Meet meetings with attendance
+         * @description 0.15.99999.
+         */
+        get: operations["listGoogleMeetImported"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/google-meet/oauth/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Google Meet OAuth callback (signed state)
+         * @description 0.15.99999.
+         */
+        get: operations["googleMeetOauthCallback"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/connect-policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Connect admin policies (file size, retention, link previews, push)
+         * @description 0.15.99999.
+         */
+        get: operations["getConnectPolicies"];
+        /**
+         * Set Connect admin policies (reason, step-up, If-Match, audited)
+         * @description 0.15.99999.
+         */
+        put: operations["setConnectPolicies"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/integrations/connections/{key}/events": {
         parameters: {
             query?: never;
@@ -3321,7 +3625,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Graph subscription validation handshake
+         * @description 0.15.99999. Public. Echoes the validationToken as plain text.
+         */
+        get: operations["validateTeamsSubscription"];
         put?: never;
         /**
          * Inbound team channel webhook (public, HMAC-signed)
@@ -16027,7 +16335,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Save unified rule-engine switches, priorities and silent-failure thresholds (admin.settings edit, reason, audited) */
+        /**
+         * Save unified rule-engine switches, priorities and silent-failure thresholds (admin.settings edit, reason, audited)
+         * @description Saves the tower switches (enabled, silent-failure detection, admin notification), the stale thresholds and scan interval, and each rule engine's enabled flag and priority. Requires admin.settings edit and a reason; the change is audited.
+         */
         put: operations["saveAutomationTowerSettings"];
         post?: never;
         delete?: never;
@@ -16045,7 +16356,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Switch a registered job or loop on or off (admin.settings edit, reason, audited) */
+        /**
+         * Switch a registered job or loop on or off (admin.settings edit, reason, audited)
+         * @description Activates or deactivates one registered automation job or loop by its code. Requires admin.settings edit and a reason; the change is audited.
+         */
         post: operations["toggleAutomationTowerJob"];
         delete?: never;
         options?: never;
@@ -16062,7 +16376,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Retry a registered job now (admin.settings edit, reason, audited) */
+        /**
+         * Retry a registered job now (admin.settings edit, reason, audited)
+         * @description Runs one registered automation job immediately by its code, outside its normal cadence. Requires admin.settings edit and a reason; the run is audited.
+         */
         post: operations["retryAutomationTowerJob"];
         delete?: never;
         options?: never;
@@ -16079,7 +16396,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Run the silent-failure scan now (admin.settings edit, reason, audited) */
+        /**
+         * Run the silent-failure scan now (admin.settings edit, reason, audited)
+         * @description Runs the silent-failure scan immediately, checking job heartbeats and connector freshness against the saved thresholds. Requires admin.settings edit and a reason; the scan is audited.
+         */
         post: operations["runAutomationTowerSilentScan"];
         delete?: never;
         options?: never;
@@ -22423,6 +22743,112 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
+    "/settings/connect-mobile-google-services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Enter or clear google-services.json for Connect Mobile (0.15.12350)
+         * @description 0.15.12350. The Android client file from the Firebase project, entered by an admin in
+         *     Settings > Connect > Mobile, validated (project id + package name), sealed with AES-256-GCM
+         *     before storage and never returned; `google_services_json: null` clears it. Reason and
+         *     step-up required. Audited `connect_mobile_build_secret_update`; the non-secret project and
+         *     package metadata is mirrored into `notifications.googleServices` in the settings contract.
+         */
+        put: operations["setConnectMobileGoogleServices"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/connect-mobile-ios-signing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Enter or clear Connect Mobile iOS release signing (0.15.12350)
+         * @description 0.15.12350. The iOS distribution certificate (.p12, base64, with its password) and the
+         *     provisioning profile (.mobileprovision, base64), entered by an admin in
+         *     Settings > Connect > Mobile, validated, sealed with AES-256-GCM before storage and never
+         *     returned; a null item clears it, an absent item is left unchanged. Reason and step-up
+         *     required. Audited `connect_mobile_build_secret_update`; non-secret metadata (fingerprint,
+         *     expiry, profile name) is mirrored into `release.ios` in the settings contract. With nothing
+         *     stored the iOS build stays the unsigned test file.
+         */
+        put: operations["setConnectMobileIosSigning"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/connect-mobile-test": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get?: never;
+        /** Test one entered Connect Mobile item against its real service (0.15.9985) */
+        post: operations["testConnectMobile"];
+        put?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/settings/connect-mobile-test-send": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get?: never;
+        /** Send one real test push to the admin's own devices (0.15.9985) */
+        post: operations["testSendConnectMobilePush"];
+        put?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/settings/connect-mobile-build": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        /** The Connect Mobile release-build configuration (0.15.9985) */
+        get: operations["getConnectMobileBuild"];
+        /** Enter the Connect Mobile release-build configuration and token (0.15.9985) */
+        put: operations["setConnectMobileBuild"];
+        post?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/settings/connect-mobile-build/dispatch": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get?: never;
+        /** Start a Connect Mobile release build from the sealed inventory (0.15.9985) */
+        post: operations["dispatchConnectMobileBuild"];
+        put?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/connect-mobile/build-inventory": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get?: never;
+        /** The build runner exchanges its one-time token for the sealed inventory (0.15.9985) */
+        post: operations["connectMobileBuildInventory"];
+        put?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/settings/connect-mobile-signing-key/delete": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get?: never;
+        /** Delete the persisted Android signing key (reason, step-up, audited) */
+        post: operations["deleteConnectMobileSigningKey"];
+        put?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/connect-mobile/build-release": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get?: never;
+        /** The finished build registers its file in the App Marketplace (raw bytes) */
+        post: operations["connectMobileBuildRelease"];
+        put?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/connect-mobile/app-releases/{platform}/download": {
+        parameters: { query?: never; header?: never; path: { platform: "android" | "ios" }; cookie?: never };
+        /** Download the enabled marketplace build file of one platform */
+        get: operations["downloadConnectMobileAppRelease"];
+        put?: never; post?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
     };
     "/settings/meeting-carry-over": {
         parameters: {
@@ -68691,11 +69117,18 @@ export interface components {
             reason: string | null;
             replayed: boolean;
         };
+        ConnectMobileTestSendProvider: {
+            devices: number;
+            sent: number;
+            failed: number;
+            detail: string;
+        };
         ConnectMobilePushKeys: {
             apns_configured: boolean;
             fcm_configured: boolean;
-            apns_env_configured: boolean;
-            fcm_env_configured: boolean;
+            google_services_configured?: boolean;
+            ios_certificate_configured?: boolean;
+            ios_profile_configured?: boolean;
             /** Format: date-time */
             updated_at: string | null;
             can_edit: boolean;
@@ -86468,6 +86901,520 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description The connections. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listConnectorTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listWebhookSubscriptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    checkConnectorExpiries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    applyConnectorTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getConnectorHealth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    runConnectorSmokeGate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    smokeTestIntegrationConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    enableIntegrationConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    renewIntegrationConnectionWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    registerTeamsSubscriptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    startGoogleMeetOauth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    syncGoogleMeet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listGoogleMeetImported: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    googleMeetOauthCallback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getConnectPolicies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setConnectPolicies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    validateTeamsSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -120054,6 +121001,149 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    setConnectMobileGoogleServices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    google_services_json: string | null;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved; the key state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectMobilePushKeys"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    setConnectMobileIosSigning: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    certificate_base64?: string | null;
+                    certificate_password?: string;
+                    provisioning_profile_base64?: string | null;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved; the key state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectMobilePushKeys"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    testConnectMobile: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody: { content: { "application/json": { provider: "apns" | "fcm" | "google_services" | "ios_signing" | "android_signing" | "build" } } };
+        responses: {
+            200: { headers: { [name: string]: unknown }; content: { "application/json": { provider: string; ok: boolean; detail: string; checked_at: string } } };
+            401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"]; 428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    testSendConnectMobilePush: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody?: never;
+        responses: {
+            200: { headers: { [name: string]: unknown }; content: { "application/json": { ok: boolean; apns: components["schemas"]["ConnectMobileTestSendProvider"]; fcm: components["schemas"]["ConnectMobileTestSendProvider"]; checked_at: string } } };
+            401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getConnectMobileBuild: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody?: never;
+        responses: {
+            200: { headers: { [name: string]: unknown }; content: { "application/json": { enabled: boolean; owner: string; repo: string; ref: string; server_url: string; android_workflow: string; ios_workflow: string; token_configured: boolean; can_edit?: boolean } } };
+            401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"];
+        };
+    };
+    setConnectMobileBuild: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody: { content: { "application/json": { enabled: boolean; owner: string; repo: string; ref: string; server_url: string; android_workflow: string; ios_workflow: string; token?: string | null; reason: string } } };
+        responses: {
+            200: { headers: { [name: string]: unknown }; content: { "application/json": Record<string, never> } };
+            401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"]; 428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    dispatchConnectMobileBuild: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody: { content: { "application/json": { platform: "android" | "ios"; reason: string } } };
+        responses: {
+            200: { headers: { [name: string]: unknown }; content: { "application/json": { platform: string; dispatched: boolean; workflow: string; ref: string } } };
+            401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"]; 422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    connectMobileBuildInventory: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody: { content: { "application/json": { token: string; platform: "android" | "ios"; oidc_token: string } } };
+        responses: {
+            200: { headers: { [name: string]: unknown }; content: { "application/json": Record<string, never> } };
+            403: components["responses"]["Forbidden"]; 422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteConnectMobileSigningKey: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody: { content: { "application/json": components["schemas"]["WithReason"] } };
+        responses: {
+            200: { headers: { [name: string]: unknown }; content: { "application/json": Record<string, never> } };
+            401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    connectMobileBuildRelease: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody: { content: { "application/octet-stream": string } };
+        responses: {
+            200: { headers: { [name: string]: unknown }; content: { "application/json": Record<string, never> } };
+            403: components["responses"]["Forbidden"]; 422: components["responses"]["Unprocessable"];
+        };
+    };
+    downloadConnectMobileAppRelease: {
+        parameters: { query?: never; header?: never; path: { platform: "android" | "ios" }; cookie?: never };
+        requestBody?: never;
+        responses: {
+            200: { headers: { [name: string]: unknown }; content: { "application/octet-stream": string } };
+            401: components["responses"]["Unauthorized"]; 403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     getMeetingCarryOver: {

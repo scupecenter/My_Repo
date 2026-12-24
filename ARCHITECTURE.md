@@ -123,17 +123,17 @@ The checks GitHub requires for `main` are listed in [Contributing](CONTRIBUTING.
 
 ## 8. Numbers and how to recount them
 
-<!-- architecture-snapshot: {"migrations": 1068, "mirrors": 1068, "models": 241, "enums": 35, "paths": 2309, "operations": 2877, "apiDirs": 135, "webPages": 468, "apiTests": 870, "webTests": 729} -->
+<!-- architecture-snapshot: {"migrations": 1070, "mirrors": 1070, "models": 241, "enums": 35, "paths": 2319, "operations": 2888, "apiDirs": 135, "webPages": 468, "apiTests": 871, "webTests": 730} -->
 | Fact | Value on 2026-12-23 | Recount |
 |---|---|---|
-| Prisma migrations | 1068 folders, highest `999945` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
-| SQL mirrors | 1068 files, highest `999945` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
+| Prisma migrations | 1070 folders, highest `99999` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
+| SQL mirrors | 1070 files, highest `99999` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
 | Prisma models and enums | 241 and 35 | `grep -c '^model ' pmis/apps/api/prisma/schema.prisma` |
-| API paths and operations | 2309 and 2877 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
-| API module folders | 135 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
+| API paths and operations | 2319 and 2888 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
+| API module folders | 133 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
 | Web pages | 468 entries in `pmis/apps/web/src/pages` | `ls pmis/apps/web/src/pages \| wc -l` |
-| API test files | 870 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
-| Web test files | 729 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
+| API test files | 871 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
+| Web test files | 730 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
 
 These numbers are recounted by the architecture gate
 (`pmis/tools/quality/architecture/check-architecture.mjs`, C4-20261215-02);
@@ -142,9 +142,9 @@ the same pull request, or the gate fails.
 
 The contract version is the `version:` line (line 4) of `pmis/contracts/openapi.yaml`. Each change adds a line to the Versions list inside it; the highest number in that list is the current contract.
 
-## 9. Latest audit state (2026-12-23)
+## 9. Latest audit state (2026-12-24)
 
-Refreshed from live GitHub state on 2026-12-23 (snapshot `main` `b3c5b6349e3bc55088306d1835cd6f81359a6ec9`, before this descriptive update). Coding is complete and uploaded for **34 of 34** coding items, with 0 remaining by the coding/uploaded criterion. Checking, merging and operational acceptance continue separately in parallel; coding-complete and uploaded is not merged and is not operationally accepted. The former agreed scope 118 is closed (118 executed and 0 remaining, closed by merge with #4060), and the 54-item security and architecture-audit scope is 54 executed and pushed plus 0 remaining. The 68 SonarQube issues that failed the ratchet gate on `main` were fixed and merged in #4083 with the gate green on its exact head, and register two-perspectives #4068 merged. ARCH46-11, the `pmis/` to `sham/` rename (#3497), is coded and pushed and merges absolutely last after every carrier still editing inside `pmis/` (rebuilt over the final `main` if `main` moves first).
+**Current state (2026-12-24):** Merged on `main` `d50d95fb9783`: #4391 (db grants), #4390 and #4392 (main-red repairs) and #4320 (connector activation framework). Open: #4393 (Spectral warnings, merges first), #4394 (the six automation items: dynamic `RETRYABLE_CODES` with retry test and `job_runs` heartbeat, `approval_link_base` derived from `APP_PUBLIC_URL`, connector `last_seen_at`, activation-readiness screen with Activate all, automation-suite dispatch completion, `lastNightlyKey` moved to the database). The 11-item Gemini list is registered in Master decisions 532-537; of it, the 4 new-coding items are the priority (Event Coverage Registry, Relationship & Trigger Impact View, settings-key matrix audit, E2E Business Simulation), executed complete with full features and settings and verified item by item before review. Merge order after #4393/#4394: #4380, #4268, #4303, #4272, #4302, #1812, #4330, #4066, #4058, duplicates closed only on 100% proof, #3497 absolutely last. `enforce_admins=true` is re-enabled once `main` is green, with a narrow bypass for the diagram bot (#4389). Live tests, ASVS 3, load and penetration testing run at the end of the work, after merging completes and the version is frozen, not now. The canonical Master record remains the source of truth for item ownership and status.
 
 What the audit changed in the picture: Steering Committee is merged on
 `main` above PMO (#4050), with committee decision links reading it (#3980 merged);

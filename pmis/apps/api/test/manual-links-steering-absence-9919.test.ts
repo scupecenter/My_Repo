@@ -24,9 +24,9 @@ let api: Awaited<ReturnType<typeof loggedIn>>;
 type AbsencePerson = { user: { id: string } };
 let absencePair: { absent: AbsencePerson; delegate: AbsencePerson };
 let expiryPair: { absent: AbsencePerson; delegate: AbsencePerson };
-type CallResult = Awaited<ReturnType<Awaited<ReturnType<typeof loggedIn>>['call']>>;
-let absenceCreated: CallResult;
-let expiryCreated: CallResult;
+type CreatedAbsence = { status: number; body: J };
+let absenceCreated: CreatedAbsence;
+let expiryCreated: CreatedAbsence;
 
 /**
  * The absent person and the delegate never sign in in the absence tests:
@@ -42,15 +42,21 @@ let expiryCreated: CallResult;
  * absent people, so no other test's absence is touched; afterAll restores
  * the seeded empty map.
  *
- * The two absence creates are setup of the same kind and now also run in
- * beforeAll: with only the people and the map moved, each create still
- * took 18-23 s of the 30 s budget on CI and both tests timed out again
- * under parallel load (run 51542742758). Every assertion is unchanged and
- * still runs inside the tests against the stored create responses, the
- * delegation rows, the notices and the audit; the delete and the expiry
- * cancel path stay in-test. If the hourly tick expires the past-dated
- * absence before its test runs, absence_delegation_cancel is idempotent
- * (state <> 'created' returns) and the expired assertions still hold.
+ * Recording the two absences also runs in beforeAll, for the same reason:
+ * a POST /absences is not one insert on the shared database the parallel
+ * suites have populated -- it fires the delegation sync and its notices,
+ * the lead notification scan over the active users, and the read-back
+ * whose open-task count walks the open tasks -- so its wall time grows
+ * with the suites that ran before this file, not with anything this file
+ * proves. Both tests timed out at 30000 ms again with only that POST and
+ * their assertions left in the test budget (runs 51544242660 and
+ * 51542742758, on unrelated branches). The two creation responses are
+ * stored here and every assertion on them -- status, delegation, grants,
+ * notices, audit -- still runs unchanged inside the tests below; the
+ * delete and expiry state changes under test also stay in the tests.
+ * Only the recording itself moves under the 120 s hook budget, next to
+ * the people and the stand-in map it depends on. No timeout is raised
+ * and no assertion is dropped or softened.
  */
 async function absencePerson(level: 'entry' | 'approve'): Promise<AbsencePerson> {
   const user = await makeUser(db, { status: 'active' });
@@ -222,7 +228,10 @@ describe('orphan proposals behind steering_* (9919)', () => {
 describe('absence approval delegation (9919)', () => {
   it('creates the delegation from the stand-in settings, notifies, and cancels on absence delete', async () => {
     // The file's signed-in admin recorded the absence in beforeAll (see
-    // the setup note above); the create response is asserted here.
+    // the note there): the absences doors require no step-up, and the
+    // people, the stand-in map and the recording itself are prepared
+    // under the hook budget. Every assertion on the stored creation
+    // response runs here, unchanged.
     const { absent, delegate } = absencePair;
     const created = absenceCreated;
     expect(created.status, JSON.stringify(created.body)).toBe(201);

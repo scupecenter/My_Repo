@@ -58,6 +58,9 @@ export interface DailyJobResult {
   /** 9734: expired ask sessions deleted by the daily ask-memory sweep (ITEM-ASK-MEMORY) */
   aiAskMemoryDeleted?: number;
   aiVisualExpired?: number;
+  /** 12644 (ARCH46-44): notifications archived / purged by the unified retention tick (setting notifications.retention) */
+  notificationsArchived?: number;
+  notificationsPurged?: number;
   /** 9735: index chunks the daily tombstone sweep removed because their source vanished */
   semanticTombstoned?: number;
 }
@@ -207,6 +210,9 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (visual > 0) result.aiVisualExpired = visual;
         const tombstoned = await this.semanticTombstones();
         if (tombstoned > 0) result.semanticTombstoned = tombstoned;
+        const retention = await this.notificationsRetention();
+        if (retention.archived > 0) result.notificationsArchived = retention.archived;
+        if (retention.purged > 0) result.notificationsPurged = retention.purged;
       }
       this.lastRun = { at: new Date(), result };
       await this.runs.finish(run, result ? 'ok' : 'skipped', result ? result.slaApplied + result.reminders + (result.snapshots ?? 0) + (result.contractorAlerts ?? 0) + (result.calendarReset ?? 0) : null, null,
@@ -748,6 +754,35 @@ Open the app or reply to this email to answer.
       return 0;
     }
     return n;
+  }
+
+  /**
+   * 12644 (ARCH46-44): the unified notifications retention tick, once a day with the daily job.
+   * One policy for every channel (in-app, email, push/mobile, sms, chat are deliveries of the same
+   * notification row): read rows archive after archive_after_days, archived rows purge after
+   * purge_after_days, unread rows are never auto-deleted and legal-hold kinds are exempt; the
+   * database door reads setting notifications.retention itself, audits the counts, and runs only
+   * as the signed notifications_retention job (or a System Admin). Registry code
+   * notifications_retention (Settings > Logs > Scheduler) pauses it like every tick; the setting's
+   * own enabled flag is the second switch. Idempotent: a second run the same day archives and
+   * purges nothing new. Never throws.
+   */
+  private async notificationsRetention(): Promise<{ archived: number; purged: number }> {
+    if (!(await this.jobEnabled('notifications_retention'))) return { archived: 0, purged: 0 };
+    let counts = { archived: 0, purged: 0 };
+    const n = await this.runs.run('notifications_retention', async (tx) => {
+      // ARCH46-44: migration 12644 seeds setting notifications.retention; the door reads it itself
+      // (a deleted setting leaves the tick disabled, never a direct settings-table write here).
+      const r = (await tx.$queryRaw<{ r: { archived?: number; purged?: number } }[]>`SELECT notifications_retention_tick() AS r`)[0]?.r;
+      counts = { archived: Number(r?.archived ?? 0), purged: Number(r?.purged ?? 0) };
+      return counts.archived + counts.purged;
+    });
+    if (n === null) {
+      this.log.warn('notifications retention tick failed');
+      await this.syslog.write('error', 'notifications retention tick failed', {});
+      return { archived: 0, purged: 0 };
+    }
+    return counts;
   }
 
   /** 9734: the daily sweep of expired ask sessions (owner working memory, 24-hour expiry); the turns go with them. Idempotent by nature. */
