@@ -11,6 +11,12 @@
 name: Merge gates
 
 on:
+  # Every carrier, whatever its base branch (no base filter, no path
+  # filter): the collision, ancestor-chain and hot-file steps below are
+  # pull_request steps and must actually run before merge, not after it.
+  # This check is not added to the 8 required contexts (owner decision
+  # 2026-12-22); it runs and reports, protection is unchanged.
+  pull_request:
   push:
     branches: [main]
   schedule:
@@ -26,8 +32,9 @@ permissions:
 # exact head of main. Superseded carrier runs may cancel.
 concurrency:
   group: merge-gates-${{ github.event_name }}-${{ github.ref }}
-  # Superseded runs cancel; the newest head runs the full gate.
-  cancel-in-progress: true
+  # Superseded carrier (pull_request) runs cancel; a run on main never
+  # cancels, so no failure on an exact main head can be hidden.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   merge-gate:

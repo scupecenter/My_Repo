@@ -50,8 +50,20 @@ reports blocks forever):
 - `Analyze (actions)`, `Analyze (javascript-typescript)`, `Analyze (python)` — CodeQL
   (`codeql.yml`, every push to `main`).
 - IaC (checkov), OWASP Dependency-Check (`security-extended.yml`, push to `main` only
-  when a package manifest/lockfile, a Dockerfile or a workflow changes), SonarQube,
-  Merge gate and Performance budgets.
+  when a package manifest/lockfile, a Dockerfile or a workflow changes), SonarQube
+  and Performance budgets.
+- `Merge gate (exact-head, ancestors, migrations, hot files)` (`merge-gates.yml`)
+  runs on every pull request (no base or path filter, so stacked carriers are
+  covered) and on push to `main`, but is **not** one of the 8 required contexts:
+  adding it to protection is a separate owner decision, taken only after main is
+  measured green on its exact head. Its pull-request steps (migration collisions
+  against main, ancestor-chain exact-head CI, hot/generated files) must run
+  before merge; before item 78 the workflow had no `pull_request` trigger and
+  those steps never ran. A merge-gate run on `main` is never cancelled by a
+  newer head (`cancel-in-progress` only for pull-request runs), so no failure
+  on an exact main head can be hidden; quality-tools and CodeQL keep
+  superseded-main cancellation, with the newest main head running their full
+  gate.
 
 ## Other protection settings
 
@@ -106,10 +118,11 @@ reports blocks forever):
   exactly why these contexts must not be made required (a path-skipped required check
   never reports).
 - `Regenerate diagrams and fail on drift` (architecture-diagrams) is likewise not a
-  required check: it does not run on pull requests at all. It runs on push to `main`
-  only when `pmis/docs/architecture/**`, `pmis/apps/api/prisma/migrations/**`,
-  `pmis/tools/quality/architecture/**` or its own workflow changes, plus nightly and on
-  manual dispatch, so diagram drift is caught on that main push or the nightly run.
+  required check: it does not run on pull requests at all. It runs on every push to
+  `main` (no path filter), plus nightly and on manual dispatch; on a main push it
+  regenerates and commits the diagrams back, and on schedule/dispatch drift fails
+  the job. The merge gate also runs the generated-file drift check on every pull
+  request and main push, so drift is caught before merge as well.
 
 
 ## Merge batches and superseded runs (2026-12-22)

@@ -2,7 +2,10 @@
 # (architecture model validity and drift), Knip (unused files,
 # exports and dependencies), jscpd (copy-paste clones) and Spectral (OpenAPI
 # contract), ast-grep (structural rules) and hadolint (Dockerfile lint)
-# on every pull request and push to main. SonarQube Community lives in
+# on every push to main and nightly, never on a pull request (owner
+# decision 2026-12-22: pull requests run only the 8 required checks; see
+# .github/BRANCH_PROTECTION.md). A red run on main is a repair item.
+# SonarQube Community lives in
 # sonar.yml since 2026-12-23: it starts after CI completes on main and
 # consumes the lcov artifacts CI uploaded for that exact commit instead of
 # re-running both test suites. Since 2026-12-16 every tool is a shrink-only
