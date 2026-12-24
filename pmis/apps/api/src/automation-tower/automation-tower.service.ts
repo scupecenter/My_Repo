@@ -6,7 +6,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { APP_CONFIG, type AppConfig } from '../config/config';
 import { problems } from '../common/problem';
 import { parse } from '../common/zod';
-import { DbService } from '../db/db.service';
+import { DbDoorService } from '../platform/db-door';
 import { DbCallService, readDoorNumber } from '../db/db-call.service';
 import { SettingsEngineService } from '../settings/settings-engine.service';
 import { AutomationFlowsService } from '../jobs/automation-flows.service';
@@ -51,7 +51,8 @@ export const RETRYABLE_CODES = [
  * settings_registry and written through the one settings-engine door
  * (decision 520 guardrail 2, no per-feature write door), alerts and
  * audit live in the database doors of migration 99962, every statement runs
- * through DbCallService in db/ (decision 520 area 4), and rule saves stay on
+ * through DbCallService in db/ (decision 520 area 4), the scheduled scan
+ * asks its job gate through the platform database door, and rule saves stay on
  * each engine's own door (see engine-adapters.ts).
  */
 @Injectable()
@@ -61,7 +62,7 @@ export class AutomationTowerService {
   private lastScanAt = 0;
 
   constructor(
-    private readonly db: DbService,
+    private readonly dbDoor: DbDoorService,
     private readonly door: DbCallService,
     private readonly settingsEngine: SettingsEngineService,
     private readonly access: AccessService,
@@ -92,7 +93,7 @@ export class AutomationTowerService {
       if (!cfg.enabled || !cfg.silent_enabled) return;
       if (Date.now() - this.lastScanAt < cfg.scan_interval_minutes * 60_000) return;
       this.lastScanAt = Date.now();
-      await gated(this.db, 'silent_failure_monitor', () => this.scanNow());
+      await gated(this.dbDoor.database(), 'silent_failure_monitor', () => this.scanNow());
     } catch (e) {
       this.log.warn(`silent failure scan failed: ${e instanceof Error ? e.message.split('\n')[0] : 'unknown'}`);
     }
