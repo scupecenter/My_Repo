@@ -15,6 +15,7 @@ info:
     - 0.15.99974 (2026-12-23, migration 99974, mirror `db/sql/99974_day0_sector_blueprints.sql`): Day-0 onboarding wizard (Settings > Client Setup > Day-0) over the 9962 setup steps plus positions/permissions, connectors with recorded connection tests, initial data and activation, with live verification, resumable state, full settings (`client.day0_wizard`), reason and audit, screen-only with no code or manual environment file; sector automation blueprints (Settings > Alerts > Sector blueprints, telecom first then general sectors) as rule/loop/escalation/report templates previewed before apply and applied as ordinary automation flows, with enable/disable/delete, full settings (`automation.sector_blueprints`, off by default) and audit, and no forced programme layer. Additive.
     - 0.15.99994 (2026-12-22, migration 99984, mirror `db/sql/99984_loop_activation_guard.sql`): safe activation for the four fail-closed scheduler loops (sales_readiness, ext_sync, jira_sync, approval_escalation), seeded OFF and never switched by the migration. `GET /settings/loop-activation` lists each loop with its prerequisites, missing keys, latest recorded test and can_activate; `POST /settings/loop-activation/{code}/tests` runs and records the activation test (reason, audited `loop_activation_test`, switches nothing); `PUT /settings/loop-activation/{code}` activates only with every prerequisite holding, a passing test in the last 24 hours, a reason, If-Match and a step-up (audited `loop_activation_update`), and refuses safely naming each missing condition otherwise; deactivation is always allowed with a reason. The generic `PUT /settings/job-registry` can no longer switch one of the four on. The approval_escalation tick now runs on the hourly step behind its registry switch.
     - 0.15.12612 (2026-12-22, migration 12612, mirror `db/sql/12612_client_branding_font_theme.sql`): client branding (white-label, Settings > Client Setup > Branding) gains `font_family` (`default`|`arabic_first`|`system`|`serif`, curated stacks shipped with the product, no external font fetched) and `default_theme` (`user`|`light`|`dark`|`system`, the theme a person with no choice of their own starts in; an explicit personal choice wins) inside the existing guarded `client.branding` setting. Both are optional on `PUT /settings/client-setup/branding` input (old clients keep saving; the database stores the defaults) and always present on the branding read and on the public `GET /ui/public/client-branding` fingerprint while it is served. Same door as 10860: System Admin or an all-regions delegate of `settings` edit, reason, step-up and If-Match, one `client_branding_update` audit row; reset to the built-in look is the same audited save with the defaults. No new table, key, permission or route. Additive, off by default.
+    - 0.15.99966 (2026-12-19, migration 99966, mirror `db/sql/99966_m365_files_sharepoint_onedrive.sql`; renumbered from the contested slot also claimed by #3804/#3345, keeping late lexicographic order after the external-integrations, Connect, job-registry and data-reset objects it binds, and before the 9998 definer-doors patch): SharePoint and OneDrive files through Microsoft Graph. Additive, off by default, admin-activated. Under `/settings/integrations/external/{kind}/files` (`kind` sharepoint or onedrive; System Admin, reason on writes, audited): connection `test` and `status`, `items` list/get/rename-move/delete, `folders`, `upload`, `download`, `copy`, `permissions` and `invite` and `share-link`, record `links`, the decision-document link and its queue, delegated `oauth/start|callback`, the `events` log, document `libraries` selection, `default-folders` for projects/records/registers, two-way `synchronization` under Settings rules (direction, conflict policy, interval, delete propagation) and a live upload/download `roundtrip` test. Forced-RLS event and link tables, definer doors only.
     - 0.15.99996 (2026-12-12): state-kind colour overrides (L4-4, v2 wave 0, migrations 99995 and 99996). Additive. The setting `state_kinds.colours` (one colour per kind, or null for the shared default tone): `GET /settings/state-kind-colours` (every signed-in user) and `PUT /settings/state-kind-colours` (System Admin, reason, If-Match, audited `state_kind_colours_update`). The eight reconciled kinds default to null; the ten PMO kinds (project health on-track/at-risk/late, gate outcome pass/conditional/kill, risk low/medium/high/critical) carry their named colours. No new notification type, no grant change beyond the new functions.
     - 0.15.99995 (2026-12-12): state kinds reconciled to the closed eight (L4-4, v2 wave 0, migration 99995). Additive. `list_values.kind` (open, progress, waiting, done, late, rejected, neutral, lock; default neutral), backfilled from the value names (wait becomes waiting; progress and rejected re-inferred; lock stays lock with its distinct colour). `ListValue`, `ListValueInput` and `ListValuePatch` gain `kind`; `admin_save_list_value` accepts it. Settings > Registers > Lists shows the kind and lets it be picked per value (suggested from the label).
     - 0.15.99994 (2026-12-21, architecture audit item 45, migration 99994, mirror `db/sql/99994_integration_circuit_deadletter.sql`, carrier #4068): circuit breaker per integration (ERP link, outbound destination, messenger channel, Connect connection) with per-integration failure-threshold/open-seconds/half-open-probe/success-threshold settings, fail-fast deferral without burning delivery attempts, audited and alerted open/close transitions; `GET /integration/circuits` and `POST /integration/circuits/{key}/reset`. Automated dead-letter requeue with audit and alert: automation event bus (`outbox_dead_letter_auto` off by default, delay and max-replay settings on OrchestrationSettings), ERP deliveries (link dlq policy measured from dead_at) and outbound deliveries (`integrations.global.dead_letter`). OAuth refresh-token status/expiry/failure recorded, audited, alerted and returned on the Connect connection list — never silent; Connect config gains `circuit_breaker`, link policies gain `circuit`.
@@ -3606,7 +3607,7 @@ paths:
         stored one, `clear_secret` true drops it) and `reason` (3 to 1000 characters).
       x-db-path: ext_integration_save
       parameters:
-        - {name: kind, in: path, required: true, schema: {type: string, enum: [scim, esign, erp, jira, release, teams, slack, zoom, google_meet]}}
+        - {name: kind, in: path, required: true, schema: {type: string, enum: [scim, esign, erp, jira, release, teams, slack, zoom, google_meet, sharepoint, onedrive]}}
       requestBody:
         required: true
         content:
@@ -5401,6 +5402,923 @@ paths:
             application/json:
               schema: {type: object, additionalProperties: true}
         '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/{kind}/files/test:
+    post:
+      tags: [settings]
+      operationId: testM365FilesConnection
+      summary: Test the SharePoint/OneDrive connection now (reason, audited)
+      description: |
+        0.15.99966. System Admin. `kind` is `sharepoint` or `onedrive`, off until an admin enables and configures it; the outcome is recorded. `reason` 3 to 1000 characters.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [sharepoint, onedrive]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/{kind}/files/status:
+    get:
+      tags: [settings]
+      operationId: getM365FilesStatus
+      summary: The SharePoint/OneDrive connection status
+      description: |
+        0.15.99966. System Admin. `Cache-Control: no-store`.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [sharepoint, onedrive]}}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/integrations/external/{kind}/files/items:
+    get:
+      tags: [settings]
+      operationId: listM365FilesItems
+      summary: List files and folders of the configured drive or site
+      description: |
+        0.15.99966. System Admin. Optional `path` or `parent_item_id`; `Cache-Control: no-store`.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [sharepoint, onedrive]}}
+      - {name: path, in: query, required: false, schema: {type: string, maxLength: 500}}
+      - {name: parent_item_id, in: query, required: false, schema: {type: string, minLength: 1, maxLength: 512}}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/{kind}/files/items/{itemId}:
+    get:
+      tags: [settings]
+      operationId: getM365FilesItem
+      summary: One file or folder item
+      description: |
+        0.15.99966. System Admin. 404 `not_found` for an unknown item. `Cache-Control: no-store`.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [sharepoint, onedrive]}}
+      - {name: itemId, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 512}}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    patch:
+      tags: [settings]
+      operationId: patchM365FilesItem
+      summary: Rename or move one item (reason, audited)
+      description: |
+        0.15.99966. System Admin. A new `name` or a target `parent_item_id` is required; `reason` 3 to 1000 characters.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [sharepoint, onedrive]}}
+      - {name: itemId, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 512}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 255
+                parent_item_id:
+                  type: string
+                  minLength: 1
+                  maxLength: 512
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [settings]
+      operationId: deleteM365FilesItem
+      summary: Delete one item (reason, audited)
+      description: |
+        0.15.99966. System Admin. `reason` 3 to 1000 characters.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [sharepoint, onedrive]}}
+      - {name: itemId, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 512}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/{kind}/files/folders:
+    post:
+      tags: [settings]
+      operationId: createM365FilesFolder
+      summary: Create a folder (reason, audited)
+      description: |
+        0.15.99966. System Admin. `name` without path characters, optional `parent_path` or `parent_item_id`; `reason` 3 to 1000 characters.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [sharepoint, onedrive]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - name
+              - reason
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 255
+                parent_path:
+                  type: string
+                  maxLength: 500
+                parent_item_id:
+                  type: string
+                  minLength: 1
+                  maxLength: 512
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/{kind}/files/upload:
+    post:
+      tags: [settings]
+      operationId: uploadM365FilesItem
+      summary: Upload a file (reason, audited)
+      description: |
+        0.15.99966. System Admin. `name` and base64 `content_base64`, optional folder, content type, conflict behaviour and entity link; `reason` 3 to 1000 characters.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [sharepoint, onedrive]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - name
+              - content_base64
+              - reason
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 255
+                folder_path:
+                  type: string
+                  maxLength: 500
+                parent_item_id:
+                  type: string
+                  minLength: 1
+                  maxLength: 512
+                content_base64:
+                  type: string
+                  minLength: 1
+                  maxLength: 140000000
+                content_type:
+                  type: string
+                  maxLength: 200
+                conflict_behavior:
+                  type: string
+                  enum:
+                  - replace
+                  - rename
+                  - fail
+                  default: replace
+                entity_type:
+                  type: string
+                  enum:
+                  - decision
+                  - document
+                  - task
+                  - record
+                  - site
+                  - contractor
+                  - invoice
+                local_id:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/{kind}/files/items/{itemId}/download:
+    get:
+      tags: [settings]
+      operationId: downloadM365FilesItem
+      summary: The download URL of one item
+      description: |
+        0.15.99966. System Admin. 404 `not_found` for an unknown item. `Cache-Control: no-store`.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [sharepoint, onedrive]}}
+      - {name: itemId, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 512}}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/{kind}/files/items/{itemId}/copy:
+    post:
+      tags: [settings]
+      operationId: copyM365FilesItem
+      summary: Copy one item to a folder (reason, audited)
+      description: |
+        0.15.99966. System Admin. Optional target folder and `new_name`; the Graph copy is polled to completion. `reason` 3 to 1000 characters.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [sharepoint, onedrive]}}
+      - {name: itemId, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 512}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                target_folder_path:
+                  type: string
+                  maxLength: 500
+                target_parent_item_id:
+                  type: string
+                  minLength: 1
+                  maxLength: 512
+                new_name:
+                  type: string
+                  minLength: 1
+                  maxLength: 255
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/{kind}/files/items/{itemId}/permissions:
+    get:
+      tags: [settings]
+      operationId: listM365FilesPermissions
+      summary: The permissions of one item
+      description: |
+        0.15.99966. System Admin. `Cache-Control: no-store`.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [sharepoint, onedrive]}}
+      - {name: itemId, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 512}}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/{kind}/files/items/{itemId}/invite:
+    post:
+      tags: [settings]
+      operationId: inviteM365FilesItem
+      summary: Invite people to one item (reason, audited)
+      description: |
+        0.15.99966. System Admin. `recipients` (1 to 50 emails), `roles` read/write, sign-in and invitation switches, optional message; `reason` 3 to 1000 characters.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [sharepoint, onedrive]}}
+      - {name: itemId, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 512}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - recipients
+              - reason
+              properties:
+                recipients:
+                  type: array
+                  minItems: 1
+                  maxItems: 50
+                  items:
+                    type: string
+                    format: email
+                    maxLength: 320
+                roles:
+                  type: array
+                  minItems: 1
+                  maxItems: 2
+                  items:
+                    type: string
+                    enum:
+                    - read
+                    - write
+                require_sign_in:
+                  type: boolean
+                  default: true
+                send_invitation:
+                  type: boolean
+                  default: true
+                message:
+                  type: string
+                  maxLength: 1000
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/{kind}/files/items/{itemId}/share-link:
+    post:
+      tags: [settings]
+      operationId: shareLinkM365FilesItem
+      summary: Create a sharing link for one item (reason, audited)
+      description: |
+        0.15.99966. System Admin. Optional `type` (view, edit or embed), `scope` (anonymous, organization or users), `password` and `expiration`; `reason` 3 to 1000 characters.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [sharepoint, onedrive]}}
+      - {name: itemId, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 512}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                type:
+                  type: string
+                  enum:
+                  - view
+                  - edit
+                  - embed
+                scope:
+                  type: string
+                  enum:
+                  - anonymous
+                  - organization
+                  - users
+                password:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                expiration:
+                  type: string
+                  format: date-time
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/{kind}/files/items/{itemId}/permissions/{permissionId}:
+    delete:
+      tags: [settings]
+      operationId: deleteM365FilesPermission
+      summary: Remove one permission from an item (reason, audited)
+      description: |
+        0.15.99966. System Admin. `reason` 3 to 1000 characters.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [sharepoint, onedrive]}}
+      - {name: itemId, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 512}}
+      - {name: permissionId, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 512}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/{kind}/files/links:
+    get:
+      tags: [settings]
+      operationId: listM365FilesLinks
+      summary: The record links of this file integration
+      description: |
+        0.15.99966. System Admin. `Cache-Control: no-store`.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [sharepoint, onedrive]}}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      tags: [settings]
+      operationId: linkM365FilesItem
+      summary: Link a file item to a local record (reason, audited)
+      description: |
+        0.15.99966. System Admin. `entity_type`, `local_id` and `item_id`, optional `relation`; `reason` 3 to 1000 characters.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [sharepoint, onedrive]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - entity_type
+              - local_id
+              - item_id
+              - reason
+              properties:
+                entity_type:
+                  type: string
+                  enum:
+                  - decision
+                  - document
+                  - task
+                  - record
+                  - site
+                  - contractor
+                  - invoice
+                local_id:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                item_id:
+                  type: string
+                  minLength: 1
+                  maxLength: 512
+                relation:
+                  type: string
+                  minLength: 1
+                  maxLength: 60
+                  default: document
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/{kind}/files/links/{linkId}:
+    delete:
+      tags: [settings]
+      operationId: unlinkM365FilesItem
+      summary: Remove one record link (reason, audited)
+      description: |
+        0.15.99966. System Admin. `reason` 3 to 1000 characters.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [sharepoint, onedrive]}}
+      - {name: linkId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/{kind}/files/decisions/{decisionId}/link-document:
+    post:
+      tags: [settings]
+      operationId: linkM365DecisionDocument
+      summary: Upload and link the decision document (reason, audited)
+      description: |
+        0.15.99966. System Admin. Optional `file_name`; `reason` 3 to 1000 characters.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [sharepoint, onedrive]}}
+      - {name: decisionId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                file_name:
+                  type: string
+                  minLength: 1
+                  maxLength: 255
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/{kind}/files/decisions/queue/process:
+    post:
+      tags: [settings]
+      operationId: processM365DecisionQueue
+      summary: Process the decision-document queue now (reason, audited)
+      description: |
+        0.15.99966. System Admin. The automatic m365_files worker is the normal path; this is the manual override. `reason` 3 to 1000 characters.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [sharepoint, onedrive]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/{kind}/files/oauth/start:
+    post:
+      tags: [settings]
+      operationId: startM365FilesOauth
+      summary: Start delegated Microsoft Graph OAuth (reason, audited)
+      description: |
+        0.15.99966. System Admin. Answers the authorize URL; `reason` 3 to 1000 characters.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [sharepoint, onedrive]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/{kind}/files/oauth/callback:
+    post:
+      tags: [settings]
+      operationId: callbackM365FilesOauth
+      summary: Complete delegated Microsoft Graph OAuth (reason, audited)
+      description: |
+        0.15.99966. System Admin. The `code` and single-use `state` from the provider redirect; tokens are stored encrypted, never returned. `reason` 3 to 1000 characters.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [sharepoint, onedrive]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - code
+              - state
+              - reason
+              properties:
+                code:
+                  type: string
+                  minLength: 1
+                  maxLength: 4000
+                state:
+                  type: string
+                  minLength: 16
+                  maxLength: 200
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/{kind}/files/events:
+    get:
+      tags: [settings]
+      operationId: listM365FilesEvents
+      summary: The file event log of this integration
+      description: |
+        0.15.99966. System Admin. `Cache-Control: no-store`.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [sharepoint, onedrive]}}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/integrations/external/{kind}/files/libraries:
+    get:
+      tags: [settings]
+      operationId: listM365FilesLibraries
+      summary: Document libraries of the configured site or owner, for the admin to pick one
+      description: |
+        0.15.99966. System Admin. The picked library id is stored as `drive_id` with its
+        `library_name` in Settings; `selected` marks the current one. `Cache-Control: no-store`.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [sharepoint, onedrive]}}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/{kind}/files/default-folders:
+    post:
+      tags: [settings]
+      operationId: provisionM365DefaultFolders
+      summary: Create the default folder chain for a project, record or register (reason, audited)
+      description: |
+        0.15.99966. System Admin. The folder path comes from the Settings template for the
+        entity type (`project_folder_template`, `record_folder_template`,
+        `register_folder_template`; placeholders `{name}` `{local_id}` `{register}` `{year}`),
+        the standard subfolders are created inside it, and the folder is linked to the entity.
+        Idempotent. `reason` 3 to 1000 characters.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [sharepoint, onedrive]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [entity_type, local_id, reason]
+              properties:
+                entity_type: {type: string, enum: [project, record, register, decision, document, task, site, contractor, invoice]}
+                local_id: {type: string, minLength: 1, maxLength: 200}
+                name: {type: string, minLength: 1, maxLength: 200}
+                register: {type: string, minLength: 1, maxLength: 200}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/{kind}/files/synchronization:
+    post:
+      tags: [settings]
+      operationId: synchronizeM365Files
+      summary: Run one two-way synchronization pass now (reason, audited)
+      description: |
+        0.15.99966. System Admin. Direction, conflict policy, interval, delete propagation,
+        sync folder and item cap are Settings rules; `dry_run` returns the plan and writes
+        nothing. The scheduled pass runs on the same rules as the signed job. `reason` 3 to
+        1000 characters.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [sharepoint, onedrive]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                dry_run: {type: boolean, default: false}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/{kind}/files/roundtrip:
+    post:
+      tags: [settings]
+      operationId: roundtripM365Files
+      summary: Live upload and download test of the configured library (reason, audited)
+      description: |
+        0.15.99966. System Admin. Uploads a probe file, downloads it back through Graph,
+        verifies byte equality by SHA-256, then deletes the probe unless `keep_file` is true.
+        `reason` 3 to 1000 characters.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [sharepoint, onedrive]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                folder_path: {type: string, maxLength: 500}
+                keep_file: {type: boolean, default: false}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /integrations/teams/webhook:
     get:
@@ -11690,6 +12608,31 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/automation-suite/readiness:
+    get:
+      tags: [settings]
+      operationId: getAutomationSuiteReadiness
+      summary: Automation activation readiness checks (0.15.12704)
+      description: System Admin or admin.settings view. Explicit checks for the approval link base, channels, sources, signer and Jira, plus the separate reconciliation auto-fix switch state.
+      responses:
+        '200': {description: Readiness checks and the ready flag., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/automation-suite/activate-all:
+    post:
+      tags: [settings]
+      operationId: activateAutomationSuiteAll
+      summary: Activate predictive and compliance when readiness passes (reason, step-up, audited)
+      description: System Admin or admin.settings edit with step-up and a reason. Refused with the failing checks when readiness does not pass; reconciliation and its auto-fix switch are not enabled by this action.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [reason], properties: {reason: {type: string, minLength: 3, maxLength: 1000}}}}}
+      responses:
+        '200': {description: The saved settings after activation., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationSuiteSettings'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
   /automation-suite/runs:
@@ -42026,6 +42969,43 @@ paths:
         '200': {description: The generated defaults rows., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/engine/matrix:
+    get:
+      tags: [settings]
+      operationId: getSettingsKeyMatrix
+      summary: The settings key matrix, generated from the registry (99960)
+      description: |
+        Migration 99960. Every registered key in every domain (group) with exactly one definition, its owner door,
+        shipped default (masked when sensitive), screen, declared consumers and declared rollback (clear the layer
+        through POST /settings/engine/rollback, falling back to the next layer then the registry default), plus
+        per-domain and summary completeness counts naming every key still missing an owner, a consumer or a screen.
+        Needs `admin.settings` view. Read only.
+      x-db-path: settings_key_matrix_json
+      responses:
+        '200': {description: The generated key matrix., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/engine/rollback:
+    post:
+      tags: [settings]
+      operationId: rollbackSettingValue
+      summary: Roll back one setting layer to the next layer, then the registry default (99960)
+      description: |
+        Migration 99960. The declared rollback of every registered key: clears the named layer through the one delete
+        door (admin_delete_setting) with a required reason, declared-scope validation, step-up when the declared audit
+        policy says so and one audit row; resolution then falls back to the next layer and finally to the registry
+        default. Needs `admin.settings` edit.
+      x-db-path: admin_delete_setting
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ScopedSettingDeleteInput'}
+      responses:
+        '200': {description: The rollback result., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/engine/search:
     get:
       tags: [settings]
@@ -71870,7 +72850,7 @@ components:
       type: object
       required: [config, version, has_jira_token]
       properties:
-        config: {type: object, additionalProperties: true, description: 'predictive_enabled, lead_hours (default [48,24]), sources, channels, gate_sla_days, approval_link_base, approval_token_hours, compliance_enabled, compliance_triggers, signer_name, reconciliation_enabled, reconciliation_hour, reconciliation_timezone, jira, erp, report_channels.'}
+        config: {type: object, additionalProperties: true, description: 'predictive_enabled, lead_hours (default [48,24]), sources, channels, gate_sla_days, approval_link_base, approval_token_hours, compliance_enabled, compliance_triggers, signer_name, reconciliation_enabled, reconciliation_auto_fix_enabled (separate switch, off by default), reconciliation_hour, reconciliation_timezone, jira, erp, report_channels.'}
         version: {type: integer}
         has_jira_token: {type: boolean}
     AutomationSuiteSettingsInput:

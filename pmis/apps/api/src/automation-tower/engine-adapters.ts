@@ -120,3 +120,58 @@ export function orderedEngines(settings: TowerSettings): RuleEngineAdapter[] {
     settings.engines[a.key].priority - settings.engines[b.key].priority
     || RULE_ENGINE_KEYS.indexOf(a.key) - RULE_ENGINE_KEYS.indexOf(b.key));
 }
+
+/** Codes with a real re-runner in the tower (each records a job_runs heartbeat). */
+export const RETRY_RUNNER_CODES = [
+  'daily', 'automation_flows', 'security_alerts', 'backup_check', 'log_purge',
+  'daily_plan', 'historical_waiver_expire', 'silent_failure_monitor',
+] as const;
+
+/** Every other registry code, with the reason it has no tower retry path yet.
+ * A new registry code must land in exactly one of the two lists (test-enforced),
+ * so no job is added without a retry decision. */
+export const NON_RETRYABLE_REASONS: Record<string, string> = {
+  notification_policy: 'runs inside the daily pass', notifications_retention: 'retention purge, scheduler-owned', daily_digest: 'digest send is not idempotent from the tower',
+  weekly_digest: 'digest send is not idempotent from the tower', approval_digest: 'digest send is not idempotent from the tower',
+  sla_escalation: 'runs inside the daily pass', contractor_alerts: 'runs inside the daily pass',
+  dashboard_snapshot: 'weekly snapshot rebuild is owned by its scheduler', calendar_year_reset: 'year-boundary only',
+  alert_rules: 'evaluated by its own scheduler pass', link_triggers: 'evaluated by its own scheduler pass',
+  module_no_grants: 'runs inside the daily pass', expiry_radar: 'runs inside the daily pass',
+  template_change_notice: 'runs inside the daily pass', sales_readiness: 'fail-closed loop, activation screen owns it',
+  client_setup_overdue: 'runs inside the daily pass', integrity_chain: 'security loop, scheduler-owned',
+  storage_purge: 'destructive purge, scheduler-owned', malware_rescan: 'security loop, scheduler-owned',
+  mail_send: 'queue drain is continuous', web_push: 'queue drain is continuous',
+  outbound_send: 'queue drain is continuous', document_text_index: 'queue drain is continuous',
+  document_ocr: 'queue drain is continuous', import_batch_resume: 'resumes on its own tick',
+  export_schedules: 'scheduled exports own their runs', weather_refresh: 'external refresh tick',
+  data_reset_cooloff: 'cool-off notice tick', ai_retention: 'runs inside the daily pass',
+  pmo_ticks: 'runs inside the daily pass', ai_ask_memory: 'runs inside the daily pass',
+  pmo_report_schedules: 'scheduled reports own their runs', task_due: 'runs inside the daily pass',
+  ext_sync: 'fail-closed loop, activation screen owns it', jira_sync: 'fail-closed loop, activation screen owns it',
+  approval_escalation: 'fail-closed loop, activation screen owns it', zoom_sync: 'queue drain is continuous',
+  ai_semantic_ingest_documents: 'ingest queue drain', ai_semantic_ingest_messages: 'ingest queue drain',
+  ai_semantic_ingest_mail: 'ingest queue drain', ai_semantic_ingest_calendar: 'ingest queue drain',
+  ai_semantic_ingest_dashboards: 'ingest queue drain', ai_semantic_tombstones: 'ingest queue drain',
+  ai_visual_retention: 'runs inside the daily pass', ai48_triggers: 'runs inside the daily pass',
+  steering_committee: 'runs inside the daily pass', automation_event_bus: 'event bus drain is continuous',
+  durable_jobs: 'durable queue drain is continuous', absence_delegation: 'runs inside the daily pass',
+  connector_maintenance: 'hourly connector maintenance tick owns its renewals',
+  connector_self_healing: 'self-healing tick owns its probes',
+};
+
+/** Retryable = registered in job_registry AND backed by a real runner. */
+export function retryableCodes(registryCodes: readonly string[]): string[] {
+  const runners = new Set<string>(RETRY_RUNNER_CODES);
+  return registryCodes.filter((c) => runners.has(c));
+}
+
+/** Map a connector kind/key to its pmo_connectors catalogue key, or null. */
+export function pmoConnectorSeenKey(kind: string): string | null {
+  const k = kind.toLowerCase();
+  if (['teams', 'slack', 'zoom', 'google_meet', 'connect', 'scim', 'esign'].includes(k)) return 'connect';
+  if (['erp', 'sap', 'oracle', 'jira'].includes(k)) return 'erp';
+  if (['mobile', 'push', 'fcm', 'apns'].includes(k)) return 'mobile';
+  if (['odata', 'odata_bi', 'bi'].includes(k)) return 'odata_bi';
+  if (k === 'dashboard') return 'dashboard';
+  return null;
+}
