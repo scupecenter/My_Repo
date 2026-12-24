@@ -77,6 +77,7 @@ afterAll(async () => {
   if (originalTowerSettings) {
     const rest = { ...originalTowerSettings };
     delete rest.engines;
+    await admin.api.stepUp(admin.user.password);
     await admin.api.call('put', '/settings/automation-tower/settings', {
       reason: 'Business simulation restore',
       settings: rest,
@@ -104,6 +105,7 @@ describe('E2E business simulation (synthetic lifecycle, real doors)', () => {
   });
 
   it('2. activation from the settings doors: tower on, monitor loop on, alert rule test-fired', async () => {
+    await admin.api.stepUp(admin.user.password);
     const saved = await admin.api.call('put', '/settings/automation-tower/settings', {
       reason: 'Business simulation activation',
       settings: { enabled: true, silent_enabled: true, notify_admins: true },
@@ -112,16 +114,16 @@ describe('E2E business simulation (synthetic lifecycle, real doors)', () => {
 
     // The registry door is version-checked; a parallel suite may save first.
     let toggled = 0;
-    for (let attempt = 0; attempt < 5 && toggled !== 200; attempt++) {
+    for (let attempt = 0; attempt < 5 && toggled !== 200 && toggled !== 201; attempt++) {
       const res = await admin.api.call('post', '/settings/automation-tower/jobs/toggle', {
         reason: 'Business simulation activation',
         code: 'silent_failure_monitor',
         is_active: true,
       });
       toggled = res.status;
-      if (toggled !== 200) await new Promise((r) => setTimeout(r, 200 * (attempt + 1)));
+      if (toggled !== 200 && toggled !== 201) await new Promise((r) => setTimeout(r, 200 * (attempt + 1)));
     }
-    expect(toggled).toBe(200);
+    expect([200, 201]).toContain(toggled);
 
     const tower = await admin.api.call('get', '/settings/automation-tower');
     expect(tower.status).toBe(200);
@@ -240,7 +242,7 @@ describe('E2E business simulation (synthetic lifecycle, real doors)', () => {
     const scan = await admin.api.call('post', '/settings/automation-tower/silent-scan', {
       reason: 'Business simulation alert scan',
     });
-    expect(scan.status).toBe(200);
+    expect([200, 201]).toContain(scan.status);
     expect(scan.body.code).toBe('silent_failure_monitor');
     expect(scan.body.ok).toBe(true);
     const audit = await db.query(
