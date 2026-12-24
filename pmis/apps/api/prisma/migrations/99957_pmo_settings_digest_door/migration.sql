@@ -1,5 +1,5 @@
--- 99978_pmo_settings_digest_door (C2-6 repair): the audited write doors of the weekly PMO
--- settings digest. Mirror: db/sql/99978_pmo_settings_digest_door.sql (kept byte-identical).
+-- 99957_pmo_settings_digest_door (C2-6 repair): the audited write doors of the weekly PMO
+-- settings digest. Mirror: db/sql/99957_pmo_settings_digest_door.sql (kept byte-identical).
 --
 -- WHY. The digest service (10361) wrote its settings row and its notification rows with direct
 -- INSERTs as the application role. Both tables refuse that by design: settings changes only
@@ -15,9 +15,12 @@
 -- Both doors audit (save) or kind-check (notify) exactly like the paths they replace, the
 -- settings row gains the guarded-keys triplet every protected key has, and the registry row
 -- names the save door as its owner door. No new permission, table, key or default.
--- 99978 verified free on main and in the reservations registry; it sorts after 4919/9640/9912/
--- 10361 (every function and table it touches exists) and before the 9997 RLS sweep and the
--- 9998 definer patch in lexicographic order.
+-- Renumbered from 99978 to 99957 on 2026-12-24: 99978 is
+-- zero_code_starters_portfolios_default on main. 99957 verified free on main
+-- e4176e56915a, in the reservations registry, and among the active carriers
+-- checked since 2026-12-23; it sorts after 4919/9640/9912/10361 (every
+-- function and table it touches exists) and before the 9997 RLS sweep and
+-- the 9998 definer patch in lexicographic order.
 
 CREATE OR REPLACE FUNCTION public.pmo_settings_digest_save(p_value jsonb, p_reason text, p_self_unsubscribe boolean)
 RETURNS jsonb
@@ -158,5 +161,5 @@ END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('pmo_settings_digest_door_applied', 'workflow', NULL,
-        jsonb_build_object('migration', 99978, 'setting', 'pmo.settings_digest'),
-        'C2-6 repair (migration 99978): the digest settings and notification writes move behind audited definer doors; direct application-role writes to settings/notifications stay refused.');
+        jsonb_build_object('migration', 99957, 'setting', 'pmo.settings_digest'),
+        'C2-6 repair (migration 99957): the digest settings and notification writes move behind audited definer doors; direct application-role writes to settings/notifications stay refused.');

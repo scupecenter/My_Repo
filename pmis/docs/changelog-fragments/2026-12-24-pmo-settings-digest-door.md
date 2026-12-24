@@ -1,4 +1,4 @@
-# PMO settings digest write doors (migration 99978)
+# PMO settings digest write doors (migration 99957)
 
 - The weekly PMO settings digest (C2-6) saves its settings and sends its
   notifications through audited definer doors
