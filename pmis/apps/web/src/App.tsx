@@ -29,6 +29,7 @@ import { RouteErrorBoundary, ScreenSkeleton } from '@/components/States';
 const StepUpProvider = lazy(() => import('@/components/StepUp').then((m) => ({ default: m.StepUpProvider })));
 const ChangePreviewProvider = lazy(() => import('@/components/ChangePreview').then((m) => ({ default: m.ChangePreviewProvider })));
 const AnnouncementPopup = lazy(() => import('@/components/AnnouncementPopup').then((m) => ({ default: m.AnnouncementPopup })));
+const PmoSettingsDigest = lazy(() => import('@/pages/PmoSettingsDigest').then((m) => ({ default: m.PmoSettingsDigest })));
 const Home = lazy(() => import('@/components/Home').then((m) => ({ default: m.Home })));
 const Portal = lazy(() => import('@/pages/Portal').then((m) => ({ default: m.Portal })));
 const ChangePassword = lazy(() => import('@/pages/ChangePassword').then((m) => ({ default: m.ChangePassword })));
@@ -65,6 +66,7 @@ const AiPlcExternal = lazy(() => import('@/pages/AiPlcExternal').then((m) => ({ 
 const PeopleAdminLayout = lazy(() => import('@/components/PeopleAdmin').then((m) => ({ default: m.PeopleAdminLayout })));
 const StaffRegistry = lazy(() => import('@/pages/StaffRegistry').then((m) => ({ default: m.StaffRegistry })));
 const Approvals = lazy(() => import('@/pages/Approvals').then((m) => ({ default: m.Approvals })));
+const AutomationApprove = lazy(() => import('@/pages/AutomationSuite').then((m) => ({ default: m.AutomationApprove })));
 const PendingDecisions = lazy(() => import('@/pages/PendingDecisions').then((m) => ({ default: m.PendingDecisions })));
 const Field = lazy(() => import('@/pages/Field').then((m) => ({ default: m.Field })));
 const PerfSettings = lazy(() => import('@/pages/PerfSettings').then((m) => ({ default: m.PerfSettings })));
@@ -90,6 +92,7 @@ const Ask = lazy(() => import('@/pages/Ask').then((m) => ({ default: m.Ask })));
 const Pmo = lazy(() => import('@/pages/Pmo').then((m) => ({ default: m.Pmo })));
 const PmoRiskPage = lazy(() => import('@/pages/PmoRisk').then((m) => ({ default: m.PmoRiskPage })));
 const PmoDashboard = lazy(() => import('@/pages/PmoDashboard').then((m) => ({ default: m.PmoDashboard })));
+const PmoCommandCenter = lazy(() => import('@/pages/PmoCommandCenter').then((m) => ({ default: m.PmoCommandCenter })));
 const PmoProjectSites = lazy(() => import('@/pages/PmoProjectSites').then((m) => ({ default: m.PmoProjectSites })));
 const PmoRegionSites = lazy(() => import('@/pages/PmoRegionSites').then((m) => ({ default: m.PmoRegionSites })));
 const Portfolio = lazy(() => import('@/pages/Portfolio').then((m) => ({ default: m.Portfolio })));
@@ -118,6 +121,7 @@ const PmoDashboardsPage = lazy(() => import('@/pages/PmoDashboards').then((m) =>
 const ContractLifecycle = lazy(() => import('@/pages/ContractLifecycle').then((m) => ({ default: m.ContractLifecycle })));
 const CustomRegistersHub = lazy(() => import('./pages/CustomRegistersHub').then((m) => ({ default: m.CustomRegistersHub })));
 const TemplatesPage = lazy(() => import('@/pages/Templates').then((m) => ({ default: m.TemplatesPage })));
+const DocumentEnginePage = lazy(() => import('@/pages/DocumentEngine').then((m) => ({ default: m.DocumentEnginePage }))); // 12703
 const DataHubMapping = lazy(() => import('@/pages/DataHubMapping').then((m) => ({ default: m.DataHubMapping })));
 const LibraryForms = lazy(() => import('@/pages/library/Forms').then((m) => ({ default: m.LibraryForms })));
 const LibraryTemplates = lazy(() => import('@/pages/library/Templates').then((m) => ({ default: m.LibraryTemplates })));
@@ -291,6 +295,7 @@ function staffRoutes() {
         <Route path="mail" element={<Mail />} />
         <Route path="my-work/timesheet" element={<Timesheet />} />
         <Route path="approvals" element={<Approvals />} />
+        <Route path="automation-suite/approve" element={<AutomationApprove />} />
         <Route path="approvals/requests" element={<PendingDecisions />} />
         <Route path="inbox" element={<Inbox />} />
         <Route path="link-proposals" element={<LinkProposals />} />
@@ -309,6 +314,7 @@ function staffRoutes() {
         <Route path="reports/contractors" element={<Navigate to="/companies?tab=ranking" replace />} />
         <Route path="status-updates" element={<StatusUpdates />} />
         <Route path="dashboard" element={<Dashboard />} />
+        <Route path="dashboard/pmo-settings-digest" element={<PmoSettingsDigest />} />
         <Route path="pmo/dashboards" element={<PmoDashboardsPage />} />
         <Route path="pmo/risks" element={<PmoRiskPage />} />
         <Route path="ask" element={<Ask />} />
@@ -322,6 +328,7 @@ function staffRoutes() {
         <Route path="settings/engines-hub" element={<EnginesHubPage />} />
         <Route path="pmo/initiation" element={<PmoInitiation />} />
         <Route path="pmo/foundation" element={<PmoDashboard />} />
+        <Route path="pmo/command-center" element={<PmoCommandCenter />} />
         <Route path="pmo/projects/:projectId" element={<PmoProjectSites />} />
         <Route path="pmo/regions/:regionId" element={<PmoRegionSites />} />
         <Route path="portfolio" element={<Portfolio />} />
@@ -364,6 +371,7 @@ function staffRoutes() {
         <Route path="knowledge-base" element={<KnowledgeBase />} />
         <Route path="custom-registers" element={<CustomRegistersHub />} />
         <Route path="data-hub/templates" element={<TemplatesPage />} />
+        <Route path="data-hub/document-engine" element={<DocumentEnginePage />} />
         <Route path="data-hub/master-import" element={<ReconciliationPage />} />
         <Route path="data-hub/mapping" element={<DataHubMapping />} />
         {/* decision 4: the old routes of the three screens now live under the Data hub */}
@@ -410,6 +418,8 @@ function staffRoutes() {
         <Route path="admin/logs/online" element={<OnlineSessions />} />
         <Route path="admin/logs/alerts" element={<SecurityAlerts />} />
         <Route path="admin/logs/job-runs" element={<JobRuns />} />
+        {/* 99962: the Control Tower is a section of the existing Automation screen (decision 520); old links land there. */}
+        <Route path="admin/settings/automation-tower" element={<Navigate to="/admin/settings/alerts/automation" replace />} />
         <Route path="admin/logs/deployments" element={<Deployments />} />
         <Route path="admin/logs/activity-report" element={<ActivityReport />} />
         <Route path="admin/logs/mail" element={<MailDelivery />} />

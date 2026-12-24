@@ -1,6 +1,7 @@
 import { fireEvent, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { renderApp, signIn } from '@/test/utils';
+import { readSelectOptions, renderApp, signIn } from '@/test/utils';
 import { DocumentReview } from './DocumentReview';
 
 const FILE = { id: 'file-1', version: 2, original_name: 'plan-v2.pdf' };
@@ -34,7 +35,8 @@ describe('DocumentReview', () => {
     renderApp(<DocumentReview file={own} others={OTHERS} />);
     expect(await screen.findByTestId('doc-review-own-file')).toBeInTheDocument();
     expect(await screen.findByTestId('doc-stamp-self-own-file')).toHaveTextContent('You cannot approve your own upload.');
-    expect(screen.queryByTestId('doc-stamp-opt-own-file-approved')).not.toBeInTheDocument();
-    expect(screen.getByTestId('doc-stamp-opt-own-file-reviewed')).toBeInTheDocument();
+    const stampOptions = await readSelectOptions(userEvent.setup(), screen.getByTestId('doc-stamp-type-own-file'));
+    expect(stampOptions.map((o) => o.value)).not.toContain('approved');
+    expect(stampOptions.map((o) => o.value)).toContain('reviewed');
   });
 });

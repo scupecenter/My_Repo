@@ -17,6 +17,13 @@ export const useRegisterRecords = (key: string, f: RecordFilters, enabled = true
     getNextPageParam: (last) => last.page.next_cursor ?? undefined,
   });
 
+/** C3-4: the server total over the filtered set (`GET /registers/:key/records/totals`), the reference figure beside the local selection bar. No retry and no error surface: until the server answers, the bar simply shows its local figure and names the server one as the reference. */
+export const useRegisterTotals = (key: string, f: RecordFilters, enabled = true) =>
+  useQuery({
+    queryKey: ['register-totals', key, f], enabled, retry: false, staleTime: 30_000,
+    queryFn: () => api.get<RegisterTotals>(`/registers/${key}/records/totals`, { query: { ...f } }),
+  });
+
 export const useRegisterRecord = (key: string, id: string | null) =>
   useQuery({ queryKey: ['register-record', key, id], enabled: !!id, queryFn: () => api.get<RegisterRecord>(`/registers/${key}/records/${id}`) });
 
@@ -30,6 +37,7 @@ const settle = (qc: QueryClient, key: string, id?: string) => {
   void qc.invalidateQueries({ queryKey: ['register-records', key] });
   if (id) void qc.invalidateQueries({ queryKey: ['register-record', key, id] });
   void qc.invalidateQueries({ queryKey: ['register-defs'] });
+  void qc.invalidateQueries({ queryKey: ['register-totals', key] });
   // Q131: the record's document slots move with submit, approval and rejection
   void qc.invalidateQueries({ queryKey: ['record-slots', key] });
 };
@@ -198,6 +206,7 @@ export function useNewVersion(key: string) {
 /** P3 (0.15.203): what changed between two versions of a template (default: the current one and the one before). */
 import type { components } from './schema';
 export type TemplateChanges = components['schemas']['TemplateChanges'];
+export type RegisterTotals = components['schemas']['RegisterTotals'];
 export const useTemplateChanges = (templateId: string, enabled = true) =>
   useQuery({ queryKey: ['template-changes', templateId], enabled, staleTime: 60_000, queryFn: () => api.get<TemplateChanges>(`/templates/${templateId}/changes`) });
 

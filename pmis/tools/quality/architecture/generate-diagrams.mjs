@@ -20,9 +20,12 @@
 //   node generate-diagrams.mjs --update-tags
 //        refresh manifest states from GitHub, then regenerate
 //
-// CI (.github/workflows/architecture-diagrams.yml) runs --check and
-// --check-tags on every push to main (every merge) and on pull requests
-// that touch architecture inputs, so drift fails instead of going stale.
+// CI (.github/workflows/architecture-diagrams.yml) runs --check on every
+// push to main (every merge), then --update-tags and regeneration, uploading
+// the regenerated files as an artifact for committing back (the workflow
+// token is read-only, so it never commits to protected main itself). Pull
+// requests that touch architecture inputs run --check and --check-tags, so
+// stale tags or diagram drift fail there instead of going stale.
 import { readFileSync, writeFileSync, readdirSync, existsSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -131,10 +134,11 @@ function fullDiagram(manifest) {
   lines.push("The whole system, top layer first. Every component is tagged **merged**");
   lines.push("(on `main`) or **open #PR** (its carrier is still unmerged), so unmerged");
   lines.push("work is never presented as running reality. For merged code only see");
-  lines.push("[merged-system.md](merged-system.md). CI checks the tags against GitHub");
-  lines.push("on every push to `main`: a carrier that merged while still tagged open");
-  lines.push("(or the reverse) fails the `architecture-diagrams` workflow until the");
-  lines.push("manifest is refreshed with `--update-tags`.");
+  lines.push("[merged-system.md](merged-system.md). CI regenerates the tags");
+  lines.push("automatically on every push to `main` (`--update-tags`) and uploads the");
+  lines.push("regenerated files as the `architecture-regenerated` artifact; the");
+  lines.push("committed manifest is refreshed from that regeneration. Pull requests");
+  lines.push("touching architecture inputs fail on stale tags or diagram drift.");
   lines.push("");
   lines.push("```mermaid");
   lines.push("flowchart TB");

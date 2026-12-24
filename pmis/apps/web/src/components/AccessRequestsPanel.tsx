@@ -5,6 +5,7 @@ import type { PermissionProfile, PermissionProfileInput } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryError } from './States';
 import { useToast } from '@/components/Toast';
+import { Select } from '@/components/ui/Select';
 
 /** The body of the existing profile PUT with View on one module added (nothing else changes; a profile that has it already is sent as it is). */
 export function profileWithView(profile: PermissionProfile, moduleKey: string, reason: string): PermissionProfileInput {
@@ -99,15 +100,15 @@ export function AccessRequestsPanel() {
           {dlg.kind === 'approve' && (
             <div className="grid gap-2 sm:grid-cols-2">
               <label className="block text-sm font-semibold">{t('accessReq.profile')}
-                <select className="input mt-1 font-normal" data-testid="access-profile" value={profileId} onChange={(e) => setProfileId(e.target.value)}>
+                <Select className="input mt-1 font-normal" data-testid="access-profile" value={profileId} onChange={(e) => setProfileId(e.target.value)}>
                   <option value="">{t('accessReq.choose')}</option>
                   {(profiles.data ?? []).filter((p) => p.is_active).map((p) => <option key={p.id} value={p.id}>{p.name_en}</option>)}
-                </select></label>
+                </Select></label>
               <label className="block text-sm font-semibold">{t('accessReq.module')}
-                <select className="input mt-1 font-normal" data-testid="access-module" value={moduleKey} onChange={(e) => setModuleKey(e.target.value)}>
+                <Select className="input mt-1 font-normal" data-testid="access-module" value={moduleKey} onChange={(e) => setModuleKey(e.target.value)}>
                   <option value="">{t('accessReq.choose')}</option>
                   {(cat.data?.modules ?? []).filter((m) => (m.actions ?? []).includes('view' as never)).map((m) => <option key={m.key} value={m.key}>{m.name_en}</option>)}
-                </select></label>
+                </Select></label>
             </div>
           )}
         </FormDialog>

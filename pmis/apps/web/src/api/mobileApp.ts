@@ -1,14 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
-import { api } from './client';
+import { API_BASE, api } from './client';
 
 /**
  * The two Connect Mobile native app files as App Marketplace releases.
- * A System Admin records and enables each release entirely from the
- * settings screens (Settings > Screens > Marketplace approvals > Record a
- * release: card, version, SHA-256 fingerprint, download link,
- * scan result; then Enable) and turns Connect Mobile on in
- * Settings > Connect > Mobile. No coding or SQL is needed. The download
- * link the admin enters rides the first line of the release changelog.
+ * A dispatched build registers itself: the finished signed file is stored
+ * in the system and recorded automatically as an enabled release with its
+ * SHA-256 fingerprint and the system download link on the first line of the
+ * release changelog — no hosting and no manual release record. The admin
+ * only turns Connect Mobile on in Settings > Connect > Mobile.
  *
  * - Android app file (APK/AAB): card `mobile:connect-mobile-android`
  * - iOS app file (IPA):         card `mobile:connect-mobile-ios`
@@ -42,6 +41,15 @@ export function downloadUrl(release: MobileAppRelease | undefined): string | nul
   if (!release) return null;
   const m = URL_RE.exec(release.changelog_en ?? '');
   return m ? m[0] : null;
+}
+
+/** The absolute install link for one platform file: the system's own App
+ * Marketplace download door (signed-in users only, enabled scan-passed
+ * release). This is what the settings QR code encodes, so a phone scan
+ * lands on the file itself — never an external store. */
+export function mobileInstallUrl(file: MobileAppFile, origin = window.location.origin): string {
+  const base = API_BASE.startsWith('http') ? API_BASE.replace(/\/+$/, '') : `${origin}${API_BASE}`;
+  return `${base}/connect-mobile/app-releases/${file}/download`;
 }
 
 export type MobileAppReleases = {

@@ -113,7 +113,9 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
   });
   app.use(`/${API_PREFIX}/inbound`, (req: Request, res: Response, next: NextFunction) =>
     raw({ type: 'application/octet-stream', limit: parserLimitBytes(limit('upload.inbound_file_max_mb'), 1024 * 1024) })(req, res, next));
-  // 0146: while a project data reset runs, every route but the progress reads answers 503 (before the session guard and the request transaction)
+  // Prev51: the finished Connect Mobile build uploads its package file (APK/AAB/IPA) as raw
+  // bytes to register itself in the App Marketplace; that one path only, OIDC-proved in the door.
+  app.use(`/${API_PREFIX}/connect-mobile/build-release`, raw({ type: 'application/octet-stream', limit: '512mb' }));  // 0146: while a project data reset runs, every route but the progress reads answers 503 (before the session guard and the request transaction)
   app.use(app.get(MaintenanceService).middleware());
   app.setGlobalPrefix(API_PREFIX);
   if (opts.logger !== false) {

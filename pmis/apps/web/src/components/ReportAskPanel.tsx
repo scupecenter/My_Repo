@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { MessagesSquare, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAskDraftRound, useAskPresence, useCustomDrill } from '@/api/reports';
+import { Select } from '@/components/ui/Select';
 /**
  * Ask in Report Center / tables / reports (11720, QAL): a clearly labelled,
  * fast entry plus a contextual action, opening a non-blocking panel (the
@@ -116,10 +117,10 @@ export function ReportAskPanel({ reportKey, groupBy }: { reportKey: string; grou
           {activeDraft && data && (
             <div className="flex flex-wrap items-end gap-2" data-testid="rc-ask-round-controls">
               <label className="text-sm">{t('reportAsk.filterColumn')}
-                <select className="input block" data-testid="rc-ask-filter-column" value={filterColumn}
+                <Select className="input block" data-testid="rc-ask-filter-column" value={filterColumn}
                   onChange={(e) => setFilterColumn(e.target.value)}>
                   {data.run.columns.map((c) => <option key={c.code} value={c.code}>{ar ? c.label_ar : c.label_en}</option>)}
-                </select></label>
+                </Select></label>
               <label className="text-sm">{t('reportAsk.filterValue')}
                 <input className="input block" data-testid="rc-ask-filter-value" value={filterValue}
                   onChange={(e) => setFilterValue(e.target.value)} /></label>

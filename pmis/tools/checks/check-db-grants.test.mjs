@@ -125,3 +125,13 @@ test('rule 2: digit-named caller-check helpers clear the finding', () => {
   assert.equal(r.code, 0, r.out);
   assert.doesNotMatch(r.out, /function:w_digit_guarded/);
 });
+
+test('rule 2: a caller-check helper whose name carries digits (plc22_initiation_actor) counts as checked', () => {
+  const guarded = `CREATE FUNCTION plc22_initiation_ai_draft_save(p uuid) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE actor uuid := public.plc22_initiation_actor('edit');
+BEGIN UPDATE plain_t SET id = 1; END $$;
+`;
+  const r = run({ ...CREATE, '0002_w': guarded }, '');
+  assert.equal(r.code, 0, r.out);
+  assert.doesNotMatch(r.out, /function:plc22_initiation_ai_draft_save/);
+});

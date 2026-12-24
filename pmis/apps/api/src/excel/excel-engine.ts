@@ -1,9 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
-import { explainUnreadable, guardXlsx, isAllowedXlsxPart, normalizeSpreadsheetPrefixes, type GuardLimits } from '../imports/xlsx-guard';
-
-/** Why a workbook could not be read, worded for the uploader; computed wherever the parse ran (the isolated reader). */
-export const explainUnreadableWorkbook = explainUnreadable;
+import { guardXlsx, isAllowedXlsxPart, normalizeSpreadsheetPrefixes, type GuardLimits } from '../imports/xlsx-guard';
 
 /**
  * The one spreadsheet engine of the product: it writes and reads .xlsx (OOXML) workbooks for templates, import,

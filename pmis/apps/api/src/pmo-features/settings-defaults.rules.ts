@@ -9,6 +9,7 @@
 export type DefaultVerdict = "safe_on" | "admin_activation" | "keep_off";
 
 export const SETTINGS_DEFAULT_REVIEW: Record<string, { verdict: DefaultVerdict; reason_en: string; reason_ar: string }> = {
+  portfolios: { verdict: "safe_on", reason_en: "portfolios group projects directly by default; no programme layer", reason_ar: "المحافظ تجمع المشاريع مباشرة افتراضيًا دون طبقة برنامج" },
   programmes: { verdict: "safe_on", reason_en: "register and rollup reporting only", reason_ar: "سجل وتقارير تجميع فقط" },
   dependencies: { verdict: "safe_on", reason_en: "read-only board", reason_ar: "لوحة قراءة فقط" },
   roadmap: { verdict: "safe_on", reason_en: "read-only roadmap", reason_ar: "خارطة طريق للقراءة فقط" },
