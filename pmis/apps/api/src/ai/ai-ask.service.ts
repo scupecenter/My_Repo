@@ -15,6 +15,8 @@ import { ASK_MAX_QUESTION_CHARS, askAuditContext, assertAskEnabled, assertDailyC
 import { askProjectRecordKeys, assertAskProjectScope } from "../db/db-call.service";
 import { redactSensitive, verifyCitations } from "../ask/ai-interface";
 import { TRAINING_CATALOG, gradeTrainingQuiz, publicTrainingModule, trainingProgress, trainingServeGate } from "./training-sandbox";
+import { AiRegistry81Service } from "./ai-registry81.service";
+import { citationInstruction, type Ai81Verdict } from "./ai-registry81.rules";
 
 const askBody = z
   .object({
@@ -79,6 +81,8 @@ export interface AskAnswer {
   id: string | null;
   text: string;
   sources: AiSource[];
+  /** Item 81: server-verified [record:id] citation verdict; present only while the flag is on. */
+  citations81?: Ai81Verdict;
   /** INT-02: the one unified result bundle every surface renders (answer, table, chart, openable citations,
    *  query plan, QC warnings, clarification, proposed actions, execution status, visible state). */
   bundle: AskBundle;
@@ -123,6 +127,7 @@ export class AiAskService {
     private readonly ai: AiService,
     private readonly db: DbService,
     @Optional() private readonly moduleRef?: ModuleRef,
+    @Optional() private readonly registry81?: AiRegistry81Service,
   ) {}
 
   /** Union with main: the Ask module lookup behind availability / connect-thread delegation. */
@@ -378,6 +383,10 @@ export class AiAskService {
     }
     if (b.clarification_answer) lines.push(`The user clarified: ${b.clarification_answer}.`);
     if (tuning.system_prompt_extra.trim()) lines.push(tuning.system_prompt_extra.trim());
+    // Item 81: while citation enforcement is on, the model must mark every
+    // record fact [record:<id>]; the server verifies the markers afterwards.
+    const cite81 = this.registry81 ? (await this.registry81.settings()).enabled : false;
+    if (cite81) lines.push(citationInstruction());
     for (const r of records) {
       lines.push(`Record ${r.kind} "${r.display}" (id ${r.id}):`);
       for (const f of r.fields) lines.push(`- ${f.code}: ${redactSensitive(String(f.value ?? ""))}`);
@@ -400,6 +409,14 @@ export class AiAskService {
     lines.push(`Question: ${redactSensitive(b.question)}`);
     const r = await this.ai.runFeature("ask", lines.join("\n"), [], records.map((x) => x.kind));
     const answerText = verifyCitations(r.text, records.map((x) => ({ entity: x.kind, id: x.id }))).text.slice(0, tuning.max_answer_chars);
+    // Item 81: verify citations against exactly the records read for this run,
+    // persist cited_records/review flag linked to the run + audit, and block
+    // the answer in reject mode. Inert (null) while the flag is OFF.
+    const verdict81 = this.registry81
+      ? await this.registry81.verifyAnswer(null, r.id, answerText,
+          records.map((x) => ({ kind: x.kind, id: x.id, display: x.display })))
+      : null;
+    this.registry81?.assertDeliverable(verdict81);
     const sources = records.map((x) => ({ entity: x.kind, id: x.id, display: x.display }));
     await this.auditAsk(askFeatures, { engine: "ai", question: b.question, sources: sources.length, call_id: r.id, ...(projectId ? { project_id: projectId } : {}) });
     if (session) {
@@ -419,6 +436,7 @@ export class AiAskService {
       id: r.id,
       text: answerText,
       sources,
+      ...(verdict81 ? { citations81: verdict81 } : {}),
       bundle: buildBundle({
         requestId: r.id, answer: answerText, records, context, state, limit: max_records, semantic: false,
         clarification: null, proposalsEnabled: mem.proposals_enabled !== false, hasSession: !!session,

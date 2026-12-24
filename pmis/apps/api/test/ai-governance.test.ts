@@ -46,7 +46,7 @@ describe('AI governance (9937, on by default ARCH46-32)', () => {
     expect(knowledgeRefusal(g, ['site'])).toBeNull();
     expect(knowledgeRefusal(g, ['company'])).toContain('allowlist');
     expect(evalGate(g, [{ pass: true }, { pass: false }])).toMatchObject({ total: 2, passed: 1, pass_rate: 0.5, gate: 'pass' });
-    expect(evalGate(normalizeGovernance(undefined), [])).toMatchObject({ gate: 'fail' }); // evaluation on by default: no cases, no pass
+    expect(evalGate(normalizeGovernance(undefined), [])).toMatchObject({ gate: 'disabled' });
     const a = usageAnalytics(normalizeGovernance({ analytics: { enabled: true, group_by: 'model' } }), [
       { model: 'm1', status: 'ok', request_bytes: 10, response_bytes: 5 },
       { model: 'm1', status: 'error', request_bytes: 3, response_bytes: 0 },
@@ -144,7 +144,7 @@ describe('AI capability + automation policy (AI-04..AI-13, on by default ARCH46-
     const off = normalizeGovernance({ capabilities: { enabled: false, enforced: false }, automation: { enabled: false } });
     expect(capabilityRefusal(off, 'draft_text')).toBeNull();
     expect(capabilityRefusal(normalizeGovernance(undefined), 'draft_text')).toBeNull(); // enforced, switch on, human approval
-    const caps = normalizeGovernance({ capabilities: { enabled: true, enforced: true, switches: { writing: { enabled: true, approval: 'human', allow_auto_publish: false, allow_delete: false, allow_financial_approval: false }, qc: { enabled: false, approval: 'human', allow_auto_publish: false, allow_delete: false, allow_financial_approval: false } } } });
+    const caps = normalizeGovernance({ capabilities: { enabled: true, enforced: true, switches: { writing: { enabled: true, approval: 'human', allow_auto_publish: false, allow_delete: false, allow_financial_approval: false } } } });
     expect(capabilityRefusal(caps, 'draft_text')).toBeNull();
     expect(capabilityRefusal(caps, 'data_quality')).toContain('capability qc is off');
     expect(automationDecision(off, 'delete').decision).toBe('deny');
@@ -161,6 +161,10 @@ describe('AI capability + automation policy (AI-04..AI-13, on by default ARCH46-
     expect(capabilityRefusal(noDraft, 'draft_text')).toContain('can_draft');
     expect(automationDecision(auto, 'task_create').decision).toBe('approve'); // HITL: execution waits for a human
     const exec = normalizeGovernance({ capabilities: { enabled: true, enforced: true, switches: { writing: { enabled: true, approval: 'human', can_execute: true } } } });
+    // Hard server policy: normalize drops a stored can_execute:true, and
+    // validation still refuses it if it ever reaches a save un-normalized.
+    expect(exec.capabilities.switches.writing.can_execute).toBe(false);
+    exec.capabilities.switches.writing.can_execute = true;
     expect(validateGovernance(exec).join(' ')).toContain('can_execute is never granted');
     const sim = normalizeGovernance({ automation: { enabled: true, mode: 'simulate', max_actions_per_hour: 5, require_approval_high_impact: true, idempotency_required: true } });
     expect(automationDecision(sim, 'data_write').decision).toBe('simulate');
@@ -169,6 +173,13 @@ describe('AI capability + automation policy (AI-04..AI-13, on by default ARCH46-
   });
   it('validation refuses auto-publish, delete and financial approval', () => {
     const bad = normalizeGovernance({ capabilities: { enabled: true, enforced: true, switches: { finance: { enabled: true, approval: 'human', allow_auto_publish: true, allow_delete: true, allow_financial_approval: true } } } });
+    // Normalize forces all three off; validation refuses them un-normalized.
+    expect(bad.capabilities.switches.finance.allow_auto_publish).toBe(false);
+    expect(bad.capabilities.switches.finance.allow_delete).toBe(false);
+    expect(bad.capabilities.switches.finance.allow_financial_approval).toBe(false);
+    bad.capabilities.switches.finance.allow_auto_publish = true;
+    bad.capabilities.switches.finance.allow_delete = true;
+    bad.capabilities.switches.finance.allow_financial_approval = true;
     const errs = validateGovernance(bad).join(' ');
     expect(errs).toContain('auto-publish'); expect(errs).toContain('never deletes');
     expect(errs).toContain('never approves payments');

@@ -104,7 +104,9 @@ export const AI_GOVERNANCE_DEFAULTS: AiGovernance = {
   // ARCH46-32 default-on, coherent as a set: evaluation runs with human review (blocking on
   // fail is an admin switch once golden sets exist, so first activation is never locked),
   // the registry is consulted (blocked models refused; require_approved stays an admin choice
-  // because it needs an approved list), knowledge governance watches source kinds (requiring sources is an admin switch, since sourceless features stay legitimate), sensitive work routes
+  // because it needs an approved list), knowledge governance is on (require_sources stays an
+  // admin switch, like require_approved, so an answer with no records says so instead of being
+  // refused), sensitive work routes
   // local-only, capabilities are enforced with human approval and never auto-publish/delete/
   // approve money, and automation simulates until an admin raises its mode.
   evaluation: { enabled: true, min_pass_rate: 0.9, max_cases: 20, block_on_fail: false, gate_on_change: true, borderline_margin: 0.1, require_human_review: true,
@@ -304,7 +306,6 @@ export function routingDecision(
     : input.legacyFallback ? [first === "local" ? "external" as const : "local" as const] : [];
   let order: AiProviderKindName[] = [];
   for (const k of [first, ...chain, ...(demoted ? [demoted] : [])]) if (!order.includes(k)) order.push(k);
-  if (input.legacyFallback && order.length === 1) order.push(order[0] === "local" ? "external" : "local");
   if (input.sensitivity === "restricted" || (input.sensitivity === "sensitive" && gov.routing.sensitive_local_only)) {
     order = order.filter((k) => k === "local");
     if (!order.length) order = ["local"];
@@ -374,7 +375,7 @@ export function citationFreshness(gov: AiGovernance, kind: string, now: Date = n
   if (!gov.knowledge.enabled || !gov.knowledge.citation_freshness) return null;
   const st = knowledgeStatus(gov, now).sources.filter((s) => s.kind === kind);
   const best = st.find((s) => s.state === "approved") ?? st[0];
-  if (!best) return null;
+  if (!best) return { kind, source_version: null, owner: null, review_due: null, fresh: false };
   return { kind, source_version: best.version || null, owner: best.owner || null, review_due: best.review_due || null, fresh: best.state === "approved" };
 }
 

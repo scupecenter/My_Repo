@@ -1,13 +1,14 @@
 /**
- * Human-in-the-loop policy for AI write proposals (99985).
+ * Human-in-the-loop policy for AI write proposals (99985; items 130-131,
+ * decision 562).
  *
- * Items 130-139: AI is proposal-only (can_execute=false, Zero Direct Mutation).
- * No scope relaxation executes a proposal; a human always decides. Sensitive
- * actions additionally always wait for the asker's explicit approval.
- * a sensitive action: a status move, a document attachment, or a record whose
- * fields carry money, identity, credentials or personal data always waits for
- * the asker's explicit approval, whatever the scope setting and whatever QC
- * says. QC is a quality gate, not a human decision.
+ * can_execute is false, hard, server-side: no scope relaxation, QC pass or
+ * low-risk classification ever lets a proposal run by itself. Every AI
+ * proposal waits for the asker's explicit human approval, whatever the
+ * scope setting says. QC is a quality gate, not a human decision. The
+ * sensitive classification below only adds reasons and scrutiny; it is no
+ * longer a gate between auto-execution and approval, because there is no
+ * auto-execution.
  */
 export interface HitlVerdict {
   sensitive: boolean;
@@ -43,6 +44,6 @@ export function classifyProposal(scope: string, proposal: Record<string, unknown
   const text = typeof proposal.text === 'string' ? proposal.text : '';
   if (text && SENSITIVE_TEXT.test(text)) reasons.push('sensitive_text');
   const sensitive = reasons.length > 0;
-  return { sensitive, reasons, approvalRequired: sensitive };
+  return { sensitive, reasons, approvalRequired: true };
 }
 
