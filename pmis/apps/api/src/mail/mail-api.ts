@@ -1,4 +1,4 @@
-import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/outbound.service';
+import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/pinned-https';
 
 /**
  * Mail API providers (item 24): Resend, SendGrid and Mailgun beside SMTP, in
