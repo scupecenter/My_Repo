@@ -10,7 +10,7 @@ import { applyContext, jobContext } from '../../common/context';
 import { makeVault, Vault } from './secret-vault';
 import { authorizeUrl, exchangeCode, hashState, newPkce, newState, OAuthError, refreshTokens, tokenExpired, OAuthProviderConfig } from './oauth';
 import { runConnectionTest } from './connection-test';
-import { requestPinnedHttpsBody, resolveWebhookUrl } from '../outbound.service';
+import { requestPinnedHttpsBody, resolveWebhookUrl } from '../pinned-https';
 import {
   applyTemplateDefaults, evaluateActivation, templateById, templateCatalogue,
   templateForProvider, webhookRenewalDue,
