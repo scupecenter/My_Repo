@@ -96,9 +96,28 @@ beforeAll(async () => {
   api = await loggedIn(app, admin);
   absencePair = { absent: await absencePerson('entry'), delegate: await absencePerson('approve') };
   expiryPair = { absent: await absencePerson('entry'), delegate: await absencePerson('approve') };
+  // Pin the whole absence.delegation value, not only the stand-in map:
+  // parallel suites share this settings row and save other fields of the
+  // key through the settings doors (scope, module_codes, region_mode,
+  // region_codes), and a value left behind by one of them decides the
+  // grants and regions of the delegation created here -- a module or
+  // region code that does not exist makes the delegation insert fail
+  // inside the absence trigger, so POST /absences answers 500 (runs
+  // 51591607811, 51591812136, 51612371676). The seeded shape with only
+  // this file's stand-ins added is what the assertions below prove;
+  // afterAll restores the seeded value exactly.
   await db.query(
-    `UPDATE settings SET value = jsonb_set(value, '{standins}', jsonb_build_object($1::text, $2::text, $3::text, $4::text))
-      WHERE key = 'absence.delegation'`,
+    `INSERT INTO settings (key, value, description, updated_at)
+     VALUES ('absence.delegation',
+       jsonb_build_object('enabled', true, 'delegate_source', 'lead',
+         'fixed_delegate_user_id', NULL,
+         'standins', jsonb_build_object($1::text, $2::text, $3::text, $4::text),
+         'scope', 'approvals', 'module_codes', '[]'::jsonb, 'grants', '[]'::jsonb,
+         'region_mode', 'user_regions', 'region_codes', '[]'::jsonb,
+         'allow_redelegate', false, 'notify_created', true,
+         'notify_cancelled', true, 'notify_expired', true, 'version', 0),
+       'Absence approval delegation (migration 9919).', now())
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`,
     [absencePair.absent.user.id, absencePair.delegate.user.id, expiryPair.absent.user.id, expiryPair.delegate.user.id]);
   const today = (await db.query('SELECT cal_today()::text AS d')).rows[0].d as string;
   const addDays = (n: number): string => {
@@ -114,9 +133,13 @@ beforeAll(async () => {
   });
 });
 afterAll(async () => {
-  // leave the shared settings exactly as seeded
+  // leave the shared settings exactly as seeded (9919)
   await db.query(
-    `UPDATE settings SET value = value || '{"standins":{}}'::jsonb WHERE key = 'absence.delegation'`);
+    `INSERT INTO settings (key, value, description, updated_at)
+     VALUES ('absence.delegation',
+       '{"enabled":true,"delegate_source":"lead","fixed_delegate_user_id":null,"standins":{},"scope":"approvals","module_codes":[],"grants":[],"region_mode":"user_regions","region_codes":[],"allow_redelegate":false,"notify_created":true,"notify_cancelled":true,"notify_expired":true,"version":0}'::jsonb,
+       'Absence approval delegation (migration 9919).', now())
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`);
   await db.end();
   await app.close();
 });
