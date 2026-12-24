@@ -14,6 +14,26 @@
 -- Mirror: apps/api/prisma/migrations/12706_governance_roles_seed/migration.sql
 -- (byte-identical).
 
+
+-- SUPPLIER_VIEWER needs its own least-privilege profile: the generic viewer profile
+-- has no deliverables grant, so a supplier assignment scoped to deliverables would
+-- fail closed everywhere. supplier_viewer grants view only, only on the two supplier
+-- modules; the assignment regions/modules/projects still bound it (12312).
+DROP TABLE IF EXISTS pg_temp._gov_new_profile;
+CREATE TEMP TABLE _gov_new_profile AS
+  WITH i AS (
+    INSERT INTO public.permission_profiles (code, name_en, name_ar, description, reason) VALUES
+      ('supplier_viewer', 'Supplier viewer', 'مشاهد المورد',
+       'Read-only supplier counterpart: view deliverables and contractor records only, inside the named projects of the assignment. No entry, no approval, no export.', 'seed')
+    ON CONFLICT (code) DO NOTHING RETURNING id, code)
+  SELECT id, code FROM i;
+INSERT INTO public.permission_grants (profile_id, module_key, action)
+SELECT p.id, m.module_key, 'view'::"PermissionAction"
+FROM pg_temp._gov_new_profile p
+CROSS JOIN (VALUES ('deliverables'), ('contractors')) AS m(module_key)
+ON CONFLICT DO NOTHING;
+DROP TABLE pg_temp._gov_new_profile;
+
 DROP TABLE IF EXISTS pg_temp._gov_new_role;
 CREATE TEMP TABLE _gov_new_role AS
   WITH i AS (
@@ -43,7 +63,7 @@ CREATE TEMP TABLE _gov_new_role AS
       ('SUPPLIER_VIEWER', 'Supplier Viewer', 'مشاهد المورد',
        'Supplier counterpart, read-only: views deliverables and contractor records only inside the projects named on the assignment and held by membership; no entry, no approval, no export by default.',
        'نظير المورد للقراءة فقط: يطلع على المخرجات وسجلات المقاولين داخل المشاريع المسماة في التكليف والمشمولة بالعضوية فقط دون إدخال أو اعتماد أو تصدير افتراضيًا.',
-       'viewer', 790, ARRAY['cw','te'], ARRAY[]::text[], false, true)
+       'supplier_viewer', 790, ARRAY['cw','te'], ARRAY[]::text[], false, true)
     ) AS v(code, name_en, name_ar, desc_en, desc_ar, profile, sort, tabs, capabilities, hide_inbox, can_hold)
     WHERE EXISTS (SELECT 1 FROM public.permission_profiles WHERE code = v.profile)
     ON CONFLICT (code) DO NOTHING RETURNING id, code)
@@ -72,6 +92,23 @@ JOIN (VALUES
 ON CONFLICT DO NOTHING;
 
 DROP TABLE pg_temp._gov_new_role;
+
+
+-- Convergence for a database that ran an earlier draft of this seed: point
+-- SUPPLIER_VIEWER at supplier_viewer and set QA independence defaults, only while
+-- no admin role edit is on record (an admin choice is never overridden).
+UPDATE public.roles r SET default_profile_id = (SELECT id FROM public.permission_profiles WHERE code = 'supplier_viewer')
+WHERE r.code = 'SUPPLIER_VIEWER'
+  AND r.default_profile_id IS DISTINCT FROM (SELECT id FROM public.permission_profiles WHERE code = 'supplier_viewer')
+  AND NOT EXISTS (SELECT 1 FROM public.audit_log a
+                  WHERE a.action IN ('role_defaults_set','role_updated') AND a.entity_id = r.id::text);
+UPDATE public.roles r SET can_hold_matrix_levels = false,
+       capabilities = CASE WHEN 'audit_full_reader' = ANY (coalesce(r.capabilities, ARRAY[]::text[]))
+                           THEN r.capabilities ELSE coalesce(r.capabilities, ARRAY[]::text[]) || ARRAY['audit_full_reader'] END,
+       hide_messages_inbox = true
+WHERE r.code = 'QA_ASSURANCE'
+  AND NOT EXISTS (SELECT 1 FROM public.audit_log a
+                  WHERE a.action IN ('role_defaults_set','role_updated') AND a.entity_id = r.id::text);
 
 INSERT INTO public.audit_log (action, entity_type, entity_id, after, reason)
 SELECT 'governance_roles_seed_applied', 'workflow', NULL,

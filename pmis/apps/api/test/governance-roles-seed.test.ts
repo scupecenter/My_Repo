@@ -30,7 +30,7 @@ const EXPECTED_PROFILE: Record<string, string> = {
   BENEFIT_OWNER: 'reviewer',
   RISK_MANAGER: 'reviewer',
   CHANGE_MANAGER: 'reviewer',
-  SUPPLIER_VIEWER: 'viewer',
+  SUPPLIER_VIEWER: 'supplier_viewer',
 };
 
 describe('standard governance roles seed (12706)', () => {
@@ -68,10 +68,10 @@ describe('standard governance roles seed (12706)', () => {
     const grants = await db.query(
       `SELECT p.code, g.action::text AS action FROM permission_profiles p
          JOIN permission_grants g ON g.profile_id = p.id
-        WHERE p.code IN ('assurance_reviewer', 'viewer')
+        WHERE p.code IN ('assurance_reviewer', 'supplier_viewer')
           AND g.module_key NOT IN ('messages', 'announcements', 'my_work')`,
     );
-    for (const code of ['assurance_reviewer', 'viewer']) {
+    for (const code of ['assurance_reviewer', 'supplier_viewer']) {
       const actions = (grants.rows as { code: string; action: string }[])
         .filter((g) => g.code === code).map((g) => g.action);
       expect(actions).toContain('view');
@@ -84,7 +84,7 @@ describe('standard governance roles seed (12706)', () => {
 
   it('supplier viewer isolation: named project + membership only, the other project is absent', async () => {
     const role = (await db.query("SELECT id FROM roles WHERE code = 'SUPPLIER_VIEWER'")).rows[0]?.id;
-    const profile = (await db.query("SELECT id FROM permission_profiles WHERE code = 'viewer'")).rows[0]?.id;
+    const profile = (await db.query("SELECT id FROM permission_profiles WHERE code = 'supplier_viewer'")).rows[0]?.id;
     expect(role).toBeTruthy();
     expect(profile).toBeTruthy();
     const supplier = await makeUser(db, { assigned: false, status: 'active' });
