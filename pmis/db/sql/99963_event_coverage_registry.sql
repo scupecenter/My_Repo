@@ -22,6 +22,11 @@
 --     Notifications created by automation dispatch itself do not re-emit.
 --   * automation_event_coverage_json(): System Admin read proving coverage
 --     live: per unit the emitter, trigger presence, and Outbox counts.
+-- The registry table is configuration (seeded coverage contract, like
+-- automation_flows), so a project data reset KEEPS it: data_reset_plan()
+-- is patched in place below (0361 pattern, anchor automation_silent_alerts
+-- from 99962, which replays immediately before this migration) and
+-- docs/ops/data-reset.md carries the same decision row.
 -- Settings are the existing complete automation.orchestration switches
 -- (master, event_intake, outbox, batch, attempts, retry minutes; all OFF
 -- by default): activation only, no code after. No baseline is raised and
@@ -71,13 +76,18 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE
   reg public.automation_event_coverage_registry;
   row_id text; dedupe text; subj jsonb;
+  prior_emit text := coalesce(current_setting('app.automation_emit', true), '');
 BEGIN
   SELECT * INTO reg FROM public.automation_event_coverage_registry
    WHERE table_name = TG_TABLE_NAME AND emitter_kind = 'coverage_trigger' AND enabled;
   IF NOT FOUND THEN RETURN NEW; END IF;
   -- Notifications created by automation dispatch never re-emit (no loop).
-  IF TG_TABLE_NAME = 'notifications'
-     AND coalesce(current_setting('app.automation_emit', true), '') = '1' THEN
+  -- app.automation_emit is '1' only while an emit/dispatch is actually on
+  -- the stack: this trigger restores the prior value after its own emit
+  -- below, because automation_emit_event sets it transaction-locally and
+  -- never clears it, which otherwise leaks into every later core write in
+  -- the same transaction and silently suppresses its coverage event.
+  IF TG_TABLE_NAME = 'notifications' AND prior_emit = '1' THEN
     RETURN NEW;
   END IF;
   -- OFF is effective and never breaks the core write; a bare session with
@@ -96,6 +106,18 @@ BEGIN
     'record_id', row_id, 'unit', reg.unit, 'table', TG_TABLE_NAME,
     'op', lower(TG_OP), 'occurrence_key', dedupe,
     'label', reg.unit || ' ' || reg.events[1], 'link', '/admin/settings/automation');
+  IF prior_emit = '1' THEN
+    -- Nested core write caused by dispatch itself: queue the occurrence as
+    -- a pending Outbox row for the one drain, never emit (and drain)
+    -- recursively inside dispatch. Visible, ordered, deduped as usual.
+    INSERT INTO public.automation_event_outbox
+      (source, event, subject, subject_key, dedupe_key, status, attempts, available_at)
+    VALUES (reg.source, reg.events[1], subj,
+            public.automation_event_subject_key(subj, dedupe), dedupe,
+            'pending', 0, now())
+    ON CONFLICT (dedupe_key) DO NOTHING;
+    RETURN NEW;
+  END IF;
   BEGIN
     PERFORM public.automation_emit_event(reg.source, reg.events[1], subj, dedupe);
   EXCEPTION WHEN OTHERS THEN
@@ -109,6 +131,9 @@ BEGIN
             'pending', 0, left(SQLERRM, 500), now())
     ON CONFLICT (dedupe_key) DO NOTHING;
   END;
+  -- Restore the flag automation_emit_event set transaction-locally, so a
+  -- later core write in this same transaction still emits its own event.
+  PERFORM set_config('app.automation_emit', prior_emit, true);
   RETURN NEW;
 END $$;
 ALTER FUNCTION public.automation_event_coverage_emit() OWNER TO pmis_definer;
@@ -125,6 +150,23 @@ BEGIN
       || 'FOR EACH ROW EXECUTE FUNCTION public.automation_event_coverage_emit()', t);
   END LOOP;
 END $$;
+
+-- Data reset coverage: the registry is configuration (the seeded coverage
+-- contract, like automation_flows), so a reset KEEPS it. data_reset_plan()
+-- is patched in place (0361 pattern), never redefined; the anchor is
+-- automation_silent_alerts (99962, replayed immediately before 99963).
+-- docs/ops/data-reset.md carries the same decision row.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''automation_event_coverage_registry''' IN def) = 0 THEN
+    IF position('''automation_silent_alerts''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: automation_silent_alerts anchor was not found'; END IF;
+    def := replace(def, '''automation_silent_alerts''', '''automation_silent_alerts'', ''automation_event_coverage_registry''');
+    EXECUTE def;
+  END IF;
+END $$;
+GRANT SELECT, UPDATE ON public.automation_event_coverage_registry TO pmis_reset_owner;
 
 -- Live coverage proof (System Admin): every core unit, its emitter, whether
 -- its trigger is installed, and its Outbox counts. Ids and counts only.
