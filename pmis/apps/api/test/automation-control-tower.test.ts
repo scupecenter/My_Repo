@@ -163,6 +163,10 @@ describe('engine conflict runtime completeness (item 29 acceptance)', () => {
     expect(flows).toContain('resolveEngineConflicts(pendingReactions)');
     const jobs = readFileSync(join(__dirname, '../src/jobs/jobs.service.ts'), 'utf8');
     expect(jobs).toContain('engineDispatchPlan({ masterEnabled: false })');
+    // The hourly outbox drain fires automation_flows reactions, so it is
+    // gated by the same plan: suppressed, audited, events left pending.
+    expect(jobs).toContain('event bus drain suppressed by engine settings');
+    expect(jobs).toContain("plan.order.includes('automation_flows')");
   });
 
   it('database defaults are canonical and derive is gated by the tower switch (99990)', () => {

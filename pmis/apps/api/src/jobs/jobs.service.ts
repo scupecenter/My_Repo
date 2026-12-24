@@ -497,6 +497,19 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
   private async automationEventBusTick(): Promise<number> {
     let n: number | null = 0;
     const ran = await gated(this.db, 'automation_event_bus', async () => {
+      // Item 29: draining the outbox fires automation_flows reactions, so
+      // this hourly dispatch obeys the same resolveEngineConflicts plan as
+      // the daily pass: tower master or automation_flows switched off (or
+      // unreadable tower settings, fail-closed in enginePlan) suppresses
+      // the drain and leaves every queued event pending, never fired.
+      const plan = await this.enginePlan();
+      if (!plan.order.includes('automation_flows')) {
+        await this.syslog.write('info', 'event bus drain suppressed by engine settings', {
+          suppressed: plan.suppressed.join(','),
+          audit: JSON.stringify(plan.audit.filter((a) => a.decision === 'suppressed')),
+        });
+        return;
+      }
       n = await this.runs.run('automation_event_bus', async (tx) => {
         const r = await tx.$queryRaw<{ j: { done?: number; dead?: number } }[]>`SELECT automation_outbox_drain() AS j`;
         return Number(r[0]?.j?.done ?? 0) + Number(r[0]?.j?.dead ?? 0);
