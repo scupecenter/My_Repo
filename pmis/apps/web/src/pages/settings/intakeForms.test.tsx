@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { api } from '@/api/client';
 import { intakeSubmissions, resetIntake, setIntakeLocked } from '@/mocks/handlers.intake';
 import { PublicIntake } from '@/pages/PublicIntake';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect, readSelectOptions } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
 /** Public intake forms (migration 0730, contract 0.15.600): the manager's screen and the page of the shared link. */
@@ -23,10 +23,10 @@ describe('Settings, Public intake forms', () => {
     expect(await screen.findByTestId('intake-empty')).toBeInTheDocument();
     await u.click(screen.getByTestId('intake-new'));
     await u.type(await screen.findByTestId('intake-f-name'), 'Gate problems');
-    await u.selectOptions(screen.getByTestId('intake-f-register'), 'issues');
+    await pickSelect(u, screen.getByTestId('intake-f-register'), 'issues');
     await u.click(await screen.findByTestId('intake-ask-title'));
-    await waitFor(() => expect(screen.getByTestId('intake-f-site').querySelectorAll('option').length).toBeGreaterThan(0));
-    await u.selectOptions(screen.getByTestId('intake-f-site'), screen.getByTestId('intake-f-site').querySelectorAll('option')[0]!.value);
+    await waitFor(async () => expect((await readSelectOptions(u, screen.getByTestId('intake-f-site'))).length).toBeGreaterThan(0));
+    await pickSelect(u, screen.getByTestId('intake-f-site'), 0);
     await u.click(screen.getByTestId('intake-dialog-edit-submit'));
     const url = (await screen.findByTestId('intake-url')) as HTMLInputElement;
     expect(url.value).toMatch(/\/intake\/T0+1x$/);

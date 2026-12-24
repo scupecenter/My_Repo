@@ -51,7 +51,7 @@ describe('FilterTreeEditor: server value search', () => {
   it('keeps the plain select when no screen is given', async () => {
     await signIn('pm');
     renderApp(<Host onTree={() => undefined} />);
-    expect(await screen.findByTestId('filter-cond-0-value')).toHaveProperty('tagName', 'SELECT');
+    expect(await screen.findByTestId('filter-cond-0-value')).toHaveAttribute('role', 'listbox');
     expect(screen.queryByTestId('filter-cond-0-choice-search')).toBeNull();
   });
 });

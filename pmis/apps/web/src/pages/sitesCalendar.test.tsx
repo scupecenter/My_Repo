@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useLocation } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { Sites } from './Sites';
 
 /** Decision V2: the Site list on a month calendar over a Master date column chosen in the Layout panel. Synthetic master rows only (TE Access Date 78). */
@@ -30,7 +30,7 @@ describe('V2 sites calendar', () => {
     await screen.findByTestId('sites-calendar');
     // the date column is chosen in the panel options; TE Access Date (78) is the one with values in the synthetic rows
     await u.click(screen.getByTestId('sites-view'));
-    await u.selectOptions(await screen.findByTestId('sites-calendar-field'), '78');
+    await pickSelect(u, await screen.findByTestId('sites-calendar-field'), '78');
     expect(where()).toContain('calf=78');
     expect(where()).toContain('layout=calendar');
     await toMonth(u, /March 2026/);

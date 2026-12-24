@@ -320,6 +320,11 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     // (steering_committee, seeded ON) is the admin switch. Never approves.
     const steering = await this.steeringCommitteeTick();
     if (steering > 0) result.steeringCommittee = steering;
+    // 9919: absence approval delegation (expiry notices once, backfill of
+    // absences recorded before the switch/delegate existed) on the hourly
+    // step; its own registry row (absence_delegation) is the admin switch.
+    const absenceDelegation = await this.absenceDelegationTick();
+    if (absenceDelegation > 0) result.absenceDelegation = absenceDelegation;
     // 4298 (architecture item 17): the automation event bus drain on the
     // hourly step, independent of the notification_policy switch; its own
     // registry row (automation_event_bus) is seeded OFF, so this costs one
@@ -408,6 +413,16 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     return n;
   }
 
+  /** One approval-escalation pass on its own: the same gated pass the
+   * hourly step runs (policyStep), so the registry row OFF is a no-op and
+   * an activated row runs the tick once. The timer still reaches it only
+   * through runPolicyTick; this door lets a caller prove this one loop
+   * without running every other hourly loop over the whole database.
+   * Never throws; returns the notices written. */
+  runApprovalEscalationTick(): Promise<number> {
+    return this.approvalEscalationTick();
+  }
+
   /** 99984: one pass of the approval-escalation tick (9920) through the
    * central hourly step; the approval_escalation registry switch is seeded
    * OFF (fail-closed) and the single-operation lock keeps replicated
@@ -451,6 +466,26 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     if (n === null) {
       this.log.warn('steering committee tick failed');
       await this.syslog.write('error', 'steering committee tick failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 9919: one pass of the absence approval-delegation tick. The SQL door
+   *  notifies expiry once and backfills; it never widens a delegation.
+   *  Never throws; a failure is logged and leaves the other steps alone. */
+  private async absenceDelegationTick(): Promise<number> {
+    let n: number | null = 0;
+    const ran = await gated(this.db, 'absence_delegation', async () => {
+      n = await this.runs.run('absence_delegation', async (tx) => {
+        const r = await tx.$queryRaw<{ t: Record<string, number> }[]>`SELECT absence_delegation_tick() AS t`;
+        return Object.values(r[0]?.t ?? {}).reduce((x, y) => x + Number(y), 0);
+      });
+    }, (code) => this.jobEnabled(code));
+    if (!ran) return 0;
+    if (n === null) {
+      this.log.warn('absence delegation tick failed');
+      await this.syslog.write('error', 'absence delegation tick failed', {});
       return 0;
     }
     return n;

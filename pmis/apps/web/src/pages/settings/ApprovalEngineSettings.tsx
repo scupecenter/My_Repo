@@ -6,6 +6,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { useUnsavedGuard } from '@/lib/unsavedGuard';
+import { Select } from '@/components/ui/Select';
 
 interface Stage { area: string; register_key: string | null; seq: number; name_en: string; name_ar: string; rule: 'any_one' | 'all_members' | 'quorum'; is_active: boolean }
 interface Sod { enabled: boolean; registers: string[]; apply_to_admins: boolean; break_glass_allowed: boolean }
@@ -93,11 +94,11 @@ export function ApprovalEngineSettings() {
             <label className="block text-sm">{t('approvalEngineSet.name_ar')}
               <input className="input mt-1 w-full" disabled={!q.data.can_edit} value={s.name_ar} onChange={(e) => setStage(i, { name_ar: e.target.value })} /></label>
             <label className="block text-sm">{t('approvalEngineSet.rule')}
-              <select className="input mt-1 w-full" disabled={!q.data.can_edit} value={s.rule} onChange={(e) => setStage(i, { rule: e.target.value as Stage['rule'] })}>
+              <Select className="input mt-1 w-full" disabled={!q.data.can_edit} value={s.rule} onChange={(e) => setStage(i, { rule: e.target.value as Stage['rule'] })}>
                 <option value="any_one">{t('approvalEngineSet.rule_any_one')}</option>
                 <option value="all_members">{t('approvalEngineSet.rule_all_members')}</option>
                 <option value="quorum">{t('approvalEngineSet.rule_quorum')}</option>
-              </select></label>
+              </Select></label>
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" disabled={!q.data.can_edit} checked={s.is_active} onChange={(e) => setStage(i, { is_active: e.target.checked })} />
               {t('approvalEngineSet.is_active')}</label>

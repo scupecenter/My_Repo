@@ -15,6 +15,7 @@ import { loadShortcutPrefs, saveShortcutPrefs, validShortcutKey, type ShortcutPr
 import { ASK_SURFACES, loadAskPresence, saveAskPresence, type AskPresencePrefs, type AskShowMode } from '@/lib/askPresence';
 import { perfSettings, useDebouncedValue } from '@/lib/perf';
 import { useAskGate } from './AskPanel';
+import { Select } from '@/components/ui/Select';
 
 const MAX_IDS = 500;
 /** A Site ID token: letters or digits with - . _ / inside, and at least one digit. */
@@ -302,20 +303,20 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
           <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-line pt-2 text-xs text-mute" data-testid="palette-ask-presence">
             <span className="font-semibold">{t('palette.ask_presence')}</span>
             <label className="flex items-center gap-1">{t('palette.ask_show')}
-              <select className="input px-1 py-0" data-testid="palette-ask-show" value={presence.show}
+              <Select className="input px-1 py-0" data-testid="palette-ask-show" value={presence.show}
                 onChange={(e) => savePresence({ ...presence, show: e.target.value as AskShowMode })}>
                 <option value="full">{t('palette.ask_show_full')}</option>
                 <option value="contextual">{t('palette.ask_show_contextual')}</option>
                 <option value="commands">{t('palette.ask_show_commands')}</option>
                 <option value="hidden">{t('palette.ask_show_hidden')}</option>
-              </select>
+              </Select>
             </label>
             <label className="flex items-center gap-1">{t('palette.ask_side')}
-              <select className="input px-1 py-0" data-testid="palette-ask-side" value={presence.panelSide}
+              <Select className="input px-1 py-0" data-testid="palette-ask-side" value={presence.panelSide}
                 onChange={(e) => savePresence({ ...presence, panelSide: e.target.value as 'end' | 'start' })}>
                 <option value="end">{t('palette.ask_side_end')}</option>
                 <option value="start">{t('palette.ask_side_start')}</option>
-              </select>
+              </Select>
             </label>
             <label className="flex items-center gap-1">{t('palette.ask_width')}
               <input type="range" min={360} max={560} step={20} data-testid="palette-ask-width" value={presence.panelWidth}

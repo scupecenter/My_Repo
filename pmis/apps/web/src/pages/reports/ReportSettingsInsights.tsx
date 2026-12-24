@@ -5,6 +5,7 @@ import { errText } from '@/components/FormDialog';
 import { PageHeader } from '@/components/PageHeader';
 import { useUnsavedGuard } from '@/lib/unsavedGuard';
 import { QueryFallback } from '@/components/States';
+import { Select } from '@/components/ui/Select';
 /**
  * C1-10 (migration 10301): the report settings insight screen. Three read-only tools, all before saving:
  * where-used for one report setting (with deep links, and uses the reader may not see hidden), the impact
@@ -47,9 +48,9 @@ export function ReportSettingsInsightsPage() {
       <section aria-label={t('reports.where_used_title')}>
         <h2>{t('reports.where_used_title')}</h2>
         <label>{t('reports.setting_key')}
-          <select data-testid="report-insights-key" value={key} onChange={(e) => { setKey(e.target.value); setProposed(''); impact.reset(); }}>
+          <Select data-testid="report-insights-key" value={key} onChange={(e) => { setKey(e.target.value); setProposed(''); impact.reset(); }}>
             {REPORT_SETTING_KEYS.map((k) => <option key={k} value={k}>{k}</option>)}
-          </select>
+          </Select>
         </label>
         {!whereUsed.data ? <QueryFallback queries={[whereUsed]} testid="report-where-used-loading" /> : (
           <div>
@@ -91,16 +92,16 @@ export function ReportSettingsInsightsPage() {
           <input data-testid="report-header-ar" value={headerAr} onChange={(e) => setHeaderAr(e.target.value)} dir="rtl" />
         </label>
         <label>{t('reports.header_language')}
-          <select data-testid="report-header-language" value={mailLanguage} onChange={(e) => setMailLanguage(e.target.value as 'ar' | 'en')}>
+          <Select data-testid="report-header-language" value={mailLanguage} onChange={(e) => setMailLanguage(e.target.value as 'ar' | 'en')}>
             <option value="ar">العربية</option>
             <option value="en">English</option>
-          </select>
+          </Select>
         </label>
         <label>{t('reports.header_format')}
-          <select data-testid="report-header-format" value={format} onChange={(e) => setFormat(e.target.value as 'xlsx' | 'pdf')}>
+          <Select data-testid="report-header-format" value={format} onChange={(e) => setFormat(e.target.value as 'xlsx' | 'pdf')}>
             <option value="xlsx">xlsx</option>
             <option value="pdf">pdf</option>
-          </select>
+          </Select>
         </label>
         <button data-testid="report-header-run" onClick={runHeader} disabled={header.isPending}>{t('reports.header_preview')}</button>
         {header.data && (

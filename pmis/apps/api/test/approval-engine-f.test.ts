@@ -5,7 +5,8 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
-import { Actor, actor, plainAdmin } from './wf-helpers';
+import { Actor, actor, makeSite, makeTask, plainAdmin } from './wf-helpers';
+import { JobsService } from '../src/jobs/jobs.service';
 import { SOD_DEFAULT, assertSeparationOfDuties } from '../src/approvals-engine/sod';
 import type { DbDoorService } from '../src/platform/db-door';
 import type { AuthContext } from '../src/auth/auth.types';
@@ -72,12 +73,18 @@ describe('approval engine (9920)', () => {
       "SELECT code FROM job_registry WHERE code IN ('task_due','pmo_ticks','client_setup_overdue','pmo_report_schedules','ext_sync','jira_sync','approval_escalation') ORDER BY code",
     )).rows.map((r: { code: string }) => r.code);
     expect(codes).toEqual(['approval_escalation', 'client_setup_overdue', 'ext_sync', 'jira_sync', 'pmo_report_schedules', 'pmo_ticks', 'task_due']);
-    // P0-5: the one registry registers the new PMO/approval loops OFF by default.
+    // P0-5: the one registry registers the new PMO loops OFF by default;
+    // approval_escalation is seeded OFF since 99972 (fail-closed like the
+    // other three loops: activation only through the loop-activation
+    // screen 99984, with approvals.engine as the second lock).
     // jira_sync is the exception (9625): ON at minutes cadence, because the loop does
     // nothing while the Jira integration itself is off (one activation decision).
     const off = (await db.query(
       "SELECT code FROM job_registry WHERE code IN ('pmo_ticks','approval_escalation','pmo_report_schedules','ext_sync','jira_sync') AND is_active = false ORDER BY code")).rows.map((r: { code: string }) => r.code);
     expect(off).toEqual(['approval_escalation', 'ext_sync', 'pmo_report_schedules', 'pmo_ticks']);
+    const seeded = (await db.query(
+      "SELECT is_active FROM job_registry WHERE code = 'approval_escalation'")).rows[0];
+    expect(seeded.is_active).toBe(false);
     // The one inbox names every approval area, PMO areas included.
     const inbox2 = await admin.api.call('get', '/approval-engine/inbox');
     const areaKeys = (inbox2.body.areas as { key: string }[]).map((a) => a.key);
@@ -179,5 +186,74 @@ describe('approval engine (9920)', () => {
     expect(contract).toContain('break_glass_reason');
     expect(contract).toContain('self_approval_forbidden');
     expect(contract).toContain('escalate_workdays');
+  });
+
+  it('escalation E2E: engine off is a no-op, engine on notifies the holder once, scheduled loop runs it after guarded activation (99972)', async () => {
+    const holder = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [5], modules: null });
+    const site = await makeSite(db, 5);
+    const taskId = await makeTask(db, site, 'A2', 'in_review');
+    await db.query(
+      `UPDATE task_instances SET ball_in_court_user_id = $1, updated_at = now() - interval '30 days' WHERE id = $2`,
+      [holder.user.id, taskId],
+    );
+    const notes = async () =>
+      (await db.query(
+        `SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND task_id = $2 AND kind = 'approval_escalation'`,
+        [holder.user.id, taskId],
+      )).rows[0].n as number;
+    const cur = await admin.api.call('get', '/approval-engine');
+    expect(cur.body.enabled).toBe(false);
+    const offTick = await admin.api.call('post', '/approval-engine/escalation-tick', {});
+    expect(offTick.body.notified).toBe(0);
+    expect(await notes()).toBe(0);
+    const put = await admin.api.call('put', '/approval-engine',
+      { enabled: true, escalate_workdays: 3, stages: cur.body.stages, separation_of_duties: cur.body.separation_of_duties, reason: 'E2E escalation proof' },
+      { 'If-Match': `"${cur.body.version}"` });
+    expect(put.status).toBe(200);
+    try {
+      const tick = await admin.api.call('post', '/approval-engine/escalation-tick', {});
+      expect(tick.status).toBe(200);
+      expect(tick.body.notified).toBeGreaterThanOrEqual(1);
+      expect(await notes()).toBe(1);
+      const again = await admin.api.call('post', '/approval-engine/escalation-tick', {});
+      expect(again.status).toBe(200);
+      expect(await notes()).toBe(1);
+      // The scheduled hourly loop is fail-closed while the registry row is
+      // OFF, then runs the same tick after activation (the loop-activation
+      // screen 99984 is the admin door; here the row is flipped directly to
+      // prove the gate, and restored OFF in the finally below). The proof
+      // runs this loop's own gated pass, not the whole hourly step: the
+      // other loops work on every register, task and notice of the shared
+      // test database and wait for rows other test files hold (the
+      // notification-policy tick alone took 94 s on CI, see
+      // notification-policy-applied.test.ts), so two full policy steps
+      // cannot fit this test's limit and say nothing about this loop. The
+      // hourly wiring itself is pinned on the source below.
+      const jobsSource = readFileSync(resolve(process.cwd(), 'src/jobs/jobs.service.ts'), 'utf8');
+      expect(jobsSource).toContain('const approvalEscalation = await this.approvalEscalationTick();');
+      const task2 = await makeTask(db, site, 'A4', 'in_approval');
+      await db.query(
+        `UPDATE task_instances SET ball_in_court_user_id = $1, updated_at = now() - interval '30 days' WHERE id = $2`,
+        [holder.user.id, task2],
+      );
+      const closedResult = await app.get(JobsService).runApprovalEscalationTick();
+      expect(closedResult).toBe(0);
+      await db.query("UPDATE job_registry SET is_active = true WHERE code = 'approval_escalation'");
+      const result = await app.get(JobsService).runApprovalEscalationTick();
+      expect(result).toBeGreaterThanOrEqual(1);
+      const n2 = (await db.query(
+        `SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND task_id = $2 AND kind = 'approval_escalation'`,
+        [holder.user.id, task2],
+      )).rows[0].n as number;
+      expect(n2).toBe(1);
+    } finally {
+      await db.query("UPDATE job_registry SET is_active = false WHERE code = 'approval_escalation'");
+      const back = await admin.api.call('put', '/approval-engine',
+        { enabled: false, escalate_workdays: cur.body.escalate_workdays, stages: cur.body.stages, separation_of_duties: cur.body.separation_of_duties, reason: 'Restore engine off after E2E' },
+        { 'If-Match': `"${put.body.version}"` });
+      expect(back.status).toBe(200);
+    }
+    const offAgain = await admin.api.call('post', '/approval-engine/escalation-tick', {});
+    expect(offAgain.body.notified).toBe(0);
   });
 });

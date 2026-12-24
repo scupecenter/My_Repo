@@ -5,6 +5,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { Select } from '@/components/ui/Select';
 
 /**
  * Settings > Screens > Benefits: the complete benefits-realization settings in their own clear
@@ -41,10 +42,10 @@ export function PmoBenefitsSettings() {
               <input type="checkbox" className="mt-1 block" data-testid={`pmo-benefits-${k}`} checked={cur === true}
                 onChange={(e) => setDraft({ ...draft, [it.key]: e.target.checked })} />
             ) : it.kind === 'enum' ? (
-              <select className="input mt-1 w-56 font-normal" data-testid={`pmo-benefits-${k}`} value={typeof cur === 'string' ? cur : ''}
+              <Select className="input mt-1 w-56 font-normal" data-testid={`pmo-benefits-${k}`} value={typeof cur === 'string' ? cur : ''}
                 onChange={(e) => setDraft({ ...draft, [it.key]: e.target.value })}>
                 {(it.values ?? []).map((v) => <option key={v} value={v}>{v}</option>)}
-              </select>
+              </Select>
             ) : (
               <input type="number" className="input mt-1 w-32 font-normal" min={it.min} max={it.max} data-testid={`pmo-benefits-${k}`}
                 value={typeof cur === 'number' ? cur : ''} onChange={(e) => setDraft({ ...draft, [it.key]: Number(e.target.value) })} />

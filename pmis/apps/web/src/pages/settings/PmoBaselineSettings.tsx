@@ -63,6 +63,7 @@ import {
   type PmoEvmSettings,
   type PmoEvmSettingsState,
 } from "@/api/pmoBaseline";
+import { Select } from '@/components/ui/Select';
 
 const TONE: Record<string, string> = {
   valid: "bg-okSoft text-okText",
@@ -134,9 +135,9 @@ function EvmSettingsCard() {
           <input type="number" name="variance_threshold_amount" defaultValue={st.variance_threshold_amount} step="any" min={0} className={inputCls} data-testid="pmo-evm-threshold-amount" />
         </label>
         <label className={labelCls}>{t("pmoBaseline.evm_eac_method")}
-          <select name="eac_method" defaultValue={st.eac_method} className={inputCls} data-testid="pmo-evm-eac-method">
+          <Select name="eac_method" defaultValue={st.eac_method} className={inputCls} data-testid="pmo-evm-eac-method">
             {methods.map((m) => <option key={m} value={m}>{t(`pmoBaseline.evm_method_${m}`)}</option>)}
-          </select>
+          </Select>
         </label>
       </div>
       <div className="flex flex-wrap gap-3">
@@ -234,9 +235,9 @@ function PlcToleranceCard() {
         }}
       >
         <label className={labelCls}>{t("pmoBaseline.plc_tolerance_dimension")}
-          <select name="dimension" className={inputCls} data-testid="plc-tolerance-dimension">
+          <Select name="dimension" className={inputCls} data-testid="plc-tolerance-dimension">
             {dimensions.map((d) => <option key={d} value={d}>{t(`pmoBaseline.plc_dimension_${d}`)}</option>)}
-          </select>
+          </Select>
         </label>
         <label className={labelCls}>{t("pmoBaseline.plc_tolerance_baseline")}
           <input type="number" name="baseline_value" step="any" className={inputCls} data-testid="plc-tolerance-baseline" />
@@ -328,9 +329,9 @@ function PlcGovernanceCard() {
         }}
       >
         <label className={labelCls}>{t("pmoBaseline.plc_governance_scope_type")}
-          <select name="scope_type" className={inputCls} data-testid="plc-governance-scope-type">
+          <Select name="scope_type" className={inputCls} data-testid="plc-governance-scope-type">
             {["project", "stage", "gate", "wbs_package", "record_type"].map((x) => <option key={x} value={x}>{x}</option>)}
-          </select>
+          </Select>
         </label>
         <label className={labelCls}>{t("pmoBaseline.plc_governance_scope_ref")}
           <input name="scope_ref" required maxLength={200} className={inputCls} data-testid="plc-governance-scope-ref" />
@@ -398,9 +399,9 @@ function PlcLifecycleCard() {
             }))}
       >
         <label className={labelCls}>{t("pmoBaseline.plc_governance_scope_type")}
-          <select name="scope_type" className={inputCls} data-testid="plc-decision-scope-type">
+          <Select name="scope_type" className={inputCls} data-testid="plc-decision-scope-type">
             {["project", "stage", "gate", "wbs_package", "record_type"].map((x) => <option key={x} value={x}>{x}</option>)}
-          </select>
+          </Select>
         </label>
         <label className={labelCls}>{t("pmoBaseline.plc_governance_scope_ref")}
           <input name="scope_ref" required maxLength={200} className={inputCls} data-testid="plc-decision-scope-ref" />
@@ -439,9 +440,9 @@ function PlcLifecycleCard() {
               >
                 <input name="voter_id" required maxLength={200} className={inputCls} placeholder={t("pmoBaseline.plc_lifecycle_voter")} data-testid={`plc-voter-${d.id}`} />
                 <input name="role" maxLength={100} className={inputCls} placeholder={t("pmoBaseline.plc_lifecycle_role")} data-testid={`plc-vote-role-${d.id}`} />
-                <select name="vote" className={inputCls} data-testid={`plc-vote-kind-${d.id}`}>
+                <Select name="vote" className={inputCls} data-testid={`plc-vote-kind-${d.id}`}>
                   {["approve", "reject", "abstain", "veto"].map((x) => <option key={x} value={x}>{x}</option>)}
-                </select>
+                </Select>
                 <button type="submit" className="btn" data-testid={`plc-vote-btn-${d.id}`}>{t("pmoBaseline.plc_lifecycle_vote")}</button>
               </form>
             )}
@@ -481,11 +482,11 @@ function PlcLifecycleCard() {
           <input name="wbs_package_id" required maxLength={200} className={inputCls} data-testid="plc-deviation-wbs" />
         </label>
         <label className={labelCls}>{t("pmoBaseline.plc_tolerance_dimension")}
-          <select name="dimension" className={inputCls} data-testid="plc-deviation-dimension">
+          <Select name="dimension" className={inputCls} data-testid="plc-deviation-dimension">
             {["time", "cost", "scope", "quality", "benefit", "risk"].map((x) => (
               <option key={x} value={x}>{t(`pmoBaseline.plc_dimension_${x}`)}</option>
             ))}
-          </select>
+          </Select>
         </label>
         <label className={labelCls}>{t("pmoBaseline.plc_lifecycle_baseline_version")}
           <input type="number" name="baseline_version" min={1} required className={inputCls} data-testid="plc-deviation-baseline-version" />
@@ -755,10 +756,10 @@ export function PmoBaselineSettings() {
           <label className={labelCls}>{t("pmoBaseline.cut_off")}<input name="cut_off_date" type="date" className={inputCls} /></label>
           <label className={labelCls}>{t("pmoBaseline.project_id")}<input name="project_id" className={inputCls} dir="ltr" /></label>
           <label className={labelCls}>{t("pmoBaseline.seed")}
-            <select name="seed" className={inputCls} defaultValue="latest_approved">
+            <Select name="seed" className={inputCls} defaultValue="latest_approved">
               <option value="latest_approved">{t("pmoBaseline.seed_latest")}</option>
               <option value="proposal">{t("pmoBaseline.seed_proposal")}</option>
-            </select>
+            </Select>
           </label>
           {reasonField()}
           <button type="submit" className="btn self-end" data-testid="pmo-create-draft">{t("pmoBaseline.create_draft")}</button>
@@ -777,11 +778,11 @@ export function PmoBaselineSettings() {
         >
           <label className={labelCls}>{t("pmoBaseline.site_id")}<input name="site_id" required className={inputCls} dir="ltr" /></label>
           <label className={labelCls}>{t("pmoBaseline.milestone")}
-            <select name="milestone_code" className={inputCls} defaultValue="MS1">
+            <Select name="milestone_code" className={inputCls} defaultValue="MS1">
               {["MS1", "MS2", "MS3", "MS4", "MS5", "MS6", "MS7", "MS8", "MS9", "MS10"].map((m) => (
                 <option key={m} value={m}>{m}</option>
               ))}
-            </select>
+            </Select>
           </label>
           <label className={labelCls}>{t("pmoBaseline.baseline_date")}<input name="baseline_date" type="date" className={inputCls} /></label>
           {reasonField()}
@@ -966,11 +967,11 @@ export function PmoBaselineSettings() {
         >
           <label className={labelCls}>{t("pmoBaseline.code")}<input name="code" required maxLength={40} className={inputCls} dir="ltr" placeholder={t("pmoBaseline.code_ph")} /></label>
           <label className={labelCls}>{t("pmoBaseline.kind")}
-            <select name="kind" className={inputCls} defaultValue="combined">
+            <Select name="kind" className={inputCls} defaultValue="combined">
               {(["funding", "capacity", "schedule", "combined", "monte_carlo"] as const).map((k) => (
                 <option key={k} value={k}>{t(`pmoBaseline.kind_${k}`)}</option>
               ))}
-            </select>
+            </Select>
           </label>
           <label className={labelCls}>{t("pmoBaseline.label")}<input name="label" required maxLength={200} className={inputCls} /></label>
           {reasonField()}
@@ -988,11 +989,11 @@ export function PmoBaselineSettings() {
               }))}
         >
           <label className={labelCls}>{t("pmoBaseline.source_kind")}
-            <select name="source_kind" className={inputCls} defaultValue="funding">
+            <Select name="source_kind" className={inputCls} defaultValue="funding">
               {(["funding", "capacity", "schedule", "simulation", "monte_carlo", "portfolio", "roadmap"] as const).map((k) => (
                 <option key={k} value={k}>{t(`pmoBaseline.source_${k}`)}</option>
               ))}
-            </select>
+            </Select>
           </label>
           <label className={labelCls}>{t("pmoBaseline.source_id")}<input name="source_id" required maxLength={200} className={inputCls} dir="ltr" /></label>
           {reasonField()}
@@ -1003,10 +1004,10 @@ export function PmoBaselineSettings() {
           onSubmit={(e) => submitMutation(e, setScenarioStatus.mutate, (values) => ({ status: values.status as "draft" | "active" | "archived", reason: values.reason }))}
         >
           <label className={labelCls}>{t("pmoBaseline.status")}
-            <select name="status" className={inputCls} defaultValue="active">
+            <Select name="status" className={inputCls} defaultValue="active">
               <option value="active">{t("pmoBaseline.st_active")}</option>
               <option value="archived">{t("pmoBaseline.st_archived")}</option>
-            </select>
+            </Select>
           </label>
           {reasonField()}
           <button type="submit" className="btn self-end" data-testid="pmo-set-scenario-status">{t("pmoBaseline.set_status")}</button>

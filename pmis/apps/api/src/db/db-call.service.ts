@@ -23,6 +23,50 @@ export class DbCallService {
     return this.db.tx.$queryRaw<T[]>(sql);
   }
 
+  /** Door read returning the definer function's json answer (`j`), in the request transaction. */
+  async doorJson<T>(sql: Prisma.Sql): Promise<T> {
+    const rows = await this.db.tx.$queryRaw<{ j: T }[]>(sql);
+    return rows[0]!.j;
+  }
+
+  /** Row-returning read on a caller-owned transaction (a job pass that opened its own). */
+  async rowsIn<T>(tx: Tx, sql: Prisma.Sql): Promise<T[]> {
+    return tx.$queryRaw<T[]>(sql);
+  }
+
+  /** Door call inside a savepoint: a database refusal maps to the shared problem shape and keeps the transaction usable. */
+  async guardedRows<T>(sql: Prisma.Sql): Promise<T[]> {
+    await this.db.tx.$executeRaw`SAVEPOINT db_door_call`;
+    try {
+      const rows = await this.db.tx.$queryRaw<T[]>(sql);
+      await this.db.tx.$executeRaw`RELEASE SAVEPOINT db_door_call`;
+      return rows;
+    } catch (e) {
+      if (e instanceof ProblemException) throw e;
+      const p = mapDbError(e);
+      if (!p) throw e;
+      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT db_door_call`;
+      throw p;
+    }
+  }
+
+  /**
+   * A caller-owned plain-client transaction through the door (a job pass
+   * that must not join a request transaction): the transaction owner stays
+   * in db/, so a new job service adds no DbService file to the ratchet.
+   */
+  async clientTransaction<T>(
+    fn: (tx: Tx) => Promise<T>,
+    options?: { maxWait?: number; timeout?: number },
+  ): Promise<T> {
+    return this.db.client.$transaction(fn, options);
+  }
+
+  /** Runs `fn` with `tx` as the ambient transaction client, through the door. */
+  runIn<T>(tx: Tx, fn: () => Promise<T>): Promise<T> {
+    return this.db.runIn(tx, fn);
+  }
+
   /** Single JSON result value (the `j` column) through the same door. */
   async json<T>(sql: Prisma.Sql): Promise<T> {
     const rows = await this.rows<{ j: T }>(sql);
@@ -49,6 +93,19 @@ export class DbCallService {
       return Object.values(rows[0] ?? {})[0] as T;
     });
   }
+
+  /**
+   * Single result value (the `r` column) on the plain client, outside any
+   * request transaction: the session-less doors (the signed mail bounce
+   * webhook, its configuration and secret reads) and audit writes that must
+   * survive the request transaction rolling back (a refused build attempt).
+   * The definer function itself is the guard; no session context is carried.
+   */
+  async clientResult<T>(sql: Prisma.Sql): Promise<T> {
+    const rows = await this.db.client.$queryRaw<{ r: T }[]>(sql);
+    return rows[0]!.r;
+  }
+
   async call<T>(auth: AuthContext, sql: Prisma.Sql, claimedRef?: (id: string) => Promise<unknown>): Promise<T> {
     // In deferred mode (@ExternalCall: no request transaction is open) the
     // savepoint, the call and its release/rollback must still run in ONE
@@ -85,10 +142,49 @@ export class DbCallService {
       throw p;
     }
   }
+
+  /** One `AS j` door statement on a caller-owned transaction (the durable job enqueue joining the business write). */
+  async jsonOnTx<T>(tx: Tx, sql: Prisma.Sql): Promise<T> {
+    const rows = await tx.$queryRaw<{ j: T }[]>(sql);
+    return rows[0]!.j;
+  }
+
+  /**
+   * One `AS j` door statement in its own transaction after a prepare step
+   * (the durable job worker doors: prepare applies the signed job context,
+   * so the database caller check sees the job, never a bare connection).
+   */
+  async jsonInOwnTransaction<T>(prepare: (tx: Tx) => Promise<void>, sql: Prisma.Sql): Promise<T> {
+    return this.db.client.$transaction(async (tx) => {
+      await prepare(tx as Tx);
+      const rows = await tx.$queryRaw<{ j: T }[]>(sql);
+      return rows[0]!.j;
+    });
+  }
+
+  /** Row-returning door statement in its own transaction after a prepare step (the durable job claim). */
+  async rowsInOwnTransaction<T>(prepare: (tx: Tx) => Promise<void>, sql: Prisma.Sql): Promise<T[]> {
+    return this.db.client.$transaction(async (tx) => {
+      await prepare(tx as Tx);
+      return tx.$queryRaw<T[]>(sql);
+    });
+  }
 }
 
 /** A database handle whose transaction can run the raw door call below. */
 export type RawDoorDb = { tx: Pick<Tx, '$queryRaw'> };
+
+/**
+ * The numeric door result on a caller-owned transaction (a recorded job's
+ * transaction, which is not the ambient request transaction): the statement
+ * runs here in db/, the one SQL door, so the job's service adds no raw-query
+ * file outside db/engines (decision 520 area 4). Returns the `n` column as a
+ * number, 0 when the door answered no row.
+ */
+export async function readDoorNumber(tx: Pick<Tx, '$queryRaw'>, sql: Prisma.Sql): Promise<number> {
+  const rows = await tx.$queryRaw<{ n: bigint | number }[]>(sql);
+  return Number(rows[0]?.n ?? 0);
+}
 
 /**
  * The session-less door read: a definer function that answers with no session
@@ -97,17 +193,6 @@ export type RawDoorDb = { tx: Pick<Tx, '$queryRaw'> };
  * file to the C4 ratchet. Returns the door's json answer, or undefined when
  * the door answered no row; the caller decides how a missing answer fails.
  */
-/**
- * The door read for services split out of a counted raw-query file: run one
- * definer-function statement in the request transaction and return its `j`,
- * exactly as the inline `one(db.tx.$queryRaw...)` unwrap did, so the split
- * file adds no new raw-query file to the C4 ratchet.
- */
-export async function readDoorJson<T>(db: RawDoorDb, sql: Prisma.Sql): Promise<T> {
-  const rows = await db.tx.$queryRaw<{ j: T }[]>(sql);
-  return rows[0]!.j;
-}
-
 export async function readSessionlessDoorJson<T>(db: RawDoorDb, sql: Prisma.Sql): Promise<T | undefined> {
   const rows = await db.tx.$queryRaw<{ j: T }[]>(sql);
   return rows[0]?.j;
