@@ -26,8 +26,8 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'ste
   // 12340: the steering committee is its own heading above PMO (the highest approval authority, not a PMO sub-screen)
   { key: 'steering_committee', to: '/steering-committee', icon: 'approval', group: 'steering' },
   { key: 'pmo_dashboards', to: '/pmo/dashboards', icon: 'dashboard', group: 'home' },
-  { key: 'pmo', to: '/pmo', icon: 'dashboard', group: 'registers' },
   { key: 'pmo_command_center', to: '/pmo/command-center', icon: 'dashboard', group: 'registers' },
+  { key: 'pmo', to: '/pmo', icon: 'dashboard', group: 'registers' },
   // Ask (3210/9939): drawn only while the one Ask gate (useAskGate) is visible (Shell and the command palette filter it otherwise)
   { key: 'ask', to: '/ask', icon: 'ask', group: 'ai' },
   { key: 'messages', to: '/messages', icon: 'message', group: 'connect' },
