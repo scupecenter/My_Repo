@@ -80,8 +80,8 @@ export class PmoSettingsDigestService {
     await this.db.rows(Prisma.sql`INSERT INTO settings (key, value, description, updated_by)
       VALUES (${DIGEST_KEY}, ${JSON.stringify(next)}::jsonb, 'Weekly summary of PMO settings changes for the portfolio board (C2-6).', ${auth.user.id}::uuid)
       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = now()`);
-    await this.db.rows(Prisma.sql`SELECT log_audit_write('pmo_settings_digest_update'::text, 'setting'::text, ${DIGEST_KEY}::text, NULL,
-      ${JSON.stringify({ before: cur, after: next })}::jsonb, ${reason}::text)`);
+    await this.db.rows(Prisma.sql`SELECT log_audit_write('pmo_settings_digest_update'::text, 'setting'::text, ${DIGEST_KEY}::text,
+      ${JSON.stringify(cur)}::jsonb, ${JSON.stringify(next)}::jsonb, ${reason}::text)`);
     return next;
   }
 
@@ -163,10 +163,11 @@ export class PmoSettingsDigestService {
     const body = `The portfolio board's weekly summary of PMO settings changes: ${changes.length} changes to ${groupCount} settings.`;
     const link = `/dashboard/pmo-settings-digest?week=${monday}`;
     if (recipients.length > 0) {
-      for (const userId of recipients) {
-        await this.db.rows(Prisma.sql`INSERT INTO notification (user_id, channel, kind, title, body, link, module_key)
-          VALUES (${userId}::uuid, ${channel}::text, 'pmo_settings_digest'::text, ${title}::text, ${body}::text, ${link}::text, 'pmo'::text) RETURNING id`);
-      }
+      // The one notification writer (1097/4919): direct inserts into notifications are revoked for
+      // the application role, and the policy gate / personal layer / mail trigger govern delivery
+      // (the digest channel is recorded on the send audit row below).
+      await this.db.rows(Prisma.sql`SELECT notify('pmo_settings_digest'::text, 'setting'::text, gen_random_uuid(),
+        ${recipients}::uuid[], ${title}::text, ${body}::text, ${link}::text) AS n`);
     }
     await this.db.rows(Prisma.sql`SELECT log_audit_write('pmo_settings_digest.send'::text, 'setting'::text, ${DIGEST_KEY}::text, NULL,
       ${JSON.stringify({ week: monday, recipients, channel, change_count: changes.length, groups: groupCount })}::jsonb, ${b.reason}::text)`);
@@ -189,7 +190,13 @@ export class PmoSettingsDigestService {
       throw new ProblemException(412, 'precondition_failed', { detail: 'The digest settings changed since you read them. Read them again.' });
     }
     const { reason, ...rest } = b;
-    return this.writeSettings(auth, { ...rest, version: cur.version + 1 }, reason);
+    const next: DigestSettings = { ...rest, version: cur.version + 1 };
+    // The registry row's owner door (9640): registered key, declared scope and value rule, reason
+    // and the setting_update audit row are enforced in the database. The If-Match version above is
+    // this endpoint's own counter, so the door's epoch version is not passed.
+    await this.db.rows(Prisma.sql`SELECT admin_save_setting(${DIGEST_KEY}::text, 'global'::text, NULL, NULL, NULL,
+      ${JSON.stringify(next)}::jsonb, ${reason}::text, NULL) AS j`);
+    return next;
   }
 
   /** POST /pmo/settings-digest/unsubscriptions — a board member opts out of the digest. */

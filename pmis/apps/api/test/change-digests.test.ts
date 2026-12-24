@@ -88,10 +88,10 @@ describe('weekly PMO settings digest (C2-6)', () => {
     const saved = await admin.api.call('put', '/pmo/settings-digest/settings',
       { enabled: true, day: 1, time: '09:00', channel: 'in_app', recipients: [other.user.id], unsubscribed: [], reason: 'Board asked for it' },
       { 'If-Match': etag });
-    expect(saved.status).toBe(200);
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
     expect(saved.body.recipients).toEqual([other.user.id]);
     const sent = await admin.api.call('post', '/pmo/settings-digest/deliveries', { reason: 'Weekly board summary' });
-    expect(sent.status).toBe(200);
+    expect(sent.status, JSON.stringify(sent.body)).toBe(200);
     // The settings save above is itself a PMO settings change, so the send counts one more
     // change than the digest read before it.
     expect(sent.body).toMatchObject({ sent: true, change_count: before.body.change_count + 1, channel: 'in_app' });
@@ -111,9 +111,9 @@ describe('weekly PMO settings digest (C2-6)', () => {
     const saved = await admin.api.call('put', '/pmo/settings-digest/settings',
       { enabled: true, day: 1, time: '09:00', channel: 'in_app', recipients: [other.user.id], unsubscribed: [], reason: 'Board asked for it' },
       { 'If-Match': String(cur.headers.etag) });
-    expect(saved.status).toBe(200);
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
     const out = await other.api.call('post', '/pmo/settings-digest/unsubscriptions', {});
-    expect(out.status).toBe(200);
+    expect(out.status, JSON.stringify(out.body)).toBe(200);
     expect(out.body.unsubscribed).toContain(other.user.id);
     const sent = await admin.api.call('post', '/pmo/settings-digest/deliveries', { reason: 'Weekly board summary' });
     expect(sent.body.recipients).toEqual([]);
