@@ -35,7 +35,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | Segment | Routes | Example |
 |---|---|---|
 | `run` | 26 | `POST /ai/design48/ask29/run` |
-| `sync` | 8 | `GET /settings/integrations/external/:kind/sync/links` |
+| `sync` | 9 | `GET /settings/integrations/external/:kind/sync/links` |
 | `test` | 6 | `POST /admin/mail/test` |
 | `evaluate` | 3 | `POST /approval-quorum/evaluate` |
 | `generate` | 3 | `POST /library/forms/:id/generate` |
