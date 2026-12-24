@@ -58,7 +58,7 @@ export class BiSettingsService {
     await this.stepUp.require(auth);
     const b = parse(odataPutBody, raw);
     const etag = parseIfMatch(ifMatch);
-    const rows = await this.db.tx.$queryRaw<{ r: BiOdataSettingDto }[]>(Prisma.sql`SELECT admin_set_bi_odata(${JSON.stringify(b.datasets)}::jsonb, ${b.reason}::text, ${etag}::int) AS r`);
+    const rows = await this.db.tx.$queryRaw<{ r: BiOdataSettingDto }[]>(Prisma.sql`SELECT bi_odata_settings_save(${JSON.stringify(b.datasets)}::jsonb, ${b.reason}::text, ${etag}::int) AS r`);
     return rows[0]!.r;
   }
 }

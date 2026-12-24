@@ -4,7 +4,7 @@
 -- Logical setting odata.datasets (carried ERP linkage spec line 303): the list of dataset keys a BI tool may read over
 -- OData; empty = every dataset off. Physical home integrations.bi_odata = {"datasets": []}; no enable flag and no read
 -- grant of its own - reads keep the 1701 gate (bi_feed_gate + the reports:bi_read token owner), this is only the
--- settings writer. One audited door (admin_set_bi_odata), System Admin only, reason, If-Match, step-up (API layer).
+-- settings writer. One audited door (bi_odata_settings_save), System Admin only, reason, If-Match, step-up (API layer).
 -- No new table, no view, no table grant, no role, no permission key. Function EXECUTE follows the 1701 convention.
 -- ---------------------------------------------------------------------------------------------------------------------
 SELECT set_config('app.region_ids', '*', true);
@@ -13,7 +13,7 @@ GRANT SELECT, INSERT, UPDATE ON settings TO pmis_definer;
 
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('integrations.bi_odata', '{"datasets": []}'::jsonb,
-        'OData dataset allowlist of the BI feed (9789, logical odata.datasets): empty exposes nothing. Changed only through admin_set_bi_odata.', now())
+        'OData dataset allowlist of the BI feed (9789, logical odata.datasets): empty exposes nothing. Changed only through bi_odata_settings_save.', now())
 ON CONFLICT (key) DO NOTHING;
 
 DROP TRIGGER IF EXISTS b_settings_bi_odata ON settings;
@@ -48,7 +48,7 @@ BEGIN
     'version', public.settings_etag('integrations.bi_odata'), 'can_edit', true);
 END $$;
 
-CREATE OR REPLACE FUNCTION admin_set_bi_odata(p_datasets jsonb, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
+CREATE OR REPLACE FUNCTION bi_odata_settings_save(p_datasets jsonb, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE cur jsonb; res jsonb;
 BEGIN
@@ -68,7 +68,7 @@ BEGIN
   END IF;
   INSERT INTO public.settings (key, value, description, updated_at)
   VALUES ('integrations.bi_odata', '{"datasets": []}'::jsonb,
-          'OData dataset allowlist of the BI feed (9789, logical odata.datasets): empty exposes nothing. Changed only through admin_set_bi_odata.', now())
+          'OData dataset allowlist of the BI feed (9789, logical odata.datasets): empty exposes nothing. Changed only through bi_odata_settings_save.', now())
   ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'integrations.bi_odata' FOR UPDATE;
   cur := public.bi_odata_state();
@@ -90,28 +90,28 @@ END $$;
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['bi_odata_cfg()', 'bi_odata_state()', 'admin_set_bi_odata(jsonb,text,integer)'] LOOP
+  FOREACH f IN ARRAY ARRAY['bi_odata_cfg()', 'bi_odata_state()', 'bi_odata_settings_save(jsonb,text,integer)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT EXECUTE ON FUNCTION bi_odata_state(), admin_set_bi_odata(jsonb, text, integer) TO pmis_app;
+    GRANT EXECUTE ON FUNCTION bi_odata_state(), bi_odata_settings_save(jsonb, text, integer) TO pmis_app;
   END IF;
 END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('bi_odata_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'integrations.bi_odata', 'logical', 'odata.datasets', 'datasets', 0,
-          'read', jsonb_build_array('bi_odata_state'), 'write', jsonb_build_array('admin_set_bi_odata'), 'audit', jsonb_build_array('bi_odata_update')),
+          'read', jsonb_build_array('bi_odata_state'), 'write', jsonb_build_array('bi_odata_settings_save'), 'audit', jsonb_build_array('bi_odata_update')),
         'OData dataset allowlist of the BI feed (migration 9789): empty by default, System Admin writer only.');
 
 -- Declared in the central settings registry (9639) so completeness stays empty: complete seed
 -- default (empty allowlist = every dataset off), owner door, screen and consumers.
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
-  ('integrations.bi_odata', 'integrations', 'object', '{"datasets": []}'::jsonb, 'admin_set_bi_odata', '/settings/bi',
-   'OData dataset allowlist of the BI feed (9789, logical odata.datasets): empty exposes nothing. Changed only through admin_set_bi_odata.',
+  ('integrations.bi_odata', 'integrations', 'object', '{"datasets": []}'::jsonb, 'bi_odata_settings_save', '/settings/bi',
+   'OData dataset allowlist of the BI feed (9789, logical odata.datasets): empty exposes nothing. Changed only through bi_odata_settings_save.',
    'ERP/OData carrier (9789): key seeded by this migration, declared with its complete seed default', now(), ARRAY['global'],
    '{"required_keys":["datasets"]}'::jsonb,
    '{"control":"json","section":"bi","label_en":"OData dataset allowlist","label_ar":"قائمة مجموعات OData المسموحة","order":100}'::jsonb,

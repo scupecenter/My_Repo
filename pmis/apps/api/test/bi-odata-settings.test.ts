@@ -6,7 +6,7 @@ import { plainAdmin } from "./wf-helpers";
 
 /**
  * ERP-SET-Odata-001 (migration 9789): GET /settings/bi-odata and its PUT, the per-dataset OData allowlist of the BI feed
- * (logical odata.datasets, empty by default). Every write goes through the audited door admin_set_bi_odata (System Admin, a
+ * (logical odata.datasets, empty by default). Every write goes through the audited door bi_odata_settings_save (System Admin, a
  * reason, a fresh step-up, If-Match, audit row bi_odata_update with datasets and version); the key is guarded against a
  * direct write. Runs only where a database is available (CI).
  */
