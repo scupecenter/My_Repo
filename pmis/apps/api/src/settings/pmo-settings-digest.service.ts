@@ -80,8 +80,8 @@ export class PmoSettingsDigestService {
     await this.db.rows(Prisma.sql`INSERT INTO settings (key, value, description, updated_by)
       VALUES (${DIGEST_KEY}, ${JSON.stringify(next)}::jsonb, 'Weekly summary of PMO settings changes for the portfolio board (C2-6).', ${auth.user.id}::uuid)
       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = now()`);
-    await this.db.rows(Prisma.sql`SELECT log_audit_write('pmo_settings_digest_update'::text, 'setting'::text, ${DIGEST_KEY}::text, NULL,
-      ${JSON.stringify({ before: cur, after: next })}::jsonb, ${reason}::text)`);
+    await this.db.rows(Prisma.sql`SELECT log_audit_write('pmo_settings_digest_update'::text, 'setting'::text, ${DIGEST_KEY}::text,
+      ${JSON.stringify(cur)}::jsonb, ${JSON.stringify(next)}::jsonb, ${reason}::text)`);
     return next;
   }
 
@@ -168,8 +168,8 @@ export class PmoSettingsDigestService {
           VALUES (${userId}::uuid, ${channel}::text, 'pmo_settings_digest'::text, ${title}::text, ${body}::text, ${link}::text, 'pmo'::text) RETURNING id`);
       }
     }
-    await this.db.rows(Prisma.sql`SELECT log_audit_write('pmo_settings_digest.send'::text, 'setting'::text, ${DIGEST_KEY}::text, NULL,
-      ${JSON.stringify({ week: monday, recipients, channel, change_count: changes.length, groups: groupCount })}::jsonb, ${b.reason}::text)`);
+    await this.db.rows(Prisma.sql`SELECT log_audit_write('pmo_settings_digest.send'::text, 'setting'::text, ${DIGEST_KEY}::text,
+      '{}'::jsonb, ${JSON.stringify({ week: monday, recipients, channel, change_count: changes.length, groups: groupCount })}::jsonb, ${b.reason}::text)`);
     return { week: monday, sent: true, skipped: null, change_count: changes.length, groups: groupCount, recipients, channel };
   }
 
