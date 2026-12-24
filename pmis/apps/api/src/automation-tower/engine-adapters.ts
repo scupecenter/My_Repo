@@ -155,6 +155,7 @@ export const NON_RETRYABLE_REASONS: Record<string, string> = {
   ai_visual_retention: 'runs inside the daily pass', ai48_triggers: 'runs inside the daily pass',
   steering_committee: 'runs inside the daily pass', automation_event_bus: 'event bus drain is continuous',
   durable_jobs: 'durable queue drain is continuous', absence_delegation: 'runs inside the daily pass',
+  connector_maintenance: 'hourly connector maintenance tick owns its renewals',
   connector_self_healing: 'self-healing tick owns its probes',
 };
 
