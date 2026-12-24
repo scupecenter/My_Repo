@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ASK_DOORS, askAuditContext, assertAskConfirmedNotProjectScoped,
-  assertAskEnabled, assertAskProjectMember, assertDailyCap, assertQuestionWithinCap, filterToAskProjectScope,
+  ASK_DOORS, askAuditContext, assertAskConfirmedNotPortfolioScoped, assertAskConfirmedNotProjectScoped,
+  assertAskEnabled, assertAskInternalParty, assertAskPortfolioMember, assertAskProjectMember, assertDailyCap,
+  assertQuestionWithinCap, filterToAskPortfolioScope, filterToAskProjectScope,
   resolveAskCaps,
 } from '../src/ask/ask-contract';
-import { askProjectMemberQuery, askProjectScopeQuery } from '../src/db/db-call.service';
+import { askPortfolioMemberQuery, askPortfolioScopeQuery, askProjectMemberQuery, askProjectScopeQuery } from '../src/db/db-call.service';
 import { AskService } from '../src/ask/ask.service';
 import { ConnectAskService } from '../src/connect-ask/connect-ask.service';
 import { AiAskService } from '../src/ai/ai-ask.service';
@@ -56,6 +57,8 @@ describe('the Connect Ask door spends the shared daily allowance', () => {
       tx: {
         $queryRaw: async (arg: unknown) => {
           const sql = sqlText(arg);
+          if (sql.includes('connect.features.ask')) return [{ v: { enabled: true } }];
+          if (sql.includes('user_role_assignments')) return [{ roles: ['project_manager'] }];
           if (sql.includes('to_regprocedure')) return [{ present: true }];
           if (sql.includes('ask_questions_today')) return [{ used: 0 }];
           if (sql.includes('ask_features')) return [{ f: { enabled: true, daily_questions_per_user: 5, audit_all: true } }];
@@ -142,6 +145,7 @@ describe('PMO39: Ask project scope, one rule on every door', () => {
         tx: {
           $queryRaw: async (arg: unknown) => {
             const sql = Array.isArray(arg) ? arg.join('?') : String((arg as { sql?: string }).sql ?? '');
+            if (sql.includes('user_role_assignments')) return [{ roles: ['project_manager'] }];
             if (sql.includes('project_members')) { seen.push(sql); return [{ ok: member }]; }
             if (sql.includes('ask_features')) {
               return [{ r: { enabled: true, tier, confirm_query: true, max_question_chars: 2000, daily_questions_per_user: 0, audit_all: true } }];
@@ -208,6 +212,7 @@ describe('PMO39 membership-first on every Ask door', () => {
         tx: {
           $queryRaw: async (arg: unknown) => {
             const sql = Array.isArray(arg) ? arg.join('?') : String((arg as { sql?: string }).sql ?? '');
+            if (sql.includes('user_role_assignments')) return [{ roles: ['project_manager'] }];
             if (sql.includes('project_members')) {
               events.push('membership');
               expect(sql).toContain('app_actor_is_system_admin()');
@@ -259,6 +264,8 @@ describe('PMO39 membership-first on every Ask door', () => {
         tx: {
           $queryRaw: async (arg: unknown) => {
             const sql = Array.isArray(arg) ? arg.join('?') : String((arg as { sql?: string }).sql ?? '');
+            if (sql.includes('user_role_assignments')) return [{ roles: ['project_manager'] }];
+            if (sql.includes('user_role_assignments')) return [{ roles: ['project_manager'] }];
             if (sql.includes('project_members')) {
               events.push('membership');
               return [{ ok: (arg as { values: unknown[] }).values[0] === projectA }];
@@ -299,7 +306,7 @@ describe('PMO39 membership-first on every Ask door', () => {
     // Member of A: membership, then gate, then the selection read; the
     // clarification answer carries no canary record, total, sample or link.
     const memberEvents: string[] = [];
-    const member = await makeService(memberEvents).ask(body(projectA));
+    const member = await makeService(memberEvents).ask({ user: { id: 'u1' }, state: {} } as never, body(projectA));
     expect(member.sources).toEqual([]);
     expect(memberEvents[0]).toBe('membership');
     expect(memberEvents.indexOf('selection-read')).toBeGreaterThan(memberEvents.indexOf('membership'));
@@ -307,7 +314,7 @@ describe('PMO39 membership-first on every Ask door', () => {
     expect(JSON.stringify(member)).not.toContain(recB);
     // Non-member of B: 403 first; gate and selection read never run.
     const outsiderEvents: string[] = [];
-    await expect(makeService(outsiderEvents).ask(body(projectB)))
+    await expect(makeService(outsiderEvents).ask({ user: { id: 'u1' }, state: {} } as never, body(projectB)))
       .rejects.toMatchObject({ code: 'action_forbidden' });
     expect(outsiderEvents).toEqual(['membership']);
     // Session creation with a scoped context is membership-first too.
@@ -327,6 +334,9 @@ describe('PMO39 membership-first on every Ask door', () => {
         tx: {
           $queryRaw: async (arg: unknown) => {
             const sql = sqlText(arg);
+            if (sql.includes('user_role_assignments')) return [{ roles: ['project_manager'] }];
+            if (sql.includes('connect.features.ask')) return [{ v: { enabled: true } }];
+            if (sql.includes('user_role_assignments')) return [{ roles: ['project_manager'] }];
             if (sql.includes('project_members')) {
               events.push('membership');
               return [{ ok: (arg as { values: unknown[] }).values[0] === projectA }];
@@ -361,5 +371,107 @@ describe('PMO39 membership-first on every Ask door', () => {
     )).rejects.toMatchObject({ code: 'action_forbidden' });
     expect(outsiderEvents).toEqual(['membership']);
     expect(outsiderAudits).toHaveLength(0);
+  });
+});
+
+/**
+ * Portfolio scope on every Ask door (items 69-77/130-136): membership-first
+ * (pmo_portfolio_members or System Admin), only that portfolio's projects'
+ * records pass, the audit row carries portfolio_id even with audit_all off,
+ * a confirmed query is refused under the scope, and external parties are
+ * refused at every door before anything runs.
+ */
+describe('portfolio scope + external refusal on every Ask door', () => {
+  const portfolioA = '66666666-6666-4666-8666-666666666666';
+  const portfolioB = '77777777-7777-4777-8777-777777777777';
+
+  it('scoped audit rows keep portfolio_id even with audit_all off; the question still drops', () => {
+    const off = resolveAskCaps({ enabled: true, audit_all: false });
+    for (const door of ASK_DOORS) {
+      expect(askAuditContext(off, door.id, 'ai', { question: 'q', sources: 2, portfolio_id: portfolioA }))
+        .toEqual({ door: door.id, engine: 'ai', portfolio_id: portfolioA });
+    }
+  });
+
+  it('membership refusal is the same 403; the probe names pmo_portfolio_members and System Admin', () => {
+    expect(() => assertAskPortfolioMember(false))
+      .toThrowError(expect.objectContaining({ code: 'action_forbidden' }));
+    expect(() => assertAskPortfolioMember(true)).not.toThrow();
+    const q = askPortfolioMemberQuery(portfolioA);
+    expect(q.text).toContain('pmo_portfolio_members');
+    expect(q.text).toContain('app_actor_is_system_admin()');
+    expect(q.values).toEqual([portfolioA]);
+  });
+
+  it('only records proven inside the portfolio pass; global kinds never do', () => {
+    const records = [
+      { kind: 'sites', id: 's1' }, { kind: 'register-record', id: 'r1' },
+      { kind: 'company', id: 'c1' }, { kind: 'sites', id: 's-other-portfolio' },
+    ];
+    const inPortfolio = new Set(['site:s1', 'register:r1', 'company:c1']);
+    expect(filterToAskPortfolioScope(records, inPortfolio).map((r) => r.id)).toEqual(['s1', 'r1']);
+    const q = askPortfolioScopeQuery(portfolioA, ['a', 'b']);
+    expect(q.text).toContain('pmo_portfolio_projects');
+    expect(q.text.match(/portfolio_id = \$\d+::uuid/g)).toHaveLength(6);
+  });
+
+  it('a confirmed generated query is refused under a portfolio scope, and only there', () => {
+    const confirmed = { screen: 'sites', filter: { op: 'and', items: [{ field: 'status' }] } };
+    expect(() => assertAskConfirmedNotPortfolioScoped(portfolioA, confirmed))
+      .toThrowError(expect.objectContaining({ code: 'validation_failed' }));
+    expect(() => assertAskConfirmedNotPortfolioScoped(undefined, confirmed)).not.toThrow();
+    expect(() => assertAskConfirmedNotPortfolioScoped(portfolioA, undefined)).not.toThrow();
+  });
+
+  it('external parties are refused at the door; internal roles pass', () => {
+    for (const role of ['contractor', 'vendor', 'guest_access', 'CONTRACTOR_TEAM_LEADER', 'supplier'])
+      expect(() => assertAskInternalParty([role]))
+        .toThrowError(expect.objectContaining({ code: 'action_forbidden' }));
+    expect(() => assertAskInternalParty(['project_manager', 'vendor'])).toThrow();
+    expect(() => assertAskInternalParty(['project_manager'])).not.toThrow();
+    expect(() => assertAskInternalParty([])).not.toThrow();
+  });
+
+  it('canary: Connect queue + audit are portfolio-membership-first and the scoped row carries portfolio_id', async () => {
+    const events: string[] = []; const audits: unknown[] = [];
+    const sqlText = (arg: unknown): string =>
+      Array.isArray(arg) ? arg.join('?') : String((arg as { sql?: string }).sql ?? '');
+    const db = {
+      inRequestTx: false,
+      tx: {
+        $queryRaw: async (arg: unknown) => {
+          const sql = sqlText(arg);
+          if (sql.includes('connect.features.ask')) return [{ v: { enabled: true } }];
+          if (sql.includes('user_role_assignments')) return [{ roles: ['project_manager'] }];
+          if (sql.includes('pmo_portfolio_members')) {
+            events.push('membership');
+            return [{ ok: (arg as { values: unknown[] }).values[0] === portfolioA }];
+          }
+          if (sql.includes('to_regprocedure')) { events.push('contract'); return [{ present: true }]; }
+          if (sql.includes('ask_features')) return [{ f: { enabled: true, daily_questions_per_user: 0, audit_all: false } }];
+          if (sql.includes('ask_ask')) { events.push('queue'); return [{ r: { thread_id: '88888888-8888-4888-8888-888888888888' } }]; }
+          throw new Error(`unexpected query: ${sql}`);
+        },
+        $executeRaw: async (arg: unknown) => { audits.push(arg); return 1; },
+      },
+    };
+    const svc = new ConnectAskService(db as never, {} as never);
+    const member = await svc.ask(
+      { user: { id: 'u1' }, state: {} } as never,
+      { question: 'What is in this portfolio?', portfolio_id: portfolioA },
+    );
+    expect(member.thread_id).toBe('88888888-8888-4888-8888-888888888888');
+    expect(events).toEqual(['membership', 'contract', 'queue']);
+    const values = (audits[0] as { values: unknown[] }).values;
+    expect(JSON.parse(String(values[0])))
+      .toEqual({ door: 'connect-ask', engine: 'connect', portfolio_id: portfolioA });
+    // Non-member of B: 403 before contract/queue/audit; nothing queued.
+    events.length = 0; audits.length = 0;
+    await expect(svc.ask(
+      { user: { id: 'u1' }, state: {} } as never,
+      { question: 'What is in this portfolio?', portfolio_id: portfolioB },
+    )).rejects.toMatchObject({ code: 'action_forbidden' });
+    expect(events).toEqual(['membership']);
+    expect(audits).toHaveLength(0);
   });
 });
