@@ -9,6 +9,8 @@
  * until an admin activates it in the settings engine.
  */
 
+import type { MobileRoleInterfaces } from './settings.js';
+
 export type MobileInterfaceId =
   | 'field_internal'
   | 'contractor_external'
@@ -65,6 +67,33 @@ export const ROLE_COMPANION_DEFAULTS: RoleCompanionSettings = {
   executivePulseEnabled: false,
   maxListItems: 25,
 };
+
+/**
+ * Derive the companion gates from the one settings contract
+ * (`settings.interfaces`, edited in Settings > Connect > Mobile) instead of
+ * a second settings source. A sub-switch only counts inside its enabled
+ * interface, and reviewer/executive offline stays locked off by the
+ * contract resolver, so this adapter can never widen a stored value.
+ */
+export function roleCompanionSettingsFromContract(
+  interfaces: MobileRoleInterfaces,
+  maxListItems: number = ROLE_COMPANION_DEFAULTS.maxListItems,
+): RoleCompanionSettings {
+  const on = (role: keyof MobileRoleInterfaces) => interfaces[role].enabled === true;
+  return {
+    fieldInternalEnabled: on('field'),
+    contractorExternalEnabled: on('contractor'),
+    leadersReviewersEnabled: on('reviewer'),
+    executiveEnabled: on('executive'),
+    offlineEnabled:
+      (on('field') && interfaces.field.offlineEnabled === true) ||
+      (on('contractor') && interfaces.contractor.offlineEnabled === true),
+    qcGeofenceEnabled: on('field') && interfaces.field.geofenceQcEnabled === true,
+    executivePulseEnabled:
+      on('executive') && interfaces.executive.executivePulse === true,
+    maxListItems,
+  };
+}
 
 const INTERFACE_GATE: Readonly<
   Record<MobileInterfaceId, keyof RoleCompanionSettings>

@@ -17,3 +17,9 @@
   exactly-once, stop after revoke, CW/TE/QC routing, executive step-up.
 - One existing application only; no second app, no heavy web editors on
   the phone. Build-carrier work stays in the mobile builds carrier.
+- Wiring completion: the web shell routes the exact decision 557 role
+  codes (SITE_ENG/FIELD_TEAM_LEADER, CONTRACTOR_TEAM_LEADER,
+  CW_TL/TE_TL/QC_GENERAL/QA_ASSURANCE, PM/PMO_MANAGER/SPONSOR/STEERING)
+  to their one interface before any heuristic, most restrictive first,
+  and the native contract derives its gates from the one
+  `settings.interfaces` contract instead of a second settings source.

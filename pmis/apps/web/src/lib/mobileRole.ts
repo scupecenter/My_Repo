@@ -76,10 +76,38 @@ const canViewDashboard = (person: MobileRolePerson): boolean =>
  * interface never forces an executive into it, and a guest never falls
  * through to a staff interface.
  */
+/**
+ * The exact Master decision 557 role codes and their one interface. These
+ * are matched before any heuristic below, so SITE_ENG, CW_TL, PM and the
+ * rest route by their agreed code even when their nav/grants alone would
+ * not reveal the interface. Order is most restrictive first: a person who
+ * also holds a narrower interface never resolves to a wider one first.
+ */
+const EXACT_ROLE_INTERFACE: ReadonlyArray<readonly [string, MobileRoleKey]> = [
+  ['CONTRACTOR_TEAM_LEADER', 'contractor'],
+  ['SITE_ENG', 'field'],
+  ['FIELD_TEAM_LEADER', 'field'],
+  ['CW_TL', 'reviewer'],
+  ['TE_TL', 'reviewer'],
+  ['QC_GENERAL', 'reviewer'],
+  ['QA_ASSURANCE', 'reviewer'],
+  ['PM', 'executive'],
+  ['PMO_MANAGER', 'executive'],
+  ['SPONSOR', 'executive'],
+  ['STEERING', 'executive'],
+];
+
 export function mobileRoleCandidates(person: MobileRolePerson | undefined): MobileRoleKey[] {
   if (!person) return [];
   if (isGuestPerson(person)) return ['contractor'];
   const codes = roleCodes(person);
+  const exact: MobileRoleKey[] = [];
+  for (const [code, role] of EXACT_ROLE_INTERFACE) {
+    if (codes.includes(code) && !exact.includes(role)) exact.push(role);
+  }
+  // An agreed code decides alone: heuristics never add another interface
+  // a person could fall through into when theirs is disabled.
+  if (exact.length) return exact;
   const has = (...needles: string[]) => codes.some((c) => needles.some((n) => c.includes(n)));
   // A contractor/vendor role is isolated to the read-only portal interface,
   // exactly like a guest, even when the account is not a guest account.
