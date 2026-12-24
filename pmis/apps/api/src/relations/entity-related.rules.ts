@@ -114,6 +114,7 @@ export interface CrossControlCard {
   baseline: ImpactNode[]; risk: ImpactNode[]; allocation: ImpactNode[]; change: ImpactNode[];
   sources: { baseline: CrossControlSource; risk: CrossControlSource; allocation: CrossControlSource };
   missing_sources: string[];
+  counts: { baseline: number; risk: number; allocation: number; change: number; total: number };
   approval_required: boolean; summary: string;
 }
 const CROSS_CONTROL_REGISTERS: Record<'baseline' | 'risk' | 'allocation', string[]> = {
@@ -139,7 +140,10 @@ export function crossControlCard(paths: ImpactPath[]): CrossControlCard {
   const baseline = pick('baseline', /baseline|schedule|cost/);
   const risk = pick('risk', /risk|issue/);
   const allocation = pick('allocation', /allocation|resource/);
-  const change = all.filter((n) => /change/.test(`${n.kind} ${n.register_key ?? ''} ${n.title}`.toLowerCase()));
+  // Word-boundary match: 'exchange' or 'changed-by' metadata must not
+  // masquerade as a Change Request node on the pre-approval card.
+  const change = all.filter((n) => /(^|[^a-z])change([^a-z]|$)/.test(
+    `${n.kind} ${n.register_key ?? ''} ${n.title}`.toLowerCase().replace(/[-_]/g, ' ')));
   const sources = {
     baseline: { state: baseline.length ? 'present' as const : 'missing' as const, nodes: baseline },
     risk: { state: risk.length ? 'present' as const : 'missing' as const, nodes: risk },
@@ -147,7 +151,10 @@ export function crossControlCard(paths: ImpactPath[]): CrossControlCard {
   };
   const missing_sources = Object.entries(sources).filter(([, s]) => s.state === 'missing').map(([k]) => k);
   const approval_required = baseline.length + risk.length + allocation.length > 0 || missing_sources.length > 0;
-  return { baseline, risk, allocation, change, sources, missing_sources, approval_required,
+  return { baseline, risk, allocation, change, sources, missing_sources,
+    counts: { baseline: baseline.length, risk: risk.length, allocation: allocation.length,
+      change: change.length, total: all.length },
+    approval_required,
     summary: `Baseline ${baseline.length}, risk ${risk.length}, allocation ${allocation.length}`
       + (missing_sources.length ? `; missing source(s): ${missing_sources.join(', ')}` : '')
       + `; approval ${approval_required ? 'required' : 'not required'} before Change Request approval.` };

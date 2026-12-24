@@ -2,7 +2,9 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Client as PgClient } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { EVENT_COVERAGE_REGISTRY, EVENT_COVERAGE_SOURCES, AUTOMATION_ENGINE_PRIORITY, engineConflictPolicy, resolveEngineConflicts } from '../src/jobs/event-coverage-registry';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { EVENT_COVERAGE_REGISTRY, EVENT_COVERAGE_SOURCES, AUTOMATION_ENGINE_PRIORITY, engineConflictPolicy, engineDispatchPlan, parseEngineConflictSettings, resolveEngineConflicts } from '../src/jobs/event-coverage-registry';
 import { RULE_ENGINE_KEYS, TOWER_DEFAULTS, orderedEngines, normalizeTowerSettings } from '../src/automation-tower/engine-adapters';
 import { beginAs, startApp, superDb } from './helpers';
 import { type Actor, plainAdmin } from './wf-helpers';
@@ -177,6 +179,36 @@ describe('event coverage registry (99965)', () => {
     const reprioritised = engineConflictPolicy({ priority: { automation_flows: 1 }, enabled: { link_triggers: false } });
     expect(reprioritised.accepted).toEqual(['automation_flows', 'alert_rules']);
     expect(reprioritised.audit.find((a) => a.refId === 'link_triggers')?.reason).toBe('disabled');
+  });
+  it('dispatch plan is resolveEngineConflicts wired to the daily runtime (item 29 acceptance)', () => {
+    // Canonical plan: all four engines, priority order, nothing suppressed.
+    const plan = engineDispatchPlan();
+    expect(plan.order).toEqual(['link_triggers', 'derive_rules', 'automation_flows', 'alert_rules']);
+    expect(plan.suppressed).toEqual([]);
+    expect(plan.audit).toHaveLength(4);
+    // A settings-disabled engine leaves the executed order and is audited.
+    const off = engineDispatchPlan({ enabled: { automation_flows: false } });
+    expect(off.order).toEqual(['link_triggers', 'derive_rules', 'alert_rules']);
+    expect(off.suppressed).toEqual(['automation_flows']);
+    expect(off.audit.find((a) => a.engine === 'automation_flows'))
+      .toMatchObject({ decision: 'suppressed', reason: 'disabled' });
+    // A settings reprioritisation reorders execution, suppresses nobody.
+    const moved = engineDispatchPlan({ priority: { alert_rules: 1 } });
+    expect(moved.order).toEqual(['alert_rules', 'link_triggers', 'derive_rules', 'automation_flows']);
+    expect(moved.suppressed).toEqual([]);
+    // Tower settings JSON parses defensively; garbage falls back canonical.
+    expect(parseEngineConflictSettings({ engines: { alert_rules: { enabled: false, priority: 5 }, bogus: { enabled: false } } }))
+      .toEqual({ enabled: { alert_rules: false }, priority: { alert_rules: 5 } });
+    expect(parseEngineConflictSettings(null)).toEqual({});
+    expect(parseEngineConflictSettings({ engines: { link_triggers: { priority: 'high' } } }))
+      .toEqual({ enabled: {}, priority: {} });
+    // The runtime door really calls the resolver plan under live settings:
+    // jobs.service reads automation_tower_cfg and executes plan.order only.
+    const jobs = readFileSync(join(__dirname, '../src/jobs/jobs.service.ts'), 'utf8');
+    expect(jobs).toContain('engineDispatchPlan(parseEngineConflictSettings(');
+    expect(jobs).toContain('automation_tower_cfg()');
+    expect(jobs).toContain('for (const engine of plan.order)');
+    expect(jobs).toContain('engine dispatch suppressed by settings');
   });
 
 });

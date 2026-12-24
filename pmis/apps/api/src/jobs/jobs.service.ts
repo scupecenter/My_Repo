@@ -7,7 +7,7 @@ import { applyContext, jobContext } from '../common/context';
 import { JobRunsService } from './job-runs.service';
 import { DashboardExtrasService } from '../dashboard/dashboard-extras.service';
 import { AutomationFlowsService } from './automation-flows.service';
-import { AUTOMATION_ENGINE_PRIORITY } from './event-coverage-registry';
+import { engineDispatchPlan, parseEngineConflictSettings } from './event-coverage-registry';
 import { jobHour, onJobHoursChange } from '../common/job-hours';
 import { gated, jobEnabled } from './job-gate';
 import { AiService } from '../ai/ai.service';
@@ -64,6 +64,10 @@ export interface DailyJobResult {
   notificationsPurged?: number;
   /** 9735: index chunks the daily tombstone sweep removed because their source vanished */
   semanticTombstoned?: number;
+  /** item 29: engine steps this run executed, in resolved priority order */
+  engineDispatch?: string[];
+  /** item 29: engines suppressed by tower settings this run (audited, never executed) */
+  engineSuppressed?: string[];
 }
 
 /** The wall-clock parts of an instant in a time zone, and the zone's offset from UTC at that instant (milliseconds). */
@@ -185,22 +189,37 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (reset > 0) result.calendarReset = reset;
         const escalated = await this.slaEscalations();
         if (escalated > 0) result.slaEscalations = escalated;
-        // One engine priority at dispatch (item 29): the daily engine steps run in
-        // AUTOMATION_ENGINE_PRIORITY order - link proposals, automation actions,
-        // then alert notifications (derive_rules evaluates at write time in the
-        // database). resolveEngineConflicts is the same order for reactions to
-        // one event; settings may disable/reprioritise per engine in the tower.
-        for (const step of AUTOMATION_ENGINE_PRIORITY) {
-          if (step.engine === 'link_triggers') {
+        // One engine priority at dispatch (item 29, runtime-wired): the
+        // daily engine steps are resolved by resolveEngineConflicts (via
+        // engineDispatchPlan) under the live tower settings, so a
+        // settings-disabled engine is suppressed and audited instead of
+        // executed, and a settings reprioritisation reorders the steps.
+        // Canonical order: link proposals, derived values (write-time in
+        // the database, no daily step), automation actions, then alert
+        // notifications. A settings read failure falls back to the
+        // canonical plan; it never blocks the daily run.
+        const plan = await this.enginePlan();
+        result.engineDispatch = plan.order;
+        if (plan.suppressed.length > 0) {
+          result.engineSuppressed = plan.suppressed;
+          await this.syslog.write('info', 'engine dispatch suppressed by settings', {
+            suppressed: plan.suppressed.join(','),
+            audit: JSON.stringify(plan.audit.filter((a) => a.decision === 'suppressed')),
+          });
+        }
+        for (const engine of plan.order) {
+          if (engine === 'link_triggers') {
             const proposed = await this.linkTriggers();
             if (proposed > 0) result.linkProposals = proposed;
-          } else if (step.engine === 'automation_flows') {
+          } else if (engine === 'automation_flows') {
             const automated = await this.automationFlows();
             if (automated > 0) result.automationFlows = automated;
-          } else if (step.engine === 'alert_rules') {
+          } else if (engine === 'alert_rules') {
             const ruleNotes = await this.alertRules();
             if (ruleNotes > 0) result.alertRules = ruleNotes;
           }
+          // derive_rules evaluates at write time in the database: it holds
+          // its priority slot in the plan but has no daily step to run.
         }
         const noGrants = await this.noGrantNotices();
         if (noGrants > 0) result.noGrantNotices = noGrants;
@@ -689,6 +708,20 @@ Open the app or reply to this email to answer.
       return 0;
     }
     return n;
+  }
+
+  /** Item 29: the resolved daily engine plan under the live tower
+   * settings (automation_tower_cfg, the same door the Control Tower
+   * reads). Never throws: an unreadable settings row yields the
+   * canonical priority plan with every engine enabled. */
+  private async enginePlan(): Promise<ReturnType<typeof engineDispatchPlan>> {
+    try {
+      const rows = await this.db.client.$queryRaw<{ j: unknown }[]>`SELECT automation_tower_cfg() AS j`;
+      return engineDispatchPlan(parseEngineConflictSettings(rows[0]?.j));
+    } catch (e) {
+      this.log.warn(`engine dispatch settings unreadable, canonical order used: ${e instanceof Error ? e.message.split('\n')[0] : 'failed'}`);
+      return engineDispatchPlan();
+    }
   }
 
   /** 0629 (L5): the link triggers propose, never write: one proposal per trigger and source version, a notice to the entry holders of the target row. */

@@ -98,6 +98,51 @@ export function resolveEngineConflicts(
 }
 
 /**
+ * Parse the tower settings JSON (automation_tower_cfg) into resolver
+ * settings. Unknown engines and malformed values are dropped, never
+ * trusted: a broken settings row falls back to the canonical order with
+ * every engine enabled, exactly the tower defaults.
+ */
+export function parseEngineConflictSettings(raw: unknown): EngineConflictSettings {
+  const engines = (raw && typeof raw === 'object'
+    ? (raw as Record<string, unknown>).engines : null) as Record<string, unknown> | null;
+  if (!engines || typeof engines !== 'object') return {};
+  const enabled: Partial<Record<AutomationEngine, boolean>> = {};
+  const priority: Partial<Record<AutomationEngine, number>> = {};
+  for (const e of AUTOMATION_ENGINE_PRIORITY) {
+    const v = engines[e.engine];
+    if (!v || typeof v !== 'object') continue;
+    const s = v as Record<string, unknown>;
+    if (typeof s.enabled === 'boolean') enabled[e.engine] = s.enabled;
+    if (typeof s.priority === 'number' && Number.isFinite(s.priority)) {
+      priority[e.engine] = Math.min(999, Math.max(1, Math.trunc(s.priority)));
+    }
+  }
+  return { enabled, priority };
+}
+
+/**
+ * The daily dispatch plan (item 29 runtime wiring): one reaction per
+ * engine step, resolved by resolveEngineConflicts under the live tower
+ * settings. Each engine claims its own dispatch target, so no engine
+ * suppresses another's step; a settings-disabled engine is suppressed
+ * (audited, never executed) and a settings reprioritisation reorders the
+ * steps. JobsService executes `order` exactly and audits `suppressed`.
+ */
+export function engineDispatchPlan(settings: EngineConflictSettings = {}) {
+  const resolved = resolveEngineConflicts(
+    AUTOMATION_ENGINE_PRIORITY.map((e) => ({
+      engine: e.engine, target: `engine:${e.engine}`, field: 'daily_dispatch',
+      value: e.writes, refId: `daily:${e.engine}`,
+    })), settings);
+  return {
+    order: resolved.accepted.map((r) => r.engine),
+    suppressed: resolved.suppressed.map((r) => r.engine),
+    audit: resolved.audit,
+  };
+}
+
+/**
  * The live conflict policy under the tower settings: the canonical order as
  * reprioritised/disabled in settings, plus the deterministic resolution of
  * one competing reaction per engine on the same target+field. The Control
