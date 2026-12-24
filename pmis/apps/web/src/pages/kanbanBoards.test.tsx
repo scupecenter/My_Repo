@@ -7,7 +7,7 @@ import { API_BASE } from '@/api/client';
 import { intentFor } from '@/components/TasksBoard';
 import { wipState } from '@/mocks/handlers.boards';
 import { server } from '@/mocks/server';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { MyWork } from './MyWork';
 import { Sites } from './Sites';
 import { SettingsRoutes } from './settings/Settings';
@@ -49,7 +49,7 @@ describe('sites board (Site Master)', () => {
     expect(card).toHaveFocus();
     // swimlanes by region (chosen in the Layout panel, decision V1)
     await u.click(screen.getByTestId('sites-view'));
-    await u.selectOptions(await screen.findByTestId('sites-board-swimlane'), 'region');
+    await pickSelect(u, await screen.findByTestId('sites-board-swimlane'), 'region');
     await u.keyboard('{Escape}');
     await screen.findByTestId('board-lane-title-1');
     await waitFor(() => expect(seen.some((s) => s.includes('swimlane=region'))).toBe(true));
@@ -140,7 +140,7 @@ describe('tasks board (My Work)', () => {
     renderApp(<MyWork />, { route: '/my-work?layout=board', locale: 'ar' });
     const menu = await screen.findByTestId(`board-task-move-${TASK_APPROVE}`);
     menu.focus();
-    await u.selectOptions(menu, 'rejected');
+    await pickSelect(u, menu, 'rejected');
     const dlg = await screen.findByTestId('reject-dialog');
     await u.click(within(dlg).getByTestId('reject-submit'));
     expect(await within(dlg).findByTestId('reject-error')).toBeInTheDocument(); // the note is mandatory
@@ -153,7 +153,7 @@ describe('tasks board (My Work)', () => {
     renderApp(<MyWork />, { route: '/my-work?layout=board' });
     // an in-review task cannot be "submitted" again: In review offers no action for it
     const menu = await screen.findByTestId(`board-task-move-${TASK_REVIEW}`);
-    await u.selectOptions(menu, 'entry');
+    await pickSelect(u, menu, 'entry');
     expect(await screen.findByText(/You cannot do that here/)).toBeInTheDocument();
     expect(screen.queryByTestId('drawer-intent')).toBeNull();
     expect(screen.queryByTestId('reject-dialog')).toBeNull();

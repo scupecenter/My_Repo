@@ -4,7 +4,7 @@ import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { api, API_BASE } from '@/api/client';
 import { App } from '@/App';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { Messages } from './Messages';
 import { ConnectPresenceSettings } from './settings/ConnectPresenceSettings';
 
@@ -56,7 +56,7 @@ describe('connect presence (8072)', () => {
     await u.click(screen.getByTestId('topbar-user'));
     const menu = await screen.findByTestId('presence-menu');
     await u.type(within(menu).getByTestId('pres-note'), 'In the field');
-    await u.selectOptions(within(menu).getByTestId('pres-clear-after'), '30m');
+    await pickSelect(u, within(menu).getByTestId('pres-clear-after'), '30m');
     await u.click(within(menu).getByTestId('pres-pick-busy'));
     await waitFor(() => {
       const dot = within(screen.getByTestId('topbar-user')).getByTestId('presence-dot');
@@ -71,12 +71,12 @@ describe('connect presence (8072)', () => {
     atApp('/connect/chat');
     await u.click(await screen.findByTestId('topbar-user'));
     const menu = await screen.findByTestId('presence-menu');
-    await u.selectOptions(within(menu).getByTestId('pres-visibility'), 'nobody');
+    await pickSelect(u, within(menu).getByTestId('pres-visibility'), 'nobody');
     await waitFor(async () => {
       const me = await api.get<{ ui_prefs: { connect?: { presence_visibility?: string } } }>('/me/profile');
       expect(me.ui_prefs.connect?.presence_visibility).toBe('nobody');
     });
-    await u.selectOptions(within(menu).getByTestId('pres-visibility'), 'default');
+    await pickSelect(u, within(menu).getByTestId('pres-visibility'), 'default');
     await waitFor(async () => {
       const me = await api.get<{ ui_prefs: { connect?: { presence_visibility?: string } } }>('/me/profile');
       expect(me.ui_prefs.connect).toBeUndefined();
@@ -91,7 +91,7 @@ describe('connect presence (8072)', () => {
     const away = screen.getByTestId('pres-away-after');
     await u.clear(away);
     await u.type(away, '15');
-    await u.selectOptions(screen.getByTestId('pres-default-visibility'), 'everyone');
+    await pickSelect(u, screen.getByTestId('pres-default-visibility'), 'everyone');
     await u.click(screen.getByTestId('pres-show-last-seen'));
     await u.click(screen.getByTestId('pres-save'));
     const dialog = await screen.findByTestId('pres-dialog');

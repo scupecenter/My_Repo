@@ -33,7 +33,7 @@ Every Settings page that registers the unsaved-changes guard. Enforced by
 `pages/settings/settingsGuardInventory.test.ts`: the test fails if a page registers or
 unregisters without updating this table.
 
-### Registered with onSave (108)
+### Registered with onSave (111)
 
 AlertSettings.tsx, ApiTokens.tsx, ArchiveSettings.tsx, BiFeed.tsx, Calendar.tsx,
 CapacitySettings.tsx, CommentThreadsSettings.tsx, ContractorPerfThresholds.tsx, ContractorRules.tsx,
@@ -45,7 +45,7 @@ LinkFills.tsx, LoginPage.tsx, MailKinds.tsx, MailPolicy.tsx, MediaGeoSettings.ts
 MediaSettings.tsx, MeetingCarrySettings.tsx, NewDeviceCode.tsx, Notifications.tsx,
 OpsLimits.tsx, PartyTypeMap.tsx, Passkeys.tsx, PmSchedulesSettings.tsx,
 ReadyNotifyRules.tsx, SchedulesSettings.tsx, ScopeFlags.tsx,
-SecurityLocks.tsx, SecurityPages.tsx, SigninBlock.tsx, SiteHealthWeights.tsx, SlaE2eBounds.tsx,
+EmailChannelSettings.tsx, SecurityLocks.tsx, SecurityPages.tsx, SigninBlock.tsx, SiteHealthWeights.tsx, SlaE2eBounds.tsx,
 SlaRules.tsx, StaffVisibility.tsx, SupportAccess.tsx,
 SystemValues.tsx, TaskSourceRules.tsx, TeamScopeMatch.tsx, TrainingMode.tsx,
 StateKindColours.tsx, ViewLog.tsx, WarrantyDefaultMonths.tsx, WeatherSettings.tsx, WikiPagesSettings.tsx,
@@ -53,11 +53,11 @@ AiSettings.tsx, ApprovalLimits.tsx, CompanyScoreSettings.tsx, ConnectMobileSetti
 RagSettingsShell.tsx, VersionedSelectSetting.tsx (shared shells registering the guard
 for the pages that use them).
 
-### Registered without onSave — dirty-only (10)
+### Registered without onSave — dirty-only (11)
 
 AiWriteSettings.tsx, AttendanceSettings.tsx, ExpiryRadar.tsx, WarehouseLots.tsx, ApiPerfSettings.tsx,
 ClientErrorSettings.tsx, SystemHealth.tsx, SettingsCoverage.tsx, ClientSetupChecklist.tsx,
-ClientSetupMigrationImport.tsx — each saves through its own dialog or button,
+ClientSetupMigrationImport.tsx, Day0Blueprints.tsx — each saves through its own dialog or button,
 never through the guard. The Settings save bar shows them as "cannot be saved from
 here" instead of skipping them silently.
 

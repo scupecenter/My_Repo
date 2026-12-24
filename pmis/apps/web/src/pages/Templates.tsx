@@ -15,6 +15,7 @@ import { ExportLog } from '@/components/ExportLog';
 import { TemplateUploadDialog } from '@/components/TemplateUploadDialog';
 import { useToast } from '@/components/Toast';
 import { registerErrorMessage } from '@/lib/registerErrors';
+import { Select } from '@/components/ui/Select';
 
 const STATUSES = ['validated', 'in_approval', 'partially_approved', 'approved', 'rejected', 'discarded'];
 const STREAMS = ['DESIGN_ACQ', 'CW', 'TE', 'CLOSURE'];
@@ -64,6 +65,7 @@ export function TemplatesPage() {
           <button key={k} role="tab" type="button" aria-selected={tab === k} data-testid={`tpl-tab-${k}`} className={`px-3 py-2 text-sm font-semibold ${tab === k ? 'border-b-2 border-accent text-ink' : 'text-mute'}`}
             onClick={() => set('tab', k === 'templates' ? '' : k)}>{t(`tpl.tab_${k}`)}</button>
         ))}
+        <Link to="/data-hub/document-engine" data-testid="tpl-tab-document-engine" className="px-3 py-2 text-sm font-semibold text-mute">{t('documentEngine.title')}</Link>
       </div>
       {tab === 'templates' && <section aria-labelledby="tpl-cat" className="mb-6">
         <h2 id="tpl-cat" className="mb-2 text-lg font-bold">{t('tpl.catalogue')}</h2>
@@ -111,18 +113,18 @@ export function TemplatesPage() {
       {tab === 'templates' && <section aria-labelledby="tpl-batches">
         <div className="mb-2 flex flex-wrap items-center gap-2">
           <h2 id="tpl-batches" className="text-lg font-bold">{t('tpl.batches')}</h2>
-          <select className="input ms-auto w-auto" aria-label={t('tpl.col_status')} data-testid="batches-filter-status" value={status} onChange={(e) => set('status', e.target.value)}>
+          <Select className="input ms-auto w-auto" aria-label={t('tpl.col_status')} data-testid="batches-filter-status" value={status} onChange={(e) => set('status', e.target.value)}>
             <option value="">{t('tpl.all_statuses')}</option>
             {STATUSES.map((s) => <option key={s} value={s}>{t(`batchStatus.${s}`)}</option>)}
-          </select>
-          <select className="input w-auto" aria-label={t('tpl.col_register')} data-testid="batches-filter-register" value={register} onChange={(e) => set('register', e.target.value)}>
+          </Select>
+          <Select className="input w-auto" aria-label={t('tpl.col_register')} data-testid="batches-filter-register" value={register} onChange={(e) => set('register', e.target.value)}>
             <option value="">{t('tpl.all_registers')}</option>
             {registers.map((x) => <option key={x.template_id} value={x.register_key ?? ''}>{nameOf(x)}</option>)}
-          </select>
-          <select className="input w-auto" aria-label={t('tpl.col_stream')} data-testid="batches-filter-stream" value={stream} onChange={(e) => set('stream', e.target.value)}>
+          </Select>
+          <Select className="input w-auto" aria-label={t('tpl.col_stream')} data-testid="batches-filter-stream" value={stream} onChange={(e) => set('stream', e.target.value)}>
             <option value="">{t('tpl.all_streams')}</option>
             {STREAMS.map((s) => <option key={s} value={s}>{t(`tpl.stream_${s}`)}</option>)}
-          </select>
+          </Select>
         </div>
         <div className="card overflow-x-auto">
           <table className="w-full min-w-[720px] text-sm" data-testid="batches-table">

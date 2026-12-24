@@ -1,8 +1,8 @@
--- 99973_push_mail_activation (items 23-24): Push VAPID generation/test and
+-- 99978_push_mail_activation (items 23-24): Push VAPID generation/test and
 -- subscription administration, and mail API providers (Resend/SendGrid/
 -- Mailgun) beside SMTP in the one sealed transport store.
--- Mirror: db/sql/99973_push_mail_activation.sql (kept byte-identical).
--- 99973 sorts after 99901, so the transport effective_enabled truth it extends
+-- Mirror: db/sql/99978_push_mail_activation.sql (kept byte-identical).
+-- 99978 sorts after 99901, so the transport effective_enabled truth it extends
 -- is the final one on a fresh database.
 
 -- Mail API providers: the smtp channel config gains provider/from_name/
@@ -28,7 +28,7 @@ DO $do$
 DECLARE def text;
 BEGIN
   def := pg_get_functiondef('public.admin_save_notification_transport(text,boolean,jsonb,text,boolean,text,integer)'::regprocedure);
-  IF def IS NULL THEN RAISE EXCEPTION '99973: admin_save_notification_transport not found'; END IF;
+  IF def IS NULL THEN RAISE EXCEPTION '99978: admin_save_notification_transport not found'; END IF;
   IF position('resend' IN def) = 0 THEN
     def := replace(def,
       '(cfg ? ''host'' AND cfg ? ''port'' AND cfg ? ''tls'' AND cfg ? ''from'' AND (coalesce(cfg ->> ''username'', '''') = '''' OR hassecret))',

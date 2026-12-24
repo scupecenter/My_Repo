@@ -59,14 +59,14 @@ Rights are not coded in the API. They come from the responsibility matrix (modul
 
 ## 4. Modules of the API
 
-The API modules under `pmis/apps/api/src` are grouped below by area; the table lists every one of the 131 tracked module folders.
+The API modules under `pmis/apps/api/src` are grouped below by area; the table lists every one of the 133 tracked module folders.
 
 | Group | Modules |
 |---|---|
-| Identity and access | `auth`, `users`, `roles`, `permissions`, `matrix`, `access`, `delegations`, `groups`, `departments`, `assignments`, `invitations`, `regions`, `security`, `presence` |
+| Identity and access | `auth`, `users`, `roles`, `permissions`, `matrix`, `access`, `delegations`, `groups`, `departments`, `assignments`, `invitations`, `regions`, `security`, `security-completion`, `presence` |
 | Sites and the workflow | `sites`, `site-master`, `workflow`, `sla`, `calendar`, `scenario`, `reassignment`, `qc`, `master-import` |
 | Registers and data | `registers`, `custom-registers`, `custom-fields`, `contractors`, `staff-registry`, `warehouse`, `issues`, `finance-hub`, `data-hub`, `data-quality`, `templates`, `search`, `views`, `kanban` |
-| Documents and media | `documents`, `library`, `media`, `exports` |
+| Documents and media | `document-engine`, `documents`, `library`, `media`, `exports` |
 | Work and collaboration | `daily-plan`, `follow`, `status-updates`, `messages`, `announcements`, `notifications`, `push`, `mail` |
 | Dashboards and insight | `dashboard`, `insights`, `me` |
 | Platform | `settings`, `logs`, `jobs`, `ops`, `config`, `db`, `common` |
@@ -123,17 +123,17 @@ The checks GitHub requires for `main` are listed in [Contributing](CONTRIBUTING.
 
 ## 8. Numbers and how to recount them
 
-<!-- architecture-snapshot: {"migrations": 1043, "mirrors": 1044, "models": 238, "enums": 35, "paths": 2217, "operations": 2773, "apiDirs": 131, "webPages": 459, "apiTests": 845, "webTests": 707} -->
-| Fact | Value on 2026-12-22 | Recount |
+<!-- architecture-snapshot: {"migrations": 1065, "mirrors": 1065, "models": 241, "enums": 35, "paths": 2308, "operations": 2876, "apiDirs": 134, "webPages": 468, "apiTests": 870, "webTests": 729} -->
+| Fact | Value on 2026-12-24 | Recount |
 |---|---|---|
-| Prisma migrations | 1035 folders, highest `99994` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
-| SQL mirrors | 1035 files, highest `99994` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
-| Prisma models and enums | 238 and 35 | `grep -c '^model ' pmis/apps/api/prisma/schema.prisma` |
-| API paths and operations | 2208 and 2763 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
-| API module folders | 131 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
-| Web pages | 459 entries in `pmis/apps/web/src/pages` | `ls pmis/apps/web/src/pages \| wc -l` |
-| API test files | 845 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
-| Web test files | 707 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
+| Prisma migrations | 1065 folders, highest `999945` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
+| SQL mirrors | 1065 files, highest `999945` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
+| Prisma models and enums | 241 and 35 | `grep -c '^model ' pmis/apps/api/prisma/schema.prisma` |
+| API paths and operations | 2308 and 2876 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
+| API module folders | 134 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
+| Web pages | 468 entries in `pmis/apps/web/src/pages` | `ls pmis/apps/web/src/pages \| wc -l` |
+| API test files | 870 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
+| Web test files | 729 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
 
 These numbers are recounted by the architecture gate
 (`pmis/tools/quality/architecture/check-architecture.mjs`, C4-20261215-02);
@@ -142,15 +142,9 @@ the same pull request, or the gate fails.
 
 The contract version is the `version:` line (line 4) of `pmis/contracts/openapi.yaml`. Each change adds a line to the Versions list inside it; the highest number in that list is the current contract.
 
-## 9. Latest audit state (2026-12-22)
+## 9. Latest audit state (2026-12-23)
 
-Refreshed from live GitHub state on 2026-12-22 (main `43d31161ba63`). The 68 SonarQube issues that failed the ratchet gate on `main` were fixed and merged in #4083 with the gate green on its exact head, and register two-perspectives #4068 merged. The 54-item security and
-architecture-audit scope is **54 executed and pushed plus 0 remaining**.
-ARCH46-11, the `pmis/` to `sham/` rename (#3497), is coded and pushed and
-merges absolutely last after every carrier still editing inside `pmis/`
-(rebuilt over the final `main` if `main` moves first). Executed and pushed
-is not merged and not operationally accepted; checking and merging continue
-separately, by priority, on exact heads.
+Refreshed from live GitHub state on 2026-12-23 (snapshot `main` `b3c5b6349e3bc55088306d1835cd6f81359a6ec9`, before this descriptive update). Coding is complete and uploaded for **34 of 34** coding items, with 0 remaining by the coding/uploaded criterion. Checking, merging and operational acceptance continue separately in parallel; coding-complete and uploaded is not merged and is not operationally accepted. The former agreed scope 118 is closed (118 executed and 0 remaining, closed by merge with #4060), and the 54-item security and architecture-audit scope is 54 executed and pushed plus 0 remaining. The 68 SonarQube issues that failed the ratchet gate on `main` were fixed and merged in #4083 with the gate green on its exact head, and register two-perspectives #4068 merged. ARCH46-11, the `pmis/` to `sham/` rename (#3497), is coded and pushed and merges absolutely last after every carrier still editing inside `pmis/` (rebuilt over the final `main` if `main` moves first).
 
 What the audit changed in the picture: Steering Committee is merged on
 `main` above PMO (#4050), with committee decision links reading it (#3980 merged);

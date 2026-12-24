@@ -1,8 +1,9 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import ar from '@/i18n/ar.json';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, readSelectOptions, pickSelect } from '@/test/utils';
 import { SettingsRoutes } from './settings/Settings';
 
 /** Contract 0.15.100: Settings > Workflow > Who approves?, read only. */
@@ -15,16 +16,18 @@ describe('Settings, Who approves?', () => {
     page();
     expect(await screen.findByTestId('page-matrix-simulate')).toBeInTheDocument();
     fireEvent.change(screen.getByTestId('ms-site-search'), { target: { value: 'S' } });
-    await waitFor(() => expect((screen.getByTestId('ms-site') as HTMLSelectElement).options.length).toBeGreaterThan(1));
-    fireEvent.change(screen.getByTestId('ms-site'), { target: { value: (screen.getByTestId('ms-site') as HTMLSelectElement).options[1]!.value } });
+    const u = userEvent.setup();
+    await waitFor(async () => expect((await readSelectOptions(u, screen.getByTestId('ms-site'))).length).toBeGreaterThan(1));
+    await pickSelect(u, screen.getByTestId('ms-site'), 1);
     fireEvent.change(screen.getByTestId('ms-kind'), { target: { value: 'register' } });
-    await waitFor(() => expect((screen.getByTestId('ms-code') as HTMLSelectElement).options.length).toBeGreaterThan(1));
-    fireEvent.change(screen.getByTestId('ms-code'), { target: { value: (screen.getByTestId('ms-code') as HTMLSelectElement).options[1]!.value } });
+    await waitFor(async () => expect((await readSelectOptions(u, screen.getByTestId('ms-code'))).length).toBeGreaterThan(1));
+    await pickSelect(u, screen.getByTestId('ms-code'), 1);
     expect(await screen.findByTestId('ms-holders-L1')).toHaveTextContent('Sara Ali');
     expect(screen.getByTestId('ms-nobody-L2')).toBeInTheDocument();
     expect(screen.getByTestId('ms-fallback-L2')).toHaveTextContent('system_admin');
     expect(screen.getByTestId('ms-open-coverage')).toHaveAttribute('href', '/admin/settings/workflow/coverage');
-    expect(screen.getByTestId('page-matrix-simulate').querySelectorAll('button')).toHaveLength(0);
+    // read only: the only buttons are the three select triggers, no save/action button
+    expect([...screen.getByTestId('page-matrix-simulate').querySelectorAll('button')].map((b) => b.getAttribute('data-testid'))).toEqual(['ms-site', 'ms-kind', 'ms-code']);
   });
 
   it('is in Arabic too', async () => {
