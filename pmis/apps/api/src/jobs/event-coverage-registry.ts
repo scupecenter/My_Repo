@@ -1,5 +1,5 @@
 /**
- * Event Coverage Registry (migration 99999): every core unit and the events
+ * Event Coverage Registry (migration 99963): every core unit and the events
  * it emits through the one intake `automation_emit_event` into the
  * transactional Outbox (`automation_event_outbox`). This is the TypeScript
  * mirror of the seeded `automation_event_coverage_registry` table; the

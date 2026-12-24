@@ -7,7 +7,7 @@ import { beginAs, startApp, superDb } from './helpers';
 import { type Actor, plainAdmin } from './wf-helpers';
 
 /**
- * Event Coverage Registry (99999): every core unit emits through the one
+ * Event Coverage Registry (99963): every core unit emits through the one
  * intake automation_emit_event into the transactional Outbox. Proven, not
  * claimed: the DB seed equals the TypeScript registry, every coverage
  * trigger is installed on its core table, the Settings surface returns the
@@ -39,7 +39,7 @@ async function setOrchestration(on: boolean) {
   expect(put.status, JSON.stringify(put.body)).toBe(200);
 }
 
-describe('event coverage registry (99999)', () => {
+describe('event coverage registry (99963)', () => {
   it('DB seed equals the TypeScript registry and every emitter is present', async () => {
     const rows = (await db.query(
       `SELECT unit, source, events, emitter_kind, emitter_ref, table_name, sort_order
