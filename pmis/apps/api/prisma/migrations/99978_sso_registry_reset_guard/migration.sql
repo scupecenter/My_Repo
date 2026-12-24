@@ -1,5 +1,5 @@
--- 99976_sso_registry_reset_guard (#4058 completion): late binding for the SSO carrier.
--- Mirror: db/sql/99976_sso_registry_reset_guard.sql (kept byte-identical).
+-- 99978_sso_registry_reset_guard (#4058 completion): late binding for the SSO carrier.
+-- Mirror: db/sql/99978_sso_registry_reset_guard.sql (kept byte-identical).
 --   1. Registry declaration for invitations.allowed_domains (seeded by 9632 before the 9639
 --      settings registry in lexicographic order), owner door admin_set_inv_domains.
 --   2. sso_identity_lookup is a definer door: never EXECUTE-able by PUBLIC.
@@ -8,7 +8,7 @@
 
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
-  ('invitations.allowed_domains', 'invitations', 'object', '{"domains": []}'::jsonb, 'admin_set_inv_domains', '/settings/security/sso', 'Allowed invitation email domains {domains}; empty = every domain. Changed only through admin_set_inv_domains with a reason.', 'SSO carrier completion (99976): declaration for the 9632 seed', now(), ARRAY['global'], '{"required_keys":["domains"]}'::jsonb, '{"control":"json","section":"security/sso","label_en":"Allowed invitation domains","label_ar":"نطاقات الدعوات المسموحة","order":103}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/security/sso","en":"SSO settings screen","ar":"شاشة إعدادات تسجيل الدخول الموحد"},{"surface":"web","route":"/admin/settings/data/registry","en":"Settings registry","ar":"سجل الإعدادات"}]'::jsonb)
+  ('invitations.allowed_domains', 'invitations', 'object', '{"domains": []}'::jsonb, 'admin_set_inv_domains', '/settings/security/sso', 'Allowed invitation email domains {domains}; empty = every domain. Changed only through admin_set_inv_domains with a reason.', 'SSO carrier completion (99978): declaration for the 9632 seed', now(), ARRAY['global'], '{"required_keys":["domains"]}'::jsonb, '{"control":"json","section":"security/sso","label_en":"Allowed invitation domains","label_ar":"نطاقات الدعوات المسموحة","order":103}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/security/sso","en":"SSO settings screen","ar":"شاشة إعدادات تسجيل الدخول الموحد"},{"surface":"web","route":"/admin/settings/data/registry","en":"Settings registry","ar":"سجل الإعدادات"}]'::jsonb)
 ON CONFLICT (key) DO NOTHING;
 
 ALTER FUNCTION public.sso_identity_lookup(text, text) OWNER TO pmis_definer;
