@@ -38192,7 +38192,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The caller's report visibility */
+        /**
+         * The caller's report visibility
+         * @description Returns the caller's portfolio memberships with per-portfolio depth, the live PMO type profile and the role depths.
+         */
         get: operations["getReportVisibility"];
         put?: never;
         post?: never;
@@ -38209,7 +38212,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The depth profile of the live PMO type */
+        /**
+         * The depth profile of the live PMO type
+         * @description Returns the live PMO type and its depth profile: drill depth, variances, audit and record drill.
+         */
         get: operations["getReportVisibilityDepth"];
         put?: never;
         post?: never;
@@ -38226,7 +38232,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The single-engine reconciliation registry */
+        /**
+         * The single-engine reconciliation registry
+         * @description Lists every Report Center report with its one dictionary metric and reconciliation status.
+         */
         get: operations["getReportReconciliation"];
         put?: never;
         post?: never;
@@ -38245,7 +38254,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Run the single-engine reconciliation */
+        /**
+         * Run the single-engine reconciliation
+         * @description Runs the single-engine reconciliation and reports ok, drift with the missing metrics, or deferred when the dictionary is absent.
+         */
         post: operations["runReportReconciliation"];
         delete?: never;
         options?: never;
@@ -38262,7 +38274,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Register a Center report against one dictionary metric */
+        /**
+         * Register a Center report against one dictionary metric
+         * @description Registers one Report Center report against one dictionary metric, with a reason, in the reconciliation registry.
+         */
         post: operations["registerReportReconciliation"];
         delete?: never;
         options?: never;
@@ -38278,7 +38293,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Set the depth of one role level */
+        /**
+         * Set the depth of one role level
+         * @description Sets the visibility depth of one role level, with a reason, through the guarded door.
+         */
         put: operations["setReportRoleDepth"];
         post?: never;
         delete?: never;
@@ -38296,7 +38314,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Seed or replace one portfolio membership */
+        /**
+         * Seed or replace one portfolio membership
+         * @description Seeds or replaces one portfolio membership for report visibility, with a reason.
+         */
         post: operations["setReportPortfolioMember"];
         delete?: never;
         options?: never;
@@ -38311,7 +38332,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** One metric's value through the single engine */
+        /**
+         * One metric's value through the single engine
+         * @description Returns the value of one PMO-09 dictionary metric through the single metric door.
+         */
         get: operations["getReportMetricValue"];
         put?: never;
         post?: never;
