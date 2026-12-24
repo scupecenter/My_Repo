@@ -2,7 +2,7 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from '@/App';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, selectHasOption, signIn } from '@/test/utils';
 
 /** Users and Roles merge (2026-11-25): Assignments sit under Users, Permission profiles under Roles; the routes are unchanged. */
 describe('Users & Roles merge', () => {
@@ -34,6 +34,6 @@ describe('Users & Roles merge', () => {
     await u.click(screen.getByTestId('people-tab-users'));
     expect(await screen.findByTestId('users-list')).toBeInTheDocument();
     expect(screen.queryByTestId('users-tab-deleted')).toBeNull();
-    expect(screen.getByTestId('users-filter-status')).toHaveTextContent('Deleted');
+    expect(await selectHasOption(u, screen.getByTestId('users-filter-status'), 'Deleted')).toBe(true);
   });
 });

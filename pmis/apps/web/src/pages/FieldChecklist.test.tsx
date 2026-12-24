@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/api/client';
 import type { FieldForms } from '@/api/types';
 import { FieldFormsPanel, formProblems } from '@/components/FieldFormsPanel';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 
 /** Visit checklists with a photo per item (migration 1507, contract 0.15.1507), on the offline field forms. */
 const SITE = '11111111-1111-4111-8111-111111111111';
@@ -83,7 +83,7 @@ describe('Field forms panel with a checklist', () => {
     const u = userEvent.setup();
     const queued: unknown[] = [];
     renderApp(<FieldFormsPanel siteId={SITE} online={false} onQueue={async (d) => { queued.push(d); return true; }} />, { route: '/field' });
-    await u.selectOptions(await screen.findByTestId('field-form-kind'), 'visit');
+    await pickSelect(u, await screen.findByTestId('field-form-kind'), 'visit');
     await u.click(screen.getByTestId('ff-tower'));
     await u.click(screen.getByTestId('ff-fence'));
     expect(await screen.findByTestId('ffp-fence')).toBeInTheDocument();

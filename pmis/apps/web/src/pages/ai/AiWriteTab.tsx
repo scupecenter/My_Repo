@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useAiWriteDecide, useAiWritePropose, useAiWriteRequests, useAiWriteState, WRITE_SCOPES, type AiWriteScope } from '@/api/ai';
 import { errText } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
+import { Select } from '@/components/ui/Select';
 
 const IDS = ['register_key', 'record_id', 'task_id', 'slot_id'] as const;
 
@@ -29,9 +30,9 @@ export function AiWriteTab() {
     <div className="space-y-3" data-testid="aiw">
       <p className="text-sm text-mute">{t('aiwrite.note')}</p>
       <div className="card space-y-2 p-3">
-        <select className="input" data-testid="aiw-scope" value={scope} onChange={(e) => setScope(e.target.value as AiWriteScope)}>
+        <Select className="input" data-testid="aiw-scope" value={scope} onChange={(e) => setScope(e.target.value as AiWriteScope)}>
           {usable.map((s) => <option key={s} value={s}>{t(`aiwrite.scope_${s}`)}</option>)}
-        </select>
+        </Select>
         {IDS.map((k) => <input key={k} className="input w-full" dir="ltr" data-testid={`aiw-${k}`} placeholder={t(`aiwrite.t_${k}`)} aria-label={t(`aiwrite.t_${k}`)} value={target[k] ?? ''} onChange={(e) => setTarget({ ...target, [k]: e.target.value })} />)}
         <textarea className="input w-full" rows={3} maxLength={4000} data-testid="aiw-instruction" placeholder={t('aiwrite.instruction')} aria-label={t('aiwrite.instruction')} value={instruction} onChange={(e) => setInstruction(e.target.value)} />
         <button className="btn btn-primary" data-testid="aiw-propose" disabled={propose.isPending || instruction.trim().length < 3 || !usable.includes(scope)} onClick={submit}>{t('aiwrite.propose')}</button>

@@ -78,7 +78,7 @@ export interface RoleDto extends RoleRefDto {
   version: number;
 }
 
-export interface RoleResponsibilityDto {
+interface RoleResponsibilityDto {
   module_key: string;
   module_name_en: string;
   actions: string[];

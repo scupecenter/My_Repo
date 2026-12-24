@@ -7,7 +7,7 @@
  * locally expired OAuth token) / unreachable / provider_error. The result
  * never contains the secret, the token or the provider body.
  */
-import { requestPinnedHttps, resolveWebhookUrl } from '../outbound.service';
+import { requestPinnedHttps, resolveWebhookUrl } from '../pinned-https';
 
 export type ConnectionTestStatus = 'ok' | 'auth_failed' | 'expired' | 'unreachable' | 'provider_error' | 'not_configured';
 
@@ -29,9 +29,13 @@ export interface ConnectionTestInput {
   authHeader?: string;
   /** OAuth access-token expiry; an expired token is reported, not sent. */
   credentialExpiresAt?: Date | null;
+  /** The provider's own probe method (template-declared); default GET. */
+  method?: 'GET' | 'POST';
+  /** Probe body for POST identity endpoints (never carries the secret). */
+  body?: string;
 }
 
-type FetchFn = (url: string, init: { method: string; headers: Record<string, string>; signal: AbortSignal; redirect: 'manual' }) =>
+type FetchFn = (url: string, init: { method: string; headers: Record<string, string>; body?: string; signal: AbortSignal; redirect: 'manual' }) =>
   Promise<{ status: number }>;
 
 const result = (status: ConnectionTestStatus, httpStatus: number | null, started: number, detail: string): ConnectionTestResult => ({
@@ -80,10 +84,11 @@ export async function runConnectionTest(
   try {
     status = opts.fetchFn
       ? (await opts.fetchFn(url.toString(), {
-        method: 'GET', headers, signal: AbortSignal.timeout(opts.timeoutMs ?? 10_000), redirect: 'manual',
+        method: input.method ?? 'GET', headers, body: input.body,
+        signal: AbortSignal.timeout(opts.timeoutMs ?? 10_000), redirect: 'manual',
       })).status
       : await requestPinnedHttps((pinned as { target: never }).target, {
-        method: 'GET', headers, timeoutMs: opts.timeoutMs ?? 10_000,
+        method: input.method ?? 'GET', headers, body: input.body, timeoutMs: opts.timeoutMs ?? 10_000,
       });
   } catch {
     return result('unreachable', null, started, 'The provider could not be reached (DNS, TLS or timeout).');

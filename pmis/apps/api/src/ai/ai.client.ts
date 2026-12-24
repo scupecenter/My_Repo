@@ -3,7 +3,7 @@ import { lookup } from "node:dns/promises";
 import http from "node:http";
 import https from "node:https";
 import { isIP } from "node:net";
-import { isBlockedAddress } from "../integrations/outbound.service";
+import { isBlockedAddress } from "../integrations/pinned-https";
 import {
   aiProviderStyleOf, bedrockRegion, chatReplyText, chatRequest, discoveryModels, discoverySupported,
   embeddingsVector, resolveChatRequest, resolveDiscoveryRequest, resolveEmbeddingsRequest,

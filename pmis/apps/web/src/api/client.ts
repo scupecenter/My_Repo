@@ -104,7 +104,7 @@ async function toProblem(res: Response): Promise<Problem> {
 
 async function requestOnce<T>(method: string, path: string, opts: RequestOptions = {}, retried = false): Promise<T> {
   // Settings change preview: a save of a setting first shows what changes (the saved value against the new one) and waits for the person to confirm.
-  if (method === 'PUT' && !retried && changePreviewHandler && path.startsWith('/settings/') && opts.body && typeof opts.body === 'object') {
+  if (method === 'PUT' && !retried && changePreviewHandler && path.startsWith('/settings/') && path !== '/settings/ui-prefs' && opts.body && typeof opts.body === 'object') { // personal ui-prefs (sidebar state) are not a setting save: never previewed
     let before: unknown;
     try { before = await request<unknown>('GET', path); } catch { before = undefined; }
     const changes = before === undefined ? [] : diffLeaves(before, opts.body);

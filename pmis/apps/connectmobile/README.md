@@ -20,7 +20,7 @@ aligned with the existing field queue (`apps/web/src/lib/fieldOutbox.ts`,
 `fieldSync.ts`) — ordered groups, idempotency key = client action id,
 attention instead of silent drops. The manifest and icons sit behind the
 `mobile.features` switch, off by default; the app files are distributed
-only as downloadable files from the system's own App Marketplace. The full contract is stored under `mobile.features.settings` and
+only as downloadable files from the system's own App Marketplace (no external store). White-label native identity (branding section: display/short names Arabic + English, primary/accent/background/splash/icon-background colours, status-bar style, off by default) plus distribution.bundleId are stamped into the built files by the runner (apps/web/mobile/apply_branding.py); the in-app logo/font/theme stays Settings > Client Setup client branding. The full contract is stored under `mobile.features.settings` and
 every field is editable from the one Settings > Connect > Mobile screen
 (reason + step-up + If-Match, audited `mobile_features_update`, System Admin
 or all-regions `admin.settings` only).
@@ -51,9 +51,11 @@ audited, reports read under `attendance.read` and settings/decisions under
 `admin.settings`, labels in Arabic and English. Punch events only, no
 continuous tracking.
 
-Next slices, in dependency order: native shell auth/device registration,
-offline briefcase on encrypted SQLite, Connect surfaces on the single chosen
-server carriers, push (APNs/FCM) server transport, App Marketplace distribution.
+The native shell registers its device for push, the offline queue and
+briefcase live on per-user encrypted SQLite (SQLCipher, records sealed
+AES-256-GCM under the device key) in the Android/iOS apps, push (APNs/FCM)
+runs over the central notifications unit, and both app files are built
+from the settings inventory and distributed only from the App Marketplace.
 
 The server side (migration 9732, contract 0.15.9732) is implemented in the
 API: the device token registry (`POST /connect-mobile/push/register`,
@@ -73,13 +75,15 @@ alias/fingerprint and the signing-key generation/import state (the key is
 generated in the system or an existing PKCS#12 keystore is imported once,
 stored sealed on the server and reused for every build); version name/code,
 update check/prompt and release notes (Arabic/English); and marketplace
-card states (built/test). The iOS file is the unsigned build file.
-Secret material is never in settings or the repository: the Android build
-reads the sealed CI secrets `CONNECT_KEYSTORE_BASE64`,
-`CONNECT_STORE_PASSWORD`, `CONNECT_KEY_ALIAS` and `CONNECT_KEY_PASSWORD`;
-without them it produces the debug-signed test APK/AAB, and the iOS
-workflow produces the unsigned IPA. Both files are distributed only as
-downloadable files from the system's own App Marketplace.
+card states (built/test). The iOS certificate (.p12) and provisioning profile are entered the same
+way and the iOS workflow archives/exports a signed IPA with them.
+Secret material is never returned by settings or committed: pressing
+Build dispatches the workflow with a one-time token, the runner exchanges
+it plus its GitHub OIDC identity for the sealed inventory
+(google-services.json, keystore, iOS certificate/profile, version), and
+registers the finished file back into the system's own App Marketplace,
+the only distribution channel. Test builds without a build token fall
+back to CI secrets or debug/unsigned files, clearly logged as such.
 
 Safe performance inside the mobile app is contracted in `src/perf.ts`
 (settings, request coordinator, debounce, fixed skeleton geometry,

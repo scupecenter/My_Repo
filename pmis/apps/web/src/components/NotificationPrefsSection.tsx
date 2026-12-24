@@ -10,6 +10,7 @@ import { useToast } from '@/components/Toast';
 import { Tip } from '@/components/Tip';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { Select } from '@/components/ui/Select';
 
 const hhmm = (m: number): string => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 const minutes = (v: string): number => { const [h, m] = v.split(':').map(Number); return (h ?? 0) * 60 + (m ?? 0); };
@@ -133,24 +134,24 @@ function Body({ p, title }: { p: NotificationPrefs; title: string }) {
       <fieldset className="space-y-1 rounded-md border border-line p-3" disabled={off || save.isPending} data-testid="npp-digest">
         <legend className="px-1 text-sm font-semibold">{t('npp.digest')}</legend>
         <p className="text-xs text-mute">{t('npp.digest_note')}</p>
-        <select className="rounded-md border border-line bg-surface px-2 py-1 text-sm" data-testid="npp-digest-select" aria-label={t('npp.digest')} value={p.digest_frequency ?? 'default'}
+        <Select className="rounded-md border border-line bg-surface px-2 py-1 text-sm" data-testid="npp-digest-select" aria-label={t('npp.digest')} value={p.digest_frequency ?? 'default'}
           onChange={(e) => save.mutate({ version: p.version, body: { digest_frequency: e.target.value as DigestFrequency } }, { onSuccess: () => toast(t('profile.saved')) })}>
           {(['default', 'daily', 'weekly', 'off'] as const).map((v) => <option key={v} value={v}>{t(`npp.digest_${v}`)}</option>)}
-        </select>
+        </Select>
         <div className="flex flex-wrap items-end gap-3">
           <label className="text-sm">{t('npp.digest_hour')}
-            <select className="input mt-1 block" data-testid="npp-digest-hour" value={p.digest_hour ?? ''}
+            <Select className="input mt-1 block" data-testid="npp-digest-hour" value={p.digest_hour ?? ''}
               onChange={(e) => save.mutate({ version: p.version, body: { digest_hour: e.target.value === '' ? null : Number(e.target.value), digest_weekday: p.digest_weekday ?? null } }, { onSuccess: () => toast(t('profile.saved')) })}>
               <option value="">{t('npp.digest_org')}</option>
               {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}
-            </select>
+            </Select>
           </label>
           <label className="text-sm">{t('npp.digest_weekday')}
-            <select className="input mt-1 block" data-testid="npp-digest-weekday" value={p.digest_weekday ?? ''}
+            <Select className="input mt-1 block" data-testid="npp-digest-weekday" value={p.digest_weekday ?? ''}
               onChange={(e) => save.mutate({ version: p.version, body: { digest_hour: p.digest_hour ?? null, digest_weekday: e.target.value === '' ? null : Number(e.target.value) } }, { onSuccess: () => toast(t('profile.saved')) })}>
               <option value="">{t('npp.digest_org')}</option>
               {[0, 1, 2, 3, 4, 5, 6].map((d) => <option key={d} value={d}>{dayName(d, i18n.language)}</option>)}
-            </select>
+            </Select>
           </label>
         </div>
       </fieldset>

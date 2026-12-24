@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { API_BASE } from '@/api/client';
 import { buildDashboard } from '@/mocks/dashboardData';
 import { server } from '@/mocks/server';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect, selectHasOption } from '@/test/utils';
 import { tripoliToday } from '@/lib/today';
 import { Dashboard } from './Dashboard';
 
@@ -127,7 +127,7 @@ describe('Dashboard', () => {
     expect(await screen.findByTestId('filter-chip-x-region_id')).toBeInTheDocument();
     expect(screen.queryByTestId('dash-filter-region')).toBeNull(); // the separate selects are gone
     await waitFor(() => expect(seen.some((s) => s.includes('region_id=5'))).toBe(true));
-    await u.selectOptions(await screen.findByTestId('dash-filter-stream'), 'TE');
+    await pickSelect(u, await screen.findByTestId('dash-filter-stream'), 'TE');
     await waitFor(() => expect(seen.some((s) => s.includes('stream=TE') && s.includes('region_id=5'))).toBe(true));
     await waitFor(() => expect(within(screen.getByTestId('dash-pipeline')).queryByTestId('pipe-node-MS1')).toBeNull());
     expect(screen.getByTestId('dash-central-hidden')).toHaveTextContent('14');
@@ -201,7 +201,7 @@ describe('Dashboard', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('لوحة القيادة');
     expect(document.documentElement.dir).toBe('rtl');
     expect(screen.queryByTestId('dash-health-draft')).toBeNull();
-    expect(within(screen.getByTestId('dash-filter-view')).getByRole('option', { name: 'التشغيل والصيانة' })).toBeInTheDocument();
+    expect(await selectHasOption(userEvent.setup(), screen.getByTestId('dash-filter-view'), 'التشغيل والصيانة')).toBe(true);
     expect(screen.getByTestId('dash-snapshot-kind-2026-10-31')).toHaveTextContent('نهاية الشهر');
     expect(screen.getByTestId('dash-kpi-rfi')).toHaveTextContent('جاهزية الموقع للتركيب');
     expect(screen.getByTestId('dash-region-1')).toHaveTextContent('منطقة 1');
@@ -233,10 +233,10 @@ describe('Dashboard', () => {
     page();
     await screen.findByTestId('dash-kpi-progress');
     expect(screen.queryByTestId('dash-status-change-completed')).toBeNull();
-    await userEvent.selectOptions(screen.getByTestId('dash-compare'), 'week');
+    await pickSelect(userEvent, screen.getByTestId('dash-compare'), 'week');
     expect(await screen.findByTestId('dash-status-change-completed')).toHaveTextContent('+2 vs last week');
     expect(seen.length).toBeGreaterThan(0);
-    await userEvent.selectOptions(screen.getByTestId('dash-compare'), '');
+    await pickSelect(userEvent, screen.getByTestId('dash-compare'), '');
     await waitFor(() => expect(screen.queryByTestId('dash-status-change-completed')).toBeNull());
     await userEvent.click(screen.getByTestId('dash-bar-sticky'));
     expect(screen.getByTestId('dash-filters')).toHaveAttribute('data-sticky', 'true');

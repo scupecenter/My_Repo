@@ -16,6 +16,10 @@ const ALLOW = new Set([
   'mailbox.provider_graph',
   // Connect Mobile (9732): provider labels for the external channels; the external systems keep their own names, these are not our product naming.
   'cmset.f.connect.whatsappEnabled',
+  'cmset.f.notifications.googleServices.configured', 'cmset.f.notifications.googleServices.projectId',
+  'cmset.f.notifications.googleServices.packageName', 'cmset.f.notifications.googleServices.uploadedAt',
+  'cmset.pushkeys.google_file', 'cmset.pushkeys.google_note', 'cmset.pushkeys.google_paste',
+  'cmset.pushkeys.google_title', 'cmset.pushkeys.apns_note', 'cmset.pushkeys.fcm_note',
   'cmset.f.connect.telegramEnabled',
   // Notification matrix (9623): channel labels for the external systems; they keep their own names.
   'np.ch_whatsapp',
@@ -37,6 +41,8 @@ const ALLOW = new Set([
   // AI provider adapters (12411): provider labels for the external model providers; they keep
   // their own names in the settings screen, not our product naming.
   'aiset.preset_vertex', 'aiset.vertex_project', 'emailchan.vertex_project',
+  // SharePoint/OneDrive files (99966): provider labels for the external file stores; they keep their own names.
+  'extint.kind_sharepoint', 'extint.desc_sharepoint', 'extint.kind_onedrive', 'extint.desc_onedrive', 'extint.cloud', 'extint.connect_oauth', 'extint.oauth_no_code',
 ]);
 const walk = (o: unknown, path: string, out: string[]) => {
   if (typeof o === 'string') { if (NAMES.test(o) && !ALLOW.has(path.replace(/^(en|ar)\./, ''))) out.push(`${path}: ${o.slice(0, 80)}`); }

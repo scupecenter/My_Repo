@@ -7,7 +7,7 @@ import {
   evidencePackCheck,
   gateAnalytics,
   type DecisionRecord,
-} from "../src/pmo/gate-assurance.rules";
+} from "../src/pmo-governance/gate-assurance.rules";
 
 describe("gate assurance and decision register (11620)", () => {
   it("is off by default with bilingual labels", () => {
