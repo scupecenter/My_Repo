@@ -162,7 +162,7 @@ export class PmoGovernanceService {
       { kind: b.kind, amount: b.amount ?? null, currency: b.currency ?? null, schedule_delta_days: b.schedule_delta_days ?? null });
     if (authority.enabled && authority.route === "steering_committee"
       && (b.outcome === "approved" || b.outcome === "approved_with_conditions")) {
-      throw new ProblemException(422, "steering_committee_required",
+      throw new ProblemException(422, "validation_failed",
         { detail: `${b.kind} exceeds PMO tolerance (${authority.reasons.join(", ")}); approver roles: ${authority.approver_roles.join(", ")}.` });
     }
     const saved = await this.one<JsonRow>(Prisma.sql`SELECT pmo_decision_register_save(${JSON.stringify(b)}::jsonb) AS result`);
