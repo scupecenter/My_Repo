@@ -322,7 +322,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   private slackTimer: NodeJS.Timeout | undefined;
   private slackDispatchInflight = false;
 
-  private zoomTokenCache: { token: string; expiresAt: number; key: string } | null = null;
+  private zoomTokenCache: { token: string; expiresAt: number; key: string; scope?: string } | null = null;
 
   constructor(
     private readonly db: DbService,
