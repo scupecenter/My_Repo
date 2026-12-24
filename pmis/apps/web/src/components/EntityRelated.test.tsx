@@ -5,7 +5,7 @@ import '@/i18n';
 import { EntityImpactView, EntityRelated, EntityRelatedButton } from './EntityRelated';
 
 const state = vi.hoisted(() => ({ data: undefined as unknown, isError: false }));
-vi.mock('@/api/entityRelated', () => ({ useEntityRelated: () => state, useEntityImpact: () => ({ data: { paths: [{ depth: 1, nodes: [{ key: 'a', title: 'Site' }, { key: 'b', title: 'Task A' }] }], link_triggers: [{ id: 't1', register_key: 'procurement', source_field: 'due_date', target_register: 'warehouse', target_field: 'need_date', enabled: true }], automation_flows: [{ id: 'f1', code: 'notify-warehouse', enabled: true, action_types: ['notify'] }], cross_control: { baseline: [{ title: 'Baseline A' }], risk: [{ title: 'Risk A' }], allocation: [], change: [], approval_required: true, summary: 'Baseline 1, risk 1, allocation 0; approval required before Change Request approval.' }, trace: [], truncated: false }, isLoading: false, isError: false }) }));
+vi.mock('@/api/entityRelated', () => ({ useEntityRelated: () => state, useEntityImpact: () => ({ data: { paths: [{ depth: 1, nodes: [{ key: 'a', title: 'Site' }, { key: 'b', title: 'Task A' }] }], link_triggers: [{ id: 't1', register_key: 'procurement', source_field: 'due_date', target_register: 'warehouse', target_field: 'need_date', enabled: true }], automation_flows: [{ id: 'f1', code: 'notify-warehouse', enabled: true, action_types: ['notify'] }], cross_control: { baseline: [{ title: 'Baseline A' }], risk: [{ title: 'Risk B' }], allocation: [{ title: 'Allocation C' }], change: [{ title: 'Change D' }], approval_required: true, summary: 'Baseline, risk and allocation are affected.' }, trace: [], truncated: false }, isLoading: false, isError: false }) }));
 
 const r = () => render(<MemoryRouter><EntityRelated kind="site" id="s1" /></MemoryRouter>);
 
@@ -42,8 +42,11 @@ describe('EntityImpactView', () => {
     expect(screen.getByTestId('entity-impact-paths')).toHaveTextContent('Task A');
     expect(screen.getByTestId('entity-impact-triggers')).toHaveTextContent('procurement.due_date');
     expect(screen.getByTestId('entity-impact-flows')).toHaveTextContent('notify-warehouse');
-    expect(screen.getByTestId('cross-control-card')).toHaveTextContent('Baseline 1, risk 1, allocation 0; approval required');
-    expect(screen.getByTestId('cross-control-card')).toHaveTextContent('Baseline: Baseline A');
     expect(screen.getByTestId('entity-impact-depth')).toBeInTheDocument();
+    expect(screen.getByTestId('cross-control-card')).toHaveTextContent('Baseline A');
+    expect(screen.getByTestId('cross-control-card')).toHaveTextContent('Risk B');
+    expect(screen.getByTestId('cross-control-card')).toHaveTextContent('Allocation C');
+    expect(screen.getByTestId('cross-control-card')).toHaveTextContent('Change D');
+    expect(screen.getByTestId('cross-control-card')).toHaveTextContent('Approval required: yes');
   });
 });

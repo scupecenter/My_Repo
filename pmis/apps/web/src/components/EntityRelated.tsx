@@ -76,6 +76,8 @@ export function EntityImpactView({ kind, id }: { kind: EntityKind; id: string })
           <p>Baseline: {d.cross_control.baseline.map((x) => x.title).join(', ') || '—'}</p>
           <p>Risk: {d.cross_control.risk.map((x) => x.title).join(', ') || '—'}</p>
           <p>Allocation: {d.cross_control.allocation.map((x) => x.title).join(', ') || '—'}</p>
+          <p>Change: {d.cross_control.change.map((x) => x.title).join(', ') || '—'}</p>
+          <p>Approval required: {d.cross_control.approval_required ? 'yes' : 'no'}</p>
         </div>
         <ul className="space-y-1" data-testid="entity-impact-paths">
           {d.paths.slice(0, 50).map((p, i) => (
