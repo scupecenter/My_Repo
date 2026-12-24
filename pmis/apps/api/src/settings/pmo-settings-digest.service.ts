@@ -168,8 +168,8 @@ export class PmoSettingsDigestService {
       await this.db.guardedRows(Prisma.sql`SELECT pmo_settings_digest_send(${recipients}::uuid[], ${channel}::text,
         ${title}::text, ${body}::text, ${link}::text) AS n`);
     }
-    await this.db.rows(Prisma.sql`SELECT log_audit_write('pmo_settings_digest.send'::text, 'setting'::text, ${DIGEST_KEY}::text, NULL,
-      ${JSON.stringify({ week: monday, recipients, channel, change_count: changes.length, groups: groupCount })}::jsonb, ${b.reason}::text)`);
+    await this.db.rows(Prisma.sql`SELECT log_audit_write('pmo_settings_digest.send'::text, 'setting'::text, ${DIGEST_KEY}::text,
+      '{}'::jsonb, ${JSON.stringify({ week: monday, recipients, channel, change_count: changes.length, groups: groupCount })}::jsonb, ${b.reason}::text)`);
     return { week: monday, sent: true, skipped: null, change_count: changes.length, groups: groupCount, recipients, channel };
   }
 
