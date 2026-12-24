@@ -26,7 +26,7 @@ workspace "Telecom PMO over PMIS" "Enterprise Project Management (EPM) platform 
                 cmPush = component "Push" "src/push.ts" "TypeScript"
                 cmMarket = component "Marketplace Client" "src/marketplace.ts - app file from own App Marketplace" "TypeScript"
             }
-            api = container "API" "353 controllers, 343 services, 133 module folders, 1 app.module.ts (484 imports)" "NestJS, TypeScript" {
+            api = container "API" "366 controllers, 355 services, 135 module folders, 1 app.module.ts (484 imports)" "NestJS, TypeScript" {
                 identity = component "Identity & Access" "auth, users, roles, permissions, matrix, security, security-completion, delegations, approvals (auth 27, security 22 files)" "NestJS"
                 pmo = component "PMO Layer" "pmo, pmo-foundation, pmo-baseline, pmo-allocation, pmo-benefits, pmo-demand, pmo-wbs, pmo-wbs21, pmo14, pmo-reports, pmo-exports, pmo-features, pmo-governance, pmo-integration, pmo-path, pmo-risk, pmo-predictive, rollout-plan, sales-readiness, steering-committee (3), portfolios, portfolio-insight, board-pack" "NestJS"
                 pmisExec = component "PMIS Execution" "sites, site-master, workflow (17), registers (34), contractors, warehouse, gis, maps, qc, sla, schedules, templates, master-import (15)" "NestJS"
@@ -36,13 +36,13 @@ workspace "Telecom PMO over PMIS" "Enterprise Project Management (EPM) platform 
                 reports = component "Report Center" "reports (24) + pmo-reports (6) + bi (12) + dashboard (84) + exports (16) + insights" "NestJS"
                 aiAsk = component "AI / Ask" "ai (29) + ask (9) + connect-ask (3) + ai-design48 (45) + ai-governance52 + ai-qal22" "NestJS"
                 documents = component "Documents & Media" "document-lifecycle, documents (27), library, media, file-limits" "NestJS"
-                integrations = component "Integrations" "integrations (20): ERP, GitHub, inbound/outbound, channels" "NestJS"
+                integrations = component "Integrations" "integrations (20): ERP, GitHub, inbound/outbound, channels, integrations (23 files): ERP, SharePoint/OneDrive files" "NestJS"
                 jobs = component "Jobs & Automation" "jobs (10): in-process timers, hourly policy tick; no Redis/BullMQ on main" "NestJS"
                 dbAccess = component "DB Access" "db (9): DbService ratchet baseline 325 files (sales-readiness, pmo-risk, pmo-predictive, rollout-plan, pmo-governance, client-setup, the trial gate, pmo-features, pmo-foundation, pmo-path, contract-lifecycle and templates go through the platform DbDoorService), $queryRaw ratchet baseline 266 files, DbCallService gateway in 5 files" "Prisma, pg"
                 connectApi = component "Connect Mobile API" "connect-mobile (6), push, connect-advanced, connect-ask" "NestJS"
             }
             worker = container "Worker" "Same API binary, PROCESS_ROLE=worker, no HTTP port (src/main.ts)" "NestJS"
-            db = container "Database" "PostgreSQL 16, RLS, definer functions, audit; 241 Prisma models, 35 enums; 1068 migrations + 1068 numbered db/sql mirrors" "PostgreSQL 16" "Database"
+            db = container "Database" "PostgreSQL 16, RLS, definer functions, audit; 241 Prisma models, 35 enums; 1072 migrations + 1072 numbered db/sql mirrors" "PostgreSQL 16" "Database"
             objectStore = container "Object Storage" "Documents/photos; MinIO template in infra, @aws-sdk/client-s3 in api deps" "S3 / MinIO" "Database"
             contract = container "OpenAPI Contract" "pmis/contracts/openapi.yaml: 2309 paths, 2877 operations, 5.68 MB" "OpenAPI 3.1"
             contractsPkg = container "Shared Contracts Package" "pmis/packages/contracts: 16 files, src/index.ts 11 KB" "TypeScript"

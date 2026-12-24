@@ -14,4 +14,5 @@ export const settingsEngineSaveSchema = z
   .refine((b) => b.value !== null && b.value !== undefined, { message: "value is required; delete the row to clear it." });
 
 export const settingsEngineDeleteSchema = z.object({ reason, key, scope, project, user, device }).strict();
+export const settingsEngineRollbackSchema = settingsEngineDeleteSchema;
 export const settingsEngineSearchSchema = z.object({ q: z.string().trim().max(200).optional() }).strict();

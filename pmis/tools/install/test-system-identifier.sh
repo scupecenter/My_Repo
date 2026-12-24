@@ -61,8 +61,9 @@ if ( SYSTEM_IDENTIFIER_FILE="$O/bad.ts" SYSTEM_IDENTIFIER_FILE_OVERRIDE=1 . "$HE
 fi
 ok "missing registry definition refused"
 
-# 5. The Android application id is unchanged.
-grep -q "appId: 'app.sham.connect'" "$ROOT/apps/web/capacitor.config.ts" || bad "android application id"
-ok "android application id app.sham.connect unchanged"
+# 5. The Android application id default is unchanged; Settings > Connect > Mobile
+# may stamp another bundle id into a build through CONNECT_BUNDLE_ID.
+grep -q "appId: process.env.CONNECT_BUNDLE_ID || 'app.sham.connect'" "$ROOT/apps/web/capacitor.config.ts" || bad "android application id"
+ok "android application id default app.sham.connect unchanged, bundle id from settings"
 
 echo "system-identifier: all checks passed"
