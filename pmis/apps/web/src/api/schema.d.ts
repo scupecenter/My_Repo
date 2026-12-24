@@ -23525,6 +23525,158 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pmo-register-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The templates of one register (0.15.10423)
+         * @description Active templates of the register, the default first, each with the current PMO type and whether it is enabled for that type.
+         */
+        get: operations["listPmoRegisterTemplates"];
+        put?: never;
+        /**
+         * Save a custom template of starter rows (0.15.10423)
+         * @description Admin only. Creates a custom template of 1 to 20 starter rows; every row is validated against the register's active fields.
+         */
+        post: operations["savePmoRegisterTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-register-templates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit a template (0.15.10423)
+         * @description Admin only, If-Match. Edits a template's name, starter rows and enabled PMO types.
+         */
+        patch: operations["updatePmoRegisterTemplate"];
+        trace?: never;
+    };
+    "/pmo-register-templates/{id}/default": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a template the default of its register (0.15.10423)
+         * @description Admin only. Makes the template the organisation default of its register; one default per register.
+         */
+        post: operations["setPmoRegisterTemplateDefault"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-register-templates/{id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hide a template (0.15.10423)
+         * @description Stays stored, drops out of the list. Never deleted. A shipped template or the default cannot be hidden.
+         */
+        post: operations["archivePmoRegisterTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-register-templates/{id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create the starter rows of a template (0.15.10423)
+         * @description One record per starter row through the normal create path; a row that fails is reported and the rest still land.
+         */
+        post: operations["applyPmoRegisterTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-register-templates/content/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The content library settings (0.15.9928)
+         * @description 0.15.9928. The `content.library` setting: `enabled` (false by default), the enabled `kinds` (`prompt`, `letter`, `minutes`, `report`, `mistake`), `allow_custom` and `notify_admins`. `version` is the settings etag.
+         */
+        get: operations["getContentLibrarySettings"];
+        /**
+         * Save the content library settings (reason, audited) (0.15.9928)
+         * @description 0.15.9928. Admin only (403 `action_forbidden` otherwise). Only the known settings keys and a boolean `enabled` are accepted (422 `validation_failed` otherwise); `version`, when sent, must match the current etag (412 `precondition_failed`). One audit row `content_library_settings_update` with the reason.
+         */
+        put: operations["setContentLibrarySettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-register-templates/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The content library items (0.15.9928)
+         * @description 0.15.9928. Active bilingual prompts, letters, minutes, reports and common mistakes, searched by kind and by text over the English and Arabic titles and the code. While the library is off it answers 404 `not_found`.
+         */
+        get: operations["listContentLibrary"];
+        put?: never;
+        /**
+         * Save one content library item by code (0.15.9928)
+         * @description 0.15.9928. Admin only, with a reason; audited, and admins are notified through the central notification engine when `notify_admins` is on. Saving an existing code updates that item and moves its version; a new custom item is refused while `allow_custom` is off (422 `validation_failed`), and while the library is off the door answers 404 `not_found`.
+         */
+        post: operations["saveContentLibraryItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/{key}/link-options/{field}": {
         parameters: {
             query?: never;
@@ -61653,6 +61805,75 @@ export interface components {
             count: number;
             entries: components["schemas"]["PmoLedgerEntry"][];
         };
+        PmoRegisterTemplate: {
+            /** Format: uuid */
+            id: string;
+            register_key: string;
+            name_en: string;
+            name_ar: string | null;
+            record_type: string | null;
+            pmo_types: ("supportive" | "controlling" | "directive" | "strategic")[];
+            is_default: boolean;
+            is_system: boolean;
+            is_active: boolean;
+            rows: {
+                [key: string]: components["schemas"]["RecordTemplateValue"];
+            }[];
+            enabled_for_current_type?: boolean;
+            version: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        PmoRegisterTemplateInput: {
+            register_key: string;
+            name_en: string;
+            name_ar?: string;
+            record_type?: string | null;
+            pmo_types?: ("supportive" | "controlling" | "directive" | "strategic")[];
+            rows: {
+                [key: string]: components["schemas"]["RecordTemplateValue"];
+            }[];
+            reason: string;
+        };
+        PmoRegisterTemplateUpdateInput: {
+            name_en: string;
+            name_ar?: string;
+            record_type?: string | null;
+            pmo_types?: ("supportive" | "controlling" | "directive" | "strategic")[];
+            rows: {
+                [key: string]: components["schemas"]["RecordTemplateValue"];
+            }[];
+            reason: string;
+        };
+        PmoRegisterTemplateReasonInput: {
+            reason: string;
+        };
+        PmoRegisterTemplateList: {
+            register_key: string;
+            /** @enum {string} */
+            current_pmo_type: "supportive" | "controlling" | "directive" | "strategic";
+            items: components["schemas"]["PmoRegisterTemplate"][];
+        };
+        PmoRegisterTemplateApplyInput: {
+            /** Format: uuid */
+            site_id?: string;
+        };
+        PmoRegisterTemplateApplyResult: {
+            /** Format: uuid */
+            template_id: string;
+            register_key: string;
+            created: number;
+            rejected: number;
+            created_ids: string[];
+            rejected_rows: {
+                index: number;
+                reason: string;
+            }[];
+            /** Format: uuid */
+            bulk_action_id: string;
+        };
         PmoLedgerEntryInput: {
             reason: string;
             /** @enum {string} */
@@ -62822,6 +63043,87 @@ export interface components {
             locked?: boolean;
         };
         AlertRuleSaved: {
+            /** Format: uuid */
+            id: string;
+            display_name?: string;
+            /** @description 0.3.1: null for a local account created without an employee ID. */
+            employee_id?: string | null;
+        };
+        /** @description 0.15.9928: the content library settings (Settings > Registers > PMO register templates > Content library), off by default. */
+        ContentLibrarySettings: {
+            /**
+             * @description The library switch; while off every library door answers 404 not_found.
+             * @default false
+             */
+            enabled: boolean;
+            /**
+             * @default [
+             *       "prompt",
+             *       "letter",
+             *       "minutes",
+             *       "report",
+             *       "mistake"
+             *     ]
+             */
+            kinds: ("prompt" | "letter" | "minutes" | "report" | "mistake")[];
+            /**
+             * @description Admins may add their own items.
+             * @default true
+             */
+            allow_custom: boolean;
+            /** @default true */
+            notify_admins: boolean;
+        };
+        ContentLibrarySettingsState: {
+            settings: components["schemas"]["ContentLibrarySettings"];
+            /** @description The settings etag; send it back as version on save. */
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+        };
+        ContentLibrarySettingsInput: {
+            settings: components["schemas"]["ContentLibrarySettings"];
+            reason: string;
+            version?: number | null;
+        };
+        ContentLibraryItem: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "prompt" | "letter" | "minutes" | "report" | "mistake";
+            code: string;
+            title_en: string;
+            title_ar: string | null;
+            category: string | null;
+            /** @description May carry {{variables}}. */
+            body_en: string;
+            /** @description May carry {{variables}}. */
+            body_ar: string | null;
+            is_system: boolean;
+            /** @enum {string} */
+            status: "active" | "archived";
+            version: number;
+        };
+        ContentLibrary: {
+            settings: components["schemas"]["ContentLibrarySettings"];
+            items: components["schemas"]["ContentLibraryItem"][];
+        };
+        ContentLibraryItemInput: {
+            record: {
+                /** @enum {string} */
+                kind: "prompt" | "letter" | "minutes" | "report" | "mistake";
+                code: string;
+                title_en: string;
+                title_ar?: string;
+                category?: string;
+                body_en: string;
+                body_ar?: string;
+                /** @enum {string} */
+                status?: "active" | "archived";
+            };
+            reason: string;
+        };
+        ContentLibrarySaveResult: {
             /** Format: uuid */
             id: string;
             version: number;
@@ -121728,7 +122030,288 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listPmoRegisterTemplates: {
+        parameters: {
+            query: {
+                register_key: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active templates, the default first, with the current PMO type. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoRegisterTemplateList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    savePmoRegisterTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoRegisterTemplateInput"];
+            };
+        };
+        responses: {
+            /** @description The template. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoRegisterTemplate"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    updatePmoRegisterTemplate: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoRegisterTemplateUpdateInput"];
+            };
+        };
+        responses: {
+            /** @description The template. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoRegisterTemplate"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    setPmoRegisterTemplateDefault: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoRegisterTemplateReasonInput"];
+            };
+        };
+        responses: {
+            /** @description The template. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoRegisterTemplate"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    archivePmoRegisterTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoRegisterTemplateReasonInput"];
+            };
+        };
+        responses: {
+            /** @description The hidden template. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoRegisterTemplate"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    applyPmoRegisterTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoRegisterTemplateApplyInput"];
+            };
+        };
+        responses: {
+            /** @description How many rows were created and how many were refused. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoRegisterTemplateApplyResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getContentLibrarySettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentLibrarySettingsState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setContentLibrarySettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContentLibrarySettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentLibrarySettingsState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listContentLibrary: {
+        parameters: {
+            query?: {
+                kind?: "prompt" | "letter" | "minutes" | "report" | "mistake";
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings and the matching items. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentLibrary"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    saveContentLibraryItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContentLibraryItemInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentLibrarySaveResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };

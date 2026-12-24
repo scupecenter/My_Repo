@@ -2574,6 +2574,18 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/companies/import'],
   ['get', '/companies/:id/onboarding'],
   ['put', '/companies/:id/onboarding/:item'],
+  // PMO register templates (migration 10423): list, create, edit, set default, archive and apply.
+  ['get', '/pmo-register-templates'],
+  ['post', '/pmo-register-templates'],
+  ['patch', '/pmo-register-templates/:id'],
+  ['post', '/pmo-register-templates/:id/default'],
+  ['post', '/pmo-register-templates/:id/archive'],
+  ['post', '/pmo-register-templates/:id/apply'],
+  // Content library (migration 9928): settings, search and the save door.
+  ['get', '/pmo-register-templates/content/settings'],
+  ['put', '/pmo-register-templates/content/settings'],
+  ['get', '/pmo-register-templates/content'],
+  ['post', '/pmo-register-templates/content'],
   // Contract 0.15.3150 (migration 9113; apps/api: client-errors, settings-coverage): the client error receiver and the settings coverage doors.
   ['post', '/client-errors'],
   ['get', '/settings/coverage'],

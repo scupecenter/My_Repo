@@ -113,6 +113,7 @@ import { SecurityPages } from './SecurityPages';
 import { PmoCycleSettings } from './PmoCycleSettings';
 import { EmailInSettingsPage } from './EmailIn';
 import { WarehouseLots } from './WarehouseLots';
+import { PmoRegisterTemplates } from './PmoRegisterTemplates';
 import { FileLimitsSettings } from './FileLimitsSettings';
 import { ScopedSettings } from './ScopedSettings';
 import { PmoType } from './PmoType';
@@ -708,6 +709,7 @@ export function SettingsRoutes() {
           <Route path="columns" element={<RegisterColumns />} />
           <Route path="site-hub" element={<SiteHubRegistersSettings />} />
           <Route path="custom" element={<CustomRegisters />} />
+          <Route path="pmo-templates" element={<PmoRegisterTemplates />} />
           <Route path="intake" element={<IntakeForms />} />
           <Route path="lists" element={<Lists />} />
           <Route path="state-colours" element={<StateKindColours />} />

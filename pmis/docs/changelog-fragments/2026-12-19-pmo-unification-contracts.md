@@ -1,0 +1,1 @@
+- PMO register unification (decision 397, item 10): contracts one central PMO register, two perspectives, conditional linkage by real source (direct/plan/pmo-request, decision 429) with project/plan/request/responsible/due where the source requires it; no second register.

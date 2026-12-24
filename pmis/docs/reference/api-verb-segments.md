@@ -4,6 +4,8 @@ Measured 2026-12-18 (SKILLS-FIX-20261218-06), re-measured 2026-12-21 on the #405
 
 Verdict: every segment below is a legitimate action endpoint — a workflow transition, a job, a file transfer or an auth step with no CRUD resource to rename it to. Renaming any of them would break existing clients for no functional gain, so none is renamed. Growth is frozen instead: `pmis/tools/checks/check-verb-segments.mjs` (CI, rls-coverage job) fails when a count rises or a segment from its CANDIDATE_VERBS list (common action verbs not yet in the API) appears, until this inventory classifies it and the baseline is raised in the same change. New endpoints should prefer a resource noun; an action segment needs a row here first. Ambiguous noun/verb segments (report, review, score, view, index, match, stage, register, release, health) and hyphenated compound actions (act-on-behalf, bulk-assign, assign-tags) are outside the frozen set: they read as resources or compound names, and freezing them is a separate classification decision.
 
+Re-measured 2026-12-21 on #4011 (PMO register templates): `POST /pmo-register-templates/:id/apply` instantiates a template's starter rows into a register and `POST /pmo-register-templates/:id/archive` retires a template — the same workflow-transition / lifecycle actions as the existing `apply` and `archive` rows below, with no CRUD resource to rename them to. Counts raised `apply` 8 -> 9 (re-measured 2026-12-24 on main af344135, where document-engine had already raised it to 8) and `archive` 15 -> 16, and the gate baseline was raised to the measured counts in the same change, as the gate prescribes.
+
 ## Workflow transitions (no CRUD equivalent; the state machine is the resource)
 
 | Segment | Routes | Example |
@@ -12,7 +14,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | `approve` | 7 | `POST /contract-lifecycle/:id/amendments/:amendmentId/approve` |
 | `reject` | 6 | `POST /connect/advanced/actions/:id/reject` |
 | `decide` | 13 | `POST /admin/attendance/entries/:id/decide` |
-| `apply` | 7 | `POST /contract-lifecycle/:id/amendments/:amendmentId/apply` |
+| `apply` | 9 | `POST /contract-lifecycle/:id/amendments/:amendmentId/apply` |
 | `revoke` | 14 | `POST /dashboard/share-links/:id/revoke` |
 | `cancel` | 6 | `POST /meetings/:id/cancel` |
 | `claim` | 5 | `DELETE /daily-plans/:date/regions/:regionId/claim` |
