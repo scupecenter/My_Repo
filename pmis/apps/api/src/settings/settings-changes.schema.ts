@@ -12,5 +12,3 @@ export const settingsChangesQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(200).default(50),
   cursor: z.string().max(500).optional(),
 }).strict();
-
-type SettingsChangesQuery = z.infer<typeof settingsChangesQuerySchema>;

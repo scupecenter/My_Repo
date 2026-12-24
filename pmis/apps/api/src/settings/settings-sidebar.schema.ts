@@ -5,4 +5,3 @@ import { settingsSidebarSchema } from '../platform/ui-prefs';
 export const putSettingsSidebarSchema = z
   .object({ settings_sidebar: settingsSidebarSchema })
   .strict();
-type PutSettingsSidebarBody = z.infer<typeof putSettingsSidebarSchema>;
