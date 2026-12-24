@@ -607,7 +607,7 @@ describe('hybrid mode list', () => {
       'GET /pmo-features/portal/view', 'GET /settings/schedules', 'PUT /settings/schedules',
       'POST /settings/schedules/run-now', 'GET /settings/training-mode', 'PUT /settings/training-mode',
       'GET /settings/masked-fields', 'PUT /settings/masked-fields', 'GET /settings/bi-feed',
-      'PUT /settings/bi-feed', 'GET /pmo-integration/connectors', 'PATCH /pmo-integration/connectors/:key',
+      'PUT /settings/bi-feed', 'GET /settings/bi-odata', 'PUT /settings/bi-odata', 'GET /pmo-integration/connectors', 'PATCH /pmo-integration/connectors/:key',
       'GET /pmo-integration/wiring', 'POST /pmo-integration/wiring/verify', 'GET /pmo-integration/wiring/checks',
       'GET /pmo-integration/error-states', 'GET /bi/dictionary', 'GET /integrations/erp/status', 'GET /integrations/erp/items', 'POST /integrations/erp/test', 'POST /integrations/erp/run', 'DELETE /integrations/erp/connection', 'GET /bi/datasets',
       'GET /bi/datasets/:key', 'GET /bi/odata', 'GET /bi/odata/:set',

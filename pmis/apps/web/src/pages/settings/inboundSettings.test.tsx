@@ -77,7 +77,7 @@ describe('inbound integrations', () => {
     await u.click(await screen.findByTestId('inbound-add'));
     await u.type(await screen.findByTestId('inbound-code'), 'erp-retry');
     await u.type(screen.getByTestId('inbound-label'), 'ERP retry');
-    await u.selectOptions(screen.getByTestId('inbound-register'), 'issues');
+    await pickSelect(u, screen.getByTestId('inbound-register'), 'issues');
     await u.type(screen.getByTestId('inbound-map'), 'po.number=reference');
     await u.type(await screen.findByTestId('inbound-source-dialog-reason'), 'Connect the ERP');
     await u.click(screen.getByTestId('inbound-source-dialog-submit'));

@@ -71,7 +71,6 @@ const REGISTERED_WITH_ONSAVE: readonly string[] = [
 const REGISTERED_WITHOUT_ONSAVE: readonly string[] = [
   // dirty-only: each saves through its own dialog or button, never through the guard
   'AiWriteSettings.tsx', 'AttendanceSettings.tsx', 'ExpiryRadar.tsx', 'WarehouseLots.tsx', 'ApiPerfSettings.tsx', 'ClientErrorSettings.tsx',
-  'SystemHealth.tsx', 'SettingsCoverage.tsx', 'ApprovalEngineSettings.tsx', 'ClientSetupChecklist.tsx', 'ClientSetupMigrationImport.tsx',
   'Identities.tsx', 'Templates.tsx', 'Mapping.tsx',
   'SystemHealth.tsx', 'SettingsCoverage.tsx', 'ApprovalEngineSettings.tsx', 'ClientSetupChecklist.tsx', 'ClientSetupMigrationImport.tsx', 'Day0Blueprints.tsx',
 ];
