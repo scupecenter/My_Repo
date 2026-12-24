@@ -44,6 +44,8 @@ export interface InspectedKeystore {
   serialNumber: string;
   /** The friendlyName inside the bundle, when openssl reports one and it fits the alias form. */
   alias: string | null;
+  /** Certificate expiry (X509Certificate.validTo, ISO). */
+  validTo: string;
 }
 
 /** The alias form the settings contract and the record door accept: letters, digits, dot, dash, underscore. */
@@ -140,36 +142,48 @@ export async function generateAndroidKeystore(opts: AndroidKeystoreOptions): Pro
  * file that is not a PKCS#12 keystore is refused with one plain message.
  */
 export async function inspectKeystore(buffer: Buffer, password: string): Promise<InspectedKeystore> {
-  if (buffer.length === 0 || buffer[0] !== 0x30) {
+  // One DER SEQUENCE whose declared length is exactly the buffer: nothing trailing, nothing cut.
+  const derLength = ((): number => {
+    if (buffer.length < 2 || buffer.length > 1_000_000 || buffer[0] !== 0x30) return -1;
+    const first = buffer[1] as number;
+    if (first < 0x80) return 2 + first;
+    const octets = first & 0x7f;
+    if (octets < 1 || octets > 4 || buffer.length < 2 + octets) return -1;
+    let length = 0;
+    for (let i = 0; i < octets; i += 1) length = length * 256 + (buffer[2 + i] as number);
+    return 2 + octets + length;
+  })();
+  if (derLength !== buffer.length) {
     throw new Error('The imported file is not a PKCS#12 (.p12) keystore.');
   }
   if (password.length < 1 || password.length > 200) {
     throw new Error('The keystore password is 1 to 200 characters.');
   }
-  const dir = await mkdtemp(join(tmpdir(), 'connect-mobile-signing-'));
+  // The bundle reaches openssl through a private temp file (0600 in a 0700 directory, wiped
+  // below) and the password on stdin: imported key material is never in argv or the environment.
+  let out: string;
+  const dir = await mkdtemp(join(tmpdir(), 'connect-mobile-inspect-'));
   await chmod(dir, 0o700);
   try {
     const p12Path = join(dir, 'import.p12');
     await writeFile(p12Path, buffer, { mode: 0o600 });
-    let out: string;
-    try {
-      out = await runOpenssl(['pkcs12', '-in', p12Path, '-passin', 'stdin', '-nokeys', '-clcerts'], password);
-    } catch (e) {
-      if (e instanceof Error && e.message.includes('openssl is not installed')) throw e;
-      throw new Error('The keystore could not be opened: the password is wrong or the file is not a PKCS#12 (.p12) keystore.', { cause: e });
-    }
-    const pem = out.match(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/)?.[0];
-    if (!pem) throw new Error('The keystore holds no signing certificate.');
-    const cert = new X509Certificate(pem);
-    const friendly = out.split('\n').map((l) => l.trim()).find((l) => l.startsWith('friendlyName:'))?.slice('friendlyName:'.length).trim() || null;
-    return {
-      fingerprint: cert.fingerprint256,
-      serialNumber: cert.serialNumber,
-      alias: friendly !== null && SIGNING_KEY_ALIAS.test(friendly) ? friendly : null,
-    };
+    out = await runOpenssl(['pkcs12', '-in', p12Path, '-passin', 'stdin', '-nokeys', '-clcerts'], password);
+  } catch (e) {
+    if (e instanceof Error && e.message.includes('openssl is not installed')) throw e;
+    throw new Error('The keystore could not be opened: the password is wrong or the file is not a PKCS#12 (.p12) keystore.', { cause: e });
   } finally {
     await rm(dir, { recursive: true, force: true }).catch(() => undefined);
   }
+  const pem = out.match(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/)?.[0];
+  if (!pem) throw new Error('The keystore holds no signing certificate.');
+  const cert = new X509Certificate(pem);
+  const friendly = out.split('\n').map((l) => l.trim()).find((l) => l.startsWith('friendlyName:'))?.slice('friendlyName:'.length).trim() || null;
+  return {
+    fingerprint: cert.fingerprint256,
+    serialNumber: cert.serialNumber,
+    alias: friendly !== null && SIGNING_KEY_ALIAS.test(friendly) ? friendly : null,
+    validTo: new Date(cert.validTo).toISOString(),
+  };
 }
 
 // Sealed persistence of the one signing key: AES-256-GCM under a key derived from TOTP_ENC_KEY (HKDF, own
