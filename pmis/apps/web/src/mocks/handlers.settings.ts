@@ -2760,7 +2760,7 @@ export const settingsHandlers = [
     return HttpResponse.json(supportDto(r));
   }),
 
-  // ------------------------------------------------------------------ 0.15.99967: on-prem pull updater
+  // ------------------------------------------------------------------ 0.15.999673: on-prem pull updater
   http.get(`${B}/settings/updater`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(updaterView()); }),
   http.put(`${B}/settings/updater/settings`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
@@ -2792,7 +2792,7 @@ export const settingsHandlers = [
   http.post(`${B}/settings/updater/host/claims`, () => HttpResponse.json({ command: null, settings: updaterState.settings })),
   http.post(`${B}/settings/updater/host/reports`, () => HttpResponse.json({ id: 'ur-1', status: 'available', version: null })),
 
-  // ------------------------------------------------------------------ 0.15.99968: Support Center, tickets, break-glass
+  // ------------------------------------------------------------------ 0.15.999684: Support Center, tickets, break-glass
   http.get(`${B}/support-center`, () => HttpResponse.json(supportCenterState)),
   http.get(`${B}/settings/support-center`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(supportCenterState); }),
   http.put(`${B}/settings/support-center/settings`, async ({ request }) => {

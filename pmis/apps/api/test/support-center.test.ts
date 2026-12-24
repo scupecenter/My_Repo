@@ -7,7 +7,7 @@ import { G } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 
 /**
- * Support Center (99968): ticketing/delivery/break-glass off by default;
+ * Support Center (999684): ticketing/delivery/break-glass off by default;
  * TKT-YYYY-XXXX refs, P1-P4, the full state machine, scanned attachments
  * (EICAR refused), redacted diagnostics preview, email delivery through the
  * mail outbox, and break-glass over the existing support-access delegation
@@ -48,7 +48,7 @@ describe('diagnostics redaction (pure)', () => {
     const bundle = buildDiagnosticsBundle(
       { context: { api_key: 'supersecretvalue', page: '/sites' }, logs: ['token=abc123456'] },
       { ...opts, includeLogs: true, includeConfig: true, logLines: 10, maxBundleKb: 512 },
-      { generatedAt: '2026-12-24T00:00:00Z', reporter: 'u1', version: '99968' });
+      { generatedAt: '2026-12-24T00:00:00Z', reporter: 'u1', version: '999684' });
     expect(JSON.stringify(bundle)).not.toContain('supersecretvalue');
     expect(JSON.stringify(bundle)).not.toContain('abc123456');
   });

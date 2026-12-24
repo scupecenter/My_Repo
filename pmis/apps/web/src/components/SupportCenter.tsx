@@ -17,7 +17,7 @@ const NEXT: Record<string, string[]> = {
 };
 
 /**
- * Administration/Settings > Security > Support Center (99968): company
+ * Administration/Settings > Security > Support Center (999684): company
  * contact, ticketing/delivery/diagnostics/attachment/redaction settings,
  * webhook secret (vault, write-only), tickets with P1-P4 and the full state
  * machine, and break-glass. Sensitive switches are off by default.

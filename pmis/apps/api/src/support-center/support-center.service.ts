@@ -73,7 +73,7 @@ const MIME: Record<string, string> = {
 };
 
 /**
- * Support Center (99968): tickets with the full state machine, scanned
+ * Support Center (999684): tickets with the full state machine, scanned
  * attachments, redacted diagnostics previewed before sending, delivery by
  * email (default, mail outbox) / webhook (TLS + HMAC, vault secret) /
  * air-gapped file / multi, and break-glass over the existing support-access
@@ -132,7 +132,7 @@ export class SupportCenterService {
         includeLogs: st.diagnostics.include_logs !== false, includeConfig: st.diagnostics.include_config !== false,
         logLines: st.diagnostics.log_lines ?? 200, maxBundleKb: st.diagnostics.max_bundle_kb ?? 512,
       },
-      { generatedAt: new Date().toISOString(), reporter: auth.user.id, version: '99968' },
+      { generatedAt: new Date().toISOString(), reporter: auth.user.id, version: '999684' },
     );
     return { bundle, preview: true, note: 'Preview only: nothing was sent. Attach it to a ticket to send.' };
   }

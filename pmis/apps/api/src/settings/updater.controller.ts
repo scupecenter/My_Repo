@@ -3,7 +3,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { Auth, Public } from '../auth/decorators';
 import { UpdaterService } from './updater.service';
 
-/** On-prem pull updater (99967): admin settings/commands + host claim/report doors. */
+/** On-prem pull updater (999673): admin settings/commands + host claim/report doors. */
 @Controller()
 export class UpdaterController {
   constructor(private readonly svc: UpdaterService) {}

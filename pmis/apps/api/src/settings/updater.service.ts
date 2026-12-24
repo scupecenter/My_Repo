@@ -40,7 +40,7 @@ const hostReportBody = z.object({
 }).strict();
 
 /**
- * On-prem pull updater (99967): settings are declared updater.* keys written
+ * On-prem pull updater (999673): settings are declared updater.* keys written
  * only through the one settings-engine door; commands queue in the database
  * for the independent host service (pmis/tools/updater), which claims and
  * reports through token-hash doors. The API itself never touches the host.

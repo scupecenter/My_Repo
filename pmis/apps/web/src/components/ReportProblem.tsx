@@ -5,7 +5,7 @@ import { useCreateTicket, useDiagnosticsPreview, useSupportCenter, useTicketTran
 import { useToast } from '@/components/Toast';
 
 /**
- * Report-a-problem (99968): the top-bar button and the error-screen button
+ * Report-a-problem (999684): the top-bar button and the error-screen button
  * open the same dialog; it creates a draft ticket (with a redacted
  * diagnostics bundle previewed first when diagnostics are on) and sends it.
  */

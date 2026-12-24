@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './client';
 
-/** Support Center (99968): contact settings, tickets, diagnostics, break-glass. */
+/** Support Center (999684): contact settings, tickets, diagnostics, break-glass. */
 export interface SupportCenterState {
   company_name: string; email: string; phone: string; whatsapp: string;
   working_hours: string; portal_url: string; emergency_note: string;

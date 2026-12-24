@@ -3,7 +3,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { SupportCenterService } from '../support-center/support-center.service';
 
-/** Support Center settings + break-glass (99968), inside Administration/Settings. */
+/** Support Center settings + break-glass (999684), inside Administration/Settings. */
 @Controller()
 export class SupportCenterSettingsController {
   constructor(private readonly svc: SupportCenterService) {}

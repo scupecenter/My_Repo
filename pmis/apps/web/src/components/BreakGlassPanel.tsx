@@ -8,7 +8,7 @@ import { useToast } from '@/components/Toast';
 const RIGHTS = [['templates.edit', 'templates'], ['fields.edit', 'fields'], ['documents.edit', 'documents'], ['warehouse.items.edit', 'warehouse']] as const;
 
 /**
- * Break-glass (99968) over the existing support-access delegation: off by
+ * Break-glass (999684) over the existing support-access delegation: off by
  * default, the customer System Admin activates with step-up + reason, TTL is
  * capped, revoke is instant (session + delegation), everything is audited.
  * Rendered inside SupportAccess and the Support Center; no second grant engine.

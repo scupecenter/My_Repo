@@ -6,7 +6,7 @@ import { G } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 
 /**
- * On-prem pull updater (99967): mode off by default (no command queues),
+ * On-prem pull updater (999673): mode off by default (no command queues),
  * settings write through the settings-engine door with step-up, the host
  * token is shown once and only its hash is stored, and the host claim/report
  * doors refuse a wrong token and complete a queued command with the right one.

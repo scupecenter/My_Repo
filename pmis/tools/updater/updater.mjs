@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * On-prem pull updater host service (migration 99967, items 118-129 carrier 1).
+ * On-prem pull updater host service (migration 999673, items 118-129 carrier 1).
  *
  * A standalone host process, outside the API (systemd unit or Docker in this
  * folder), that owns every host-level update action so the API process never

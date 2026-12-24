@@ -1,4 +1,4 @@
-# On-prem pull updater host service (99967)
+# On-prem pull updater host service (999673)
 
 Independent host process outside the API (systemd `sham-updater.service` or
 Docker). It pulls a vendor-signed manifest + artifact from

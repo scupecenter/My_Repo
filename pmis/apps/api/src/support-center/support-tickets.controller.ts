@@ -3,7 +3,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { SupportCenterService } from './support-center.service';
 
-/** Support tickets (99968): draft->sent->acknowledged->in_progress->resolved->closed. */
+/** Support tickets (999684): draft->sent->acknowledged->in_progress->resolved->closed. */
 @Controller()
 export class SupportTicketsController {
   constructor(private readonly svc: SupportCenterService) {}

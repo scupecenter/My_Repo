@@ -1,5 +1,5 @@
 /**
- * Diagnostics bundle redaction (99968): every secret-shaped value is removed
+ * Diagnostics bundle redaction (999684): every secret-shaped value is removed
  * before a bundle can be previewed or sent. Keys named like a secret, bearer
  * tokens, JWTs, connection strings with passwords, hex/base64 blobs that look
  * like keys, and (per support.redact) emails and phone numbers never leave.
