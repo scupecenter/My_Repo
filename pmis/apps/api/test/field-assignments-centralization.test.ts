@@ -6,7 +6,7 @@ import { G, Team, approveFlex, patch, post, recPath, regCell, team } from './reg
 import { Actor, actor, makeSite } from './wf-helpers';
 
 /**
- * Migration 99966 (Master decision 548, centralization items 1-7): field assignments are
+ * Migration 99964 (Master decision 548, centralization items 1-7): field assignments are
  * their own site-scoped register, procurement is purchases only, vehicles stay global while
  * bookings carry their site/project, custody balances separate by project, and the unified
  * Outbox events + renewal/closure lifecycle fire once without loops.
@@ -53,7 +53,7 @@ const children = async (key: string, rt: string, entityId: string) => {
   return r.rows as Record<string, any>[];
 };
 
-describe('field assignments centralization (99966)', () => {
+describe('field assignments centralization (99964)', () => {
   it('register shape: site-scoped, two record types, L2, procurement Assignment hidden', async () => {
     const def = await db.query(`SELECT site_scoped, multiple_per_site, record_types, approval_levels FROM register_definitions WHERE register_key = 'field_assignments'`);
     expect(def.rows[0]).toMatchObject({ site_scoped: true, multiple_per_site: true, approval_levels: 2 });

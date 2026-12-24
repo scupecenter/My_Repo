@@ -44,6 +44,7 @@ export interface DailyJobResult {
   noGrantNotices?: number;
   /** 0360 (A3): expiry radar notices (in-app only) written by this run */
   expiryNotices?: number;
+  assignmentLifecycleNotices?: number;
   /** 0362 (A9): approval digest notices written by this run */
   approvalDigests?: number;
   templateNotices?: number;
@@ -720,7 +721,7 @@ Open the app or reply to this email to answer.
     return n;
   }
 
-  /** 99966: field assignment renewal/closure automation (warn period in Settings > field_assignments.lifecycle). */
+  /** 99964: field assignment renewal/closure automation (warn period in Settings > field_assignments.lifecycle). */
   private async fieldAssignmentLifecycle(): Promise<number> {
     if (!(await this.jobEnabled('field_assignment_lifecycle'))) return 0;
     const n = await this.runs.run('field_assignment_lifecycle', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT field_assignment_lifecycle_tick() AS n`)[0]?.n ?? 0));
