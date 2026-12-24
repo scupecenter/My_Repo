@@ -45,14 +45,8 @@ ALTER TABLE public.updater_events FORCE ROW LEVEL SECURITY;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.updater_runs, public.updater_events TO pmis_definer;
 GRANT SELECT, UPDATE, DELETE ON public.updater_runs, public.updater_events TO pmis_reset_owner;
 REVOKE ALL ON public.updater_runs, public.updater_events FROM PUBLIC;
--- Dual revoke (SWEEP-3490): app_grants.sql grants sham_app directly, so both app roles are
--- named together; whichever of sham_app/pmis_app exists on this install is revoked.
-DO $$ DECLARE app_roles text; BEGIN
-  SELECT string_agg(quote_ident(rolname), ', ') INTO app_roles
-    FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app');
-  IF app_roles IS NOT NULL THEN
-    EXECUTE 'REVOKE ALL ON public.updater_runs, public.updater_events FROM ' || app_roles;
-  END IF;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN EXECUTE 'REVOKE ALL ON public.updater_runs, public.updater_events FROM sham_app, pmis_app'; END IF;
 END $$;
 
 INSERT INTO public.settings (key, value, description, updated_at) VALUES
