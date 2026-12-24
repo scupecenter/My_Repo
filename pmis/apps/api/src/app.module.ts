@@ -340,7 +340,7 @@ import { AutomationFlowsService } from './jobs/automation-flows.service';
 import { AutomationFlowsController, RegisterRecordAutomationsController } from './settings/automation-flows.controller';
 import { LinkTriggersController } from './settings/link-triggers.controller';
 import { LinkTriggersService } from './settings/link-triggers.service';
-import { AutomationTowerController } from './settings/automation-tower.controller';
+import { AutomationTowerController } from './automation-tower/automation-tower.controller';
 import { AutomationTowerService } from './automation-tower/automation-tower.service';
 import { HistoricalWaiverController } from './settings/historical-waiver.controller';
 import { HistoricalWaiverService } from './settings/historical-waiver.service';

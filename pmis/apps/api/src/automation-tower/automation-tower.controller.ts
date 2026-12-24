@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Post, Put } from '@nestjs/common';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
-import { AutomationTowerService } from '../automation-tower/automation-tower.service';
+import { AutomationTowerService } from './automation-tower.service';
 
 /**
  * Automation Control Tower (99962): loops/jobs/connectors/escalation/health
@@ -9,7 +9,9 @@ import { AutomationTowerService } from '../automation-tower/automation-tower.ser
  * admin.settings view; settings, toggle and retry need admin.settings edit
  * (the settings-engine door, database doors and the existing registry door
  * enforce it again), every write carries a reason and is audited. The
- * session guard is global.
+ * session guard is global. The controller lives with its service in
+ * automation-tower/ (the route stays settings/automation-tower), so
+ * settings/ does not import automation-tower/ back and no module cycle forms.
  */
 @Controller('settings/automation-tower')
 export class AutomationTowerController {
