@@ -164,4 +164,25 @@ describe('engine conflict runtime completeness (item 29 acceptance)', () => {
     const jobs = readFileSync(join(__dirname, '../src/jobs/jobs.service.ts'), 'utf8');
     expect(jobs).toContain('engineDispatchPlan({ masterEnabled: false })');
   });
+
+  it('database defaults are canonical and derive is gated by the tower switch (99990)', () => {
+    const root = join(__dirname, '..', '..', '..');
+    const mig = readFileSync(join(root, 'apps/api/prisma/migrations/99990_engine_priority_defaults_derive_gate/migration.sql'), 'utf8');
+    const mirror = readFileSync(join(root, 'db/sql/99990_engine_priority_defaults_derive_gate.sql'), 'utf8');
+    expect(mirror).toBe(mig);
+    // Canonical cfg defaults: link 10, derive 20, automation 30, alert 40.
+    expect(mig).toContain("(e -> 'link_triggers' ->> 'priority')::int, 10");
+    expect(mig).toContain("(e -> 'derive_rules' ->> 'priority')::int, 20");
+    expect(mig).toContain("(e -> 'automation_flows' ->> 'priority')::int, 30");
+    expect(mig).toContain("(e -> 'alert_rules' ->> 'priority')::int, 40");
+    // Stored settings move only when exactly the old seeded set.
+    expect(mig).toContain("value -> 'engines' = ");
+    expect(mig).toContain("default_value -> 'engines' = ");
+    // derive_values returns nothing while the tower or derive switch is off.
+    expect(mig).toContain("automation_tower_cfg() -> 'engines' -> 'derive_rules' ->> 'enabled'");
+    // The web tower renders the served policy and dispatch plan.
+    const web = readFileSync(join(root, 'apps/web/src/components/AutomationControlTower.tsx'), 'utf8');
+    expect(web).toContain('at-engine-conflict-policy');
+    expect(web).toContain('at-engine-dispatch-plan');
+  });
 });
