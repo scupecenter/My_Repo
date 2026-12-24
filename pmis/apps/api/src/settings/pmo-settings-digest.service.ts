@@ -75,13 +75,14 @@ export class PmoSettingsDigestService {
     };
   }
 
-  private async writeSettings(auth: AuthContext, next: DigestSettings, reason: string): Promise<DigestSettings> {
-    const cur = await this.readSettings();
-    await this.db.rows(Prisma.sql`INSERT INTO settings (key, value, description, updated_by)
-      VALUES (${DIGEST_KEY}, ${JSON.stringify(next)}::jsonb, 'Weekly summary of PMO settings changes for the portfolio board (C2-6).', ${auth.user.id}::uuid)
-      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = now()`);
-    await this.db.rows(Prisma.sql`SELECT log_audit_write('pmo_settings_digest_update'::text, 'setting'::text, ${DIGEST_KEY}::text, NULL,
-      ${JSON.stringify({ before: cur, after: next })}::jsonb, ${reason}::text)`);
+  private async writeSettings(_auth: AuthContext, next: DigestSettings, reason: string): Promise<DigestSettings> {
+    void _auth;
+    // One write door (9640): the key is declared in settings_registry by
+    // 10361/9912, so admin_save_setting enforces the declared required_keys,
+    // reason and audit; the digest version inside the value is the If-Match
+    // version setSettings already checked, so no row version is passed.
+    await this.db.rows(Prisma.sql`SELECT admin_save_setting(${DIGEST_KEY}::text, 'global'::text, ${null}::text,
+      ${null}::uuid, ${null}::text, ${JSON.stringify(next)}::jsonb, ${reason}::text, ${null}::int) AS j`);
     return next;
   }
 
@@ -194,8 +195,11 @@ export class PmoSettingsDigestService {
 
   /** POST /pmo/settings-digest/unsubscriptions — a board member opts out of the digest. */
   async unsubscribe(auth: AuthContext) {
-    const cur = await this.readSettings();
-    if (cur.unsubscribed.includes(auth.user.id)) return cur;
-    return this.writeSettings(auth, { ...cur, unsubscribed: [...cur.unsubscribed, auth.user.id], version: cur.version + 1 }, 'Board member unsubscribed from the PMO settings digest.');
+    void auth;
+    // A board member is not a settings admin, so the opt-out goes through its
+    // own narrow door (10362): it appends only the signed-in actor to the
+    // unsubscribed list, bumps the version and audits; nothing else moves.
+    await this.db.rows(Prisma.sql`SELECT pmo_settings_digest_unsubscribe() AS j`);
+    return this.readSettings();
   }
 }

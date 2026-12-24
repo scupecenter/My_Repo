@@ -458,3 +458,4 @@ historical exceptions so the gate can run on any tree.
 | 9944 | settings_system_registry_guard | #4009 (rebuilt wave4c on main a169f33523a3) |
 | 10361 | pmo_settings_digest | #3981 (rebuilt wave4c on main 7cbbb3ced98d) |
 | 9912 | pmo_settings_digest_registry_guard | #3981 (rebuilt wave4c on main 7cbbb3ced98d) |
+| 10362 | pmo_settings_digest_unsubscribe_door | #4390 (red-main repair: #3981 wrote the digest settings directly in API code, which the architecture gate refuses; the save now goes through admin_save_setting and the non-admin board-member opt-out through this narrow definer door; 10362 verified free on main f5b85abe and in this registry, sorts after 10361) |
