@@ -241,6 +241,15 @@ let CUSTOM: ReportCustomSettings = { custom_enabled: true, ask_visible: true, as
 let BOARD_PACK = { enabled: false, max_sections: 12, require_decisions_section: true, require_exceptions_section: true, version: 1, can_edit: true };
 
 export const reportsHandlers = [
+  // R1-8 (0.15.10140): role visibility + PMO-type depth + single-engine reconciliation
+  http.get(`${B}/reports/visibility`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ pmo_type: { type: 'controlling', max_drill_depth: 3, show_variances: true, show_audit: false, allow_record_drill: true, compliance_mandatory: false, direct_management: false }, memberships: [], role_depth: { executive: { domains: [], max_drill_depth: 1, show_variances: true, show_audit: false, allow_record_drill: false }, pmo: { domains: [], max_drill_depth: 3, show_variances: true, show_audit: true, allow_record_drill: true }, delivery: { domains: [], max_drill_depth: 2, show_variances: false, show_audit: false, allow_record_drill: true } }, viewer_regions: null }); }),
+  http.get(`${B}/reports/visibility/depth`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ type: 'controlling', max_drill_depth: 3, show_variances: true, show_audit: false, allow_record_drill: true, compliance_mandatory: false, direct_management: false }); }),
+  http.get(`${B}/reports/visibility/reconciliation`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: [] }); }),
+  http.post(`${B}/reports/visibility/reconciliation/runs`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ status: 'ok', checked_at: '2026-12-22T00:00:00Z', missing_metric: [], unregistered_metric: [], stale: 0 }); }),
+  http.post(`${B}/reports/visibility/reconciliation/register`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ registered: true }); }),
+  http.put(`${B}/reports/visibility/roles/:level`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ saved: true }); }),
+  http.post(`${B}/reports/visibility/members`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ saved: true }); }),
+  http.get(`${B}/reports/visibility/metrics/:key/value`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ value: null }); }),
   http.get(`${B}/reports/ready`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ groups: GROUPS, items: ITEMS } satisfies ReportLibrary); }),
   http.post(`${B}/reports/ready/:key/run`, async ({ params, request }) => {
     const g = guard(); if (g) return g;

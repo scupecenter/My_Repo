@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSteeringCommittee, useSteeringOps, type SteeringActivationTest, type SteeringCommitteeClear, type SteeringSubmission } from '@/api/steeringCommittee';
+import { useSteeringCommittee, useSteeringOps, useSteeringUnification, type SteeringActivationTest, type SteeringCommitteeClear, type SteeringSubmission } from '@/api/steeringCommittee';
 import { errText } from '@/components/FormDialog';
 import { PageHeader } from '@/components/PageHeader';
 import { EmptyState, QueryFallback } from '@/components/States';
@@ -26,6 +26,11 @@ export function SteeringCommittee() {
     ? new URLSearchParams(window.location.search).get('submission') : null;
   const q = useSteeringCommittee(deepLink);
   const ops = useSteeringOps();
+  // Unification (wave 5a): steering_* is the one reference for committees and
+  // decisions; every switch and the default committee are set from this
+  // screen, with linked/total per legacy source and a backfill door.
+  const uniQ = useSteeringUnification();
+  const [uniDraft, setUniDraft] = useState<null | Record<string, unknown>>(null);
   const [selId, setSelId] = useState<string | null>(
     () => new URLSearchParams(window.location.search).get('submission'));
   const [reason, setReason] = useState('');
@@ -206,6 +211,68 @@ export function SteeringCommittee() {
       )}
 
 
+
+      {uniQ.data && (() => {
+        const uni = uniQ.data;
+        const draft = uniDraft ?? (uni.settings as unknown as Record<string, unknown>);
+        const setUni = (k: string, v: unknown) => setUniDraft({ ...draft, [k]: v });
+        const uniBool = (k: string, en: string, arText: string) => (
+          <label key={k} className="flex items-center gap-1 text-xs">
+            <input type="checkbox" checked={draft[k] !== false} data-testid={`steering-unification-${k}`}
+              onChange={(e) => setUni(k, e.target.checked)} />{L(en, arText)}
+          </label>);
+        return (
+          <section className="card space-y-3 p-4" data-testid="steering-unification">
+            <h2 className="font-semibold">{L('Committee and decision unification', 'توحيد اللجان والقرارات')}</h2>
+            <p className="text-xs text-mute">
+              {L('One reference (steering_*): proposals rise Project → PMO → Steering Committee and the decision descends back with central notification and acknowledgement. Legacy registers mirror both directions; nothing is dropped.',
+                'مرجع واحد (steering_*): المقترحات تصعد مشروع ← PMO ← اللجنة العليا والقرار ينزل عائدًا بإشعار مركزي وتأكيد اطلاع. السجلات القديمة تنعكس بالاتجاهين؛ لا شيء يُحذف.')}
+              {' '}{L('Links', 'الروابط')}: {uni.links}
+            </p>
+            <div className="flex flex-wrap gap-2" data-testid="steering-unification-sources">
+              {Object.entries(uni.sources).map(([table, s]) => (
+                <span key={table} className="chip">{table}: {s.linked}/{s.total}</span>))}
+            </div>
+            <div className="flex flex-wrap gap-3" data-testid="steering-unification-settings">
+              {uniBool('enabled', 'Unification enabled', 'التوحيد مفعّل')}
+              {uniBool('mirror_legacy_to_steering', 'Mirror legacy → steering', 'انعكاس القديم ← steering')}
+              {uniBool('mirror_steering_to_legacy', 'Mirror steering → legacy', 'انعكاس steering ← القديم')}
+              {uniBool('route_proposals_to_plc_decisions', 'Proposals to plc register', 'المقترحات إلى سجل plc')}
+              {uniBool('route_decisions_to_pmo_register', 'Decisions to PMO register', 'القرارات إلى سجل PMO')}
+              {uniBool('route_decisions_to_initiation', 'Decisions to initiation register', 'القرارات إلى سجل الإطلاق')}
+              {uniBool('route_votes_to_plc22', 'Votes to plc22', 'الأصوات إلى plc22')}
+              {uniBool('route_votes_to_plc_decisions', 'Votes to plc decisions', 'الأصوات إلى قرارات plc')}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <input className="input" data-testid="steering-unification-default-code"
+                value={String(draft.default_committee_code ?? '')}
+                onChange={(e) => setUni('default_committee_code', e.target.value)}
+                placeholder={L('Default committee code', 'رمز اللجنة الافتراضية')} />
+              <input className="input" data-testid="steering-unification-default-name-en"
+                value={String(draft.default_committee_name_en ?? '')}
+                onChange={(e) => setUni('default_committee_name_en', e.target.value)}
+                placeholder={L('Default committee (English)', 'اللجنة الافتراضية (إنجليزي)')} />
+              <input className="input" data-testid="steering-unification-default-name-ar"
+                value={String(draft.default_committee_name_ar ?? '')}
+                onChange={(e) => setUni('default_committee_name_ar', e.target.value)}
+                placeholder={L('Default committee (Arabic)', 'اللجنة الافتراضية (عربي)')} />
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="btn btn-accent" data-testid="steering-unification-save"
+                onClick={() => needReason() && void run(
+                  ops.unificationSettings.mutateAsync({ ...draft, version: undefined, reason }),
+                  L('Unification settings saved.', 'حُفظت إعدادات التوحيد.'))}>
+                {L('Save unification settings', 'حفظ إعدادات التوحيد')}
+              </button>
+              <button type="button" className="btn" data-testid="steering-unification-backfill"
+                onClick={() => needReason() && void run(
+                  ops.unificationBackfill.mutateAsync({ reason }),
+                  L('Legacy rows relinked into steering_*.', 'أُعيد ربط الصفوف القديمة في steering_*.'))}>
+                {L('Backfill / relink legacy rows', 'تعبئة / إعادة ربط الصفوف القديمة')}
+              </button>
+            </div>
+          </section>);
+      })()}
       <section className="card p-4" data-testid="steering-members">
         <h2 className="font-semibold">{committee ? (ar && committee.name_ar ? committee.name_ar : committee.name_en) : L('No committee yet', 'لا لجنة بعد')}</h2>
         {!committee && <EmptyState title={L('No committee yet — create and activate it in the setup form below (chair, members, sponsor, PMO secretary, presenter, observers).',

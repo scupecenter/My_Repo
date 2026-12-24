@@ -3476,8 +3476,7 @@ export const settingsHandlers = [
     const errs: { path: string; code: string }[] = [];
     for (const k of Object.keys(b)) if (k !== 'defaults' && k !== 'reason') errs.push({ path: `/${k}`, code: 'unknown_key' });
     const d = b.defaults ?? {};
-    for (const k of Object.keys(d)) if (!['size', 'align', 'density', 'wrap', 'zebra', 'groupbar', 'select_all_max'].includes(k)) errs.push({ path: `/defaults/${k}`, code: 'unknown_key' });
-    for (const k of Object.keys(d)) if (!['size', 'align', 'density', 'wrap', 'zebra', 'groupbar', 'rangeedit'].includes(k)) errs.push({ path: `/defaults/${k}`, code: 'unknown_key' });
+    for (const k of Object.keys(d)) if (!['size', 'align', 'density', 'wrap', 'zebra', 'groupbar', 'rangeedit', 'pastemax', 'select_all_max'].includes(k)) errs.push({ path: `/defaults/${k}`, code: 'unknown_key' });
     if (!['sm', 'md', 'lg'].includes(String(d.size))) errs.push({ path: '/defaults/size', code: 'invalid' });
     if (!['start', 'center', 'end'].includes(String(d.align))) errs.push({ path: '/defaults/align', code: 'invalid' });
     if (!['compact', 'normal', 'comfortable'].includes(String(d.density))) errs.push({ path: '/defaults/density', code: 'invalid' });
@@ -3486,6 +3485,7 @@ export const settingsHandlers = [
     if (d.groupbar !== undefined && typeof d.groupbar !== 'boolean') errs.push({ path: '/defaults/groupbar', code: 'invalid' });
     if (d.select_all_max !== undefined && !(Number.isInteger(d.select_all_max) && Number(d.select_all_max) >= 100 && Number(d.select_all_max) <= 5000)) errs.push({ path: '/defaults/select_all_max', code: 'invalid' });
     if (d.rangeedit !== undefined && typeof d.rangeedit !== 'boolean') errs.push({ path: '/defaults/rangeedit', code: 'invalid' });
+    if (d.pastemax !== undefined && (!Number.isInteger(d.pastemax) || (d.pastemax as number) < 10 || (d.pastemax as number) > 5000)) errs.push({ path: '/defaults/pastemax', code: 'invalid' });
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
     C().tableDisplay = { defaults: d as TableDisplaySetting['defaults'], version: TD().version + 1, updated_by: me(), updated_at: new Date().toISOString() }; save();
@@ -4421,7 +4421,7 @@ export const settingsHandlers = [
     const g = needAdmin(); if (g) return g;
     const row = AUTOMATION_FLOWS.find((x) => x.id === String(params.id));
     if (!row) return problem(404, 'not_found', 'The automation rule.');
-    return HttpResponse.json({ rule_id: row.id, dry_run: true, total: 1, targets: [{ period_key: 'state:approved:0', target: '00000000-0000-4000-8000-000000000005', label: 'ISS-1' }], actions: row.actions.map((a) => String(a.type)) });
+    return HttpResponse.json({ rule_id: row.id, dry_run: true, enabled: row.enabled, is_starter: row.is_starter, armed_at: row.armed_at, total: 1, targets: [{ period_key: 'state:approved:0', target: '00000000-0000-4000-8000-000000000005', label: 'ISS-1' }], actions: row.actions.map((a) => String(a.type)) });
   }),
   http.get(`${B}/settings/automation-flows/:id/log`, ({ params }) => {
     const g = needAdmin(); if (g) return g;
@@ -4445,13 +4445,13 @@ export const settingsHandlers = [
     const b = await body<Record<string, unknown>>(request);
     const r = reasonErr(b.reason as string | undefined); if (r) return r;
     const t = (b.trigger ?? {}) as Record<string, unknown>;
-    if (typeof t.kind !== 'string' || !['state_changed', 'date_reached', 'record_idle', 'weekly_status_missing', 'pmo_event', 'engine_event', 'record_event', 'scheduled'].includes(t.kind)) return fields({ path: '/trigger', code: 'invalid' });
+    if (typeof t.kind !== 'string' || !['state_changed', 'date_reached', 'record_idle', 'version_created', 'weekly_status_missing', 'pmo_event', 'engine_event', 'record_event', 'scheduled', 'settings_changed'].includes(t.kind)) return fields({ path: '/trigger', code: 'invalid' });
     if (AUTOMATION_FLOWS.some((x) => x.code === b.code)) return fields({ path: '/code', code: 'conflict' });
     const row: AutomationFlowRow = {
       id: `00000000-0000-4000-8000-${String(AUTOMATION_FLOWS.length + 2).padStart(12, '0')}`,
       code: String(b.code), name_en: String(b.name_en ?? ''), name_ar: String(b.name_ar ?? ''),
       trigger: t, conditions: (b.conditions ?? null) as Record<string, unknown> | null,
-      actions: (b.actions ?? []) as Record<string, unknown>[], enabled: b.enabled === true, version: 1,
+      actions: (b.actions ?? []) as Record<string, unknown>[], enabled: b.enabled === true, is_starter: false, armed_at: b.enabled === true ? new Date().toISOString() : null, version: 1,
       created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
     };
     AUTOMATION_FLOWS.push(row);
@@ -4488,9 +4488,19 @@ export const settingsHandlers = [
     Object.assign(row, {
       name_en: b.name_en ?? row.name_en, name_ar: b.name_ar ?? row.name_ar,
       trigger: b.trigger ?? row.trigger, conditions: b.conditions === undefined ? row.conditions : b.conditions,
-      actions: b.actions ?? row.actions, enabled: b.enabled ?? row.enabled, version: row.version + 1, updated_at: new Date().toISOString(),
+      actions: b.actions ?? row.actions, enabled: b.enabled ?? row.enabled, armed_at: (b.enabled ?? row.enabled) ? (row.armed_at ?? new Date().toISOString()) : null, version: row.version + 1, updated_at: new Date().toISOString(),
     });
     return HttpResponse.json({ id: row.id, version: row.version });
+  }),
+
+  // 99982: the Automations tab of a record (any signed-in reader of the record, not admin-only)
+  http.get(`${B}/register-records/:id/automations`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({
+      record_id: String(params.id), register_key: 'issues',
+      fired: [{ code: 'starter-returned', name_en: 'Tell the people who enter when a record is returned', name_ar: 'إبلاغ من يدخل البيانات عند إعادة سجل', trigger: { kind: 'state_changed', to: ['returned'] }, period_key: 'state:returned:1', target: String(params.id), fired_at: '2026-12-23T03:00:00Z' }],
+      watching: AUTOMATION_FLOWS.filter((r) => r.enabled).map((r) => ({ code: r.code, name_en: r.name_en, name_ar: r.name_ar, trigger: r.trigger, enabled: r.enabled, is_starter: r.is_starter, armed_at: r.armed_at })),
+    });
   }),
 
   // ------------------------------------------------------------------ notification policy

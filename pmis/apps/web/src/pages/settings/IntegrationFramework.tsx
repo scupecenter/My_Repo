@@ -7,6 +7,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { Select } from '@/components/ui/Select';
+import { SelfHealingPanel } from '@/components/SelfHealingPanel';
 
 /**
  * Generic Connect framework settings (migration 9991): admin data entry +
@@ -271,6 +272,7 @@ export function IntegrationFramework() {
           onClick={() => save.mutate()}>{t('intfw.save')}</button>
       </div>
       <InboundPanel />
+      <SelfHealingPanel />
       {previewResult && (
         <div className="mt-3 rounded border border-border p-2 text-sm" data-testid="intfw-preview-result">
           <strong>{t('intfw.preview_result', { source: previewResult.source, previewed: previewResult.previewed, rejected: previewResult.rejected })}</strong>

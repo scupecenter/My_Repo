@@ -263,12 +263,22 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     // OFF, so this costs one gate read until an admin activates it.
     const sales = await this.salesReadinessTick();
     if (sales > 0) result.salesReadiness = sales;
+    // 99984: approval escalation on the hourly step, independent of the
+    // notification_policy switch; its own registry row (approval_escalation)
+    // is seeded OFF and activates only through its test and prerequisites.
+    const approvalEscalation = await this.approvalEscalationTick();
+    if (approvalEscalation > 0) result.approvalEscalation = approvalEscalation;
     // 12340: steering committee automation (voting/ack deadlines, reminders,
     // undecided re-present/escalation, safe effect retry) on the hourly step,
     // independent of the notification_policy switch; its own registry row
     // (steering_committee, seeded ON) is the admin switch. Never approves.
     const steering = await this.steeringCommitteeTick();
     if (steering > 0) result.steeringCommittee = steering;
+    // 9919: absence approval delegation (expiry notices once, backfill of
+    // absences recorded before the switch/delegate existed) on the hourly
+    // step; its own registry row (absence_delegation) is the admin switch.
+    const absenceDelegation = await this.absenceDelegationTick();
+    if (absenceDelegation > 0) result.absenceDelegation = absenceDelegation;
     // 4298 (architecture item 17): the automation event bus drain on the
     // hourly step, independent of the notification_policy switch; its own
     // registry row (automation_event_bus) is seeded OFF, so this costs one
@@ -357,6 +367,27 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     return n;
   }
 
+  /** 99984: one pass of the approval-escalation tick (9920) through the
+   * central hourly step; the approval_escalation registry switch is seeded
+   * OFF (fail-closed) and the single-operation lock keeps replicated
+   * workers to one pass. Never throws. */
+  private async approvalEscalationTick(): Promise<number> {
+    let n: number | null = 0;
+    const ran = await gated(this.db, 'approval_escalation', async () => {
+      n = await this.runs.run('approval_escalation', async (tx) => {
+        const r = await tx.$queryRaw<{ n: number }[]>`SELECT approval_escalation_tick() AS n`;
+        return Number(r[0]?.n ?? 0);
+      });
+    }, (code) => this.jobEnabled(code));
+    if (!ran) return 0;
+    if (n === null) {
+      this.log.warn('approval escalation tick failed');
+      await this.syslog.write('error', 'approval escalation tick failed', {});
+      return 0;
+    }
+    return n;
+  }
+
   /** 12340: one pass of the steering committee automation tick. The SQL door
    *  reads every deadline from the frozen settings snapshot, dedupes notices,
    *  re-presents or escalates undecided rounds and retries failed effects
@@ -379,6 +410,26 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     if (n === null) {
       this.log.warn('steering committee tick failed');
       await this.syslog.write('error', 'steering committee tick failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 9919: one pass of the absence approval-delegation tick. The SQL door
+   *  notifies expiry once and backfills; it never widens a delegation.
+   *  Never throws; a failure is logged and leaves the other steps alone. */
+  private async absenceDelegationTick(): Promise<number> {
+    let n: number | null = 0;
+    const ran = await gated(this.db, 'absence_delegation', async () => {
+      n = await this.runs.run('absence_delegation', async (tx) => {
+        const r = await tx.$queryRaw<{ t: Record<string, number> }[]>`SELECT absence_delegation_tick() AS t`;
+        return Object.values(r[0]?.t ?? {}).reduce((x, y) => x + Number(y), 0);
+      });
+    }, (code) => this.jobEnabled(code));
+    if (!ran) return 0;
+    if (n === null) {
+      this.log.warn('absence delegation tick failed');
+      await this.syslog.write('error', 'absence delegation tick failed', {});
       return 0;
     }
     return n;
