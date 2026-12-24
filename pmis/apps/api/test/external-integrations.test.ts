@@ -3,19 +3,22 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
-import { adminApi, API, grantProfile, loggedIn, makeUser, startApp, superDb, Api, TEST_TOTP_ENC_KEY } from './helpers';
+import { adminApi, API, extSettingsLock, grantProfile, loggedIn, makeUser, releaseExtSettingsLock, startApp, superDb, Api, TEST_TOTP_ENC_KEY } from './helpers';
 import { integrationEncKeys, jiraActivationProof, JIRA_ACTIVATION_PROOF_KEY, JIRA_ACTIVATION_PROOF_TTL_MS } from '../src/integrations/external-integrations.service';
 
 /** FT-27/FT-39/FT-34/FT-42/FT-43 (migration 4296): external integrations off by default, plus releases. */
 let app: NestExpressApplication;
 let db: Pg;
+let lock: Pg;
 beforeAll(async () => {
+  lock = await extSettingsLock();
   app = await startApp();
   db = await superDb();
 });
 afterAll(async () => {
   await app.close();
   await db.end();
+  await releaseExtSettingsLock(lock);
 });
 
 const SECRET = 'test-integration-secret-0123456789';

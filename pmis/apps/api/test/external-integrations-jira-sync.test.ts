@@ -3,7 +3,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
-import { adminApi, API, grantProfile, loggedIn, makeUser, startApp, superDb, Api, TEST_TOTP_ENC_KEY } from './helpers';
+import { adminApi, API, extSettingsLock, grantProfile, loggedIn, makeUser, releaseExtSettingsLock, startApp, superDb, Api, TEST_TOTP_ENC_KEY } from './helpers';
 import { integrationEncKeys, jiraActivationProof, JIRA_ACTIVATION_PROOF_KEY, JIRA_ACTIVATION_PROOF_TTL_MS } from '../src/integrations/external-integrations.service';
 
 /** FT-42 (migration 9625): Jira issue-type/status mapping and the scheduled sync tick that consumes
@@ -11,13 +11,22 @@ import { integrationEncKeys, jiraActivationProof, JIRA_ACTIVATION_PROOF_KEY, JIR
  * records its counts; the conflict policy decides a stale inbound webhook. */
 let app: NestExpressApplication;
 let db: Pg;
+let lock: Pg;
 beforeAll(async () => {
+  lock = await extSettingsLock();
   app = await startApp();
   db = await superDb();
 });
 afterAll(async () => {
+  await db.query('SET session_replication_role = replica');
+  try {
+    await db.query("UPDATE ext_integration_settings SET enabled = false WHERE kind = 'jira'");
+  } finally {
+    await db.query('SET session_replication_role = origin');
+  }
   await app.close();
   await db.end();
+  await releaseExtSettingsLock(lock);
 });
 
 const SECRET = 'test-integration-secret-0123456789';
@@ -56,7 +65,7 @@ async function putJira(api: Api,
   await seedJiraProof(config);
   const r = await api.call('put', '/settings/integrations/external/jira',
     { enabled: true, config, secret: JSON.stringify({ api_token: SECRET }), reason });
-  expect(r.status, JSON.stringify(r.body)).toBe(200);
+  expect(r.status).toBe(200);
   expect(JSON.stringify(r.body)).not.toContain(JIRA_ACTIVATION_PROOF_KEY);
   expect(JSON.stringify(r.body)).not.toContain(SECRET);
   return r;

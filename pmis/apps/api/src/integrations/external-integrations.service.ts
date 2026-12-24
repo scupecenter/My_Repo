@@ -3057,6 +3057,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
    *  the same pinned-https, public-address-checked path the sync uses. The secret is never
    *  returned; a provider failure answers ok:false with the reason, never a silent pass. */
   async jiraTestConnection(raw: unknown): Promise<Json> {
+    await this.listSettings();
     const b = parse(jiraTestBody, raw);
     const s = await this.setting('jira');
     const config: Json = { ...s.config, ...(b.config ?? {}) };
@@ -3218,6 +3219,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   /** Registers this system's public callback at Jira (REST API v3 POST /webhook)
    *  for the configured events and JQL filter, signed with the webhook secret. */
   async jiraWebhookRegistrationCreate(raw: unknown): Promise<Json> {
+    await this.listSettings();
     parse(reasonBody, raw);
     const s = await this.setting('jira');
     const url = typeof s.config.webhook_url === 'string' ? s.config.webhook_url : '';
@@ -3248,6 +3250,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
 
   /** Removes one dynamic webhook registration at Jira (REST API v3 DELETE). */
   async jiraWebhookRegistrationDelete(id: string, raw: unknown): Promise<Json> {
+    await this.listSettings();
     parse(reasonBody, raw);
     if (!/^[0-9]{1,20}$/.test(id)) {
       throw problems.validation([{ path: '/id', code: 'invalid', message: 'A numeric Jira webhook id is required.' }]);
@@ -3304,6 +3307,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
    *  another project is out of scope. Preview classifies new/duplicate/conflict/rejected writing
    *  nothing; apply is atomic — any conflict/rejected refuses whole, clean file writes once. */
   async jiraImport(raw: unknown): Promise<Json> {
+    await this.listSettings();
     const b = parse(jiraImportBody, raw);
     const s = await this.setting('jira');
     const configured = typeof s.config.project_key === 'string' ? s.config.project_key : '';
@@ -3345,8 +3349,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       requires_confirmation: b.mode !== 'apply' || !b.confirm,
       previewed: toWrite.length, duplicates, conflicts, rejected, items, errors };
     if (b.mode === 'preview') return { ...base, status: 'preview', imported: 0 };
-    if (!b.confirm) return { ...base, status: 'confirmation_required', imported: 0 };
     if (conflicts > 0 || rejected > 0) return { ...base, status: 'refused', imported: 0 };
+    if (!b.confirm) return { ...base, status: 'confirmation_required', imported: 0 };
     // One statement for the whole batch: every sync_link_save runs inside it, so a database
     // failure on any row rolls the entire apply back — no partial import can survive, whatever
     // transaction the caller runs in. (Sequential per-row doors only looked atomic.)
@@ -3366,11 +3370,13 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   }
 
   async jiraSyncRuns(): Promise<Json> {
+    await this.listSettings();
     return this.door(Prisma.sql`SELECT jira_sync_runs_json() AS r`);
   }
 
   /** Runs one Jira sync pass now (System Admin, reason, audited). */
   async jiraSyncNow(raw: unknown): Promise<Json> {
+    await this.listSettings();
     const b = parse(z.object({ reason }).strict(), raw);
     return this.runJiraSync('manual', b.reason);
   }

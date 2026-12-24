@@ -106,6 +106,27 @@ export async function releaseUiFeaturesLock(c: PgClient): Promise<void> {
   }
 }
 
+/**
+ * The external-integration suites switch the shared ext_integration_settings rows (one row per
+ * kind) on the one test database while external-integrations asserts every kind is off by
+ * default: a parallel suite enabling its kind lands inside that assertion. Those suites
+ * serialise on this one advisory lock for their whole file, like the suites above; callers
+ * restore the kinds they switched before releasing.
+ */
+export async function extSettingsLock(): Promise<PgClient> {
+  const c = await superDb();
+  await c.query(`SELECT pg_advisory_lock(hashtext('ext.integration.settings.suites'))`);
+  return c;
+}
+export async function releaseExtSettingsLock(c: PgClient): Promise<void> {
+  try {
+    await c.query(`SELECT pg_advisory_unlock(hashtext('ext.integration.settings.suites'))`);
+  } finally {
+    await c.end();
+  }
+}
+
+
 /** Superuser connection to the F20 counters database (migration 0113; see global-setup). */
 export async function superDbF20K(): Promise<PgClient> {
   const c = new PgClient({ connectionString: process.env.TEST_SUPER_URL_F20K });
