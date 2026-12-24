@@ -65654,7 +65654,7 @@ export interface components {
             /** @description 0.15.99971. Record types that carry no site (global rows). */
             site_optional_types?: string[];
             /** @description 0.15.99971. required/optional/none site link. @enum {string} */
-            site_link?: \"required\" | \"optional\" | \"none\";
+            site_link?: "required" | "optional" | "none";
             /**
              * @description Always 2 since 0.6.1 (L1 Data Entry, L2 Data Reviewer & Approver), from the register row of the Responsibility Matrix.
              * @constant
