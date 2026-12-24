@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { adminApi, API, beginAs, makeUser, releaseSsoSettingsLock, ssoSettingsLock, startApp, superDb } from './helpers';
+import { adminApi, API, beginAs, makeUser, releaseSsoSettingsLock, ssoSettingsLock, startSsoApp, superDbSso } from './helpers';
 
 /**
  * Migration 9633: the seven unique items of #853/#3600 in the one SSO stack - multiple SAML IdPs,
@@ -18,10 +18,16 @@ let db: Pg;
 let lock: Pg;
 beforeAll(async () => {
   lock = await ssoSettingsLock();
-  app = await startApp();
-  db = await superDb();
+  app = await startSsoApp();
+  db = await superDbSso();
 });
 afterAll(async () => {
+  // Leave the shared SSO row seeded-off for the settings suite, whichever runs first.
+  await db.query("UPDATE ext_integration_settings SET enabled = false, secret_enc = NULL WHERE kind = 'scim'").catch(() => undefined);
+  await db.query(`INSERT INTO settings (key, value, description, updated_at)
+    VALUES ('security.m365_sso', '{"enabled": false, "tenant_id": "", "issuer_template": "https://login.microsoftonline.com/{tenant}/v2.0", "oidc_enabled": false, "saml_enabled": false, "scim_enabled": false, "jit_provision": false, "allowed_domains": []}'::jsonb,
+      'Microsoft 365 / Entra ID preset for SSO (OIDC/SAML) and SCIM provisioning. Off by default.', now())
+    ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`).catch(() => undefined);
   await app.close();
   await db.end();
   await releaseSsoSettingsLock(lock);

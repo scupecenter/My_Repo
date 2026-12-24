@@ -56,6 +56,16 @@ export async function superDbFor(suffix: string): Promise<PgClient> {
   return c;
 }
 
+/** The SSO suites' own database (see global-setup): Enforce SSO there refuses nobody else. */
+export async function superDbSso(): Promise<PgClient> {
+  const c = new PgClient({ connectionString: process.env.TEST_SUPER_URL_SSO });
+  await c.connect();
+  return c;
+}
+export async function startSsoApp(): Promise<NestExpressApplication> {
+  return startApp({ databaseUrl: process.env.TEST_DATABASE_URL_SSO as string, appBaseUrl: 'https://sp.example.invalid' });
+}
+
 export async function superDb(solo = false): Promise<PgClient> {
   const c = new PgClient({ connectionString: solo ? process.env.TEST_SUPER_URL_SOLO : process.env.TEST_SUPER_URL });
   await c.connect();

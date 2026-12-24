@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { adminApi, API, releaseSsoSettingsLock, ssoSettingsLock, startApp, superDb } from './helpers';
+import { adminApi, API, releaseSsoSettingsLock, ssoSettingsLock, startSsoApp, superDbSso } from './helpers';
 
 /** Migration 9632: SSO settings (OIDC/SAML/SCIM) and SCIM group provisioning. Off by default; secrets write-only. */
 let app: NestExpressApplication;
@@ -14,8 +14,8 @@ let db: Pg;
 let lock: Awaited<ReturnType<typeof ssoSettingsLock>>;
 beforeAll(async () => {
   lock = await ssoSettingsLock();
-  app = await startApp();
-  db = await superDb();
+  app = await startSsoApp();
+  db = await superDbSso();
 });
 afterAll(async () => {
   // Shared database: leave SCIM off with no stored token and the M365 preset seeded off,
@@ -159,7 +159,10 @@ describe('SSO settings (9632)', () => {
     expect(saved.body).not.toHaveProperty('saml_idp_cert');
     const tested = await api.call('post', '/settings/sso/test-connection', { provider: 'saml' });
     expect(tested.status).toBe(200);
-    expect(tested.body.ok).toBe(true);
+    // The fixture IdP host does not resolve: the live endpoint probe honestly fails
+    // before activation instead of calling complete-but-unreachable settings ok.
+    expect(tested.body.ok).toBe(false);
+    expect(tested.body.code).toBe('idp_unreachable');
     const login = await request(app.getHttpServer()).get(`${API}/auth/sso/saml/sign-in`).redirects(0);
     expect(login.status).toBe(302);
     expect(String(login.headers.location)).toContain('https://idp.example.invalid/sso?SAMLRequest=');

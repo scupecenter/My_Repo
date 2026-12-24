@@ -333,6 +333,20 @@ export class SsoService {
   async set(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<SsoSettingsDto> {
     const b = parse(putBody, raw);
     await this.access.requireAdmin('settings', 'edit');
+    // A generic issuer on a private/loopback address can never be probed or fetched
+    // through the pinned public-only transport; refuse it at save, not at first sign-in.
+    const issuerUrl = (b.oidc_issuer_url ?? '').trim();
+    if (issuerUrl) {
+      let host = '';
+      try { host = new URL(issuerUrl).hostname.toLowerCase(); } catch { /* the door refuses a non-URL */ }
+      const privateHost = host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local')
+        || host.endsWith('.internal') || host === '::1' || /^127\./.test(host) || /^10\./.test(host)
+        || /^192\.168\./.test(host) || /^172\.(1[6-9]|2\d|3[01])\./.test(host) || /^169\.254\./.test(host)
+        || /^0\./.test(host);
+      if (privateHost) {
+        throw new ProblemException(422, 'validation_failed', { detail: 'The OIDC issuer URL must be a public https address; a private or loopback issuer cannot be reached safely.' });
+      }
+    }
     const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
     const { reason, client_secret, saml_idp_cert, clear_client_secret, clear_saml_cert, ldap_bind_password, clear_ldap_bind_password,
