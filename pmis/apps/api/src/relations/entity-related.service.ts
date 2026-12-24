@@ -5,7 +5,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { problems } from '../common/problem';
 import { uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { affectedFlows, affectedTriggers, buildGroups, buildImpactPaths, clampImpactDepth, ENTITY_KINDS, regionAllows, traceValue, unionRegions, type EntityKind, type ImpactFlow, type ImpactNode, type ImpactTrigger, type RawRow, type Regions, type RelatedGroup } from './entity-related.rules';
+import { affectedFlows, affectedTriggers, buildGroups, buildImpactPaths, clampImpactDepth, crossControlCard, ENTITY_KINDS, regionAllows, traceValue, unionRegions, type EntityKind, type ImpactFlow, type ImpactNode, type ImpactTrigger, type RawRow, type Regions, type RelatedGroup } from './entity-related.rules';
 
 const ROW_CAP = 200;
 type Row = { grp: string; register_key: string | null; region_id: number | null; is_global: boolean | null; site_id: string | null; id: string; title: string | null; state: string | null; href: string | null };
@@ -135,6 +135,7 @@ export class EntityRelatedService {
       paths,
       link_triggers: trig,
       automation_flows: flows,
+      cross_control: crossControlCard(paths),
       trace: field !== null && value !== null ? traceValue(field, value, trig, flows) : [],
     };
   }

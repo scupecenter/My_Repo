@@ -70,6 +70,13 @@ export function EntityImpactView({ kind, id }: { kind: EntityKind; id: string })
       {q.isError && <p className="text-mute" data-testid="entity-impact-error">{t('related.error')}</p>}
       {d && (<>
         <p className="text-mute" data-testid="entity-impact-summary">{t('related.impact_summary', { paths: d.paths.length, triggers: d.link_triggers.length, flows: d.automation_flows.length })}{d.truncated ? ` ${t('related.impact_truncated')}` : ''}</p>
+        <div data-testid="cross-control-card" className="rounded border p-2">
+          <strong>Cross-Control Change Impact</strong>
+          <p>{d.cross_control.summary}</p>
+          <p>Baseline: {d.cross_control.baseline.map((x) => x.title).join(', ') || '—'}</p>
+          <p>Risk: {d.cross_control.risk.map((x) => x.title).join(', ') || '—'}</p>
+          <p>Allocation: {d.cross_control.allocation.map((x) => x.title).join(', ') || '—'}</p>
+        </div>
         <ul className="space-y-1" data-testid="entity-impact-paths">
           {d.paths.slice(0, 50).map((p, i) => (
             <li key={i} className="mono">{p.nodes.slice(1).map((n) => n.title).join(' ← ') || '—'}</li>

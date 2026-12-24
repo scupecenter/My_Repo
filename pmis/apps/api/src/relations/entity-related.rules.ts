@@ -108,3 +108,15 @@ export function traceValue(field: string, value: string, triggers: ImpactTrigger
   }
   return steps;
 }
+
+export interface CrossControlCard { baseline: ImpactNode[]; risk: ImpactNode[]; allocation: ImpactNode[]; change: ImpactNode[]; approval_required: boolean; summary: string }
+/** Cross-Control Change Impact card: one pre-approval view combining baseline, risk and allocation nodes already reached by impact paths. */
+export function crossControlCard(paths: ImpactPath[]): CrossControlCard {
+  const nodes = new Map<string, ImpactNode>();
+  for (const p of paths) for (const n of p.nodes.slice(1)) nodes.set(n.key, n);
+  const pick = (re: RegExp) => [...nodes.values()].filter((n) => re.test(`${n.kind} ${n.register_key ?? ''} ${n.title}`.toLowerCase()));
+  const baseline = pick(/baseline|schedule|cost/); const risk = pick(/risk|issue/); const allocation = pick(/allocation|resource/); const change = pick(/change/);
+  const approval_required = baseline.length + risk.length + allocation.length > 0;
+  return { baseline, risk, allocation, change, approval_required,
+    summary: `Baseline ${baseline.length}, risk ${risk.length}, allocation ${allocation.length}; approval ${approval_required ? 'required' : 'not required'} before Change Request approval.` };
+}

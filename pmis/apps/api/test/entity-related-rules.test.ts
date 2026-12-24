@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { affectedFlows, affectedTriggers, buildGroups, buildImpactPaths, clampImpactDepth, MAX_ITEMS, regionAllows, traceValue, unionRegions, type ImpactNode, type RawRow } from '../src/relations/entity-related.rules';
+import { affectedFlows, affectedTriggers, buildGroups, buildImpactPaths, clampImpactDepth, crossControlCard, MAX_ITEMS, regionAllows, traceValue, unionRegions, type ImpactNode, type RawRow } from '../src/relations/entity-related.rules';
 
 const row = (group: string, region: number | null, n: number, rk: string | null = null, is_global = false): RawRow => ({ group, register_key: rk, region_id: region, is_global, item: { id: `${group}-${n}`, title: `T${n}`, state: 'open', href: null } });
 
@@ -67,5 +67,10 @@ describe('relationship and trigger impact', () => {
     const trace = traceValue('due_date', '2027-01-01', affectedTriggers(regs, triggers), affectedFlows(regs, new Set(['t1']), flows));
     expect(trace.map((x) => x.kind)).toEqual(['source', 'link_trigger', 'automation_flow', 'automation_flow']);
     expect(trace[1]).toMatchObject({ register_key: 'warehouse', field: 'need_date', value: '2027-01-01' });
+  });
+  it('builds the Cross-Control card from baseline, risk and allocation before approval', () => {
+    const n = (key: string, rk: string): ImpactNode => ({ key, kind: 'register', id: key, title: key, register_key: rk, href: null });
+    const card = crossControlCard([{ depth: 1, nodes: [node('a'), n('b', 'pmo-baseline'), n('r', 'pmo-risk'), n('al', 'pmo-allocation'), n('c', 'change-requests')] }]);
+    expect([card.baseline.length, card.risk.length, card.allocation.length, card.change.length, card.approval_required]).toEqual([1, 1, 1, 1, true]);
   });
 });
