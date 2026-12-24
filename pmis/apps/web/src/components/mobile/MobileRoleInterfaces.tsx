@@ -4,6 +4,7 @@ import { Link, Navigate, useLocation } from 'react-router-dom';
 import { MOBILE_TAB_ROUTES, type MobileRoleKey, type MobileTabKey } from '@/api/connectMobile';
 import type { Concept } from '@/lib/icons';
 import { useMobileRole } from '@/lib/useMobileRole';
+import { mobileRoleCandidates, type MobileRolePerson } from '@/lib/mobileRole';
 import type { BottomTab } from '@/components/BottomTabBar';
 
 /**
@@ -88,6 +89,16 @@ function CompanionChrome({ role, children }: { role: MobileRoleKey; children: Re
 export const FieldCompanionInterface = ({ children }: { children: ReactNode }) => (
   <CompanionChrome role="field">{children}</CompanionChrome>
 );
+
+/**
+ * The staff tree's /portal: only a contractor-isolated person (guest, or a
+ * contractor/vendor assignment) sees the read-only Portal; other staff keep
+ * the pre-companion behaviour (the fallback), exactly as the portal spec
+ * requires. Guests never reach here - their own tree owns /portal.
+ */
+export function ContractorOnly({ me, fallback, children }: { me: MobileRolePerson; fallback: ReactNode; children: ReactNode }) {
+  return mobileRoleCandidates(me).includes('contractor') ? <>{children}</> : <>{fallback}</>;
+}
 
 /** Contractor companion over the existing read-only Portal page. */
 export const ContractorCompanionInterface = ({ children }: { children: ReactNode }) => (

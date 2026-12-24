@@ -43,6 +43,7 @@ const Pending = lazy(() => import('@/pages/Pending').then((m) => ({ default: m.P
 const Shell = lazy(() => import('@/components/Shell').then((m) => ({ default: m.Shell })));
 const FieldCompanionInterface = lazy(() => import('@/components/mobile/MobileRoleInterfaces').then((m) => ({ default: m.FieldCompanionInterface })));
 const ContractorCompanionInterface = lazy(() => import('@/components/mobile/MobileRoleInterfaces').then((m) => ({ default: m.ContractorCompanionInterface })));
+const ContractorOnly = lazy(() => import('@/components/mobile/MobileRoleInterfaces').then((m) => ({ default: m.ContractorOnly })));
 const ReviewerCompanionInterface = lazy(() => import('@/components/mobile/MobileRoleInterfaces').then((m) => ({ default: m.ReviewerCompanionInterface })));
 const ExecutiveCompanionInterface = lazy(() => import('@/components/mobile/MobileRoleInterfaces').then((m) => ({ default: m.ExecutiveCompanionInterface })));
 const MobileStartRedirect = lazy(() => import('@/components/mobile/MobileRoleInterfaces').then((m) => ({ default: m.MobileStartRedirect })));
@@ -318,7 +319,7 @@ function staffRoutes(me: Me) {
         <Route path="reports/contractors" element={<Navigate to="/companies?tab=ranking" replace />} />
         <Route path="status-updates" element={<StatusUpdates />} />
         <Route path="dashboard" element={<ExecutiveCompanionInterface><Dashboard /></ExecutiveCompanionInterface>} />
-        <Route path="portal" element={<ContractorCompanionInterface><Portal me={me} /></ContractorCompanionInterface>} />
+        <Route path="portal" element={<ContractorOnly me={me} fallback={<Soon />}><ContractorCompanionInterface><Portal me={me} /></ContractorCompanionInterface></ContractorOnly>} />
         <Route path="dashboard/pmo-settings-digest" element={<PmoSettingsDigest />} />
         <Route path="pmo/dashboards" element={<PmoDashboardsPage />} />
         <Route path="pmo/risks" element={<PmoRiskPage />} />
