@@ -77,8 +77,10 @@ export class PmoSettingsDigestService {
 
   private async writeSettings(auth: AuthContext, next: DigestSettings, reason: string): Promise<DigestSettings> {
     const cur = await this.readSettings();
-    await this.db.rows(Prisma.sql`INSERT INTO settings (key, value, description, updated_by)
-      VALUES (${DIGEST_KEY}, ${JSON.stringify(next)}::jsonb, 'Weekly summary of PMO settings changes for the portfolio board (C2-6).', ${auth.user.id}::uuid)
+    // updated_at is NOT NULL with no database default (Prisma @updatedAt is client-side), so
+    // the proposed row must carry it even though the seeded row makes this an UPDATE.
+    await this.db.rows(Prisma.sql`INSERT INTO settings (key, value, description, updated_by, updated_at)
+      VALUES (${DIGEST_KEY}, ${JSON.stringify(next)}::jsonb, 'Weekly summary of PMO settings changes for the portfolio board (C2-6).', ${auth.user.id}::uuid, now())
       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = now()`);
     await this.db.rows(Prisma.sql`SELECT log_audit_write('pmo_settings_digest_update'::text, 'setting'::text, ${DIGEST_KEY}::text, NULL,
       ${JSON.stringify({ before: cur, after: next })}::jsonb, ${reason}::text)`);
