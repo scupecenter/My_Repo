@@ -39,9 +39,8 @@ describe("Authority & Tolerance Matrix (12705)", () => {
       .toEqual(["no_pmo_financial_tolerance"]);
   });
   it("validates duplicates, missing kinds and currency pairing", () => {
-    const bad = mergeAuthorityMatrix({ enabled: true, rows: [
-      { ...DEFAULT_AUTHORITY_MATRIX.rows[0]!, max_amount: 5, currency: null },
-      { ...DEFAULT_AUTHORITY_MATRIX.rows[0]! }] });
+    const bad = { enabled: true, rows: DEFAULT_AUTHORITY_MATRIX.rows.map((r) =>
+      r.kind === "business_case" ? { ...r, max_amount: 5, currency: null } : r) };
     expect(authorityMatrixErrors(bad)).toContain("currency_required:business_case");
     const dup = { enabled: true, rows: [...DEFAULT_AUTHORITY_MATRIX.rows, DEFAULT_AUTHORITY_MATRIX.rows[0]!] };
     expect(authorityMatrixErrors(dup)).toContain("duplicate_kind:business_case");
