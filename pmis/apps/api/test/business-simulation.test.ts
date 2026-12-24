@@ -75,7 +75,8 @@ afterAll(async () => {
     await admin.api.call('delete', `/settings/alert-rules/${ruleId}`, { reason: 'Business simulation cleanup' });
   }
   if (originalTowerSettings) {
-    const { engines: _engines, ...rest } = originalTowerSettings;
+    const rest = { ...originalTowerSettings };
+    delete rest.engines;
     await admin.api.call('put', '/settings/automation-tower/settings', {
       reason: 'Business simulation restore',
       settings: rest,
