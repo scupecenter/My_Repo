@@ -7,7 +7,7 @@ type S = components['schemas'];
 /** The settings-of-settings system setting (migration 10182, contract 0.15.10182). */
 export type SettingsSystem = S['SettingsSystem'];
 export type SettingsSystemNotify = S['SettingsSystemNotify'];
-export type SettingsSystemInput = S['SettingsSystemInput'];
+type SettingsSystemInput = S['SettingsSystemInput'];
 
 /** GET /settings/system: the sensitive-change notification setting. Admins only; anyone else reads an empty set (no error shown). */
 export const useSettingsSystem = () =>

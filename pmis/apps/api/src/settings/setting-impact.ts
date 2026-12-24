@@ -8,7 +8,7 @@
  * limits, retention), then the rest; a binding whose source is not pinned yet is listed with its source and a
  * null value, never with an invented number.
  */
-export type GroupValueKind =
+type GroupValueKind =
   | 'expiry_registers'
   | 'retention_days'
   | 'ui_sections'
