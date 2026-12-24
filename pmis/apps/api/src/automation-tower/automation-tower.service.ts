@@ -8,7 +8,7 @@ import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbDoorService } from '../platform/db-door';
 import { DbCallService, readDoorNumber } from '../db/db-call.service';
-import { SettingsEngineService } from '../settings/settings-engine.service';
+import { SettingsEngineService } from '../platform/settings-engine.service';
 import { AutomationFlowsService } from '../jobs/automation-flows.service';
 import { gated } from '../jobs/job-gate';
 import { JobRegistryService } from '../jobs/job-registry.service';
