@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { makeUser, startApp, superDb } from './helpers';
 
 /**
- * Standard governance roles seed (migration 12706): PMO_MANAGER and SPONSOR already
+ * Standard governance roles seed (migration 12711): PMO_MANAGER and SPONSOR already
  * existed (12311) and are not duplicated; QA_ASSURANCE, BENEFIT_OWNER, RISK_MANAGER,
  * CHANGE_MANAGER and SUPPLIER_VIEWER are seeded as least-privilege assignable
  * templates, and a supplier viewer is isolated to their own named projects.
@@ -33,7 +33,7 @@ const EXPECTED_PROFILE: Record<string, string> = {
   SUPPLIER_VIEWER: 'supplier_viewer',
 };
 
-describe('standard governance roles seed (12706)', () => {
+describe('standard governance roles seed (12711)', () => {
   it('all seven standard codes exist exactly once, the five new ones least-privilege with a default profile', async () => {
     const roles = await db.query(
       `SELECT r.code, r.default_all_regions, r.default_all_modules, r.can_hold_matrix_levels, r.capabilities, r.hide_messages_inbox, p.code AS profile

@@ -1,4 +1,4 @@
--- 12706_governance_roles_seed: standard governance positions that were missing as
+-- 12711_governance_roles_seed: standard governance positions that were missing as
 -- assignable role templates. PMO_MANAGER and SPONSOR already exist (12311) and are
 -- deliberately not re-seeded or overwritten. This seed adds only QA_ASSURANCE,
 -- BENEFIT_OWNER, RISK_MANAGER, CHANGE_MANAGER and SUPPLIER_VIEWER, in the existing
@@ -11,7 +11,7 @@
 -- assignment itself still needs the admin to name regions (and, for project-scoped
 -- records, projects the person is a member of: 12312 fails closed, so a
 -- SUPPLIER_VIEWER sees only their own named projects and nothing else).
--- Mirror: apps/api/prisma/migrations/12706_governance_roles_seed/migration.sql
+-- Mirror: apps/api/prisma/migrations/12711_governance_roles_seed/migration.sql
 -- (byte-identical).
 
 
@@ -112,9 +112,9 @@ WHERE r.code = 'QA_ASSURANCE'
 
 INSERT INTO public.audit_log (action, entity_type, entity_id, after, reason)
 SELECT 'governance_roles_seed_applied', 'workflow', NULL,
-       jsonb_build_object('migration', 12706,
+       jsonb_build_object('migration', 12711,
                           'note', 'QA_ASSURANCE, BENEFIT_OWNER, RISK_MANAGER, CHANGE_MANAGER, SUPPLIER_VIEWER seeded as least-privilege assignable templates; PMO_MANAGER and SPONSOR already existed (12311) and were not re-seeded.'),
-       'Standard governance roles seed (migration 12706).'
+       'Standard governance roles seed (migration 12711).'
 WHERE NOT EXISTS (SELECT 1 FROM public.audit_log WHERE action = 'governance_roles_seed_applied');
 
 -- QA_ASSURANCE independence (Gemini 15:17): Read + Audit + Escalate only.

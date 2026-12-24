@@ -1,4 +1,4 @@
-# Standard governance roles seed (migration 12706)
+# Standard governance roles seed (migration 12711)
 
 - `PMO_MANAGER` and `SPONSOR` already existed (12311) and are not re-seeded.
 - New least-privilege assignable templates: `QA_ASSURANCE` (assurance reviewer,
