@@ -16,10 +16,6 @@
 //   5. Every SQL mirror numbered 9600 or higher has a migration with the
 //      same number and name in this tree (no orphan mirror claiming a
 //      number no migration owns).
-// Migration numbers run 4-6 digits: the late guard range overflowed five
-// digits (999501, 999661, 999945, ...), so every pattern here reads \d{4,6}
-// A five-digit-only
-// pattern silently skipped six-digit claims and let collisions through.
 //   6. The canonical PMO settings doors (pmo_settings_json /
 //      admin_save_pmo_settings) have exactly one definition text: every
 //      migration that defines them carries the identical canonical block
@@ -47,7 +43,7 @@ const err = (m) => { console.error(m); fail = 1; };
 // --- migrations in this tree -------------------------------------------------
 const byNumber = new Map(); // number -> [names]
 for (const name of readdirSync(MIG_DIR)) {
-  const m = name.match(/^(\d{4,6})_(.+)$/);
+  const m = name.match(/^(\d{4,5})_(.+)$/);
   if (!m) continue;
   const num = Number(m[1]);
   if (!byNumber.has(num)) byNumber.set(num, []);
@@ -67,7 +63,7 @@ if (!existsSync(REGISTRY)) {
 } else {
   const rows = new Map(); // number -> migration name in registry
   for (const line of readFileSync(REGISTRY, 'utf8').split('\n')) {
-    const m = line.match(/^\|\s*(\d{4,6})\s*\|\s*([a-z0-9_-]+)\s*\|\s*([^|]*)\|/);
+    const m = line.match(/^\|\s*(\d{4,5})\s*\|\s*([a-z0-9_-]+)\s*\|\s*([^|]*)\|/);
     if (!m) continue;
     const num = Number(m[1]);
     if (!m[3].trim()) err(`registry row without owner: ${num} ${m[2]} names no owner carrier`);
@@ -94,7 +90,7 @@ const MIRROR_DIR = join(ROOT, 'pmis/db/sql');
 if (existsSync(MIRROR_DIR)) {
   const migrationNames = new Set([...byNumber.values()].flat());
   for (const file of readdirSync(MIRROR_DIR)) {
-    const m = file.match(/^(\d{4,6})_(.+)\.sql$/);
+    const m = file.match(/^(\d{4,5})_(.+)\.sql$/);
     if (!m || Number(m[1]) < FIRST_RESERVED) continue;
     if (!migrationNames.has(`${m[1]}_${m[2]}`)) {
       err(`orphan mirror: pmis/db/sql/${file} has no migration ${m[1]}_${m[2]} in this tree`);

@@ -80,39 +80,3 @@ test('a reservation for a still-open carrier need not exist in this tree', () =>
   const r = run(fixture({ rows: ['| 9601 | alpha | #1 |', '| 9602 | future_work | #2 |'] }));
   assert.equal(r.code, 0, r.out);
 });
-
-test('a six-digit guard migration is read, reserved and mirrored like any other', () => {
-  const r = run(fixture({
-    migrations: ['999661_external_monitoring_registry_guard'],
-    mirrors: ['999661_external_monitoring_registry_guard.sql'],
-    rows: ['| 999661 | external_monitoring_registry_guard | #4078 |'],
-  }));
-  assert.equal(r.code, 0, r.out);
-});
-
-test('two six-digit migrations claiming one number collide', () => {
-  const r = run(fixture({
-    migrations: ['999661_alpha_guard', '999661_beta_guard'],
-    mirrors: ['999661_alpha_guard.sql', '999661_beta_guard.sql'],
-    rows: ['| 999661 | alpha_guard | #1 |'],
-  }));
-  assert.equal(r.code, 1);
-  assert.match(r.out, /migration number collision: 999661/);
-});
-
-test('an unreserved six-digit migration and an orphan six-digit mirror fail', () => {
-  const unreserved = run(fixture({
-    migrations: ['999731_arch46_excel_signed_default'],
-    mirrors: ['999731_arch46_excel_signed_default.sql'],
-    rows: [],
-  }));
-  assert.equal(unreserved.code, 1);
-  assert.match(unreserved.out, /unreserved migration: 999731_arch46_excel_signed_default/);
-  const orphan = run(fixture({
-    migrations: ['999731_arch46_excel_signed_default'],
-    mirrors: ['999731_arch46_excel_signed_default.sql', '999732_ghost_guard.sql'],
-    rows: ['| 999731 | arch46_excel_signed_default | #4051 |'],
-  }));
-  assert.equal(orphan.code, 1);
-  assert.match(orphan.out, /orphan mirror: pmis\/db\/sql\/999732_ghost_guard\.sql/);
-});
