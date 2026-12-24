@@ -24,6 +24,7 @@ import {
   useSettlePmoSettlement,
   type PmoPathSettings,
 } from "@/api/pmoPath";
+import { Select } from '@/components/ui/Select';
 
 const TONE: Record<string, string> = {
   ok: "bg-okSoft text-okText",
@@ -257,10 +258,10 @@ export function PmoPathSettings() {
               </label>
             ))}
             <label className={labelCls}>{t("pmoPath.board_seat_default")}
-              <select name="board_seat_default" defaultValue={s.governance.board_seat_default} className={inputCls}>
+              <Select name="board_seat_default" defaultValue={s.governance.board_seat_default} className={inputCls}>
                 <option value="member">{t("pmoPath.seat_member")}</option>
                 <option value="chair">{t("pmoPath.seat_chair")}</option>
-              </select>
+              </Select>
             </label>
             <label className="flex items-center gap-2 text-sm">
               <input name="pmo_areas_enabled" type="checkbox" defaultChecked={s.approvals.pmo_areas_enabled} /> {t("pmoPath.pmo_areas_enabled")}
@@ -333,11 +334,11 @@ export function PmoPathSettings() {
         </ul>
         <form onSubmit={register} className="mt-3 grid grid-cols-1 gap-2 md:grid-cols-2">
           <label className={labelCls}>{t("pmoPath.flow_kind")}
-            <select name="kind" value={flowKind} onChange={(e) => setFlowKind(e.target.value)} className={inputCls}>
+            <Select name="kind" value={flowKind} onChange={(e) => setFlowKind(e.target.value)} className={inputCls}>
               {kinds.map((k) => (
                 <option key={k.kind} value={k.kind}>{lang === "ar" ? k.name_ar : k.name_en}</option>
               ))}
-            </select>
+            </Select>
           </label>
           <label className={labelCls}>{t("pmoPath.flow_code")}
             <input name="code" required pattern="[a-z0-9][a-z0-9-]{1,60}" placeholder="pmo-demand-accepted-team" className={inputCls} />
@@ -349,10 +350,10 @@ export function PmoPathSettings() {
             <input name="name_ar" required minLength={1} maxLength={200} className={inputCls} />
           </label>
           <label className={labelCls}>{t("pmoPath.flow_audience")}
-            <select name="audience" defaultValue="explicit" className={inputCls}>
+            <Select name="audience" defaultValue="explicit" className={inputCls}>
               <option value="explicit">{t("pmoPath.audience_explicit")}</option>
               <option value="system_admin">{t("pmoPath.audience_system_admin")}</option>
-            </select>
+            </Select>
           </label>
           <label className={labelCls}>{t("pmoPath.flow_title_en")}
             <input name="title_en" required minLength={1} maxLength={200} className={inputCls} />
@@ -521,12 +522,12 @@ function ReviewDecide({ id }: { id: string }) {
     <form onSubmit={submit} className="mt-1 flex flex-wrap items-end gap-2">
       <label className="block text-sm">
         {t("pmoPath.review_outcome")}
-        <select name="outcome" className={inputCls} data-testid={`pmo-review-outcome-${id}`}>
+        <Select name="outcome" className={inputCls} data-testid={`pmo-review-outcome-${id}`}>
           <option value="approved">{t("pmoPath.review_approved")}</option>
           <option value="approved_with_conditions">{t("pmoPath.review_approved_with_conditions")}</option>
           <option value="rejected">{t("pmoPath.review_rejected")}</option>
           <option value="deferred">{t("pmoPath.review_deferred")}</option>
-        </select>
+        </Select>
       </label>
       <label className="block grow text-sm">
         {t("pmoPath.review_rationale")}

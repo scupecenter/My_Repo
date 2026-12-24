@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from '@/App';
 import { resetDailyPlanMock } from '@/mocks/handlers.dailyPlan';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 
 // Hardening layer 1b (migration 0566): the Daily Plan shows the plan lock, the row lock and the column locks to a System Admin.
 beforeEach(() => resetDailyPlanMock());
@@ -13,7 +13,7 @@ describe('Daily Plan locks (0566)', () => {
     await signIn('pm');
     renderApp(<App />, { route: '/my-work/daily-plan?date=2026-11-22' });
     const u = userEvent.setup();
-    await u.selectOptions(await screen.findByTestId('daily-plan-column-locks-select'), 'remark');
+    await pickSelect(u, await screen.findByTestId('daily-plan-column-locks-select'), 'remark');
     await u.click(screen.getByTestId('daily-plan-column-locks-lock'));
     await u.type(screen.getByTestId('daily-plan-column-locks-dialog-reason'), 'Remarks are closed');
     await u.click(screen.getByTestId('daily-plan-column-locks-dialog-submit'));

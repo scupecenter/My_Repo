@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { useProjectDirectory, useSetDefaultProject } from "@/api/projects";
+import { Select } from '@/components/ui/Select';
 
 /** Multi Project switcher: hidden while disabled or configured hidden; only member projects are listed. */
 export function ProjectSwitcher() {
@@ -11,7 +12,7 @@ export function ProjectSwitcher() {
   return (
     <label className="flex items-center gap-2 text-sm">
       <span className="sr-only">{t("projects.switcher")}</span>
-      <select
+      <Select
         className="input"
         data-testid="project-switcher"
         value={d.current_project_code}
@@ -23,7 +24,7 @@ export function ProjectSwitcher() {
             {(i18n.language === "ar" && p.name_ar) || p.name_en}
           </option>
         ))}
-      </select>
+      </Select>
     </label>
   );
 }

@@ -86,7 +86,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Restore pinned semgrep image cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v4.3.0, pinned by commit (S-5)
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
         with:
           path: .tool-images/semgrep.tar
           key: tool-image-semgrep-30e6afa99ebd8e7b4115d4904898108eb4bf77025819e9263f09cf14e6f6e549-linux-amd64-v1
@@ -121,6 +121,10 @@ jobs:
           fail-build: true
           severity-cutoff: high
           output-format: table
+          # Restore the grype vulnerability DB from cache; the action still
+          # checks for a newer DB before scanning, so freshness is unchanged
+          # and only the unchanged-DB download is skipped.
+          cache-db: true
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0, pinned by commit (S-5)
         with:
           node-version: '24'
@@ -136,15 +140,45 @@ jobs:
           (cd apps/web && npm audit --omit=dev --audit-level=high)
       # S-5: an SBOM (SPDX, production dependencies) plus checksums, kept as a build artifact: the deploy unit is the git
       # checkout installed by npm ci on the server, so the lockfile tree is what a deployment runs.
+      # Installed-tree cache for the --ignore-scripts trees below. The key
+      # is distinct from ci.yml (full install scripts, native artifacts)
+      # and quality-tools.yml (three trees): an ignore-scripts tree must
+      # never serve the API job. Restore/save are split and the save runs
+      # immediately after the install, before the license step prunes both
+      # trees to production; the combined actions/cache would save the
+      # pruned tree at job end and the next hit would feed `npm sbom` a
+      # tree without the full dependency graph it needs.
+      - name: Restore the dependency node_modules caches
+        id: security-deps-cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
+        with:
+          path: |
+            pmis/apps/api/node_modules
+            pmis/apps/web/node_modules
+          key: security-deps-node-modules-v1-${{ runner.os }}-${{ runner.arch }}-node24-${{ hashFiles('pmis/apps/api/package-lock.json', 'pmis/apps/api/package.json', 'pmis/apps/web/package-lock.json', 'pmis/apps/web/package.json') }}
+      # One install per app serves the SBOM, osv-scanner and the license
+      # gate below (previously npm ci ran twice per app). npm sbom needs
+      # the full tree, so the license step prunes to production first.
+      - name: Install dependencies for the SBOM
+        if: steps.security-deps-cache.outputs.cache-hit != 'true'
+        working-directory: pmis
+        run: |
+          (cd apps/api && npm ci --ignore-scripts --no-audit --no-fund)
+          (cd apps/web && npm ci --ignore-scripts --no-audit --no-fund)
+      - name: Save the dependency node_modules caches
+        if: steps.security-deps-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
+        with:
+          path: |
+            pmis/apps/api/node_modules
+            pmis/apps/web/node_modules
+          key: security-deps-node-modules-v1-${{ runner.os }}-${{ runner.arch }}-node24-${{ hashFiles('pmis/apps/api/package-lock.json', 'pmis/apps/api/package.json', 'pmis/apps/web/package-lock.json', 'pmis/apps/web/package.json') }}
       - name: SBOM + checksums
         working-directory: pmis
         run: |
           mkdir -p sbom
-          # One install per app serves the SBOM, osv-scanner and the license
-          # gate below (previously npm ci ran twice per app). npm sbom needs
-          # the full tree, so the license step prunes to production first.
-          (cd apps/api && npm ci --ignore-scripts --no-audit --no-fund && npm sbom --sbom-format spdx --omit=dev > ../../sbom/api.spdx.json)
-          (cd apps/web && npm ci --ignore-scripts --no-audit --no-fund && npm sbom --sbom-format spdx --omit=dev > ../../sbom/web.spdx.json)
+          (cd apps/api && npm sbom --sbom-format spdx --omit=dev > ../../sbom/api.spdx.json)
+          (cd apps/web && npm sbom --sbom-format spdx --omit=dev > ../../sbom/web.spdx.json)
           (cd sbom && sha256sum api.spdx.json web.spdx.json > SHA256SUMS)
       # S-5: a second vulnerability source next to npm audit: osv-scanner checks the same production
       # SBOMs against the OSV database. Fails on HIGH or CRITICAL findings (the same bar as grype and npm audit).

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { login } from './helpers';
+import { pickSelect } from './select';
 
 // The main dashboard (contract 0.7.2) against the mock layer: EN/light and AR/dark (RTL, dark tokens), and a phone-sized screen.
 const CASES = [
@@ -55,11 +56,11 @@ for (const c of CASES) {
     await expect(page).toHaveURL(/adv=/);
     await expect(page.getByTestId('filter-chip-0')).toBeVisible();
     await page.keyboard.press('Escape');
-    await page.getByTestId('dash-filter-stream').selectOption('TE');
+    await pickSelect(page, page.getByTestId('dash-filter-stream'), 'TE');
     await expect(page.locator('[data-testid="dash-pipeline"] [data-testid^="pipe-node-"]')).toHaveCount(4);
     // Q126: the view filter beside the stream filter (O&M keeps Final Closure only, so with TE nothing is left)
-    await page.getByTestId('dash-filter-stream').selectOption('');
-    await page.getByTestId('dash-filter-view').selectOption('OM');
+    await pickSelect(page, page.getByTestId('dash-filter-stream'), '');
+    await pickSelect(page, page.getByTestId('dash-filter-view'), 'OM');
     await expect(page.locator('[data-testid="dash-pipeline"] [data-testid^="pipe-node-"]')).toHaveCount(1);
 
     // reference date: a saved snapshot, then back to today

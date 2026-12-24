@@ -7961,6 +7961,162 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/automation-suite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Automation suite settings — AUTO-02/03/04 switches (0.15.12701)
+         * @description System Admin or admin.settings view. The sealed Jira token is never returned; only has_jira_token.
+         */
+        get: operations["getAutomationSuiteSettings"];
+        /**
+         * Save automation suite settings (reason, step-up, If-Match, audited)
+         */
+        put: operations["saveAutomationSuiteSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/automation-suite/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run predictive scan, compliance packs and reconciliation now (admin.settings edit, reason)
+         */
+        post: operations["runAutomationSuite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/automation-suite/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Predictive SLA alerts (AUTO-02)
+         */
+        get: operations["listAutomationAlerts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/automation-suite/gate-watches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Watch a PMO gate deadline for predictive alerts (admin.settings edit, reason)
+         */
+        post: operations["saveAutomationGateWatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/automation-suite/alert-decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * One-tap approval from the signed Teams/Slack/mobile link (single-use nonce, named approver)
+         */
+        post: operations["approveAutomationAlert"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/automation-suite/compliance-packs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Zero-touch compliance packs (AUTO-03)
+         */
+        get: operations["listCompliancePacks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/automation-suite/compliance-packs/{id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download a signed compliance pack PDF (X-Pack-Sha256 header)
+         */
+        get: operations["downloadCompliancePackPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/automation-suite/reconciliation-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Nightly PMIS/ERP/Jira reconciliation runs (AUTO-04); reported only on difference
+         */
+        get: operations["listReconciliationRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pmo/stage-gates/settings": {
         parameters: {
             query?: never;
@@ -8815,6 +8971,50 @@ export interface paths {
          *     with the before and after values of what really changed (`profile_updated`); sending the current values changes nothing.
          */
         patch: operations["updateMyProfile"];
+        trace?: never;
+    };
+    "/settings/defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Shipped defaults of the settings (0.15.10181)
+         * @description 0.15.10181 (migration 10181). View on `admin.settings` (403 `action_forbidden` otherwise). One row per setting key that has an audit row: the shipped value, the current value, whether it changed, and the source (`audit` or `seed`). Limits: retention may delete the earliest rows, so shipped becomes the oldest kept `before`; a setting never saved has no row and does not appear; a creation row with no `before` is excluded from the shipped basis; scoped and personal-appearance settings get no Changed dot. Read-only.
+         */
+        get: operations["getSettingsDefaults"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/system": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The settings of the Settings (0.15.10182)
+         * @description 0.15.10182 (migration 10182). View on `admin.settings` (403 `action_forbidden` otherwise). The sensitive-change notification: on or off, the channel (in-app or mail) and the sensitive list (security, identity, mail-policy, retention, pmo). The seed is off, in-app, all five.
+         */
+        get: operations["getSettingsSystem"];
+        /**
+         * Set the sensitive-change notification (Administration > Settings > Data > System)
+         * @description 0.15.10182 (migration 10182): System Admin or a delegate of `admin.settings` edit for all regions (403 `action_forbidden` otherwise), a reason of at least 3 characters and If-Match. Closed body: `notify` with `enabled`, `channel` and `sensitive` (each sensitive value once, from security, identity, mail-policy, retention, pmo), each one complete (`unknown_key` at its path, `invalid` for a value outside its list). A part not sent keeps its value. Audited (`settings_system_update`, before and after). A change to a sensitive key writes one in-app notice to the System Admins (and one mail when the channel is mail and the kind would not already be mailed).
+         */
+        put: operations["setSettingsSystem"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/me/password": {
@@ -25520,6 +25720,82 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/group-values": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Live values for the settings group cards, with impact text (C2-7)
+         * @description C2-7. One aggregated call for every group card (no call per card): one live value per settings tab, each
+         *     bound to a named source door or query, plus the impact text of the high-impact rows of those tabs. A value
+         *     the caller may not see is null and the card shows no value line, never another number. `tabs` optionally
+         *     narrows the call to a comma-separated list of tab keys.
+         */
+        get: operations["getSettingsGroupValues"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/where-used/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Where one setting is used - projects, inheritance and gates (C2-7)
+         * @description C2-7. Needs `admin.settings` view (403 `action_forbidden`). The effective value of the key, the projects
+         *     that override it through the scoped layers (paged with `limit` and `offset`, `scope` portfolio or project),
+         *     the impact text when the row is high-impact, and for a PMO setting the gates it feeds. 404 `not_found` when
+         *     the key has no where-used record and is not a PMO setting.
+         */
+        get: operations["getSettingWhereUsed"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/ui-prefs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The settings sidebar state of the signed-in user (C2-9)
+         * @description C2-9. Every signed-in user reads only their own state: the collapsed tab groups, the read sections, the last
+         *     visited section, the optional home (`default` or `last_section`) and the mobile drawer choice, kept in
+         *     `users.ui_prefs` under `settings_sidebar` (no new migration). `version` is the profile version for If-Match.
+         */
+        get: operations["getSettingsUiPrefs"];
+        /**
+         * Save the settings sidebar state of the signed-in user (C2-9)
+         * @description C2-9. Replaces the whole `settings_sidebar` object (PUT semantics) for the caller only. If-Match on the
+         *     profile version is required (428 when missing, 412 when stale). The merged `ui_prefs` object is written
+         *     through `idm_update_own_profile`, so the personal sidebar and appearance dimensions are never wiped and the
+         *     change is audited once (`profile_updated`). The settings sidebar is not an appearance dimension, so the
+         *     administrator appearance lock does not block it.
+         */
+        put: operations["saveSettingsUiPrefs"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/resolved": {
         parameters: {
             query?: never;
@@ -27458,6 +27734,166 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/integrations/self-healing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Unified suppression list, settings and connector health board (0.15.12702)
+         * @description 0.15.12702. `admin.integrations` or `admin.settings` view. Identities are masked; no secret is returned.
+         */
+        get: operations["getSelfHealing"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/self-healing/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save suppression and self-healing settings (reason, audited)
+         * @description 0.15.12702. `admin.integrations` or `admin.settings` edit. Body: suppression and/or self_healing objects, optional write-only feedback_secret, reason. Audited `outbound_suppression_settings_saved` / `self_healing_settings_saved`.
+         */
+        put: operations["saveSelfHealingSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/self-healing/suppressions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suppress one recipient manually (reason, audited)
+         * @description 0.15.12702. `admin.integrations` or `admin.settings` edit. Body: channel, identity, kind, reason.
+         */
+        post: operations["suppressRecipient"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/self-healing/suppressions/{id}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Release one suppression (reason, audited)
+         * @description 0.15.12702. `admin.integrations` or `admin.settings` edit, audited `outbound_suppression_released`.
+         */
+        post: operations["releaseSuppression"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/self-healing/dlq/replay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replay dead outbound deliveries, bounded (reason, audited)
+         * @description 0.15.12702. `admin.integrations` or `admin.settings` edit, audited `outbound_dlq_replayed`.
+         */
+        post: operations["replayDeadLetters"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/self-healing/circuit-resets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset one circuit breaker (reason, audited)
+         * @description 0.15.12702. `admin.integrations` or `admin.settings` edit. Body: key, reason.
+         */
+        post: operations["resetSelfHealingCircuit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/self-healing/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run one self-healing pass now (reason)
+         * @description 0.15.12702. `admin.integrations` or `admin.settings` edit. OAuth refresh, circuit probe, DLQ sweep, suppression expiry, health snapshot.
+         */
+        post: operations["runSelfHealing"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/feedback/{channel}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Signed provider bounce/feedback intake for one channel (0.15.12702)
+         * @description 0.15.12702. Public route; proof is `x-feedback-signature: sha256=<HMAC>` over `<x-feedback-timestamp>.<raw body>` with the sealed secret from Settings, 5-minute window, rate-limited, off until enabled. Unknown payload shapes are refused 422.
+         */
+        post: operations["outboundFeedback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/integrations/inbound": {
         parameters: {
             query?: never;
@@ -28156,6 +28592,112 @@ export interface paths {
         get: operations["getSettingsChangeLog"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recent changes of the settings home page, filtered on the server (C2-6, 0.15.10361)
+         * @description 0.15.10361. The audit rows the settings saves already write, newest first, through the same reader (`log_audit_read`) as `GET /audit-log`: the page no longer filters in the browser. Defaults: the last 7 days, excluding the caller's own changes. Needs `admin.settings` view (403 `module_forbidden` otherwise); the whole list is hidden from anyone without the audit read right, and a change to a setting the caller may not see is never sent.
+         *     `section` is the setting key's first segment (`ops` matches `ops.*` and `ops` itself). Served by the partial index of migration 10360.
+         */
+        get: operations["getSettingsChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/settings-digest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Weekly summary of PMO settings changes for the portfolio board (C2-6, 0.15.10361)
+         * @description 0.15.10361. Generated on demand from the audit log: the `pmo.*` settings rows of one week, grouped by setting, with before/after, the actor and a deep link (`/admin/settings/all#setting:<key>` until the per-setting links of C2-1 land). Empty weeks answer `empty: true` with no groups. At most 1,000 changes (`truncated: true` above that). For the board members, a System Admin, or `admin.settings` view. Today the PMO settings are portfolio-level keys, so the groups are by setting; project-level grouping activates when project-scoped PMO settings land.
+         *     `week` is any date inside the week (YYYY-MM-DD); it is normalised to that week's Monday.
+         */
+        get: operations["getPmoSettingsDigest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/settings-digest/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send the weekly PMO settings digest to the board (C2-6, 0.15.10361)
+         * @description 0.15.10361. The manual send: one notification per board member through the unified notifications module (in-app, or an email notification row for the module to deliver, by the channel setting). No new scheduler is switched on here. Empty weeks are skipped (`sent: false, skipped: empty_week`), never sent. The send itself is audited (`pmo_settings_digest.send`). Needs `admin.settings` edit or a System Admin. `recipients` and `channel` default to the digest's own settings; unsubscribed members are always left out.
+         */
+        post: operations["sendPmoSettingsDigest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/settings-digest/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The PMO settings digest's own settings (C2-6, 0.15.10361)
+         * @description 0.15.10361. The `pmo.settings_digest` row: the day/time, the recipients (the board members), the channel (in-app/email) and the per-member opt-outs. Off by default. For the board members, a System Admin, or `admin.settings` view.
+         */
+        get: operations["getPmoSettingsDigestSettings"];
+        /**
+         * Save the PMO settings digest's settings (reason, If-Match, audited, versioned) (C2-6, 0.15.10361)
+         * @description 0.15.10361. System Admin, or a delegation of `admin.settings` edit (403 `action_forbidden` otherwise). The version travels in If-Match; a stale version answers 412. One audit row per save.
+         */
+        put: operations["setPmoSettingsDigestSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/settings-digest/unsubscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A board member opts out of the PMO settings digest (C2-6, 0.15.10361)
+         * @description 0.15.10361. The signed-in user is added to the digest's unsubscribed list (audited); unsubscribed members are always left out of the send. No body.
+         */
+        post: operations["unsubscribePmoSettingsDigest"];
         delete?: never;
         options?: never;
         head?: never;
@@ -29495,6 +30037,86 @@ export interface paths {
          */
         put: operations["setJobRegistry"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/durable-jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The durable job monitor (0.15.99996)
+         * @description 0.15.99996. Settings in force, the job_registry loop state, live counts per queue and status, every circuit breaker and the dead letter, for Logs > Job runs. Needs admin.settings edit in the database door. ETag of the settings version.
+         */
+        get: operations["getDurableJobs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/durable-jobs/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save the durable job engine settings (admin.settings edit, reason, version, audited)
+         * @description 0.15.99996. The full settings object: automation switch, concurrency, poll interval, lease, retention, default max attempts, retry backoff base/cap and the circuit breaker settings. Every knob is range-validated in the database door, unknown keys are refused, a stale version answers 412, and the save is audited as durable_job_settings_update. Takes effect on the next worker tick, no restart.
+         */
+        put: operations["setDurableJobSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/durable-jobs/dead/{id}/requeue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Requeue one dead-letter durable job (admin.settings edit, reason, audited)
+         * @description 0.15.99996. Attempts reset, due at once, reason audited as durable_job_requeue. Answers applied=false when the row is not in the dead letter.
+         */
+        post: operations["requeueDurableDeadJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/durable-jobs/circuits/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset one durable job circuit breaker (admin.settings edit, reason, audited)
+         * @description 0.15.99996. Closes and zeroes the (queue, kind) circuit so claiming resumes at once; audited as durable_job_circuit_reset. Answers applied=false when no such circuit exists.
+         */
+        post: operations["resetDurableJobCircuit"];
         delete?: never;
         options?: never;
         head?: never;
@@ -38281,6 +38903,142 @@ export interface paths {
          *     runs out. Each line carries its site, region and the crew count of the region from the capacity plan.
          */
         get: operations["getPmoFundingScenario"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/visibility": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's report visibility */
+        get: operations["getReportVisibility"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/visibility/depth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The depth profile of the live PMO type */
+        get: operations["getReportVisibilityDepth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/visibility/reconciliation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The single-engine reconciliation registry */
+        get: operations["getReportReconciliation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/visibility/reconciliation/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run the single-engine reconciliation */
+        post: operations["runReportReconciliation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/visibility/reconciliation/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Register a Center report against one dictionary metric */
+        post: operations["registerReportReconciliation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/visibility/roles/{level}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set the depth of one role level */
+        put: operations["setReportRoleDepth"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/visibility/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Seed or replace one portfolio membership */
+        post: operations["setReportPortfolioMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/visibility/metrics/{key}/value": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One metric's value through the single engine */
+        get: operations["getReportMetricValue"];
         put?: never;
         post?: never;
         delete?: never;
@@ -49268,6 +50026,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * The unified engine catalogue: register templates, import profiles, template kinds, export kinds, legacy doors and lifecycle (12703).
+         * @description The unified engine catalogue: register templates, import profiles, template kinds, export kinds, legacy doors and lifecycle (12703).
+         */
         get: operations["getDocumentEngineCatalogue"];
         put?: never;
         post?: never;
@@ -49284,6 +50046,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Generate the system template for a register, stream or Master: signed identity and structure, values-only return (12703).
+         * @description Generate the system template for a register, stream or Master: signed identity and structure, values-only return (12703).
+         */
         get: operations["generateDocumentEngineTemplate"];
         put?: never;
         post?: never;
@@ -49302,6 +50068,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Upload a filled template: security check, staged preview diff, unified job record (12703).
+         * @description Upload a filled template: security check, staged preview diff, unified job record (12703).
+         */
         post: operations["uploadDocumentEngineImport"];
         delete?: never;
         options?: never;
@@ -49316,6 +50086,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Preview/diff of a staged import batch with the diff summary (12703).
+         * @description Preview/diff of a staged import batch with the diff summary (12703).
+         */
         get: operations["previewDocumentEngineImport"];
         put?: never;
         post?: never;
@@ -49334,6 +50108,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Submit a staged batch for approval in the normal entry/review flow (12703).
+         * @description Submit a staged batch for approval in the normal entry/review flow (12703).
+         */
         post: operations["submitDocumentEngineImport"];
         delete?: never;
         options?: never;
@@ -49350,6 +50128,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Approve or reject rows of a submitted batch: the transactional apply step (12703).
+         * @description Approve or reject rows of a submitted batch: the transactional apply step (12703).
+         */
         post: operations["decideDocumentEngineImport"];
         delete?: never;
         options?: never;
@@ -49366,6 +50148,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Roll back an applied import batch through the undo door (12703).
+         * @description Roll back an applied import batch through the undo door (12703).
+         */
         post: operations["rollbackDocumentEngineImport"];
         delete?: never;
         options?: never;
@@ -49382,6 +50168,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Upload a Master file for comparison through the unified engine (12703).
+         * @description Upload a Master file for comparison through the unified engine (12703).
+         */
         post: operations["uploadDocumentEngineMasterImport"];
         delete?: never;
         options?: never;
@@ -49396,6 +50186,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * One Master import run through the unified engine (12703).
+         * @description One Master import run through the unified engine (12703).
+         */
         get: operations["getDocumentEngineMasterRun"];
         put?: never;
         post?: never;
@@ -49412,6 +50206,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Master comparison diffs with the diff summary (12703).
+         * @description Master comparison diffs with the diff summary (12703).
+         */
         get: operations["listDocumentEngineMasterDiffs"];
         put?: never;
         post?: never;
@@ -49430,6 +50228,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Apply a Master import run transactionally (12703).
+         * @description Apply a Master import run transactionally (12703).
+         */
         post: operations["applyDocumentEngineMasterImport"];
         delete?: never;
         options?: never;
@@ -49446,6 +50248,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Column-mapping wizard preview: exact, alias, then similar headers (12703).
+         * @description Column-mapping wizard preview: exact, alias, then similar headers (12703).
+         */
         post: operations["previewDocumentEngineMapping"];
         delete?: never;
         options?: never;
@@ -49462,6 +50268,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Cell-cleanup wizard preview with every fix named (12703).
+         * @description Cell-cleanup wizard preview with every fix named (12703).
+         */
         post: operations["previewDocumentEngineCleanup"];
         delete?: never;
         options?: never;
@@ -49478,6 +50288,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * FR-16 import wizard on a register template - analyse an .xlsx or download the cleaned file (12703).
+         * @description Multipart form with the file and mode. mode=analyse answers the column mapping proposal (exact, alias from import_aliases, then similar at the configured score, header row scanned within the first 10 rows), fix counts with examples and unmatched list values with suggestions; the person's edited mapping (JSON object of column code to source index or null) is accepted and re-analysed. mode=file answers the cleaned .xlsx in the approved template's own form with the selected fix_kinds (whitespace, date, number, yes_no, list) applied. The file is checked by the Excel package guard and read in the isolated reader; nothing is stored and no batch is started, so the cleaned file goes through the normal guarded upload. Needs import on templates; both modes are audited (import_wizard.analyse / import_wizard.file).
+         */
         post: operations["runDocumentEngineImportWizard"];
         delete?: never;
         options?: never;
@@ -49492,8 +50306,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * The caller's export jobs across kinds (12703).
+         * @description The caller's export jobs across kinds (12703).
+         */
         get: operations["listDocumentEngineExports"];
         put?: never;
+        /**
+         * Start any export kind through the one export door (12703).
+         * @description Start any export kind through the one export door (12703).
+         */
         post: operations["startDocumentEngineExport"];
         delete?: never;
         options?: never;
@@ -49508,6 +50330,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Download a finished export job (12703).
+         * @description Download a finished export job (12703).
+         */
         get: operations["downloadDocumentEngineExport"];
         put?: never;
         post?: never;
@@ -49524,8 +50350,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * The caller's scheduled exports plus the legacy export schedules (12703).
+         * @description The caller's scheduled exports plus the legacy export schedules (12703).
+         */
         get: operations["listDocumentEngineSchedules"];
         put?: never;
+        /**
+         * Create a scheduled export of any export kind (12703).
+         * @description Create a scheduled export of any export kind (12703).
+         */
         post: operations["createDocumentEngineSchedule"];
         delete?: never;
         options?: never;
@@ -49541,8 +50375,16 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /**
+         * Update a scheduled export (12703).
+         * @description Update a scheduled export (12703).
+         */
         put: operations["updateDocumentEngineSchedule"];
         post?: never;
+        /**
+         * Delete a scheduled export; audited (12703).
+         * @description Delete a scheduled export; audited (12703).
+         */
         delete: operations["deleteDocumentEngineSchedule"];
         options?: never;
         head?: never;
@@ -49558,6 +50400,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Run a scheduled export now as its owner (12703).
+         * @description Run a scheduled export now as its owner (12703).
+         */
         post: operations["runDocumentEngineSchedule"];
         delete?: never;
         options?: never;
@@ -49572,6 +50418,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * The caller's unified jobs across templates, imports and exports (12703).
+         * @description The caller's unified jobs across templates, imports and exports (12703).
+         */
         get: operations["listDocumentEngineJobs"];
         put?: never;
         post?: never;
@@ -49588,6 +50438,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * The caller's unified audit trail (12703).
+         * @description The caller's unified audit trail (12703).
+         */
         get: operations["listDocumentEngineAudit"];
         put?: never;
         post?: never;
@@ -49604,7 +50458,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * The complete Unified Document & Template Engine settings with version and can_edit (12703).
+         * @description The complete Unified Document & Template Engine settings with version and can_edit (12703).
+         */
         get: operations["getDocumentEngineSettings"];
+        /**
+         * Change the document engine settings. System Admin, reason, step-up and If-Match; audited (12703).
+         * @description Change the document engine settings. System Admin, reason, step-up and If-Match; audited (12703).
+         */
         put: operations["putDocumentEngineSettings"];
         post?: never;
         delete?: never;
@@ -49617,33 +50479,6 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        DocumentEngineWizardAnalysis: {
-            template_id?: string;
-            sheet?: string;
-            header_row?: number;
-            rows?: number;
-            settings?: {
-                [key: string]: unknown;
-            };
-            mapping?: {
-                code?: string;
-                header?: string;
-                source?: number | null;
-                source_header?: string | null;
-                how?: "exact" | "alias" | "similar" | null;
-                score?: number;
-            }[];
-            source_headers?: string[];
-            unmapped_source?: {
-                [key: string]: unknown;
-            }[];
-            fixes?: {
-                [key: string]: unknown;
-            }[];
-            unmatched_values?: {
-                [key: string]: unknown;
-            }[];
-        };
         DrillTrailStep: {
             label: string;
             path: string;
@@ -50854,6 +51689,23 @@ export interface components {
             quorum_policy_id?: string | null;
             is_active?: boolean;
             reason?: string;
+        };
+        AutomationSuiteSettings: {
+            /** @description predictive_enabled, lead_hours (default [48,24]), sources, channels, gate_sla_days, approval_link_base, approval_token_hours, compliance_enabled, compliance_triggers, signer_name, reconciliation_enabled, reconciliation_hour, reconciliation_timezone, jira, erp, report_channels. */
+            config: {
+                [key: string]: unknown;
+            };
+            version: number;
+            has_jira_token: boolean;
+        };
+        AutomationSuiteSettingsInput: {
+            config: {
+                [key: string]: unknown;
+            };
+            /** @description Write-only; sealed at rest, never returned. */
+            jira_token?: string | null;
+            clear_jira_token?: boolean;
+            reason: string;
         };
         /** @description 0.15.9795. Stage gates settings (migration 9795). */
         StageGateSettings: {
@@ -61143,6 +61995,59 @@ export interface components {
             version: number;
             can_edit: boolean;
         };
+        ReportVisibility: {
+            pmo_type?: components["schemas"]["PmoTypeDepth"];
+            memberships?: {
+                portfolio_key?: string;
+                project_key?: string;
+                /** @enum {string} */
+                role_level?: "executive" | "pmo" | "delivery";
+                depth?: components["schemas"]["RoleDepth"];
+            }[];
+            role_depth?: {
+                [key: string]: components["schemas"]["RoleDepth"];
+            };
+            viewer_regions?: number[] | null;
+        };
+        PmoTypeDepth: {
+            /** @enum {string} */
+            type?: "supportive" | "controlling" | "directive" | "strategic";
+            max_drill_depth?: number;
+            show_variances?: boolean;
+            show_audit?: boolean;
+            allow_record_drill?: boolean;
+            compliance_mandatory?: boolean;
+            direct_management?: boolean;
+        };
+        RoleDepth: {
+            domains?: string[];
+            max_drill_depth?: number;
+            show_variances?: boolean;
+            show_audit?: boolean;
+            allow_record_drill?: boolean;
+        };
+        ReconciliationItem: {
+            /** Format: uuid */
+            report_view_id?: string;
+            report_name?: string;
+            metric_key?: string;
+            source?: string;
+            /** @enum {string} */
+            status?: "unchecked" | "ok" | "missing_metric" | "unregistered_metric" | "stale";
+            /** Format: date-time */
+            last_checked_at?: string | null;
+            last_detail?: Record<string, never>;
+        };
+        ReconcileResult: {
+            /** @enum {string} */
+            status?: "ok" | "drift" | "deferred";
+            /** Format: date-time */
+            checked_at?: string;
+            missing_metric?: string[];
+            unregistered_metric?: string[];
+            stale?: number;
+            detail?: string;
+        };
         PmoMetric: {
             key: string;
             title_en: string;
@@ -65441,6 +66346,36 @@ export interface components {
              * @enum {string}
              */
             confirm_countdown?: "0" | "3" | "5" | "8" | "10" | "15" | "30";
+            /**
+             * @description 0.15.10182 (10182): the first page of Settings — the start page (default), all sections, or the last section visited.
+             * @enum {string}
+             */
+            settings_default_page?: "start" | "all" | "last";
+            /**
+             * @description 0.15.10182 (10182): the goals strip on the Settings start page (on, default).
+             * @enum {string}
+             */
+            settings_show_goals?: "on" | "off";
+            /**
+             * @description 0.15.10182 (10182): the "changed by others" strip on the Settings start page (on, default).
+             * @enum {string}
+             */
+            settings_show_changed_by_others?: "on" | "off";
+            /**
+             * @description 0.15.10182 (10182): the Changed dots in the Settings navigation (on, default).
+             * @enum {string}
+             */
+            settings_show_changed_dots?: "on" | "off";
+            /**
+             * @description 0.15.10182 (10182): the shipped default beside each setting (on, default).
+             * @enum {string}
+             */
+            settings_show_defaults?: "on" | "off";
+            /**
+             * @description 0.15.10182 (10182): the `/` shortcut that focuses the Settings search (on, default).
+             * @enum {string}
+             */
+            settings_search_shortcut?: "on" | "off";
         };
         /** @description 0.15.231 (0242): the personal sidebar (proposal item 4). `hidden` the screens the menu does not show, `order` their order inside their heading (a screen the list does not name keeps the organization order, after the named ones), `badge_style` how the count badges draw (full = the number, dot = a dot, none = no badge), `pins` the pinned shortcuts on top (at most 20). A menu key is a short lowercase id (the entries of the side menu; an unknown key is ignored). */
         UiNav: {
@@ -69912,6 +70847,59 @@ export interface components {
             };
             scenario_refs: number;
             person_rates: number;
+        };
+        SettingDefaultRow: {
+            /** @description The audit key of the setting (entity_id of its audit rows). */
+            key: string;
+            /** @description The value before the earliest audit row that carries a before; the creation value when no row carries one. */
+            shipped: unknown;
+            /** @description The value after the latest audit row. */
+            current: unknown;
+            /** @description Shipped is distinct from current. */
+            changed: boolean;
+            /**
+             * @description `audit` when the shipped value comes from an audit row, `seed` when no row carries a before.
+             * @enum {string}
+             */
+            source: "audit" | "seed";
+            /** Format: date-time */
+            changed_at: string | null;
+            /** @description The display name of the last actor; null when the change was made by the system. */
+            changed_by: string | null;
+            /** @description How many audit rows the setting has. */
+            changes: number;
+        };
+        SettingDefaultsLimits: {
+            retention_note: string;
+            never_saved_invisible: string;
+            creation_rows_excluded: string;
+            scoped_and_personal: string;
+        };
+        SettingsDefaults: {
+            items: components["schemas"]["SettingDefaultRow"][];
+            limits: components["schemas"]["SettingDefaultsLimits"];
+        };
+        /** @description 0.15.10182 (migration 10182). The settings of the Settings: the sensitive-change notification. */
+        SettingsSystem: {
+            notify: components["schemas"]["SettingsSystemNotify"];
+            /** @description The ETag value. */
+            version: number;
+        };
+        SettingsSystemNotify: {
+            /** @description Notify the System Admins when a sensitive setting changes (default off). */
+            enabled: boolean;
+            /**
+             * @description In-app (default) or mail.
+             * @enum {string}
+             */
+            channel: "in_app" | "email";
+            /** @description The sensitive categories (all five by default): security (security.* and security_alerts), identity (ui.identity, ui.product_name, identity.*), mail-policy (mail.policy, mail.notification_kinds), retention (logs.retention and any key holding retention), pmo (pmo.*). */
+            sensitive: ("security" | "identity" | "mail-policy" | "retention" | "pmo")[];
+        };
+        SettingsSystemInput: {
+            notify: components["schemas"]["SettingsSystemNotify"];
+            /** @description Why the setting changes (audited). */
+            reason: string;
         };
         PmoBaselineStatus: {
             counters: components["schemas"]["PmoBaselineCounters"];
@@ -77012,6 +78000,60 @@ export interface components {
             } | null;
             mine?: boolean;
             second_approved?: boolean;
+        };
+        DocumentEngineWizardAnalysis: {
+            template_id?: string;
+            sheet?: string;
+            header_row?: number;
+            rows?: number;
+            settings?: {
+                [key: string]: unknown;
+            };
+            mapping?: {
+                code?: string;
+                header?: string;
+                source?: number | null;
+                source_header?: string | null;
+                /** @enum {string|null} */
+                how?: "exact" | "alias" | "similar" | null;
+                score?: number;
+            }[];
+            source_headers?: string[];
+            unmapped_source?: {
+                [key: string]: unknown;
+            }[];
+            fixes?: {
+                [key: string]: unknown;
+            }[];
+            unmatched_values?: {
+                [key: string]: unknown;
+            }[];
+        };
+        DocumentEngineSettingsUpdate: {
+            reason: string;
+            enabled: boolean;
+            template_generation: boolean;
+            import_enabled: boolean;
+            master_import_enabled: boolean;
+            export_enabled: boolean;
+            scheduled_exports_enabled: boolean;
+            unattended_schedules: boolean;
+            require_preview_before_apply: boolean;
+            require_approval: boolean;
+            allow_rollback: boolean;
+            rollback_window_hours: number;
+            mapping_wizard_enabled: boolean;
+            mapping_min_score_percent: number;
+            cleanup_whitespace: boolean;
+            cleanup_dates: boolean;
+            cleanup_lists: boolean;
+            max_preview_rows: number;
+            max_schedules_per_user: number;
+            schedule_min_interval_hours: number;
+            audit_retention_days: number;
+            job_retention_days: number;
+            notify_on_done: boolean;
+            notify_on_failure: boolean;
         };
         EnginesSettingsUpdate: {
             reason: string;
@@ -93339,6 +94381,265 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getAutomationSuiteSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationSuiteSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    saveAutomationSuiteSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutomationSuiteSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description The saved settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationSuiteSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    runAutomationSuite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Per-engine results. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listAutomationAlerts: {
+        parameters: {
+            query?: {
+                status?: "pending" | "approved" | "dismissed" | "expired";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Alerts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    saveAutomationGateWatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    gate_key: string;
+                    subject_id: string;
+                    title: string;
+                    /** Format: date-time */
+                    due_at: string;
+                    /** Format: uuid */
+                    approver_id?: string | null;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The watch. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    approveAutomationAlert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    token: string;
+                    /**
+                     * @default approve
+                     * @enum {string}
+                     */
+                    action?: "approve" | "dismiss";
+                };
+            };
+        };
+        responses: {
+            /** @description The decision. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listCompliancePacks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Packs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    downloadCompliancePackPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** Format: uuid */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The PDF. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listReconciliationRuns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Runs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     getStageGateSettings: {
         parameters: {
             query?: never;
@@ -94786,6 +96087,85 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getSettingsDefaults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Shipped defaults. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsDefaults"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getSettingsSystem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsSystem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setSettingsSystem: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingsSystemInput"];
+            };
+        };
+        responses: {
+            /** @description Setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsSystem"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
@@ -124333,6 +125713,144 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getSettingsGroupValues: {
+        parameters: {
+            query?: {
+                tabs?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The live values by tab and the impact rows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        tabs: {
+                            [key: string]: Record<string, never>;
+                        };
+                        impacts: Record<string, never>[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSettingWhereUsed: {
+        parameters: {
+            query?: {
+                scope?: "portfolio" | "project";
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The where-used record of the setting. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        key: string;
+                        scope: string;
+                        effective: Record<string, never> | null;
+                        impact: Record<string, never> | null;
+                        projects: Record<string, never>;
+                        gates: Record<string, never>[];
+                        projects_note: Record<string, never> | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSettingsUiPrefs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings sidebar state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        settings_sidebar: {
+                            collapsed?: string[];
+                            read?: string[];
+                            last_section?: string | null;
+                            /** @enum {string} */
+                            home?: "default" | "last_section";
+                            mobile_collapsed?: boolean;
+                        };
+                        version: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    saveSettingsUiPrefs: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    settings_sidebar: {
+                        collapsed?: string[];
+                        read?: string[];
+                        last_section?: string | null;
+                        /** @enum {string} */
+                        home?: "default" | "last_section";
+                        mobile_collapsed?: boolean;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The saved settings sidebar state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        settings_sidebar: Record<string, never>;
+                        version: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getResolvedSetting: {
         parameters: {
             query: {
@@ -127611,6 +129129,213 @@ export interface operations {
             409: components["responses"]["Conflict"];
         };
     };
+    getSelfHealing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    saveSelfHealingSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    suppressRecipient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    releaseSuppression: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"];
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    replayDeadLetters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    resetSelfHealingCircuit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    runSelfHealing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"];
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    outboundFeedback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channel: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Recorded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getInbound: {
         parameters: {
             query?: never;
@@ -128753,6 +130478,267 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSettingsChanges: {
+        parameters: {
+            query?: {
+                days?: number;
+                exclude_mine?: boolean;
+                section?: string;
+                limit?: components["parameters"]["Limit"];
+                /** @description Opaque cursor from `page.next_cursor`. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The recent changes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        days: number;
+                        exclude_mine: boolean;
+                        section: string | null;
+                        items: {
+                            id?: number;
+                            /** Format: date-time */
+                            at?: string;
+                            actor?: {
+                                [key: string]: unknown;
+                            } | null;
+                            action?: string;
+                            setting?: string;
+                            reason?: string | null;
+                            before?: unknown;
+                            after?: unknown;
+                        }[];
+                        page: components["schemas"]["PageInfo"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoSettingsDigest: {
+        parameters: {
+            query?: {
+                /** @description Any date inside the week (YYYY-MM-DD). */
+                week?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The weekly summary. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: date */
+                        week: string;
+                        /** Format: date-time */
+                        from: string;
+                        /** Format: date-time */
+                        to: string;
+                        empty: boolean;
+                        truncated: boolean;
+                        change_count: number;
+                        groups: {
+                            setting?: string;
+                            count?: number;
+                            changes?: {
+                                id?: number;
+                                /** Format: date-time */
+                                at?: string;
+                                actor?: {
+                                    [key: string]: unknown;
+                                } | null;
+                                action?: string;
+                                setting?: string;
+                                reason?: string | null;
+                                before?: unknown;
+                                after?: unknown;
+                                link?: string;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    sendPmoSettingsDigest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date */
+                    week?: string;
+                    recipients?: string[];
+                    /** @enum {string} */
+                    channel?: "in_app" | "email";
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Sent, or skipped because the week is empty. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: date */
+                        week: string;
+                        sent: boolean;
+                        /** @enum {string|null} */
+                        skipped: "empty_week" | null;
+                        change_count: number;
+                        groups?: number;
+                        recipients?: string[];
+                        /** @enum {string} */
+                        channel?: "in_app" | "email";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoSettingsDigestSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The digest settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        version: number;
+                        enabled: boolean;
+                        /** @description 0 = Sunday, 1 = Monday. */
+                        day: number;
+                        time: string;
+                        /** @enum {string} */
+                        channel: "in_app" | "email";
+                        recipients: string[];
+                        unsubscribed: string[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setPmoSettingsDigestSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    day: number;
+                    time: string;
+                    /** @enum {string} */
+                    channel: "in_app" | "email";
+                    recipients: string[];
+                    unsubscribed: string[];
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        version: number;
+                        enabled: boolean;
+                        day: number;
+                        time: string;
+                        /** @enum {string} */
+                        channel: "in_app" | "email";
+                        recipients: string[];
+                        unsubscribed: string[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    unsubscribePmoSettingsDigest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The digest settings with the caller opted out. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        version: number;
+                        enabled: boolean;
+                        day: number;
+                        time: string;
+                        /** @enum {string} */
+                        channel: "in_app" | "email";
+                        recipients: string[];
+                        unsubscribed: string[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     getGoals: {
@@ -131040,6 +133026,126 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getDurableJobs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The monitor. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setDurableJobSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved; the settings in force. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    requeueDurableDeadJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"];
+            };
+        };
+        responses: {
+            /** @description The requeue result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    resetDurableJobCircuit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The reset result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getLoopActivation: {
@@ -146051,6 +148157,219 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    getReportVisibility: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Memberships with per-portfolio depth, the live type profile, the role depths. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportVisibility"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getReportVisibilityDepth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The live PMO type and its depth (drill depth, variances, audit, record drill). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoTypeDepth"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getReportReconciliation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every Center report and its one dictionary metric, with its status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items?: components["schemas"]["ReconciliationItem"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    runReportReconciliation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok, drift (with the missing metrics), or deferred when the dictionary is absent. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReconcileResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    registerReportReconciliation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    report_view_id: string;
+                    metric_key: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The registry row. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setReportRoleDepth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                level: "executive" | "pmo" | "delivery";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleDepth"];
+            };
+        };
+        responses: {
+            /** @description The updated role depth. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setReportPortfolioMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    portfolio_key: string;
+                    project_key: string;
+                    /** Format: uuid */
+                    user_id: string;
+                    /** @enum {string} */
+                    role_level: "executive" | "pmo" | "delivery";
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The membership. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getReportMetricValue: {
+        parameters: {
+            query?: {
+                region_id?: number;
+                as_of?: string;
+            };
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The dictionary's value for the metric, in the caller's own regions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description No such metric. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     getPmoMetrics: {
@@ -164700,8 +167019,24 @@ export interface operations {
         responses: {
             /** @description Done. */
             200: {
-                headers: { [name: string]: unknown };
-                content: { "application/json": Record<string, never> };
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A signed-in user is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden by permission or an engine switch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -164709,15 +167044,33 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                templateId: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
             /** @description Done. */
             200: {
-                headers: { [name: string]: unknown };
-                content: { "application/json": Record<string, never> };
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A signed-in user is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden by permission or an engine switch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -164728,12 +167081,35 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file?: string;
+                };
+            };
+        };
         responses: {
             /** @description Done. */
-            200: {
-                headers: { [name: string]: unknown };
-                content: { "application/json": Record<string, never> };
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A signed-in user is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden by permission or an engine switch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -164741,15 +167117,33 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
             /** @description Done. */
             200: {
-                headers: { [name: string]: unknown };
-                content: { "application/json": Record<string, never> };
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A signed-in user is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden by permission or an engine switch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -164757,15 +167151,33 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
             /** @description Done. */
             200: {
-                headers: { [name: string]: unknown };
-                content: { "application/json": Record<string, never> };
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A signed-in user is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden by permission or an engine switch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -164773,15 +167185,39 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
         responses: {
             /** @description Done. */
             200: {
-                headers: { [name: string]: unknown };
-                content: { "application/json": Record<string, never> };
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A signed-in user is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden by permission or an engine switch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -164789,15 +167225,39 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
         responses: {
             /** @description Done. */
             200: {
-                headers: { [name: string]: unknown };
-                content: { "application/json": Record<string, never> };
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A signed-in user is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden by permission or an engine switch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -164808,12 +167268,35 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file?: string;
+                };
+            };
+        };
         responses: {
             /** @description Done. */
-            200: {
-                headers: { [name: string]: unknown };
-                content: { "application/json": Record<string, never> };
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A signed-in user is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden by permission or an engine switch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -164821,15 +167304,33 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
             /** @description Done. */
             200: {
-                headers: { [name: string]: unknown };
-                content: { "application/json": Record<string, never> };
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A signed-in user is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden by permission or an engine switch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -164837,15 +167338,33 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
             /** @description Done. */
             200: {
-                headers: { [name: string]: unknown };
-                content: { "application/json": Record<string, never> };
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A signed-in user is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden by permission or an engine switch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -164853,15 +167372,39 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
         responses: {
             /** @description Done. */
             200: {
-                headers: { [name: string]: unknown };
-                content: { "application/json": Record<string, never> };
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A signed-in user is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden by permission or an engine switch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -164872,12 +167415,34 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
         responses: {
             /** @description Done. */
             200: {
-                headers: { [name: string]: unknown };
-                content: { "application/json": Record<string, never> };
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A signed-in user is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden by permission or an engine switch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -164888,12 +167453,34 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
         responses: {
             /** @description Done. */
             200: {
-                headers: { [name: string]: unknown };
-                content: { "application/json": Record<string, never> };
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A signed-in user is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden by permission or an engine switch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -164909,9 +167496,13 @@ export interface operations {
         requestBody: {
             content: {
                 "multipart/form-data": {
+                    /** Format: binary */
                     file: string;
+                    /** @enum {string} */
                     mode: "analyse" | "file";
+                    /** @description JSON object of template column code to source column index (0-based) or null. */
                     mapping?: string;
+                    /** @description Comma-separated fix kinds for mode=file; absent means every kind switched on. */
                     fix_kinds?: string;
                 };
             };
@@ -164919,7 +167510,9 @@ export interface operations {
         responses: {
             /** @description The analysis (mode=analyse) or the cleaned workbook (mode=file). */
             200: {
-                headers: { [name: string]: unknown };
+                headers: {
+                    [name: string]: unknown;
+                };
                 content: {
                     "application/json": components["schemas"]["DocumentEngineWizardAnalysis"];
                     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
@@ -164927,39 +167520,31 @@ export interface operations {
             };
             /** @description A signed-in user is required. */
             401: {
-                headers: { [name: string]: unknown };
+                headers: {
+                    [name: string]: unknown;
+                };
                 content?: never;
             };
             /** @description Forbidden by permission (import on templates) or an engine switch. */
             403: {
-                headers: { [name: string]: unknown };
+                headers: {
+                    [name: string]: unknown;
+                };
                 content?: never;
             };
             /** @description The template does not exist or is not active. */
             404: {
-                headers: { [name: string]: unknown };
+                headers: {
+                    [name: string]: unknown;
+                };
                 content?: never;
             };
             /** @description The file is not accepted, has no header row, or the template is not a register template. */
             422: {
-                headers: { [name: string]: unknown };
+                headers: {
+                    [name: string]: unknown;
+                };
                 content?: never;
-            };
-        };
-    };
-    startDocumentEngineExport: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Done. */
-            200: {
-                headers: { [name: string]: unknown };
-                content: { "application/json": Record<string, never> };
             };
         };
     };
@@ -164974,8 +167559,62 @@ export interface operations {
         responses: {
             /** @description Done. */
             200: {
-                headers: { [name: string]: unknown };
-                content: { "application/json": Record<string, never> };
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A signed-in user is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden by permission or an engine switch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    startDocumentEngineExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A signed-in user is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden by permission or an engine switch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -164983,15 +167622,33 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
             /** @description Done. */
             200: {
-                headers: { [name: string]: unknown };
-                content: { "application/json": Record<string, never> };
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A signed-in user is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden by permission or an engine switch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -165006,8 +167663,24 @@ export interface operations {
         responses: {
             /** @description Done. */
             200: {
-                headers: { [name: string]: unknown };
-                content: { "application/json": Record<string, never> };
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A signed-in user is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden by permission or an engine switch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -165018,12 +167691,34 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
         responses: {
             /** @description Done. */
-            200: {
-                headers: { [name: string]: unknown };
-                content: { "application/json": Record<string, never> };
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A signed-in user is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden by permission or an engine switch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -165031,15 +167726,39 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
         responses: {
             /** @description Done. */
             200: {
-                headers: { [name: string]: unknown };
-                content: { "application/json": Record<string, never> };
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A signed-in user is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden by permission or an engine switch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -165047,15 +167766,33 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
             /** @description Done. */
             200: {
-                headers: { [name: string]: unknown };
-                content: { "application/json": Record<string, never> };
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A signed-in user is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden by permission or an engine switch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -165063,15 +167800,33 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
             /** @description Done. */
-            200: {
-                headers: { [name: string]: unknown };
-                content: { "application/json": Record<string, never> };
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A signed-in user is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden by permission or an engine switch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -165086,8 +167841,24 @@ export interface operations {
         responses: {
             /** @description Done. */
             200: {
-                headers: { [name: string]: unknown };
-                content: { "application/json": Record<string, never> };
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A signed-in user is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden by permission or an engine switch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -165102,8 +167873,24 @@ export interface operations {
         responses: {
             /** @description Done. */
             200: {
-                headers: { [name: string]: unknown };
-                content: { "application/json": Record<string, never> };
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A signed-in user is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden by permission or an engine switch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -165118,24 +167905,62 @@ export interface operations {
         responses: {
             /** @description Done. */
             200: {
-                headers: { [name: string]: unknown };
-                content: { "application/json": Record<string, never> };
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A signed-in user is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden by permission or an engine switch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
     putDocumentEngineSettings: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                "If-Match": string;
+            };
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentEngineSettingsUpdate"];
+            };
+        };
         responses: {
             /** @description Done. */
             200: {
-                headers: { [name: string]: unknown };
-                content: { "application/json": Record<string, never> };
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A signed-in user is required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden by permission or an engine switch. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
