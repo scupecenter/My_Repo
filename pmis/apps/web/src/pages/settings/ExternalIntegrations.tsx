@@ -455,7 +455,9 @@ function SlackWorkspaces() {
   const rotate = useSlackWorkspaceRotate();
   const link = useSlackWorkspaceLinkUser();
   const post = useSlackWorkspacePost();
-  const [form, setForm] = useState({ team_id: '', team_name: '', bot_token: '', signing_secret: '', default_register_key: 'issues', title_column: '', body_column: '', enabled: false });
+  const emptyForm = { team_id: '', team_name: '', bot_token: '', signing_secret: '', default_register_key: 'issues', title_column: '', body_column: '', enabled: false };
+  const [form, setForm] = useState(emptyForm);
+  const [baseline, setBaseline] = useState(() => JSON.stringify(emptyForm));
   const [editing, setEditing] = useState<SlackWorkspace | null>(null);
   const [reasonOpen, setReasonOpen] = useState<null | { kind: 'save' | 'removal' | 'revocation' | 'rotation'; ws?: SlackWorkspace }>(null);
   const [linkForm, setLinkForm] = useState({ slack_user_id: '', user_id: '' });
@@ -463,13 +465,21 @@ function SlackWorkspaces() {
   const set = (k: string, v: string | boolean) => setForm((f) => ({ ...f, [k]: v }));
   if (!list.data) return <QueryFallback queries={[list]} testid="slack-workspaces-loading" />;
   const startEdit = (ws: SlackWorkspace) => {
+    const next = { team_id: ws.team_id, team_name: ws.team_name, bot_token: '', signing_secret: '',
+      default_register_key: ws.default_register_key, title_column: ws.title_column ?? '', body_column: ws.body_column ?? '', enabled: ws.enabled };
     setEditing(ws);
-    setForm({ team_id: ws.team_id, team_name: ws.team_name, bot_token: '', signing_secret: '',
-      default_register_key: ws.default_register_key, title_column: ws.title_column ?? '', body_column: ws.body_column ?? '', enabled: ws.enabled });
+    setForm(next);
+    setBaseline(JSON.stringify(next));
   };
+  // Decision 11: the workspace form and the link/post drafts are inline (only the reason is a dialog),
+  // so leaving with typed input asks first; each action still saves through its own button/dialog.
+  // Dirty is measured against the loaded/saved baseline, so opening an existing workspace or saving
+  // it does not leave the guard armed.
+  const dirty = JSON.stringify(form) !== baseline
+    || !!(linkForm.slack_user_id || linkForm.user_id || postForm.channel || postForm.text);
   return (
     <div className="mt-3 rounded border border-border p-3" data-testid="extint-slack-workspaces">
-      <UnsavedGuard scope="settings" dirty={Boolean(form.team_id || form.team_name || form.bot_token || form.signing_secret || form.title_column || form.body_column)} label={t('extint.slack_workspaces')} />
+      <UnsavedGuard scope="settings" dirty={dirty} label={t('extint.slack_workspaces')} />
       <h4 className="font-semibold">{t('extint.slack_workspaces')}</h4>
       <p className="text-sm text-mute">{t('extint.slack_workspaces_note')}</p>
       <ul className="mt-2 grid gap-2">
@@ -490,11 +500,11 @@ function SlackWorkspaces() {
               <input className="input" placeholder={t('extint.slack_user_id')} value={linkForm.slack_user_id} onChange={(e) => setLinkForm({ ...linkForm, slack_user_id: e.target.value })} />
               <input className="input" placeholder={t('extint.slack_system_user_id')} value={linkForm.user_id} onChange={(e) => setLinkForm({ ...linkForm, user_id: e.target.value })} />
               <button className="btn text-sm" type="button" disabled={link.isPending || !linkForm.slack_user_id || !linkForm.user_id}
-                onClick={async () => { await link.mutateAsync({ id: ws.id, ...linkForm }); toast(t('settings.audited')); }}>{t('extint.slack_link_user')}</button>
+                onClick={async () => { await link.mutateAsync({ id: ws.id, ...linkForm }); setLinkForm({ slack_user_id: '', user_id: '' }); toast(t('settings.audited')); }}>{t('extint.slack_link_user')}</button>
               <input className="input" placeholder={t('extint.channel')} value={postForm.channel} onChange={(e) => setPostForm({ ...postForm, channel: e.target.value })} />
               <input className="input" placeholder={t('extint.message_text')} value={postForm.text} onChange={(e) => setPostForm({ ...postForm, text: e.target.value })} />
               <button className="btn text-sm" type="button" disabled={post.isPending || !postForm.channel || !postForm.text}
-                onClick={async () => { await post.mutateAsync({ teamId: ws.team_id, ...postForm }); toast(t('settings.audited')); }}>{t('extint.slack_post_message')}</button>
+                onClick={async () => { await post.mutateAsync({ teamId: ws.team_id, ...postForm }); setPostForm({ channel: '', text: '' }); toast(t('settings.audited')); }}>{t('extint.slack_post_message')}</button>
             </span>
           </li>
         ))}
@@ -518,7 +528,7 @@ function SlackWorkspaces() {
           <input type="checkbox" checked={form.enabled} onChange={(e) => set('enabled', e.target.checked)} /> {t('extint.enabled')}
         </label>
         <button className="btn" type="submit" data-testid="extint-slack-ws-save">{editing ? t('extint.slack_edit_workspace') : t('extint.slack_add_workspace')}</button>
-        {editing && <button className="btn" type="button" onClick={() => setEditing(null)}>{t('extint.slack_new_workspace')}</button>}
+        {editing && <button className="btn" type="button" onClick={() => { setEditing(null); setForm(emptyForm); setBaseline(JSON.stringify(emptyForm)); }}>{t('extint.slack_new_workspace')}</button>}
       </form>
       {(save.isError || act.isError || rotate.isError || link.isError || post.isError) && (
         <p className="mt-2 text-sm text-danger" role="alert">{errText(save.error ?? act.error ?? rotate.error ?? link.error ?? post.error, t)}</p>
@@ -533,10 +543,14 @@ function SlackWorkspaces() {
               default_register_key: form.default_register_key || undefined,
               title_column: form.title_column || null, body_column: form.body_column || null,
               enabled: form.enabled, reason } });
-            setForm((f) => ({ ...f, bot_token: '', signing_secret: '' }));
+            const saved = { ...form, bot_token: '', signing_secret: '' };
+            setForm(saved);
+            setBaseline(JSON.stringify(saved));
           } else if (reasonOpen.kind === 'rotation' && reasonOpen.ws) {
             await rotate.mutateAsync({ id: reasonOpen.ws.id, bot_token: form.bot_token || undefined, signing_secret: form.signing_secret || undefined, reason });
-            setForm((f) => ({ ...f, bot_token: '', signing_secret: '' }));
+            const saved = { ...form, bot_token: '', signing_secret: '' };
+            setForm(saved);
+            setBaseline(JSON.stringify(saved));
           } else if (reasonOpen.ws && (reasonOpen.kind === 'removal' || reasonOpen.kind === 'revocation')) {
             await act.mutateAsync({ id: reasonOpen.ws.id, action: reasonOpen.kind, reason });
           }
