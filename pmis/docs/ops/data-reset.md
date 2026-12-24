@@ -660,6 +660,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | security_alerts | KEEP | Security alerts. |
 | security_alert_state | KEEP | Alert state. |
 | automation_silent_alerts | KEEP | Silent-failure alert state and history (migration 99962): one row per kind and subject, open or resolved, like security_alerts; a reset never deletes it. |
+| automation_event_coverage_registry | KEEP | Event Coverage Registry (migration 99965): the seeded coverage contract naming every core unit, its events and its emitter, configuration like automation_flows; a reset never deletes it. |
 | job_runs | KEEP | Job runs (append-only). |
 | deployments | KEEP | Deployment log. |
 | mail_outbox | KEEP | Outgoing mail log with its own retention purge; see Open. |
