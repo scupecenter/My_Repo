@@ -5,16 +5,19 @@ itself is a GitHub owner setting: no file in this repository can apply it, so th
 exactly this list in GitHub (Settings → Branches → `main`) and this document is the evidence of
 what was asked for and what is already applied.
 
-Measured live on 2026-12-23 (GitHub API, `branches/main/protection`):
-exactly the 8 required checks listed below (owner decision 2026-12-22: pull requests run
-only the 8 required checks; every other check runs on push to `main` and nightly, never on
-a pull request), `strict=false`, required approving reviews 0, code-owner reviews not
-required, dismiss stale approvals on (preparatory while the count is 0),
-`enforce_admins=false` as measured live on 2026-12-23 — this contradicts the
-`enforce_admins=true` recorded as applied on 2026-12-18 below and is flagged for the
-owner; this document records the measurement, it does not change the setting. Required
-signatures off, conversation resolution required, force-push and branch deletion
-forbidden, no rulesets.
+Measured live on 2026-12-25 (GitHub API, `branches/main/protection`, `main` at
+`5e329e866c2644972c8b5ca6d58637edba845906`): exactly the 8 required checks listed below
+(owner decision 2026-12-22: pull requests run only the 8 required checks; every other
+check runs on push to `main` and nightly, never on a pull request), `strict=false`,
+required approving reviews 0, code-owner reviews not required, dismiss stale approvals
+on (preparatory while the count is 0), `enforce_admins=false` — this contradicts the
+`enforce_admins=true` recorded as applied on 2026-12-18 below. The one-time activation
+procedure in "Activating `enforce_admins`" below is ready to run, but its precondition
+was not met at measurement time: that `main` head was not green (`Dependency graph
+(dependency-cruiser + Madge)` and `Merge gate (exact-head, ancestors, migrations, hot
+files)` failed, 16 checks queued/in progress), so the setting was deliberately not
+flipped. Required signatures off, conversation resolution required, force-push and
+branch deletion forbidden, no rulesets.
 
 ## Required status checks (exact names)
 
@@ -69,14 +72,16 @@ reports blocks forever):
   1 approval, code-owner review required, dismiss stale approvals on, approval of the most
   recent push on.
 - `enforce_admins`: **intended on since 2026-12-18 (TEST2-52), but measured live
-  `false` on 2026-12-23** (GitHub API, `branches/main/protection`). The recorded intent:
-  binding admins does not hang the merging flow that already merges only on full green,
-  and it removes the admin bypass for direct pushes and for merging past a red or missing
-  required context or an unresolved conversation. Until the owner re-applies it, that
-  bypass exists; this document only records the measurement. If a required context breaks
-  on `main` for an external reason and blocks a repair merge, the owner can lift it for
-  that merge and re-apply it immediately after; that exception is recorded here so it is
-  explicit.
+  `false` on 2026-12-23 and again on 2026-12-25** (GitHub API,
+  `branches/main/protection`). The recorded intent: binding admins does not hang the
+  merging flow that already merges only on full green, and it removes the admin bypass
+  for direct pushes and for merging past a red or missing required context or an
+  unresolved conversation. Until it is re-applied that bypass exists. Activation is a
+  one-time step with a hard precondition and a read-back proof — see "Activating
+  `enforce_admins`" below; do not flip it while `main` is red or still running checks.
+  If a required context breaks on `main` for an external reason and blocks a repair
+  merge, the owner can lift it for that merge and re-apply it immediately after; that
+  exception is recorded here so it is explicit.
 - Required signed commits: owner decision (needs signing keys on every machine that pushes);
   recorded here as not yet required, not silently assumed.
 - Keep: conversation resolution required, force-push forbidden, branch deletion forbidden,
@@ -106,10 +111,14 @@ reports blocks forever):
   exactly why these contexts must not be made required (a path-skipped required check
   never reports).
 - `Regenerate diagrams and fail on drift` (architecture-diagrams) is likewise not a
-  required check: it does not run on pull requests at all. It runs on push to `main`
-  only when `pmis/docs/architecture/**`, `pmis/apps/api/prisma/migrations/**`,
-  `pmis/tools/quality/architecture/**` or its own workflow changes, plus nightly and on
-  manual dispatch, so diagram drift is caught on that main push or the nightly run.
+  required check: it does not run on pull requests at all. It runs on every push to
+  `main` (no paths filter), nightly and on manual dispatch. On a `main` push it
+  regenerates the diagrams and lands them through an auto-merge pull request on
+  `automation/architecture-diagrams` — never a direct push to `main`, so
+  `enforce_admins=true` cannot break it (`.github/scripts/commit-generated.sh`). Because
+  a pull request created with the workflow `GITHUB_TOKEN` triggers no `pull_request`
+  workflows, the script dispatches `ci.yml` and `security.yml` on the automation branch
+  so the 8 required checks report on the bot head and auto-merge can complete.
 
 
 ## Merge batches and superseded runs (2026-12-22)
@@ -126,3 +135,43 @@ merges.
 Closing a pull request (merged or not) also cancels its still-queued or
 in-progress `pull_request` runs (`cancel-closed-pr.yml`, 2026-12-23); a merge
 gets its own push-to-main runs, and no open pull request is affected.
+
+## Activating `enforce_admins` (one-time, ready to run)
+
+Run this exactly once, and only when every precondition holds. The diagram bot no
+longer depends on a direct push (see above), so activation needs no bypass and must
+not be paired with any change to the 8 required checks or to `strict`.
+
+Preconditions, verified live in this order:
+
+1. `main` is green on its exact head: every check run on that commit is completed
+   with 0 failures and 0 queued/in-progress (skipped/neutral are not failures).
+   A red or still-running `main` means stop — repair first, activate after.
+2. The diagram-bot pull-request path is on `main`
+   (`.github/scripts/commit-generated.sh` pushes only
+   `automation/architecture-diagrams` and dispatches `ci.yml` + `security.yml`),
+   so the first post-activation merge still lands its regenerated diagrams.
+3. Current protection read back first: `enforce_admins=false`, `strict=false`,
+   exactly the 8 required contexts above. Anything else means stop and reconcile
+   before touching the setting.
+
+Activation (the narrow endpoint; it changes nothing else):
+
+```
+POST /repos/scupecenter/My_Repo/branches/main/protection/enforce_admins
+```
+
+Read-back proof, immediately after:
+
+```
+GET /repos/scupecenter/My_Repo/branches/main/protection
+```
+
+`enforce_admins.enabled` must be `true`, with `strict=false` and the same 8 required
+contexts unchanged. Then prove the bypass is gone: record the `main` head SHA, attempt
+one direct push of a throwaway empty commit to `main` as the admin account, and
+confirm GitHub rejects it as a protected-branch update and the `main` head SHA is
+unchanged afterwards. If the push is not rejected, stop and alert the owner at once —
+do not retry, do not force anything, and do not merge past the finding. Record the
+activation date, the green `main` SHA it was activated on, and the rejection proof in
+this file in the same change that updates the measurement paragraph at the top.
