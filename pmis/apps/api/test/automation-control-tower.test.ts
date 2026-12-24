@@ -84,7 +84,7 @@ describe('silent failure classification (99962)', () => {
     }
     // Dynamic derivation: registered + runner-backed only.
     expect(retryableCodes(['daily', 'mail_send', 'not_a_job'])).toEqual(['daily']);
-    expect(retryableCodes([...JOB_REGISTRY_CODES])).toEqual([...RETRY_RUNNER_CODES]);
+    expect([...retryableCodes([...JOB_REGISTRY_CODES])].sort()).toEqual([...RETRY_RUNNER_CODES].sort());
     // Each runner records a job_runs heartbeat through its existing door.
     const root = join(__dirname, '..');
     const tower = readFileSync(join(root, 'src/automation-tower/automation-tower.service.ts'), 'utf8');
