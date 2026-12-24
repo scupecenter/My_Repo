@@ -200,6 +200,11 @@ describe('event coverage registry (99965)', () => {
     expect(parseEngineConflictSettings({ engines: { alert_rules: { enabled: false, priority: 5 }, bogus: { enabled: false } } }))
       .toEqual({ enabled: { alert_rules: false }, priority: { alert_rules: 5 } });
     expect(parseEngineConflictSettings(null)).toEqual({});
+    // Tower master switch off suppresses every engine at dispatch.
+    const towerOff = engineDispatchPlan(parseEngineConflictSettings({ enabled: false, engines: {} }));
+    expect(towerOff.order).toEqual([]);
+    expect(towerOff.suppressed).toEqual(['link_triggers', 'derive_rules', 'automation_flows', 'alert_rules']);
+    expect(towerOff.audit.every((a) => a.decision === 'suppressed' && a.reason === 'disabled')).toBe(true);
     expect(parseEngineConflictSettings({ engines: { link_triggers: { priority: 'high' } } }))
       .toEqual({ enabled: {}, priority: {} });
     // The runtime door really calls the resolver plan under live settings:

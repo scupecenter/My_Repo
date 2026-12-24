@@ -126,17 +126,21 @@ describe('wbs21 operations', () => {
 describe('pmo-wbs ownership boundary (item 31)', () => {
   const read = (rel: string): string => readFileSync(join(__dirname, rel), 'utf8');
   it('pmo-wbs21 is ai-draft-session/dispatch only and never writes core WBS directly', () => {
-    for (const rel of ['../src/pmo-wbs21/wbs21.service.ts', '../src/pmo-wbs21/wbs21.dispatch.ts', '../src/pmo-wbs21/ai-draft-session.ts']) {
+    for (const rel of ['../src/pmo-wbs21/wbs21.service.ts', '../src/pmo-wbs21/wbs21.dispatch.ts', '../src/pmo-wbs21/ai-draft-session.ts', '../src/pmo-wbs21/wbs21.controller.ts']) {
       const src = read(rel);
       expect(src, rel).not.toMatch(/INSERT INTO\s+(public\.)?pmo_wbs/);
       expect(src, rel).not.toMatch(/UPDATE\s+(public\.)?pmo_wbs/);
       expect(src, rel).not.toMatch(/DELETE FROM\s+(public\.)?pmo_wbs/);
+      // Nor through the owner's write doors: wbs21 never calls them.
+      expect(src, rel).not.toMatch(/pmo_wbs_(node|dependency|node_structure)_(save|hide)/);
+      expect(src, rel).not.toMatch(/pmo_(structure_node|control_account)_save/);
     }
     expect(read('../src/pmo-wbs21/wbs21.service.ts')).toContain('pmo-wbs is the sole owner of core WBS logic');
   });
   it('core WBS write doors live in pmo-wbs, not in pmo-wbs21', () => {
     const owner = read('../src/pmo-wbs/pmo-wbs.service.ts');
-    expect(owner.length).toBeGreaterThan(0);
+    expect(owner).toContain('pmo_wbs_node_save(');
+    expect(owner).toContain('pmo_wbs_dependency_save(');
     expect(read('../src/pmo-wbs21/wbs21.dispatch.ts')).toContain('never reviews, approves, rejects or publishes their own AI draft');
   });
   it('acceptance 3/6: approval powers are real grid grants, never fabricated in wbs21', () => {
