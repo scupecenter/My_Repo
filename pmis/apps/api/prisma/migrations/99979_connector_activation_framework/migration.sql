@@ -580,8 +580,8 @@ ON CONFLICT (key) DO NOTHING;
 -- Maintenance loop: subscription renewal watch, expiry alerts and the
 -- Connect retention sweep, seeded ON (an admin can switch it off in
 -- Settings > Logs > Scheduler); every action is audited/alerted above.
-INSERT INTO public.job_registry (code, label_en, label_ar, cadence, is_active)
-VALUES ('connector_maintenance', 'Connector maintenance (webhook renewal, expiry alerts, Connect retention)',
+INSERT INTO public.job_registry (code, label_en, label_ar, cadence, is_active) VALUES
+  ('connector_maintenance', 'Connector maintenance (webhook renewal, expiry alerts, Connect retention)',
         'صيانة الموصلات (تجديد webhook، تنبيهات الانتهاء، احتفاظ Connect)', 'hourly', true)
 ON CONFLICT (code) DO NOTHING;
 
