@@ -390,12 +390,17 @@ async function hashFast(password: string): Promise<string> {
 }
 
 async function freeEmployeeId(db: PgClient): Promise<string> {
-  for (;;) {
-    // 1001..1020 are the demo_seed block (tools/demo-seed, db/seed-plan.md): never hand them to a random test user
-    const id = String(randomInt(1021, 9000));
-    const r = await db.query('SELECT 1 FROM users WHERE employee_id = $1', [id]);
-    if (r.rowCount === 0) return id;
-  }
+  // 1001..1020 are the demo_seed block (tools/demo-seed, db/seed-plan.md): never hand them to a random test user.
+  // One query picks a free id from the whole range: the shared test database accumulates thousands of
+  // users over a run, so probing random ids one round trip at a time needs ever more probes as the
+  // range fills and can outlast a test's timeout late in the suite. The insert race stays handled by
+  // the callers' 23505 retry.
+  const r = await db.query(
+    `SELECT candidate::text AS id FROM generate_series(1021, 8999) AS candidate
+      WHERE NOT EXISTS (SELECT 1 FROM users WHERE employee_id = candidate::text)
+      ORDER BY random() LIMIT 1`);
+  if (r.rowCount === 0) throw new Error('no free employee id in the test range 1021..8999');
+  return r.rows[0].id as string;
 }
 
 async function freePhone(db: PgClient): Promise<string> {
