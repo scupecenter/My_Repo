@@ -1,4 +1,4 @@
--- 99968_otel_slo (item 79): OpenTelemetry-compatible tracing, RED metrics
+-- 999682_otel_slo (item 79): OpenTelemetry-compatible tracing, RED metrics
 -- and SLO burn-rate alerts as ONE layer over the existing surfaces — health,
 -- logs, ops, api perf (11987), the settings engine (9640), notifications,
 -- SLA, the durable queue (99981), connectors and the Automation Control
@@ -16,13 +16,13 @@
 -- audit; rollback clears the layer back to this registry default), no span
 -- is created, no metric recorded, no header added and the slo_evaluator job
 -- (seeded OFF in job_registry, fail-closed) evaluates nothing.
--- Mirror: db/sql/99968_otel_slo.sql (kept byte-identical).
+-- Mirror: db/sql/999682_otel_slo.sql (kept byte-identical).
 SELECT set_config('app.region_ids', '*', true);
 
 INSERT INTO public.settings (key, value, description, updated_at)
 VALUES ('observability.otel_slo',
   '{"enabled": false, "service_name": "sham-api", "environment": "production", "sample_rate_percent": 10, "tail_sample_errors": true, "exporter": {"enabled": false, "endpoint": "", "protocol": "http/json", "timeout_ms": 5000, "batch_size": 512, "flush_interval_seconds": 15}, "retention_days": 14, "max_buffer_spans": 5000, "config_refresh_seconds": 30, "red": {"enabled": true}, "slo": {"enabled": true, "evaluation_interval_minutes": 5, "window_hours": 24, "fast_window_minutes": 60, "slow_window_hours": 6, "availability_target_percent": 99.9, "p95_target_ms": 1000, "job_success_target_percent": 99, "connector_freshness_target_percent": 95, "connector_max_age_hours": 48, "min_samples": 20, "burn_warning_threshold": 1, "burn_breach_threshold": 2, "alert_repeat_hours": 4, "notify_admins": true, "emit_outbox_events": true}, "correlation": {"propagate_traceparent": true, "link_request_id": true}}'::jsonb,
-  'OpenTelemetry tracing, RED metrics and SLO burn-rate alerts (99968, item 79). Feature flag OFF by default. Changed only through the settings-engine write door (admin_save_setting). Exporter auth headers come from the server environment, never from this setting.', now())
+  'OpenTelemetry tracing, RED metrics and SLO burn-rate alerts (999682, item 79). Feature flag OFF by default. Changed only through the settings-engine write door (admin_save_setting). Exporter auth headers come from the server environment, never from this setting.', now())
 ON CONFLICT (key) DO NOTHING;
 
 -- Central settings registry (9639/9640): declare the key once with its
@@ -33,8 +33,8 @@ INSERT INTO public.settings_registry
   ('observability.otel_slo', 'observability', 'object',
    '{"enabled": false, "service_name": "sham-api", "environment": "production", "sample_rate_percent": 10, "tail_sample_errors": true, "exporter": {"enabled": false, "endpoint": "", "protocol": "http/json", "timeout_ms": 5000, "batch_size": 512, "flush_interval_seconds": 15}, "retention_days": 14, "max_buffer_spans": 5000, "config_refresh_seconds": 30, "red": {"enabled": true}, "slo": {"enabled": true, "evaluation_interval_minutes": 5, "window_hours": 24, "fast_window_minutes": 60, "slow_window_hours": 6, "availability_target_percent": 99.9, "p95_target_ms": 1000, "job_success_target_percent": 99, "connector_freshness_target_percent": 95, "connector_max_age_hours": 48, "min_samples": 20, "burn_warning_threshold": 1, "burn_breach_threshold": 2, "alert_repeat_hours": 4, "notify_admins": true, "emit_outbox_events": true}, "correlation": {"propagate_traceparent": true, "link_request_id": true}}'::jsonb,
    'admin_save_setting', '/settings/alerts/automation',
-   'OpenTelemetry tracing (W3C traceparent request to DB to queue to connector), RED metrics, OTLP/HTTP JSON export and SLO burn-rate alerts for availability, p95 latency, job success and connector freshness (migration 99968, item 79). Feature flag OFF by default until readiness; rollback clears the layer to this default.',
-   'otel slo (99968): key seeded by this migration, declared with its complete seed default', now(), ARRAY['global'],
+   'OpenTelemetry tracing (W3C traceparent request to DB to queue to connector), RED metrics, OTLP/HTTP JSON export and SLO burn-rate alerts for availability, p95 latency, job success and connector freshness (migration 999682, item 79). Feature flag OFF by default until readiness; rollback clears the layer to this default.',
+   'otel slo (999682): key seeded by this migration, declared with its complete seed default', now(), ARRAY['global'],
    '{"required_keys":["enabled","service_name","environment","sample_rate_percent","tail_sample_errors","exporter","retention_days","max_buffer_spans","config_refresh_seconds","red","slo","correlation"]}'::jsonb,
    '{"control":"json","section":"alerts/automation","label_en":"OpenTelemetry and SLOs","label_ar":"التتبع ومستويات الخدمة","order":103}'::jsonb,
    '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
@@ -607,4 +607,4 @@ VALUES ('otel_slo_applied', 'workflow', NULL,
   jsonb_build_object('setting', 'observability.otel_slo', 'enabled', false,
     'job', 'slo_evaluator', 'job_seeded_active', false,
     'slos', jsonb_build_array('availability', 'latency_p95', 'job_success', 'connector_freshness')),
-  'OpenTelemetry tracing, RED metrics and SLO burn-rate alerts over the existing surfaces, feature flag OFF by default (migration 99968, item 79).');
+  'OpenTelemetry tracing, RED metrics and SLO burn-rate alerts over the existing surfaces, feature flag OFF by default (migration 999682, item 79).');

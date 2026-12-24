@@ -603,7 +603,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/automation-tower/jobs/toggle'],
   ['post', '/settings/automation-tower/jobs/retries'],
   ['post', '/settings/automation-tower/silent-scan'],
-  // Item 79 (99968): OpenTelemetry + SLO settings, evaluation, trace lookup.
+  // Item 79 (999682): OpenTelemetry + SLO settings, evaluation, trace lookup.
   ['get', '/settings/observability'],
   ['put', '/settings/observability/settings'],
   ['post', '/settings/observability/evaluate'],

@@ -4,7 +4,7 @@ import { Auth } from '../auth/decorators';
 import { ObservabilityService } from '../observability/observability.service';
 
 /**
- * OpenTelemetry + SLOs (99968, item 79) on the existing Automation settings
+ * OpenTelemetry + SLOs (999682, item 79) on the existing Automation settings
  * screen: one read model (settings, readiness, SLO state, RED snapshot,
  * recent traces), the settings save through the one settings-engine door,
  * an audited manual evaluation, and trace lookup by trace_id with its

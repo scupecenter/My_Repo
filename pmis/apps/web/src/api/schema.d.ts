@@ -16937,7 +16937,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * OpenTelemetry and SLO read model (99968, item 79)
+         * OpenTelemetry and SLO read model (999682, item 79)
          * @description Settings, readiness, SLO burn state, RED snapshot, recent traces and dead-letter counts. Feature flag OFF by default. System Admin or admin.settings view.
          */
         get: operations["getObservability"];
@@ -16999,7 +16999,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * One trace end to end with correlation links (99968)
+         * One trace end to end with correlation links (999682)
          * @description Spans of the trace plus resolved request, job_run, connector and dead-letter item ids.
          */
         get: operations["getObservabilityTrace"];

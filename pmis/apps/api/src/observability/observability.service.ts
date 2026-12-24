@@ -135,7 +135,7 @@ export class ObservabilityService implements OnApplicationBootstrap, OnModuleDes
       const rows = await this.db.client.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT otel_cfg() AS j`);
       this.cfg = normalizeOtelSettings(rows[0]?.j);
     } catch {
-      /* shipped defaults (flag OFF) stand until migration 99968 is applied */
+      /* shipped defaults (flag OFF) stand until migration 999682 is applied */
     }
     setOtelRuntime(this.cfg, (spans) => this.enqueueSpans(spans));
     return this.cfg;

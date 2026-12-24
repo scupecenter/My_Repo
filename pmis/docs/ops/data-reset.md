@@ -659,9 +659,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | security_alerts | KEEP | Security alerts. |
 | security_alert_state | KEEP | Alert state. |
 | automation_silent_alerts | KEEP | Silent-failure alert state and history (migration 99962): one row per kind and subject, open or resolved, like security_alerts; a reset never deletes it. |
-| otel_spans | KEEP | OpenTelemetry spans (migration 99968): operational trace records, retention-purged by the flush job; a reset never deletes them. |
-| slo_state | KEEP | Current SLO burn state (migration 99968): one row per SLO; a reset never deletes it. |
-| slo_evaluations | KEEP | SLO evaluation history (migration 99968); a reset never deletes it. |
+| otel_spans | KEEP | OpenTelemetry spans (migration 999682): operational trace records, retention-purged by the flush job; a reset never deletes them. |
+| slo_state | KEEP | Current SLO burn state (migration 999682): one row per SLO; a reset never deletes it. |
+| slo_evaluations | KEEP | SLO evaluation history (migration 999682); a reset never deletes it. |
 | job_runs | KEEP | Job runs (append-only). |
 | deployments | KEEP | Deployment log. |
 | mail_outbox | KEEP | Outgoing mail log with its own retention purge; see Open. |

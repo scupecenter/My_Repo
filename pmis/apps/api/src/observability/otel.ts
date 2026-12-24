@@ -10,7 +10,7 @@ import { randomBytes } from 'node:crypto';
  * export, OTel semantic-convention attribute names, RED = Rate/Errors/
  * Duration per operation) so any OTel collector can ingest it, while spans
  * also land in the existing database through the signed job door
- * (migration 99968) for trace lookup beside request_id / job_runs /
+ * (migration 999682) for trace lookup beside request_id / job_runs /
  * connectors / the dead letter.
  *
  * The feature flag is OFF by default (`observability.otel_slo.enabled`):
