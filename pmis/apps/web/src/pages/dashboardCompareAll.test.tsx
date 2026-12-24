@@ -7,7 +7,7 @@ import { api, API_BASE } from '@/api/client';
 import type { UiFeaturesSetting } from '@/api/uiFeatures';
 import { buildDashboard } from '@/mocks/dashboardData';
 import { server } from '@/mocks/server';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { Dashboard } from './Dashboard';
 
 vi.mock('@/components/EChart', () => ({ EChart: ({ label, testid }: { label: string; testid?: string }) => <div role="img" aria-label={label} data-testid={testid} /> }));
@@ -32,7 +32,7 @@ describe('Compare with on every headline card (DB-P10)', () => {
     earlier();
     page();
     await screen.findByTestId('dash-kpi-progress');
-    await userEvent.selectOptions(screen.getByTestId('dash-compare'), 'week');
+    await pickSelect(userEvent, screen.getByTestId('dash-compare'), 'week');
     await waitFor(() => expect(screen.queryByTestId('dash-sites-total-change')).toBeNull());
   }, 30_000);
 
@@ -42,7 +42,7 @@ describe('Compare with on every headline card (DB-P10)', () => {
     earlier();
     page();
     await screen.findByTestId('dash-kpi-progress');
-    await userEvent.selectOptions(screen.getByTestId('dash-compare'), 'week');
+    await pickSelect(userEvent, screen.getByTestId('dash-compare'), 'week');
     expect(await screen.findByTestId('dash-sites-total-change')).toHaveTextContent('+3 vs last week');
   }, 30_000);
 });

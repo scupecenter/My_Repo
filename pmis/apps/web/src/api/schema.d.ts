@@ -8817,6 +8817,50 @@ export interface paths {
         patch: operations["updateMyProfile"];
         trace?: never;
     };
+    "/settings/defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Shipped defaults of the settings (0.15.10181)
+         * @description 0.15.10181 (migration 10181). View on `admin.settings` (403 `action_forbidden` otherwise). One row per setting key that has an audit row: the shipped value, the current value, whether it changed, and the source (`audit` or `seed`). Limits: retention may delete the earliest rows, so shipped becomes the oldest kept `before`; a setting never saved has no row and does not appear; a creation row with no `before` is excluded from the shipped basis; scoped and personal-appearance settings get no Changed dot. Read-only.
+         */
+        get: operations["getSettingsDefaults"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/system": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The settings of the Settings (0.15.10182)
+         * @description 0.15.10182 (migration 10182). View on `admin.settings` (403 `action_forbidden` otherwise). The sensitive-change notification: on or off, the channel (in-app or mail) and the sensitive list (security, identity, mail-policy, retention, pmo). The seed is off, in-app, all five.
+         */
+        get: operations["getSettingsSystem"];
+        /**
+         * Set the sensitive-change notification (Administration > Settings > Data > System)
+         * @description 0.15.10182 (migration 10182): System Admin or a delegate of `admin.settings` edit for all regions (403 `action_forbidden` otherwise), a reason of at least 3 characters and If-Match. Closed body: `notify` with `enabled`, `channel` and `sensitive` (each sensitive value once, from security, identity, mail-policy, retention, pmo), each one complete (`unknown_key` at its path, `invalid` for a value outside its list). A part not sent keeps its value. Audited (`settings_system_update`, before and after). A change to a sensitive key writes one in-app notice to the System Admins (and one mail when the channel is mail and the kind would not already be mailed).
+         */
+        put: operations["setSettingsSystem"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/password": {
         parameters: {
             query?: never;
@@ -25170,6 +25214,82 @@ export interface paths {
          *     edit on its item's module before it runs.
          */
         post: operations["runDesign48Report22"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/group-values": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Live values for the settings group cards, with impact text (C2-7)
+         * @description C2-7. One aggregated call for every group card (no call per card): one live value per settings tab, each
+         *     bound to a named source door or query, plus the impact text of the high-impact rows of those tabs. A value
+         *     the caller may not see is null and the card shows no value line, never another number. `tabs` optionally
+         *     narrows the call to a comma-separated list of tab keys.
+         */
+        get: operations["getSettingsGroupValues"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/where-used/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Where one setting is used - projects, inheritance and gates (C2-7)
+         * @description C2-7. Needs `admin.settings` view (403 `action_forbidden`). The effective value of the key, the projects
+         *     that override it through the scoped layers (paged with `limit` and `offset`, `scope` portfolio or project),
+         *     the impact text when the row is high-impact, and for a PMO setting the gates it feeds. 404 `not_found` when
+         *     the key has no where-used record and is not a PMO setting.
+         */
+        get: operations["getSettingWhereUsed"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/ui-prefs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The settings sidebar state of the signed-in user (C2-9)
+         * @description C2-9. Every signed-in user reads only their own state: the collapsed tab groups, the read sections, the last
+         *     visited section, the optional home (`default` or `last_section`) and the mobile drawer choice, kept in
+         *     `users.ui_prefs` under `settings_sidebar` (no new migration). `version` is the profile version for If-Match.
+         */
+        get: operations["getSettingsUiPrefs"];
+        /**
+         * Save the settings sidebar state of the signed-in user (C2-9)
+         * @description C2-9. Replaces the whole `settings_sidebar` object (PUT semantics) for the caller only. If-Match on the
+         *     profile version is required (428 when missing, 412 when stale). The merged `ui_prefs` object is written
+         *     through `idm_update_own_profile`, so the personal sidebar and appearance dimensions are never wiped and the
+         *     change is audited once (`profile_updated`). The settings sidebar is not an appearance dimension, so the
+         *     administrator appearance lock does not block it.
+         */
+        put: operations["saveSettingsUiPrefs"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -65621,6 +65741,36 @@ export interface components {
              * @enum {string}
              */
             confirm_countdown?: "0" | "3" | "5" | "8" | "10" | "15" | "30";
+            /**
+             * @description 0.15.10182 (10182): the first page of Settings — the start page (default), all sections, or the last section visited.
+             * @enum {string}
+             */
+            settings_default_page?: "start" | "all" | "last";
+            /**
+             * @description 0.15.10182 (10182): the goals strip on the Settings start page (on, default).
+             * @enum {string}
+             */
+            settings_show_goals?: "on" | "off";
+            /**
+             * @description 0.15.10182 (10182): the "changed by others" strip on the Settings start page (on, default).
+             * @enum {string}
+             */
+            settings_show_changed_by_others?: "on" | "off";
+            /**
+             * @description 0.15.10182 (10182): the Changed dots in the Settings navigation (on, default).
+             * @enum {string}
+             */
+            settings_show_changed_dots?: "on" | "off";
+            /**
+             * @description 0.15.10182 (10182): the shipped default beside each setting (on, default).
+             * @enum {string}
+             */
+            settings_show_defaults?: "on" | "off";
+            /**
+             * @description 0.15.10182 (10182): the `/` shortcut that focuses the Settings search (on, default).
+             * @enum {string}
+             */
+            settings_search_shortcut?: "on" | "off";
         };
         /** @description 0.15.231 (0242): the personal sidebar (proposal item 4). `hidden` the screens the menu does not show, `order` their order inside their heading (a screen the list does not name keeps the organization order, after the named ones), `badge_style` how the count badges draw (full = the number, dot = a dot, none = no badge), `pins` the pinned shortcuts on top (at most 20). A menu key is a short lowercase id (the entries of the side menu; an unknown key is ignored). */
         UiNav: {
@@ -70092,6 +70242,59 @@ export interface components {
             };
             scenario_refs: number;
             person_rates: number;
+        };
+        SettingDefaultRow: {
+            /** @description The audit key of the setting (entity_id of its audit rows). */
+            key: string;
+            /** @description The value before the earliest audit row that carries a before; the creation value when no row carries one. */
+            shipped: unknown;
+            /** @description The value after the latest audit row. */
+            current: unknown;
+            /** @description Shipped is distinct from current. */
+            changed: boolean;
+            /**
+             * @description `audit` when the shipped value comes from an audit row, `seed` when no row carries a before.
+             * @enum {string}
+             */
+            source: "audit" | "seed";
+            /** Format: date-time */
+            changed_at: string | null;
+            /** @description The display name of the last actor; null when the change was made by the system. */
+            changed_by: string | null;
+            /** @description How many audit rows the setting has. */
+            changes: number;
+        };
+        SettingDefaultsLimits: {
+            retention_note: string;
+            never_saved_invisible: string;
+            creation_rows_excluded: string;
+            scoped_and_personal: string;
+        };
+        SettingsDefaults: {
+            items: components["schemas"]["SettingDefaultRow"][];
+            limits: components["schemas"]["SettingDefaultsLimits"];
+        };
+        /** @description 0.15.10182 (migration 10182). The settings of the Settings: the sensitive-change notification. */
+        SettingsSystem: {
+            notify: components["schemas"]["SettingsSystemNotify"];
+            /** @description The ETag value. */
+            version: number;
+        };
+        SettingsSystemNotify: {
+            /** @description Notify the System Admins when a sensitive setting changes (default off). */
+            enabled: boolean;
+            /**
+             * @description In-app (default) or mail.
+             * @enum {string}
+             */
+            channel: "in_app" | "email";
+            /** @description The sensitive categories (all five by default): security (security.* and security_alerts), identity (ui.identity, ui.product_name, identity.*), mail-policy (mail.policy, mail.notification_kinds), retention (logs.retention and any key holding retention), pmo (pmo.*). */
+            sensitive: ("security" | "identity" | "mail-policy" | "retention" | "pmo")[];
+        };
+        SettingsSystemInput: {
+            notify: components["schemas"]["SettingsSystemNotify"];
+            /** @description Why the setting changes (audited). */
+            reason: string;
         };
         PmoBaselineStatus: {
             counters: components["schemas"]["PmoBaselineCounters"];
@@ -95020,6 +95223,85 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getSettingsDefaults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Shipped defaults. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsDefaults"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getSettingsSystem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsSystem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setSettingsSystem: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingsSystemInput"];
+            };
+        };
+        responses: {
+            /** @description Setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsSystem"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
@@ -124072,6 +124354,144 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSettingsGroupValues: {
+        parameters: {
+            query?: {
+                tabs?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The live values by tab and the impact rows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        tabs: {
+                            [key: string]: Record<string, never>;
+                        };
+                        impacts: Record<string, never>[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSettingWhereUsed: {
+        parameters: {
+            query?: {
+                scope?: "portfolio" | "project";
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The where-used record of the setting. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        key: string;
+                        scope: string;
+                        effective: Record<string, never> | null;
+                        impact: Record<string, never> | null;
+                        projects: Record<string, never>;
+                        gates: Record<string, never>[];
+                        projects_note: Record<string, never> | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSettingsUiPrefs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings sidebar state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        settings_sidebar: {
+                            collapsed?: string[];
+                            read?: string[];
+                            last_section?: string | null;
+                            /** @enum {string} */
+                            home?: "default" | "last_section";
+                            mobile_collapsed?: boolean;
+                        };
+                        version: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    saveSettingsUiPrefs: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    settings_sidebar: {
+                        collapsed?: string[];
+                        read?: string[];
+                        last_section?: string | null;
+                        /** @enum {string} */
+                        home?: "default" | "last_section";
+                        mobile_collapsed?: boolean;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The saved settings sidebar state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        settings_sidebar: Record<string, never>;
+                        version: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
             422: components["responses"]["Unprocessable"];
         };
     };

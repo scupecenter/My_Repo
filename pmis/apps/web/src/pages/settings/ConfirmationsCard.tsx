@@ -3,6 +3,7 @@ import { useMyProfile, useUpdateMyProfile } from '@/api/profile';
 import { QueryFallback } from '@/components/States';
 import { errText } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
+import { Select } from '@/components/ui/Select';
 
 const COUNTDOWNS = ['0', '3', '5', '8', '10', '15', '30'] as const;
 
@@ -32,17 +33,17 @@ export function ConfirmationsCard() {
         <p className="text-sm text-mute">{t('confirmations.note')}</p>
       </div>
       <label className="block text-sm font-semibold">{t('confirmations.show_label')}
-        <select className="input mt-1 w-auto font-normal" disabled={save.isPending} data-testid="confirmations-show" value={show}
+        <Select className="input mt-1 w-auto font-normal" disabled={save.isPending} data-testid="confirmations-show" value={show}
           onChange={(e) => set({ show_confirmations: e.target.value as 'on' | 'off' })}>
           {(['on', 'off'] as const).map((x) => <option key={x} value={x}>{t(`appearance.opt.show_confirmations.${x}`)}</option>)}
-        </select>
+        </Select>
         <span className="block text-xs font-normal text-mute">{t('confirmations.show_hint')}</span>
       </label>
       <label className="block text-sm font-semibold">{t('confirmations.countdown_label')}
-        <select className="input mt-1 w-auto font-normal" disabled={save.isPending} data-testid="confirmations-countdown" value={countdown}
+        <Select className="input mt-1 w-auto font-normal" disabled={save.isPending} data-testid="confirmations-countdown" value={countdown}
           onChange={(e) => set({ confirm_countdown: e.target.value as (typeof COUNTDOWNS)[number] })}>
           {COUNTDOWNS.map((x) => <option key={x} value={x}>{t(`appearance.opt.confirm_countdown.${x}`)}</option>)}
-        </select>
+        </Select>
         <span className="block text-xs font-normal text-mute">{t('confirmations.countdown_hint')}</span>
       </label>
       {save.isError && <p role="alert" className="text-sm text-lateInk" data-testid="confirmations-error">{errText(save.error, t)}</p>}

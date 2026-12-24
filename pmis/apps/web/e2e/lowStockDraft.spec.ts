@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { login } from './helpers';
+import { pickSelect } from './select';
 
 // Low-stock draft purchase request (automation item 3), against the mock layer: EN/light and AR/dark. The Reorder tab flags an item under its level
 // and offers a draft link that opens the new Procurement form with the remark filled.
@@ -9,7 +10,7 @@ for (const c of [{ locale: 'en', theme: 'light' }, { locale: 'ar', theme: 'dark'
     await login(page, 'pm');
     await page.goto('/warehouse');
     await page.getByTestId('wh-tab-reorder').click();
-    await page.getByTestId('wh-rl-add').selectOption({ label: 'ANT-900' });
+    await pickSelect(page, page.getByTestId('wh-rl-add'), { label: 'ANT-900' });
     await page.getByTestId('wh-rl-level').fill('50');
     await page.getByTestId('wh-rl-dialog').getByRole('textbox').last().fill('Keep a buffer');
     await page.getByTestId('wh-rl-dialog-submit').click();

@@ -550,6 +550,12 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/contractor-rules'],
   ['put', '/settings/contractor-rules'],
   ['get', '/settings/resolved'],
+  // C2-9 settings sidebar state (apps/api: settings; users.ui_prefs, no migration)
+  ['get', '/settings/ui-prefs'],
+  ['put', '/settings/ui-prefs'],
+  // C2-7 live values, impact and where-used (apps/api: settings)
+  ['get', '/settings/group-values'],
+  ['get', '/settings/where-used/:key'],
   ['get', '/settings/scoped'],
   ['put', '/settings/scoped'],
   ['delete', '/settings/scoped'],
@@ -2359,6 +2365,10 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/engine/search'],
   ['put', '/settings/engine/value'],
   ['delete', '/settings/engine/value'],
+  // Contract 0.15.10181 (migration 10181): the shipped defaults of the settings (Changed dots)
+  ['get', '/settings/defaults'],
+  ['get', '/settings/system'],
+  ['put', '/settings/system'],
   ['get', '/mailbox/module'],
   ['put', '/mailbox/module'],
   ['get', '/mailbox/account'],

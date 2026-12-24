@@ -17,5 +17,11 @@ export const UI_PREF_OPTIONS = {
   inbox_anchor: ['end-top', 'end-bottom', 'start-top', 'start-bottom'], // 0526: the corner of the floating panel
   show_confirmations: ['on', 'off'], // 9641: confirmation dialogs shown (on) or skipped for bulk actions (off)
   confirm_countdown: ['0', '3', '5', '8', '10', '15', '30'], // 9641: seconds the submit button of a destructive confirmation waits (0 = no delay)
+  settings_default_page: ['start', 'all', 'last'], // 10182: the Settings page opened first (start page, all sections, last section visited)
+  settings_show_goals: ['on', 'off'], // 10182: the goals strip on the Settings start page
+  settings_show_changed_by_others: ['on', 'off'], // 10182: the "changed by others" block on the Settings start page
+  settings_show_changed_dots: ['on', 'off'], // 10182: the Changed dots in the Settings sidebar, section nav and index
+  settings_show_defaults: ['on', 'off'], // 10182: each setting's shipped default shown beside it
+  settings_search_shortcut: ['on', 'off'], // 10182: the '/' shortcut focuses the Settings search
 } as const;
 
