@@ -78,3 +78,11 @@ meeting preparation, Closure conditions, and Benefits follow-up (which
 creates the follow-up entry automatically through the existing create
 action, then notifies). Applied instances enable, disable and delete with
 a reason and audit, exactly as the sector blueprints.
+
+## WBS ownership
+
+`pmo-wbs` is the sole owner of core WBS logic (nodes, graph, levelling,
+structures, sequence and assignment). `pmo-wbs21` is not a duplicate and must
+not be deleted: it is only the AI draft-session/dispatch layer over that core.
+New core WBS rules belong in `pmo-wbs`; draft-session behaviour belongs in
+`pmo-wbs21`.
