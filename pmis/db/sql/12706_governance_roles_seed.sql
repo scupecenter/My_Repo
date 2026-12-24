@@ -19,32 +19,32 @@ CREATE TEMP TABLE _gov_new_role AS
   WITH i AS (
     INSERT INTO public.roles (code, name_en, name_ar, description_en, description_ar, team,
                               default_profile_id, default_all_regions, default_all_modules,
-                              can_hold_matrix_levels, sort, dashboard_tabs)
+                              can_hold_matrix_levels, sort, dashboard_tabs, capabilities, hide_messages_inbox)
     SELECT v.code, v.name_en, v.name_ar, v.desc_en, v.desc_ar, 'none'::"TeamKind",
            (SELECT id FROM public.permission_profiles WHERE code = v.profile),
-           false, false, true, v.sort, v.tabs
+           false, false, v.can_hold, v.sort, v.tabs, v.capabilities, v.hide_inbox
     FROM (VALUES
       ('QA_ASSURANCE', 'QA Assurance', 'ضمان الجودة',
        'Independent quality assurance: reviews, comments and recommends on quality and acceptance; never approves or enters the work it assures.',
        'ضمان جودة مستقل: يراجع ويعلق ويوصي في الجودة والقبول دون اعتماد أو إدخال العمل الذي يضمنه.',
-       'assurance_reviewer', 750, ARRAY['pmo','cw','te']),
+       'assurance_reviewer', 750, ARRAY['pmo','cw','te'], ARRAY['audit_full_reader'], true, false),
       ('BENEFIT_OWNER', 'Benefit Owner', 'مالك المنفعة',
        'Owns benefit realization after closure: reviews benefit evidence and post-closure follow-up; review level, no approval of own evidence.',
        'يملك تحقيق المنافع بعد الإغلاق: يراجع أدلة المنافع والمتابعة بعد الإغلاق بمستوى مراجعة دون اعتماد أدلته.',
-       'reviewer', 760, ARRAY['pmo','cw','te']),
+       'reviewer', 760, ARRAY['pmo','cw','te'], ARRAY[]::text[], false, true),
       ('RISK_MANAGER', 'Risk Manager', 'مدير المخاطر',
        'Owns the risk register: reviews risk decisions and enters risk data (reviewer/data-entry level, no approval) within the assigned scope.',
        'يملك سجل المخاطر: يراجع قرارات المخاطر ويدخل بياناتها بمستوى مراجعة/إدخال دون اعتماد ضمن النطاق المكلف به.',
-       'reviewer', 770, ARRAY['pmo','cw','te']),
+       'reviewer', 770, ARRAY['pmo','cw','te'], ARRAY[]::text[], false, true),
       ('CHANGE_MANAGER', 'Change Manager', 'مدير التغيير',
        'Owns change control: reviews change decisions and enters change data (reviewer/data-entry level, no approval) within the assigned scope.',
        'يملك ضبط التغيير: يراجع قرارات التغيير ويدخل بياناتها بمستوى مراجعة/إدخال دون اعتماد ضمن النطاق المكلف به.',
-       'reviewer', 780, ARRAY['pmo','cw','te']),
+       'reviewer', 780, ARRAY['pmo','cw','te'], ARRAY[]::text[], false, true),
       ('SUPPLIER_VIEWER', 'Supplier Viewer', 'مشاهد المورد',
        'Supplier counterpart, read-only: views deliverables and contractor records only inside the projects named on the assignment and held by membership; no entry, no approval, no export by default.',
        'نظير المورد للقراءة فقط: يطلع على المخرجات وسجلات المقاولين داخل المشاريع المسماة في التكليف والمشمولة بالعضوية فقط دون إدخال أو اعتماد أو تصدير افتراضيًا.',
-       'viewer', 790, ARRAY['cw','te'])
-    ) AS v(code, name_en, name_ar, desc_en, desc_ar, profile, sort, tabs)
+       'viewer', 790, ARRAY['cw','te'], ARRAY[]::text[], false, true)
+    ) AS v(code, name_en, name_ar, desc_en, desc_ar, profile, sort, tabs, capabilities, hide_inbox, can_hold)
     WHERE EXISTS (SELECT 1 FROM public.permission_profiles WHERE code = v.profile)
     ON CONFLICT (code) DO NOTHING RETURNING id, code)
   SELECT id, code FROM i;
@@ -79,3 +79,69 @@ SELECT 'governance_roles_seed_applied', 'workflow', NULL,
                           'note', 'QA_ASSURANCE, BENEFIT_OWNER, RISK_MANAGER, CHANGE_MANAGER, SUPPLIER_VIEWER seeded as least-privilege assignable templates; PMO_MANAGER and SPONSOR already existed (12311) and were not re-seeded.'),
        'Standard governance roles seed (migration 12706).'
 WHERE NOT EXISTS (SELECT 1 FROM public.audit_log WHERE action = 'governance_roles_seed_applied');
+
+-- QA_ASSURANCE independence (Gemini 15:17): Read + Audit + Escalate only.
+-- assurance_reviewer grants no approve/create/edit/delete (asserted in tests);
+-- audit_full_reader reads the whole audit log; can_hold_matrix_levels=false so QA
+-- never sits in an approval matrix; hide_messages_inbox defaults true and remains
+-- admin-editable from Settings (roles.service patch). In committee QA sits as
+-- presenter/observer, which steering roleVotes() already excludes from voting.
+-- Critical-violation escalation bypasses the PM: one Outbox event straight to the
+-- enabled Project Board (scope_kind='project' for the project) or, absent one, the
+-- global Steering Committee. Only an active QA_ASSURANCE holder (or system admin)
+-- may raise it; dedupe makes a repeat raise fire nothing twice.
+CREATE OR REPLACE FUNCTION public.qa_assurance_escalate_critical(
+  p_project_id uuid, p_subject jsonb, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE
+  actor uuid := public.app_actor();
+  proj_code text; committee public.steering_committees; subj jsonb; dedupe text;
+BEGIN
+  IF actor IS NULL OR NOT (
+       public.app_user_is_system_admin(actor)
+       OR EXISTS (SELECT 1 FROM public.user_role_assignments a
+                    JOIN public.roles r ON r.id = a.role_id
+                   WHERE a.user_id = actor AND r.code = 'QA_ASSURANCE'
+                     AND a.valid_from <= now()
+                     AND (a.valid_to IS NULL OR a.valid_to >= now()))) THEN
+    RAISE EXCEPTION 'qa_assurance_escalate_critical: an active QA_ASSURANCE holder required'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF p_project_id IS NULL OR length(btrim(coalesce(p_reason, ''))) < 3 THEN
+    RAISE EXCEPTION 'qa_assurance_escalate_critical: project and reason required'
+      USING ERRCODE = 'invalid_parameter_value';
+  END IF;
+  SELECT code INTO proj_code FROM public.projects WHERE id = p_project_id;
+  IF proj_code IS NULL THEN
+    RAISE EXCEPTION 'qa_assurance_escalate_critical: unknown project'
+      USING ERRCODE = 'invalid_parameter_value';
+  END IF;
+  SELECT * INTO committee FROM public.steering_committees c
+   WHERE c.enabled AND (
+           (c.scope_kind = 'project' AND c.project_code = proj_code)
+        OR (c.scope_kind = 'global'))
+   ORDER BY (c.scope_kind = 'project') DESC, c.created_at
+   LIMIT 1;
+  subj := coalesce(p_subject, '{}'::jsonb) || jsonb_build_object(
+    'project_id', p_project_id, 'project_code', proj_code,
+    'severity', 'critical', 'raised_by_role', 'QA_ASSURANCE',
+    'bypass_pm', true, 'reason', btrim(p_reason),
+    'target_committee_id', committee.id,
+    'target_scope_kind', committee.scope_kind);
+  dedupe := 'qa-critical:' || coalesce(nullif(btrim(subj ->> 'occurrence_key'), ''),
+                                       p_project_id::text || ':' || md5(btrim(p_reason)));
+  RETURN jsonb_build_object(
+    'target_committee_id', committee.id, 'target_scope_kind', committee.scope_kind,
+    'bypass_pm', true,
+    'emit', public.automation_emit_event('quality', 'qa_critical_violation', subj, dedupe));
+END $$;
+DO $$
+BEGIN
+  BEGIN ALTER FUNCTION public.qa_assurance_escalate_critical(uuid, jsonb, text) OWNER TO pmis_definer;
+  EXCEPTION WHEN OTHERS THEN NULL; END;
+  REVOKE ALL ON FUNCTION public.qa_assurance_escalate_critical(uuid, jsonb, text) FROM PUBLIC;
+  GRANT EXECUTE ON FUNCTION public.qa_assurance_escalate_critical(uuid, jsonb, text) TO pmis_definer;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION public.qa_assurance_escalate_critical(uuid, jsonb, text) TO pmis_app;
+  END IF;
+END $$;

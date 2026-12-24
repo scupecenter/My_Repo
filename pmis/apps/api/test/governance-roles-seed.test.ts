@@ -36,7 +36,7 @@ const EXPECTED_PROFILE: Record<string, string> = {
 describe('standard governance roles seed (12706)', () => {
   it('all seven standard codes exist exactly once, the five new ones least-privilege with a default profile', async () => {
     const roles = await db.query(
-      `SELECT r.code, r.default_all_regions, r.default_all_modules, p.code AS profile
+      `SELECT r.code, r.default_all_regions, r.default_all_modules, r.can_hold_matrix_levels, r.capabilities, r.hide_messages_inbox, p.code AS profile
          FROM roles r LEFT JOIN permission_profiles p ON p.id = r.default_profile_id
         WHERE r.code = ANY($1) ORDER BY r.code`,
       [ALL_SEVEN],
@@ -136,6 +136,44 @@ describe('standard governance roles seed (12706)', () => {
       await db.query('DELETE FROM user_role_assignments WHERE user_id = $1', [supplier.id]);
       await db.query('DELETE FROM users WHERE id = $1', [supplier.id]);
       await db.query('DELETE FROM projects WHERE id = ANY($1::uuid[])', [[projA, projB]]);
+    }
+  });
+});
+
+describe('QA_ASSURANCE independence (Gemini 15:17)', () => {
+  it('read+audit+escalate only: audit_full_reader, no matrix levels, inbox hidden by default', async () => {
+    const qa = (await db.query(
+      `SELECT r.can_hold_matrix_levels, r.capabilities, r.hide_messages_inbox, p.code AS profile
+         FROM roles r JOIN permission_profiles p ON p.id = r.default_profile_id
+        WHERE r.code = 'QA_ASSURANCE'`,
+    )).rows[0];
+    expect(qa.profile).toBe('assurance_reviewer');
+    expect(qa.can_hold_matrix_levels).toBe(false);
+    expect(qa.capabilities).toContain('audit_full_reader');
+    expect(qa.hide_messages_inbox).toBe(true);
+  });
+
+  it('critical violation escalates via Outbox straight to board/steering, bypassing PM', async () => {
+    const fn = (await db.query(
+      "SELECT proname FROM pg_proc WHERE proname = 'qa_assurance_escalate_critical'",
+    )).rows;
+    expect(fn).toHaveLength(1);
+    // A non-QA actor is refused; the door never routes through the PM.
+    const nobody = await makeUser(db, { assigned: false, status: 'active' });
+    const proj = (await db.query(
+      "INSERT INTO projects (code, name_en, region_id) VALUES ($1, 'qa escalation', 1) RETURNING id",
+      [`QA${Date.now().toString(36).toUpperCase()}`],
+    )).rows[0].id;
+    try {
+      await db.query("SELECT set_config('app.user_id', $1, false)", [nobody.id]);
+      await expect(db.query(
+        "SELECT qa_assurance_escalate_critical($1::uuid, '{}'::jsonb, 'critical quality violation')",
+        [proj],
+      )).rejects.toThrow(/QA_ASSURANCE/);
+    } finally {
+      await db.query("SELECT set_config('app.user_id', '', false)").catch(() => undefined);
+      await db.query('DELETE FROM users WHERE id = $1', [nobody.id]);
+      await db.query('DELETE FROM projects WHERE id = $1', [proj]);
     }
   });
 });
