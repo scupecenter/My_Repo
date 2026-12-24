@@ -1,5 +1,5 @@
--- 99970_erp_item_mirror (contract 0.15.12316, FT-34): the ERP item-master mirror, off by default.
--- Mirror: apps/api/prisma/migrations/99970_erp_item_mirror/migration.sql (kept identical).
+-- 999501_erp_item_mirror (contract 0.15.12316, FT-34): the ERP item-master mirror, off by default.
+-- Mirror: apps/api/prisma/migrations/999501_erp_item_mirror/migration.sql (kept identical).
 -- Direct activation only: a System Admin enters the ERP base URL and secret in Settings > External
 -- integrations (kind `erp`, secret sealed and never returned), tests the connection, and enables it.
 -- No environment variable, no code and no restart are needed at the customer. The interval, the
