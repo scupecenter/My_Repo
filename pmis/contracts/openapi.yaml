@@ -22622,6 +22622,7 @@ paths:
       tags: [settings]
       operationId: saveAutomationTowerSettings
       summary: Save unified rule-engine switches, priorities and silent-failure thresholds (admin.settings edit, reason, audited)
+      description: Saves the tower switches (enabled, silent-failure detection, admin notification), the stale thresholds and scan interval, and each rule engine's enabled flag and priority. Requires admin.settings edit and a reason; the change is audited.
       requestBody:
         required: true
         content: {application/json: {schema: {type: object, required: [reason, settings], properties: {reason: {type: string, minLength: 3, maxLength: 1000}, settings: {type: object, additionalProperties: true}}}}}
@@ -22635,6 +22636,7 @@ paths:
       tags: [settings]
       operationId: toggleAutomationTowerJob
       summary: Switch a registered job or loop on or off (admin.settings edit, reason, audited)
+      description: Activates or deactivates one registered automation job or loop by its code. Requires admin.settings edit and a reason; the change is audited.
       requestBody:
         required: true
         content: {application/json: {schema: {type: object, required: [reason, code, is_active], properties: {reason: {type: string, minLength: 3, maxLength: 1000}, code: {type: string}, is_active: {type: boolean}}}}}
@@ -22648,6 +22650,7 @@ paths:
       tags: [settings]
       operationId: retryAutomationTowerJob
       summary: Retry a registered job now (admin.settings edit, reason, audited)
+      description: Runs one registered automation job immediately by its code, outside its normal cadence. Requires admin.settings edit and a reason; the run is audited.
       requestBody:
         required: true
         content: {application/json: {schema: {type: object, required: [reason, code], properties: {reason: {type: string, minLength: 3, maxLength: 1000}, code: {type: string}}}}}
@@ -22661,6 +22664,7 @@ paths:
       tags: [settings]
       operationId: runAutomationTowerSilentScan
       summary: Run the silent-failure scan now (admin.settings edit, reason, audited)
+      description: Runs the silent-failure scan immediately, checking job heartbeats and connector freshness against the saved thresholds. Requires admin.settings edit and a reason; the scan is audited.
       requestBody:
         required: true
         content: {application/json: {schema: {type: object, required: [reason], properties: {reason: {type: string, minLength: 3, maxLength: 1000}}}}}
