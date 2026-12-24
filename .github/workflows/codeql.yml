@@ -1,9 +1,11 @@
 # CodeQL with the security-extended query suite (SEC-CODEQL-EXTENDED, audit 2026-12-08).
 # Runs in its own workflow on free ubuntu-latest runners as a blocking gate (TEST2-39):
 # continue-on-error was removed on 2026-12-18, so a failing Analyze job fails the workflow run.
-# The three Analyze contexts become required status checks once this carrier merges and open
-# carriers have been restacked past 2026-12-08 (see .github/BRANCH_PROTECTION.md item 15);
-# requiring them earlier would hang carriers whose branch does not carry this file at all.
+# The three Analyze contexts are not required status checks and this
+# workflow does not run on pull requests (owner decision 2026-12-22:
+# pull requests run only the 8 required checks; see
+# .github/BRANCH_PROTECTION.md). It runs on every push to main and
+# nightly; a red run on main is a repair item.
 # Results land in the Security > Code scanning tab. Replaces the default setup (disabled 2026-12-08 so the two do not run side by side).
 name: "CodeQL (security-extended)"
 
