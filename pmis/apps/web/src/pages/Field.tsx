@@ -20,6 +20,8 @@ import { useToast } from '@/components/Toast';
 import { enqueue, labelOf, newActionId, snapshotFresh, type FieldAction, type FieldStore } from '@/lib/fieldOutbox';
 import { fieldStoreFor } from '@/lib/fieldStore';
 import { registerFieldOfflineSenders } from '@/lib/fieldOffline';
+import { registerOfflineFirstSender } from '@/lib/offlineFirst';
+import { SyncStatusPanel } from '@/components/SyncStatusPanel';
 import { conflictInboxItem, planOfflineConflictRecovery, resolveConflictInboxItem, type ConflictChoice } from '@/lib/offlineConflictRecovery';
 import { apiSender, requeue, syncOutbox } from '@/lib/fieldSync';
 import { useWeatherForecast } from '@/api/weather';
@@ -108,7 +110,7 @@ export function Field() {
   const setSiteId = (v: string | null) => { setSiteChoice(v); try { if (v) localStorage.setItem(siteKey, v); else localStorage.removeItem(siteKey); localStorage.removeItem(legacySiteKey); } catch { /* storage may be blocked */ } };
   const syncing = useRef(false);
   // FT-01: the senders of the offline record / task-completion kinds (lib/fieldOffline.ts).
-  useEffect(() => { registerFieldOfflineSenders(); }, []);
+  useEffect(() => { registerFieldOfflineSenders(); registerOfflineFirstSender(); }, []);
 
   const reload = useCallback(async () => { if (store) setQueue(await store.list()); }, [store]);
   const sync = useCallback(async () => {
@@ -339,6 +341,7 @@ export function Field() {
           <span className="chip bg-card text-ink" data-testid="field-waiting">{waiting}</span>
           <button type="button" className="btn ms-auto" disabled={!online || !waiting} onClick={() => void sync()} data-testid="field-sync"><RefreshCw size={14} aria-hidden />{t('field.sync_now')}</button>
         </div>
+        <SyncStatusPanel queue={queue} online={online} />
         {queue.filter((a) => a.state !== 'done').length === 0 && <p className="text-sm text-mute">{t('field.queue_empty')}</p>}
         {queue.filter((a) => a.state !== 'done').map((a) => (
           <div key={a.id} className="flex flex-wrap items-center gap-2 border-t border-line pt-2 text-sm" data-testid={`field-action-${a.state}`}>

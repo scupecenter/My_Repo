@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: Telecom Site Delivery Workspace EPM API
-  version: 0.15.12701
+  version: 0.15.999655
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.999655 (2026-12-24, item 85, migration 999655, mirror `db/sql/999655_mobile_offline_first.sql`): offline-first mobile sync for daily plan and field registers (quality, permits_hse, field_assignments) over the existing encrypted device queue: client_op_id idempotency ledger, delta-sync cursor, remote revoke/wipe, settings-engine conflict policy (manual_review default, flag OFF), sync-status UI, mobile.sync_completed/sync_conflict/sync_failed through the one Outbox, unified conflict-review task with no silent write. Additive.
     - 0.15.12701 (2026-12-23, migration 12701, mirror `db/sql/12701_auto02_04_automation_suite.sql`): AUTO-02 predictive SLA alerts (configurable lead hours, default 48/24, PTW/HSE/DLP/PMO-gate sources, existing Teams/Slack/in-app channels, signed single-use one-tap approval), AUTO-03 zero-touch signed compliance PDF packs on committee/stage-gate/project-closure decisions (minutes, attendance, decision, approval chain, audit), AUTO-04 nightly PMIS/ERP/Jira reconciliation reported only on difference. All off by default, settings in Settings > Alerts > Automation suite, Jira token sealed write-only. Additive.
     - 0.15.10140 (2026-12-22): Report visibility (migration 10140, mirror `db/sql/10140_report_visibility.sql`). Additive. Role visibility + PMO-type depth + single-engine reconciliation: `GET /reports/visibility` (memberships with per-portfolio depth, live type profile, role depths), `GET /reports/visibility/depth`, `GET /reports/visibility/reconciliation`, `POST /reports/visibility/reconciliation/runs`, `POST /reports/visibility/reconciliation/register`, `PUT /reports/visibility/roles/{level}`, `POST /reports/visibility/members`, `GET /reports/visibility/metrics/{key}/value` (the one PMO-09 dictionary door). New schemas ReportVisibility, PmoTypeDepth, RoleDepth, ReconciliationItem, ReconcileResult.
     - 0.15.99995 (2026-12-22, migration 99981, mirror `db/sql/99981_durable_job_queue.sql`): the one durable job engine on PostgreSQL, no Redis: `durable_jobs` queue with atomic FOR UPDATE SKIP LOCKED claim across worker processes, transactional enqueue with a unique (queue, idempotency_key), lease + heartbeat + claim-token fencing, restart recovery on lease expiry, exponential-backoff retry, dead letter with audit, admin alert and audited requeue, pg_notify wake-up with polling fallback, job_registry code durable_jobs seeded ON. No new path, operation, permission key or role; the existing loops keep their doors.
@@ -31604,6 +31605,146 @@ paths:
                         enabled: {type: boolean}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /connect-mobile/offline/replay:
+    post:
+      tags: [me]
+      operationId: replayMobileOfflineOps
+      summary: Replay queued offline-first operations (999655, item 85)
+      description: |
+        999655 (item 85). Offline-first queue for daily_plan, quality, permits_hse and field_assignments over the
+        encrypted device store. Each op carries client_op_id (idempotency: a replay returns the first answer and
+        applies nothing twice); ops apply through the existing register / daily-plan doors. A version conflict
+        follows the settings-engine policy mobile.offline_sync (manual_review default: unified review task, both
+        versions kept, no silent write; server_wins / last_write_wins only with auto_resolve). Events
+        mobile.sync_completed / sync_conflict / sync_failed go through the automation outbox. OFF by default.
+      x-db-path: mobile_offline_op_claim
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [batch_id, ops]
+              properties:
+                device_id: {type: string, minLength: 1, maxLength: 128}
+                batch_id: {type: string, minLength: 1, maxLength: 128}
+                ops:
+                  type: array
+                  minItems: 1
+                  maxItems: 200
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [client_op_id, kind]
+                    properties:
+                      client_op_id: {type: string, minLength: 1, maxLength: 128}
+                      kind: {type: string, enum: [register_create, register_edit, daily_plan_add_site, daily_plan_save_row]}
+                      register_key: {type: string, enum: [quality, permits_hse, field_assignments]}
+                      target_record_id: {type: string, maxLength: 128}
+                      base_version: {type: integer, minimum: 0}
+                      client_updated_at: {type: string, maxLength: 64}
+                      payload: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: One answer per op (done, conflict, attention, failed; replayed when deduped), plus batch counts.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /connect-mobile/offline/delta:
+    get:
+      tags: [me]
+      operationId: mobileOfflineDelta
+      summary: Delta sync since an opaque cursor (999655, item 85)
+      description: Changes in quality, permits_hse, field_assignments and daily plans since the cursor (region-readable only); the cursor advances per device. OFF by default.
+      x-db-path: mobile_offline_delta
+      parameters:
+        - {name: device_id, in: query, schema: {type: string, maxLength: 128}}
+        - {name: cursor, in: query, schema: {type: string, maxLength: 200}}
+      responses:
+        '200': {description: Items page, next cursor and has_more.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /connect-mobile/offline/status:
+    get:
+      tags: [me]
+      operationId: mobileOfflineStatus
+      summary: Offline-first sync status (999655, item 85)
+      description: Flag and conflict policy, device revoke/wipe state, op counts, open conflict reviews, cursor and last op time. Read-only; answers while the flag is OFF.
+      x-db-path: mobile_offline_status
+      parameters:
+        - {name: device_id, in: query, schema: {type: string, maxLength: 128}}
+      responses:
+        '200': {description: Sync status summary.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /connect-mobile/offline/reviews:
+    get:
+      tags: [me]
+      operationId: mobileConflictReviews
+      summary: Open unified conflict-review tasks (999655, item 85)
+      description: The caller's open conflict reviews with local payload and server snapshot side by side.
+      x-db-path: mobile_conflict_reviews_json
+      responses:
+        '200': {description: Open review tasks.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /connect-mobile/offline/reviews/{id}/resolve:
+    post:
+      tags: [me]
+      operationId: resolveMobileConflictReview
+      summary: Resolve a conflict review by explicit choice (999655, item 85)
+      description: choice mine, theirs or merge. Records the human decision only; mine re-queues through the normal edit door. No silent target write.
+      x-db-path: mobile_conflict_review_resolve
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [choice]
+              properties:
+                choice: {type: string, enum: [mine, theirs, merge]}
+      responses:
+        '200': {description: The resolved review and whether to re-queue.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /connect-mobile/offline/devices/revoke:
+    post:
+      tags: [me]
+      operationId: remoteRevokeMobileDevice
+      summary: Remote revoke and optional wipe of a device (999655, item 85)
+      description: The owner, or a settings admin for another user. Revoke stops replay and delta at once; wipe is executed by the device store on next contact and acknowledged. Reason required, audited.
+      x-db-path: mobile_device_remote_revoke
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [device_id, reason]
+              properties:
+                user_id: {type: string, format: uuid}
+                device_id: {type: string, minLength: 1, maxLength: 128}
+                wipe: {type: boolean}
+                reason: {type: string, minLength: 3, maxLength: 500}
+      responses:
+        '200': {description: Revoked, with wipe_requested when asked.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /connect-mobile/offline/devices/{deviceId}/wipe-ack:
+    post:
+      tags: [me]
+      operationId: ackMobileDeviceWipe
+      summary: Acknowledge a remote wipe (999655, item 85)
+      description: The device confirms its encrypted store was erased.
+      x-db-path: mobile_device_wipe_ack
+      parameters:
+        - {name: deviceId, in: path, required: true, schema: {type: string, maxLength: 128}}
+      responses:
+        '200': {description: Wipe acknowledgement state.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
   /connect-mobile/sync/actions:
     post:
       tags: [me]
