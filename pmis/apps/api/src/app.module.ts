@@ -458,6 +458,7 @@ import { CompanyRecordsService } from './contractors/company-records.service';
 import { PortalController } from './contractors/portal.controller'; // 12730 contractors/vendors portal workspace
 import { PortalService } from './contractors/portal.service'; // 12730
 import { ContractorPerformanceService } from './contractors/contractor-performance.service';
+import { GatewayAutomationService } from './contractors/gateway-automation.service';
 import { ExportsController } from './exports/exports.controller';
 import { MasterExportService } from './exports/master-export.service';
 import { WeeklyPackService } from './exports/weekly-pack.service';
@@ -759,7 +760,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       MasterImportService, MappingService,
       ContractorsService, ExternalGatewayService, PortalService,
       CompanyRecordsService, CompanyOnboardingService,
-      ContractorPerformanceService,
+      ContractorPerformanceService, GatewayAutomationService,
       CompanyScoreService,
       ...REPORTS_PROVIDERS, // Report Center area (reports.providers)
       ReportVisibilityService, // 10140 report visibility

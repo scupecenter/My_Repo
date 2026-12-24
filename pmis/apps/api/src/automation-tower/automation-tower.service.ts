@@ -15,6 +15,7 @@ import { JobRegistryService } from '../jobs/job-registry.service';
 import { JobRunsService } from '../jobs/job-runs.service';
 import { JobsService } from '../jobs/jobs.service';
 import { classifyConnector, classifyJob, healthWord, type JobSubject } from './silent-failure';
+import { GatewayAutomationService } from '../contractors/gateway-automation.service';
 import {
   normalizeRule, normalizeTowerSettings, orderedEngines, retryableCodes, RULE_ENGINE_ADAPTERS,
   type RuleEngineKey, type TowerSettings,
@@ -69,6 +70,7 @@ export class AutomationTowerService {
     private readonly jobs: JobsService,
     private readonly flows: AutomationFlowsService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly gateway: GatewayAutomationService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -162,6 +164,9 @@ export class AutomationTowerService {
       settings, can_edit: registry.can_edit === true, registry_version: registry.version ?? null,
       health: healthWord(settings, alerts.open),
       engines, jobs, connectors, escalation, silent_alerts: alerts,
+      // Contractors/vendors gateway (carrier 3): outbox health read through the
+      // existing tower scan — no gateway cron, no second store.
+      contractors_gateway: await this.gateway.towerSummary(),
       summary: {
         jobs_total: jobs.length, jobs_active: jobs.filter((j) => j.is_active).length,
         jobs_stale: jobs.filter((j) => j.alerts.length > 0).length,
