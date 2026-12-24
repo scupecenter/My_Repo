@@ -22,7 +22,7 @@ describe('External integrations settings fields', () => {
     expect(keys('google_meet')).toEqual(expect.arrayContaining(['client_id', 'calendar_id', 'organizer_email', 'timezone', 'send_updates']));
     expect(keys('slack')).toContain('channel');
     expect(keys('zoom')).toEqual(expect.arrayContaining(['auth_mode', 'account_id', 'client_id']));
-    // SharePoint / OneDrive (99977): tenant/client/auth/cloud plus the site or drive target.
+    // SharePoint / OneDrive (99966): tenant/client/auth/cloud plus the site or drive target.
     expect(keys('sharepoint')).toEqual(expect.arrayContaining(['tenant_id', 'client_id', 'auth_mode', 'cloud', 'site_hostname', 'site_path']));
     expect(keys('onedrive')).toEqual(expect.arrayContaining(['tenant_id', 'client_id', 'auth_mode', 'cloud', 'user_principal_name']));
     // Point 22: library choice, default folder templates and the full two-way sync rules.

@@ -77,7 +77,7 @@ import { GithubAdminController } from './github-admin.controller';
 import { InboundAdminController } from './inbound-admin.controller';
 import { ErpAdminController } from './erp-admin.controller';
 import { ExternalSettingsController } from './external-settings.controller';
-import { M365FilesController } from './m365-files-settings.controller'; // 99977 sharepoint/onedrive (own line)
+import { M365FilesController } from './m365-files-settings.controller'; // 99966 sharepoint/onedrive (own line)
 import { SlackSettingsController } from './slack-settings.controller';
 import { TeamsSettingsController } from './teams-settings.controller';
 import { ZoomSettingsController } from './zoom-settings.controller';

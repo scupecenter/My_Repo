@@ -104,7 +104,7 @@ const CHUNK_BYTES = 5 * 1024 * 1024; // multiple of 320 KiB, as Graph upload ses
 interface TokenCache { token: string; expiresAt: number; fingerprint: string }
 
 /**
- * SharePoint / OneDrive (migration 99977) on the external-integrations framework (4296):
+ * SharePoint / OneDrive (migration 99966) on the external-integrations framework (4296):
  * off by default, a System Admin enters tenant/client/site-or-drive/root-folder/sharing
  * settings plus the encrypted secret envelope and flips the toggle — activation only.
  * OAuth is Microsoft Graph (client-credentials app-only, or delegated refresh token);

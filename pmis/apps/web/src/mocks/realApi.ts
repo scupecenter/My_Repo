@@ -2045,7 +2045,7 @@ export const REAL_API_AUTH_USERS = [
   // Team chat (migration 9619).
   ['post', '/settings/integrations/external/teams/notify'],
   ['get', '/settings/integrations/external/teams/messages'],
-  // SharePoint / OneDrive files (migration 99977).
+  // SharePoint / OneDrive files (migration 99966).
   ['post', '/settings/integrations/external/:kind/files/test'],
   ['get', '/settings/integrations/external/:kind/files/status'],
   ['get', '/settings/integrations/external/:kind/files/items'],

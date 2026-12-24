@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, Header, HttpCode, Param, Patch, Post, Qu
 import { M365FilesService } from '../integrations/m365-files.service';
 
 /**
- * SharePoint / OneDrive files (migration 99977; System Admin): connection test, files and
+ * SharePoint / OneDrive files (migration 99966; System Admin): connection test, files and
  * folders, copy/move/rename/delete, permissions, sharing links, record links and the
  * decision-document link. Kind is 'sharepoint' or 'onedrive'; off until an admin enables it.
  */

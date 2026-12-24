@@ -58,7 +58,7 @@ const configSchema = z.object({
   approval_type: z.number().int().min(0).max(2).optional(),
   registration_required: z.boolean().optional(),
   ...adoptedConfigShape,
-  // Teams Graph (99986) + Google Meet (99989) + Microsoft 365 files (99977): ids are data,
+  // Teams Graph (99986) + Google Meet (99989) + Microsoft 365 files (99966): ids are data,
   // secrets live in the sealed secret envelope. Sovereign clouds are an enum, never a free URL.
   notify_on: z.array(z.enum(['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published', 'meeting_created', 'meeting_cancelled', 'meeting_decision', 'minutes_ready', 'recording_ready', 'transcript_ready'])).max(20).optional(),
   message_format: z.enum(['card', 'text']).optional(),
@@ -485,7 +485,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     }
   }
 
-  /** Framework access for sibling connectors (Microsoft 365 files, migration 99977): the stored
+  /** Framework access for sibling connectors (Microsoft 365 files, migration 99966): the stored
    *  setting with its decrypted secret, and the audited database door. Same checks as internal use. */
   integrationSetting(kind: ExtKind): Promise<{ enabled: boolean; config: Json; secret: string | null }> {
     return this.setting(kind);
@@ -495,7 +495,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     return this.door(sql);
   }
 
-  /** Scheduled-job access (migration 99977): the signed m365_files job reads the setting
+  /** Scheduled-job access (migration 99966): the signed m365_files job reads the setting
    *  through its own database door; no person and no request transaction are involved. */
   async integrationSettingForJob(kind: ExtKind, job: string): Promise<{ enabled: boolean; config: Json; secret: string | null }> {
     const r = await this.doorJob(Prisma.sql`SELECT m365_job_setting(${kind}::text) AS r`, job);
