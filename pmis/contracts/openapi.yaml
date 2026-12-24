@@ -30949,6 +30949,8 @@ paths:
       operationId: getSupportTicket
       summary: One ticket with attachments, deliveries and events (0.15.99968)
       x-db-path: support_ticket_get
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
         '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -30962,6 +30964,8 @@ paths:
       operationId: transitionSupportTicket
       summary: Move a ticket draft to sent to acknowledged to in_progress to resolved to closed (0.15.99968)
       x-db-path: support_ticket_transition
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       requestBody:
         required: true
         content: {application/json: {schema: {type: object, additionalProperties: true}}}
@@ -30978,6 +30982,8 @@ paths:
       operationId: addSupportTicketAttachment
       summary: Add a magic-byte checked, virus-scanned attachment (0.15.99968)
       x-db-path: support_ticket_attachment_add
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       requestBody:
         required: true
         content: {application/json: {schema: {type: object, additionalProperties: true}}}
@@ -30994,6 +31000,8 @@ paths:
       operationId: deliverSupportTicket
       summary: Deliver by email, webhook, air-gapped file or multi (0.15.99968)
       x-db-path: support_delivery_record
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       requestBody:
         required: true
         content: {application/json: {schema: {type: object, additionalProperties: true}}}
@@ -31084,6 +31092,8 @@ paths:
       operationId: revokeBreakGlass
       summary: Revoke a break-glass session and its grant instantly (0.15.99968)
       x-db-path: break_glass_revoke
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
         '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
