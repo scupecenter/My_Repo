@@ -30,6 +30,27 @@ import { classifyBuildToken } from '../security-completion/build-dispatch-policy
 // online-only, push payloads IDs-only, central notifications unit topics, iOS IPA) are literals here, so a save
 // cannot weaken them. Unknown keys are refused, never silently dropped.
 
+/** One role interface of the contract: tab order and start route are confined to the role's own tabs. */
+const MOBILE_TAB_ROUTES: Record<string, string> = {
+  field: '/field', my_work: '/my-work', sites: '/sites', inbox: '/inbox', approvals: '/approvals',
+  dashboard: '/dashboard', steering_committee: '/steering-committee', portal: '/portal',
+  connect: '/connect/chat', attendance: '/attendance',
+};
+function mobileRoleInterface(
+  tabs: readonly string[],
+  defaults: { enabled: boolean; tabOrder: string[]; startRoute: string; executivePulse: boolean; geofenceQcEnabled: boolean; offlineEnabled: boolean },
+) {
+  return z.object({
+    enabled: z.boolean(),
+    tabOrder: z.array(z.enum(tabs as [string, ...string[]])).min(1).max(tabs.length)
+      .refine((v) => new Set(v).size === v.length, 'tab order must not repeat a tab'),
+    startRoute: z.enum(tabs.map((t) => MOBILE_TAB_ROUTES[t]) as [string, ...string[]]),
+    executivePulse: z.boolean(),
+    geofenceQcEnabled: z.boolean(),
+    offlineEnabled: z.boolean(),
+  }).strict().default(defaults as never);
+}
+
 const settingsContract = z.object({
   enabled: z.boolean(),
   killSwitch: z.boolean(),
@@ -111,6 +132,34 @@ const settingsContract = z.object({
     knowledgeEnabled: z.boolean(),
     weatherEnabled: z.boolean(),
   }).strict(),
+  // Role-aware companion interfaces (Master decision 557, items 104-117): the
+  // same roles, fields and defaults as the settings contract in
+  // apps/connectmobile/src/settings.ts and apps/web/src/api/connectMobile.ts.
+  // Optional with defaults so a stored value from before this section still
+  // saves; every interface stays off until an admin enables it.
+  interfaces: z.object({
+    field: mobileRoleInterface(['field', 'my_work', 'sites', 'inbox', 'connect', 'attendance'], {
+      enabled: false, tabOrder: ['field', 'my_work', 'sites', 'inbox'], startRoute: '/field',
+      executivePulse: false, geofenceQcEnabled: true, offlineEnabled: true,
+    }),
+    contractor: mobileRoleInterface(['portal', 'sites', 'inbox'], {
+      enabled: false, tabOrder: ['portal', 'sites', 'inbox'], startRoute: '/portal',
+      executivePulse: false, geofenceQcEnabled: false, offlineEnabled: false,
+    }),
+    reviewer: mobileRoleInterface(['approvals', 'inbox', 'my_work', 'dashboard', 'sites'], {
+      enabled: false, tabOrder: ['approvals', 'inbox', 'my_work', 'dashboard'], startRoute: '/approvals',
+      executivePulse: false, geofenceQcEnabled: false, offlineEnabled: false,
+    }),
+    executive: mobileRoleInterface(['dashboard', 'steering_committee', 'approvals', 'inbox', 'my_work'], {
+      enabled: false, tabOrder: ['dashboard', 'steering_committee', 'approvals', 'inbox'], startRoute: '/dashboard',
+      executivePulse: true, geofenceQcEnabled: false, offlineEnabled: false,
+    }),
+  }).strict().default({
+    field: { enabled: false, tabOrder: ['field', 'my_work', 'sites', 'inbox'], startRoute: '/field', executivePulse: false, geofenceQcEnabled: true, offlineEnabled: true },
+    contractor: { enabled: false, tabOrder: ['portal', 'sites', 'inbox'], startRoute: '/portal', executivePulse: false, geofenceQcEnabled: false, offlineEnabled: false },
+    reviewer: { enabled: false, tabOrder: ['approvals', 'inbox', 'my_work', 'dashboard'], startRoute: '/approvals', executivePulse: false, geofenceQcEnabled: false, offlineEnabled: false },
+    executive: { enabled: false, tabOrder: ['dashboard', 'steering_committee', 'approvals', 'inbox'], startRoute: '/dashboard', executivePulse: true, geofenceQcEnabled: false, offlineEnabled: false },
+  }),
   server: z.object({
     productionUrl: z.string().trim().max(500).refine((v) => v === '' || /^https:\/\/[^\s/]+$/.test(v), 'https origin only'),
     apiPath: z.string().trim().max(100).regex(/^\/[A-Za-z0-9._~/-]*$/),
@@ -391,6 +440,32 @@ export class ConnectMobileService {
     } catch (e) {
       throw mapDbError(e) ?? e;
     }
+  }
+
+  /**
+   * The narrow read every signed-in person (guest contractor included) may
+   * make to learn which role interface, tabs and start route apply to them:
+   * only the switches the shell enforces, never the release/signing/push-key
+   * metadata the full settings state carries. Defaults mirror the contract
+   * (all interfaces off) when nothing is stored yet.
+   */
+  async interfaceState(): Promise<Record<string, unknown>> {
+    const state = await this.featuresState();
+    const settings = (state.settings ?? {}) as Record<string, unknown>;
+    const section = (name: string): Record<string, unknown> => {
+      const v = settings[name];
+      return v !== null && typeof v === 'object' ? (v as Record<string, unknown>) : {};
+    };
+    return {
+      enabled: settings.enabled === true || state.enabled === true,
+      kill_switch: settings.killSwitch === true,
+      interfaces: section('interfaces'),
+      employee: section('employee'),
+      connect: section('connect'),
+      notifications: { pushEnabled: section('notifications').pushEnabled === true },
+      offline: { enabled: section('offline').enabled !== false },
+      attendance: { enabled: section('attendance').enabled === true },
+    };
   }
 
   async setFeatures(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {

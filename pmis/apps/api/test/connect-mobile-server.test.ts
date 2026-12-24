@@ -99,6 +99,12 @@ function fullContract(over: Record<string, unknown>): Record<string, unknown> {
       absenceRequestsEnabled: true, dailyPlanEnabled: true, issuesEnabled: true, fieldFormsEnabled: true,
       sitesEnabled: true, registersEnabled: true, knowledgeEnabled: true, weatherEnabled: true,
     },
+    interfaces: {
+      field: { enabled: false, tabOrder: ['field', 'my_work', 'sites', 'inbox'], startRoute: '/field', executivePulse: false, geofenceQcEnabled: true, offlineEnabled: true },
+      contractor: { enabled: false, tabOrder: ['portal', 'sites', 'inbox'], startRoute: '/portal', executivePulse: false, geofenceQcEnabled: false, offlineEnabled: false },
+      reviewer: { enabled: false, tabOrder: ['approvals', 'inbox', 'my_work', 'dashboard'], startRoute: '/approvals', executivePulse: false, geofenceQcEnabled: false, offlineEnabled: false },
+      executive: { enabled: false, tabOrder: ['dashboard', 'steering_committee', 'approvals', 'inbox'], startRoute: '/dashboard', executivePulse: true, geofenceQcEnabled: false, offlineEnabled: false },
+    },
     server: { productionUrl: '', apiPath: '/api/v1', runtimeOverrideEnabled: false },
     notifications: {
       pushEnabled: true, fcmEnabled: false, fcmProjectId: '',
@@ -261,6 +267,45 @@ describe('connect mobile server (9732)', () => {
       group_name: 'mobile', kind: 'object', owner_door: 'admin_set_mobile_features', screen: '/settings/connect/mobile',
     });
     expect(row.rows[0].default_value).toEqual({ enabled: false });
+  });
+
+  it('role interfaces (557): narrow read for every caller, tabs confined to the role', async () => {
+    await setMobile({
+      settings: {
+        interfaces: {
+          field: { enabled: true, tabOrder: ['field', 'my_work', 'sites', 'inbox'], startRoute: '/field', executivePulse: false, geofenceQcEnabled: true, offlineEnabled: true },
+          contractor: { enabled: false, tabOrder: ['portal', 'sites', 'inbox'], startRoute: '/portal', executivePulse: false, geofenceQcEnabled: false, offlineEnabled: false },
+          reviewer: { enabled: false, tabOrder: ['approvals', 'inbox', 'my_work', 'dashboard'], startRoute: '/approvals', executivePulse: false, geofenceQcEnabled: false, offlineEnabled: false },
+          executive: { enabled: true, tabOrder: ['dashboard', 'steering_committee', 'approvals', 'inbox'], startRoute: '/dashboard', executivePulse: true, geofenceQcEnabled: false, offlineEnabled: false },
+        },
+      },
+    });
+    const read = await a.api.call('get', '/connect-mobile/interface');
+    expect(read.status).toBe(200);
+    expect(read.body.enabled).toBe(true);
+    expect(read.body.interfaces.field.enabled).toBe(true);
+    expect(read.body.interfaces.executive.startRoute).toBe('/dashboard');
+    expect(read.body.interfaces.contractor.enabled).toBe(false);
+    // The narrow projection never carries release/signing/push-key metadata.
+    expect(JSON.stringify(read.body)).not.toContain('signing');
+    expect(JSON.stringify(read.body)).not.toContain('keystore');
+    expect(read.body.release).toBeUndefined();
+    // A tab or start route outside the role is refused, never stored.
+    const curBad = await admin.api.call('get', '/settings/connect-mobile-features');
+    const badSettings = {
+      ...(curBad.body.settings as Record<string, unknown>),
+        interfaces: {
+          field: { enabled: true, tabOrder: ['approvals'], startRoute: '/approvals', executivePulse: false, geofenceQcEnabled: true, offlineEnabled: true },
+          contractor: { enabled: false, tabOrder: ['portal'], startRoute: '/portal', executivePulse: false, geofenceQcEnabled: false, offlineEnabled: false },
+          reviewer: { enabled: false, tabOrder: ['approvals'], startRoute: '/approvals', executivePulse: false, geofenceQcEnabled: false, offlineEnabled: false },
+          executive: { enabled: false, tabOrder: ['dashboard'], startRoute: '/dashboard', executivePulse: true, geofenceQcEnabled: false, offlineEnabled: false },
+        },
+    };
+    const bad = await admin.api.call('put', '/settings/connect-mobile-features',
+      { reason: 'connect mobile role interface refusal test', value: { settings: badSettings } },
+      { 'If-Match': `"${curBad.body.version}"` });
+    expect(bad.status).toBe(422);
+    await setMobile({ settings: { interfaces: undefined } });
   });
 
   it('registers own devices only and never returns a token', async () => {
