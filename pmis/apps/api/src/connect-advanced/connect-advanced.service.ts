@@ -117,7 +117,20 @@ export class ConnectAdvancedService {
     }).strict(), raw);
     const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
-    return this.door(Prisma.sql`SELECT admin_set_connect_policies(${JSON.stringify(b.value)}::jsonb, ${b.reason}::text, ${etag}::int) AS r`);
+    // One settings engine door (decision 520 guardrail 2): connect.policies
+    // is declared in settings_registry (99979) and never gets a per-key
+    // write door. The strict schema above validates every knob range; the
+    // engine checks the registry declaration, the admin.settings edit
+    // right, the reason and the If-Match version, and writes the one audit
+    // row. The patch is merged over the policies in force so a partial
+    // save never drops a knob; the answer is read back in force.
+    const cur = await this.policiesState();
+    const { version: _version, updated_at: _updatedAt, can_edit: _canEdit, ...current } = cur;
+    const clean = { ...current, ...b.value };
+    await this.door(Prisma.sql`SELECT admin_save_setting(
+      'connect.policies'::text, 'global'::text, NULL::text, NULL::uuid, NULL::text,
+      ${JSON.stringify(clean)}::jsonb, ${b.reason}::text, ${etag}::int) AS r`);
+    return this.policiesState();
   }
   report(messageId: string, raw: unknown): Promise<Record<string, unknown>> {
     const b = parse(reportBody, raw);

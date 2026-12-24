@@ -435,7 +435,7 @@ END $$;
 INSERT INTO public.settings (key, value, description, updated_at)
 VALUES ('connect.policies',
   '{"max_file_mb": 25, "retention_days": 0, "link_previews": true, "push_notifications": true, "push_quiet_start": null, "push_quiet_end": null}'::jsonb,
-  'Connect admin policies (99979): file size limit, message retention, link previews and push notifications. Changed only through admin_set_connect_policies.', now())
+  'Connect admin policies (99979): file size limit, message retention, link previews and push notifications. Changed only through the one settings engine door admin_save_setting (decision 520 guardrail 2).', now())
 ON CONFLICT (key) DO NOTHING;
 
 DROP TRIGGER IF EXISTS b_settings_connect_policies ON public.settings;
@@ -478,61 +478,47 @@ BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT * INTO s FROM public.settings WHERE key = 'connect.policies';
   RETURN public.connect_policies() || jsonb_build_object(
-    'version', public.settings_etag('connect.policies'),
+    'version', coalesce(floor(extract(epoch FROM s.updated_at))::int, 0),
     'updated_at', CASE WHEN s.key IS NULL THEN 'null'::jsonb ELSE to_jsonb(s.updated_at) END,
     'can_edit', coalesce(public.app_actor_is_admin('admin.settings', 'edit'), false)
               AND (public.app_actor_is_system_admin() OR public.app_actor_region_filter('admin.settings', 'edit') IS NULL));
 END $$;
 
--- One admin write for the Connect policies; the file-size and link-preview
--- switches drive the existing enforced doors in the same transaction, so the
--- policy the admin sees is the policy the system enforces.
-CREATE OR REPLACE FUNCTION public.admin_set_connect_policies(p_value jsonb, p_reason text,
-  p_version integer DEFAULT NULL) RETURNS jsonb
+-- No per-key save door: connect.policies is written only through the one
+-- settings engine door admin_save_setting('connect.policies', 'global', ...)
+-- (9640, decision 520 guardrail 2), which checks the registry declaration
+-- below (global scope, required keys), the admin.settings edit right for
+-- all regions, the reason and the If-Match version (epoch seconds of the
+-- settings row, read back by connect_policies_state), and writes the one
+-- setting_update audit row. Every knob range is validated by the API schema
+-- before that call (ConnectAdvancedService.setPolicies), and
+-- connect_policies() sanitises the stored value on every read.
+-- The file-size and link-preview switches drive the existing enforced
+-- doors in the same transaction, so the policy the admin sees is the
+-- policy the system enforces.
+CREATE OR REPLACE FUNCTION public.connect_policies_apply() RETURNS trigger
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE cur jsonb; before jsonb; clean jsonb;
 BEGIN
-  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
-  IF NOT coalesce(public.app_actor_is_admin('admin.settings', 'edit'), false)
-     OR (NOT public.app_actor_is_system_admin() AND public.app_actor_region_filter('admin.settings', 'edit') IS NOT NULL) THEN
-    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only a System Admin or an all-regions delegate of admin.settings changes the Connect policies.'));
-  END IF;
-  PERFORM public.calc_require_reason(p_reason);
-  IF p_value IS NULL OR jsonb_typeof(p_value) <> 'object' THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'Send the Connect policies as an object.'));
-  END IF;
-  IF (SELECT count(*) FROM jsonb_object_keys(p_value) kk
-      WHERE kk NOT IN ('max_file_mb','retention_days','link_previews','push_notifications','push_quiet_start','push_quiet_end')) > 0 THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'An unknown Connect policy was sent.'));
-  END IF;
-  IF p_value ? 'max_file_mb' AND (jsonb_typeof(p_value -> 'max_file_mb') <> 'number'
-      OR (p_value ->> 'max_file_mb')::numeric NOT BETWEEN 1 AND 100) THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'max_file_mb is 1 to 100.'));
-  END IF;
-  IF p_value ? 'retention_days' AND (jsonb_typeof(p_value -> 'retention_days') <> 'number'
-      OR (p_value ->> 'retention_days')::numeric NOT BETWEEN 0 AND 3650) THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'retention_days is 0 (keep forever) to 3650.'));
-  END IF;
-  cur := public.connect_policies_state();
-  IF p_version IS NOT NULL AND p_version <> (cur ->> 'version')::integer THEN
-    PERFORM public.wf_err('precondition_failed');
-  END IF;
-  before := public.connect_policies();
-  clean := before || p_value;
-  UPDATE public.settings SET value = clean, updated_by = public.app_actor(),
-    updated_at = clock_timestamp() WHERE key = 'connect.policies';
-  IF clean ->> 'max_file_mb' IS DISTINCT FROM before ->> 'max_file_mb' THEN
+  IF NEW.key <> 'connect.policies' THEN RETURN NEW; END IF;
+  IF jsonb_typeof(NEW.value -> 'max_file_mb') = 'number'
+     AND (NEW.value ->> 'max_file_mb') IS DISTINCT FROM (OLD.value ->> 'max_file_mb') THEN
     PERFORM public.admin_set_messaging_features(
-      jsonb_build_object('max_attachment_size_mb', (clean ->> 'max_file_mb')::int), p_reason, NULL);
+      jsonb_build_object('max_attachment_size_mb', (NEW.value ->> 'max_file_mb')::int),
+      'Connect policies updated through the settings engine (99979)', NULL);
   END IF;
-  IF clean ->> 'link_previews' IS DISTINCT FROM before ->> 'link_previews' THEN
+  IF jsonb_typeof(NEW.value -> 'link_previews') = 'boolean'
+     AND (NEW.value ->> 'link_previews') IS DISTINCT FROM (OLD.value ->> 'link_previews') THEN
     PERFORM public.admin_set_connect_link_previews(
-      jsonb_build_object('enabled', (clean ->> 'link_previews')::boolean), p_reason, NULL);
+      jsonb_build_object('enabled', (NEW.value ->> 'link_previews')::boolean),
+      'Connect policies updated through the settings engine (99979)', NULL);
   END IF;
-  PERFORM public.log_audit_write('connect_policies_update', 'setting', 'connect.policies',
-    before, clean, btrim(p_reason));
-  RETURN public.connect_policies_state();
+  RETURN NEW;
 END $$;
+DROP TRIGGER IF EXISTS a_settings_connect_policies_apply ON public.settings;
+CREATE TRIGGER a_settings_connect_policies_apply AFTER UPDATE ON public.settings FOR EACH ROW
+  WHEN (OLD.key = 'connect.policies' AND NEW.key = 'connect.policies')
+  EXECUTE FUNCTION public.connect_policies_apply();
+DROP FUNCTION IF EXISTS public.admin_set_connect_policies(jsonb, text, integer);
 
 -- Retention sweep: soft-delete Connect messages older than the admin-set
 -- retention (0 = keep forever, the default). Audited with the count.
@@ -567,15 +553,19 @@ SELECT set_config('app.region_ids', '*', true);
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
   ('connect.policies', 'connect', 'object',
-   '{"max_file_mb": 25, "retention_days": 0, "link_previews": true, "push_notifications": true}'::jsonb,
-   'admin_set_connect_policies', '/settings/connect/advanced',
+   '{"max_file_mb": 25, "retention_days": 0, "link_previews": true, "push_notifications": true, "push_quiet_start": null, "push_quiet_end": null}'::jsonb,
+   'admin_save_setting', '/settings/connect/advanced',
    'Connect admin policies: file size limit, message retention, link previews and push notifications (migration 99979).',
    'connector activation framework (99979)', now(), ARRAY['global'],
-   '{"required_keys":["max_file_mb","retention_days","link_previews","push_notifications"]}'::jsonb,
+   '{"required_keys":["max_file_mb","retention_days","link_previews","push_notifications","push_quiet_start","push_quiet_end"]}'::jsonb,
    '{"control":"json","section":"connect/advanced","label_en":"Connect policies","label_ar":"سياسات Connect","order":113}'::jsonb,
    '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
    '[{"surface":"web","route":"/admin/settings/connect/advanced","en":"Connect advanced settings screen","ar":"شاشة إعدادات Connect المتقدمة"}]'::jsonb)
-ON CONFLICT (key) DO NOTHING;
+ON CONFLICT (key) DO UPDATE SET
+  owner_door = EXCLUDED.owner_door,
+  default_value = EXCLUDED.default_value,
+  validation = EXCLUDED.validation,
+  updated_at = now();
 
 -- Maintenance loop: subscription renewal watch, expiry alerts and the
 -- Connect retention sweep, seeded ON (an admin can switch it off in
@@ -593,7 +583,7 @@ BEGIN
       'intfw_subscriptions_json()', 'intfw_expiry_check(text)',
       'zoom_deauthorized(text)', 'google_meet_import_upsert(jsonb,text)', 'google_meet_oauth_save(text,text)',
       'google_meet_imported_json()', 'connect_policies()', 'connect_policies_state()',
-      'admin_set_connect_policies(jsonb,text,integer)', 'connect_retention_sweep(text)'] LOOP
+      'connect_policies_apply()', 'connect_retention_sweep(text)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
@@ -604,7 +594,7 @@ BEGIN
       intfw_subscriptions_json(), intfw_expiry_check(text),
       zoom_deauthorized(text), google_meet_import_upsert(jsonb,text), google_meet_oauth_save(text,text),
       google_meet_imported_json(), connect_policies(), connect_policies_state(),
-      admin_set_connect_policies(jsonb,text,integer), connect_retention_sweep(text)
+      connect_policies_apply(), connect_retention_sweep(text)
       TO pmis_app;
   END IF;
 END $$;

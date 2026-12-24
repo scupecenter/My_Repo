@@ -87,12 +87,14 @@ describe('migration 99979 contract', () => {
     expect(mirror).toBe(migration);
     for (const door of ['intfw_smoke_record', 'intfw_health_json', 'intfw_subscription_upsert',
       'intfw_expiry_check', 'zoom_deauthorized', 'google_meet_import_upsert',
-      'google_meet_oauth_save', 'admin_set_connect_policies', 'connect_retention_sweep']) {
+      'google_meet_oauth_save', 'connect_policies_apply', 'connect_retention_sweep']) {
       expect(migration, door).toContain(door);
     }
     expect(migration).toContain('FORCE ROW LEVEL SECURITY');
     expect(migration).toContain("'slack', 'zoom', 'google_meet'");
     expect(migration).toContain('connector_maintenance');
     expect(migration).toContain('connect.policies');
+    expect(migration).toContain("'admin_save_setting', '/settings/connect/advanced'");
+    expect(migration).not.toContain('CREATE OR REPLACE FUNCTION public.admin_set_connect_policies');
   });
 });
