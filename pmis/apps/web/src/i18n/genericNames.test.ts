@@ -34,6 +34,10 @@ const ALLOW = new Set([
   'maps.google_enabled', 'maps.google_key', 'maps.google_key_bad', 'maps.google_needs_key', 'maps.google_layer',
   'maps.geocoding_provider_google', 'maps.geocoding_test_note', 'maps.geocoding_none',
   'gis.provider_google', 'gis.provider_note',
+  // External tracker sync (9625, #4303): provider labels for the external tracker; it keeps its own name, not our product naming.
+  'extint.jira_auth_email', 'extint.jira_webhook_enabled', 'extint.jira_webhook_url',
+  'extint.jira_webhook_registrations', 'extint.jira_webhook_hint', 'extint.jira_webhook_register',
+  'extint.api_token', 'extint.webhook_secret',
 ]);
 const walk = (o: unknown, path: string, out: string[]) => {
   if (typeof o === 'string') { if (NAMES.test(o) && !ALLOW.has(path.replace(/^(en|ar)\./, ''))) out.push(`${path}: ${o.slice(0, 80)}`); }

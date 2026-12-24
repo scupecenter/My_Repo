@@ -836,7 +836,7 @@ describe('hybrid mode list', () => {
       'POST /settings/integrations/connections/:key/disable', 'POST /settings/integrations/connections/:key/delete',
       'POST /settings/integrations/connections/:key/oauth/start',
       'POST /settings/integrations/connections/:key/oauth/refresh', 'POST /integrations/oauth/callback', 'GET /integrations/oauth/callback', 'POST /integrations/teams/webhook',
-      'POST /settings/integrations/external/jira/sync', 'GET /settings/integrations/external/jira/sync/runs', 'POST /settings/integrations/external/jira/test', 'DELETE /settings/integrations/external/jira/connection', 'GET /settings/integrations/external/jira/import-template', 'POST /settings/integrations/external/jira/import',
+      'POST /settings/integrations/external/jira/sync-runs', 'GET /settings/integrations/external/jira/sync-runs', 'POST /settings/integrations/external/jira/test-connection', 'DELETE /settings/integrations/external/jira/connection', 'GET /settings/integrations/external/jira/import-template', 'POST /settings/integrations/external/jira/imports', 'GET /settings/integrations/external/jira/webhook-registrations', 'POST /settings/integrations/external/jira/webhook-registrations', 'DELETE /settings/integrations/external/jira/webhook-registrations/:id', 'POST /integrations/jira/webhook',
       'POST /scim/v2/Users', 'PUT /scim/v2/Users/:id', 'PATCH /scim/v2/Users/:id',
       'GET /scim/v2/Users/:id', 'GET /scim/v2/Users', 'DELETE /scim/v2/Users/:id',
       'GET /scim/v2/Groups', 'POST /integrations/esign/envelopes', 'GET /integrations/esign/envelopes',
