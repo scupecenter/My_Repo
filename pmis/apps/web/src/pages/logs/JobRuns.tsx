@@ -1,6 +1,10 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useJobRegistry, useLoopActivation, useSaveJobRegistry, useSetLoopActivation, useTestLoopActivation } from '@/api/jobRegistry';
+import {
+  useDurableJobs, useJobRegistry, useLoopActivation, useRequeueDurableDead, useResetDurableCircuit,
+  useSaveDurableJobSettings, useSaveJobRegistry, useSetLoopActivation, useTestLoopActivation,
+  type DurableJobSettings,
+} from '@/api/jobRegistry';
 import { useDeployments, useJobRuns } from '@/api/logs';
 import { stamp } from '@/components/logs/bits';
 import { PageHeader } from '@/components/PageHeader';
@@ -12,6 +16,8 @@ const TONE = { ok: 'bg-doneBg text-doneInk', failed: 'bg-lateBg text-lateInk', r
 const secs = (a: string, b: string | null) => (b ? `${Math.round((Date.parse(b) - Date.parse(a)) / 1000)} s` : '—');
 const secsValue = (a: string, b: string | null) => (b ? Math.round((Date.parse(b) - Date.parse(a)) / 1000) : null);
 type JobRegistryItem = NonNullable<ReturnType<typeof useJobRegistry>['data']>['items'][number];
+type DurableCircuitItem = NonNullable<ReturnType<typeof useDurableJobs>['data']>['circuits'][number];
+type DurableDeadItem = NonNullable<ReturnType<typeof useDurableJobs>['data']>['dead'][number];
 const GUARDED_LOOPS = ['sales_readiness', 'ext_sync', 'jira_sync', 'approval_escalation'];
 
 
@@ -63,6 +69,150 @@ function JobRegistryPanel() {
           </button>
         </div>
       )}
+    </div>
+  );
+}
+
+
+const DURABLE_NUMBERS = [
+  'concurrency', 'poll_ms', 'lease_seconds', 'retention_days',
+  'default_max_attempts', 'backoff_base_seconds', 'backoff_cap_seconds',
+] as const;
+const CIRCUIT_NUMBERS = ['failure_threshold', 'open_seconds', 'half_open_probes', 'success_threshold'] as const;
+
+/** Durable job engine (99981/99982): live counts, circuits, dead letter and the full settings, from Logs > Job runs. Admin only in the database door; everyone else sees no panel. */
+function DurableJobsPanel() {
+  const { t } = useTranslation();
+  const q = useDurableJobs();
+  const save = useSaveDurableJobSettings();
+  const requeue = useRequeueDurableDead();
+  const reset = useResetDurableCircuit();
+  const [draft, setDraft] = useState<Omit<DurableJobSettings, 'version'> | null>(null);
+  const [reason, setReason] = useState('');
+  if (q.isLoading || q.isError || !q.data) return null;
+  const m = q.data;
+  const cfg = draft ?? {
+    enabled: m.settings.enabled, concurrency: m.settings.concurrency, poll_ms: m.settings.poll_ms,
+    lease_seconds: m.settings.lease_seconds, retention_days: m.settings.retention_days,
+    default_max_attempts: m.settings.default_max_attempts,
+    backoff_base_seconds: m.settings.backoff_base_seconds,
+    backoff_cap_seconds: m.settings.backoff_cap_seconds, circuit: { ...m.settings.circuit },
+  };
+  const setNum = (k: (typeof DURABLE_NUMBERS)[number], v: string) =>
+    setDraft({ ...cfg, [k]: Number(v) || 0 });
+  const setCircuitNum = (k: (typeof CIRCUIT_NUMBERS)[number], v: string) =>
+    setDraft({ ...cfg, circuit: { ...cfg.circuit, [k]: Number(v) || 0 } });
+  const reasonOk = reason.trim().length >= 3;
+  const circuitCols: StdCol<DurableCircuitItem>[] = [
+    { id: 'job', label: t('logs.j_name'), w: 240, pinned: true, cell: (c) => <span className="mono text-xs" dir="ltr">{c.queue} / {c.kind}</span>, text: (c) => `${c.queue} / ${c.kind}` },
+    { id: 'state', label: t('logs.a_status'), w: 180, cell: (c) => t(`logs.durable_circuit_state_${c.state}`), text: (c) => t(`logs.durable_circuit_state_${c.state}`) },
+    { id: 'failures', label: t('logs.durable_failures'), w: 170, numeric: true, value: (c) => c.consecutive_failures, cell: (c) => <span className="text-xs text-mute">{t('logs.durable_failures')}: {c.consecutive_failures}</span>, text: (c) => String(c.consecutive_failures) },
+    { id: 'error', label: t('logs.j_error'), w: 260, multi: true, cell: (c) => <span className="text-xs text-lateInk" dir="auto">{c.last_error ?? ''}</span>, text: (c) => c.last_error ?? '' },
+    {
+      id: 'reset', label: t('logs.durable_reset'), w: 160, action: true, edit: true, text: () => '',
+      cell: (c) => (
+        <button className="btn" disabled={!reasonOk || reset.isPending}
+          data-testid={`durable-circuit-reset-${c.queue}-${c.kind}`}
+          onClick={() => void reset.mutateAsync({ queue: c.queue, kind: c.kind, reason: reason.trim() })}>
+          {t('logs.durable_reset')}
+        </button>
+      ),
+    },
+  ];
+  const deadCols: StdCol<DurableDeadItem>[] = [
+    { id: 'job', label: t('logs.j_name'), w: 240, pinned: true, cell: (d) => <span className="mono text-xs" dir="ltr">{d.queue} / {d.kind}</span>, text: (d) => `${d.queue} / ${d.kind}` },
+    { id: 'attempts', label: t('logs.durable_attempts'), w: 170, numeric: true, value: (d) => d.attempts, cell: (d) => <span className="text-xs text-mute">{t('logs.durable_attempts')}: {d.attempts}/{d.max_attempts}</span>, text: (d) => `${d.attempts}/${d.max_attempts}` },
+    { id: 'error', label: t('logs.j_error'), w: 260, multi: true, cell: (d) => <span className="text-xs text-lateInk" dir="auto">{d.last_error ?? ''}</span>, text: (d) => d.last_error ?? '' },
+    {
+      id: 'requeue', label: t('logs.durable_requeue'), w: 160, action: true, edit: true, text: () => '',
+      cell: (d) => (
+        <button className="btn" disabled={!reasonOk || requeue.isPending}
+          data-testid={`durable-dead-requeue-${d.id}`}
+          onClick={() => void requeue.mutateAsync({ id: d.id, reason: reason.trim() })}>
+          {t('logs.durable_requeue')}
+        </button>
+      ),
+    },
+  ];
+  return (
+    <div className="card space-y-3 p-3" data-testid="durable-jobs">
+      <div>
+        <h2 className="font-semibold">{t('logs.durable_title')}</h2>
+        <p className="text-xs text-mute">{t('logs.durable_sub')}</p>
+        <p className="text-xs" data-testid="durable-loop-state">
+          {t(m.loop_on && m.settings.enabled ? 'logs.durable_loop_on' : 'logs.durable_loop_off')}
+        </p>
+      </div>
+      <div className="flex flex-wrap gap-2" data-testid="durable-stats">
+        {m.stats.map((s) => (
+          <span key={`${s.queue}-${s.status}`} className="chip bg-openBg text-openInk" dir="ltr">
+            {s.queue} · {t(`logs.durable_stat_${s.status}`)} · {s.count}
+          </span>
+        ))}
+      </div>
+      <div>
+        <h3 className="text-sm font-semibold">{t('logs.durable_circuits')}</h3>
+        {m.circuits.length === 0 ? <p className="text-xs text-mute">{t('logs.durable_empty_circuits')}</p> : (
+          <StandardTable screen="log-durable-circuits" testid="durable-circuits-table" cols={circuitCols} rows={m.circuits}
+            rowId={(c) => `${c.queue}/${c.kind}`} rowTestId={(c) => `durable-circuit-${c.queue}-${c.kind}`}
+            empty={t('logs.durable_empty_circuits')} noun="items" exportName="durable-circuits"
+            caption={t('logs.durable_circuits')} columnFilters />
+        )}
+      </div>
+      <div>
+        <h3 className="text-sm font-semibold">{t('logs.durable_dead')}</h3>
+        {m.dead.length === 0 ? <p className="text-xs text-mute">{t('logs.durable_empty_dead')}</p> : (
+          <StandardTable screen="log-durable-dead" testid="durable-dead-table" cols={deadCols} rows={m.dead}
+            rowId={(d) => d.id} rowTestId={(d) => `durable-dead-${d.id}`}
+            empty={t('logs.durable_empty_dead')} noun="items" exportName="durable-dead"
+            caption={t('logs.durable_dead')} columnFilters />
+        )}
+      </div>
+      <div className="space-y-2">
+        <h3 className="text-sm font-semibold">{t('logs.durable_settings')}</h3>
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <label className="flex items-center gap-1">
+            <input type="checkbox" data-testid="durable-enabled" checked={cfg.enabled}
+              onChange={(e) => setDraft({ ...cfg, enabled: e.target.checked })} />
+            {t('logs.durable_enabled')}
+          </label>
+          <label className="flex items-center gap-1">
+            <input type="checkbox" data-testid="durable-circuit-enabled" checked={cfg.circuit.enabled}
+              onChange={(e) => setDraft({ ...cfg, circuit: { ...cfg.circuit, enabled: e.target.checked } })} />
+            {t('logs.durable_circuit_enabled')}
+          </label>
+          <label className="flex items-center gap-1">
+            <input type="checkbox" data-testid="durable-circuit-alert" checked={cfg.circuit.alert}
+              onChange={(e) => setDraft({ ...cfg, circuit: { ...cfg.circuit, alert: e.target.checked } })} />
+            {t('logs.durable_circuit_alert')}
+          </label>
+        </div>
+        <div className="grid grid-cols-2 gap-2 text-sm md:grid-cols-4">
+          {DURABLE_NUMBERS.map((k) => (
+            <label key={k} className="space-y-1">
+              <span className="text-xs text-mute">{t(`logs.durable_${k}`)}</span>
+              <input className="input w-full" type="number" dir="ltr" data-testid={`durable-${k}`}
+                value={cfg[k]} onChange={(e) => setNum(k, e.target.value)} />
+            </label>
+          ))}
+          {CIRCUIT_NUMBERS.map((k) => (
+            <label key={k} className="space-y-1">
+              <span className="text-xs text-mute">{t(`logs.durable_${k}`)}</span>
+              <input className="input w-full" type="number" dir="ltr" data-testid={`durable-circuit-${k}`}
+                value={cfg.circuit[k]} onChange={(e) => setCircuitNum(k, e.target.value)} />
+            </label>
+          ))}
+        </div>
+        <div className="flex items-center gap-2">
+          <input className="input flex-1" data-testid="durable-reason" placeholder={t('logs.job_registry_reason')}
+            value={reason} onChange={(e) => setReason(e.target.value)} />
+          <button className="btn" data-testid="durable-settings-save" disabled={!draft || !reasonOk || save.isPending}
+            onClick={() => void save.mutateAsync({ settings: cfg, reason: reason.trim(), version: m.version })
+              .then(() => { setDraft(null); setReason(''); })}>
+            {t('logs.durable_save')}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
@@ -144,6 +294,7 @@ export function JobRuns() {
     <div data-testid="page-job-runs" className="space-y-3">
       <PageHeader title={t('nav.logs.job_runs')} subtitle={t('logs.jobs_subtitle')} settings="job_runs" />
       <JobRegistryPanel />
+      <DurableJobsPanel />
       <LoopActivationPanel />
       <StandardTable screen="log-job-runs" testid="jobs" cols={cols} rows={q.items} rowId={(j) => String(j.id)} rowTestId={(j) => `job-${j.id}`} loading={q.isLoading}
         empty={t('logs.empty')} noun="items" exportName="job-runs" hasMore={!!q.hasNextPage} onMore={() => void q.fetchNextPage()} columnFilters totals />

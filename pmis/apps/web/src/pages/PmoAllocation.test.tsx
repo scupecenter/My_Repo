@@ -4,7 +4,7 @@ import { Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { api } from '@/api/client';
 import type { CapacityPlanSettings, PmoAllocation as PmoAllocationRow } from '@/api/types';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { PmoAllocation } from './PmoAllocation';
 
 /** PMO-04 (migration 9669, contract 0.15.9669): dated allocation, request-and-commit, conflicts, simulation and settings. */
@@ -49,7 +49,7 @@ describe('PMO allocation', () => {
     const siteId = list.items[0]!.site_id;
     await u.type(screen.getByTestId('pmoalloc-req-site'), siteId);
     await u.type(screen.getByTestId('pmoalloc-req-person'), 'New Engineer');
-    await u.selectOptions(screen.getByTestId('pmoalloc-req-skill'), 'civil');
+    await pickSelect(u, screen.getByTestId('pmoalloc-req-skill'), 'civil');
     await u.type(screen.getByTestId('pmoalloc-req-start'), '2026-12-14');
     await u.type(screen.getByTestId('pmoalloc-req-end'), '2026-12-18');
     await u.clear(screen.getByTestId('pmoalloc-req-hours'));
@@ -117,7 +117,7 @@ describe('PMO allocation', () => {
     const omar = list.items.find((a) => a.person_name === 'Omar Khalid')!;
     const layla = list.items.find((a) => a.person_name === 'Layla Mansour')!;
     await u.type(screen.getByTestId('pmoalloc-req-person-id'), omar.person_id!);
-    await u.selectOptions(screen.getByTestId('pmoalloc-req-skill'), 'civil');
+    await pickSelect(u, screen.getByTestId('pmoalloc-req-skill'), 'civil');
     await u.type(screen.getByTestId('pmoalloc-req-start'), '2027-02-01');
     await u.type(screen.getByTestId('pmoalloc-req-end'), '2027-02-05');
     await u.click(screen.getByTestId('pmoalloc-qual-check'));

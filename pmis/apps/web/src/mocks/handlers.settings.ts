@@ -16,6 +16,7 @@ import type { TableDisplaySetting } from '@/api/display';
 import { type UiFeaturesSetting } from '@/api/uiFeatures';
 import { connectMobileValue, resolveConnectMobileSettings } from '@/api/connectMobile';
 import { CATALOGUE, COMPLETENESS, MAIL_KIND_CATALOGUE, MISMATCH, GATES, MILESTONES, OPEN_TASKS, TASK_DEFS, type SlaSetRec, type WeightRec } from './settingsData';
+import type { SettingsSystem } from '@/api/settingsSystem';
 import { newDeviceState } from './newDevice';
 import { passkeyDto, passkeyState, type MockPasskey } from './passkeys';
 import {
@@ -333,6 +334,12 @@ export { cleanNavLayout, customWidgetItems, flowConfig, getUiFeaturesSection, ou
 /** DIRECT-ACT-48: the PMO export settings with the PDF engine activation, kept like the API door. */
 let pmoExportState = { default_format: 'pdf', pdf_orientation: 'portrait', site_row_cap: 1500, bulk_max_sites: 50, include_cover: true, notify_on_done: false, pdf_engine_enabled: true, pdf_chromium_path: null as string | null, pdf_no_sandbox: false, updated_at: null as string | null, updated_by: null as { id: string; display_name: string; employee_id: string | null } | null, version: 1, can_edit: true };
 const pmoExportView = () => ({ ...pmoExportState });
+/** 0.15.10182 (migration 10182): the settings of the Settings; the seed until an admin saves. */
+const sysStore: SettingsSystem = { notify: { enabled: false, channel: 'in_app', sensitive: ['security', 'identity', 'mail-policy', 'retention', 'pmo'] }, version: 1 };
+const SYS = () => sysStore;
+
+// C2-9: the settings sidebar state of the signed-in user (mock of GET/PUT /settings/ui-prefs).
+let settingsSidebarState: { settings_sidebar: Record<string, unknown>; version: number } = { settings_sidebar: {}, version: 1 };
 
 export const settingsHandlers = [
   // Engine package H (9930-9934): settings screen status and registries, off by default.
@@ -2976,6 +2983,16 @@ export const settingsHandlers = [
     if (i >= 0) scRows.splice(i, 1);
     return HttpResponse.json({ key: b.key, scope: b.scope, deleted: i >= 0 });
   }),
+  http.get(`${B}/settings/ui-prefs`, () => { const g = guard(); if (g) return g; return HttpResponse.json(settingsSidebarState); }),
+  http.put(`${B}/settings/ui-prefs`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const h = request.headers.get('If-Match');
+    if (!h) return problem(428, 'precondition_required', 'If-Match is required');
+    if (Number(h.replace(/"/g, '')) !== settingsSidebarState.version) return problem(412, 'precondition_failed', 'The profile changed; reload and retry');
+    const b = (await request.json()) as { settings_sidebar?: Record<string, unknown> };
+    settingsSidebarState = { settings_sidebar: b.settings_sidebar ?? {}, version: settingsSidebarState.version + 1 };
+    return HttpResponse.json(settingsSidebarState);
+  }),
   http.get(`${B}/settings/resolved`, ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const u = new URL(request.url); const key = u.searchParams.get('key') ?? '';
@@ -2990,6 +3007,8 @@ export const settingsHandlers = [
   http.post(`${B}/settings/registry`, async () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(regBody(), { status: 201 }); }),
   http.put(`${B}/settings/registry/:key`, async () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(regBody()); }),
   http.get(`${B}/settings/engine/where-used`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: regItems.map((i) => ({ key: i.key, group: i.group, section: i.editor.section, screen: i.screen, consumers: i.consumers })), total: regItems.length }); }),
+  http.get(`${B}/settings/group-values`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ tabs: {}, impacts: [] }); }),
+  http.get(`${B}/settings/where-used/:key`, ({ params }) => { const g = guard(); if (g) return g; return HttpResponse.json({ key: String(params.key), scope: 'portfolio', effective: null, impact: null, projects: { total: 0, limit: 50, offset: 0, items: [] }, gates: [], projects_note: null }); }),
   http.get(`${B}/settings/engine/defaults`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: [], limits: { retention_note: 'Retention may delete the earliest audit rows; then shipped is the oldest kept before, not the true shipped value.', never_saved_invisible: 'A setting that was never saved and is not declared in the registry does not appear here; a declared key appears with its registry default.', creation_rows_excluded: 'A creation row with no before is excluded from the shipped basis; the declared registry default is the fallback basis.', scoped_and_personal: 'Scoped settings and personal-appearance settings get no Changed dot; the section comes from the registry editor declaration.' } }); }),
   http.get(`${B}/settings/engine/search`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: [] }); }),
   http.get(`${B}/settings/engine/value`, () => problem(404, 'not_found', 'Not found')),
@@ -3476,8 +3495,7 @@ export const settingsHandlers = [
     const errs: { path: string; code: string }[] = [];
     for (const k of Object.keys(b)) if (k !== 'defaults' && k !== 'reason') errs.push({ path: `/${k}`, code: 'unknown_key' });
     const d = b.defaults ?? {};
-    for (const k of Object.keys(d)) if (!['size', 'align', 'density', 'wrap', 'zebra', 'groupbar', 'select_all_max'].includes(k)) errs.push({ path: `/defaults/${k}`, code: 'unknown_key' });
-    for (const k of Object.keys(d)) if (!['size', 'align', 'density', 'wrap', 'zebra', 'groupbar', 'rangeedit'].includes(k)) errs.push({ path: `/defaults/${k}`, code: 'unknown_key' });
+    for (const k of Object.keys(d)) if (!['size', 'align', 'density', 'wrap', 'zebra', 'groupbar', 'rangeedit', 'pastemax', 'select_all_max'].includes(k)) errs.push({ path: `/defaults/${k}`, code: 'unknown_key' });
     if (!['sm', 'md', 'lg'].includes(String(d.size))) errs.push({ path: '/defaults/size', code: 'invalid' });
     if (!['start', 'center', 'end'].includes(String(d.align))) errs.push({ path: '/defaults/align', code: 'invalid' });
     if (!['compact', 'normal', 'comfortable'].includes(String(d.density))) errs.push({ path: '/defaults/density', code: 'invalid' });
@@ -3486,6 +3504,7 @@ export const settingsHandlers = [
     if (d.groupbar !== undefined && typeof d.groupbar !== 'boolean') errs.push({ path: '/defaults/groupbar', code: 'invalid' });
     if (d.select_all_max !== undefined && !(Number.isInteger(d.select_all_max) && Number(d.select_all_max) >= 100 && Number(d.select_all_max) <= 5000)) errs.push({ path: '/defaults/select_all_max', code: 'invalid' });
     if (d.rangeedit !== undefined && typeof d.rangeedit !== 'boolean') errs.push({ path: '/defaults/rangeedit', code: 'invalid' });
+    if (d.pastemax !== undefined && (!Number.isInteger(d.pastemax) || (d.pastemax as number) < 10 || (d.pastemax as number) > 5000)) errs.push({ path: '/defaults/pastemax', code: 'invalid' });
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
     C().tableDisplay = { defaults: d as TableDisplaySetting['defaults'], version: TD().version + 1, updated_by: me(), updated_at: new Date().toISOString() }; save();
@@ -3590,6 +3609,28 @@ export const settingsHandlers = [
   }),
   // 0.15.102 (migration 0196): the interface features; read by every signed-in user, saved by an admin with a reason and If-Match
   http.get(`${B}/settings/ui-features`, () => { const g = guard(); if (g) return g; return HttpResponse.json(UF(), tag(UF().version)); }),
+  // 0.15.10181 (migration 10181): the shipped defaults; the mock holds no changes, so no Changed dot shows in dev
+  http.get(`${B}/settings/defaults`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: [], limits: { retention_note: 'Retention may delete the earliest audit rows; then shipped is the oldest kept before, not the true shipped value.', never_saved_invisible: 'A setting that was never saved has no audit row and does not appear here.', creation_rows_excluded: 'A creation row with no before is excluded from the shipped basis.', scoped_and_personal: 'Scoped settings and personal-appearance settings get no Changed dot; the web maps keys to sections and dots only mapped keys.' } }); }),
+  // 0.15.10182 (migration 10182): the settings of the Settings; the mock holds the seed until an admin saves
+  http.get(`${B}/settings/system`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(SYS(), tag(SYS().version)); }),
+  http.put(`${B}/settings/system`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const p = ver(request, SYS().version); if (p) return p;
+    const b = await body<{ notify?: Record<string, unknown>; reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = [];
+    for (const k of Object.keys(b)) if (!['notify', 'reason'].includes(k)) errs.push({ path: `/${k}`, code: 'unknown_key' });
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    const n = b.notify ?? {};
+    for (const k of Object.keys(n)) if (!['enabled', 'channel', 'sensitive'].includes(k)) errs.push({ path: `/notify/${k}`, code: 'unknown_key' });
+    if (typeof n.enabled !== 'boolean') errs.push({ path: '/notify/enabled', code: 'invalid' });
+    if (!['in_app', 'email'].includes(String(n.channel))) errs.push({ path: '/notify/channel', code: 'invalid' });
+    const cats = ['security', 'identity', 'mail-policy', 'retention', 'pmo'];
+    if (!Array.isArray(n.sensitive) || n.sensitive.some((x) => !cats.includes(String(x))) || new Set(n.sensitive).size !== (n.sensitive as unknown[]).length) errs.push({ path: '/notify/sensitive', code: 'invalid' });
+    if (errs.length) return fields(...errs);
+    SYS().notify = { enabled: n.enabled as boolean, channel: n.channel as 'in_app' | 'email', sensitive: n.sensitive as ('identity' | 'mail-policy' | 'pmo' | 'retention' | 'security')[] };
+    SYS().version += 1;
+    return HttpResponse.json(SYS(), tag(SYS().version));
+  }),
   http.put(`${B}/settings/ui-features`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const p = ver(request, UF().version); if (p) return p;
@@ -4421,7 +4462,7 @@ export const settingsHandlers = [
     const g = needAdmin(); if (g) return g;
     const row = AUTOMATION_FLOWS.find((x) => x.id === String(params.id));
     if (!row) return problem(404, 'not_found', 'The automation rule.');
-    return HttpResponse.json({ rule_id: row.id, dry_run: true, total: 1, targets: [{ period_key: 'state:approved:0', target: '00000000-0000-4000-8000-000000000005', label: 'ISS-1' }], actions: row.actions.map((a) => String(a.type)) });
+    return HttpResponse.json({ rule_id: row.id, dry_run: true, enabled: row.enabled, is_starter: row.is_starter, armed_at: row.armed_at, total: 1, targets: [{ period_key: 'state:approved:0', target: '00000000-0000-4000-8000-000000000005', label: 'ISS-1' }], actions: row.actions.map((a) => String(a.type)) });
   }),
   http.get(`${B}/settings/automation-flows/:id/log`, ({ params }) => {
     const g = needAdmin(); if (g) return g;
@@ -4445,13 +4486,13 @@ export const settingsHandlers = [
     const b = await body<Record<string, unknown>>(request);
     const r = reasonErr(b.reason as string | undefined); if (r) return r;
     const t = (b.trigger ?? {}) as Record<string, unknown>;
-    if (typeof t.kind !== 'string' || !['state_changed', 'date_reached', 'record_idle', 'weekly_status_missing', 'pmo_event', 'engine_event', 'record_event', 'scheduled'].includes(t.kind)) return fields({ path: '/trigger', code: 'invalid' });
+    if (typeof t.kind !== 'string' || !['state_changed', 'date_reached', 'record_idle', 'version_created', 'weekly_status_missing', 'pmo_event', 'engine_event', 'record_event', 'scheduled', 'settings_changed'].includes(t.kind)) return fields({ path: '/trigger', code: 'invalid' });
     if (AUTOMATION_FLOWS.some((x) => x.code === b.code)) return fields({ path: '/code', code: 'conflict' });
     const row: AutomationFlowRow = {
       id: `00000000-0000-4000-8000-${String(AUTOMATION_FLOWS.length + 2).padStart(12, '0')}`,
       code: String(b.code), name_en: String(b.name_en ?? ''), name_ar: String(b.name_ar ?? ''),
       trigger: t, conditions: (b.conditions ?? null) as Record<string, unknown> | null,
-      actions: (b.actions ?? []) as Record<string, unknown>[], enabled: b.enabled === true, version: 1,
+      actions: (b.actions ?? []) as Record<string, unknown>[], enabled: b.enabled === true, is_starter: false, armed_at: b.enabled === true ? new Date().toISOString() : null, version: 1,
       created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
     };
     AUTOMATION_FLOWS.push(row);
@@ -4488,9 +4529,19 @@ export const settingsHandlers = [
     Object.assign(row, {
       name_en: b.name_en ?? row.name_en, name_ar: b.name_ar ?? row.name_ar,
       trigger: b.trigger ?? row.trigger, conditions: b.conditions === undefined ? row.conditions : b.conditions,
-      actions: b.actions ?? row.actions, enabled: b.enabled ?? row.enabled, version: row.version + 1, updated_at: new Date().toISOString(),
+      actions: b.actions ?? row.actions, enabled: b.enabled ?? row.enabled, armed_at: (b.enabled ?? row.enabled) ? (row.armed_at ?? new Date().toISOString()) : null, version: row.version + 1, updated_at: new Date().toISOString(),
     });
     return HttpResponse.json({ id: row.id, version: row.version });
+  }),
+
+  // 99982: the Automations tab of a record (any signed-in reader of the record, not admin-only)
+  http.get(`${B}/register-records/:id/automations`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({
+      record_id: String(params.id), register_key: 'issues',
+      fired: [{ code: 'starter-returned', name_en: 'Tell the people who enter when a record is returned', name_ar: 'إبلاغ من يدخل البيانات عند إعادة سجل', trigger: { kind: 'state_changed', to: ['returned'] }, period_key: 'state:returned:1', target: String(params.id), fired_at: '2026-12-23T03:00:00Z' }],
+      watching: AUTOMATION_FLOWS.filter((r) => r.enabled).map((r) => ({ code: r.code, name_en: r.name_en, name_ar: r.name_ar, trigger: r.trigger, enabled: r.enabled, is_starter: r.is_starter, armed_at: r.armed_at })),
+    });
   }),
 
   // ------------------------------------------------------------------ notification policy

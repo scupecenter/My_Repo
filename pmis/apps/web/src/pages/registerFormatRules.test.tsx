@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { RegisterPage } from './Register';
 
 /** Conditional formatting rules: the Formatting section of the Layout panel, the cell and the row they colour, and their order. Synthetic mock data only. */
@@ -19,7 +19,7 @@ describe('register conditional formatting', () => {
     const panel = await screen.findByTestId('register-view-format');
     expect(within(panel).getByTestId('register-view-format-none')).toBeInTheDocument();
     // "is not empty" needs no value: the first listed column, the cell red
-    await u.selectOptions(within(panel).getByTestId('register-view-format-op'), 'notempty');
+    await pickSelect(u, within(panel).getByTestId('register-view-format-op'), 'notempty');
     await u.click(within(panel).getByTestId('register-view-format-add'));
     expect(within(panel).getByTestId('register-view-format-rule-0')).toHaveTextContent(/not empty/i);
     await u.keyboard('{Escape}');
@@ -30,8 +30,8 @@ describe('register conditional formatting', () => {
     await u.click(screen.getByTestId('register-view'));
     const p2 = await screen.findByTestId('register-view-format');
     await u.click(within(p2).getByTestId('register-view-format-tone-amber'));
-    await u.selectOptions(within(p2).getByTestId('register-view-format-scope'), 'row');
-    await u.selectOptions(within(p2).getByTestId('register-view-format-op'), 'notempty');
+    await pickSelect(u, within(p2).getByTestId('register-view-format-scope'), 'row');
+    await pickSelect(u, within(p2).getByTestId('register-view-format-op'), 'notempty');
     await u.click(within(p2).getByTestId('register-view-format-add'));
     expect(within(p2).getByTestId('register-view-format-rule-1')).toHaveTextContent(/whole row/i);
     await u.keyboard('{Escape}');

@@ -6,6 +6,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { QueryFallback } from '@/components/States';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { Select } from '@/components/ui/Select';
 
 /**
  * Settings, Registers, ready notices (contract 0.15.4997). One row per rule: when a record of the source register is approved (optionally only when one field has a
@@ -40,20 +41,20 @@ export function ReadyNotifyRulesScreen() {
             <span className="mono text-xs font-normal text-mute">{r.key}</span>
           </label>
           <label className="text-sm">{t('readyNotify.source')}
-            <select className="input mt-1" data-testid={`ready-source-${i}`} value={r.source_register} onChange={(e) => edit(i, { source_register: e.target.value, when: null })}>
+            <Select className="input mt-1" data-testid={`ready-source-${i}`} value={r.source_register} onChange={(e) => edit(i, { source_register: e.target.value, when: null })}>
               {regs.map((x) => <option key={x.register_key} value={x.register_key}>{rname(x)}</option>)}
-            </select>
+            </Select>
           </label>
           <label className="text-sm">{t('readyNotify.target')}
-            <select className="input mt-1" data-testid={`ready-target-${i}`} value={r.target_register} onChange={(e) => edit(i, { target_register: e.target.value })}>
+            <Select className="input mt-1" data-testid={`ready-target-${i}`} value={r.target_register} onChange={(e) => edit(i, { target_register: e.target.value })}>
               {regs.map((x) => <option key={x.register_key} value={x.register_key}>{rname(x)}</option>)}
-            </select>
+            </Select>
           </label>
           <label className="text-sm">{t('readyNotify.when_field')}
-            <select className="input mt-1" data-testid={`ready-when-field-${i}`} value={r.when?.field ?? ''} onChange={(e) => edit(i, { when: e.target.value ? { field: e.target.value, equals: r.when?.equals ?? '' } : null })}>
+            <Select className="input mt-1" data-testid={`ready-when-field-${i}`} value={r.when?.field ?? ''} onChange={(e) => edit(i, { when: e.target.value ? { field: e.target.value, equals: r.when?.equals ?? '' } : null })}>
               <option value="">{t('readyNotify.when_any')}</option>
               {fieldsOf(r.source_register).map((f) => <option key={f.code} value={f.code}>{lbl(f)}</option>)}
-            </select>
+            </Select>
           </label>
           {r.when && (
             <label className="text-sm">{t('readyNotify.when_equals')}

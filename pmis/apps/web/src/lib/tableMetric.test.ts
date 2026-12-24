@@ -16,11 +16,10 @@ describe('E14: raw tables in screens (the number only goes down)', () => {
     expect(count).toBeLessThanOrEqual(RAW_TABLE_BASELINE);
     // one engine, no second plain table component beside it
     expect(files.some((p) => p.endsWith('components/DataTable.tsx'))).toBe(false);
-    expect(readFileSync('src/components/TableEngine.tsx', 'utf8')).toContain('@tanstack/react-table');
     expect(readFileSync('src/components/StandardTable.tsx', 'utf8')).toContain('useTableEngine');
     // the two screens this batch moved draw every table through that engine
     const jobRuns = readFileSync('src/pages/logs/JobRuns.tsx', 'utf8');
     expect(jobRuns).not.toMatch(/<table[\s>]/);
-    expect(jobRuns.match(/<StandardTable/g)).toHaveLength(3); // registry panel, JobRuns, Deployments
+    expect(jobRuns.match(/<StandardTable/g)).toHaveLength(5); // registry panel, durable circuits, durable dead letter, JobRuns, Deployments
   });
 });

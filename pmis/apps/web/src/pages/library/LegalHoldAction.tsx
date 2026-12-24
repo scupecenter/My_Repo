@@ -6,6 +6,7 @@ import type { LibraryArchiveRow } from '@/api/library';
 import { FormDialog, errText } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { Tip } from '@/components/Tip';
+import { Select } from '@/components/ui/Select';
 
 /**
  * Item 19 (contract 0.15.1370): the legal hold action of an Archive row, for the System Admin only (the server asks the same of a delegate and a fresh
@@ -39,10 +40,10 @@ export function LegalHoldAction({ r }: { r: LibraryArchiveRow }) {
           ? release.mutate({ id: chosen.id, reason }, { onSuccess: () => done('lh.released') })
           : place.mutate({ scope, target_id: scope === 'file' ? r.file_id! : r.site_id, reason }, { onSuccess: () => done('lh.placed') }))}>
         <label className="block text-sm font-semibold">{t('lh.scope')}
-          <select className="input mt-1 block" data-testid="lh-row-scope" value={scope} title={t('lh.scope_hint')} onChange={(e) => setScope(e.target.value as 'file' | 'site')}>
+          <Select className="input mt-1 block" data-testid="lh-row-scope" value={scope} title={t('lh.scope_hint')} onChange={(e) => setScope(e.target.value as 'file' | 'site')}>
             {r.file_id && <option value="file">{t('lh.scope_file')}: {r.doc_code}</option>}
             <option value="site">{t('lh.scope_site')}: {r.site_code}</option>
-          </select></label>
+          </Select></label>
         <p className="mt-2 text-sm text-mute">{chosen ? t('lh.release_note') : t('lh.place_hint')}</p>
       </FormDialog>
     </>

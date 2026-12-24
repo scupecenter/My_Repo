@@ -159,7 +159,7 @@ async function sendViaTwilio(fetchFn: SmsFetchLike, m: SmsSendInput, cfg: SmsCha
   const c = classifySms(r.http);
   return c.ok
     ? { ok: true, retry: false, http: r.http, id: str(r.json.sid) }
-    : { ok: false, retry: c.retry, http: r.http, error: `HTTP ${r.http}` };
+    : { ok: false, retry: c.retry, http: r.http, error: `HTTP ${r.http}`, retryAfterSeconds: r.retryAfterSeconds };
 }
 
 /** Per-message statuses that are tried again (throttled, internal error, quota, connection limit, send failed). */
@@ -175,7 +175,7 @@ async function sendViaVonage(fetchFn: SmsFetchLike, m: SmsSendInput, cfg: SmsCha
   );
   if ("error" in r) return { ok: false, retry: true, error: r.error };
   const c = classifySms(r.http);
-  if (!c.ok) return { ok: false, retry: c.retry, http: r.http, error: `HTTP ${r.http}` };
+  if (!c.ok) return { ok: false, retry: c.retry, http: r.http, error: `HTTP ${r.http}`, retryAfterSeconds: r.retryAfterSeconds };
   const msgs = r.json.messages as { status?: unknown; "message-id"?: unknown; "error-text"?: unknown }[] | undefined;
   const first = msgs?.[0];
   const status = first?.status !== undefined ? String(first.status) : undefined;
