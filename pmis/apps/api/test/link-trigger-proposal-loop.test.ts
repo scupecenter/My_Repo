@@ -2,6 +2,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, makeAdmin, superDb } from './helpers';
 import { makeSite } from './wf-helpers';
+import { regCell } from './reg-helpers';
 
 /**
  * Migration 99963 (link-trigger proposal loop closure), after #4376/9919
@@ -35,6 +36,9 @@ describe('link-trigger proposal loop (99963)', () => {
     const p = pair!;
     await db.query('BEGIN');
     await beginAs(db, adminId);
+    // the approver is the entry holder of the target register in this region,
+    // so creating the new entry version passes the scope entry guard
+    await regCell(db, p.target_register, REGION, 'entry', { user: [adminId] });
     const fails = async (run: () => Promise<unknown>, re: RegExp) => { await db.query('SAVEPOINT s'); await expect(run()).rejects.toThrow(re); await db.query('ROLLBACK TO s'); };
     const site = await makeSite(db, REGION, { prefix: 'LPL' });
     const ins = (key: string, data: Record<string, unknown>) => db.query(
