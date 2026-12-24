@@ -1,4 +1,4 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, Optional } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client";
 import { z } from "zod";
 import { AccessService } from "../access/access.service";
@@ -15,6 +15,7 @@ import { WorkflowService } from "../workflow/workflow.service";
 import { AiService } from "./ai.service";
 import { evaluateOutputQc, evaluateQc, QC_DEFAULTS, type QcConfig } from "./ai-qc";
 import { classifyProposal, mayAutoExecute } from "./ai-hitl-policy";
+import { AiRegistry81Service } from "./ai-registry81.service";
 import { isSensitiveKey, REDACTED } from "../common/redact";
 import { planOps } from "./ai-ops";
 import { plcExternalAssess, PLC_EXTERNAL_SETTINGS_DEFAULT, PLC_EXTERNAL_STORAGE, type PlcExternalSettings } from "./plc-external-read.rules";
@@ -144,6 +145,7 @@ export class AiWriteService {
     private readonly registers: RegistersService,
     private readonly workflow: WorkflowService,
     private readonly documents: DocumentsService,
+    @Optional() private readonly registry81?: AiRegistry81Service,
   ) {}
 
   private async one<T>(sql: Prisma.Sql): Promise<T> {
@@ -431,7 +433,14 @@ export class AiWriteService {
     // fields) never executes silently either — QC passing is not a human decision.
     // It stays proposed for the asker's explicit approval, whatever the scope says.
     const verdict = classifyProposal(b.scope, proposal);
-    if (row.status === "proposed" && mayAutoExecute({
+    // Item 81 (decision 551): while the layer is on, every proposed action
+    // enters HITL (ai.action_proposed) and nothing auto-executes, whatever
+    // the scope relaxation or QC say — can_execute is false.
+    const hitl81 = this.registry81
+      ? await this.registry81.hitlPropose({ proposal_ref: row.id, action_kind: proposal.kind,
+          scope: b.scope, sensitive: verdict.sensitive, reasons: verdict.reasons })
+      : false;
+    if (!hitl81 && row.status === "proposed" && mayAutoExecute({
       scopeApprovalRequired: row.approval_required, qcDecision: qc.decision, verdict,
     })) return this.settle(auth, row.id, true, "No approval needed for this scope");
     return { ...row, approval_required: row.approval_required || verdict.approvalRequired,
@@ -454,6 +463,8 @@ export class AiWriteService {
 
   private async settle(auth: AuthContext, id: string, approve: boolean, reason: string): Promise<Record<string, unknown>> {
     const row = await this.one<WriteRow>(Prisma.sql`SELECT ai_write_decide(${id}::uuid, ${approve}::boolean, ${reason}::text) AS r`);
+    // Item 81: record the human decision + ai.action_approved (inert while OFF).
+    await this.registry81?.hitlDecide(id, approve, reason);
     if (!approve) return row;
     // A savepoint keeps a refused write from aborting the request: its own changes roll back, the outcome row is still written.
     await this.db.tx.$executeRaw`SAVEPOINT ai_write_run`;
