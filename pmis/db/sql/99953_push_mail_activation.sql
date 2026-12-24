@@ -1,9 +1,10 @@
--- 99952_push_mail_activation (items 23-24): Push VAPID generation/test and
+-- 99953_push_mail_activation (items 23-24): Push VAPID generation/test and
 -- subscription administration, and mail API providers (Resend/SendGrid/
 -- Mailgun) beside SMTP in the one sealed transport store.
--- Mirror: db/sql/99952_push_mail_activation.sql (kept byte-identical).
--- 99952 sorts after 99901/99951, so the transport effective_enabled truth it extends
+-- Mirror: db/sql/99953_push_mail_activation.sql (kept byte-identical).
+-- 99953 sorts after 99901/99951, so the transport effective_enabled truth it extends
 -- is the final one on a fresh database.
+-- Renumbered 99952->99953 on 2026-12-24: 99952 is sso_registry_reset_guard in #4058 (reserved for #4058 first); 99953 verified free on main 77cf89368f06 and in open carriers scanned.
 
 -- Mail API providers: the smtp channel config gains provider/from_name/
 -- api_base; effective when provider is an API provider with a from address
