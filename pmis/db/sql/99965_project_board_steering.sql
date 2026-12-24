@@ -53,20 +53,20 @@ ON CONFLICT (key) DO NOTHING;
 
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
-  ('governance.project_board_enabled', 'pmo', 'boolean', 'false'::jsonb, 'admin_save_setting', '/steering-committee',
+  ('governance.project_board_enabled', 'pmo', 'bool', 'false'::jsonb, 'admin_save_setting', '/steering-committee',
    'Optional Project Board (migration 99965) over the one steering_committees table: scope_kind project boards under a parent steering committee. Off by default; hiding is presentation only, history is kept.',
    'settings registry project board key (99965)', now(), ARRAY['global'], '{}'::jsonb,
    '{"control":"switch","section":"pmo/governance","label_en":"Project Board","label_ar":"مجلس المشروع","order":104}'::jsonb,
    '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
    '[{"surface":"web","route":"/steering-committee","en":"Steering committee screen","ar":"شاشة اللجنة العليا"},{"surface":"api","route":"steering-committee","en":"Project board screen and escalation","ar":"شاشة مجلس المشروع والتصعيد"}]'::jsonb),
-  ('governance.project_board_default_escalation_policy', 'pmo', 'string', '"parent_steering"'::jsonb, 'admin_save_setting', '/steering-committee',
+  ('governance.project_board_default_escalation_policy', 'pmo', 'text', '"parent_steering"'::jsonb, 'admin_save_setting', '/steering-committee',
    'Project Board default escalation policy (migration 99965): parent_steering, pmo_then_parent or manual; the authority matrix tolerance decides when escalation is required.',
    'settings registry project board key (99965)', now(), ARRAY['global'],
    '{"enum":["parent_steering","pmo_then_parent","manual"]}'::jsonb,
    '{"control":"select","section":"pmo/governance","label_en":"Project Board escalation policy","label_ar":"سياسة تصعيد مجلس المشروع","order":105}'::jsonb,
    '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
    '[{"surface":"api","route":"steering-committee","en":"Board escalation routing","ar":"توجيه تصعيد المجلس"}]'::jsonb),
-  ('governance.project_board_required_for_high_value', 'pmo', 'boolean', 'false'::jsonb, 'admin_save_setting', '/steering-committee',
+  ('governance.project_board_required_for_high_value', 'pmo', 'bool', 'false'::jsonb, 'admin_save_setting', '/steering-committee',
    'Project Board required for high-value decisions (migration 99965): over the governance.authority_matrix tolerance an enabled project board is required.',
    'settings registry project board key (99965)', now(), ARRAY['global'], '{}'::jsonb,
    '{"control":"switch","section":"pmo/governance","label_en":"Project Board required for high value","label_ar":"مجلس المشروع مطلوب للقيم العالية","order":106}'::jsonb,
