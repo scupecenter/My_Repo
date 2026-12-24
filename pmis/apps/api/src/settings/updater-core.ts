@@ -43,7 +43,7 @@ export function verifyManifest(manifest: UpdateManifest, publicKeyPem: string): 
   if (!manifest.signature) throw new Error('manifest is unsigned: refused');
   if (!publicKeyPem) throw new Error('no updater signing public key is configured (updater.signing_public_key): refused');
   const { signature, ...unsigned } = manifest;
-  let ok = false;
+  let ok: boolean;
   try { ok = cryptoVerify(null, Buffer.from(canonical(unsigned), 'utf8'), createPublicKey(publicKeyPem), Buffer.from(signature, 'base64')); } catch { ok = false; }
   if (!ok) throw new Error('manifest signature does not verify (forged or wrong key): refused');
   return manifest;
