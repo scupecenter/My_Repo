@@ -23,7 +23,7 @@ export const JOB_REGISTRY_CODES = [
   'client_setup_overdue',
   'integrity_chain', 'storage_purge', 'malware_rescan', 'mail_send', 'web_push', 'outbound_send', 'document_text_index',
   'document_ocr', 'import_batch_resume', 'export_schedules', 'weather_refresh', 'data_reset_cooloff', 'ai_retention', 'pmo_ticks', 'ai_ask_memory', 'pmo_report_schedules',
-  'task_due', 'ext_sync', 'jira_sync', 'approval_escalation', 'notifications_retention', 'zoom_sync',
+  'task_due', 'ext_sync', 'jira_sync', 'approval_escalation', 'm365_files', 'notifications_retention', 'zoom_sync',
   'ai_semantic_ingest_documents', 'ai_semantic_ingest_messages', 'ai_semantic_ingest_mail', 'ai_semantic_ingest_calendar', 'ai_semantic_ingest_dashboards', 'ai_semantic_tombstones', 'ai_visual_retention', 'ai48_triggers', 'steering_committee',
   'automation_event_bus', 'automation_reliability', 'connector_maintenance', 'durable_jobs', 'absence_delegation', 'connector_self_healing', 'silent_failure_monitor',
 ] as const;
