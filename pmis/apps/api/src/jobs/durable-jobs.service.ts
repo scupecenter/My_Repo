@@ -9,6 +9,7 @@ import { DbCallService } from '../db/db-call.service';
 import type { Tx } from '../db/tx';
 import { applyContext, jobContext } from '../common/context';
 import { parse } from '../common/zod';
+import { currentTrace, outgoingTraceparent, parseTraceparent, withSpan, type TraceParent } from '../observability/otel';
 
 /**
  * The one durable job engine (migrations 99981/99982): a PostgreSQL queue
@@ -67,6 +68,9 @@ export interface EnqueuedJob {
 
 export interface ClaimedJob {
   id: string;
+  /** Item 79: trace context carried from the enqueueing request, if any. */
+  trace?: TraceParent | null;
+  requestId?: string | null;
   queue: string;
   kind: string;
   payload: Record<string, unknown>;
@@ -218,13 +222,33 @@ export class DurableJobsService implements OnApplicationBootstrap, OnModuleDestr
    * maxAttempts takes the settings default in the database door.
    */
   async enqueue(input: DurableJobInput, tx?: Tx): Promise<EnqueuedJob> {
+    // Item 79: the trace context rides in the payload under a reserved key
+    // (stripped before the handler sees it), so queue processing resumes
+    // the enqueueing request's trace instead of starting a disconnected one.
+    const traceparent = outgoingTraceparent();
+    const payload = traceparent
+      ? { ...(input.payload ?? {}), __trace: { traceparent, request_id: currentTrace()?.requestId ?? null } }
+      : (input.payload ?? {});
     const sql = Prisma.sql`SELECT durable_job_enqueue(
       ${input.queue ?? DEFAULT_QUEUE}::text, ${input.kind}::text,
-      ${JSON.stringify(input.payload ?? {})}::jsonb,
+      ${JSON.stringify(payload)}::jsonb,
       ${input.idempotencyKey ?? null}::text, ${input.runAt ?? null}::timestamptz,
       ${input.priority ?? 0}::integer, ${input.maxAttempts ?? null}::integer) AS j`;
-    if (tx) return this.door.jsonOnTx<EnqueuedJob>(tx, sql);
-    return this.workerDoor<EnqueuedJob>(sql);
+    return withSpan(`queue enqueue ${input.kind}`, {
+      kind: 'producer', red: `queue enqueue ${input.kind}`,
+      attributes: {
+        'messaging.system': 'durable_jobs',
+        'messaging.destination.name': input.queue ?? DEFAULT_QUEUE,
+        'sham.job.kind': input.kind,
+      },
+    }, async (span) => {
+      const job = tx
+        ? await this.door.jsonOnTx<EnqueuedJob>(tx, sql)
+        : await this.workerDoor<EnqueuedJob>(sql);
+      span.setAttribute('messaging.message.id', job.id);
+      span.setAttribute('sham.job_run_id', job.id);
+      return job;
+    });
   }
 
   /** One worker-door call in its own signed durable_jobs transaction. */
@@ -249,11 +273,17 @@ export class DurableJobsService implements OnApplicationBootstrap, OnModuleDestr
         FROM durable_job_claim(${queue}::text, ${this.workerId}::text,
           ${limit ?? this.settings.concurrency}::integer,
           ${leaseSeconds ?? this.settings.lease_seconds}::integer, ${kinds}::text[])`);
-    return rows.map((r) => ({
-      id: r.id, queue: r.queue, kind: r.kind, payload: r.payload ?? {},
-      idempotencyKey: r.idempotency_key, attempts: r.attempts, maxAttempts: r.max_attempts,
-      claimToken: r.claim_token, leaseExpiresAt: r.lease_expires_at,
-    }));
+    return rows.map((r) => {
+      const raw = (r.payload ?? {}) as Record<string, unknown>;
+      const carried = (raw.__trace ?? {}) as { traceparent?: string; request_id?: string | null };
+      const { __trace: _carried, ...payload } = raw;
+      return {
+        id: r.id, queue: r.queue, kind: r.kind, payload,
+        idempotencyKey: r.idempotency_key, attempts: r.attempts, maxAttempts: r.max_attempts,
+        claimToken: r.claim_token, leaseExpiresAt: r.lease_expires_at,
+        trace: parseTraceparent(carried.traceparent), requestId: carried.request_id ?? null,
+      };
+    });
   }
 
   heartbeat(job: ClaimedJob, leaseSeconds?: number): Promise<boolean> {
@@ -363,13 +393,37 @@ export class DurableJobsService implements OnApplicationBootstrap, OnModuleDestr
         }, (this.settings.lease_seconds * 1000) / 3);
         beat.unref();
         try {
-          const result = await handler(job);
-          if (await this.complete(job, result)) out.succeeded += 1; else out.lost += 1;
-        } catch (e) {
-          const marked: { applied: boolean; status?: string } = await this.fail(job, e).catch(() => ({ applied: false }));
-          if (!marked.applied) out.lost += 1;
-          else if (marked.status === 'dead') out.dead += 1;
-          else out.failed += 1;
+          // Item 79: resume the enqueueing trace; the span links the job
+          // (and, when it dead-letters, the dead-letter item, same id).
+          await withSpan(`queue process ${job.kind}`, {
+            kind: 'consumer', remoteParent: job.trace ?? null,
+            requestId: job.requestId ?? null, jobRunId: job.id,
+            red: `queue process ${job.kind}`,
+            links: [{ kind: 'job_run', id: job.id }],
+            attributes: {
+              'messaging.system': 'durable_jobs',
+              'messaging.destination.name': job.queue,
+              'messaging.message.id': job.id,
+              'sham.job.kind': job.kind,
+              'sham.job.attempt': job.attempts,
+            },
+          }, async (span) => {
+            try {
+              const result = await handler(job);
+              if (await this.complete(job, result)) out.succeeded += 1; else out.lost += 1;
+            } catch (e) {
+              const marked: { applied: boolean; status?: string } = await this.fail(job, e).catch(() => ({ applied: false }));
+              if (!marked.applied) out.lost += 1;
+              else if (marked.status === 'dead') {
+                out.dead += 1;
+                span.setAttribute('sham.dlq_item_id', job.id);
+              } else out.failed += 1;
+              throw e;
+            }
+          });
+        } catch {
+          // The outcome is already recorded above (complete/fail/dead);
+          // the rethrow only marks the span as an error.
         } finally {
           clearInterval(beat);
         }

@@ -5,6 +5,7 @@ import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService, Tx } from '../db/db.service';
 import { applyContext, jobContext } from '../common/context';
 import { gated, type JobRegistryCode } from './job-gate';
+import { withSpan } from '../observability/otel';
 
 /** Fallback defaults only: the health settings (9373) govern cadences and are re-read before every cycle. */
 const ALERT_EVERY_MS = 5 * 60_000;
@@ -98,10 +99,16 @@ export class JobRunsService implements OnApplicationBootstrap, OnModuleDestroy {
   async run(name: string, fn: (tx: Tx) => Promise<number>): Promise<number | null> {
     const id = await this.start(name);
     try {
-      const n = await this.db.client.$transaction(async (tx) => {
+      // Item 79: one span per recorded job run, linked to its job_runs id;
+      // database calls inside it become child spans. Off = pass-through.
+      const n = await withSpan(`job ${name}`, {
+        kind: 'consumer', jobRunId: id, red: `job ${name}`,
+        links: id ? [{ kind: 'job_run', id }] : [],
+        attributes: { 'messaging.system': 'job_registry', 'sham.job.name': name },
+      }, () => this.db.client.$transaction(async (tx) => {
         await this.context(tx, name);
         return fn(tx);
-      }, { maxWait: 10_000, timeout: 300_000 });
+      }, { maxWait: 10_000, timeout: 300_000 }));
       await this.finish(id, 'ok', n, null);
       return n;
     } catch (e) {

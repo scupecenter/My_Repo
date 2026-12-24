@@ -119,6 +119,9 @@ import { Perf57MeasureController } from './perf/perf57/perf57.controller';
 import { Perf57MeasureService } from './perf/perf57/perf57.service';
 import { ApiPerfInterceptor } from './perf/api-perf.interceptor';
 import { ApiPerfService } from './perf/api-perf.service';
+import { ObservabilityService } from './observability/observability.service';
+import { OtelInterceptor } from './observability/otel.interceptor';
+import { ObservabilityController } from './settings/observability.controller';
 import { SettingsCoverageController } from './settings/settings-coverage.controller';
 import { RateLimiter } from './auth/rate-limiter';
 import { SessionGuard } from './auth/session.guard';
@@ -535,7 +538,7 @@ DashboardController, SiteHealthController, DashboardSharesController, PortfolioI
 CapacityController,
 StartChecklistController,
       ...APPROVAL_ENGINE_CONTROLLERS, WeeklyDraftController, 
-LinkTriggersController, AutomationTowerController, 
+LinkTriggersController, AutomationTowerController, ObservabilityController,
 GuestAccessController,
       LegalHoldController,
       ApprovalLimitsController,
@@ -684,7 +687,7 @@ StartChecklistService,
       ...PMO_RISK_PROVIDERS, // PMO risk + predictive (pmo-area.providers)
       JobRegistryService, LinkFillsService, ...APPROVAL_ENGINE_PROVIDERS, LinkDeriveService,
       WeeklyDraftService, 
-LinkTriggersService, AutomationTowerService, 
+LinkTriggersService, AutomationTowerService, ObservabilityService,
 GuestAccessService, PmoAllocationService, HealthChecks,
       LegalHoldService,
       PartialCreditService, // 0.15.269 progress standards
@@ -785,7 +788,8 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       ApiPerfService, // 9612 measurement buffer and flush
       Perf57MeasureService, // PERF-05/PERF-07 persisted measurement surface
       { provide: APP_GUARD, useClass: SessionGuard },
-      { provide: APP_INTERCEPTOR, useClass: ApiPerfInterceptor }, // 9612 outermost: measures the whole request including its transaction
+      { provide: APP_INTERCEPTOR, useClass: OtelInterceptor }, // item 79 outermost: trace covers perf measurement and the whole request; pass-through while the flag is OFF
+      { provide: APP_INTERCEPTOR, useClass: ApiPerfInterceptor }, // 9612 measures the whole request including its transaction
       { provide: APP_GUARD, useClass: LicenseModuleGuard }, // license module gate (9968): every PMO/Connect feature route is judged through the central route map; refuses only an enforced module missing from a signed license
       { provide: APP_GUARD, useClass: PmoReadOnlyGuard }, // PMO register unification: ?perspective=pmo on the seven procurement-group domains reads only; every write door refuses before the handler
       { provide: APP_INTERCEPTOR, useClass: DashboardCacheInvalidator }, // before TxInterceptor: clears the dashboard cache after a configuration write has committed

@@ -124,7 +124,7 @@ export function orderedEngines(settings: TowerSettings): RuleEngineAdapter[] {
 /** Codes with a real re-runner in the tower (each records a job_runs heartbeat). */
 export const RETRY_RUNNER_CODES = [
   'daily', 'automation_flows', 'security_alerts', 'backup_check', 'log_purge',
-  'daily_plan', 'historical_waiver_expire', 'silent_failure_monitor',
+  'daily_plan', 'historical_waiver_expire', 'silent_failure_monitor', 'slo_evaluator',
 ] as const;
 
 /** Every other registry code, with the reason it has no tower retry path yet.

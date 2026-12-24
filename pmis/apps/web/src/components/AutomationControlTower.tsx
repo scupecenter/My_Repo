@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  useAutomationTower, useRetryTowerJob, useSaveTowerSettings, useSilentScan, useToggleTowerJob,
+  useAutomationTower, useEvaluateSlo, useRetryTowerJob, useSaveObservabilitySettings,
+  useSaveTowerSettings, useSilentScan, useToggleTowerJob,
 } from '@/api/automationTower';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -25,6 +26,8 @@ export function AutomationControlTower() {
   const toggle = useToggleTowerJob();
   const retry = useRetryTowerJob();
   const scan = useSilentScan();
+  const saveOtel = useSaveObservabilitySettings();
+  const evaluateSlo = useEvaluateSlo();
   const [reason, setReason] = useState('');
   const [draft, setDraft] = useState<Record<string, number | boolean>>({});
   const ar = i18n.language === 'ar';
@@ -146,6 +149,41 @@ export function AutomationControlTower() {
             </li>
           ))}
         </ul>
+      </div>
+
+      <div className="card space-y-2 p-4" data-testid="at-slo">
+        <h3 className="font-semibold">{t('automationTower.slo')}</h3>
+        <p className="text-sm text-mute">{t('automationTower.slo_note')}</p>
+        <p className="text-sm">
+          {d.slo.enabled ? t('automationTower.on') : t('automationTower.off')}
+          {' · '}{t('automationTower.slo_open')}: {d.slo.open_alerts}
+          {d.slo.readiness.problems.length > 0 && <> {' · '}{d.slo.readiness.problems.join(', ')}</>}
+        </p>
+        {d.slo.slo.length === 0 && <p className="text-sm text-mute">{t('automationTower.empty')}</p>}
+        <ul className="space-y-1 text-sm">
+          {d.slo.slo.map((x) => (
+            <li key={x.key} data-testid={`at-slo-${x.key}`}>
+              <strong>{x.key}</strong> · {x.state}
+              {' · '}{t('automationTower.slo_target')}: {x.target_percent}%
+              {' · '}{t('automationTower.slo_value')}: {x.value ?? t('automationTower.unknown')}
+              {' · '}{t('automationTower.slo_burn_fast')}: {x.burn_rate_fast ?? '—'}
+              {' · '}{t('automationTower.slo_burn_slow')}: {x.burn_rate_slow ?? '—'}
+              {x.last_event ? ` · ${x.last_event}` : ''}
+            </li>
+          ))}
+        </ul>
+        {d.can_edit && (
+          <div className="flex flex-wrap gap-2">
+            <button className="btn" data-testid="at-slo-toggle"
+              onClick={() => act(() => saveOtel.mutateAsync({ reason, settings: { enabled: !d.slo.enabled } }))}>
+              {d.slo.enabled ? t('automationTower.disable') : t('automationTower.enable')}
+            </button>
+            <button className="btn" data-testid="at-slo-evaluate"
+              onClick={() => act(() => evaluateSlo.mutateAsync({ reason }))}>
+              {t('automationTower.slo_evaluate')}
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="card space-y-2 p-4" data-testid="at-escalation">

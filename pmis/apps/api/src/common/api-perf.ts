@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { otelEnabled, withSpan } from '../observability/otel';
 import { createHash } from 'node:crypto';
 
 /**
@@ -365,7 +366,7 @@ function wrapThenable(invoke: () => unknown, fingerprint: string): unknown {
       let result: unknown;
       try { result = invoke(); } catch (err) { result = Promise.reject(err); }
       if (!isThenable(result)) result = Promise.resolve(result);
-      started = Promise.resolve(result).then(
+      const measured = Promise.resolve(result).then(
         (value) => {
           const breach = perf?.recordQuery(fingerprint, performance.now() - t0);
           if (breach) throw breach;
@@ -376,6 +377,15 @@ function wrapThenable(invoke: () => unknown, fingerprint: string): unknown {
           throw err;
         },
       );
+      // Item 79: one child span per database call under the request/job
+      // trace, named by the same safe fingerprint perf uses. Pass-through
+      // when the observability flag is off.
+      started = otelEnabled()
+        ? withSpan(`db ${fingerprint}`, {
+            kind: 'client', red: `db ${fingerprint}`,
+            attributes: { 'db.system.name': 'postgresql', 'db.operation.name': fingerprint },
+          }, () => measured)
+        : measured;
     }
     return started;
   };
@@ -395,7 +405,7 @@ const proxyCache = new WeakMap<object, object>();
  * the client is returned as-is.
  */
 export function instrumentTx<T extends object>(tx: T): T {
-  if (!currentPerf()) return tx;
+  if (!currentPerf() && !otelEnabled()) return tx;
   const cached = proxyCache.get(tx);
   if (cached) return cached as T;
   const proxy = new Proxy(tx, {
