@@ -49,7 +49,7 @@ describe('event coverage registry (99963)', () => {
       emitter_ref: u.emitterRef, table_name: u.tableName, sort_order: u.sortOrder,
     })));
     expect(EVENT_COVERAGE_SOURCES).toEqual(
-      ['pmo', 'approval', 'task', 'register', 'finance', 'integration', 'notification', 'report', 'document', 'calendar', 'settings']);
+      ['pmo', 'approval', 'task', 'register', 'finance', 'integration', 'notification', 'report', 'document', 'calendar', 'settings', 'daily_plan']);
 
     const triggers = (await db.query(
       `SELECT c.relname AS table_name FROM pg_trigger tr JOIN pg_class c ON c.oid = tr.tgrelid
@@ -62,7 +62,7 @@ describe('event coverage registry (99963)', () => {
     expect(list.status).toBe(200);
     expect(list.body.catalogue.engine_sources).toEqual(EVENT_COVERAGE_SOURCES);
     expect(list.body.event_coverage.intake).toBe('automation_emit_event');
-    expect(list.body.event_coverage.units).toHaveLength(11);
+    expect(list.body.event_coverage.units).toHaveLength(12);
     expect(list.body.event_coverage.units.every((u: { emitter_present: boolean }) => u.emitter_present)).toBe(true);
   });
 
@@ -85,6 +85,10 @@ describe('event coverage registry (99963)', () => {
         params: [randomUUID(), admin.user.id] },
       { source: 'calendar', event: 'calendar_changed',
         sql: `INSERT INTO connect_meetings (id, title, starts_at, ends_at, created_by) VALUES ($1,'Coverage proof','2026-12-24T10:00:00Z','2026-12-24T11:00:00Z',$2)`,
+        params: [randomUUID(), admin.user.id] },
+      { source: 'daily_plan', event: 'daily_plan_changed',
+        sql: `INSERT INTO daily_plans (id, region_id, plan_date, created_by)
+              SELECT $1, id, DATE '2099-01-01' + (floor(random() * 3000))::int, $2 FROM regions ORDER BY id LIMIT 1`,
         params: [randomUUID(), admin.user.id] },
     ];
     const ids = writes.map((w) => w.params[0] as string);

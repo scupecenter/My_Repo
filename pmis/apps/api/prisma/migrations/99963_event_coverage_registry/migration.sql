@@ -27,6 +27,10 @@
 -- is patched in place below (0361 pattern, anchor automation_silent_alerts
 -- from 99962, which replays immediately before this migration) and
 -- docs/ops/data-reset.md carries the same decision row.
+-- car_dispatcher and financial_advances are register_records registers, so
+-- the register unit emits for them with register_key in the subject;
+-- daily_plan has its own daily_plans/daily_plan_rows tables (not a
+-- register) and every row/lock change touches the header, hence its unit.
 -- Settings are the existing complete automation.orchestration switches
 -- (master, event_intake, outbox, batch, attempts, retry minutes; all OFF
 -- by default): activation only, no code after. No baseline is raised and
@@ -66,7 +70,8 @@ INSERT INTO public.automation_event_coverage_registry
   ('report', 'report', ARRAY['report_changed'], 'coverage_trigger', 'trigger on pmo_report_runs', 'pmo_report_runs', 80),
   ('document', 'document', ARRAY['document_changed'], 'coverage_trigger', 'trigger on document_engine_jobs', 'document_engine_jobs', 90),
   ('calendar', 'calendar', ARRAY['calendar_changed'], 'coverage_trigger', 'trigger on connect_meetings', 'connect_meetings', 100),
-  ('settings', 'settings', ARRAY['settings_changed'], 'existing_door', 'settings engine door (4297/9640)', NULL, 110)
+  ('settings', 'settings', ARRAY['settings_changed'], 'existing_door', 'settings engine door (4297/9640)', NULL, 110),
+  ('daily_plan', 'daily_plan', ARRAY['daily_plan_changed'], 'coverage_trigger', 'trigger on daily_plans', 'daily_plans', 120)
 ON CONFLICT (unit) DO UPDATE SET source = EXCLUDED.source, events = EXCLUDED.events,
   emitter_kind = EXCLUDED.emitter_kind, emitter_ref = EXCLUDED.emitter_ref,
   table_name = EXCLUDED.table_name, sort_order = EXCLUDED.sort_order, updated_at = now();
@@ -144,7 +149,7 @@ DO $$
 DECLARE t text;
 BEGIN
   FOREACH t IN ARRAY ARRAY['approval_decisions','task_instances','pmo_ledger_entries',
-      'integration_runs','notifications','pmo_report_runs','document_engine_jobs','connect_meetings'] LOOP
+      'integration_runs','notifications','pmo_report_runs','document_engine_jobs','connect_meetings','daily_plans'] LOOP
     EXECUTE format('DROP TRIGGER IF EXISTS automation_event_coverage_emit ON public.%I', t);
     EXECUTE format('CREATE TRIGGER automation_event_coverage_emit AFTER INSERT OR UPDATE ON public.%I '
       || 'FOR EACH ROW EXECUTE FUNCTION public.automation_event_coverage_emit()', t);

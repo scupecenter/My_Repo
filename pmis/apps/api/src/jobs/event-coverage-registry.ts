@@ -33,6 +33,11 @@ export const EVENT_COVERAGE_REGISTRY: EventCoverageUnit[] = [
   { unit: 'document', source: 'document', events: ['document_changed'], emitterKind: 'coverage_trigger', emitterRef: 'trigger on document_engine_jobs', tableName: 'document_engine_jobs', sortOrder: 90 },
   { unit: 'calendar', source: 'calendar', events: ['calendar_changed'], emitterKind: 'coverage_trigger', emitterRef: 'trigger on connect_meetings', tableName: 'connect_meetings', sortOrder: 100 },
   { unit: 'settings', source: 'settings', events: ['settings_changed'], emitterKind: 'existing_door', emitterRef: 'settings engine door (4297/9640)', tableName: null, sortOrder: 110 },
+  // car_dispatcher and financial_advances are register_records registers:
+  // the 'register' unit above emits for them with register_key in the subject.
+  // daily_plan is not a register (own daily_plans/daily_plan_rows tables;
+  // every row/lock change touches the header version), so it needs its unit.
+  { unit: 'daily_plan', source: 'daily_plan', events: ['daily_plan_changed'], emitterKind: 'coverage_trigger', emitterRef: 'trigger on daily_plans', tableName: 'daily_plans', sortOrder: 120 },
 ];
 
 /** The engine sources the automation catalogue offers: exactly the registry. */
