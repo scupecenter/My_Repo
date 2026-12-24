@@ -74,6 +74,30 @@ test('migrationNumbersIn + collisions across open carriers', () => {
   assert.deepEqual(hits, [{ number: 13000, carriers: [1, 2] }]);
 });
 
+test('six-digit migration numbers are read whole, never truncated to five digits', () => {
+  // 999641 sorts lexicographically after 99963 and before the 99964 guard;
+  // reading only five digits would claim 99964, which another migration owns.
+  assert.deepEqual(
+    migrationNumbersIn([
+      'pmis/apps/api/prisma/migrations/999641_field_assignments_centralization/migration.sql',
+      'pmis/db/sql/999641_field_assignments_centralization.sql',
+    ]),
+    [999641],
+  );
+  assert.deepEqual(
+    migrationClaimsIn(['pmis/apps/api/prisma/migrations/999641_field_assignments_centralization/migration.sql']),
+    [{ number: 999641, name: 'field_assignments_centralization' }],
+  );
+  const registry = parseRegistry('| 999641 | field_assignments_centralization | #4406 |');
+  assert.equal(registry.get(999641), 'field_assignments_centralization');
+  const hits = migrationCollisions([
+    { number: 1, files: ['pmis/apps/api/prisma/migrations/999641_a/migration.sql'] },
+    { number: 2, files: ['pmis/db/sql/999641_b.sql'] },
+    { number: 3, files: ['pmis/apps/api/prisma/migrations/99964_guard/migration.sql'] },
+  ]);
+  assert.deepEqual(hits, [{ number: 999641, carriers: [1, 2] }]);
+});
+
 test('nextFreeMigration: automatic reservation skips used, reserved and contested numbers', () => {
   assert.equal(nextFreeMigration({ used: [13000, 13001], reserved: [13002], contested: [13003], floor: 13000 }), 13004);
   assert.equal(nextFreeMigration({ used: [], reserved: [], contested: [], floor: 9600 }), 9600);
