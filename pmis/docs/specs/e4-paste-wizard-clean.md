@@ -27,6 +27,6 @@ its rights, locks, version check and audit apply. A refusal stops the batch and 
 
 ## Shared module
 
-- One source: `apps/api/src/templates/cell-clean.ts`; the web copy `apps/web/src/lib/cellClean.ts` is
-  byte-identical and `tools/checks/check-cell-clean.sh` in CI fails when they differ. The two apps are
-  separate packages, so the copy is checked, not imported. No second table engine is introduced.
+- One source: `apps/web/src/lib/cellClean.ts`, used by paste and fill down. The API wizard keeps its
+  own cleaning in `apps/api/src/document-engine/document-engine.rules.ts`; there is no duplicated copy.
+  No second table engine is introduced.

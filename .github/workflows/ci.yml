@@ -100,38 +100,9 @@ jobs:
           restore-keys: |
             prisma-engines-${{ runner.os }}-
 
-      # Installed-tree cache: an exact lockfile+package.json hit skips
-      # `npm ci` (extract/link plus the native install scripts: argon2,
-      # @swc/core, esbuild, @prisma/engines). Restore/save are split and the
-      # save runs immediately after the install, before the main-only
-      # coverage `npm install --no-save` can mutate the tree; the combined
-      # actions/cache would save that polluted tree at job end. The key is
-      # distinct from security.yml/quality-tools.yml, whose trees are
-      # installed with --ignore-scripts and lack these artifacts.
-      - name: Restore the API node_modules cache
-        id: api-deps-cache
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
-        with:
-          path: pmis/apps/api/node_modules
-          key: ci-api-node-modules-v1-${{ runner.os }}-${{ runner.arch }}-node${{ env.NODE_VERSION }}-${{ hashFiles('pmis/apps/api/package-lock.json', 'pmis/apps/api/package.json') }}
       - name: Install dependencies
-        if: steps.api-deps-cache.outputs.cache-hit != 'true'
         working-directory: pmis/apps/api
         run: npm ci
-      - name: Save the API node_modules cache
-        if: steps.api-deps-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
-        with:
-          path: pmis/apps/api/node_modules
-          key: ci-api-node-modules-v1-${{ runner.os }}-${{ runner.arch }}-node${{ env.NODE_VERSION }}-${{ hashFiles('pmis/apps/api/package-lock.json', 'pmis/apps/api/package.json') }}
-      # A cache hit skips the postinstall, and `prisma generate` writes the
-      # client to src/generated/prisma (not committed, outside
-      # node_modules), so regenerate it against the checked-out schema.
-      # The engines come from the Prisma engines cache above.
-      - name: Generate the Prisma client (cache hit skips postinstall)
-        if: steps.api-deps-cache.outputs.cache-hit == 'true'
-        working-directory: pmis/apps/api
-        run: npx prisma generate
 
       - name: Typecheck
         working-directory: pmis/apps/api
@@ -153,239 +124,26 @@ jobs:
       # process into maintenance mode, and under the parallel load of the full run
       # the tests that post after a run meet 503 instead of their expected status.
       # The real error of a failing migration is hidden when global-setup throws (vitest prints "No test files found" and a
-      # source-map TypeError instead). Apply migrations to an empty database first so the failing file and line print here.
+      # source-map TypeError instead). Apply every migration to an empty database first so the failing file and line print here.
       # Fresh gate (official lexicographic order, decided 2026-12-14): every
       # migration in LC_ALL=C name order, then app_grants.sql, on an empty
       # database. A migration that only works on an already-built database,
       # or that references an object a later-sorting migration creates
       # without a guard, fails here before merge.
-      # DB snapshot acceleration: push/dispatch on main always runs that full
-      # fresh replay and saves a pg_dump taken BEFORE app_grants.sql, plus a
-      # manifest with the name and sha256 of every migration and of
-      # app_grants.sql, to the Actions cache. No other event saves a snapshot,
-      # so a snapshot only ever comes from main. A pull request or merge group
-      # restores the main snapshot and applies only new migrations, and only
-      # when every manifest entry still matches the checked-out files and
-      # every new migration sorts (LC_ALL=C) after every manifest entry;
-      # app_grants.sql then runs after the new migrations exactly as in the
-      # full replay, because the dump predates it. Any mismatch, missing or
-      # corrupt snapshot, or restore failure falls back to the full fresh
-      # replay, so the gate proves the same migration sequence either way.
-      # The cache key prefix pins snapshot format v1 and the pgvector image
-      # digest prefix above; bump v1 when either changes.
-      - name: Restore main DB snapshot (pre-app_grants dump and manifest)
-        if: github.ref != 'refs/heads/main' || (github.event_name != 'push' && github.event_name != 'workflow_dispatch')
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
-        with:
-          path: .ci-db-snapshot
-          key: ci-db-snapshot-v1-pg16-e6d8e5e37ceb-${{ hashFiles('pmis/apps/api/prisma/migrations/*/migration.sql', 'pmis/db/sql/app_grants.sql') }}
-          restore-keys: |
-            ci-db-snapshot-v1-pg16-e6d8e5e37ceb-
       - name: Migrations apply on an empty database (lexicographic order, fresh gate)
         env:
           PGPASSWORD: ${{ env.CI_PG_SUPERUSER_PASSWORD }}
-          SNAPSHOT_PRODUCE: ${{ (github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')) && '1' || '0' }}
         run: |
-          set -euo pipefail
-          mig_root='pmis/apps/api/prisma/migrations'
-          grants_file='pmis/db/sql/app_grants.sql'
-          snap_dir='.ci-db-snapshot'
-          work_dir="${RUNNER_TEMP:-/tmp}/ci-db-snapshot"
-          mkdir -p "$work_dir"
-          export MIG_ROOT="$mig_root" GRANTS_FILE="$grants_file" SNAP_DIR="$snap_dir" WORK_DIR="$work_dir"
-          python3 - <<'PY'
-          import hashlib
-          import os
-          import re
-
-          mig_root = os.environ["MIG_ROOT"]
-          grants_file = os.environ["GRANTS_FILE"]
-          snap_dir = os.environ["SNAP_DIR"]
-          work_dir = os.environ["WORK_DIR"]
-          produce = os.environ.get("SNAPSHOT_PRODUCE", "0") == "1"
-          GRANTS_NAME = "app_grants.sql"
-          SHA_RE = re.compile(r"^[0-9a-f]{64}$")
-
-          def sha256_of(path):
-              digest = hashlib.sha256()
-              with open(path, "rb") as handle:
-                  for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-                      digest.update(chunk)
-              return digest.hexdigest()
-
-          def byte_key(name):
-              # LC_ALL=C order is byte order, not numeric or locale order.
-              return name.encode("utf-8", "surrogateescape")
-
-          # Current set, replicating the original gate exactly: directory
-          # names starting with a digit, LC_ALL=C order, only those that
-          # contain migration.sql.
-          current = []
-          for name in sorted(os.listdir(mig_root), key=byte_key):
-              if not name or name[0] not in "0123456789":
-                  continue
-              path = os.path.join(mig_root, name, "migration.sql")
-              if os.path.isfile(path):
-                  current.append((name, sha256_of(path)))
-          grants_sha = sha256_of(grants_file)
-
-          with open(os.path.join(work_dir, "current-manifest.tsv"), "w", encoding="utf-8") as handle:
-              for name, sha in current:
-                  handle.write(f"{name}\t{sha}\n")
-              handle.write(f"{GRANTS_NAME}\t{grants_sha}\n")
-          with open(os.path.join(work_dir, "all-migrations.txt"), "w", encoding="utf-8") as handle:
-              for name, _sha in current:
-                  handle.write(name + "\n")
-
-          mode = "full"
-          reason = "snapshot-missing"
-          detail = ""
-          new_names = []
-          manifest_path = os.path.join(snap_dir, "manifest.tsv")
-          dump_path = os.path.join(snap_dir, "snapshot.dump")
-          checksum_path = os.path.join(snap_dir, "snapshot.sha256")
-
-          if produce:
-              # Main push/dispatch always replays from empty and produces
-              # the snapshot other runs consume; it never consumes one.
-              reason = "main-produces-snapshot"
-          elif not (os.path.isfile(manifest_path) and os.path.isfile(dump_path) and os.path.isfile(checksum_path)):
-              reason = "snapshot-missing"
-          else:
-              try:
-                  with open(checksum_path, encoding="utf-8") as handle:
-                      expected_dump_sha = handle.read().split()[0].strip().lower()
-              except Exception:
-                  expected_dump_sha = ""
-              if not SHA_RE.match(expected_dump_sha) or sha256_of(dump_path) != expected_dump_sha:
-                  reason = "snapshot-checksum-mismatch"
-              else:
-                  manifest = []
-                  manifest_grants_sha = None
-                  valid = True
-                  try:
-                      with open(manifest_path, encoding="utf-8") as handle:
-                          lines = [line.rstrip("\n") for line in handle if line.strip()]
-                  except Exception:
-                      lines = []
-                      valid = False
-                  seen = set()
-                  for index, line in enumerate(lines):
-                      parts = line.split("\t")
-                      if len(parts) != 2 or not SHA_RE.match(parts[1]):
-                          valid = False
-                          break
-                      name, sha = parts
-                      if name in seen:
-                          valid = False
-                          break
-                      seen.add(name)
-                      if name == GRANTS_NAME:
-                          if index != len(lines) - 1:
-                              valid = False
-                              break
-                          manifest_grants_sha = sha
-                      else:
-                          if not name or name[0] not in "0123456789" or "/" in name:
-                              valid = False
-                              break
-                          manifest.append((name, sha))
-                  names = [name for name, _sha in manifest]
-                  if valid and (not manifest or manifest_grants_sha is None):
-                      valid = False
-                  if valid and names != sorted(names, key=byte_key):
-                      valid = False
-                  if not valid:
-                      reason = "manifest-invalid"
-                  elif manifest_grants_sha != grants_sha:
-                      reason = "app-grants-changed"
-                  else:
-                      current_by_name = dict(current)
-                      mismatch = None
-                      for name, sha in manifest:
-                          if current_by_name.get(name) != sha:
-                              mismatch = name
-                              break
-                      if mismatch is not None:
-                          reason = "manifest-mismatch"
-                          detail = mismatch
-                      else:
-                          manifest_names = set(names)
-                          candidates = [name for name, _sha in current if name not in manifest_names]
-                          # Incremental only if every new migration sorts
-                          # after every manifest entry.
-                          early = [n for n in candidates if any(byte_key(n) <= byte_key(m) for m in names)]
-                          if early:
-                              reason = "new-migration-sorts-early"
-                              detail = early[0]
-                          else:
-                              mode = "incremental"
-                              reason = "manifest-prefix-match"
-                              new_names = candidates
-
-          with open(os.path.join(work_dir, "new-migrations.txt"), "w", encoding="utf-8") as handle:
-              for name in new_names:
-                  handle.write(name + "\n")
-          with open(os.path.join(work_dir, "decision.txt"), "w", encoding="utf-8") as handle:
-              handle.write(f"mode={mode}\nreason={reason}\n")
-          print(f"snapshot decision: mode={mode} reason={reason}" + (f" detail={detail}" if detail else ""))
-          print(f"current migrations={len(current)} new migrations={len(new_names) if mode == 'incremental' else 0}")
-          PY
-          mode="$(sed -n 's/^mode=//p' "$work_dir/decision.txt")"
-          reason="$(sed -n 's/^reason=//p' "$work_dir/decision.txt")"
-          echo "DB snapshot decision: mode=$mode reason=$reason produce=$SNAPSHOT_PRODUCE"
-          apply_migration() {
-            local d="$1"
-            local f="$mig_root/$d/migration.sql"
+          psql -h 127.0.0.1 -U postgres -v ON_ERROR_STOP=1 -c 'DROP DATABASE IF EXISTS mig_probe' -c 'CREATE DATABASE mig_probe'
+          for d in $(ls pmis/apps/api/prisma/migrations | grep -E '^[0-9]' | LC_ALL=C sort); do
+            f="pmis/apps/api/prisma/migrations/$d/migration.sql"; [ -f "$f" ] || continue
             psql -h 127.0.0.1 -U postgres -d mig_probe -q -1 -v ON_ERROR_STOP=1 -f "$f" >/dev/null || { echo "::error::migration $d failed"; exit 1; }
-          }
-          apply_list() {
-            local list="$1" d
-            while IFS= read -r d; do
-              [ -n "$d" ] || continue
-              apply_migration "$d"
-            done < "$list"
-          }
-          create_probe() {
-            psql -h 127.0.0.1 -U postgres -v ON_ERROR_STOP=1 -c 'DROP DATABASE IF EXISTS mig_probe' -c 'CREATE DATABASE mig_probe'
-          }
-          create_probe
-          if [ "$mode" = 'incremental' ]; then
-            if pg_restore -h 127.0.0.1 -U postgres -d mig_probe --single-transaction --exit-on-error "$snap_dir/snapshot.dump" >"$work_dir/pg_restore.log" 2>&1; then
-              echo "Restored main DB snapshot; applying only migrations sorting after the snapshot manifest."
-              apply_list "$work_dir/new-migrations.txt"
-            else
-              echo "::warning::DB snapshot restore failed; falling back to the full fresh replay."
-              tail -n 50 "$work_dir/pg_restore.log" || true
-              mode='full'
-              create_probe
-            fi
-          fi
-          if [ "$mode" = 'full' ]; then
-            apply_list "$work_dir/all-migrations.txt"
-            if [ "$SNAPSHOT_PRODUCE" = '1' ]; then
-              # Dump BEFORE app_grants.sql so an incremental run reproduces
-              # the exact full sequence: manifest migrations (snapshot),
-              # then new migrations, then app_grants.sql.
-              rm -rf "$snap_dir"
-              mkdir -p "$snap_dir"
-              pg_dump -h 127.0.0.1 -U postgres -d mig_probe -Fc -f "$snap_dir/snapshot.dump"
-              cp "$work_dir/current-manifest.tsv" "$snap_dir/manifest.tsv"
-              (cd "$snap_dir" && sha256sum snapshot.dump > snapshot.sha256)
-              echo "Wrote main DB snapshot (pre-app_grants dump and manifest) for the cache save step."
-            fi
-          fi
+          done
           psql -h 127.0.0.1 -U postgres -d mig_probe -q -1 -v ON_ERROR_STOP=1 -f pmis/db/sql/app_grants.sql >/dev/null || { echo "::error::app_grants.sql failed on the fresh database"; exit 1; }
           # Snapshot the freshly migrated database as the test template, so
           # global-setup reuses it instead of replaying every migration a
           # second time in this job (TEST_TEMPLATE_PREBUILT below).
           psql -h 127.0.0.1 -U postgres -v ON_ERROR_STOP=1 -c 'DROP DATABASE IF EXISTS sham_api_test_tpl WITH (FORCE)' -c 'CREATE DATABASE sham_api_test_tpl TEMPLATE mig_probe'
-      - name: Save main DB snapshot (pre-app_grants dump and manifest)
-        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
-        with:
-          path: .ci-db-snapshot
-          key: ci-db-snapshot-v1-pg16-e6d8e5e37ceb-${{ hashFiles('pmis/apps/api/prisma/migrations/*/migration.sql', 'pmis/db/sql/app_grants.sql') }}
       # On main (push/dispatch) the same suite runs with lcov coverage and
       # uploads it as a per-commit artifact, so the SonarQube workflow
       # consumes that artifact instead of re-running both suites. Pull
@@ -439,18 +197,6 @@ jobs:
   web:
     name: Web (typecheck, lint, unit tests, build, Playwright e2e)
     runs-on: ubuntu-24.04
-    # Ready Playwright image (Gemini item): browsers and their system libraries
-    # are preinstalled, so no browser or system-package install runs here.
-    # The image tag MUST equal the @playwright/test version in
-    # pmis/apps/web/package-lock.json (1.66.1 today; package.json is ^1.66.1),
-    # otherwise Playwright cannot locate the browser executables. The verify
-    # step below fails closed on a mismatch: bump image and lockfile together.
-    # Noble = Ubuntu 24.04, the same base as the runner this job replaces.
-    # --ipc=host: Chromium shared memory; --init: PID 1 zombie reaping;
-    # --user 1001: the runner workspace owner (official Playwright CI pattern).
-    container:
-      image: mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
-      options: --init --ipc=host --user 1001
     # Measured budget, not a hang: e2e used to run against the Vite dev server, which transforms
     # the lazy route chunks (N-020) on navigation; that took 58.3 min of e2e and first-touch pages
     # stayed on the Loading skeleton past the 30s expect budget (2026-12-18: run 50360147928,
@@ -470,27 +216,9 @@ jobs:
           cache: npm
           cache-dependency-path: pmis/apps/web/package-lock.json
 
-      # Installed-tree cache, same split restore/save as the API job: the
-      # save runs before the main-only coverage `npm install --no-save`
-      # mutates the tree. The web lockfile has no install scripts on Linux
-      # (only the macOS-only fsevents), and nothing generated from source
-      # lives in node_modules, so an exact hit needs no regeneration step.
-      - name: Restore the web node_modules cache
-        id: web-deps-cache
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
-        with:
-          path: pmis/apps/web/node_modules
-          key: ci-web-node-modules-v1-${{ runner.os }}-${{ runner.arch }}-node${{ env.NODE_VERSION }}-${{ hashFiles('pmis/apps/web/package-lock.json', 'pmis/apps/web/package.json') }}
       - name: Install dependencies
-        if: steps.web-deps-cache.outputs.cache-hit != 'true'
         working-directory: pmis/apps/web
         run: npm ci
-      - name: Save the web node_modules cache
-        if: steps.web-deps-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
-        with:
-          path: pmis/apps/web/node_modules
-          key: ci-web-node-modules-v1-${{ runner.os }}-${{ runner.arch }}-node${{ env.NODE_VERSION }}-${{ hashFiles('pmis/apps/web/package-lock.json', 'pmis/apps/web/package.json') }}
 
       - name: Typecheck
         working-directory: pmis/apps/web
@@ -529,26 +257,36 @@ jobs:
         working-directory: pmis/apps/web
         run: npx vite build
 
-      # No browser download and no system-package install: the container
-      # image above already carries Chromium and its libraries under
-      # /ms-playwright (PLAYWRIGHT_BROWSERS_PATH). Verify the image still
-      # matches the installed @playwright/test and point the config at that
-      # Chromium (its default /opt/pw-browsers path does not exist here).
-      - name: Verify the preinstalled Chromium matches @playwright/test
+      # The browser download is cached per Playwright version; the system packages (--with-deps) are still installed on every run.
+      - name: Read the Playwright version
+        id: pw
         working-directory: pmis/apps/web
-        env:
-          PLAYWRIGHT_IMAGE_VERSION: '1.66.1'
+        run: echo "version=$(node -p "require('./node_modules/@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Cache the Playwright browser
+        id: pw-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
+
+      # Ready browser from the version-keyed cache; only system libraries
+      # are installed on a cache hit, the browser download is skipped.
+      - name: Install Chromium for Playwright
+        working-directory: pmis/apps/web
         run: |
-          installed="$(node -p "require('./node_modules/@playwright/test/package.json').version")"
-          if [ "$installed" != "$PLAYWRIGHT_IMAGE_VERSION" ]; then
-            echo "::error::@playwright/test is $installed but the container image is Playwright $PLAYWRIGHT_IMAGE_VERSION; bump the image tag/digest and the lockfile together"
-            exit 1
+          if [ "${{ steps.pw-cache.outputs.cache-hit }}" = "true" ]; then
+            npx playwright install-deps chromium
+          else
+            npx playwright install --with-deps chromium
           fi
+
+      # playwright.config.ts uses PW_CHROMIUM_PATH when set, otherwise the local-only
+      # /opt/pw-browsers path. Point it at the browser this job just downloaded.
+      - name: Point Playwright at the downloaded Chromium
+        working-directory: pmis/apps/web
+        run: |
           CHROME="$(node --input-type=module -e "import { chromium } from '@playwright/test'; console.log(chromium.executablePath());")"
-          case "$CHROME" in
-            /ms-playwright/*) ;;
-            *) echo "::error::Chromium resolved outside the image browsers path: $CHROME"; exit 1 ;;
-          esac
           test -x "$CHROME"
           echo "PW_CHROMIUM_PATH=$CHROME" >> "$GITHUB_ENV"
           echo "Chromium: $CHROME"
@@ -659,8 +397,6 @@ jobs:
         run: node tools/checks/check-dead-web-exports.mjs
       - name: Migration mirrors (number and bytes, migrations 1291 and up)
         run: bash pmis/tools/checks/check-mirrors.sh
-      - name: Cell cleaning copy (API source and web copy byte-identical, E4)
-        run: bash pmis/tools/checks/check-cell-clean.sh
       - name: Migration reservations (one number one owner, canonical PMO settings)
         run: |
           node pmis/tools/checks/check-migration-reservations.mjs
@@ -729,17 +465,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
         with:
           persist-credentials: false
-
-      # pip download cache for the pyyaml/openpyxl installs below. pip
-      # still resolves the latest version against the index; only the
-      # wheel/HTTP downloads are reused, so nothing is frozen.
-      - name: Cache pip downloads
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
-        with:
-          path: ~/.cache/pip
-          key: pip-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.github/workflows/ci.yml') }}
-          restore-keys: |
-            pip-${{ runner.os }}-${{ runner.arch }}-
 
       - name: Ensure shellcheck is installed
         run: command -v shellcheck >/dev/null || sudo apt-get install -y shellcheck

@@ -634,6 +634,15 @@ export class IntegrationFrameworkService {
   /** Refresh an expired/expiring OAuth access token before use; wrong/expired refresh token is a clean failure. */
   async oauthRefresh(rawKey: string, raw: unknown): Promise<Json> {
     const { key, reason, c, cfg } = await this.oauthConnection(rawKey, raw);
+    return this.oauthRefreshWith(key, reason, c, cfg, false);
+  }
+
+  /** The one OAuth refresh engine: manual and automatic refresh record
+   * failures, circuit outcomes and saved tokens the same way; only the
+   * door that carries the success writes differs (request vs job). */
+  private async oauthRefreshWith(
+    key: string, reason: string, c: Json, cfg: OAuthProviderConfig, jobDoor: boolean,
+  ): Promise<Json> {
     const clientSecret = this.decrypt(key, c.secret_enc);
     const refresh = this.decrypt(key, c.oauth_refresh_enc);
     const circuitCfg = circuitSettings(((c.config as Json | null) ?? {}).circuit_breaker);
@@ -657,14 +666,16 @@ export class IntegrationFrameworkService {
       }
       throw e;
     }
-    await this.door(Prisma.sql`SELECT integration_circuit_record(${'intfw:' + key}::text,
-      ${JSON.stringify(circuitCfg)}::jsonb, ${true}::boolean, ${null}::text) AS j`).catch(() => undefined);
+    const record = Prisma.sql`SELECT integration_circuit_record(${'intfw:' + key}::text,
+      ${JSON.stringify(circuitCfg)}::jsonb, ${true}::boolean, ${null}::text) AS j`;
+    await (jobDoor ? this.doorOwn(record) : this.door(record)).catch(() => undefined);
     const vault = this.vault();
-    return this.door(Prisma.sql`SELECT intfw_oauth_tokens_save(${key}::text,
+    const save = Prisma.sql`SELECT intfw_oauth_tokens_save(${key}::text,
       ${vault.encrypt(key, tokens.accessToken)}::text,
       ${tokens.refreshToken ? vault.encrypt(key, tokens.refreshToken) : null}::text,
       ${tokens.expiresAt}::timestamptz, ${tokens.scope}::text, ${reason}::text,
-      ${tokens.refreshExpiresAt}::timestamptz) AS j`);
+      ${tokens.refreshExpiresAt}::timestamptz) AS j`;
+    return jobDoor ? this.doorJob(save) : this.door(save);
   }
 
   /** Apply a template: create/update the connection with template defaults
@@ -1012,37 +1023,7 @@ export class IntegrationFrameworkService {
     if (c.enabled !== true || c.auth_type !== 'oauth2') {
       throw problems.validation([{ path: '/auth_type', code: 'invalid', message: 'Enable this OAuth connection in Settings first.' }]);
     }
-    const cfg = this.oauthConfig(c);
-    const clientSecret = this.decrypt(key, c.secret_enc);
-    const refresh = this.decrypt(key, c.oauth_refresh_enc);
-    const circuitCfg = circuitSettings(((c.config as Json | null) ?? {}).circuit_breaker);
-    if (!clientSecret || !refresh) {
-      await this.doorOwn(Prisma.sql`SELECT intfw_oauth_refresh_failed(${key}::text, 'expired'::text,
-        ${'No refresh token is stored; reconnect this connection.'}::text, ${reasonText}::text) AS j`).catch(() => undefined);
-      throw problems.validation([{ path: '/oauth', code: 'invalid', message: 'No refresh token is stored; reconnect this connection.' }]);
-    }
-    let tokens;
-    try {
-      tokens = await refreshTokens(cfg, clientSecret, refresh);
-    } catch (e) {
-      if (e instanceof OAuthError) {
-        const status = e.failure === 'invalid_grant' ? 'expired' : 'failed';
-        await this.doorOwn(Prisma.sql`SELECT intfw_oauth_refresh_failed(${key}::text, ${status}::text,
-          ${e.message}::text, ${reasonText}::text) AS j`).catch(() => undefined);
-        await this.doorOwn(Prisma.sql`SELECT integration_circuit_record(${'intfw:' + key}::text,
-          ${JSON.stringify(circuitCfg)}::jsonb, ${false}::boolean, ${e.message}::text) AS j`).catch(() => undefined);
-        throw problems.validation([{ path: '/oauth', code: 'invalid', message: e.message }]);
-      }
-      throw e;
-    }
-    await this.doorOwn(Prisma.sql`SELECT integration_circuit_record(${'intfw:' + key}::text,
-      ${JSON.stringify(circuitCfg)}::jsonb, ${true}::boolean, ${null}::text) AS j`).catch(() => undefined);
-    const vault = this.vault();
-    return this.doorJob(Prisma.sql`SELECT intfw_oauth_tokens_save(${key}::text,
-      ${vault.encrypt(key, tokens.accessToken)}::text,
-      ${tokens.refreshToken ? vault.encrypt(key, tokens.refreshToken) : null}::text,
-      ${tokens.expiresAt}::timestamptz, ${tokens.scope}::text, ${reasonText}::text,
-      ${tokens.refreshExpiresAt}::timestamptz) AS j`);
+    return this.oauthRefreshWith(key, reasonText, c, this.oauthConfig(c), true);
   }
 
   /**

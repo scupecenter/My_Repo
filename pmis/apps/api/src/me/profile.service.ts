@@ -15,8 +15,8 @@ import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { MailMessage, MailPort } from '../mail/mail.port';
 import { sendQuietly } from '../mail/noop-mail';
-import { UiBrand, uiBrandInput } from '../settings/ui-identity.service';
-import { profileUiPrefsSchema, ProfileUiPrefs, UiPrefs } from '../settings/ui-prefs';
+import { UiBrand, uiBrandInput } from '../platform/ui-identity.service';
+import { profileUiPrefsSchema, ProfileUiPrefs, UiPrefs } from '../platform/ui-prefs';
 import { DepartmentRef, UserRef, UsersRepo } from './users.repo';
 
 /**

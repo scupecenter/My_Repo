@@ -1,4 +1,3 @@
-import type { WideInput } from '@/components/WideTable';
 import { cleanCell, closest, fold, parseDay } from './cellClean';
 
 /**
@@ -6,6 +5,8 @@ import { cleanCell, closest, fold, parseDay } from './cellClean';
  * saves each accepted cell through its own `onSave` (rights, locks, version check and audit stay with the screen). A cell that cannot be edited, or whose
  * pasted text does not fit its editor, is shown in the preview with the reason and is never written.
  */
+/** The editor of one cell of the wide table. Defined here so the paste helpers do not import the table component (which imports them). */
+export type WideInput = 'date' | 'number' | 'list' | 'text' | 'boolean';
 export interface Pos { r: number; c: number }
 export interface Range { a: Pos; b: Pos }
 /** `check` is the screen's own rule for the value (FR-16 hookup: the same register rules the form and the server apply); it returns the reason text, or null when the value passes. */
