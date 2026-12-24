@@ -158,7 +158,6 @@ export const NON_RETRYABLE_REASONS: Record<string, string> = {
   durable_jobs: 'durable queue drain is continuous', absence_delegation: 'runs inside the daily pass',
   connector_maintenance: 'hourly connector maintenance tick owns its renewals',
   connector_self_healing: 'self-healing tick owns its probes',
-  m365_files: 'SharePoint/OneDrive sync tick owns its runs',
 };
 
 /** Retryable = registered in job_registry AND backed by a real runner. */
