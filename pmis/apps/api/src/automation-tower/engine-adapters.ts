@@ -131,7 +131,7 @@ export const RETRY_RUNNER_CODES = [
  * A new registry code must land in exactly one of the two lists (test-enforced),
  * so no job is added without a retry decision. */
 export const NON_RETRYABLE_REASONS: Record<string, string> = {
-  notification_policy: 'runs inside the daily pass', daily_digest: 'digest send is not idempotent from the tower',
+  notification_policy: 'runs inside the daily pass', notifications_retention: 'retention purge, scheduler-owned', daily_digest: 'digest send is not idempotent from the tower',
   weekly_digest: 'digest send is not idempotent from the tower', approval_digest: 'digest send is not idempotent from the tower',
   sla_escalation: 'runs inside the daily pass', contractor_alerts: 'runs inside the daily pass',
   dashboard_snapshot: 'weekly snapshot rebuild is owned by its scheduler', calendar_year_reset: 'year-boundary only',
