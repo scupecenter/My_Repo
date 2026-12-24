@@ -193,7 +193,7 @@ export class PmoSettingsDigestService {
   async unsubscribe(auth: AuthContext) {
     const cur = await this.readSettings();
     if (cur.unsubscribed.includes(auth.user.id)) return cur;
-    // The narrow opt-out door (migration 12704): a non-admin board member cannot write the
+    // The narrow opt-out door (migration 12709): a non-admin board member cannot write the
     // settings row directly, and the door appends only the caller's own id, audited.
     await this.db.rows(Prisma.sql`SELECT pmo_digest_unsubscribe() AS j`);
     return this.readSettings();

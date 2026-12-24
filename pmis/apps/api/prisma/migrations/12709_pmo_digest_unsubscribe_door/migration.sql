@@ -1,5 +1,5 @@
--- 12704_pmo_digest_unsubscribe_door (C2-6 repair): the board-member opt-out door for the weekly
--- PMO settings digest. Mirror: db/sql/12704_pmo_digest_unsubscribe_door.sql (byte-identical).
+-- 12709_pmo_digest_unsubscribe_door (C2-6 repair): the board-member opt-out door for the weekly
+-- PMO settings digest. Mirror: db/sql/12709_pmo_digest_unsubscribe_door.sql (byte-identical).
 --
 -- The digest settings row (pmo.settings_digest, migration 10361) is written by an admin through
 -- the settings engine door (admin_save_setting, 9640). A board member who is not an admin could
@@ -60,4 +60,4 @@ END $$;
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('pmo_digest_unsubscribe_door_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'pmo.settings_digest', 'door', 'pmo_digest_unsubscribe'),
-        'C2-6 repair (migration 12704): the board-member unsubscribe door for the PMO settings digest; a signed-in member appends only their own id to the opt-out list, audited.');
+        'C2-6 repair (migration 12709): the board-member unsubscribe door for the PMO settings digest; a signed-in member appends only their own id to the opt-out list, audited.');

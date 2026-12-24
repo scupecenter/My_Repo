@@ -460,4 +460,4 @@ historical exceptions so the gate can run on any tree.
 | 9944 | settings_system_registry_guard | #4009 (rebuilt wave4c on main a169f33523a3) |
 | 10361 | pmo_settings_digest | #3981 (rebuilt wave4c on main 7cbbb3ced98d) |
 | 9912 | pmo_settings_digest_registry_guard | #3981 (rebuilt wave4c on main 7cbbb3ced98d) |
-| 12704 | pmo_digest_unsubscribe_door | #4384 repair (C2-6 board-member opt-out door for pmo.settings_digest: a non-admin member appends only their own id to the unsubscribed list, audited; no table, permission or registry change; 12704 verified free on main a54424c6c2b3 and in this registry 2026-12-24) |
+| 12709 | pmo_digest_unsubscribe_door | #4384 repair (C2-6 board-member opt-out door for pmo.settings_digest: a non-admin member appends only their own id to the unsubscribed list, audited; no table, permission or registry change; renumbered from 12704 on 2026-12-25: 12704 keeper is automation_activation_seen in #4394 on main, one number one owner; 12709 verified free on main, in this registry and among active carriers, same 127xx lexicographic window after 10361/9640 and before the 9997 RLS sweep) |
