@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Dropdown, Select, Switch, Tabs } from '.';
 
@@ -34,6 +34,67 @@ describe('Radix Select', () => {
     await user.click(screen.getByTestId('sel2'));
     await user.keyboard('{ArrowDown}{Enter}');
     expect(onChange.mock.calls.at(-1)?.[0].target.value).toBe('b');
+  });
+});
+
+describe('Radix Select native contracts (migration)', () => {
+  it('multiple toggles and reports selectedOptions; optgroup label survives', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <Select multiple aria-label="Events" data-testid="multi" value={['a']} onChange={onChange}>
+        <optgroup label="Group one"><option value="a">A</option><option value="b">B</option></optgroup>
+        <option value="c" disabled>C</option>
+      </Select>,
+    );
+    expect(screen.getByRole('listbox')).toHaveAttribute('aria-multiselectable', 'true');
+    expect(screen.getByText('Group one')).toBeInTheDocument();
+    await user.click(screen.getByRole('option', { name: 'B' }));
+    expect(onChange.mock.calls.at(-1)?.[0].target.selectedOptions.map((o: { value: string }) => o.value)).toEqual(['a', 'b']);
+    expect(screen.getByRole('option', { name: 'C' })).toBeDisabled();
+  });
+  it('name submits the real value, empty included, and a change event chooses', () => {
+    const onChange = vi.fn();
+    const { container } = render(
+      <form><Select name="cadence" aria-label="Cadence" data-testid="cad" defaultValue="" onChange={onChange}>
+        <option value="">Pick</option><option value="weekly">Weekly</option>
+      </Select></form>,
+    );
+    const form = container.querySelector('form') as HTMLFormElement;
+    expect(new FormData(form).get('cadence')).toBe('');
+    fireEvent.change(screen.getByTestId('cad'), { target: { value: 'weekly' } });
+    expect(onChange.mock.calls.at(-1)?.[0].target.value).toBe('weekly');
+    expect(new FormData(form).get('cadence')).toBe('weekly');
+    expect(screen.getByTestId('cad')).toHaveValue('weekly');
+  });
+  it('number value, valueless option text, and blur only after the panel closes', async () => {
+    const user = userEvent.setup();
+    const onBlur = vi.fn();
+    render(<><Select aria-label="N" data-testid="num" value={2} onBlur={onBlur}>
+      <option>one</option><option value="2">two</option>
+    </Select><button type="button">elsewhere</button></>);
+    const trigger = screen.getByTestId('num');
+    expect(trigger).toHaveValue('2');
+    await user.click(trigger);
+    expect(onBlur).not.toHaveBeenCalled();
+    await user.keyboard('{Escape}');
+    expect(onBlur).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'elsewhere' }));
+    expect(onBlur).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Radix Select re-pick', () => {
+  it('choosing the already-chosen value reports it again', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<Select aria-label="View" data-testid="repick" value="a" onChange={onChange}>
+      <option value="">Default</option><option value="a">A</option>
+    </Select>);
+    await user.click(screen.getByTestId('repick'));
+    await user.click(screen.getByRole('option', { name: 'A' }));
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange.mock.calls[0][0].target.value).toBe('a');
   });
 });
 

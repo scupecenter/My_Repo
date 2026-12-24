@@ -10,6 +10,7 @@ import { PmoAlertsBar } from "@/components/PmoAlertsBar";
 import { PmoExportDialog } from "@/components/PmoExportDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
+import { Select } from '@/components/ui/Select';
 
 /**
  * One row of the shared metrics dictionary: the definition plus its LIVE value
@@ -68,7 +69,7 @@ export function PmoDashboard() {
         <label className="text-sm font-semibold" htmlFor="pmo-portfolio">
           {t("pmo.portfolio")}
         </label>
-        <select
+        <Select
           id="pmo-portfolio"
           data-testid="pmo-portfolio"
           className="input"
@@ -80,7 +81,7 @@ export function PmoDashboard() {
               {ar ? p.name_ar ?? p.name_en : p.name_en}
             </option>
           ))}
-        </select>
+        </Select>
         <label className="text-sm font-semibold" htmlFor="pmo-ref-date">
           {t("pmo.ref_date")}
         </label>

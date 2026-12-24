@@ -7,7 +7,7 @@ import { api, API_BASE } from '@/api/client';
 import { resetWorkflowEditorMock } from '@/mocks/handlers.workflowEditor';
 import { SITE_FIELD_ID } from '@/mocks/handlers.siteColumns';
 import { server } from '@/mocks/server';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { SettingsRoutes } from './settings/Settings';
 
 /**
@@ -101,8 +101,8 @@ describe('Workflow Studio, Site Master columns of a task', () => {
     expect(screen.getByTestId('studio-add-submit')).toBeDisabled();
     await u.type(screen.getByTestId('studio-add-col-en'), 'SAR Review Date');
     await u.type(screen.getByTestId('studio-add-col-ar'), 'تاريخ مراجعة المسح');
-    await u.selectOptions(screen.getByTestId('studio-add-col-type'), 'date');
-    await u.selectOptions(screen.getByTestId('studio-add-col-key'), 'actual_start');
+    await pickSelect(u, screen.getByTestId('studio-add-col-type'), 'date');
+    await pickSelect(u, screen.getByTestId('studio-add-col-key'), 'actual_start');
     await u.click(screen.getByTestId('studio-add-col-menu-sow'));
     await u.click(screen.getByTestId('studio-add-submit'));
     await asked(u, 'studio-reason-dialog');
@@ -125,13 +125,13 @@ describe('Workflow Studio, Site Master columns of a task', () => {
     await u.click(await screen.findByTestId('studio-menu-column'));
     expect(await screen.findByTestId('studio-add-column')).toBeInTheDocument();
     await u.type(screen.getByTestId('studio-add-col-en'), 'Tower Owner');
-    await u.selectOptions(screen.getByTestId('studio-add-col-type'), 'list');
+    await pickSelect(u, screen.getByTestId('studio-add-col-type'), 'list');
     expect(screen.getByTestId('studio-add-submit')).toBeDisabled();
-    await u.selectOptions(await screen.findByTestId('studio-add-col-list'), 'RiskStatus');
+    await pickSelect(u, await screen.findByTestId('studio-add-col-list'), 'RiskStatus');
     await u.click(screen.getByTestId('studio-add-col-src-field'));
     const pick = await screen.findByTestId('studio-add-col-field');
     expect(within(pick).queryByText(/Near airport/)).toBeNull();   // that field feeds a column already
-    await u.selectOptions(pick, SITE_FIELD_ID);
+    await pickSelect(u, pick, SITE_FIELD_ID);
     await u.click(screen.getByTestId('studio-add-submit'));
     await asked(u, 'studio-reason-dialog');
     await waitFor(() => expect(log.find((x) => x.path === '/columns')).toBeTruthy());
@@ -146,7 +146,7 @@ describe('Workflow Studio, Site Master columns of a task', () => {
     await openTask(u, 'A1');
     await u.click(screen.getByTestId('studio-col-add'));
     await u.type(await screen.findByTestId('studio-add-col-en'), 'SAR Planned Date');
-    await u.selectOptions(screen.getByTestId('studio-add-col-key'), 'planned_start');
+    await pickSelect(u, screen.getByTestId('studio-add-col-key'), 'planned_start');
     await u.click(screen.getByTestId('studio-add-submit'));
     await asked(u, 'studio-reason-dialog');
     expect(await screen.findByTestId('studio-reason-dialog-error')).toHaveTextContent('A column with this header exists already.');
@@ -160,7 +160,7 @@ describe('Workflow Studio, Site Master columns of a task', () => {
     await actions(u, 14);
     await u.click(screen.getByTestId('studio-col-type-14'));
     const dlg = await screen.findByTestId('studio-col-type-dialog');
-    await u.selectOptions(within(dlg).getByTestId('studio-col-type-select'), 'number');
+    await pickSelect(u, within(dlg).getByTestId('studio-col-type-select'), 'number');
     expect(screen.getByTestId('studio-col-type-dialog-submit')).toBeDisabled();
     await u.click(within(dlg).getByTestId('studio-col-preview'));
     const res = await within(dlg).findByTestId('studio-col-preview-result');
@@ -187,7 +187,7 @@ describe('Workflow Studio, Site Master columns of a task', () => {
     const dlg = await screen.findByTestId('studio-col-type-dialog');
     expect(within(dlg).queryByTestId('studio-col-type-select')).toBeNull();
     expect(within(dlg).getByTestId('studio-col-list-select')).toHaveValue('ActionStatus');
-    await u.selectOptions(within(dlg).getByTestId('studio-col-list-select'), 'RiskStatus');
+    await pickSelect(u, within(dlg).getByTestId('studio-col-list-select'), 'RiskStatus');
     await u.click(within(dlg).getByTestId('studio-col-preview'));
     // Done, Open, Blocked against Open, Monitoring, Closed, Materialized: Done and Blocked do not fit
     expect(await within(dlg).findByTestId('studio-col-preview-result')).toHaveAttribute('data-bad', '2');
@@ -202,7 +202,7 @@ describe('Workflow Studio, Site Master columns of a task', () => {
     await actions(u, 18);
     await u.click(screen.getByTestId('studio-col-type-18'));
     const d2 = await screen.findByTestId('studio-col-type-dialog');
-    await u.selectOptions(within(d2).getByTestId('studio-col-type-select'), 'number');
+    await pickSelect(u, within(d2).getByTestId('studio-col-type-select'), 'number');
     await u.click(within(d2).getByTestId('studio-col-preview'));
     expect(await within(d2).findByTestId('studio-col-preview-result')).toHaveTextContent('The column holds no values');
     expect(within(d2).queryByTestId('studio-col-accept')).toBeNull();

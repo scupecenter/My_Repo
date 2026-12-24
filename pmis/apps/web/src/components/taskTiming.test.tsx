@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { TaskSummary } from '@/api/types';
 import { Approvals } from '@/pages/Approvals';
 import { MyWork } from '@/pages/MyWork';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { TaskGrid } from './TaskGrid';
 import { sortByTiming } from './TaskTiming';
 
@@ -55,12 +55,12 @@ describe('F2 in the task grid', () => {
     await u.click(screen.getByTestId('tf-amber'));
     expect(order()).toEqual(['t2']);
     await u.click(screen.getByTestId('tf-amber'));
-    await u.selectOptions(screen.getByTestId('tf-holder'), A.ref_id);
+    await pickSelect(u, screen.getByTestId('tf-holder'), A.ref_id);
     expect(order()).toEqual(['t1', 't3']);
-    await u.selectOptions(screen.getByTestId('tf-holder'), '');
-    await u.selectOptions(screen.getByTestId('tf-sort'), 'held');
+    await pickSelect(u, screen.getByTestId('tf-holder'), '');
+    await pickSelect(u, screen.getByTestId('tf-sort'), 'held');
     expect(order()).toEqual(['t2', 't3', 't1']);
-    await u.selectOptions(screen.getByTestId('tf-sort'), 'overrun');
+    await pickSelect(u, screen.getByTestId('tf-sort'), 'overrun');
     expect(order()).toEqual(['t3', 't2', 't1']);
   }, 30_000);
 
