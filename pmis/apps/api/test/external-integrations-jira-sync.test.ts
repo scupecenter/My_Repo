@@ -119,7 +119,7 @@ describe('jira sync (9625)', () => {
     await putJira(api, jiraConfig());
     const link = await api.call('post', '/settings/integrations/external/jira/sync/links', {
       entity_type: 'task', local_id: `task-${TAG}`, external_id: `10002-${TAG}`,
-      external_key: `OPS-${TAG.slice(-4)}`, external_version: '1', payload: { status: 'done' }, reason,
+      external_key: `OPS-${TAG.slice(-4)}1`, external_version: '1', payload: { status: 'done' }, reason,
     });
     expect(link.status).toBe(201);
 
@@ -158,7 +158,7 @@ describe('jira sync (9625)', () => {
     await putJira(api, jiraConfig());
     const link = await api.call('post', '/settings/integrations/external/jira/sync/links', {
       entity_type: 'task', local_id: `task-${TAG}-c`, external_id: `10003-${TAG}`,
-      external_key: `OPS-${TAG.slice(-4)}`, external_version: '1', reason,
+      external_key: `OPS-${TAG.slice(-4)}2`, external_version: '1', reason,
     });
     expect(link.status).toBe(201);
     const linkRow = async () => (await db.query(
@@ -406,9 +406,9 @@ describe('jira sync (9625)', () => {
     await putJira(api, jiraConfig());
     const jiraLink = await api.call('post', '/settings/integrations/external/jira/sync/links', {
       entity_type: 'task', local_id: `task-${TAG}-off`, external_id: `10005-${TAG}`,
-      external_key: `OPS-${TAG.slice(-4)}`, external_version: '1', reason,
+      external_key: `OPS-${TAG.slice(-4)}5`, external_version: '1', reason,
     });
-    expect(jiraLink.status).toBe(201);
+    expect(jiraLink.status, JSON.stringify(jiraLink.body)).toBe(201);
     expect((await api.call('put', '/settings/integrations/external/jira',
       { enabled: false, config: jiraConfig(), reason })).status).toBe(200);
     expect((await settingRow('jira'))?.enabled).toBe(false);
@@ -475,7 +475,7 @@ describe('jira sync (9625)', () => {
     expect(JSON.stringify(saved.body)).not.toContain(webhookSecret);
     const link = await api.call('post', '/settings/integrations/external/jira/sync/links', {
       entity_type: 'task', local_id: `task-${TAG}-wh`, external_id: `10006-${TAG}`,
-      external_key: `OPS-${TAG.slice(-4)}`, external_version: '1', reason,
+      external_key: `OPS-${TAG.slice(-4)}6`, external_version: '1', reason,
     });
     expect(link.status).toBe(201);
     const payload = {
