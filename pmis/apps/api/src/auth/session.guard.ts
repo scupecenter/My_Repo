@@ -10,7 +10,6 @@ import { RateLimiter } from './rate-limiter';
 import { tokenMayCall } from './token-routes';
 import { SecurityLogService } from './security-log.service';
 import { contextFromRequest } from '../common/context';
-import { apiPath, guestMayCall } from './guest-routes';
 import { externalMayCall } from './external-routes';
 import { apiPath, guestMayCall, portalMayCall } from './guest-routes';
 import { TrialGateService } from './trial-gate.service';

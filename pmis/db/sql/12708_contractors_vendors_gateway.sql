@@ -205,16 +205,16 @@ END $$;
 
 -- Self/admin read policies (defence in depth if a future door reads as the app role).
 DROP POLICY IF EXISTS external_identities_self ON external_identities;
-CREATE POLICY external_identities_self ON external_identities FOR SELECT
+CREATE POLICY external_identities_self ON external_identities FOR SELECT TO sham_app, pmis_app
   USING (user_id = public.app_actor() OR coalesce(public.app_actor_is_system_admin(), false));
 DROP POLICY IF EXISTS external_assignments_self ON external_assignments;
-CREATE POLICY external_assignments_self ON external_assignments FOR SELECT
+CREATE POLICY external_assignments_self ON external_assignments FOR SELECT TO sham_app, pmis_app
   USING (user_id = public.app_actor() OR coalesce(public.app_actor_is_system_admin(), false));
 DROP POLICY IF EXISTS external_submissions_self ON external_submissions;
-CREATE POLICY external_submissions_self ON external_submissions FOR SELECT
+CREATE POLICY external_submissions_self ON external_submissions FOR SELECT TO sham_app, pmis_app
   USING (user_id = public.app_actor() OR coalesce(public.app_actor_is_system_admin(), false));
 DROP POLICY IF EXISTS external_invitations_admin ON external_invitations;
-CREATE POLICY external_invitations_admin ON external_invitations FOR SELECT
+CREATE POLICY external_invitations_admin ON external_invitations FOR SELECT TO sham_app, pmis_app
   USING (coalesce(public.app_actor_is_system_admin(), false));
 
 -- ---------------------------------------------------------------------------------------------------------------------
