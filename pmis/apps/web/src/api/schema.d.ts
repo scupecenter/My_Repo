@@ -7973,7 +7973,10 @@ export interface paths {
          * @description System Admin or admin.settings view. The sealed Jira token is never returned; only has_jira_token.
          */
         get: operations["getAutomationSuiteSettings"];
-        /** Save automation suite settings (reason, step-up, If-Match, audited) */
+        /**
+         * Save automation suite settings (reason, step-up, If-Match, audited)
+         * @description System Admin or admin.settings edit with step-up, a reason and If-Match. The Jira token is sealed at rest and never returned; the save is audited.
+         */
         put: operations["saveAutomationSuiteSettings"];
         post?: never;
         delete?: never;
@@ -7991,7 +7994,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Run predictive scan, compliance packs and reconciliation now (admin.settings edit, reason) */
+        /**
+         * Run predictive scan, compliance packs and reconciliation now (admin.settings edit, reason)
+         * @description System Admin or admin.settings edit with a reason. Runs the predictive SLA scan, compliance-pack generation and PMIS/ERP/Jira reconciliation once, now; results are reported per engine.
+         */
         post: operations["runAutomationSuite"];
         delete?: never;
         options?: never;
@@ -8006,7 +8012,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Predictive SLA alerts (AUTO-02) */
+        /**
+         * Predictive SLA alerts (AUTO-02)
+         * @description System Admin or admin.settings view. Predictive SLA alerts raised by the scan, newest first, optionally filtered by status.
+         */
         get: operations["listAutomationAlerts"];
         put?: never;
         post?: never;
@@ -8025,7 +8034,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Watch a PMO gate deadline for predictive alerts (admin.settings edit, reason) */
+        /**
+         * Watch a PMO gate deadline for predictive alerts (admin.settings edit, reason)
+         * @description System Admin or admin.settings edit with a reason. Watches one PMO gate deadline so the predictive scan can alert its approver before it falls due.
+         */
         post: operations["saveAutomationGateWatch"];
         delete?: never;
         options?: never;
@@ -8042,7 +8054,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** One-tap approval from the signed Teams/Slack/mobile link (single-use nonce, named approver) */
+        /**
+         * One-tap approval from the signed Teams/Slack/mobile link (single-use nonce, named approver)
+         * @description One-tap decision from the signed approval link: the single-use nonce names the alert and its approver, and the decision is audited. No session is required; an expired or reused link is refused.
+         */
         post: operations["approveAutomationAlert"];
         delete?: never;
         options?: never;
@@ -8057,7 +8072,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Zero-touch compliance packs (AUTO-03) */
+        /**
+         * Zero-touch compliance packs (AUTO-03)
+         * @description System Admin or admin.settings view. Zero-touch compliance packs generated on committee, stage-gate and project-closure triggers, newest first.
+         */
         get: operations["listCompliancePacks"];
         put?: never;
         post?: never;
@@ -8074,7 +8092,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Download a signed compliance pack PDF (X-Pack-Sha256 header) */
+        /**
+         * Download a signed compliance pack PDF (X-Pack-Sha256 header)
+         * @description System Admin or admin.settings view. Downloads the signed compliance pack PDF; the X-Pack-Sha256 header carries the pack hash.
+         */
         get: operations["downloadCompliancePackPdf"];
         put?: never;
         post?: never;
@@ -8091,7 +8112,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Nightly PMIS/ERP/Jira reconciliation runs (AUTO-04); reported only on difference */
+        /**
+         * Nightly PMIS/ERP/Jira reconciliation runs (AUTO-04); reported only on difference
+         * @description System Admin or admin.settings view. Nightly PMIS/ERP/Jira reconciliation runs, newest first; a run is reported only when it finds differences.
+         */
         get: operations["listReconciliationRuns"];
         put?: never;
         post?: never;

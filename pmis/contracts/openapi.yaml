@@ -10574,6 +10574,7 @@ paths:
       tags: [settings]
       operationId: saveAutomationSuiteSettings
       summary: Save automation suite settings (reason, step-up, If-Match, audited)
+      description: System Admin or admin.settings edit with step-up, a reason and If-Match. The Jira token is sealed at rest and never returned; the save is audited.
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/AutomationSuiteSettingsInput'}}}
@@ -10592,6 +10593,7 @@ paths:
       tags: [settings]
       operationId: runAutomationSuite
       summary: Run predictive scan, compliance packs and reconciliation now (admin.settings edit, reason)
+      description: System Admin or admin.settings edit with a reason. Runs the predictive SLA scan, compliance-pack generation and PMIS/ERP/Jira reconciliation once, now; results are reported per engine.
       requestBody:
         required: true
         content: {application/json: {schema: {type: object, required: [reason], properties: {reason: {type: string, minLength: 3, maxLength: 1000}}}}}
@@ -10605,6 +10607,7 @@ paths:
       tags: [settings]
       operationId: listAutomationAlerts
       summary: Predictive SLA alerts (AUTO-02)
+      description: System Admin or admin.settings view. Predictive SLA alerts raised by the scan, newest first, optionally filtered by status.
       parameters: [{name: status, in: query, schema: {type: string, enum: [pending, approved, dismissed, expired]}}]
       responses:
         '200': {description: Alerts., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -10615,6 +10618,7 @@ paths:
       tags: [settings]
       operationId: saveAutomationGateWatch
       summary: Watch a PMO gate deadline for predictive alerts (admin.settings edit, reason)
+      description: System Admin or admin.settings edit with a reason. Watches one PMO gate deadline so the predictive scan can alert its approver before it falls due.
       requestBody:
         required: true
         content: {application/json: {schema: {type: object, required: [gate_key, subject_id, title, due_at, reason], properties: {gate_key: {type: string}, subject_id: {type: string}, title: {type: string}, due_at: {type: string, format: date-time}, approver_id: {type: [string, 'null'], format: uuid}, reason: {type: string}}}}}
@@ -10628,6 +10632,7 @@ paths:
       tags: [settings]
       operationId: approveAutomationAlert
       summary: One-tap approval from the signed Teams/Slack/mobile link (single-use nonce, named approver)
+      description: One-tap decision from the signed approval link: the single-use nonce names the alert and its approver, and the decision is audited. No session is required; an expired or reused link is refused.
       requestBody:
         required: true
         content: {application/json: {schema: {type: object, required: [token], properties: {token: {type: string}, action: {type: string, enum: [approve, dismiss], default: approve}}}}}
@@ -10642,6 +10647,7 @@ paths:
       tags: [settings]
       operationId: listCompliancePacks
       summary: Zero-touch compliance packs (AUTO-03)
+      description: System Admin or admin.settings view. Zero-touch compliance packs generated on committee, stage-gate and project-closure triggers, newest first.
       responses:
         '200': {description: Packs., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -10651,6 +10657,7 @@ paths:
       tags: [settings]
       operationId: downloadCompliancePackPdf
       summary: Download a signed compliance pack PDF (X-Pack-Sha256 header)
+      description: System Admin or admin.settings view. Downloads the signed compliance pack PDF; the X-Pack-Sha256 header carries the pack hash.
       parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
       responses:
         '200': {description: The PDF., content: {application/pdf: {schema: {type: string, format: binary}}}}
@@ -10662,6 +10669,7 @@ paths:
       tags: [settings]
       operationId: listReconciliationRuns
       summary: Nightly PMIS/ERP/Jira reconciliation runs (AUTO-04); reported only on difference
+      description: System Admin or admin.settings view. Nightly PMIS/ERP/Jira reconciliation runs, newest first; a run is reported only when it finds differences.
       responses:
         '200': {description: Runs., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}

@@ -867,6 +867,34 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     };
   }
 
+  /** One Slack post: bot API when a bot token is set, else the incoming webhook. Returns the provider error and message id, never throws. */
+  private async slackPost(
+    s: { config: Json }, webhookUrl: string, botToken: string,
+    b: { event_type: string; title: string; text: string },
+  ): Promise<{ error: string | null; externalId: string | null }> {
+    if (!botToken) {
+      return { error: await this.slackWebhookPost(webhookUrl, this.slackBlocks(s.config, b)), externalId: null };
+    }
+    const apiBase = (typeof s.config.base_url === 'string' ? s.config.base_url : 'https://slack.com/api').replace(/\/$/, '');
+    const url = `${apiBase}/chat.postMessage`;
+    const bad = await checkWebhookUrl(url);
+    if (bad) return { error: `provider URL refused: ${bad}`, externalId: null };
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${botToken}` },
+        body: JSON.stringify({ channel: s.config.channel, ...(this.slackBlocks(s.config, b) as Json) }),
+        signal: AbortSignal.timeout(10_000),
+        redirect: 'error',
+      });
+      const data = (await res.json().catch(() => ({}))) as Json;
+      if (!res.ok || data.ok !== true) return { error: `provider answered ${res.status}`, externalId: null };
+      return { error: null, externalId: typeof data.ts === 'string' ? data.ts : null };
+    } catch {
+      return { error: 'provider request failed', externalId: null };
+    }
+  }
+
   /** Posts one notification to the configured channel; a provider failure keeps the message queued with the error. */
   async teamsNotify(raw: unknown): Promise<Json> {
     const b = parse(notifyBody, raw);
@@ -1418,32 +1446,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       local_id: b.local_id, event_type: b.event_type, title: b.title, text: b.text,
       dedup_key: randomUUID(), payload: {},
     })}::jsonb, ${b.reason}::text) AS r`);
-    let error: string | null = null;
-    let externalId: string | null = null;
-    if (botToken) {
-      const apiBase = (typeof s.config.base_url === 'string' ? s.config.base_url : 'https://slack.com/api').replace(/\/$/, '');
-      const url = `${apiBase}/chat.postMessage`;
-      const bad = await checkWebhookUrl(url);
-      if (bad) error = `provider URL refused: ${bad}`;
-      else {
-        try {
-          const res = await fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${botToken}` },
-            body: JSON.stringify({ channel: s.config.channel, ...(this.slackBlocks(s.config, b) as Json) }),
-            signal: AbortSignal.timeout(10_000),
-            redirect: 'error',
-          });
-          const data = (await res.json().catch(() => ({}))) as Json;
-          if (!res.ok || data.ok !== true) error = `provider answered ${res.status}`;
-          else externalId = typeof data.ts === 'string' ? data.ts : null;
-        } catch {
-          error = 'provider request failed';
-        }
-      }
-    } else {
-      error = await this.slackWebhookPost(webhookUrl, this.slackBlocks(s.config, b));
-    }
+    const { error, externalId } = await this.slackPost(s, webhookUrl, botToken, b);
     return this.door(Prisma.sql`SELECT slack_message_mark(${created.id as string}::uuid,
       ${error ? 'failed' : 'sent'}::text, ${error ?? 'posted'}::text, ${externalId}::text) AS r`);
   }
@@ -1524,32 +1527,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         event_type: String(m.event_type ?? 'sla_breach'),
         title: String(m.title ?? ''), text: String(m.text ?? ''),
       };
-      let error: string | null = null;
-      let externalId: string | null = null;
-      if (botToken) {
-        const apiBase = (typeof s.config.base_url === 'string' ? s.config.base_url : 'https://slack.com/api').replace(/\/$/, '');
-        const url = `${apiBase}/chat.postMessage`;
-        const bad = await checkWebhookUrl(url);
-        if (bad) error = `provider URL refused: ${bad}`;
-        else {
-          try {
-            const res = await fetch(url, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${botToken}` },
-              body: JSON.stringify({ channel: s.config.channel, ...(this.slackBlocks(s.config, b) as Json) }),
-              signal: AbortSignal.timeout(10_000),
-              redirect: 'error',
-            });
-            const data = (await res.json().catch(() => ({}))) as Json;
-            if (!res.ok || data.ok !== true) error = `provider answered ${res.status}`;
-            else externalId = typeof data.ts === 'string' ? data.ts : null;
-          } catch {
-            error = 'provider request failed';
-          }
-        }
-      } else {
-        error = await this.slackWebhookPost(webhookUrl, this.slackBlocks(s.config, b));
-      }
+      const { error, externalId } = await this.slackPost(s, webhookUrl, botToken, b);
       await this.doorJob(Prisma.sql`SELECT slack_message_mark_job(${String(m.id)}::uuid,
         ${error ? 'failed' : 'sent'}::text, ${error ?? 'dispatched by scheduler'}::text,
         ${externalId}::text) AS r`, 'slack_dispatch').catch(() => undefined);
