@@ -77,6 +77,7 @@ import { GithubAdminController } from './github-admin.controller';
 import { InboundAdminController } from './inbound-admin.controller';
 import { ErpAdminController } from './erp-admin.controller';
 import { ExternalSettingsController } from './external-settings.controller';
+import { M365FilesController } from './m365-files-settings.controller'; // 99966 sharepoint/onedrive (own line)
 import { SlackSettingsController } from './slack-settings.controller';
 import { SlackAdminController } from './slack-admin.controller';
 import { TeamsSettingsController } from './teams-settings.controller';
@@ -142,7 +143,7 @@ export const SETTINGS_CONTROLLERS = [
   ProgressRagController, PortfolioSettingsController, ProjectsSettingsController, ChangeLogController,
   OutboundController, GithubAdminController, InboundAdminController, ErpAdminController,
   ExternalSettingsController, SlackSettingsController, TeamsSettingsController, ZoomSettingsController,
-  GoogleMeetSettingsController, SlackAdminController, IntegrationFrameworkController, SelfHealingController, ForecastMethodController, CurveSourceController,
+  GoogleMeetSettingsController, SlackAdminController, M365FilesController, IntegrationFrameworkController, SelfHealingController, ForecastMethodController, CurveSourceController,
   DashboardFlowSettingsController, ForecastWindowController, WarrantyDefaultMonthsSettingsController, FieldFormsSettingsController,
   PasskeySettingController, SecurityPagesController, ClientErrorsSettingsController, ApiPerfController,
   ScenarioSettingsController, PmoDemandSettingsController, PmoBusinessCaseSettingsController, ContractorsSettingsController,
