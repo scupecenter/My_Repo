@@ -14822,6 +14822,7 @@
     "whatif_approve": "اعتماد",
     "whatif_reject": "رفض",
     "whatif_apply": "تطبيق",
+    "whatif_simulate": "محاكاة",
     "whatif_reason": "السبب",
     "whatif_off": "سيناريوهات ماذا لو مطفأة في الإعدادات.",
     "whatif_status": "الحالة",

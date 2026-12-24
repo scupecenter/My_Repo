@@ -5,7 +5,7 @@ import { buildGantt, CPM_DEFAULTS, type CpmSettings, pos, stageFloats, WHATIF_DE
 import { SiteNetwork } from './SiteNetwork';
 import { Select } from '@/components/ui/Select';
 import {
-  useApplyWhatIfScenario, useDecideWhatIfScenario, useSaveWhatIfScenario,
+  useApplyWhatIfScenario, useDecideWhatIfScenario, useSaveWhatIfScenario, useSimulateWhatIfScenario,
   useSaveWhatIfCompletion, useWhatIfCompare, useWhatIfCompareAb, useWhatIfCompletion, useWhatIfScenarios,
 } from '@/api/whatIf';
 
@@ -27,6 +27,7 @@ export function SiteGantt({ site, today, cpm, whatif }: { site: SiteDetail; toda
   const scenarios = useWhatIfScenarios(siteId);
   const saveScenario = useSaveWhatIfScenario(siteId);
   const decideScenario = useDecideWhatIfScenario(siteId);
+  const simulateScenario = useSimulateWhatIfScenario(siteId);
   const applyScenario = useApplyWhatIfScenario(siteId);
   const [scenarioName, setScenarioName] = useState('');
   const [scenarioReason, setScenarioReason] = useState('');
@@ -170,8 +171,15 @@ export function SiteGantt({ site, today, cpm, whatif }: { site: SiteDetail; toda
                 <span className="text-mute">{t('gantt.whatif_status')}: {sc.status}</span>
                 <span className="text-mute">{t('gantt.whatif_shift')}: {sc.finish_shift_days ?? '—'}</span>
                 <button type="button" className="btn btn-ghost" onClick={() => setCompareId(sc.id)}>{t('gantt.whatif_compare')}</button>
-                {sc.status === 'draft' && (
+                {(sc.status === 'draft' || sc.status === 'simulated') && (
                   <>
+                    <button type="button" className="btn btn-ghost" data-testid={`gantt-whatif-simulate-${sc.id}`}
+                      disabled={scenarioReason.trim().length < 3 || simulateScenario.isPending}
+                      onClick={() => simulateScenario.mutate(
+                        { id: sc.id, reason: scenarioReason.trim() },
+                        { onSuccess: () => setCompareId(sc.id) })}>
+                      {t('gantt.whatif_simulate')}
+                    </button>
                     <button type="button" className="btn btn-ghost" disabled={scenarioReason.trim().length < 3}
                       onClick={() => decideScenario.mutate({ id: sc.id, decision: 'approved', reason: scenarioReason.trim() })}>
                       {t('gantt.whatif_approve')}

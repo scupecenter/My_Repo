@@ -14702,6 +14702,7 @@
     "whatif_approve": "Approve",
     "whatif_reject": "Reject",
     "whatif_apply": "Apply",
+    "whatif_simulate": "Simulate",
     "whatif_reason": "Reason",
     "whatif_off": "What-If scenarios are off in Settings.",
     "whatif_status": "Status",
