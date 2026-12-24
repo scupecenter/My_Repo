@@ -15,6 +15,7 @@ import { JobRegistryService } from '../jobs/job-registry.service';
 import { JobRunsService } from '../jobs/job-runs.service';
 import { JobsService } from '../jobs/jobs.service';
 import { classifyConnector, classifyJob, healthWord, type JobSubject } from './silent-failure';
+import { engineConflictPolicy } from '../jobs/event-coverage-registry';
 import {
   normalizeRule, normalizeTowerSettings, orderedEngines, retryableCodes, RULE_ENGINE_ADAPTERS,
   type RuleEngineKey, type TowerSettings,
@@ -162,6 +163,12 @@ export class AutomationTowerService {
       settings, can_edit: registry.can_edit === true, registry_version: registry.version ?? null,
       health: healthWord(settings, alerts.open),
       engines, jobs, connectors, escalation, silent_alerts: alerts,
+      // Item 29: the one engine priority/conflict policy under the live
+      // tower settings (winner/losers audited), same resolver as dispatch.
+      engine_conflict_policy: engineConflictPolicy({
+        enabled: Object.fromEntries(Object.entries(settings.engines).map(([k, v]) => [k, v.enabled])),
+        priority: Object.fromEntries(Object.entries(settings.engines).map(([k, v]) => [k, v.priority])),
+      }),
       summary: {
         jobs_total: jobs.length, jobs_active: jobs.filter((j) => j.is_active).length,
         jobs_stale: jobs.filter((j) => j.alerts.length > 0).length,

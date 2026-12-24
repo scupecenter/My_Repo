@@ -96,3 +96,28 @@ export function resolveEngineConflicts(
   }
   return { accepted, suppressed, audit };
 }
+
+/**
+ * The live conflict policy under the tower settings: the canonical order as
+ * reprioritised/disabled in settings, plus the deterministic resolution of
+ * one competing reaction per engine on the same target+field. The Control
+ * Tower overview serves this so an admin sees exactly which engine wins a
+ * conflict before any write or notification, with the audit decision for
+ * every loser. Same resolver the dispatch order follows; no second policy.
+ */
+export function engineConflictPolicy(settings: EngineConflictSettings = {}) {
+  const order = AUTOMATION_ENGINE_PRIORITY
+    .map((e) => ({ engine: e.engine, writes: e.writes,
+      priority: settings.priority?.[e.engine] ?? e.priority,
+      enabled: settings.enabled?.[e.engine] !== false }))
+    .sort((a, b) => a.priority - b.priority || a.engine.localeCompare(b.engine));
+  const preview = resolveEngineConflicts(
+    AUTOMATION_ENGINE_PRIORITY.map((e) => ({ engine: e.engine, target: '*', field: '*', value: e.writes, refId: e.engine })),
+    settings);
+  return {
+    order,
+    accepted: preview.accepted.map((r) => r.engine),
+    suppressed: preview.suppressed.map((r) => r.engine),
+    audit: preview.audit,
+  };
+}

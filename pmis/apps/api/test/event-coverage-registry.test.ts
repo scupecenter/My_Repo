@@ -2,7 +2,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Client as PgClient } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { EVENT_COVERAGE_REGISTRY, EVENT_COVERAGE_SOURCES, AUTOMATION_ENGINE_PRIORITY, resolveEngineConflicts } from '../src/jobs/event-coverage-registry';
+import { EVENT_COVERAGE_REGISTRY, EVENT_COVERAGE_SOURCES, AUTOMATION_ENGINE_PRIORITY, engineConflictPolicy, resolveEngineConflicts } from '../src/jobs/event-coverage-registry';
 import { RULE_ENGINE_KEYS, TOWER_DEFAULTS, orderedEngines, normalizeTowerSettings } from '../src/automation-tower/engine-adapters';
 import { beginAs, startApp, superDb } from './helpers';
 import { type Actor, plainAdmin } from './wf-helpers';
@@ -169,6 +169,14 @@ describe('event coverage registry (99965)', () => {
     ], { enabled: { link_triggers: false } });
     expect(off.accepted.map((x) => x.refId)).toEqual(['d1']);
     expect(off.audit[0]).toMatchObject({ refId: 'l1', reason: 'disabled' });
+    // The tower-served policy is the same resolver under live settings.
+    const policy = engineConflictPolicy();
+    expect(policy.order.map((e) => e.engine)).toEqual(['link_triggers', 'derive_rules', 'automation_flows', 'alert_rules']);
+    expect(policy.accepted).toEqual(['link_triggers', 'alert_rules']);
+    expect(policy.suppressed).toEqual(['derive_rules', 'automation_flows']);
+    const reprioritised = engineConflictPolicy({ priority: { automation_flows: 1 }, enabled: { link_triggers: false } });
+    expect(reprioritised.accepted).toEqual(['automation_flows', 'alert_rules']);
+    expect(reprioritised.audit.find((a) => a.refId === 'link_triggers')?.reason).toBe('disabled');
   });
 
 });
