@@ -77,29 +77,28 @@ export const ROLE_COMPANION_DEFAULTS: RoleCompanionSettings = {
 };
 
 /**
- * The one settings source is the settings-engine `interfaces` section of
- * the Connect Mobile contract (item 110): this adapter derives the native
- * gates from it, so there is no second settings shape to keep in sync.
- * Offline follows the field/contractor interfaces (reviewer and executive
- * are locked online-only in the contract itself), geofence QC follows the
- * field interface, and the pulse follows the executive interface.
+ * Derive the companion gates from the one settings contract
+ * (`settings.interfaces`, edited in Settings > Connect > Mobile) instead of
+ * a second settings source. A sub-switch only counts inside its enabled
+ * interface, and reviewer/executive offline stays locked off by the
+ * contract resolver, so this adapter can never widen a stored value.
  */
-export function roleCompanionSettingsFromInterfaces(
+export function roleCompanionSettingsFromContract(
   interfaces: MobileRoleInterfaces,
   maxListItems: number = ROLE_COMPANION_DEFAULTS.maxListItems,
 ): RoleCompanionSettings {
+  const on = (role: keyof MobileRoleInterfaces) => interfaces[role].enabled === true;
   return {
-    fieldInternalEnabled: interfaces.field.enabled === true,
-    contractorExternalEnabled: interfaces.contractor.enabled === true,
-    leadersReviewersEnabled: interfaces.reviewer.enabled === true,
-    executiveEnabled: interfaces.executive.enabled === true,
+    fieldInternalEnabled: on('field'),
+    contractorExternalEnabled: on('contractor'),
+    leadersReviewersEnabled: on('reviewer'),
+    executiveEnabled: on('executive'),
     offlineEnabled:
-      (interfaces.field.enabled && interfaces.field.offlineEnabled) === true ||
-      (interfaces.contractor.enabled && interfaces.contractor.offlineEnabled) === true,
-    qcGeofenceEnabled:
-      (interfaces.field.enabled && interfaces.field.geofenceQcEnabled) === true,
+      (on('field') && interfaces.field.offlineEnabled === true) ||
+      (on('contractor') && interfaces.contractor.offlineEnabled === true),
+    qcGeofenceEnabled: on('field') && interfaces.field.geofenceQcEnabled === true,
     executivePulseEnabled:
-      (interfaces.executive.enabled && interfaces.executive.executivePulse) === true,
+      on('executive') && interfaces.executive.executivePulse === true,
     maxListItems,
   };
 }
