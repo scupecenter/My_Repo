@@ -49,7 +49,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | `reset` | 3 | `POST /settings/client-setup/commercial-checklist/reset`, `POST /settings/durable-jobs/circuits/reset` (durable job circuit reset, #4282) |
 | `restore` | 5 | `POST /recycle-bin/:id/restore` |
 | `archive` | 15 | `GET /audit-log/archive` |
-| `start` | 8 | `POST /auth/local/2fa/enrol/start` |
+| `start` | 9 | `POST /auth/local/2fa/enrol/start` |
 | `stop` | 2 | `POST /presence/editing/stop` |
 
 ## File transfer
