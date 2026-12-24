@@ -597,7 +597,7 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
 
   /**
    * Processes the decision queue filled by the database trigger on connect_meeting_decisions
-   * (only for kinds the admin enabled with auto_link_decisions). Each queued decision becomes
+   * (only for kinds the admin enabled with auto_link_on_decision). Each queued decision becomes
    * a document in the decision folder, linked back to the decision; failures stay visible.
    */
   async processDecisionQueue(rawKind: string, raw: unknown): Promise<Json> {

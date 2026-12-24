@@ -39,7 +39,7 @@ const m365Fields = (target: FieldDef[]): FieldDef[] => [
   { key: 'drive_id', label: 'extint.drive_id', type: 'text' },
   { key: 'root_folder', label: 'extint.root_folder', type: 'text' },
   { key: 'decision_folder', label: 'extint.decision_folder', type: 'text' },
-  { key: 'auto_link_decisions', label: 'extint.auto_link_decisions', type: 'bool' },
+  { key: 'auto_link_on_decision', label: 'extint.auto_link_on_decision', type: 'bool' },
   { key: 'sharing_scope', label: 'extint.sharing_scope', type: 'select', options: ['anonymous', 'organization', 'users'].map((v) => ({ value: v, label: `extint.scope_${v}` })) },
   { key: 'sharing_type', label: 'extint.sharing_type', type: 'select', options: ['view', 'edit', 'embed'].map((v) => ({ value: v, label: `extint.share_${v}` })) },
   { key: 'max_upload_mb', label: 'extint.max_upload_mb', type: 'number' },

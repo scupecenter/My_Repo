@@ -15,7 +15,7 @@ describe('SharePoint / OneDrive Graph helpers (migration 99977)', () => {
   it('activation only: a complete admin config has nothing missing, an empty one lists every value', () => {
     const sp = m365Config({
       tenant_id: 'tenant-1', client_id: 'client-1', site_hostname: 'contoso.sharepoint.com',
-      site_path: '/sites/pmo', root_folder: 'PMIS', auto_link_decisions: true,
+      site_path: '/sites/pmo', root_folder: 'PMIS', auto_link_on_decision: true,
     });
     expect(m365MissingConfig('sharepoint', sp, parseM365Secret('{"client_secret":"s3cret-value"}'))).toEqual([]);
     expect(m365MissingConfig('sharepoint', m365Config({}), parseM365Secret(null))).toEqual([
@@ -177,7 +177,7 @@ describe('SharePoint / OneDrive wiring (migration 99977)', () => {
     expect(migration).toContain("'onedrive', 23");
     expect(migration).toContain('FORCE ROW LEVEL SECURITY');
     expect(migration).toContain('m365_decision_enqueue');
-    expect(migration).toContain('auto_link_decisions');
+    expect(migration).toContain('auto_link_on_decision');
     expect(migration).toContain('ext_guarded()');
     expect(migration).toContain('m365_sync_state');
     expect(migration).toContain('m365_sync_state_save');

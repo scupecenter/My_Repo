@@ -7,7 +7,7 @@
 --   * Settings: a System Admin enables each kind in Settings > Integrations with its full config
 --     (tenant_id, client_id, auth_mode client_credentials|delegated_refresh, cloud
 --     global|gcc|gcc_high|dod|china, site_hostname + site_path for SharePoint, drive_id or
---     user_principal_name for OneDrive, root_folder, decision_folder, auto_link_decisions,
+--     user_principal_name for OneDrive, root_folder, decision_folder, auto_link_on_decision,
 --     sharing_scope, sharing_type, max_upload_mb, file_events) and its secret. The secret is one
 --     JSON envelope, stored encrypted and never returned: {"client_secret": "..."} for app-only
 --     Microsoft Graph access, plus "refresh_token" for delegated access. Activation only: after
@@ -19,7 +19,7 @@
 --   * Decision document link: m365_file_links links a drive item to a system record
 --     (decision/document/task/record/site/contractor/invoice). A decision can be uploaded as a
 --     document into the configured decision folder and linked back; when the admin enables
---     auto_link_decisions, a trigger on connect_meeting_decisions queues every new decision in
+--     auto_link_on_decision, a trigger on connect_meeting_decisions queues every new decision in
 --     m365_decision_queue for the API to upload and link (POST .../decisions/queue/process).
 --   * Libraries and default folders (point 22): the admin picks a document library from the
 --     site/owner drive list (stored as drive_id), and a project/record/register gets its
@@ -232,7 +232,7 @@ ALTER TABLE public.m365_sync_state ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.m365_sync_state FORCE ROW LEVEL SECURITY;
 
 -- Trigger: a new meeting decision queues a decision-document upload for every enabled
--- SharePoint/OneDrive kind whose admin turned auto_link_decisions on. Off kinds queue nothing.
+-- SharePoint/OneDrive kind whose admin turned auto_link_on_decision on. Off kinds queue nothing.
 CREATE OR REPLACE FUNCTION public.m365_decision_enqueue() RETURNS trigger
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
@@ -241,7 +241,7 @@ BEGIN
     FROM public.ext_integration_settings s
    WHERE s.kind IN ('sharepoint', 'onedrive')
      AND s.enabled
-     AND COALESCE((s.config->>'auto_link_decisions')::boolean, false)
+     AND COALESCE((s.config->>'auto_link_on_decision')::boolean, false)
   ON CONFLICT (kind, decision_id) DO NOTHING;
   RETURN NEW;
 END $$;
@@ -564,7 +564,7 @@ BEGIN
   END IF;
 END $$;
 
--- Scheduled decision-queue pass: seeded ON (the kind toggle + auto_link_decisions are the
+-- Scheduled decision-queue pass: seeded ON (the kind toggle + auto_link_on_decision are the
 -- activation decision; an admin can still switch this loop off in Logs > Job runs).
 INSERT INTO public.job_registry (code, label_en, label_ar, cadence) VALUES
   ('m365_files', 'SharePoint/OneDrive decision documents', 'وثائق قرارات SharePoint/OneDrive', 'hourly')

@@ -109,7 +109,7 @@ export interface M365Config {
   user_principal_name?: string;
   root_folder?: string;
   decision_folder?: string;
-  auto_link_decisions?: boolean;
+  auto_link_on_decision?: boolean;
   sharing_scope?: 'anonymous' | 'organization' | 'users';
   sharing_type?: 'view' | 'edit' | 'embed';
   max_upload_mb?: number;
@@ -148,7 +148,7 @@ export function m365Config(raw: Record<string, unknown>): M365Config {
     user_principal_name: str(raw.user_principal_name),
     root_folder: str(raw.root_folder),
     decision_folder: str(raw.decision_folder),
-    auto_link_decisions: raw.auto_link_decisions === true,
+    auto_link_on_decision: raw.auto_link_on_decision === true,
     sync_enabled: raw.sync_enabled === true,
     direction: (['two_way', 'inbound', 'outbound'].includes(String(raw.direction))
       ? raw.direction

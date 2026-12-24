@@ -82,7 +82,7 @@ const configSchema = z.object({
   user_principal_name: z.string().trim().email().max(320).optional(),
   root_folder: z.string().trim().max(500).optional(),
   decision_folder: z.string().trim().max(200).optional(),
-  auto_link_decisions: z.boolean().optional(),
+  auto_link_on_decision: z.boolean().optional(),
   sharing_scope: z.enum(['anonymous', 'organization', 'users']).optional(),
   sharing_type: z.enum(['view', 'edit', 'embed']).optional(),
   max_upload_mb: z.number().int().min(1).max(100).optional(),
