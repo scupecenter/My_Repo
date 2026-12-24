@@ -16817,7 +16817,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Save unified rule-engine switches, priorities and silent-failure thresholds (admin.settings edit, reason, audited) */
+        /**
+         * Save unified rule-engine switches, priorities and silent-failure thresholds (admin.settings edit, reason, audited)
+         * @description Saves the tower switches (enabled, silent-failure detection, admin notification), the stale thresholds and scan interval, and each rule engine's enabled flag and priority. Requires admin.settings edit and a reason; the change is audited.
+         */
         put: operations["saveAutomationTowerSettings"];
         post?: never;
         delete?: never;
@@ -16835,7 +16838,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Switch a registered job or loop on or off (admin.settings edit, reason, audited) */
+        /**
+         * Switch a registered job or loop on or off (admin.settings edit, reason, audited)
+         * @description Activates or deactivates one registered automation job or loop by its code. Requires admin.settings edit and a reason; the change is audited.
+         */
         post: operations["toggleAutomationTowerJob"];
         delete?: never;
         options?: never;
@@ -16852,7 +16858,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Retry a registered job now (admin.settings edit, reason, audited) */
+        /**
+         * Retry a registered job now (admin.settings edit, reason, audited)
+         * @description Runs one registered automation job immediately by its code, outside its normal cadence. Requires admin.settings edit and a reason; the run is audited.
+         */
         post: operations["retryAutomationTowerJob"];
         delete?: never;
         options?: never;
@@ -16869,7 +16878,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Run the silent-failure scan now (admin.settings edit, reason, audited) */
+        /**
+         * Run the silent-failure scan now (admin.settings edit, reason, audited)
+         * @description Runs the silent-failure scan immediately, checking job heartbeats and connector freshness against the saved thresholds. Requires admin.settings edit and a reason; the scan is audited.
+         */
         post: operations["runAutomationTowerSilentScan"];
         delete?: never;
         options?: never;
