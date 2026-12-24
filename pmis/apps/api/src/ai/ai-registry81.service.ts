@@ -33,7 +33,7 @@ export class AiRegistry81Service {
   private doorKnown: boolean | null = null;
 
   async settings(): Promise<Ai81Settings> {
-    // Before migration 999692 lands the door does not exist: probe once
+    // Before migration 999693 lands the door does not exist: probe once
     // (a failed call would poison the request transaction), stay OFF.
     if (this.doorKnown === null) {
       const probe = await this.db.tx.$queryRaw<{ ok: boolean }[]>(
