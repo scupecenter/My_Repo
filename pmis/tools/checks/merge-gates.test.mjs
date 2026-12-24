@@ -74,6 +74,31 @@ test('migrationNumbersIn + collisions across open carriers', () => {
   assert.deepEqual(hits, [{ number: 13000, carriers: [1, 2] }]);
 });
 
+test('six-digit guard numbers are read everywhere: claims, registry, collisions, conflicts', () => {
+  const files = [
+    'pmis/apps/api/prisma/migrations/999661_external_monitoring_registry_guard/migration.sql',
+    'pmis/db/sql/999661_external_monitoring_registry_guard.sql',
+    'pmis/apps/api/prisma/migrations/999945_outbound_guard/migration.sql',
+    'pmis/db/sql/935_merge_gate.sql',
+  ];
+  assert.deepEqual(migrationNumbersIn(files), [935, 999661, 999945]);
+  assert.deepEqual(migrationClaimsIn(files).map((c) => `${c.number}_${c.name}`),
+    ['935_merge_gate', '999661_external_monitoring_registry_guard', '999945_outbound_guard']);
+  const registry = parseRegistry('| 999661 | external_monitoring_registry_guard | #4078 |\n| 999731 | arch46_excel_signed_default | #4051 |');
+  assert.equal(registry.get(999661), 'external_monitoring_registry_guard');
+  assert.equal(registry.get(999731), 'arch46_excel_signed_default');
+  const hits = migrationCollisions([
+    { number: 4078, files: ['pmis/apps/api/prisma/migrations/999661_alpha_guard/migration.sql'] },
+    { number: 4051, files: ['pmis/db/sql/999661_beta_guard.sql'] },
+    { number: 1, files: ['pmis/apps/api/prisma/migrations/999731_arch46_excel_signed_default/migration.sql'] },
+  ]);
+  assert.deepEqual(hits, [{ number: 999661, carriers: [4051, 4078] }]);
+  const mainClaims = migrationClaimsIn(['pmis/apps/api/prisma/migrations/99966_m365_files_sharepoint_onedrive/migration.sql']);
+  assert.deepEqual(claimConflicts([{ number: 999661, name: 'external_monitoring_registry_guard' }], { mainClaims, registry }), []);
+  assert.equal(claimConflicts([{ number: 99966, name: 'external_monitoring_registry_guard' }], { mainClaims, registry }).length, 1);
+  assert.equal(claimConflicts([{ number: 999731, name: 'other_guard' }], { mainClaims, registry }).length, 1);
+});
+
 test('nextFreeMigration: automatic reservation skips used, reserved and contested numbers', () => {
   assert.equal(nextFreeMigration({ used: [13000, 13001], reserved: [13002], contested: [13003], floor: 13000 }), 13004);
   assert.equal(nextFreeMigration({ used: [], reserved: [], contested: [], floor: 9600 }), 9600);
