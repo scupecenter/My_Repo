@@ -337,7 +337,7 @@ describe('Q142 and Q110: teams, companies and contracts in the Contractors regis
   it('Q294: a company with the status Suspended or Blacklisted deactivates its party like Terminated or Inactive; a later version can activate it again; the existing checks refuse its orders', async () => {
     const mk = async (status: string) => {
       const name = `Status Co ${status} ${Date.now()}`;
-      const co = await create({ record_type: 'company', data: { contractor_name: name, company_type: 'CW Contractor', contract_ref: 'S-1', contract_start: '2026-01-01', company_status: status } });
+      const co = await create({ record_type: 'company', data: { contractor_name: name, company_type: 'CW Contractor', company_status: status } });
       expect(co.status).toBe(201);
       const done = await approveFlex(t, co.body.id, co.body.version);
       expect(done.status).toBe(200);
@@ -412,8 +412,8 @@ describe('Q142 and Q110: teams, companies and contracts in the Contractors regis
     const s1 = await post(t.entry.api, 'contractors', noRef.body.id, 'submit', noRef.body.version);
     expect(s1.body.errors.map((e: { path: string; code: string }) => `${e.path}:${e.code}`)).toEqual(expect.arrayContaining(['/data/contract_ref:required', '/data/contract_start:required']));
     const teamField = await create({ record_type: 'contract', data: { contractor: name, contract_ref: 'K-0', contract_start: '2026-01-01', contract_scopes: 'CW', team_name: 'x' } });
-    const s2 = await post(t.entry.api, 'contractors', teamField.body.id, 'submit', teamField.body.version);
-    expect(s2.body.errors[0]).toMatchObject({ path: '/data/team_name', code: 'not_applicable' });
+    expect(teamField.status).toBe(422); // 99971: a typed write outside the field's record types is refused at once
+    expect(teamField.body.errors[0]).toMatchObject({ path: '/data/team_name', code: 'not_applicable' });
     const ok = await create({ record_type: 'contract', data: { contractor: name, contract_ref: 'K-2', contract_start: '2026-01-01', contract_end: '2027-12-31', contract_scopes: 'cw ; tower erection', contract_status: 'Active' } });
     expect(ok.status).toBe(201);
     expect(ok.body.data.contract_scopes).toBe('CW, Tower Erection');

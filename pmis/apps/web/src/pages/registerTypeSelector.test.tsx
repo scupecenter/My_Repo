@@ -30,7 +30,7 @@ describe('the fields of a record type (registerForms)', () => {
 
   it('follows the server rules of Contractors: a contract names its contractor, a company does not carry team fields', () => {
     const codes = (rt: string) => forType(contractors, rt).fields.map((f) => f.code).sort();
-    expect(codes('company')).toEqual(['company_status', 'company_type', 'contract_end', 'contract_ref', 'contract_start', 'contractor_name']);
+    expect(codes('company')).toEqual(['company_status', 'company_type', 'contractor_name']); // 99971: contract fields belong to the contract record only
     expect(codes('team')).toEqual(['contractor', 'specialization', 'team_name']);
     expect(codes('contract')).toEqual(['contract_end', 'contract_ref', 'contract_scopes', 'contract_start', 'contractor']);
     // a value typed under another type is not sent
