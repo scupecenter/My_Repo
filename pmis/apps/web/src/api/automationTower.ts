@@ -25,6 +25,14 @@ interface TowerData {
   connectors: { key: string; display_name_en: string; display_name_ar: string; state: string; health: string; last_seen_at: string | null; freshness: string }[];
   escalation: unknown;
   silent_alerts: { open: number; items: { id: string; kind: string; subject_key: string; state: string; first_seen_at: string; last_seen_at: string }[] };
+  slo: {
+    enabled: boolean; slo_enabled: boolean;
+    readiness: { ready: boolean; problems: string[] };
+    open_alerts: number;
+    slo: { key: string; state: string; target_percent: number; value: number | null;
+           burn_rate_fast: number | null; burn_rate_slow: number | null;
+           last_evaluated_at: string; last_event: string | null }[];
+  };
   summary: Record<string, number>;
 }
 
@@ -48,6 +56,12 @@ export const useToggleTowerJob = () =>
 export const useRetryTowerJob = () =>
   useTowerMutation<{ reason: string; code: string }>(
     (b) => api.post('/settings/automation-tower/jobs/retries', { body: b }));
+export const useSaveObservabilitySettings = () =>
+  useTowerMutation<{ reason: string; settings: Record<string, unknown> }>(
+    (b) => api.put('/settings/observability/settings', { body: b }));
+export const useEvaluateSlo = () =>
+  useTowerMutation<{ reason: string }>(
+    (b) => api.post('/settings/observability/evaluate', { body: b }));
 export const useSilentScan = () =>
   useTowerMutation<{ reason: string }>(
     (b) => api.post('/settings/automation-tower/silent-scan', { body: b }));

@@ -21646,7 +21646,15 @@
       "repeat_hours": "Re-alert every (hours)",
       "scan_minutes": "Scan every (minutes)",
       "notify": "Notify System Admins",
-      "silent_on": "Silent-failure monitoring"
+      "silent_on": "Silent-failure monitoring",
+      "slo": "OpenTelemetry and SLO burn rate",
+      "slo_note": "Feature flag off by default. Burn rate above the warning threshold alerts; a sustained fast and slow burn is a breach. Events: slo.burn_warning, slo.breached, slo.recovered.",
+      "slo_target": "Target",
+      "slo_value": "Value",
+      "slo_burn_fast": "Burn (fast)",
+      "slo_burn_slow": "Burn (slow)",
+      "slo_evaluate": "Evaluate SLOs now",
+      "slo_open": "Open SLO alerts"
   },
   "documentEngine": {
     "title": "Document & template engine",

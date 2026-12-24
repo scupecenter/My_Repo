@@ -21,6 +21,7 @@ import { adaptiveBackoffSeconds, permanentFailureKind, selfHealingSettings } fro
 import { outboundArchiveSchema, outboundChannelKeySchema, outboundChannelSchema, outboundCustomChannelSchema, outboundDestinationSchema, outboundEnabledPutSchema, outboundReasonSchema } from "./outbound.schema";
 import { checkWebhookUrl, requestPinnedHttpsMeta, resolveWebhookUrl, retryAfterOf } from "./pinned-https";
 export { checkWebhookUrl, requestPinnedHttps, requestPinnedHttpsBody, resolveWebhookUrl, retryAfterOf, type ResolvedWebhookUrl } from './pinned-https';
+import { outgoingTraceparent, withSpan } from "../observability/otel";
 
 const EVERY_MS = 30_000;
 
@@ -294,7 +295,19 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
       }
       const gate = await this.circuitGate(key, cfg);
       if (!gate.allowed) { await this.circuitDefer(d.id, gate.retryAfter); continue; }
-      const r = await send(d);
+      // Item 79: one connector span per delivery attempt, linked to the
+      // connector key and the delivery (dead-letter) item id.
+      const r = await withSpan(`connector send ${key}`, {
+        kind: 'client', connectorKey: key, dlqItemId: d.id,
+        red: `connector send ${key}`,
+        links: [{ kind: 'connector', id: key }, { kind: 'dlq_item', id: d.id }],
+        attributes: { 'sham.connector_key': key, 'sham.delivery_id': d.id },
+      }, async (span) => {
+        const out = await send(d);
+        if (!out.ok) span.setStatus('error');
+        if (out.http) span.setAttribute('http.response.status_code', out.http);
+        return out;
+      });
       // AUTO-01: a 429/503 carrying a provider Retry-After defers by
       // that bounded delay without burning the attempt. Without a
       // Retry-After the normal channel backoff and max_attempts apply,
@@ -461,7 +474,9 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
       const signature = `sha256=${signPayload(secret, ts, body)}`;
       const meta = await requestPinnedHttpsMeta(resolved.target, {
         method: "POST",
-        headers: { "content-type": "application/json", "x-sham-timestamp": ts, "x-sham-signature": signature },
+        headers: { "content-type": "application/json", "x-sham-timestamp": ts, "x-sham-signature": signature,
+          // Item 79: W3C trace context to the receiver, when tracing is on.
+          ...(outgoingTraceparent() ? { traceparent: outgoingTraceparent() as string } : {}) },
         body,
       });
       return meta.status >= 200 && meta.status < 300 ? { ok: true, http: meta.status, error: null }
