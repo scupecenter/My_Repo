@@ -14,7 +14,7 @@ export function SettingChangeRow(props: {
   id: number;
   settingKey: string;
   action: string;
-  reason: string | null;
+  reason: string | null | undefined;
   before: unknown;
   after: unknown;
   byLabel: string;
