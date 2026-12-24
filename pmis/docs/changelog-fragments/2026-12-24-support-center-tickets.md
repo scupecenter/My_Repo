@@ -1,0 +1,1 @@
+- Support Center, tickets and break-glass (99968): support.* settings (sensitive off by default), TKT-YYYY-XXXX tickets P1-P4 with the full state machine, scanned attachments, redacted diagnostics preview, email/webhook/air-gapped/multi delivery, break-glass over the existing support-access delegation, top-bar and error-screen report buttons.

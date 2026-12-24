@@ -129,6 +129,7 @@ import { OpsLimits } from './OpsLimits';
 import { SchedulesSettings } from './SchedulesSettings';
 import { SupportAccess } from './SupportAccess';
 import { UpdaterPanel } from '@/components/UpdaterPanel';
+import { SupportCenter } from '@/components/SupportCenter';
 import { GuestAccess } from './GuestAccess';
 import { NewDeviceCode } from './NewDeviceCode';
 import { SigninBlockSettings } from './SigninBlock';
@@ -792,6 +793,7 @@ export function SettingsRoutes() {
           <Route path="alerts" element={<RequireSecurity><AlertSettingsPanel /></RequireSecurity>} />
           <Route path="support" element={<RequireSecurity><SupportAccess /></RequireSecurity>} />
           <Route path="updater" element={<RequireSecurity><UpdaterPanel /></RequireSecurity>} />
+          <Route path="support-center" element={<RequireSecurity><SupportCenter /></RequireSecurity>} />
           <Route path="newdevice" element={<RequireSecurity><NewDeviceCode /></RequireSecurity>} />
           <Route path="passkeys" element={<RequireSecurity><><Passkeys /><RequireMfaCard /></></RequireSecurity>} />
           <Route path="pages" element={<RequireSecurity><SecurityPages /></RequireSecurity>} />
@@ -803,6 +805,7 @@ export function SettingsRoutes() {
           <Route path="alerts" element={<AlertSettingsPanel />} />
           <Route path="support" element={<SupportAccess />} />
           <Route path="updater" element={<UpdaterPanel />} />
+          <Route path="support-center" element={<SupportCenter />} />
           <Route path="guests" element={<GuestAccess />} />
           <Route path="newdevice" element={<NewDeviceCode />} />
           <Route path="passkeys" element={<><Passkeys /><RequireMfaCard /></>} />

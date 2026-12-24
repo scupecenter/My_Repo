@@ -8,6 +8,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
+import { BreakGlassPanel } from '@/components/BreakGlassPanel';
 
 const RIGHTS = [['templates.edit', 'templates'], ['fields.edit', 'fields'], ['documents.edit', 'documents'], ['warehouse.items.edit', 'warehouse']] as const;
 type Pending = { kind: 'set' } | { kind: 'grant' } | { kind: 'revoke'; id: string } | { kind: 'revoke_all' };
@@ -105,6 +106,7 @@ export function SupportAccess() {
         </ul>
       </div>
 
+      <BreakGlassPanel />
       <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, enabled: v.enabled, max_hours: v.max, default_hours: v.def, reason }, { onSuccess: () => res(true), onError: () => res(false) }))} />
       {pending?.kind === 'set' && (
         <FormDialog open onClose={close} testid="support-dialog" title={t('supportaccess.title')} busy={set.isPending} error={err(set)}

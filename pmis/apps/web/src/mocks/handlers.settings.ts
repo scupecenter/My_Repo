@@ -354,6 +354,22 @@ const updaterState = {
   runs: [] as { id: string; version: string | null; status: string; backup_dir: string | null; created_at: string }[],
 };
 const updaterView = () => ({ settings: updaterState.settings, can_edit: true, host_token_set: updaterState.host_token_set, commands: updaterState.commands, runs: updaterState.runs });
+const supportCenterState = {
+  company_name: '', email: '', phone: '', whatsapp: '', working_hours: '', portal_url: '', emergency_note: '',
+  ticketing: { enabled: false, categories: ['bug', 'data_error', 'access', 'slow', 'suggestion', 'other'], priorities: ['P1', 'P2', 'P3', 'P4'], default_priority: 'P3', allow_attachments: true },
+  delivery: { enabled: false, mode: 'email', modes: ['email'] },
+  diagnostics: { enabled: false },
+  attachment: { scan_required: true, max_mb: 5, allowed_types: ['png', 'jpeg', 'pdf', 'txt', 'log', 'json'] },
+  can_admin: true,
+  admin: {
+    webhook: { enabled: false, url: '', timeout_seconds: 10 }, webhook_secret_set: false,
+    roles: { admin_roles: [] as string[], agent_roles: [] as string[], viewer_roles: [] as string[] },
+    redact: { enabled: true, redact_emails: true, redact_phones: true, patterns: [] as string[] },
+    break_glass: { enabled: false, max_ttl_hours: 4, default_ttl_hours: 1, allowed_rights: ['templates.edit', 'fields.edit', 'documents.edit', 'warehouse.items.edit'] },
+  },
+};
+const supportTickets: Record<string, unknown>[] = [];
+const breakGlassSessions: Record<string, unknown>[] = [];
 export const settingsHandlers = [
   // Engine package H (9930-9934): settings screen status and registries, off by default.
   http.get(`${B}/engines/status`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ search: { settings: { enabled: false }, corpora: 0, entries: 0 }, scoring: { settings: { enabled: false }, profiles: 0, history: 0 }, contract: { settings: { enabled: false }, schemas: 0 }, labels: { settings: { enabled: false }, labels: 0, missing_arabic: 0 }, attachments: { settings: { enabled: false }, profiles: 0, attachments: 0 }, can_write: isAdmin() }); }),
@@ -2775,6 +2791,95 @@ export const settingsHandlers = [
   }),
   http.post(`${B}/settings/updater/host/claims`, () => HttpResponse.json({ command: null, settings: updaterState.settings })),
   http.post(`${B}/settings/updater/host/reports`, () => HttpResponse.json({ id: 'ur-1', status: 'available', version: null })),
+
+  // ------------------------------------------------------------------ 0.15.99968: Support Center, tickets, break-glass
+  http.get(`${B}/support-center`, () => HttpResponse.json(supportCenterState)),
+  http.get(`${B}/settings/support-center`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(supportCenterState); }),
+  http.put(`${B}/settings/support-center/settings`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ settings?: Record<string, unknown>; reason?: string } & Record<string, unknown>>(request);
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (!stepUpValid()) return stepUp();
+    const { webhook, roles, redact, break_glass, ...rest } = b.settings ?? {};
+    Object.assign(supportCenterState, rest);
+    if (webhook) supportCenterState.admin.webhook = webhook as typeof supportCenterState.admin.webhook;
+    if (roles) supportCenterState.admin.roles = roles as typeof supportCenterState.admin.roles;
+    if (redact) supportCenterState.admin.redact = redact as typeof supportCenterState.admin.redact;
+    if (break_glass) supportCenterState.admin.break_glass = break_glass as typeof supportCenterState.admin.break_glass;
+    return HttpResponse.json(supportCenterState);
+  }),
+  http.post(`${B}/settings/support-center/webhook-secret`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ secret?: string; reason?: string } & Record<string, unknown>>(request);
+    if ((b.reason ?? '').trim().length < 3 || (b.secret ?? '').length < 16) return fields({ path: '/secret', code: 'invalid' });
+    if (!stepUpValid()) return stepUp();
+    supportCenterState.admin.webhook_secret_set = true;
+    return HttpResponse.json({ set: true });
+  }),
+  http.post(`${B}/support-center/diagnostics/previews`, async ({ request }) => {
+    if (!supportCenterState.diagnostics.enabled) return problem(409, 'invalid_transition', 'Diagnostics bundles are switched off');
+    const b = await body<{ context?: Record<string, unknown> } & Record<string, unknown>>(request);
+    return HttpResponse.json({ bundle: { kind: 'support-diagnostics', context: b.context ?? {}, redaction: { secrets: 'always removed' } }, preview: true });
+  }),
+  http.post(`${B}/support-tickets`, async ({ request }) => {
+    if (!supportCenterState.ticketing.enabled) return problem(409, 'invalid_transition', 'Support ticketing is switched off');
+    const b = await body<Record<string, unknown>>(request);
+    const n = supportTickets.length + 1;
+    const row = { id: `st-${n}`, ref: `TKT-${new Date().getFullYear()}-${String(n).padStart(4, '0')}`,
+      title: b.title, body: b.body, category: b.category, priority: b.priority ?? 'P3', status: 'draft',
+      version: 1, created_at: new Date().toISOString(), has_diagnostics: Boolean(b.diagnostics),
+      attachments: [], deliveries: [], events: [{ event: 'created', created_at: new Date().toISOString() }] };
+    supportTickets.unshift(row);
+    return HttpResponse.json(row, { status: 201 });
+  }),
+  http.get(`${B}/support-tickets`, () => HttpResponse.json({ items: supportTickets })),
+  http.get(`${B}/support-tickets/:id`, ({ params }) => {
+    const row = supportTickets.find((x) => x.id === params.id);
+    return row ? HttpResponse.json(row) : problem(404, 'not_found', 'No such ticket');
+  }),
+  http.post(`${B}/support-tickets/:id/transitions`, async ({ request, params }) => {
+    const row = supportTickets.find((x) => x.id === params.id) as { status: string; deliveries: unknown[] } | undefined;
+    if (!row) return problem(404, 'not_found', 'No such ticket');
+    const b = await body<{ to?: string } & Record<string, unknown>>(request);
+    row.status = b.to ?? row.status;
+    if (b.to === 'sent' && supportCenterState.delivery.enabled) {
+      row.deliveries.push({ id: `sd-${row.deliveries.length + 1}`, channel: 'email', status: 'sent', target: supportCenterState.email });
+    }
+    return HttpResponse.json(row);
+  }),
+  http.post(`${B}/support-tickets/:id/attachments`, async ({ request }) => {
+    const b = await body<{ file_name?: string; content_base64?: string } & Record<string, unknown>>(request);
+    const raw = atob(b.content_base64 ?? '');
+    if (raw.includes('EICAR-STANDARD-ANTIVIRUS-TEST-FILE')) return fields({ path: '/file', code: 'infected' });
+    return HttpResponse.json({ id: 'sa-1', file_name: b.file_name, mime: 'image/png', size_bytes: raw.length, sha256: 'a'.repeat(64), scan_status: 'clean' }, { status: 201 });
+  }),
+  http.post(`${B}/support-tickets/:id/deliveries`, () => HttpResponse.json({ deliveries: [] })),
+  http.get(`${B}/settings/support-center/break-glass`, () => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ settings: supportCenterState.admin.break_glass, sessions: breakGlassSessions });
+  }),
+  http.post(`${B}/settings/support-center/break-glass/sessions`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string; ttl_hours?: number } & Record<string, unknown>>(request);
+    if (!supportCenterState.admin.break_glass.enabled) return problem(409, 'invalid_transition', 'Break-glass access is switched off');
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (!stepUpValid()) return stepUp();
+    const session = { id: `bg-${breakGlassSessions.length + 1}`, delegation_id: 'sg-mock', subject_user_id: 'u-mock',
+      reason: b.reason, ttl_hours: b.ttl_hours ?? 1, status: 'active',
+      expires_at: new Date(Date.now() + (b.ttl_hours ?? 1) * 3_600_000).toISOString() };
+    breakGlassSessions.unshift(session);
+    return HttpResponse.json({ session, grant: { id: 'sg-mock' } }, { status: 201 });
+  }),
+  http.delete(`${B}/settings/support-center/break-glass/sessions/:id`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string } & Record<string, unknown>>(request);
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (!stepUpValid()) return stepUp();
+    const session = breakGlassSessions.find((x) => x.id === params.id) as { status: string } | undefined;
+    if (!session) return problem(404, 'not_found', 'No such session');
+    session.status = 'revoked';
+    return HttpResponse.json(session);
+  }),
 
   // ------------------------------------------------------------------ 0.15.730: guest access (System Admin only)
   http.get(`${B}/settings/guest-access`, () => { const g = needAdmin(); if (g) return g; const j = guestView(); return HttpResponse.json(j, tag(j.version)); }),

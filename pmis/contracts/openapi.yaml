@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: Telecom Site Delivery Workspace EPM API
-  version: 0.15.99967
+  version: 0.15.99968
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.99968 (2026-12-24, migration 99968, mirror `db/sql/99968_support_center_tickets.sql`): Support Center, tickets and break-glass (items 118-129 carrier 2, stacked on 99967): support.* settings (company/email/phone/whatsapp/working hours/portal/emergency note, ticketing, delivery, webhook, roles, diagnostics, attachment, redact, break_glass; sensitive off by default), TKT-YYYY-XXXX tickets P1-P4 with draft-sent-acknowledged-in_progress-resolved-closed, scanned attachments, redacted diagnostics preview, email/webhook-TLS-HMAC/airgapped-file/multi delivery, break-glass over the existing 0291 support-access delegation with step-up, TTL, instant revoke and audit; top-bar and error-screen report buttons. Supersedes unmerged #1965. Additive.
     - 0.15.99967 (2026-12-24, migration 99967, mirror `db/sql/99967_onprem_pull_updater.sql`): on-prem pull updater + independent host service (items 118-129 carrier 1): signed manifest/artifact pull or one air-gapped .shamupd file, Ed25519 + SHA-256 + anti-rollback, Node/PostgreSQL/disk compatibility, database + files backup, Expand-Migrate-Contract, /health gate, automatic rollback with restore, audit ledger; updater.* settings (mode off, air-gapped off, backup required by default), admin command queue and token-hash host claim/report doors. Additive.
     - 0.15.12701 (2026-12-23, migration 12701, mirror `db/sql/12701_auto02_04_automation_suite.sql`): AUTO-02 predictive SLA alerts (configurable lead hours, default 48/24, PTW/HSE/DLP/PMO-gate sources, existing Teams/Slack/in-app channels, signed single-use one-tap approval), AUTO-03 zero-touch signed compliance PDF packs on committee/stage-gate/project-closure decisions (minutes, attendance, decision, approval chain, audit), AUTO-04 nightly PMIS/ERP/Jira reconciliation reported only on difference. All off by default, settings in Settings > Alerts > Automation suite, Jira token sealed write-only. Additive.
     - 0.15.10140 (2026-12-22): Report visibility (migration 10140, mirror `db/sql/10140_report_visibility.sql`). Additive. Role visibility + PMO-type depth + single-engine reconciliation: `GET /reports/visibility` (memberships with per-portfolio depth, live type profile, role depths), `GET /reports/visibility/depth`, `GET /reports/visibility/reconciliation`, `POST /reports/visibility/reconciliation/runs`, `POST /reports/visibility/reconciliation/register`, `PUT /reports/visibility/roles/{level}`, `POST /reports/visibility/members`, `GET /reports/visibility/metrics/{key}/value` (the one PMO-09 dictionary door). New schemas ReportVisibility, PmoTypeDepth, RoleDepth, ReconciliationItem, ReconcileResult.
@@ -30884,6 +30885,211 @@ paths:
         '200': {description: Recorded run., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /support-center:
+    get:
+      tags: [settings]
+      operationId: getSupportCenter
+      summary: Support Center state and contact settings (0.15.99968)
+      x-db-path: support_center_state_json
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /support-center/diagnostics/previews:
+    post:
+      tags: [settings]
+      operationId: previewSupportDiagnostics
+      summary: Preview a redacted diagnostics bundle, nothing is sent (0.15.99968)
+      x-db-path: support_center_state_json
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /support-tickets:
+    post:
+      tags: [settings]
+      operationId: createSupportTicket
+      summary: Create a draft ticket TKT-YYYY-XXXX, P1-P4 (0.15.99968)
+      x-db-path: support_ticket_create
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '201': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    get:
+      tags: [settings]
+      operationId: listSupportTickets
+      summary: List my tickets or all tickets for support admins (0.15.99968)
+      x-db-path: support_ticket_list
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /support-tickets/{id}:
+    get:
+      tags: [settings]
+      operationId: getSupportTicket
+      summary: One ticket with attachments, deliveries and events (0.15.99968)
+      x-db-path: support_ticket_get
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /support-tickets/{id}/transitions:
+    post:
+      tags: [settings]
+      operationId: transitionSupportTicket
+      summary: Move a ticket draft to sent to acknowledged to in_progress to resolved to closed (0.15.99968)
+      x-db-path: support_ticket_transition
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /support-tickets/{id}/attachments:
+    post:
+      tags: [settings]
+      operationId: addSupportTicketAttachment
+      summary: Add a magic-byte checked, virus-scanned attachment (0.15.99968)
+      x-db-path: support_ticket_attachment_add
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '201': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /support-tickets/{id}/deliveries:
+    post:
+      tags: [settings]
+      operationId: deliverSupportTicket
+      summary: Deliver by email, webhook, air-gapped file or multi (0.15.99968)
+      x-db-path: support_delivery_record
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/support-center:
+    get:
+      tags: [settings]
+      operationId: getSupportCenterSettings
+      summary: Support Center settings state (0.15.99968)
+      x-db-path: support_center_state_json
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/support-center/settings:
+    put:
+      tags: [settings]
+      operationId: setSupportCenterSettings
+      summary: Save support.* settings through the settings-engine door (0.15.99968)
+      x-db-path: admin_save_setting
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/support-center/webhook-secret:
+    post:
+      tags: [settings]
+      operationId: setSupportWebhookSecret
+      summary: Seal the webhook secret in the vault, write-only (0.15.99968)
+      x-db-path: support_webhook_secret_set
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/support-center/break-glass:
+    get:
+      tags: [settings]
+      operationId: getBreakGlass
+      summary: Break-glass settings and sessions (0.15.99968)
+      x-db-path: break_glass_state_json
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/support-center/break-glass/sessions:
+    post:
+      tags: [settings]
+      operationId: activateBreakGlass
+      summary: Activate break-glass over the existing support-access delegation (0.15.99968)
+      x-db-path: break_glass_activate
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '201': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/support-center/break-glass/sessions/{id}:
+    delete:
+      tags: [settings]
+      operationId: revokeBreakGlass
+      summary: Revoke a break-glass session and its grant instantly (0.15.99968)
+      x-db-path: break_glass_revoke
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/guest-access:
     get:
