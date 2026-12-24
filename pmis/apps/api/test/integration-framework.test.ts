@@ -164,7 +164,7 @@ describe('unified connector activation framework (points 11-12)', () => {
       base_url: 'https://graph.microsoft.com', test_path: '/v1.0/me',
       tenant_id: 'tenant-1', client_id: 'client-1', cloud_type: 'global',
       scopes: ['Calendars.ReadWrite', 'OnlineMeetings.ReadWrite', 'ChannelMessage.Send'],
-      webhook: { callback_url: 'https://app.example/webhooks/teams', subscription_id: 'sub-1', expires_at: '2026-12-25T12:00:00.000Z' },
+      webhook: { callback_url: 'https://app.example/webhooks/teams', subscription_id: 'sub-1', expires_at: '2027-01-25T12:00:00.000Z' },
     },
     has_secret: true, oauth_connected: true,
     oauth_expires_at: '2027-01-22T12:00:00.000Z',
@@ -760,7 +760,8 @@ describe('integration framework doors (9991, database)', () => {
     const akey = `${KEY}-act`;
     const templates = await api.call('get', '/settings/integrations/connections/templates');
     expect(templates.status).toBe(200);
-    expect(templates.body.items).toHaveLength(14);
+    expect(templates.body.items).toHaveLength(20);
+    expect(templates.body.activation_templates).toHaveLength(14);
     // The gate refuses to save a brand-new template connection as enabled.
     const gated = await api.call('put', '/settings/integrations/connections', {
       key: akey, provider: 'connect', display_name: 'Connect', enabled: true,
