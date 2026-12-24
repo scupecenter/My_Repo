@@ -308,7 +308,7 @@ BEGIN
 END $$;
 
 -- The central settings registry declaration and the data-reset KEEP
--- classification live in guard migration 99966: this 1xxxx number replays
+-- classification live in guard migration 999661: this 1xxxx number replays
 -- before 9639 creates settings_registry (and before 9113 classifies
 -- client_error_alerts) in lexicographic order on a fresh install, so the
 -- declaration cannot live here (the 9983/9987/9992 guard pattern).
