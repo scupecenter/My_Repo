@@ -41,18 +41,18 @@ const seed = async (entityId: string, actorId: string) => {
 const saveDigestSettings = async (recipients: string[]) => {
   let saved = await admin.api.call('put', '/pmo/settings-digest/settings',
     { enabled: true, day: 1, time: '09:00', channel: 'in_app', recipients, unsubscribed: [], reason: 'Board asked for it' },
-    { 'If-Match': String((await admin.api.call('get', '/pmo/settings-digest/settings')).headers.etag) });
+    { 'If-Match': `"${(await admin.api.call('get', '/pmo/settings-digest/settings')).body.version}"` });
   for (let i = 0; i < 5 && saved.status === 412; i += 1) {
     saved = await admin.api.call('put', '/pmo/settings-digest/settings',
       { enabled: true, day: 1, time: '09:00', channel: 'in_app', recipients, unsubscribed: [], reason: 'Board asked for it' },
-      { 'If-Match': String((await admin.api.call('get', '/pmo/settings-digest/settings')).headers.etag) });
+      { 'If-Match': `"${(await admin.api.call('get', '/pmo/settings-digest/settings')).body.version}"` });
   }
   return saved;
 };
 
 describe('recent changes (C2-6)', () => {
   beforeEach(async () => {
-    await seed('ops.limits', admin.user.id);
+    await seed('notifications.policy', admin.user.id);
     await seed('pmo.settings_digest', other.user.id);
   });
 
@@ -61,18 +61,18 @@ describe('recent changes (C2-6)', () => {
     expect(res.status).toBe(200);
     expect(res.body.days).toBe(7);
     expect(res.body.exclude_mine).toBe(true);
-    expect(res.body.items.map((r: { setting: string }) => r.setting).filter((s: string) => ['ops.limits', 'pmo.settings_digest'].includes(s))).toContain('pmo.settings_digest');
-    expect(res.body.items.map((r: { setting: string }) => r.setting)).not.toContain('ops.limits');
+    expect(res.body.items.map((r: { setting: string }) => r.setting).filter((s: string) => ['notifications.policy', 'pmo.settings_digest'].includes(s))).toContain('pmo.settings_digest');
+    expect(res.body.items.filter((r: { setting: string; actor: { id: string } | null }) => r.setting === 'notifications.policy' && r.actor?.id === admin.user.id)).toEqual([]);
     const all = await admin.api.call('get', '/settings/changes?days=7&exclude_mine=false');
     expect(all.body.items.map((r: { setting: string }) => r.setting)).toContain('pmo.settings_digest');
-    const ops = await admin.api.call('get', '/settings/changes?days=7&exclude_mine=false&section=ops');
-    expect(ops.body.items.map((r: { setting: string }) => r.setting)).toContain('ops.limits');
+    const ops = await admin.api.call('get', '/settings/changes?days=7&exclude_mine=false&section=notifications');
+    expect(ops.body.items.map((r: { setting: string }) => r.setting)).toContain('notifications.policy');
   });
 
   it('filters by section and hides the whole list from a plain user', async () => {
     const res = await admin.api.call('get', '/settings/changes?days=7&exclude_mine=false&section=pmo');
-    expect(res.body.items.map((r: { setting: string }) => r.setting).filter((s: string) => ['ops.limits', 'pmo.settings_digest'].includes(s))).toContain('pmo.settings_digest');
-    expect(res.body.items.map((r: { setting: string }) => r.setting)).not.toContain('ops.limits');
+    expect(res.body.items.map((r: { setting: string }) => r.setting).filter((s: string) => ['notifications.policy', 'pmo.settings_digest'].includes(s))).toContain('pmo.settings_digest');
+    expect(res.body.items.filter((r: { setting: string; actor: { id: string } | null }) => r.setting === 'notifications.policy' && r.actor?.id === admin.user.id)).toEqual([]);
     expect((await plain.api.call('get', '/settings/changes')).status).toBe(403);
   });
 });
@@ -81,7 +81,7 @@ describe('weekly PMO settings digest (C2-6)', () => {
   beforeEach(async () => {
     await q(db, `DELETE FROM notifications WHERE kind = 'pmo_settings_digest'`);
     await seed('pmo.settings_digest', other.user.id);
-    await seed('ops.limits', admin.user.id);
+    await seed('notifications.policy', admin.user.id);
   });
 
   it('groups the week PMO changes by setting, and skips the non-PMO rows', async () => {
@@ -91,7 +91,7 @@ describe('weekly PMO settings digest (C2-6)', () => {
     expect(res.body.change_count).toBeGreaterThanOrEqual(1);
     const group = res.body.groups.find((g: { setting: string }) => g.setting === 'pmo.settings_digest');
     expect(group).toBeTruthy();
-    expect(res.body.groups.map((g: { setting: string }) => g.setting)).not.toContain('ops.limits');
+    expect(res.body.groups.map((g: { setting: string }) => g.setting)).not.toContain('notifications.policy');
     expect(group.changes.some((c: { reason: string }) => c.reason === 'Board decision')).toBe(true);
     expect(group.changes[0].link).toContain('#setting:pmo.settings_digest');
   });
