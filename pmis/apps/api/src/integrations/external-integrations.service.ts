@@ -17,6 +17,7 @@ import { checkWebhookUrl, requestPinnedHttps, requestPinnedHttpsBody, resolveWeb
 import { adaptiveBackoffSeconds } from './self-healing/suppression';
 import { buildGoogleMeetEvent, googleMeetCalendarPath, googleMeetMissing, googleMeetSendUpdates, googleMeetTokenBody, parseGoogleMeetEvent, GOOGLE_MEET_HOSTS } from './google-meet'; // 99989
 import { gated } from '../jobs/job-gate';
+import { pmoConnectorSeenKey } from '../automation-tower/engine-adapters';
 
 type Json = Record<string, unknown>;
 const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'google_meet'] as const;
@@ -412,6 +413,13 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
    * transaction of their own with the signed job context ext_verify, which is the only proof ext_setting_for accepts without a signed-in person.
    * Signed-in callers use their request transaction and need the integration write right (checked in the database).
    */
+  /** Refresh pmo_connectors.last_seen_at on a proven-healthy connector. */
+  private async touchConnectorSeen(kind: string): Promise<void> {
+    const seenKey = pmoConnectorSeenKey(kind);
+    if (!seenKey) return;
+    await this.door(Prisma.sql`SELECT pmo_connector_seen(${seenKey}::text) AS j`).catch(() => undefined);
+  }
+
   private async setting(kind: ExtKind, verify = false): Promise<{ enabled: boolean; config: Json; secret: string | null }> {
     const q = (tx: Prisma.TransactionClient) =>
       tx.$queryRaw<{ r: Json }[]>(Prisma.sql`SELECT ext_setting_for(${kind}::text) AS r`);
@@ -1097,6 +1105,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const recorded = await this.door(Prisma.sql`SELECT teams_connection_record(${JSON.stringify({
       ok, detail: { checks, missing },
     })}::jsonb, ${b.reason}::text) AS r`);
+    if (ok) await this.touchConnectorSeen('teams');
     return { ok, checks, missing, recorded_at: recorded.created_at };
   }
 
@@ -1501,6 +1510,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     }
     await this.door(Prisma.sql`SELECT slack_message_mark(${created.id as string}::uuid,
       ${error ? 'failed' : 'sent'}::text, ${error ?? 'connection test ok'}::text, ${externalId}::text) AS r`);
+    if (error === null) await this.touchConnectorSeen('slack');
     return {
       ok: error === null, mode, message_id: created.id, team,
       checks: [{ name: mode === 'bot' ? 'auth.test' : 'webhook_post', ok: error === null, detail: error ?? 'ok' }],
@@ -1715,6 +1725,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     });
     if (!res.ok) throw new ProblemException(502, 'service_unavailable', { detail: `Zoom answered ${res.status}.` });
     const me = (await res.json()) as Json;
+    await this.touchConnectorSeen('zoom');
     return {
       ok: true, enabled: s.enabled, auth_mode: cfg.authMode,
       user_id: typeof me.id === 'string' ? me.id : null,
@@ -2187,6 +2198,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       }
     }
     await this.door(Prisma.sql`SELECT google_meet_connection_record(${JSON.stringify({ ok, detail })}::jsonb, ${b.reason}::text) AS r`);
+    if (ok) await this.touchConnectorSeen('google_meet');
     return { ok, missing, enabled: s.enabled };
   }
 
