@@ -65250,6 +65250,10 @@ export interface components {
             prefill_from_last?: boolean;
             /** @description 0.15.8005 (C3-19). The form and the record warn when another current record of the register holds the same value (absent = no); warn only. */
             warn_duplicates?: boolean;
+            /** @description 0.15.99971. The record types this field belongs to (absent = every type). */
+            record_types?: string[];
+            /** @description 0.15.99971. The single source replacing this duplicated field; value kept, form hides it. */
+            deprecated_by?: string;
             is_active: boolean;
             /** @description Protected: code or a derived rule depends on it. */
             is_system: boolean;
@@ -65647,6 +65651,10 @@ export interface components {
             multiple_per_site?: boolean;
             /** @description For example pr, po, wo for procurement. */
             record_types?: string[];
+            /** @description 0.15.99971. Record types that carry no site (global rows). */
+            site_optional_types?: string[];
+            /** @description 0.15.99971. required/optional/none site link. @enum {string} */
+            site_link?: \"required\" | \"optional\" | \"none\";
             /**
              * @description Always 2 since 0.6.1 (L1 Data Entry, L2 Data Reviewer & Approver), from the register row of the Responsibility Matrix.
              * @constant
