@@ -48,7 +48,6 @@ const StepUpDone = lazy(() => import('@/pages/MockM365').then((m) => ({ default:
 const AiDesign48Domain = lazy(() => import('@/pages/AiDesign48Domain').then((m) => ({ default: m.AiDesign48Domain })));
 const CommitteePolicyReport = lazy(() => import('@/pages/CommitteePolicyReport').then((m) => ({ default: m.CommitteePolicyReport })));
 const ProjectLinksPage = lazy(() => import('@/pages/ProjectLinks').then((m) => ({ default: m.ProjectLinksPage })));
-const Pmo14Page = lazy(() => import('@/pages/Pmo14Page').then((m) => ({ default: m.Pmo14Page })));
 const PmoInitiation = lazy(() => import('@/pages/PmoInitiation').then((m) => ({ default: m.PmoInitiation })));
 const PlcSurfaces15 = lazy(() => import('@/pages/PlcSurfaces15').then((m) => ({ default: m.PlcSurfaces15 })));
 const PmoPlcAutomation = lazy(() => import('@/pages/PmoPlcAutomation').then((m) => ({ default: m.PmoPlcAutomation })));
@@ -203,7 +202,7 @@ function SteeringCommitteeAlias() {
  * never menu entries; this closes the direct-link door too. External contractors never reach
  * staffRoutes at all (GuestOrStaff), so AI/Ask stays fully hidden from them.
  */
-export function SpecialistGate({ to, children }: { to: string; children: ReactNode }) {
+function SpecialistGate({ to, children }: { to: string; children: ReactNode }) {
   const me = useMe(true);
   if (me.isLoading || !me.data) return <ScreenSkeleton />;
   if (!me.data.is_system_admin) return <Navigate to={to} replace />;

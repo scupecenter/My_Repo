@@ -29,16 +29,6 @@ export const NAV_SIDE: readonly NavItem[] = NAV.filter((n) => n.key === 'admin.u
 
 const groupName = (g: string, dict: { nav: Record<string, string> }) => dict.nav[`group_${g}`] ?? g;
 
-/** The Data hub heading: its screens, then the two admin screens (Data reset, Recycle bin) under their own sub-heading, so a non-admin never sees an empty one. */
-const DATA_ADMIN_KEYS = ['data_reset', 'recycle_bin'];
-function dataChildren(nav: readonly NavItem[]): (string | NavSub)[] {
-  const keys = nav.filter((n) => n.group === 'data').map((n) => n.key);
-  const admin = keys.filter((k) => DATA_ADMIN_KEYS.includes(k));
-  const main: (string | NavSub)[] = keys.filter((k) => !DATA_ADMIN_KEYS.includes(k));
-  return admin.length ? [...main, { id: 'data_admin', name_en: 'For admins', name_ar: 'للمسؤولين', icon: null, children: admin }] : main;
-}
-
-
 /**
  * Screens pinned to a heading whatever group their own carrier declared, so the hierarchy holds in any merge
  * order: the Steering Committee sits above PMO (its entry arrives with its carrier), the Assignment Hub is a PMO
