@@ -539,7 +539,7 @@ export function AutomationFlows() {
           {['state_changed', 'date_reached', 'record_idle', 'record_event', 'version_created'].includes(v.kind) && (
             <label className="block text-sm font-semibold">{t('automationFlows.register')}
               <Select className="input mt-1 font-normal" data-testid="am-register" value={v.register_key} onChange={(e) => setF({ ...v, register_key: e.target.value, date_field: '' })}>
-                <option value=\"\">{v.kind === 'date_reached' ? t('registers.choose') : t('automationFlows.all_registers')}</option>
+                <option value="">{v.kind === 'date_reached' ? t('registers.choose') : t('automationFlows.all_registers')}</option>
                 {catalogue.registers.map((r) => <option key={r.register_key} value={r.register_key}>{ar && r.name_ar ? r.name_ar : r.name_en}</option>)}
               </Select></label>
           )}
