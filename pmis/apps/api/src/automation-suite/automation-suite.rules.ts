@@ -1,5 +1,5 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
-import type { AutomationSuiteSettings } from './automation-suite-settings';
+import type { AutomationSuiteSettings } from './automation-suite.types';
 
 export type { AutomationSuiteSettings };
 

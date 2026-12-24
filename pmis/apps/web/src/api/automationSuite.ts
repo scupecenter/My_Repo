@@ -1,5 +1,5 @@
 import { api } from './client';
-import type { AutomationSuiteSettings as AutomationSuiteConfig } from '../../../../packages/contracts/src/shared/automation-suite-settings';
+import type { AutomationSuiteSettings as AutomationSuiteConfig } from '../../../../packages/contracts/src/shared/automation-suite.types';
 
 export type { AutomationSuiteConfig };
 
