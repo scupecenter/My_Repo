@@ -75,16 +75,6 @@ export class PmoSettingsDigestService {
     };
   }
 
-  private async writeSettings(auth: AuthContext, next: DigestSettings, reason: string): Promise<DigestSettings> {
-    const cur = await this.readSettings();
-    await this.db.rows(Prisma.sql`INSERT INTO settings (key, value, description, updated_by)
-      VALUES (${DIGEST_KEY}, ${JSON.stringify(next)}::jsonb, 'Weekly summary of PMO settings changes for the portfolio board (C2-6).', ${auth.user.id}::uuid)
-      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = now()`);
-    await this.db.rows(Prisma.sql`SELECT log_audit_write('pmo_settings_digest_update'::text, 'setting'::text, ${DIGEST_KEY}::text,
-      ${JSON.stringify(cur)}::jsonb, ${JSON.stringify(next)}::jsonb, ${reason}::text)`);
-    return next;
-  }
-
   private async requireBoardRead(auth: AuthContext): Promise<DigestSettings> {
     const s = await this.readSettings();
     if (auth.state.isAdmin || s.recipients.includes(auth.user.id) || s.unsubscribed.includes(auth.user.id)) return s;
@@ -203,6 +193,9 @@ export class PmoSettingsDigestService {
   async unsubscribe(auth: AuthContext) {
     const cur = await this.readSettings();
     if (cur.unsubscribed.includes(auth.user.id)) return cur;
-    return this.writeSettings(auth, { ...cur, unsubscribed: [...cur.unsubscribed, auth.user.id], version: cur.version + 1 }, 'Board member unsubscribed from the PMO settings digest.');
+    // The narrow opt-out door (migration 12704): a non-admin board member cannot write the
+    // settings row directly, and the door appends only the caller's own id, audited.
+    await this.db.rows(Prisma.sql`SELECT pmo_digest_unsubscribe() AS j`);
+    return this.readSettings();
   }
 }
