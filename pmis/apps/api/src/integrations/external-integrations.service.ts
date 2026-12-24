@@ -935,6 +935,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     };
   }
 
+  /** Record the Smoke Test Gate outcome on the unified framework (99979):
    *  adopt the kind, evaluate the template checks, stamp health + audit. */
   private async recordSmoke(kind: ExtKind, checks: { name: string; ok: boolean; detail: string }[],
     reasonText: string): Promise<Json> {
