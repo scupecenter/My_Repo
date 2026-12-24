@@ -11948,6 +11948,31 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/automation-suite/readiness:
+    get:
+      tags: [settings]
+      operationId: getAutomationSuiteReadiness
+      summary: Automation activation readiness checks (0.15.12704)
+      description: System Admin or admin.settings view. Explicit checks for the approval link base, channels, sources, signer and Jira, plus the separate reconciliation auto-fix switch state.
+      responses:
+        '200': {description: Readiness checks and the ready flag., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/automation-suite/activate-all:
+    post:
+      tags: [settings]
+      operationId: activateAutomationSuiteAll
+      summary: Activate predictive and compliance when readiness passes (reason, step-up, audited)
+      description: System Admin or admin.settings edit with step-up and a reason. Refused with the failing checks when readiness does not pass; reconciliation and its auto-fix switch are not enabled by this action.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [reason], properties: {reason: {type: string, minLength: 3, maxLength: 1000}}}}}
+      responses:
+        '200': {description: The saved settings after activation., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationSuiteSettings'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /automation-suite/runs:
     post:
       tags: [settings]
@@ -71919,7 +71944,7 @@ components:
       type: object
       required: [config, version, has_jira_token]
       properties:
-        config: {type: object, additionalProperties: true, description: 'predictive_enabled, lead_hours (default [48,24]), sources, channels, gate_sla_days, approval_link_base, approval_token_hours, compliance_enabled, compliance_triggers, signer_name, reconciliation_enabled, reconciliation_hour, reconciliation_timezone, jira, erp, report_channels.'}
+        config: {type: object, additionalProperties: true, description: 'predictive_enabled, lead_hours (default [48,24]), sources, channels, gate_sla_days, approval_link_base, approval_token_hours, compliance_enabled, compliance_triggers, signer_name, reconciliation_enabled, reconciliation_auto_fix_enabled (separate switch, off by default), reconciliation_hour, reconciliation_timezone, jira, erp, report_channels.'}
         version: {type: integer}
         has_jira_token: {type: boolean}
     AutomationSuiteSettingsInput:
