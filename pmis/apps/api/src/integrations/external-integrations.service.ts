@@ -609,6 +609,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       native: erpNativeConfig(s.config, erpProviderFromConfig(s.config)),
       config: s.config,
     };
+  }
+
   integrationDoorJob(sql: Prisma.Sql, job: string): Promise<Json> {
     return this.doorJob(sql, job);  }
 
