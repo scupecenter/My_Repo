@@ -34,7 +34,7 @@ activation is immediate; nothing needs a server environment edit or code.
   delete tombstone wins over an older edit, equal stamps keep internal),
   delta/sync-token list URLs and OAuth refresh-token exchange for automatic
   renewal.
-- Completed (migration 99967): kinds `google_calendar` and
+- Completed (migration 999672): kinds `google_calendar` and
   `outlook_calendar` on the external-integrations framework, off by default.
   A System Admin links the Google/Microsoft account from Settings (OAuth
   authorization-code flow, single-use hashed state, refresh token sealed in

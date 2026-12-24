@@ -1,6 +1,6 @@
--- 99967_calendar_sync_google_outlook: Google Calendar and Outlook calendar sync (point 25).
--- Mirror: db/sql/99967_calendar_sync_google_outlook.sql (kept identical to
--- prisma/migrations/99967_calendar_sync_google_outlook/migration.sql).
+-- 999672_calendar_sync_google_outlook: Google Calendar and Outlook calendar sync (point 25).
+-- Mirror: db/sql/999672_calendar_sync_google_outlook.sql (kept identical to
+-- prisma/migrations/999672_calendar_sync_google_outlook/migration.sql).
 --
 -- WHAT THIS CHANGES. Google Calendar and Outlook join the external integrations as kinds
 -- 'google_calendar' (display order 24) and 'outlook_calendar' (display order 25), off by
@@ -432,4 +432,4 @@ INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('calendar_sync_google_outlook_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'calendar_sync_google_outlook',
           'tables', jsonb_build_array('calendar_sync_links', 'calendar_sync_runs', 'calendar_oauth_states')),
-        'External integration kinds google_calendar and outlook_calendar (migration 99967).');
+        'External integration kinds google_calendar and outlook_calendar (migration 999672).');
