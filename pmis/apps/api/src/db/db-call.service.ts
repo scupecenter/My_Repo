@@ -276,7 +276,7 @@ export async function assertAskCallerInternal(
   tx: AskProjectQueryTx,
   auth: AuthContext,
 ): Promise<void> {
-  if (auth.state.guest || auth.state.externalGuest) assertAskInternalCaller(['guest_access']);
+  if (auth.state?.guest || auth.state?.externalGuest) assertAskInternalCaller(['guest_access']);
   const rows = await tx.$queryRaw<{ roles: string[] | null; actor: string | null }[]>(Prisma.sql`
     SELECT public.app_actor()::text AS actor,
       ARRAY(SELECT DISTINCT r.code FROM public.user_role_assignments a
