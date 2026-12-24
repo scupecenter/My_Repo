@@ -47,7 +47,7 @@ DO $$
 BEGIN
   IF to_regclass('public.daily_plan_rows') IS NOT NULL THEN
     DROP POLICY IF EXISTS rls_select ON public.daily_plan_rows;
-    CREATE POLICY rls_select ON public.daily_plan_rows FOR SELECT USING (
+    CREATE POLICY rls_select ON public.daily_plan_rows FOR SELECT TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner USING (
       public.app_region_check(region_id)
       AND EXISTS (SELECT 1 FROM public.sites s WHERE s.id = site_id
                    AND (s.project_id IS NULL AND public.app_project_visible(NULL)
