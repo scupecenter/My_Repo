@@ -512,7 +512,7 @@ describe('hybrid mode list', () => {
       'PUT /settings/file-limits', 'GET /settings/connect-mobile-features', 'PUT /settings/connect-mobile-features',
       'GET /settings/connect-mobile-push-keys', 'PUT /settings/connect-mobile-push-keys', 'POST /settings/connect-mobile-test-send', 'POST /settings/connect-mobile-signing-key/generate',
       'POST /settings/connect-mobile-signing-key/import', 'GET /settings/connect-mobile-signing-key/state',
-      'POST /settings/connect-mobile-signing-key/export', 'GET /connect-mobile/app-releases', 'GET /connect-mobile/devices',
+      'POST /settings/connect-mobile-signing-key/export', 'GET /connect-mobile/interface', 'GET /connect-mobile/app-releases', 'GET /connect-mobile/devices',
       'POST /connect-mobile/push/register', 'POST /connect-mobile/push/unregister', 'POST /connect-mobile/sync/actions',
       'GET /connect-mobile/app-releases/:platform/download', 'GET /settings/connect-mobile-build', 'PUT /settings/connect-mobile-build',
       'POST /settings/connect-mobile-build/dispatch', 'POST /connect-mobile/build-inventory', 'POST /connect-mobile/build-release',
