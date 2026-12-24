@@ -1,6 +1,6 @@
--- 99964_link_trigger_proposal_loop: close the link-trigger proposal loop.
--- Mirror: db/sql/99964_link_trigger_proposal_loop.sql (kept byte-identical to
--- prisma/migrations/99964_link_trigger_proposal_loop/migration.sql).
+-- 99951_link_trigger_proposal_loop: close the link-trigger proposal loop.
+-- Mirror: db/sql/99951_link_trigger_proposal_loop.sql (kept byte-identical to
+-- prisma/migrations/99951_link_trigger_proposal_loop/migration.sql).
 --
 -- What already exists and is NOT rebuilt: link_triggers_run() proposes only
 -- (0629, per-proposal notification dedupe 8012), the proposal shows in the
@@ -49,7 +49,7 @@ BEGIN
   PERFORM public.log_audit_write('link_trigger_proposal_' || p_status, 'link_trigger_proposal', p_id::text,
     jsonb_build_object('field', p.target_field, 'value', p.before_value), jsonb_build_object('field', p.target_field, 'value', p.after_value, 'new_record', p_new_record), 'Proposal of a link trigger');
   IF p_status = 'applied' THEN
-    -- Exactly one Outbox event for the applied change (99964): the one
+    -- Exactly one Outbox event for the applied change (99951): the one
     -- intake door dedupes on the proposal id, and the envelope lets the
     -- OPS-01 echo guard suppress re-entry in this correlation.
     PERFORM public.automation_emit_event('link_trigger', 'proposal_applied',
@@ -85,4 +85,4 @@ END $$;
 INSERT INTO public.audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('link_trigger_proposal_loop_applied', 'workflow', NULL,
   jsonb_build_object('event', 'link_trigger.proposal_applied', 'dedupe', 'link_trigger_proposal:<id>:applied'),
-  'Applying a link-trigger proposal emits exactly one deduped Outbox event with the echo-guard envelope (migration 99964).');
+  'Applying a link-trigger proposal emits exactly one deduped Outbox event with the echo-guard envelope (migration 99951).');

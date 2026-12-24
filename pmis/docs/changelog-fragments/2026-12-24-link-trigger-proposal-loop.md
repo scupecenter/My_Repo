@@ -1,4 +1,4 @@
-# Link-trigger proposal loop closed (99964)
+# Link-trigger proposal loop closed (99951)
 
 Applying a link-trigger proposal now emits exactly one deduped automation
 event (`link_trigger.proposal_applied`) through the one Outbox door, with

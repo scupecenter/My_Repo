@@ -5,7 +5,7 @@ import { makeSite } from './wf-helpers';
 import { regCell } from './reg-helpers';
 
 /**
- * Migration 99964 (link-trigger proposal loop closure), after #4376/9919
+ * Migration 99951 (link-trigger proposal loop closure), after #4376/9919
  * (steering mirror) and the OPS-01 echo guard of #4380: editing a source
  * record creates a proposal WITHOUT touching the approved target; the
  * proposal shows in the caller's inbox and behind steering_*; applying it
@@ -30,7 +30,7 @@ beforeAll(async () => {
 });
 afterAll(async () => { await db.end(); });
 
-describe('link-trigger proposal loop (99964)', () => {
+describe('link-trigger proposal loop (99951)', () => {
   it('proposes without touching the approved record, mirrors to steering, applies with exactly one Outbox event and no echo', async () => {
     expect(pair, 'a declared link with two date or list fields').toBeTruthy();
     const p = pair!;
