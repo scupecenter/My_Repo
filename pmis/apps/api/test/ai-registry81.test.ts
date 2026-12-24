@@ -4,6 +4,7 @@ import {
   citationInstruction, citationMarkers, evalVerdict81, normalizeRegistry81,
   rollbackTarget, validateRegistry81, verifyAnswerCitations,
 } from '../src/ai/ai-registry81.rules';
+import { classifyProposal } from '../src/ai/ai-hitl-policy';
 
 /**
  * Item 81 acceptance (decision 551): AI registry + citations + eval layer.
@@ -114,5 +115,23 @@ describe('item 81 Outbox events', () => {
     ]);
     expect(ai81Dedupe(AI81_EVENTS.reviewFlagged, 'flag-1')).toBe('ai81:ai.review_flagged:flag-1');
     expect(ai81Dedupe(AI81_EVENTS.evalRegressed, 'run-1')).toBe(ai81Dedupe(AI81_EVENTS.evalRegressed, 'run-1'));
+  });
+});
+
+describe('items 130-131 can_execute=false hard (decision 562)', () => {
+  it('every proposal needs human approval, sensitive or not, any scope', () => {
+    for (const scope of ['draft_records', 'comments', 'status_moves', 'documents']) {
+      expect(classifyProposal(scope, { kind: 'record_create', register_key: 'sites', body: { name: 'x' } })
+        .approvalRequired).toBe(true);
+    }
+    const plain = classifyProposal('draft_records', { kind: 'record_create', register_key: 'sites', body: { name: 'x' } });
+    expect(plain).toMatchObject({ sensitive: false, approvalRequired: true });
+    const sensitive = classifyProposal('draft_records', { kind: 'record_create', register_key: 'invoices', body: { amount: 5 } });
+    expect(sensitive.sensitive).toBe(true);
+    expect(sensitive.approvalRequired).toBe(true);
+  });
+  it('posture cannot be flipped by stored settings', () => {
+    expect(normalizeRegistry81({ enabled: true, posture: { can_execute: true } }).posture.can_execute).toBe(false);
+    expect(AI_CAPABILITY_POSTURE.can_execute).toBe(false);
   });
 });
