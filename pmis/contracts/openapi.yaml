@@ -4,6 +4,7 @@ info:
   version: 0.15.99974
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.10140 (2026-12-22): Report visibility (migration 10140, mirror `db/sql/10140_report_visibility.sql`). Additive. Role visibility + PMO-type depth + single-engine reconciliation: `GET /reports/visibility` (memberships with per-portfolio depth, live type profile, role depths), `GET /reports/visibility/depth`, `GET /reports/visibility/reconciliation`, `POST /reports/visibility/reconciliation/runs`, `POST /reports/visibility/reconciliation/register`, `PUT /reports/visibility/roles/{level}`, `POST /reports/visibility/members`, `GET /reports/visibility/metrics/{key}/value` (the one PMO-09 dictionary door). New schemas ReportVisibility, PmoTypeDepth, RoleDepth, ReconciliationItem, ReconcileResult.
     - 0.15.99995 (2026-12-22, migration 99981, mirror `db/sql/99981_durable_job_queue.sql`): the one durable job engine on PostgreSQL, no Redis: `durable_jobs` queue with atomic FOR UPDATE SKIP LOCKED claim across worker processes, transactional enqueue with a unique (queue, idempotency_key), lease + heartbeat + claim-token fencing, restart recovery on lease expiry, exponential-backoff retry, dead letter with audit, admin alert and audited requeue, pg_notify wake-up with polling fallback, job_registry code durable_jobs seeded ON. No new path, operation, permission key or role; the existing loops keep their doors.
     - 0.15.99996 (2026-12-22, migration 99982, mirror `db/sql/99982_durable_job_circuit_settings.sql`): the durable job engine completed: a circuit breaker per (queue, kind) shared in the database (failure threshold opens it, the claim skips that kind without burning an attempt for the open seconds, half-open probes, success threshold closes it, audited and alerted transitions, admin reset), the full engine settings in the settings store under `jobs.durable` declared in the central registry (automation switch, concurrency, poll, lease, retention, default attempts, retry backoff base/cap and the circuit settings; defaults are the 99981 compiled-in values), and the admin monitor on Logs > Job runs. New paths: `GET /settings/durable-jobs` (`getDurableJobs`), `PUT /settings/durable-jobs/settings` (`setDurableJobSettings`, reason, version, audited `durable_job_settings_update`), `POST /settings/durable-jobs/dead/{id}/requeue` (`requeueDurableDeadJob`, reason, audited) and `POST /settings/durable-jobs/circuits/reset` (`resetDurableJobCircuit`, reason, audited). `admin.settings` edit in the database doors; no new permission key or role.
     - 0.15.99977 (2026-12-23, migration 99977, mirror `db/sql/99977_automation_flows_entry_holders_cross_register.sql`): the three proven differences of #4127 inside the existing automation_flows engine (4297/4298), no second engine and #4127 untouched. Audience `entry_holders` beside the six (resolved through `reg_entry_holders(register, region)` of the record); cross-register rules (`register_key` optional for `state_changed`/`record_idle`/`record_event` and the new `version_created`, still required for `date_reached`; a cross-register rule takes no conditions tree) with `armed_at` anti-flood (switching a rule on arms it then, off clears it; state/version triggers only see versions changed/created at or after `armed_at`, already-enabled rules armed at migration time); four seeded OFF starter rules (`starter-late-approval`, `starter-idle-entry`, `starter-returned`, `starter-weekly-status`, `is_starter` true, listed first). Preview now truly simulates a switched-off rule as if armed now and writes nothing. New `GET /register-records/{record_id}/automations` (`getRecordAutomations`): the record Automations tab, fired (any version of the entity) and watching (enabled rules of its register), for any reader of the record; a record the caller cannot read answers 404. No new table, permission, setting or mail kind.
@@ -51692,6 +51693,183 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /reports/visibility:
+    get:
+      summary: The caller's report visibility
+      operationId: getReportVisibility
+      tags: [reports]
+      responses:
+        '200':
+          description: Memberships with per-portfolio depth, the live type profile, the role depths.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportVisibility'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /reports/visibility/depth:
+    get:
+      summary: The depth profile of the live PMO type
+      operationId: getReportVisibilityDepth
+      tags: [reports]
+      responses:
+        '200':
+          description: The live PMO type and its depth (drill depth, variances, audit, record drill).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PmoTypeDepth'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /reports/visibility/reconciliation:
+    get:
+      summary: The single-engine reconciliation registry
+      operationId: getReportReconciliation
+      tags: [reports]
+      responses:
+        '200':
+          description: Every Center report and its one dictionary metric, with its status.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ReconciliationItem'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /reports/visibility/reconciliation/runs:
+    post:
+      summary: Run the single-engine reconciliation
+      operationId: runReportReconciliation
+      tags: [reports]
+      responses:
+        '200':
+          description: ok, drift (with the missing metrics), or deferred when the dictionary is absent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReconcileResult'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /reports/visibility/reconciliation/register:
+    post:
+      summary: Register a Center report against one dictionary metric
+      operationId: registerReportReconciliation
+      tags: [reports]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [report_view_id, metric_key, reason]
+              properties:
+                report_view_id:
+                  type: string
+                  format: uuid
+                metric_key:
+                  type: string
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 500
+      responses:
+        '200':
+          description: The registry row.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /reports/visibility/roles/{level}:
+    put:
+      summary: Set the depth of one role level
+      operationId: setReportRoleDepth
+      tags: [reports]
+      parameters:
+        - name: level
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [executive, pmo, delivery]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoleDepth'
+      responses:
+        '200':
+          description: The updated role depth.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /reports/visibility/members:
+    post:
+      summary: Seed or replace one portfolio membership
+      operationId: setReportPortfolioMember
+      tags: [reports]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [portfolio_key, project_key, user_id, role_level, reason]
+              properties:
+                portfolio_key:
+                  type: string
+                project_key:
+                  type: string
+                user_id:
+                  type: string
+                  format: uuid
+                role_level:
+                  type: string
+                  enum: [executive, pmo, delivery]
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 500
+      responses:
+        '200':
+          description: The membership.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /reports/visibility/metrics/{key}/value:
+    get:
+      summary: One metric's value through the single engine
+      operationId: getReportMetricValue
+      tags: [reports]
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: region_id
+          in: query
+          schema:
+            type: integer
+        - name: as_of
+          in: query
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: The dictionary's value for the metric, in the caller's own regions.
+          content:
+            application/json:
+              schema:
+                type: object
+        '404':
+          description: No such metric.
+
   /pmo-reports/metrics:
     get:
       tags: [reports]
@@ -79207,6 +79385,107 @@ components:
         updated_by: {type: [object, 'null'], additionalProperties: true}
         version: {type: integer}
         can_edit: {type: boolean}
+    ReportVisibility:
+      type: object
+      properties:
+        pmo_type:
+          $ref: '#/components/schemas/PmoTypeDepth'
+        memberships:
+          type: array
+          items:
+            type: object
+            properties:
+              portfolio_key:
+                type: string
+              project_key:
+                type: string
+              role_level:
+                type: string
+                enum: [executive, pmo, delivery]
+              depth:
+                $ref: '#/components/schemas/RoleDepth'
+        role_depth:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/RoleDepth'
+        viewer_regions:
+          type: [array, 'null']
+          items:
+            type: integer
+    PmoTypeDepth:
+      type: object
+      properties:
+        type:
+          type: string
+          enum: [supportive, controlling, directive, strategic]
+        max_drill_depth:
+          type: integer
+        show_variances:
+          type: boolean
+        show_audit:
+          type: boolean
+        allow_record_drill:
+          type: boolean
+        compliance_mandatory:
+          type: boolean
+        direct_management:
+          type: boolean
+    RoleDepth:
+      type: object
+      properties:
+        domains:
+          type: array
+          items:
+            type: string
+        max_drill_depth:
+          type: integer
+        show_variances:
+          type: boolean
+        show_audit:
+          type: boolean
+        allow_record_drill:
+          type: boolean
+    ReconciliationItem:
+      type: object
+      properties:
+        report_view_id:
+          type: string
+          format: uuid
+        report_name:
+          type: string
+        metric_key:
+          type: string
+        source:
+          type: string
+        status:
+          type: string
+          enum: [unchecked, ok, missing_metric, unregistered_metric, stale]
+        last_checked_at:
+          type: [string, 'null']
+          format: date-time
+        last_detail:
+          type: object
+    ReconcileResult:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [ok, drift, deferred]
+        checked_at:
+          type: string
+          format: date-time
+        missing_metric:
+          type: array
+          items:
+            type: string
+        unregistered_metric:
+          type: array
+          items:
+            type: string
+        stale:
+          type: integer
+        detail:
+          type: string
     PmoMetric:
       type: object
       required: [key, title_en, title_ar, definition_en, definition_ar, kind, formula, inputs, source, drill, unit, active]
