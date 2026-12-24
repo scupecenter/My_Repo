@@ -155,14 +155,10 @@ export class MobilePushService implements OnApplicationBootstrap, OnModuleDestro
         try { apnsKey = openPushKey(this.config.totpEncKey, 'apns', apnsSealed); }
         catch { this.log.warn('the stored APNs key does not unseal; APNs stays off'); }
       }
-      apnsKey ??= this.config.mobilePush?.apnsPrivateKey?.trim() || null;
       const fcmSealed = sealed.get('fcm');
       if (fcmSealed) {
         try { fcmAccount = parseFcmServiceAccount(openPushKey(this.config.totpEncKey, 'fcm', fcmSealed)); }
         catch { this.log.warn('the stored FCM key does not unseal; FCM stays off'); }
-      }
-      if (!fcmAccount && this.config.mobilePush?.fcmServiceAccountJson?.trim()) {
-        fcmAccount = parseFcmServiceAccount(this.config.mobilePush.fcmServiceAccountJson);
       }
       return { cfg: cfgRows[0]!.r, apnsKey, fcmAccount };
     });
@@ -234,5 +230,50 @@ export class MobilePushService implements OnApplicationBootstrap, OnModuleDestro
     } finally {
       this.busy = false;
     }
+  }
+
+  /**
+   * One real test push to the requesting admin's own registered devices (activation proof for
+   * FCM/APNs): the same sealed keys, switches and IDs-only payload as the sender, no cursor
+   * movement and no other person's device. Authorization (settings admin + step-up) and the
+   * own-device list are the caller's; a switched-off module/provider or a missing sealed key
+   * sends nothing and says so per provider. Server environment keys are never read: the sealed
+   * settings entry is the only source, so an empty entry fails closed.
+   */
+  async sendTest(devices: { platform: 'ios' | 'android'; push_token: string }[]): Promise<{
+    apns: { devices: number; sent: number; failed: number; detail: string };
+    fcm: { devices: number; sent: number; failed: number; detail: string };
+  }> {
+    const { cfg, apnsKey, fcmAccount } = await this.load();
+    const data: MobilePushData = { type: 'test', entityId: 'test', routeId: 'notifications' };
+    const off = !cfg.enabled || cfg.kill_switch || !cfg.push_enabled;
+    const run = async (platform: 'ios' | 'android', ready: boolean, missing: string,
+      send: (token: string) => Promise<MobilePushOutcome>) => {
+      const mine = devices.filter((x) => x.platform === platform);
+      if (off) return { devices: mine.length, sent: 0, failed: 0, detail: 'Mobile push is switched off. Turn it on first.' };
+      if (!ready) return { devices: mine.length, sent: 0, failed: 0, detail: missing };
+      if (mine.length === 0) return { devices: 0, sent: 0, failed: 0, detail: 'No registered device of yours on this platform. Open the app on your device first.' };
+      let sent = 0; let failed = 0;
+      for (const x of mine) {
+        let outcome: MobilePushOutcome;
+        try { outcome = await send(x.push_token); } catch { outcome = 'failed'; }
+        if (outcome === 'ok') sent++; else failed++;
+      }
+      return { devices: mine.length, sent, failed,
+        detail: failed === 0 ? 'Test push sent to your device.' : 'The provider refused the test push for a device.' };
+    };
+    const apnsReady = cfg.push_apns_enabled && !!apnsKey && cfg.push_apns_team_id !== '' && cfg.push_apns_key_id !== '';
+    const fcmReady = cfg.push_fcm_enabled && !!fcmAccount;
+    return {
+      apns: await run('ios', apnsReady,
+        'APNs is switched off or no APNs key is entered yet. Enter the .p8 key and turn APNs on first.',
+        (token) => this.apnsSend({ sandbox: cfg.push_apns_sandbox, token,
+          providerToken: this.apnsToken(cfg, apnsKey as string),
+          bundleId: cfg.push_bundle_id, payload: apnsPayload(data) })),
+      fcm: await run('android', fcmReady,
+        'FCM is switched off or no FCM service account is entered yet. Enter it and turn FCM on first.',
+        async (token) => this.fcmSend({ projectId: (fcmAccount as FcmServiceAccount).projectId,
+          accessToken: await this.fcmAccessToken(fcmAccount as FcmServiceAccount), token, data })),
+    };
   }
 }
