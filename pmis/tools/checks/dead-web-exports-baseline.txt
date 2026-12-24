@@ -166,7 +166,6 @@ apps/web/src/lib/dashPrefs.ts:DashPrefs
 apps/web/src/lib/dashPrint.ts:FilterPart
 apps/web/src/lib/derivedDates.ts:Derivation
 apps/web/src/lib/derivedDates.ts:DerivedCfg
-apps/web/src/lib/fieldOutbox.ts:EncryptedFieldRecord
 apps/web/src/lib/fieldOutbox.ts:EnqueueResult
 apps/web/src/lib/fieldOutbox.ts:FieldSnapshot
 apps/web/src/lib/fieldSync.ts:SyncResult

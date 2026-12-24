@@ -21,7 +21,7 @@ import { useTrainingMode, useUiIdentity } from '@/api/settings';
 import { useOpenAlertCount } from '@/api/logs';
 import { useTimeTrackingSettings } from '@/api/timeTracking';
 import { useFieldPwaSettings } from '@/api/fieldPwa';
-import { fieldPendingCount } from '@/lib/fieldOutbox';
+import { fieldPendingCountFor } from '@/lib/fieldStore';
 import { wipeFieldData } from '@/lib/fieldPwa';
 import { isAdmin } from '@/lib/perm';
 import { quickCreateItems, siteContext } from '@/lib/quickCreate';
@@ -387,7 +387,7 @@ function ShellFrame() {
                 {session.data?.auth_method === 'local'
                   ? <Popover.Close asChild><button className="btn carbon-menu-item" data-testid="user-menu-change-password" onClick={() => nav('/change-password')}><Lock size={14} />{t('top.change_password')}</button></Popover.Close>
                   : <p className="p-2 text-sm text-mute">{t('top.no_password')}</p>}
-                <Popover.Close asChild><button className="btn carbon-menu-item mt-1 border-t border-line" data-testid="user-menu-signout" onClick={() => { void (async () => { const n = await fieldPendingCount(me.data?.user.id); if (n > 0 && !window.confirm(t('field.signout_warn', { count: n }))) return; logout.mutate(undefined, { onSuccess: () => { void wipeFieldData(); void qc.invalidateQueries({ queryKey: ['session'] }); nav('/login'); } }); })(); }}><LogOut size={14} aria-hidden />{t('top.sign_out')}</button></Popover.Close>
+                <Popover.Close asChild><button className="btn carbon-menu-item mt-1 border-t border-line" data-testid="user-menu-signout" onClick={() => { void (async () => { const n = await fieldPendingCountFor(me.data?.user.id); if (n > 0 && !window.confirm(t('field.signout_warn', { count: n }))) return; logout.mutate(undefined, { onSuccess: () => { void wipeFieldData(); void qc.invalidateQueries({ queryKey: ['session'] }); nav('/login'); } }); })(); }}><LogOut size={14} aria-hidden />{t('top.sign_out')}</button></Popover.Close>
               </Popover.Content>
             </Popover.Portal>
           </Popover.Root>
