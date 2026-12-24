@@ -314,7 +314,7 @@ BEGIN
   INSERT INTO public.support_ticket_events (ticket_id, actor_id, event, detail)
   VALUES (p_ticket, a, 'delivery_' || p_channel || '_' || p_status, jsonb_build_object('target', p_target));
   PERFORM public.support_emit('support_delivery_' || p_status, d.id::text, 'support-delivery:' || d.id::text);
-  RETURN jsonb_build_object('id', d.id, 'channel', d.channel, 'status', d.status, 'target', d.target);
+  RETURN jsonb_build_object('id', d.id, 'channel', d.channel, 'status', d.status, 'target', d.target, 'detail', d.detail);
 END $$;
 
 CREATE OR REPLACE FUNCTION public.support_webhook_secret_set(p_envelope text, p_reason text) RETURNS jsonb

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   useCreateTicket, useDiagnosticsPreview, useSaveSupportCenter, useSetWebhookSecret,
-  useSupportCenter, useSupportTickets, useTicketTransition, type SupportCenterState,
+  useSupportCenter, useSupportTickets, useTicketAttachment, useTicketDelivery, useTicketTransition, type SupportCenterState,
 } from '@/api/supportCenter';
 import { BreakGlassPanel } from '@/components/BreakGlassPanel';
 import { errText, FormDialog } from '@/components/FormDialog';
@@ -29,6 +29,7 @@ export function SupportCenter() {
   const tickets = useSupportTickets(scope);
   const save = useSaveSupportCenter(), secret = useSetWebhookSecret();
   const create = useCreateTicket(), transition = useTicketTransition(), preview = useDiagnosticsPreview();
+  const attach = useTicketAttachment(), deliver = useTicketDelivery();
   const [draft, setDraft] = useState<SupportCenterState | null>(null);
   const [pending, setPending] = useState<'save' | 'secret' | null>(null);
   const [secretValue, setSecretValue] = useState('');
@@ -157,6 +158,8 @@ export function SupportCenter() {
           </pre>
         )}
         {err(create) && <p className="text-danger">{err(create)}</p>}
+        {err(attach) && <p className="text-danger">{err(attach)}</p>}
+        {err(deliver) && <p className="text-danger">{err(deliver)}</p>}
       </div>
 
       <div className="space-y-2 border-t border-line pt-4 text-sm">
@@ -183,6 +186,41 @@ export function SupportCenter() {
               {ticket.deliveries.length > 0 && (
                 <span className="block text-mute">{ticket.deliveries.map((d) => `${d.channel}:${d.status}`).join(' · ')}</span>
               )}
+              {ticket.attachments.length > 0 && (
+                <span className="block text-mute">{ticket.attachments.map((a) => `${a.file_name} (${a.scan_status})`).join(' · ')}</span>
+              )}
+              <span className="mt-1 flex flex-wrap items-center gap-2">
+                <label className="btn">
+                  {t('supportcenter.attachment')}
+                  <input type="file" className="hidden" data-testid={`ticket-${ticket.ref}-attachment`}
+                    accept=".png,.jpg,.jpeg,.pdf,.txt,.log,.json"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      const reader = new FileReader();
+                      reader.onload = () => attach.mutate(
+                        { id: ticket.id, file_name: file.name, content_base64: String(reader.result).split(',')[1] ?? '' },
+                        { onSuccess: () => toast(file.name) });
+                      reader.readAsDataURL(file);
+                      e.target.value = '';
+                    }} />
+                </label>
+                <button className="btn" data-testid={`ticket-${ticket.ref}-deliver`}
+                  onClick={() => deliver.mutate({ id: ticket.id }, {
+                    onSuccess: (r) => {
+                      const air = r.deliveries.find((d) => d.channel === 'airgapped_file' && d.detail?.content_base64);
+                      if (air?.detail?.content_base64) {
+                        const a = document.createElement('a');
+                        a.href = `data:application/json;base64,${air.detail.content_base64}`;
+                        a.download = air.detail.file_name ?? `${ticket.ref}.json`;
+                        a.click();
+                      }
+                      toast(ticket.ref);
+                    },
+                  })}>
+                  {t('supportcenter.deliver')}
+                </button>
+              </span>
             </li>
           ))}
         </ul>

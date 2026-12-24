@@ -64,6 +64,9 @@ export const useTicketTransition = () =>
 export const useTicketAttachment = () =>
   useSupportMutation<{ id: string; file_name: string; content_base64: string }>(
     (b) => api.post(`/support-tickets/${b.id}/attachments`, { body: { file_name: b.file_name, content_base64: b.content_base64 } }));
+export const useTicketDelivery = () =>
+  useSupportMutation<{ id: string }, { deliveries: { id: string; channel: string; status: string; target: string | null; detail?: { file_name?: string; content_base64?: string } }[] }>(
+    (b) => api.post(`/support-tickets/${b.id}/deliveries`, { body: {} }));
 export const useDiagnosticsPreview = () =>
   useSupportMutation<{ context?: Record<string, unknown>; client_error?: string }, { bundle: Record<string, unknown>; preview: boolean }>(
     (b) => api.post('/support-center/diagnostics/previews', { body: b }));

@@ -21997,6 +21997,8 @@
       "run_deferred": "Deferred"
     },
     "supportcenter": {
+    "attachment": "Attach file",
+    "deliver": "Deliver",
       "title": "Support Center",
       "note": "Contact details, tickets, delivery and break-glass. Sensitive switches are off until an administrator turns them on.",
       "portal": "Support portal",
