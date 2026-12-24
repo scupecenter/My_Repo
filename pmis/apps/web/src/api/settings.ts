@@ -248,7 +248,7 @@ export const useGrantSupport = () => {
 export const useRevokeSupport = () => {
   const qc = useQueryClient();
   return useMutation<Delegation, ApiError, { id: string; reason: string }>({
-    mutationFn: ({ id, reason }) => api.post(`/support-access/${id}/revocation`, { body: { reason } }), onSettled: () => refresh(qc, 'support-grants'),
+    mutationFn: ({ id, reason }) => api.post(`/support-access/${id}/revoke`, { body: { reason } }), onSettled: () => refresh(qc, 'support-grants'),
   });
 };
 export const useRevokeAllSupport = () => {
@@ -362,7 +362,7 @@ export const useRemovePasskey = () => {
   return useMutation<void, ApiError, string>({ mutationFn: (id) => api.del(`/me/passkeys/${id}`), onSettled: () => refresh(qc, 'my-passkeys') });
 };
 export const useAdminRevokePasskeys = (userId: string) =>
-  useMutation<{ revoked: number }, ApiError, { reason: string }>({ mutationFn: (body) => api.post(`/users/${userId}/passkeys/revocation`, { body }) });
+  useMutation<{ revoked: number }, ApiError, { reason: string }>({ mutationFn: (body) => api.post(`/users/${userId}/passkeys/revoke`, { body }) });
 /** 0.15.206 (migration 0307): who sees the restricted financial summary card of the dashboard. */
 export const useFinanceReaders = () => useQuery({ queryKey: ['dash-finance-readers'], queryFn: () => api.get<DashboardFinanceReaders>('/settings/dashboard-finance-readers') });
 export const useSetFinanceReaders = () => {
@@ -672,7 +672,7 @@ export const useActiveSessions = (f: { q: string; status: string }) =>
 export function useRevokeSessions() {
   const qc = useQueryClient();
   return useMutation<SessionRevokeResult, ApiError, { session?: ActiveSession; user?: { id: string }; reason: string }, Snap>({
-    mutationFn: ({ session, user, reason }) => api.post(session ? `/sessions/${session.session_id}/revocation` : `/users/${user!.id}/sessions/revocation`, { body: { reason } }),
+    mutationFn: ({ session, user, reason }) => api.post(session ? `/sessions/${session.session_id}/revoke` : `/users/${user!.id}/sessions/revoke`, { body: { reason } }),
     onMutate: async ({ session, user }) => {
       await qc.cancelQueries({ queryKey: ['sessions'] });
       const snaps = qc.getQueriesData<ActiveSession[]>({ queryKey: ['sessions'] });
@@ -988,7 +988,7 @@ export const useCreateApiToken = () => {
 export const useRevokeApiToken = () => {
   const qc = useQueryClient();
   return useMutation<ApiToken, ApiError, { id: string; reason: string }>({
-    mutationFn: ({ id, reason }) => api.post(`/me/api-tokens/${id}/revocation`, { body: { reason } }), onSettled: () => refresh(qc, 'api-tokens'),
+    mutationFn: ({ id, reason }) => api.post(`/me/api-tokens/${id}/revoke`, { body: { reason } }), onSettled: () => refresh(qc, 'api-tokens'),
   });
 };
 /** External integrations (migrations 4296, 9619-9622): settings list + save, off by default. The secret is never returned, only whether one is stored. */
