@@ -127,21 +127,19 @@ export class AutomationTowerService {
     const settings = await this.cfg();
     const now = new Date();
     const registry = await this.registry.list() as { version?: number; can_edit?: boolean; items?: Record<string, unknown>[] };
-    const runRows = await this.door.rows<{
-      name: string; last_heartbeat: Date | null; last_success: Date | null; last_outcome: string | null;
-    }>(Prisma.sql`
-      SELECT r.code AS name,
-             (SELECT max(started_at) FROM job_runs x WHERE x.name = r.code) AS last_heartbeat,
-             (SELECT max(finished_at) FROM job_runs x WHERE x.name = r.code AND x.outcome = 'ok') AS last_success,
-             (SELECT outcome FROM job_runs x WHERE x.name = r.code ORDER BY started_at DESC LIMIT 1) AS last_outcome
-        FROM job_registry r ORDER BY r.code`);
-    const runsByCode = new Map(runRows.map((r) => [r.name, r]));
+    // Through the definer door (99963): job_runs is revoked from the app
+    // role (0045), so a direct table read here answered 403 for every
+    // admin. The door returns the same per-loop summary as JSON.
+    const runRows = await this.door.json<Array<{
+      code: string; last_heartbeat: string | null; last_success: string | null; last_outcome: string | null;
+    }>>(Prisma.sql`SELECT automation_tower_jobs_json() AS j`);
+    const runsByCode = new Map(runRows.map((r) => [r.code, r]));
     const retryable = new Set(retryableCodes((registry.items ?? []).map((i) => String(i.code))));
     const jobs = (registry.items ?? []).map((item) => {
       const subject: JobSubject = {
         code: String(item.code), is_active: item.is_active !== false, cadence: String(item.cadence ?? ''),
-        last_heartbeat: runsByCode.get(String(item.code))?.last_heartbeat?.toISOString() ?? null,
-        last_success: runsByCode.get(String(item.code))?.last_success?.toISOString() ?? null,
+        last_heartbeat: runsByCode.get(String(item.code))?.last_heartbeat ?? null,
+        last_success: runsByCode.get(String(item.code))?.last_success ?? null,
         last_outcome: runsByCode.get(String(item.code))?.last_outcome ?? null,
       };
       return { ...item, ...subject, ...classifyJob(subject, settings, now),
