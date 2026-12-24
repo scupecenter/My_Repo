@@ -21,6 +21,29 @@ let app: NestExpressApplication;
 let db: PgClient;
 let adminId: string;
 let api: Awaited<ReturnType<typeof loggedIn>>;
+type AbsencePerson = { user: { id: string } };
+let absencePair: { absent: AbsencePerson; delegate: AbsencePerson };
+let expiryPair: { absent: AbsencePerson; delegate: AbsencePerson };
+
+/**
+ * The absent person and the delegate never sign in in the absence tests:
+ * only their ids and their assignments (level, region 3, default grants)
+ * decide the delegation. actor() would add a login and a step-up per person
+ * inside the 30 s test budget, which parallel suites on the shared database
+ * pushed past the limit on CI (run 51476864656: both tests timed out at
+ * 30000 ms). The assignment written here is exactly the one actor() writes.
+ * Creating the people and writing the stand-in map is setup, not part of
+ * what is proved, so it runs in beforeAll under the 120 s hook budget:
+ * even the reduced in-test setup timed out again under the same parallel
+ * load (run 51505040347). The stand-in map names only this file's two
+ * absent people, so no other test's absence is touched; afterAll restores
+ * the seeded empty map.
+ */
+async function absencePerson(level: 'entry' | 'approve'): Promise<AbsencePerson> {
+  const user = await makeUser(db, { status: 'active' });
+  await addAssignment(db, user.id, { level, regions: [3] });
+  return { user };
+}
 
 beforeAll(async () => {
   app = await startApp();
@@ -28,6 +51,12 @@ beforeAll(async () => {
   const admin = await makeAdmin(db);
   adminId = admin.id;
   api = await loggedIn(app, admin);
+  absencePair = { absent: await absencePerson('entry'), delegate: await absencePerson('approve') };
+  expiryPair = { absent: await absencePerson('entry'), delegate: await absencePerson('approve') };
+  await db.query(
+    `UPDATE settings SET value = jsonb_set(value, '{standins}', jsonb_build_object($1::text, $2::text, $3::text, $4::text))
+      WHERE key = 'absence.delegation'`,
+    [absencePair.absent.user.id, absencePair.delegate.user.id, expiryPair.absent.user.id, expiryPair.delegate.user.id]);
 });
 afterAll(async () => {
   // leave the shared settings exactly as seeded
@@ -165,31 +194,13 @@ describe('orphan proposals behind steering_* (9919)', () => {
   });
 });
 
-/**
- * The absent person and the delegate never sign in in these two tests: only
- * their ids and their assignments (level, region 3, default grants) decide
- * the delegation. actor() would add a login and a step-up per person inside
- * the 30 s test budget, which parallel suites on the shared database pushed
- * past the limit on CI (run 51476864656: both tests timed out at 30000 ms).
- * The assignment written here is exactly the one actor() writes.
- */
-async function absencePerson(level: 'entry' | 'approve'): Promise<{ user: { id: string } }> {
-  const user = await makeUser(db, { status: 'active' });
-  await addAssignment(db, user.id, { level, regions: [3] });
-  return { user };
-}
-
 describe('absence approval delegation (9919)', () => {
   it('creates the delegation from the stand-in settings, notifies, and cancels on absence delete', async () => {
     // The file's signed-in admin records the absence: the absences doors
     // require no step-up, so a fresh plainAdmin login per test is setup
-    // cost inside the test budget, not part of what is proved.
-    const absent = await absencePerson('entry');
-    const delegate = await absencePerson('approve');
-    // only this person's stand-in is set; every other absence is untouched
-    await db.query(
-      `UPDATE settings SET value = jsonb_set(value, '{standins}', jsonb_build_object($1::text, $2::text))
-        WHERE key = 'absence.delegation'`, [absent.user.id, delegate.user.id]);
+    // cost inside the test budget, not part of what is proved. The people
+    // and the stand-in map were prepared in beforeAll.
+    const { absent, delegate } = absencePair;
 
     const today = (await db.query('SELECT cal_today()::text AS d')).rows[0].d as string;
     const addDays = (n: number): string => {
@@ -242,11 +253,7 @@ describe('absence approval delegation (9919)', () => {
   });
 
   it('expires a delegation with its notice through the cancel path the tick uses', async () => {
-    const absent = await absencePerson('entry');
-    const delegate = await absencePerson('approve');
-    await db.query(
-      `UPDATE settings SET value = jsonb_set(value, '{standins}', jsonb_build_object($1::text, $2::text))
-        WHERE key = 'absence.delegation'`, [absent.user.id, delegate.user.id]);
+    const { absent, delegate } = expiryPair;
     const created = await api.call('post', '/absences', {
       user_id: absent.user.id, kind: 'annual', from_date: '2020-01-06', to_date: '2020-01-07',
     });
