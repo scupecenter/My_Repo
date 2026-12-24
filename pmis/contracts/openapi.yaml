@@ -1219,6 +1219,89 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /portal/me:
+    get:
+      tags: [contractors]
+      operationId: getPortalMe
+      summary: My contractors/vendors portal identity, or null for staff (12730)
+      description: The signed-in account's company binding; shells route on it automatically (one sign-in, no internal/external selector).
+      responses:
+        '200': { description: Portal identity or null., content: { application/json: { schema: { type: object, additionalProperties: true, nullable: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /portal/date-proposals:
+    get:
+      tags: [contractors]
+      operationId: listMyPortalProposals
+      summary: My company's date proposals and their internal decisions (12730)
+      responses:
+        '200': { description: My proposals., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /portal/documents/download/{token}:
+    get:
+      tags: [contractors]
+      operationId: downloadPortalDocument
+      summary: Redeem a signed portal download link (re-checked at redemption, 12730)
+      description: Membership, company suspension, the signed-links switch and link expiry/revocation are re-checked when the link is redeemed, so a suspension kills outstanding links.
+      parameters: [{ name: token, in: path, required: true, schema: { type: string } }]
+      responses:
+        '200': { description: The document file., content: { application/octet-stream: { schema: { type: string, format: binary } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /portal/admin/members:
+    get:
+      tags: [contractors]
+      operationId: listPortalAdminMembers
+      summary: Portal accounts by company (Settings admin only, 12730)
+      parameters: [{ name: party_id, in: query, required: false, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: Portal members., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [contractors]
+      operationId: setPortalAdminMember
+      summary: Bind or suspend a portal account (Settings admin, step-up, 12730)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user_id, party_id, role, status]
+              properties:
+                user_id: { type: string, format: uuid }
+                party_id: { type: string, format: uuid }
+                role: { type: string, enum: [member, company_admin] }
+                status: { type: string, enum: [active, suspended] }
+      responses:
+        '200': { description: The bound member., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /portal/admin/companies/{partyId}/suspension:
+    post:
+      tags: [contractors]
+      operationId: setPortalCompanySuspension
+      summary: Suspend or reactivate a whole portal company (Settings admin, step-up, reason, 12730)
+      description: Suspension takes effect at once - write doors refuse, signed links are refused at redemption and an offline flush is refused.
+      parameters: [{ name: partyId, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [suspended]
+              properties:
+                suspended: { type: boolean }
+                reason: { type: string, maxLength: 1000, nullable: true }
+      responses:
+        '200': { description: Company suspension state., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /settings/contractors-portal:
     get:
       tags: [settings]
@@ -1241,6 +1324,14 @@ paths:
         '200': { description: Saved settings., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /settings/contractors/portal:
+    get:
+      tags: [settings]
+      operationId: getContractorsPortalSettingsAlias
+      summary: Contractors/vendors portal switches, settings-tree alias of /settings/contractors-portal (12730)
+      responses:
+        '200': { description: Portal settings., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /pmo-integration/connectors:
     get:
       tags: [dashboard]
