@@ -40,6 +40,42 @@ export function openAsk(context?: AskContext) {
   window.dispatchEvent(new CustomEvent<AskContext>('ask:open', { detail: context ?? {} }));
 }
 
+/** Item 19: the assistant context of the screen the person is on (Dashboard, a project, a
+ * register), derived in this one place from the route. It grants nothing: the server re-checks
+ * project membership (project_id), rights and row security, and a forged id never widens scope.
+ * Only allowlisted filter parameters travel; a non-UUID project segment is named as an entity,
+ * never sent as project_id (which the server validates as a UUID). */
+const ASK_FILTER_PARAMS = ['state', 'status', 'region', 'site_code', 'register_key', 'record_type', 'q'] as const;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export function askContextFor(pathname: string, search = ''): AskContext {
+  const params = new URLSearchParams(search);
+  const filters: Record<string, string> = {};
+  for (const k of ASK_FILTER_PARAMS) {
+    const v = params.get(k);
+    if (v) filters[k] = v.slice(0, 200);
+  }
+  const period = params.get('period')?.slice(0, 60) || undefined;
+  const base: AskContext = { surface: askSurfaceFor(pathname), screen: pathname.slice(0, 120),
+    ...(Object.keys(filters).length ? { filters } : {}), ...(period ? { period } : {}) };
+  if (/^\/dashboard(\/|$)/.test(pathname) || pathname === '/pmo/dashboards')
+    return { ...base, surface: 'dashboard' };
+  const reg = pathname.match(/^\/registers(?:\/([^/]+))?(?:\/records\/([^/]+))?/);
+  if (reg) {
+    const key = reg[1] ? decodeURIComponent(reg[1]) : undefined;
+    return { ...base, surface: 'register',
+      filters: { ...filters, ...(key ? { register_key: key.slice(0, 200) } : {}) },
+      ...(reg[2] ? { entity: { kind: 'register-record', id: decodeURIComponent(reg[2]).slice(0, 64) } } : {}) };
+  }
+  const proj = pathname.match(/^\/(?:pmo\/)?projects(?:\/([^/]+))?/);
+  if (proj) {
+    const id = proj[1] ? decodeURIComponent(proj[1]) : undefined;
+    return { ...base, surface: 'project',
+      ...(id && UUID_RE.test(id) ? { project_id: id } : {}),
+      ...(id && !UUID_RE.test(id) ? { entity: { kind: 'project', id: id.slice(0, 64) } } : {}) };
+  }
+  return base;
+}
+
 export function askSurfaceFor(pathname: string): AskSurface {
   if (pathname === '/connect' || pathname.startsWith('/connect/')) return 'connect';
   if (pathname === '/field' || pathname.startsWith('/field/')) return 'field';
@@ -154,13 +190,13 @@ export function AskButton({ slot = 'header_end' }: { slot?: 'header_start' | 'he
         || (visibility.shortcut === 'alt+a' && e.altKey && !e.ctrlKey && !e.metaKey && key === 'a');
       if (!hit) return;
       e.preventDefault();
-      setContext({ surface, screen: loc.pathname });
+      setContext(askContextFor(loc.pathname, loc.search));
       setSeed(null);
       setOpen((v) => !v);
     };
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
-  }, [owner, visible, visibility.shortcut, surface, loc.pathname, presence]);
+  }, [owner, visible, visibility.shortcut, surface, loc.pathname, loc.search, presence]);
   useEffect(() => {
     if (!panelOpen) return;
     const h = (e: KeyboardEvent) => { if (e.key === 'Escape') { setSeed(null); setOpen(false); } };
@@ -268,7 +304,7 @@ export function AskNavEntry({ variant }: { variant: 'tabbar' | 'drawer' }) {
   if (!visible || !experience.mobile_entry || presence.show !== 'full'
     || presence.mobileEntry === 'hidden' || isAskExcluded(presence, surface)
     || (variant === 'tabbar' && keyboardOpen)) return null;
-  const open = () => openAsk({ surface, screen: loc.pathname });
+  const open = () => openAsk(askContextFor(loc.pathname, loc.search));
   if (variant === 'drawer') {
     return (
       <button type="button" className="btn m-2 min-h-11 justify-start md:hidden" data-testid="ask-drawer-entry"
@@ -318,7 +354,7 @@ export function AskContextBar() {
         className="btn min-h-11"
         data-testid="ask-contextual"
         aria-label={t('ask.contextual_label', { surface: t(`ask.surface_${surface}`, { defaultValue: surface }) })}
-        onClick={() => openAsk({ surface, screen: loc.pathname, selection })}
+        onClick={() => openAsk({ ...askContextFor(loc.pathname, loc.search), selection })}
       >
         <Sparkles size={16} aria-hidden />
         {t('ask.contextual')}

@@ -38,6 +38,9 @@ const ALLOW = new Set([
   'maps.google_enabled', 'maps.google_key', 'maps.google_key_bad', 'maps.google_needs_key', 'maps.google_layer',
   'maps.geocoding_provider_google', 'maps.geocoding_test_note', 'maps.geocoding_none',
   'gis.provider_google', 'gis.provider_note',
+  // AI provider adapters (12411): provider labels for the external model providers; they keep
+  // their own names in the settings screen, not our product naming.
+  'aiset.preset_vertex', 'aiset.vertex_project', 'emailchan.vertex_project',
   // SharePoint/OneDrive files (99966): provider labels for the external file stores; they keep their own names.
   'extint.kind_sharepoint', 'extint.desc_sharepoint', 'extint.kind_onedrive', 'extint.desc_onedrive', 'extint.cloud', 'extint.connect_oauth', 'extint.oauth_no_code',
 ]);

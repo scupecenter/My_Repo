@@ -60,6 +60,9 @@ const askStateSchema = z.object({
   filters: z.record(z.string().max(60), z.union([z.string().max(200), z.number(), z.boolean(), z.null()])).optional(),
   selection_count: z.number().int().min(0).max(100000),
   surface: z.string().max(40).nullish(),
+  // Item 19: stateOf carries the project scope back on the next turn; without this the strict
+  // schema refused every follow-up question inside a project context.
+  project_id: z.string().uuid().nullish(),
 }).strict();
 const askSchema = z
   .object({
@@ -815,6 +818,13 @@ export class AskService extends DoorService {
     if (input.context?.surface || input.context?.screen) {
       lines.push(`Surface context (visible to the user, grants nothing): ${input.context.surface ?? ''} ${input.context.screen ?? ''}`.trim());
     }
+    // Item 19: Dashboard/project/register context reaches the model as visible context only;
+    // the records above were already read and project-scoped as the caller.
+    if (input.context?.project_id) lines.push('Project context: this question is scoped to one project; answer only from the project records above.');
+    if (input.context?.entity) lines.push(`Entity context: ${redactSensitive(input.context.entity.kind)} ${redactSensitive(input.context.entity.id)}`);
+    const ctxFilters = Object.entries(input.context?.filters ?? {}).filter(([, v]) => v !== null && v !== '');
+    if (ctxFilters.length) lines.push(`Filter context: ${ctxFilters.map(([k, v]) => `${k}=${redactSensitive(String(v))}`).join(', ')}`);
+    if (input.context?.period) lines.push(`Period context: ${redactSensitive(input.context.period)}`);
     for (const turn of (input.history ?? []).slice(-10)) {
       lines.push(`${turn.role === 'question' ? 'Earlier question' : 'Earlier answer'}: ${redactSensitive(turn.text.slice(0, 2000))}`);
     }

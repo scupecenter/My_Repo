@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAiCalls, useAiPlatform, useSetAiPlatform, useAiPlatformSimulate, useAiState, useSetAiConfig, useSetAiKey, useSetAiSemantic, useSetAiVisual, useTestAiConnection } from '@/api/ai';
+import { useAiCalls, useAiPlatform, useSetAiPlatform, useAiPlatformSimulate, useAiState, useSetAiConfig, useSetAiKey, useSetAiEmbeddingsKey, useClearAiEmbeddingsKey, useTestAiEmbeddings, useDiscoverAiModels, useSetAiSemantic, useSetAiVisual, useTestAiConnection } from '@/api/ai';
 import { AI_ASK_DEFAULTS, AI_GOVERNANCE_DEFAULTS, type AiAskSettings, type AiConfig, type AiGoldenCase, type AiGoldenSet, type AiGovernance, type AiKnowledgeSource, type AiPromptVersion, type AiProviderKind, type AiRegistryEntry, type AiRoutingRule, type AiSemanticSettings, type AiSemanticState, type AiVisualScopeKind, type AiVisualSettings, type AiVisualState } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
@@ -11,21 +11,35 @@ import { AiWriteSettings } from './AiWriteSettings';
 import { Select } from '@/components/ui/Select';
 
 const FEATURES = ['draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading', 'doc_pdf', 'ask', 'ask_memory', 'semantic_index', 'visual_inspection', 'report_summary', 'report_anomaly', 'report_variance', 'report_nl_query'] as const;
-/** Ready-made connections: picking one fills only the endpoint; the admin adds model names and the sealed key.
- * Local servers and paid providers share this screen; Anthropic/Azure wire shapes are detected server-side. */
-const PRESETS: Record<AiProviderKind, { key: string; endpoint: string }[]> = {
+/** Ready-made connections (item 20): picking one fills the endpoint and the wire style (plus the
+ * Bedrock region / Vertex location defaults); the admin adds the sealed key, tests the connection
+ * and discovers or picks the model. Mirrors AI_PROVIDER_PRESETS on the server, plus a custom
+ * OpenAI-compatible profile whose endpoint the admin types. */
+interface AiPreset { key: string; endpoint: string; style: string; region?: string; vertex_location?: string }
+const PRESETS: Record<AiProviderKind, AiPreset[]> = {
   local: [
-    { key: 'ollama', endpoint: 'http://localhost:11434/v1' },
-    { key: 'lmstudio', endpoint: 'http://localhost:1234/v1' },
-    { key: 'vllm', endpoint: 'http://localhost:8000/v1' },
+    { key: 'ollama', endpoint: 'http://localhost:11434/v1', style: 'openai_compatible' },
+    { key: 'lmstudio', endpoint: 'http://localhost:1234/v1', style: 'openai_compatible' },
+    { key: 'vllm', endpoint: 'http://localhost:8000/v1', style: 'openai_compatible' },
+    { key: 'custom_local', endpoint: '', style: 'openai_compatible' },
   ],
   external: [
-    { key: 'openai', endpoint: 'https://api.openai.com/v1' },
-    { key: 'anthropic', endpoint: 'https://api.anthropic.com/v1' },
-    { key: 'azure', endpoint: 'https://RESOURCE.openai.azure.com/openai/deployments/DEPLOYMENT' },
-    { key: 'gemini', endpoint: 'https://generativelanguage.googleapis.com/v1beta/openai' },
+    { key: 'openai', endpoint: 'https://api.openai.com/v1', style: 'openai_compatible' },
+    { key: 'anthropic', endpoint: 'https://api.anthropic.com/v1', style: 'anthropic' },
+    { key: 'azure', endpoint: 'https://RESOURCE.openai.azure.com/openai/deployments/DEPLOYMENT', style: 'azure_openai' },
+    { key: 'gemini', endpoint: 'https://generativelanguage.googleapis.com/v1beta', style: 'gemini' },
+    { key: 'gemini_compatible', endpoint: 'https://generativelanguage.googleapis.com/v1beta/openai', style: 'openai_compatible' },
+    { key: 'openrouter', endpoint: 'https://openrouter.ai/api/v1', style: 'openrouter' },
+    { key: 'groq', endpoint: 'https://api.groq.com/openai/v1', style: 'openai_compatible' },
+    { key: 'mistral', endpoint: 'https://api.mistral.ai/v1', style: 'openai_compatible' },
+    { key: 'deepseek', endpoint: 'https://api.deepseek.com/v1', style: 'openai_compatible' },
+    { key: 'together', endpoint: 'https://api.together.xyz/v1', style: 'openai_compatible' },
+    { key: 'bedrock', endpoint: 'https://bedrock-runtime.us-east-1.amazonaws.com', style: 'bedrock', region: 'us-east-1' },
+    { key: 'vertex', endpoint: 'https://us-central1-aiplatform.googleapis.com', style: 'vertex', vertex_location: 'us-central1' },
+    { key: 'custom', endpoint: '', style: 'openai_compatible' },
   ],
 };
+const AI_STYLES = ['', 'openai_compatible', 'openrouter', 'anthropic', 'azure_openai', 'gemini', 'bedrock', 'vertex'] as const;
 const trimCfg = (c: AiConfig): AiConfig => ({
   ...c,
   providers: {
@@ -228,6 +242,7 @@ export function AiSettings() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const q = useAiState(), set = useSetAiConfig(), setKey = useSetAiKey(), testConn = useTestAiConnection();
+  const setEmbKey = useSetAiEmbeddingsKey(), clearEmbKey = useClearAiEmbeddingsKey(), testEmb = useTestAiEmbeddings(), discover = useDiscoverAiModels();
   const calls = useAiCalls(!!q.data?.can_edit);
   const platformQ = useAiPlatform(!!q.data?.can_edit), setPlatform = useSetAiPlatform(), simulatePlatform = useAiPlatformSimulate();
   const [platformDraft, setPlatformDraft] = useState<PlatObj | null>(null);
@@ -238,6 +253,8 @@ export function AiSettings() {
   const [open, setOpen] = useState(false);
   const [killOpen, setKillOpen] = useState(false);
   const [keyOpen, setKeyOpen] = useState(false);
+  const [keyMode, setKeyMode] = useState<'provider' | 'embeddings'>('provider');
+  const [clearOpen, setClearOpen] = useState(false);
   if (!q.data) return <QueryFallback queries={[q]} testid="aiset-loading" />;
   const cur = q.data;
   if (!cur.can_edit) return <p className="card p-4 text-mute" data-testid="aiset-blocked">{t('aiset.blocked')}</p>;
@@ -286,15 +303,22 @@ export function AiSettings() {
   );
   const platCost = asPlatObj(asPlatObj(platformQ.data?.status).cost);
   const save = (reason: string) => set.mutate({ version: cur.version, config: trimCfg(cfg), reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); setKeyText(''); } });
-  const saveKey = (reason: string) => setKey.mutate({ provider: keyProvider, key, reason }, { onSuccess: () => { toast(t('settings.audited')); setKeyOpen(false); setKeyText(''); } });
+  const saveKey = (reason: string) => (keyMode === 'embeddings' ? setEmbKey : setKey).mutate({ provider: keyProvider, key, reason }, { onSuccess: () => { toast(t('settings.audited')); setKeyOpen(false); setKeyText(''); } });
+  const clearKey = (reason: string) => clearEmbKey.mutate({ provider: keyProvider, reason }, { onSuccess: () => { toast(t('settings.audited')); setClearOpen(false); } });
   const kill = (reason: string) => set.mutate({ version: cur.version, config: trimCfg({ ...cfg, access: 'off' }), reason }, { onSuccess: () => { toast(t('settings.audited')); setKillOpen(false); setDraft(null); } });
   const providerBlock = (kind: AiProviderKind) => {
     const p = cfg.providers[kind];
+    // Item 20: test/discovery scan the SAVED endpoint with the sealed key (never a draft
+    // endpoint, so the key cannot be sent to an unsaved host). While this provider's draft
+    // differs from the saved one, those buttons wait for the save instead of silently
+    // scanning the old endpoint.
+    const savedP = pick(full).providers[kind];
+    const providerDirty = JSON.stringify(p) !== JSON.stringify(savedP);
     return (
       <fieldset className="space-y-2 rounded border border-line p-3" data-testid={`aiset-prov-${kind}`}>
         <legend className="px-1 text-sm font-medium">{t(`aiset.prov_${kind}`)}</legend>
         <label className="block space-y-1 text-sm"><span>{t('aiset.preset')}</span>
-          <Select className="input" data-testid={`aiset-preset-${kind}`} value="" onChange={(e) => { const pr = PRESETS[kind].find((x) => x.key === e.target.value); if (pr) setP(kind, { endpoint_url: pr.endpoint }); }}>
+          <Select className="input" data-testid={`aiset-preset-${kind}`} value="" onChange={(e) => { const pr = PRESETS[kind].find((x) => x.key === e.target.value); if (pr) setP(kind, { endpoint_url: pr.endpoint, style: pr.style, ...(pr.region ? { region: pr.region } : {}), ...(pr.vertex_location ? { vertex_location: pr.vertex_location } : {}) }); }}>
             <option value="">{t('aiset.preset_pick')}</option>
             {PRESETS[kind].map((pr) => <option key={pr.key} value={pr.key}>{t(`aiset.preset_${pr.key}`)}</option>)}
           </Select>
@@ -317,11 +341,44 @@ export function AiSettings() {
         <label className="block space-y-1 text-sm" title={t('aiset.embeddings_model_tip')}><span>{t('aiset.embeddings_model')}</span>
           <input className="input" dir="ltr" maxLength={120} data-testid={`aiset-embeddings-${kind}`} value={p.embeddings_model} onChange={(e) => setP(kind, { embeddings_model: e.target.value })} />
         </label>
-        <div className="flex items-center gap-2 text-sm text-mute">
-          <button type="button" className="btn" data-testid={`aiset-key-open-${kind}`} onClick={() => { setKeyProvider(kind); setKeyOpen(true); }}>{cur.has_key?.[kind] ? t('aiset.key_replace') : t('aiset.key_set')}</button>
-          {cur.has_key?.[kind] && <span data-testid={`aiset-key-state-${kind}`}>{t('aiset.key_saved')}</span>}
-          <button type="button" className="btn" data-testid={`aiset-test-${kind}`} disabled={testConn.isPending} onClick={() => testConn.mutate({ provider: kind }, { onSuccess: (r) => toast(t('aiset.test_ok', { model: r.model, ms: r.ms })), onError: (e) => toast(errText(e, t)) })}>{t('aiset.test')}</button>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <label className="space-y-1 text-sm"><span>{t('aiset.style')}</span>
+            <Select className="input" data-testid={`aiset-style-${kind}`} value={p.style ?? ''} onChange={(e) => setP(kind, { style: e.target.value })}>
+              {AI_STYLES.map((st) => <option key={st || 'auto'} value={st}>{t(st ? `aiset.style_${st}` : 'aiset.style_auto')}</option>)}
+            </Select>
+          </label>
+          <label className="space-y-1 text-sm"><span>{t('aiset.embeddings_endpoint')}</span>
+            <input className="input" dir="ltr" maxLength={200} placeholder="https://api.example.com/v1" data-testid={`aiset-embendpoint-${kind}`} value={p.embeddings_endpoint_url ?? ''} onChange={(e) => setP(kind, { embeddings_endpoint_url: e.target.value })} />
+          </label>
+          <label className="space-y-1 text-sm"><span>{t('aiset.region')}</span>
+            <input className="input" dir="ltr" maxLength={60} placeholder="us-east-1" data-testid={`aiset-region-${kind}`} value={p.region ?? ''} onChange={(e) => setP(kind, { region: e.target.value })} />
+          </label>
+          <label className="space-y-1 text-sm"><span>{t('aiset.access_key_id')}</span>
+            <input className="input" dir="ltr" maxLength={120} data-testid={`aiset-accesskey-${kind}`} value={p.access_key_id ?? ''} onChange={(e) => setP(kind, { access_key_id: e.target.value })} />
+          </label>
+          <label className="space-y-1 text-sm"><span>{t('aiset.vertex_project')}</span>
+            <input className="input" dir="ltr" maxLength={120} data-testid={`aiset-vertex-project-${kind}`} value={p.vertex_project ?? ''} onChange={(e) => setP(kind, { vertex_project: e.target.value })} />
+          </label>
+          <label className="space-y-1 text-sm"><span>{t('aiset.vertex_location')}</span>
+            <input className="input" dir="ltr" maxLength={60} placeholder="us-central1" data-testid={`aiset-vertex-location-${kind}`} value={p.vertex_location ?? ''} onChange={(e) => setP(kind, { vertex_location: e.target.value })} />
+          </label>
         </div>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" data-testid={`aiset-embfallback-${kind}`} checked={p.embeddings_key_fallback !== false} onChange={(e) => setP(kind, { embeddings_key_fallback: e.target.checked })} />{t('aiset.embeddings_key_fallback')}
+        </label>
+        <div className="flex flex-wrap items-center gap-2 text-sm text-mute">
+          <button type="button" className="btn" data-testid={`aiset-key-open-${kind}`} onClick={() => { setKeyProvider(kind); setKeyMode('provider'); setKeyOpen(true); }}>{cur.has_key?.[kind] ? t('aiset.key_replace') : t('aiset.key_set')}</button>
+          {cur.has_key?.[kind] && <span data-testid={`aiset-key-state-${kind}`}>{t('aiset.key_saved')}</span>}
+          <button type="button" className="btn" data-testid={`aiset-test-${kind}`} disabled={testConn.isPending || providerDirty} title={providerDirty ? t('aiset.save_before_test') : undefined} onClick={() => testConn.mutate({ provider: kind }, { onSuccess: (r) => toast(t('aiset.test_ok', { model: r.model, ms: r.ms })), onError: (e) => toast(errText(e, t)) })}>{t('aiset.test')}</button>
+          <button type="button" className="btn" data-testid={`aiset-discover-${kind}`} disabled={discover.isPending || providerDirty} title={providerDirty ? t('aiset.save_before_test') : undefined} onClick={() => discover.mutate({ provider: kind }, { onSuccess: (r) => { const models = r.models.slice(0, 20); setP(kind, { models, default_model: models.includes(p.default_model) ? p.default_model : (models[0] ?? '') }); toast(t('aiset.discover_ok', { count: models.length })); }, onError: (e) => toast(errText(e, t)) })}>{t('aiset.discover')}</button>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 text-sm text-mute">
+          <button type="button" className="btn" data-testid={`aiset-embkey-open-${kind}`} onClick={() => { setKeyProvider(kind); setKeyMode('embeddings'); setKeyOpen(true); }}>{cur.has_embeddings_key?.[kind] ? t('aiset.embkey_replace') : t('aiset.embkey_set')}</button>
+          {cur.has_embeddings_key?.[kind] && <span data-testid={`aiset-embkey-state-${kind}`}>{t('aiset.embkey_saved')}</span>}
+          {cur.has_embeddings_key?.[kind] && <button type="button" className="btn" data-testid={`aiset-embkey-clear-${kind}`} onClick={() => { setKeyProvider(kind); setClearOpen(true); }}>{t('aiset.embkey_clear')}</button>}
+          <button type="button" className="btn" data-testid={`aiset-embtest-${kind}`} disabled={testEmb.isPending || providerDirty} title={providerDirty ? t('aiset.save_before_test') : undefined} onClick={() => testEmb.mutate({ provider: kind }, { onSuccess: (r) => toast(t('aiset.emb_test_ok', { model: r.model, dimensions: r.dimensions, ms: r.ms })), onError: (e) => toast(errText(e, t)) })}>{t('aiset.emb_test')}</button>
+        </div>
+        {providerDirty && <p className="text-sm text-mute" data-testid={`aiset-save-before-test-${kind}`}>{t('aiset.save_before_test')}</p>}
       </fieldset>
     );
   };
@@ -594,10 +651,13 @@ export function AiSettings() {
         busy={setPlatform.isPending} error={setPlatform.isError ? errText(setPlatform.error, t) : null} submitLabel={t('common.save')} />
       <FormDialog open={open} onClose={() => setOpen(false)} title={t('aiset.save_title')} testid="aiset-dialog" onSubmit={save} busy={set.isPending} error={set.isError ? errText(set.error, t) : null} disabled={!ok} submitLabel={t('common.save')} />
       <FormDialog open={killOpen} onClose={() => setKillOpen(false)} title={t('aiset.kill_title')} testid="aiset-kill-dialog" onSubmit={kill} busy={set.isPending} error={set.isError ? errText(set.error, t) : null} submitLabel={t('aiset.kill')} />
-      <FormDialog open={keyOpen} onClose={() => { setKeyOpen(false); setKeyText(''); }} title={t('aiset.key_title')} testid="aiset-key-dialog" onSubmit={saveKey} busy={setKey.isPending} error={setKey.isError ? errText(setKey.error, t) : null} disabled={key.trim().length < 8} submitLabel={t('common.save')}>
+      <FormDialog open={keyOpen} onClose={() => { setKeyOpen(false); setKeyText(''); }} title={t(keyMode === 'embeddings' ? 'aiset.embkey_title' : 'aiset.key_title')} testid="aiset-key-dialog" onSubmit={saveKey} busy={setKey.isPending || setEmbKey.isPending} error={(keyMode === 'embeddings' ? setEmbKey : setKey).isError ? errText((keyMode === 'embeddings' ? setEmbKey : setKey).error, t) : null} disabled={key.trim().length < 8} submitLabel={t('common.save')}>
         <p className="text-sm font-medium">{t(`aiset.prov_${keyProvider}`)}</p>
         <input className="input" dir="ltr" type="password" autoComplete="off" maxLength={500} placeholder={t('aiset.key_ph')} aria-label={t('aiset.key_ph')} data-testid="aiset-key-input" value={key} onChange={(e) => setKeyText(e.target.value)} />
         <p className="text-sm text-mute">{t('aiset.key_note')}</p>
+      </FormDialog>
+      <FormDialog open={clearOpen} onClose={() => setClearOpen(false)} title={t('aiset.embkey_clear_title')} testid="aiset-embkey-clear-dialog" onSubmit={clearKey} busy={clearEmbKey.isPending} error={clearEmbKey.isError ? errText(clearEmbKey.error, t) : null} submitLabel={t('aiset.embkey_clear')}>
+        <p className="text-sm font-medium">{t(`aiset.prov_${keyProvider}`)}</p>
       </FormDialog>
       <AiWriteSettings />
       {calls.data && (

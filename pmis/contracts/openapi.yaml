@@ -36,6 +36,7 @@ info:
     - 0.15.9491 (2026-12-19, migration 9491, mirror `db/sql/9491_pmo_unification_field_registers.sql`, carrier #1577): PMO register unification field registers and forms (Master decision 397, item 33): mandatory project/plan/request/responsible/due linkage columns on the one central field_form_submissions register. Renumbered from 12620 because lexicographic migration order replayed 12620 before 1496_field_forms and the guard silently skipped the columns on a fresh database; 9491 sorts after 1496. No path, operation, schema, permission or grant change, so info.version stays 0.15.9982.
     - 0.15.10602 (2026-12-19, migration 10602, #3980 reconciled over #4050): committee policy link report `GET /reports/committee-policy` (the 11 policies of #3321 as data with carrier, evidence, carrier state and owning records path; downstream reader of the one steering decision reference `steering_decisions.decision_ref`, latest 20 gated by `show_steering_link`, referral only to `/steering-committee`, no second committee/quorum/vote) and `PATCH /reports/committee-policy/{key}` (settings-edit, reason, step-up, If-Match version, audited, change notifies System Admins); multi-project layer `GET`/`POST /projects/{projectId}/register-links`, `DELETE /projects/{projectId}/register-links/{linkId}` and reverse `GET /registers/{key}/records/{id}/projects` (project identity `projects.id`, code display only, register module right plus project membership, foreign-project record refused, duplicate refused); settings `GET`/`PUT /settings/committee-policy-links` and `GET`/`PUT /settings/project-register-links` (System Admin, If-Match, reason, audited; `show_on_mobile` default true on both).
     - 0.15.9982 (2026-12-18): Carbon foundation and profile (migration 9982, mirror `db/sql/9982_ui_brand_carbon.sql`). Non-additive. `UiBrand` is `current`, `sapphire`, `executive`, `field`, `obsidian`, `sahara`, `carbon`; stored primer user and organization values move to carbon and an upgraded client sending primer reads as carbon. Tables, buttons, menus, fields, IBM Plex type and density are Carbon; the Dashboard and every feature stay unchanged; status colours never change.
+    - 0.15.12411 (2026-12-18, migration 12411, mirror `db/sql/12411_ai_provider_adapters.sql`; renumbered from 12310, which stays with the Zoom connector): AI provider adapters (OpenRouter and the other compatible providers, native Gemini, Azure/Anthropic embeddings shapes, AWS Bedrock SigV4, Google Vertex OAuth). Additive. Provider settings gain plain non-secret adapter fields (style, region, access_key_id, vertex_project, vertex_location, embeddings_endpoint_url); secrets stay in the encrypted write-only key slot. New `POST /settings/ai/discover-models` (admin of `ai` edit, step-up; names only, the external lock applies). A separate embeddings endpoint gets an independent sealed key slot (`PUT /settings/ai/embeddings-key`, `POST /settings/ai/embeddings-key/clear`, `POST /settings/ai/embeddings/test`; admin of `ai` edit, step-up, reason where it writes, audited without the value): the embeddings key is sent only to the embeddings endpoint, the provider key only to the provider endpoint or, with the explicit `embeddings_key_fallback` setting on (default), to a same-origin embeddings endpoint; `AiState` carries `has_embeddings_key` and `embeddings_key_source` (dedicated / provider_fallback / provider / none).
     - 0.15.12527 (2026-12-19): PMO cycle over the Daily Plan (migration 12527, mirror `db/sql/12527_pmo_plan_cycle.sql`; carrier #1399). A plan row declares vehicle/custody/assignment needs; approving the plan generates the unified Request to the PMO, routed to the specialist inside the PMO (routing settings `pmo_cycle.settings`); only the specialist completes, the assignment draft is prepared inside the system and the PMO alone approves, issues, raises and closes; closing reflects on the plan row and the plan continues. New paths: `POST /daily-plans/{date}/regions/{region_id}/sites/{site_id}/needs`, `POST /daily-plans/{date}/regions/{region_id}/generate-requests`, `GET /pmo-requests`, `GET /pmo-requests/dashboard`, `GET /pmo-requests/{id}/letter`, `POST /pmo-requests/{id}/transition`, `GET`/`PUT /settings/pmo-cycle`.
     - 0.15.99988 (2026-12-18, migration 99988, mirror `db/sql/99988_external_integrations_zoom.sql`; renumbered from 9987 on 2026-12-21 after #1399 took 9987, originally renumbered from 12310 so it sorts after the external-integrations, Connect, job-registry and data-reset objects it binds in lexicographic migration order): the Zoom connector on the external-integrations framework. Additive, off by default, admin-activated. `POST /settings/integrations/external/zoom/test|oauth/start|queue/process`, `GET`/`POST .../zoom/meetings`, `POST .../zoom/meetings/{id}/invites|cancel|sync-artifacts` (System Admin, reason, audited), public `POST /integrations/zoom/webhook` (HMAC-signed) and `GET /integrations/zoom/oauth/callback` (single-use state). Meetings link to Connect and the entity; recordings and transcripts sync as artifacts; the automatic zoom_sync worker processes the queue. Connection test and OAuth connect work configured-but-off before activation; separate client_secret/webhook_secret_token fields with partial rotation merging over the sealed envelope; full configuration delete from Settings with no resurrection; actual attendance syncs from past-meeting participants and signed participant webhooks; all outbound calls through pinnedFetch to Zoom hosts only. Migrations renumbered 99986/9986/99988 for lexicographic order after their dependencies.
     - 0.15.99986 (2026-12-17): Microsoft Teams Graph completion (migration 99986, mirror db/sql/99986_teams_graph_complete.sql). Additive, off by default, admin-activated. Config gains graph_enabled, tenant_id, client_id, organizer_upn, team_id, channel_id, cloud (global/us_gov/china), timezone and the auto-create/sync/post/record/lobby switches; the secret envelope gains client_secret (encrypted, never returned). OAuth client-credentials; POST /settings/integrations/external/teams/test-connection (recorded), POST .../teams/dispatch, GET .../teams/meetings/{id}, POST .../teams/meetings/{id}/create|update|cancel|sync (idempotent link, invitees from participants, recording/transcript/attendance sync). Decision and meeting triggers queue Teams events and write the general integration outbox. Tables teams_meeting_links, teams_connection_tests; guarded, RLS definer-only, data-reset KEEP.
@@ -28402,6 +28403,74 @@ paths:
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [provider], properties: { provider: { type: string, enum: [local, external] } } } } } }
       responses:
         '201': { description: Connection OK., content: { application/json: { schema: { type: object, required: [ok, provider, style, model, ms], properties: { ok: { type: boolean }, provider: { type: string, enum: [local, external] }, style: { type: string, enum: [openai_compatible, anthropic, azure_openai] }, model: { type: string }, ms: { type: integer } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/ai/discover-models:
+    post:
+      tags: [Settings]
+      operationId: discoverAiModels
+      summary: List the saved provider's own models (admin, step-up)
+      description: |
+        0.15.12411. An admin of `ai` edit with step-up. Asks the saved provider (local or external) for its model list when it offers one; names only, saving stays the guarded configuration door. The external lock applies: nothing leaves the network while `external_allowed` is off.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - provider
+              properties:
+                provider:
+                  type: string
+                  enum:
+                  - local
+                  - external
+              additionalProperties: false
+      responses:
+        '200':
+          description: The discovered model names.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/ai/embeddings-key:
+    put:
+      operationId: putAiEmbeddingsKey
+      summary: Set or replace the independent embeddings key (write-only, encrypted at rest) (0.15.12411)
+      description: One sealed embeddings key per provider (local or external) for the separate embeddings endpoint. Encrypted before it is stored, never returned, sent only to the embeddings endpoint. Reason and step-up, audited without the value.
+      tags: [Settings]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [provider, key, reason], properties: { provider: { type: string, enum: [local, external] }, key: { type: string, minLength: 8, maxLength: 8192 }, reason: { type: string, minLength: 3, maxLength: 1000 } } } } } }
+      responses:
+        '200': { description: Saved., content: { application/json: { schema: { $ref: '#/components/schemas/AiState' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/ai/embeddings-key/clear:
+    post:
+      operationId: clearAiEmbeddingsKey
+      summary: Clear the independent embeddings key (0.15.12411)
+      description: Deletes the sealed embeddings key of one provider; the provider key slot is untouched. Reason and step-up, audited without the value. Clearing with no key sealed is a 409.
+      tags: [Settings]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [provider, reason], properties: { provider: { type: string, enum: [local, external] }, reason: { type: string, minLength: 3, maxLength: 1000 } } } } } }
+      responses:
+        '200': { description: Cleared., content: { application/json: { schema: { $ref: '#/components/schemas/AiState' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/ai/embeddings/test:
+    post:
+      operationId: testAiEmbeddings
+      summary: Test one saved provider embeddings connection (0.15.12411)
+      description: Admin and step-up. One fixed short input with no workspace data, through the same endpoint rules, external lock and key-source rule as a real embeddings call. Reports the key source actually used and the vector dimensions; writes no ai_calls row.
+      tags: [Settings]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [provider], properties: { provider: { type: string, enum: [local, external] } } } } } }
+      responses:
+        '200': { description: Embeddings OK., content: { application/json: { schema: { type: object, required: [ok, provider, model, source, dimensions, ms], properties: { ok: { type: boolean }, provider: { type: string, enum: [local, external] }, model: { type: string }, source: { type: string, enum: [dedicated, provider_fallback, provider, none] }, dimensions: { type: integer }, ms: { type: integer } } } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
@@ -75981,6 +76050,8 @@ components:
         models: { type: array, maxItems: 20, items: { type: string, minLength: 1, maxLength: 120 }, description: 'The model list of this provider.' }
         default_model: { type: string, maxLength: 120, description: 'Empty or one of models; the model a call uses (else the first of the list).' }
         timeout_ms: { type: integer, minimum: 3000, maximum: 120000 }
+        embeddings_endpoint_url: { type: string, maxLength: 200, description: 'Separate embeddings endpoint (0.15.12411), e.g. Voyage AI beside Anthropic; empty = embeddings go to the provider endpoint.' }
+        embeddings_key_fallback: { type: boolean, description: 'Explicit fallback (0.15.12411, default on): with no dedicated embeddings key, the provider key is sent only to a same-origin embeddings endpoint, never to another origin.' }
     AiConfig:
       type: object
       required: [access, provider, providers, external_allowed, fallback, features, per_user_daily, global_daily, keep_text, redact, retention_days]
@@ -76181,6 +76252,8 @@ components:
             can_edit: { type: boolean }
             has_key: { type: object, properties: { local: { type: boolean }, external: { type: boolean } } }
             usage: { type: object, properties: { today: { type: integer }, mine_today: { type: integer } } }
+            has_embeddings_key: { type: object, properties: { local: { type: boolean }, external: { type: boolean } }, description: 'A dedicated embeddings key is sealed per provider (0.15.12411).' }
+            embeddings_key_source: { type: object, properties: { local: { type: string, enum: [dedicated, provider_fallback, provider, none] }, external: { type: string, enum: [dedicated, provider_fallback, provider, none] } }, description: 'Where each provider embeddings key comes from (0.15.12411).' }
       description: '0.15.9892. Setting `ai.config` (migration 1661).'
     AiCallRow:
       type: object

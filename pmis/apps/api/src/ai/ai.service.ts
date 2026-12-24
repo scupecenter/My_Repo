@@ -11,7 +11,7 @@ import { problems } from "../common/problem";
 import { parse } from "../common/zod";
 import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
-import { aiProviderStyle, callEmbeddings, callModel, checkAiEndpoint, providerModel, redactText, type AiConfig, type AiProviderKind } from "./ai.client";
+import { callEmbeddings, callModel, checkAiEndpoint, discoverProviderModels, providerModel, redactText, type AiConfig, type AiProviderKind } from "./ai.client";
 import { runEvalCases } from "./ai-eval";
 import {
   AI_GOVERNANCE_DEFAULTS, activePrompt, candidateFingerprint, citationFreshness, detectLanguage,
@@ -25,6 +25,7 @@ import {
 } from "./ai-platform";
 import { aiCostSpentThisMonth, aiCostSpentToday, aiPlatformCallerContext, hardCostRefusal, settledCallCost, worstCaseCallEstimate } from "./ai-platform-context";
 import { SyslogService } from "../db/syslog.service";
+import { aiProviderStyleOf } from "./ai-providers";
 import { visualSettingsBody } from "./ai-visual";
 
 // One feature list for the whole AI system (union of the ask, memory/semantic and report carriers):
@@ -62,6 +63,17 @@ const providerBody = z.object({
   // the wire so an older client that does not know the field cannot wipe a configured model: set()
   // preserves the stored value when the field is absent.
   embeddings_model: z.string().max(120).optional(),
+  // 12411 provider adapters (plain settings, never secrets): explicit wire style, Bedrock
+  // region + access key id, Vertex project + location, separate embeddings endpoint and the
+  // explicit same-origin embeddings-key fallback. Optional on the wire like embeddings_model:
+  // set() preserves the stored value when an older client omits the field.
+  style: z.enum(["", "openai_compatible", "openrouter", "anthropic", "azure_openai", "gemini", "bedrock", "vertex"]).optional(),
+  region: z.string().max(40).regex(/^[a-z0-9-]*$/).optional(),
+  access_key_id: z.string().max(128).regex(/^[A-Za-z0-9]*$/).optional(),
+  vertex_project: z.string().max(120).regex(/^[a-z0-9-]*$/).optional(),
+  vertex_location: z.string().max(40).regex(/^[a-z0-9-]*$/).optional(),
+  embeddings_endpoint_url: z.string().max(200).regex(/^(https?:\/\/\S+)?$/).optional(),
+  embeddings_key_fallback: z.boolean().optional(),
 }).strict();
 const configBody = z.object({
   access: z.enum(["off", "read", "read_write"]),
@@ -182,6 +194,7 @@ const putBody = configBody.extend({
   version: z.unknown().optional(), can_edit: z.unknown().optional(),
   updated_at: z.unknown().optional(), updated_by: z.unknown().optional(),
   semantic: z.unknown().optional(), visual: z.unknown().optional(), write: z.unknown().optional(),
+  has_embeddings_key: z.unknown().optional(), embeddings_key_source: z.unknown().optional(),
 }).strict();
 /** 9735: the semantic settings door (sources each off on their own, chunking knobs); saved through admin_set_ai_semantic. */
 const semanticBody = z.object({
@@ -205,6 +218,8 @@ const keyBody = z.object({ provider: z.enum(["local", "external"]), key: z.strin
 export interface AiState extends Record<string, unknown> {
   enabled: boolean; access: "off" | "read" | "read_write"; features: Record<string, boolean>; can_edit: boolean;
   version?: number; has_key?: { local: boolean; external: boolean };
+  has_embeddings_key?: { local: boolean; external: boolean };
+  embeddings_key_source?: Record<AiProviderKind, "dedicated" | "provider_fallback" | "provider" | "none">;
 }
 
 /**
@@ -237,8 +252,26 @@ export class AiService {
     return { ...AI_ASK_DEFAULTS, ...ask };
   }
 
-  state(): Promise<AiState> {
-    return this.one(Prisma.sql`SELECT ai_state() AS r`);
+  async state(): Promise<AiState> {
+    const st = await this.one<AiState>(Prisma.sql`SELECT ai_state() AS r`);
+    // 12411: the embeddings key slot presence and the source an embeddings call would use,
+    // read from the same sealed door (presence only; the value never leaves the API).
+    try {
+      const cfg = await this.one<AiConfig>(Prisma.sql`SELECT ai_cfg() AS r`);
+      const has = { local: false, external: false };
+      const source = {} as Record<AiProviderKind, "dedicated" | "provider_fallback" | "provider" | "none">;
+      for (const kind of ["local", "external"] as const) {
+        const enc = await this.db.tx.$queryRaw<{ r: string | null }[]>(Prisma.sql`SELECT ai_embeddings_key_enc(${kind}::text) AS r`);
+        has[kind] = Boolean(enc[0]?.r);
+        const p = cfg.providers[kind];
+        source[kind] = has[kind] ? "dedicated"
+          : p?.embeddings_endpoint_url ? (p.embeddings_key_fallback !== false && st.has_key?.[kind] ? "provider_fallback" : "none")
+          : st.has_key?.[kind] ? "provider" : "none";
+      }
+      st.has_embeddings_key = has;
+      st.embeddings_key_source = source;
+    } catch { /* pre-12411 database: the slot does not exist yet */ }
+    return st;
   }
 
   async set(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<AiState> {
@@ -259,14 +292,16 @@ export class AiService {
     }
     const parsed = parse(putBody, input);
     const { reason, ...rest } = parsed;
-    const body = { ...rest, usage: undefined, enabled: undefined, has_key: undefined, version: undefined, can_edit: undefined, updated_at: undefined, updated_by: undefined, semantic: undefined, visual: undefined, write: undefined };
-    for (const k of ['usage', 'enabled', 'has_key', 'version', 'can_edit', 'updated_at', 'updated_by', 'semantic', 'visual', 'write'] as const) delete body[k];
+    const body = { ...rest, usage: undefined, enabled: undefined, has_key: undefined, version: undefined, can_edit: undefined, updated_at: undefined, updated_by: undefined, semantic: undefined, visual: undefined, write: undefined, has_embeddings_key: undefined, embeddings_key_source: undefined };
+    for (const k of ['usage', 'enabled', 'has_key', 'version', 'can_edit', 'updated_at', 'updated_by', 'semantic', 'visual', 'write', 'has_embeddings_key', 'embeddings_key_source'] as const) delete body[k];
     await this.access.requireAdmin("ai", "edit");
     for (const kind of ["local", "external"] as const) {
       const p = body.providers[kind];
       if (p.default_model && !p.models.includes(p.default_model)) throw problems.validation([{ path: `/providers/${kind}/default_model`, code: "invalid", message: "The default model is one of the model list." }]);
       const endpointError = p.endpoint_url ? await checkAiEndpoint(kind, p.endpoint_url) : null;
       if (endpointError) throw problems.validation([{ path: `/providers/${kind}/endpoint_url`, code: "invalid", message: `This endpoint is not allowed for the ${kind} provider (${endpointError}).` }]);
+      const embError = p.embeddings_endpoint_url ? await checkAiEndpoint(kind, p.embeddings_endpoint_url) : null;
+      if (embError) throw problems.validation([{ path: `/providers/${kind}/embeddings_endpoint_url`, code: "invalid", message: `This embeddings endpoint is not allowed for the ${kind} provider (${embError}).` }]);
     }
     const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
@@ -289,10 +324,21 @@ export class AiService {
           throw new ProblemException(422, "validation_failed", { detail: "Evaluation gate: run the golden sets against this candidate (POST /settings/ai/eval with candidate) and pass before activating a model/prompt/provider change." });
       }
     }
-    const providers = {
-      local: { ...body.providers.local, embeddings_model: body.providers.local.embeddings_model ?? cur.providers?.local?.embeddings_model ?? "" },
-      external: { ...body.providers.external, embeddings_model: body.providers.external.embeddings_model ?? cur.providers?.external?.embeddings_model ?? "" },
+    const keepAdapter = (kind: "local" | "external") => {
+      const p = body.providers[kind]; const c = cur.providers?.[kind];
+      return {
+        ...p,
+        embeddings_model: p.embeddings_model ?? c?.embeddings_model ?? "",
+        style: p.style ?? c?.style ?? "",
+        region: p.region ?? c?.region ?? "",
+        access_key_id: p.access_key_id ?? c?.access_key_id ?? "",
+        vertex_project: p.vertex_project ?? c?.vertex_project ?? "",
+        vertex_location: p.vertex_location ?? c?.vertex_location ?? "",
+        embeddings_endpoint_url: p.embeddings_endpoint_url ?? c?.embeddings_endpoint_url ?? "",
+        embeddings_key_fallback: p.embeddings_key_fallback ?? c?.embeddings_key_fallback ?? true,
+      };
     };
+    const providers = { local: keepAdapter("local"), external: keepAdapter("external") };
     const features = Object.fromEntries(FEATURES.map((f) => [f, body.features[f] ?? cur.features?.[f] ?? false]));
     const full = {
       ...body, providers, features,
@@ -331,6 +377,58 @@ export class AiService {
     return this.one(Prisma.sql`SELECT admin_set_ai_key(${b.provider}::text, ${encryptSecret(key, "ai_provider", Buffer.from(b.key, "utf8"))}::text, ${b.reason}::text) AS r`);
   }
 
+  /** 12411: set or replace the independent sealed embeddings key of one provider (admin + step-up, audited). */
+  async setEmbeddingsKey(auth: AuthContext, raw: unknown): Promise<AiState> {
+    const b = parse(keyBody, raw);
+    await this.access.requireAdmin("ai", "edit");
+    await this.stepUp.require(auth);
+    const key = this.encKey();
+    await this.one(Prisma.sql`SELECT admin_set_ai_embeddings_key(${b.provider}::text, ${encryptSecret(key, "ai_embeddings_key", Buffer.from(b.key, "utf8"))}::text, ${b.reason}::text) AS r`);
+    return this.state();
+  }
+
+  /** 12411: clear the embeddings key of one provider (admin + step-up, audited; the sealed row is deleted). */
+  async clearEmbeddingsKey(auth: AuthContext, raw: unknown): Promise<AiState> {
+    const b = parse(z.object({ provider: z.enum(["local", "external"]), reason: z.string().trim().min(3).max(1000) }).strict(), raw);
+    await this.access.requireAdmin("ai", "edit");
+    await this.stepUp.require(auth);
+    await this.one(Prisma.sql`SELECT admin_clear_ai_embeddings_key(${b.provider}::text, ${b.reason}::text) AS r`);
+    return this.state();
+  }
+
+  /** 12411: one fixed embeddings ping against the saved provider (admin + step-up, external lock
+   * and the hard cost cap bind it like the connection test). Reports dimensions only, no vector. */
+  async testEmbeddings(auth: AuthContext, raw: unknown): Promise<{ ok: true; provider: AiProviderKind; model: string; source: string; dimensions: number; ms: number }> {
+    const b = parse(z.object({ provider: z.enum(["local", "external"]) }).strict(), raw);
+    await this.access.requireAdmin("ai", "edit");
+    await this.stepUp.require(auth);
+    const { cfg, keys, embeddingsKeys } = await this.connection();
+    const p = cfg.providers[b.provider];
+    const model = p?.embeddings_model ?? "";
+    if (!p?.endpoint_url || !model) throw problems.validation([{ path: `/providers/${b.provider}`, code: "invalid", message: "Save an endpoint and an embeddings model first." }]);
+    if (b.provider === "external" && !cfg.external_allowed) throw problems.validation([{ path: "/external_allowed", code: "invalid", message: "The external provider is locked (external_allowed is off)." }]);
+    await this.hardCostGate(await this.platformSettings(), await this.governanceSettings(), b.provider, model, 64, 0);
+    const started = Date.now();
+    const reply = await callEmbeddings(b.provider, p, model, keys[b.provider], "ping", embeddingsKeys[b.provider]);
+    const source = embeddingsKeys[b.provider] ? "dedicated" : p.embeddings_endpoint_url ? "provider_fallback" : "provider";
+    return { ok: true, provider: b.provider, model, source, dimensions: reply.vector.length, ms: Date.now() - started };
+  }
+
+  /** 12411: the saved provider's own model list, live from its discovery door (admin + step-up,
+   * external lock applies). Names only; saving them stays the admin's explicit config save. */
+  async discoverModels(auth: AuthContext, raw: unknown): Promise<{ ok: true; provider: AiProviderKind; style: string; models: string[]; ms: number }> {
+    const b = parse(z.object({ provider: z.enum(["local", "external"]) }).strict(), raw);
+    await this.access.requireAdmin("ai", "edit");
+    await this.stepUp.require(auth);
+    const { cfg, keys } = await this.connection();
+    const p = cfg.providers[b.provider];
+    if (!p?.endpoint_url) throw problems.validation([{ path: `/providers/${b.provider}`, code: "invalid", message: "Save an endpoint first." }]);
+    if (b.provider === "external" && !cfg.external_allowed) throw problems.validation([{ path: "/external_allowed", code: "invalid", message: "The external provider is locked (external_allowed is off)." }]);
+    const started = Date.now();
+    const r = await discoverProviderModels(b.provider, p, keys[b.provider]);
+    return { ok: true, provider: b.provider, style: r.style, models: r.models, ms: Date.now() - started };
+  }
+
   /** Connection test for one saved provider (admin + step-up): a fixed ping with no workspace data, so it may run
    * before the mode is switched on. The external lock still applies: nothing leaves the network while it is off. */
   async testConnection(auth: AuthContext, raw: unknown): Promise<{ ok: true; provider: AiProviderKind; style: string; model: string; ms: number }> {
@@ -347,7 +445,7 @@ export class AiService {
     await this.hardCostGate(await this.platformSettings(), await this.governanceSettings(), b.provider, model, 64, 64);
     const started = Date.now();
     await callModel(b.provider, p, model, keys[b.provider], "Reply with the single word: OK");
-    return { ok: true, provider: b.provider, style: aiProviderStyle(p.endpoint_url), model, ms: Date.now() - started };
+    return { ok: true, provider: b.provider, style: aiProviderStyleOf(p), model, ms: Date.now() - started };
   }
 
   async callsOfDay(day: string | undefined): Promise<{ items: unknown[] }> {
@@ -614,14 +712,19 @@ export class AiService {
   }
 
   /** The current configuration and the decrypted provider keys, for a call. Never exposed over HTTP. */
-  private async connection(): Promise<{ cfg: AiConfig; keys: Record<AiProviderKind, string | null> }> {
+  private async connection(): Promise<{ cfg: AiConfig; keys: Record<AiProviderKind, string | null>; embeddingsKeys: Record<AiProviderKind, string | null> }> {
     const cfg = await this.one<AiConfig>(Prisma.sql`SELECT ai_cfg() AS r`);
     const keys = { local: null as string | null, external: null as string | null };
+    const embeddingsKeys = { local: null as string | null, external: null as string | null };
     for (const kind of ["local", "external"] as const) {
       const enc = await this.db.tx.$queryRaw<{ r: string | null }[]>(Prisma.sql`SELECT ai_key_enc(${kind}::text) AS r`);
       keys[kind] = enc[0]?.r ? decryptSecret(this.encKey(), "ai_provider", enc[0].r).toString("utf8") : null;
+      try {
+        const emb = await this.db.tx.$queryRaw<{ r: string | null }[]>(Prisma.sql`SELECT ai_embeddings_key_enc(${kind}::text) AS r`);
+        embeddingsKeys[kind] = emb[0]?.r ? decryptSecret(this.encKey(), "ai_embeddings_key", emb[0].r).toString("utf8") : null;
+      } catch { embeddingsKeys[kind] = null; }
     }
-    return { cfg, keys };
+    return { cfg, keys, embeddingsKeys };
   }
 
   /**
@@ -673,7 +776,7 @@ export class AiService {
    * reply is one vector. Throws a 502 like runFeature when no provider answers.
    */
   async runEmbeddings(text: string): Promise<number[]> {
-    const { cfg, keys } = await this.connection();
+    const { cfg, keys, embeddingsKeys } = await this.connection();
     const clean = redactText(text, cfg.redact ?? []);
     const primary = cfg.provider;
     const order: AiProviderKind[] = cfg.fallback ? [primary, primary === "local" ? "external" : "local"] : [primary];
@@ -698,7 +801,7 @@ export class AiService {
       lastKind = kind;
       lastModel = model;
       try {
-        const reply = await callEmbeddings(kind, p, model, keys[kind], clean);
+        const reply = await callEmbeddings(kind, p, model, keys[kind], clean, embeddingsKeys[kind]);
         await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${kind}::text, ${model}::text, 'ok'::text, ${reply.responseBytes}::int, ${null}::text, ${null}::text)`);
         await this.recordCallCost(callId, settledCallCost(Buffer.byteLength(clean), reply.responseBytes, attemptPrices));
         return reply.vector;
