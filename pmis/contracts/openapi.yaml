@@ -40,6 +40,7 @@ info:
     - 0.15.99988 (2026-12-18, migration 99988, mirror `db/sql/99988_external_integrations_zoom.sql`; renumbered from 9987 on 2026-12-21 after #1399 took 9987, originally renumbered from 12310 so it sorts after the external-integrations, Connect, job-registry and data-reset objects it binds in lexicographic migration order): the Zoom connector on the external-integrations framework. Additive, off by default, admin-activated. `POST /settings/integrations/external/zoom/test|oauth/start|queue/process`, `GET`/`POST .../zoom/meetings`, `POST .../zoom/meetings/{id}/invites|cancel|sync-artifacts` (System Admin, reason, audited), public `POST /integrations/zoom/webhook` (HMAC-signed) and `GET /integrations/zoom/oauth/callback` (single-use state). Meetings link to Connect and the entity; recordings and transcripts sync as artifacts; the automatic zoom_sync worker processes the queue. Connection test and OAuth connect work configured-but-off before activation; separate client_secret/webhook_secret_token fields with partial rotation merging over the sealed envelope; full configuration delete from Settings with no resurrection; actual attendance syncs from past-meeting participants and signed participant webhooks; all outbound calls through pinnedFetch to Zoom hosts only. Migrations renumbered 99986/9986/99988 for lexicographic order after their dependencies.
     - 0.15.99986 (2026-12-17): Microsoft Teams Graph completion (migration 99986, mirror db/sql/99986_teams_graph_complete.sql). Additive, off by default, admin-activated. Config gains graph_enabled, tenant_id, client_id, organizer_upn, team_id, channel_id, cloud (global/us_gov/china), timezone and the auto-create/sync/post/record/lobby switches; the secret envelope gains client_secret (encrypted, never returned). OAuth client-credentials; POST /settings/integrations/external/teams/test-connection (recorded), POST .../teams/dispatch, GET .../teams/meetings/{id}, POST .../teams/meetings/{id}/create|update|cancel|sync (idempotent link, invitees from participants, recording/transcript/attendance sync). Decision and meeting triggers queue Teams events and write the general integration outbox. Tables teams_meeting_links, teams_connection_tests; guarded, RLS definer-only, data-reset KEEP.
     - 0.15.1078 (2026-12-01): the Create-plan door gains its third source (migration 1078, mirror `db/sql/1078_plan_open_trip.sql`): a site with an open field trip is listed in `GET /daily-plans/needs-action` with why `open_trip`; the plan row also opens access-permit / exploratory-visit Site Requests drafts prefilled. Presentation only.
+    - 0.15.999712 (2026-12-18, migration 999712, mirror `db/sql/999712_ai_key_clear_test_audit.sql`; renumbered from 9981/99974, 99974 is day0_sector_blueprints on main): clear one AI provider key. Additive. New `POST /settings/ai/key/clear` (admin of `ai` edit, step-up, reason, audited without the value): the sealed key row is deleted, `has_key` reads false and the next call fails closed at the provider. The connection test audits every outcome with a short error code only.
     - 0.15.9999 (2026-12-13): dashboard site health list and card (migration 9999, mirror `db/sql/9999_site_health_card.sql`). Additive. `GET /dashboard/site-health` (`listSiteHealth`, `dashboard.view`, limited to the caller's dashboard regions): one colour per site, worst first, filters `health`, `region_id`, `q` and paging; the colour is the shared site health of the thresholds store (the enabled `site_*` contexts of Settings > RAG thresholds, the same health the sites board and the regions card show), null while every context is off. The card code `site_health` joins the dashboard settings catalogue. No table, setting, grant or permission.
     - 0.15.8202 (2026-12-06): GAP2-02 late task reminders (migration 8202, mirror `db/sql/8202_task_overdue_reminder.sql`). New alert-rule kind `task_overdue` (params `days_late`, `repeat_days`, `holders`); no route, table or key change.
     - 0.15.1382 (2026-12-01): FR-4 state model, step 1 (migration 1382, mirror `db/sql/1382_fr4_state_kind.sql`; spec `docs/plans/specs/fr4-state-model-kind-column.md`). Additive. A list value gains `kind` (open, progress, waiting, done, late, rejected, neutral; default `neutral`; a CHECK in the database): `ListValue`, `ListValueInput`, `ListValuePatch` and the `RegisterField.options[]` items (and the child-list column options) carry it. The shipped state lists are backfilled by their codes; every other value starts neutral. Display only in this step: no permission, visibility, validation or stored-data change; a record keeps storing the value code.
@@ -28378,6 +28379,43 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/ai/key/clear:
+    post:
+      tags: [Settings]
+      operationId: clearAiProviderKey
+      summary: Clear one provider key (reason, step-up, audited)
+      description: |
+        0.15.9981. An admin of `ai` edit with step-up and a `reason` (3 to 1000 characters). The sealed key row is deleted, so `has_key` reads false and the next call goes without a key and fails closed at the provider; the audit carries no value.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - provider
+              - reason
+              properties:
+                provider:
+                  type: string
+                  enum:
+                  - local
+                  - external
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: The AI state after clearing.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/ai/calls:
     get:
       operationId: getAiCalls

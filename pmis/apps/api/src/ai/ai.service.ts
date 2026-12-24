@@ -7,6 +7,7 @@ import type { AuthContext } from "../auth/auth.types";
 import { StepUpService } from "../auth/step-up.service";
 import { decryptSecret, encryptSecret, parseEncKey } from "../common/totp";
 import { parseIfMatch } from "../common/etag";
+import { applyContext } from "../common/context";
 import { problems } from "../common/problem";
 import { parse } from "../common/zod";
 import { APP_CONFIG, AppConfig } from "../config/config";
@@ -63,6 +64,17 @@ const providerBody = z.object({
   // preserves the stored value when the field is absent.
   embeddings_model: z.string().max(120).optional(),
 }).strict();
+/** TEST2-20261218-02 (B02): every model call runs inside the 30s request transaction, so the provider
+ * attempts of one call share a single 20s budget (leaving the transaction room to record the result).
+ * A configured timeout_ms up to 120s and a fallback attempt can no longer outlive the transaction and
+ * roll back a call that succeeded outside it. Returns null when the budget is spent. */
+const AI_CALL_BUDGET_MS = 20_000;
+function boundedProvider<T extends { timeout_ms: number }>(p: T, deadline: number): T | null {
+  const remaining = deadline - Date.now();
+  if (remaining < 1000) return null;
+  return { ...p, timeout_ms: Math.min(p.timeout_ms, remaining) };
+}
+
 const configBody = z.object({
   access: z.enum(["off", "read", "read_write"]),
   provider: z.enum(["local", "external"]),
@@ -201,6 +213,24 @@ const semanticBody = z.object({
 }).strict();
 const putSemanticBody = semanticBody.extend({ reason: z.string().trim().min(3).max(1000) }).strict();
 const keyBody = z.object({ provider: z.enum(["local", "external"]), key: z.string().min(8).max(500), reason: z.string().trim().min(3).max(1000) }).strict();
+const clearKeyBody = z.object({ provider: z.enum(["local", "external"]), reason: z.string().trim().min(3).max(1000) }).strict();
+
+/** 9981: the audit row of a connection test carries a short code only — never the provider text,
+ * the endpoint address or the key — so an unknown error message is never stored as-is. */
+function testAuditCode(e: unknown): string {
+  if (e instanceof ProblemException) {
+    const path = e.opts.errors?.[0]?.path ?? "";
+    if (path === "/external_allowed") return "external_locked";
+    if (path.startsWith("/providers/")) return "not_configured";
+    return e.code;
+  }
+  const msg = e instanceof Error ? e.message : "";
+  if (/^http \d{3}$/.test(msg)) return msg;
+  if (["timeout", "timeout budget spent", "bad stream", "empty reply", "address not allowed"].includes(msg)) return msg;
+  const code = (e as { code?: unknown } | null)?.code;
+  if (typeof code === "string" && /^[A-Z][A-Z0-9_]{2,30}$/.test(code)) return code;
+  return "failed";
+}
 
 export interface AiState extends Record<string, unknown> {
   enabled: boolean; access: "off" | "read" | "read_write"; features: Record<string, boolean>; can_edit: boolean;
@@ -276,6 +306,54 @@ export class AiService {
     const governance = normalizeGovernance(body.governance ?? cur.governance);
     const govErrors = validateGovernance(governance);
     if (govErrors.length) throw problems.validation(govErrors.map((m) => ({ path: "/governance", code: "invalid", message: m })));
+    // PLAN14-10 activation gate (9981): a provider is live when a call may reach it — the
+    // configured provider, the fallback other provider, and any provider governance routing
+    // may order or fall back to (the external provider only while unlocked). Becoming live
+    // (switching AI on, switching provider, enabling fallback/routing to it, unlocking the
+    // external provider into a live slot) never rides a failed connection test; the external
+    // provider (Claude, ChatGPT or any custom external model) becomes live only on a current
+    // successful test of the saved endpoint, model and sealed key, and its endpoint, model or
+    // embeddings model cannot change while it is live — that change was never tested, so the
+    // key and workspace data would travel to an untested endpoint. Save while it is not live,
+    // test, then activate.
+    const liveKinds = (
+      cfgLike: { access: string; provider: AiProviderKind; fallback: boolean; external_allowed: boolean },
+      gov: AiGovernance,
+    ): AiProviderKind[] => {
+      if (cfgLike.access === "off") return [];
+      const kinds = new Set<AiProviderKind>([cfgLike.provider]);
+      if (cfgLike.fallback) kinds.add(cfgLike.provider === "local" ? "external" : "local");
+      if (gov.routing.enabled) {
+        if (gov.routing.strategy === "external_first") kinds.add("external");
+        if (gov.routing.strategy === "local_first") kinds.add("local");
+        for (const k of gov.routing.fallback_chain) kinds.add(k);
+        for (const rule of gov.routing.rules) {
+          if (rule.prefer !== "configured") kinds.add(rule.prefer);
+          for (const k of rule.fallback_chain) kinds.add(k);
+          // A budget demotion flips the first provider to the other one.
+          if (rule.max_cost_per_1k > 0 || rule.max_latency_ms > 0) { kinds.add("local"); kinds.add("external"); }
+        }
+      }
+      if (!cfgLike.external_allowed) kinds.delete("external");
+      return [...kinds];
+    };
+    const wasLive = liveKinds(cur, normalizeGovernance(cur.governance));
+    for (const kind of liveKinds(body, governance)) {
+      const curP = cur.providers?.[kind];
+      const candP = body.providers[kind];
+      // The test state judges the saved config: an endpoint/model change riding in this same
+      // save was never tested, so it cannot ride a successful test of the old one.
+      const candidateChanged = !curP || candP.endpoint_url !== curP.endpoint_url
+        || providerModel(candP) !== providerModel(curP)
+        || (candP.embeddings_model ?? curP.embeddings_model ?? "") !== (curP.embeddings_model ?? "");
+      const becomingLive = !wasLive.includes(kind);
+      if (!becomingLive && !(kind === "external" && candidateChanged)) continue;
+      const state = await this.one<string>(Prisma.sql`SELECT ai_connection_test_state(${kind}::text) AS r`);
+      if (state === "failed")
+        throw new ProblemException(422, "validation_failed", { detail: `The last connection test of the ${kind} provider failed; fix the endpoint, model or key, test again, and only then activate.` });
+      if (kind === "external" && (state !== "ok" || candidateChanged))
+        throw new ProblemException(422, "validation_failed", { detail: "The external provider activates only after a successful connection test of the saved endpoint, model and sealed key (Settings > AI > Test connection). Save the change while the external provider is not live, test it, then activate." });
+    }
     // Evaluation activation gate (8403): while gate_on_change + block_on_fail are on, changing the
     // provider, a default model or the prompt/agent version needs a passing recorded evaluation
     // run for exactly that candidate fingerprint; otherwise activation is blocked (422).
@@ -331,8 +409,35 @@ export class AiService {
     return this.one(Prisma.sql`SELECT admin_set_ai_key(${b.provider}::text, ${encryptSecret(key, "ai_provider", Buffer.from(b.key, "utf8"))}::text, ${b.reason}::text) AS r`);
   }
 
+  /** 9981: clears one provider key (admin + step-up + reason, audited, no value in the audit): the sealed row is
+   * deleted, so has_key reads false and the next call goes without a key and fails closed at the provider. */
+  async clearKey(auth: AuthContext, raw: unknown): Promise<AiState> {
+    const b = parse(clearKeyBody, raw);
+    await this.access.requireAdmin("ai", "edit");
+    await this.stepUp.require(auth);
+    return this.one(Prisma.sql`SELECT admin_clear_ai_key(${b.provider}::text, ${b.reason}::text) AS r`);
+  }
+
+  /** 9981: the audit row of a refused/failed connection test must survive the request transaction
+   * rolling back when the refusal is rethrown, so it is written in a side transaction that begins
+   * the same verified request context; the success row rides the request transaction as before. */
+  private async auditTestFailure(provider: AiProviderKind, code: string, ms: number): Promise<void> {
+    const ctx = this.db.requestContext;
+    if (!ctx) {
+      await this.one(Prisma.sql`SELECT admin_ai_test_audit(${provider}::text, ${false}::boolean, ${code}::text, ${ms}::integer) AS r`);
+      return;
+    }
+    await this.db.client.$transaction(async (tx) => {
+      await applyContext(tx, ctx);
+      await tx.$queryRaw(Prisma.sql`SELECT admin_ai_test_audit(${provider}::text, ${false}::boolean, ${code}::text, ${ms}::integer) AS r`);
+    });
+  }
+
   /** Connection test for one saved provider (admin + step-up): a fixed ping with no workspace data, so it may run
-   * before the mode is switched on. The external lock still applies: nothing leaves the network while it is off. */
+   * before the mode is switched on. The external lock still applies: nothing leaves the network while it is off.
+   * 9981: every outcome (ok, refused, failed) is audited through admin_ai_test_audit with a short error code only —
+   * never the provider text and never the key — and no ai_calls row is written. A failed audit write fails the test
+   * closed rather than reporting an unaudited success. */
   async testConnection(auth: AuthContext, raw: unknown): Promise<{ ok: true; provider: AiProviderKind; style: string; model: string; ms: number }> {
     const b = parse(z.object({ provider: z.enum(["local", "external"]) }).strict(), raw);
     await this.access.requireAdmin("ai", "edit");
@@ -346,8 +451,24 @@ export class AiService {
     // bypassed by testing, and an external ping with a cap but no price is refused like any call.
     await this.hardCostGate(await this.platformSettings(), await this.governanceSettings(), b.provider, model, 64, 64);
     const started = Date.now();
-    await callModel(b.provider, p, model, keys[b.provider], "Reply with the single word: OK");
-    return { ok: true, provider: b.provider, style: aiProviderStyle(p.endpoint_url), model, ms: Date.now() - started };
+    try {
+      const { cfg, keys } = await this.connection();
+      const p = cfg.providers[b.provider];
+      const model = providerModel(p);
+      if (!p?.endpoint_url || !model) throw problems.validation([{ path: `/providers/${b.provider}`, code: "invalid", message: "Save an endpoint and a default model first." }]);
+      if (b.provider === "external" && !cfg.external_allowed) throw problems.validation([{ path: "/external_allowed", code: "invalid", message: "The external provider is locked (external_allowed is off)." }]);
+      const bounded = boundedProvider(p, Date.now() + AI_CALL_BUDGET_MS);
+      if (!bounded) throw new Error("timeout budget spent");
+      await callModel(b.provider, bounded, model, keys[b.provider], "Reply with the single word: OK");
+      const ms = Date.now() - started;
+      await this.one(Prisma.sql`SELECT admin_ai_test_audit(${b.provider}::text, ${true}::boolean, ${""}::text, ${ms}::integer) AS r`);
+      return { ok: true, provider: b.provider, style: aiProviderStyle(p.endpoint_url), model, ms };
+    } catch (e) {
+      const ms = Date.now() - started;
+      const code = testAuditCode(e);
+      await this.auditTestFailure(b.provider, code, ms);
+      throw e;
+    }
   }
 
   async callsOfDay(day: string | undefined): Promise<{ items: unknown[] }> {
@@ -646,6 +767,7 @@ export class AiService {
         .map((kind) => ({ kind, model: providerModel(cfg.providers[kind]) })),
       Buffer.byteLength(clean), 32000);
     let lastCode = "error";
+    const deadline = Date.now() + AI_CALL_BUDGET_MS;
     for (const kind of order) {
       const p = cfg.providers[kind];
       const model = providerModel(p);
@@ -658,7 +780,9 @@ export class AiService {
       const endpointError = await checkAiEndpoint(kind, p.endpoint_url);
       if (endpointError) { lastCode = `${kind}: endpoint ${endpointError}`.slice(0, 60); continue; }
       try {
-        const reply = await callModel(kind, p, model, token, clean, {});
+        const bounded = boundedProvider(p, deadline);
+        if (!bounded) { lastCode = "timeout budget spent"; break; }
+        const reply = await callModel(kind, bounded, model, token, clean, {});
         return { text: reply.text, provider: kind, model };
       } catch (e) {
         lastCode = e instanceof Error ? e.message.slice(0, 60) : "error";
@@ -686,6 +810,7 @@ export class AiService {
       Buffer.byteLength(clean), 0);
     const callId = await this.one<string>(Prisma.sql`SELECT ai_call_begin('semantic_index'::text, ${primary}::text, ${cfg.providers[primary].embeddings_model || ""}::text, ${Buffer.byteLength(clean)}::int, ${clean}::text) AS r`);
     let lastCode = "error";
+    const deadline = Date.now() + AI_CALL_BUDGET_MS;
     const attemptPrices: number[] = [];
     let lastKind: AiProviderKind = primary;
     let lastModel = cfg.providers[primary].embeddings_model || "";
@@ -698,7 +823,9 @@ export class AiService {
       lastKind = kind;
       lastModel = model;
       try {
-        const reply = await callEmbeddings(kind, p, model, keys[kind], clean);
+        const bounded = boundedProvider(p, deadline);
+        if (!bounded) { lastCode = "timeout budget spent"; break; }
+        const reply = await callEmbeddings(kind, bounded, model, keys[kind], clean);
         await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${kind}::text, ${model}::text, 'ok'::text, ${reply.responseBytes}::int, ${null}::text, ${null}::text)`);
         await this.recordCallCost(callId, settledCallCost(Buffer.byteLength(clean), reply.responseBytes, attemptPrices));
         return reply.vector;
@@ -807,6 +934,7 @@ export class AiService {
       await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_trace(${callId}::uuid, ${JSON.stringify(stamp)}::jsonb)`);
     let lastCode = "error";
     let attempted = 0;
+    const deadline = Date.now() + AI_CALL_BUDGET_MS;
     const attemptPrices: number[] = [];
     let lastKind: AiProviderKind = beginKind;
     let lastModel = beginModel;
@@ -823,7 +951,9 @@ export class AiService {
       lastModel = model;
       try {
         const temperature = feature === "ask" ? cfg.ask?.temperature : undefined;
-        const reply = await callModel(kind, p, model, keys[kind], clean, { ...(images.length ? { images } : {}), ...(temperature !== undefined ? { temperature } : {}) });
+        const bounded = boundedProvider(p, deadline);
+        if (!bounded) { lastCode = "timeout budget spent"; break; }
+        const reply = await callModel(kind, bounded, model, keys[kind], clean, { ...(images.length ? { images } : {}), ...(temperature !== undefined ? { temperature } : {}) });
         if (attempted > 1)
           await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_trace(${callId}::uuid, ${JSON.stringify({ ...stamp, routing_reason: `${decision.reason}; fallback to ${kind} after: ${lastCode}` })}::jsonb)`);
         const answerText = sanitizeModelOutput(platform, reply.text);

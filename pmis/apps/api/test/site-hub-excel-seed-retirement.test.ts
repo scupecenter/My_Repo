@@ -230,9 +230,10 @@ describe('Site Hub Excel seed retirement (9911)', () => {
       await db.query(migrationSql());
       await db.query(migrationSql());
       const col = await one(
-        `SELECT header, structure_origin, site_master_sections::text AS sections FROM master_columns WHERE ord = 9911`,
+        `SELECT letter, header, structure_origin, site_master_sections::text AS sections FROM master_columns WHERE ord = 9911`,
       );
-      expect(col.header).toBe('Review probe / 9911');
+            expect(col.letter).toBe('ZZ9911');
+expect(col.header).toBe('Review probe / 9911');
       expect(col.structure_origin).toBe('review');
       expect(col.sections).toBe('{cw}');
       expect(
@@ -244,6 +245,9 @@ describe('Site Hub Excel seed retirement (9911)', () => {
                 (SELECT count(*) FROM sites)::text AS sites,
                 (SELECT count(*) FROM audit_log WHERE action <> 'site_hub_excel_seed_retired')::text AS audit`,
       );
+      expect(
+        (await one(`SELECT reason FROM site_hub_structure_review WHERE master_ord = 9911 AND status = 'pending'`)).reason,
+      ).toBe('added_outside_system_template');
       // Parallel suites may also add columns/sites on the shared database; preservation
       // is asserted as never shrinking, with the probe column itself checked above.
       expect(Number(after.columns)).toBeGreaterThanOrEqual(Number(before.columns) + 1);

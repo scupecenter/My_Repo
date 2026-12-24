@@ -9,11 +9,9 @@
  * computation before a store, so a drift here fails loudly instead of writing rows the read door cannot find.
  */
 import { createHash } from 'node:crypto';
-import { request as httpRequest } from 'node:http';
-import { request as httpsRequest } from 'node:https';
-import { isIP, type LookupFunction } from 'node:net';
-import { isBlockedAddress, pinnedLookup, type PinnedAddress } from '../integrations/pinned-https';
-import { BAD_HOST, PRIVATE_V4, extractUrls, hostOf, normalizeUrl } from './link-url';
+import { isIP } from 'node:net';
+import { isBlockedAddress, requestPinnedUrlBody, resolvePublicUrl } from '../integrations/pinned-https';
+import { BAD_HOST, extractUrls, hostOf, normalizeUrl } from './link-url';
 
 export { extractUrls, normalizeUrl };
 
@@ -29,10 +27,12 @@ export function refusedReason(url: string, allowedSchemes: string[], ownHosts: s
   }
   const scheme = u.protocol.replace(':', '').toLowerCase();
   if (!allowedSchemes.includes(scheme)) return 'scheme';
-  const host = u.hostname.toLowerCase();
+  const host = hostOf(url) || u.hostname.toLowerCase();
   if (!host || BAD_HOST.test(host) || ownHosts.includes(host)) return 'private';
-  if (/^\d+\.\d+\.\d+\.\d+$/.test(host) && PRIVATE_V4.some((r) => r.test(host))) return 'private';
-  if (host === '[::1]' || host === '::1' || host.startsWith('[fe80') || host.startsWith('fe80') || host === '[::]' || host === '::') return 'private';
+  // One central address rule (Strix 2026-12-18): the local list missed NAT64, 6to4,
+  // v4-mapped hex, 192.0.0.0/24 and 198.18.0.0/15 that isBlockedAddress refuses.
+  const bare = host.replace(/^\[|\]$/g, '');
+  if (/^[0-9.]+$/.test(bare) || bare.includes(':')) return isBlockedAddress(bare) ? 'private' : null;
   return null;
 }
 
@@ -71,56 +71,24 @@ const OG = (html: string, prop: string): string | undefined => {
   return c?.[1]?.trim() || undefined;
 };
 
-interface PinnedResponse { status: number; headers: Record<string, string>; text: string }
-
-/**
- * One GET connected only to already-validated addresses (Strix 2026-12-18): the socket
- * resolves through pinnedLookup, so a second DNS answer (rebinding, TTL 0) can never
- * steer the connection to a private address after the check. Redirects are returned,
- * never followed here; the caller re-runs the whole guard per hop. Body is capped.
- */
-function pinnedGet(url: URL, addresses: PinnedAddress[], timeoutMs: number, maxBytes: number): Promise<PinnedResponse> {
-  const host = url.hostname.replace(/^\[|\]$/g, '');
-  const isHttps = url.protocol === 'https:';
-  return new Promise((resolve, reject) => {
-    const req = (isHttps ? httpsRequest : httpRequest)({
-      protocol: url.protocol, hostname: host,
-      port: url.port ? Number(url.port) : isHttps ? 443 : 80,
-      path: `${url.pathname}${url.search}`, method: 'GET', agent: false,
-      servername: isIP(host) ? undefined : host, rejectUnauthorized: true,
-      lookup: pinnedLookup(addresses) as unknown as LookupFunction,
-      signal: AbortSignal.timeout(timeoutMs),
-      headers: { 'user-agent': 'ShamPMIS-LinkPreview/1.0', accept: 'text/html,application/xhtml+xml', host: `${isIP(host) === 6 ? `[${host}]` : host}${url.port ? `:${url.port}` : ''}` },
-    }, (res) => {
-      const chunks: Buffer[] = []; let total = 0;
-      res.on('data', (c: Buffer) => { total += c.length; if (total <= maxBytes) chunks.push(c); });
-      res.on('end', () => resolve({
-        status: res.statusCode ?? 0,
-        headers: Object.fromEntries(Object.entries(res.headers).map(([k, v]) => [k, Array.isArray(v) ? v.join(',') : String(v ?? '')])),
-        text: Buffer.concat(chunks).toString('utf8').slice(0, maxBytes),
-      }));
-      res.on('error', reject);
-    });
-    req.on('error', reject);
-    req.end();
-  });
+function robotsTextAllows(text: string, path: string): boolean {
+  let applies = false;
+  for (const rawLine of text.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    const um = /^user-agent:[ \t]*(\S.*)$/i.exec(line);
+    if (um) { applies = um[1]!.trim() === '*' || /pmis|sham/i.test(um[1]!); continue; }
+    const dm = /^disallow:\s*(\S+)$/i.exec(line);
+    if (dm && applies && dm[1] !== '' && path.startsWith(dm[1]!)) return false;
+  }
+  return true;
 }
 
 /** A minimal robots.txt pass: honor a `Disallow` that covers our path for any UA group matching us or '*'. */
-async function robotsAllow(get: (origin: string) => Promise<PinnedResponse>, origin: string, path: string): Promise<boolean> {
+async function robotsAllow(fetchImpl: typeof fetch, origin: string, path: string, timeoutMs: number): Promise<boolean> {
   try {
-    const res = await get(origin);
-    if (res.status < 200 || res.status >= 300) return true; // no robots file (or an error) means allowed
-    const text = res.text.slice(0, 64_000);
-    let applies = false;
-    for (const rawLine of text.split(/\r?\n/)) {
-      const line = rawLine.trim();
-      const um = /^user-agent:[ \t]*(\S.*)$/i.exec(line);
-      if (um) { applies = um[1]!.trim() === '*' || /pmis|sham/i.test(um[1]!); continue; }
-      const dm = /^disallow:\s*(\S+)$/i.exec(line);
-      if (dm && applies && dm[1] !== '' && path.startsWith(dm[1]!)) return false;
-    }
-    return true;
+    const res = await fetchImpl(`${origin}/robots.txt`, { signal: AbortSignal.timeout(Math.min(timeoutMs, 2000)), redirect: 'error' });
+    if (!res.ok) return true; // no robots file (or an error) means allowed
+    return robotsTextAllows((await res.text()).slice(0, 64_000), path);
   } catch {
     return true; // a robots fetch that fails must not block the preview
   }
@@ -128,14 +96,40 @@ async function robotsAllow(get: (origin: string) => Promise<PinnedResponse>, ori
 
 const MAX_PREVIEW_REDIRECTS = 5;
 
+/** One pinned GET: resolve once, refuse any non-public address, connect only to the checked
+ * addresses (Strix 2026-12-18). The old check-then-fetch resolved the name twice, so a
+ * zero-TTL DNS answer could be public at check time and private at connect time. */
+async function pinnedGet(url: string, schemes: string[], timeoutMs: number, maxBytes: number):
+  Promise<{ status: number; headers: Record<string, string | string[] | undefined>; text: string } | 'refused' | 'failed'> {
+  const resolved = await resolvePublicUrl(url, schemes);
+  if ('error' in resolved) return resolved.error === 'host not found' ? 'failed' : 'refused';
+  try {
+    const res = await requestPinnedUrlBody(resolved.target, {
+      method: 'GET', timeoutMs, maxResponseBytes: maxBytes,
+      headers: { 'user-agent': 'ShamPMIS-LinkPreview/1.0', accept: 'text/html,application/xhtml+xml' },
+    });
+    return { status: res.status, headers: res.headers, text: res.body.toString('utf8') };
+  } catch {
+    return 'failed';
+  }
+}
+
+async function robotsAllowPinned(origin: string, path: string, schemes: string[], timeoutMs: number): Promise<boolean> {
+  const res = await pinnedGet(`${origin}/robots.txt`, schemes, Math.min(timeoutMs, 2000), 64_000);
+  if (res === 'refused' || res === 'failed' || res.status < 200 || res.status >= 300) return true;
+  return robotsTextAllows(res.text, path);
+}
+
 /** One metadata fetch: guard, DNS re-check, robots, GET, OG/title parse. Never throws; the outcome is the row.
  * Redirects are followed by hand (never `redirect: 'follow'`): every hop re-runs the full guard — scheme/host
  * refusal, DNS resolution with private-address refusal, and the robots pass for a new origin — so a public URL
  * cannot bounce the fetcher onto a loopback, RFC-1918, link-local or own host (SSRF via redirect). */
 export async function fetchPreview(url: string, opts: FetcherOptions): Promise<FetchOutcome> {
+  if (!opts.fetchImpl && !opts.lookupImpl) return fetchPreviewPinned(url, opts);
+  const fetchImpl = opts.fetchImpl ?? fetch;
   const lookup = opts.lookupImpl ?? (async (h: string) => {
     const { promises: dns } = await import('node:dns');
-    const r = await dns.lookup(h, { all: true, verbatim: true });
+    const r = await dns.lookup(h, { all: true });
     return r.map((x) => ({ address: x.address }));
   });
   let current = url;
@@ -144,47 +138,39 @@ export async function fetchPreview(url: string, opts: FetcherOptions): Promise<F
     if (refusedReason(current, opts.allowedSchemes, opts.ownHosts)) return { state: 'refused' };
     const u = new URL(current);
     if (u.username || u.password) return { state: 'refused' };
-    let addresses: PinnedAddress[];
     try {
-      const host = u.hostname.replace(/^\[|\]$/g, '').toLowerCase();
-      const literal = isIP(host);
-      const addrs = literal ? [{ address: host }] : await lookup(host);
+      const addrs = await lookup(u.hostname.toLowerCase());
       if (!addrs.length || addrs.some((a) => isPrivateAddress(a.address))) return { state: 'refused' };
-      addresses = addrs.map((a) => ({ address: a.address, family: (isIP(a.address) === 6 ? 6 : 4) as 4 | 6 }));
     } catch {
       return { state: 'failed' };
     }
-    // Injected fetch (tests) keeps the old shape; the real path is pinned to `addresses`
-    // for both robots.txt and the page, so check and connection cannot disagree.
-    const get = async (target: string, maxBytes: number): Promise<PinnedResponse> => {
-      if (opts.fetchImpl) {
-        const r = await opts.fetchImpl(target, {
-          signal: AbortSignal.timeout(opts.timeoutMs), redirect: 'manual',
-          headers: { 'user-agent': 'ShamPMIS-LinkPreview/1.0', accept: 'text/html,application/xhtml+xml' },
-        });
-        return { status: r.status, headers: Object.fromEntries(r.headers.entries()), text: (await r.text()).slice(0, maxBytes) };
-      }
-      return pinnedGet(new URL(target), addresses, opts.timeoutMs, maxBytes);
-    };
-    if (!(await robotsAllow((origin) => get(`${origin}/robots.txt`, 64_000), u.origin, u.pathname || '/'))) return { state: 'refused' };
-    let res: PinnedResponse;
+    if (!(await robotsAllow(fetchImpl, u.origin, u.pathname || '/', opts.timeoutMs))) return { state: 'refused' };
+    let res: Response;
     try {
-      res = await get(current, 512_000);
+      res = await fetchImpl(current, {
+        signal: AbortSignal.timeout(opts.timeoutMs),
+        redirect: 'manual',
+        headers: { 'user-agent': 'ShamPMIS-LinkPreview/1.0', accept: 'text/html,application/xhtml+xml' },
+      });
     } catch {
       return { state: 'failed' };
     }
     if ([301, 302, 303, 307, 308].includes(res.status)) {
-      const location = res.headers['location'];
+      const location = res.headers.get('location');
       if (!location || hop === MAX_PREVIEW_REDIRECTS) return { state: 'failed' };
       try { current = new URL(location, current).toString(); } catch { return { state: 'failed' }; }
       continue;
     }
-    const type = res.headers['content-type'] ?? '';
-    if (res.status < 200 || res.status >= 300 || !/text\/html|application\/xhtml/i.test(type)) return { state: 'failed' };
-    html = res.text.slice(0, 512_000);
+    const type = res.headers.get('content-type') ?? '';
+    if (!res.ok || !/text\/html|application\/xhtml/i.test(type)) return { state: 'failed' };
+    try { html = (await res.text()).slice(0, 512_000); } catch { return { state: 'failed' }; }
     break;
   }
   if (html === undefined) return { state: 'failed' };
+  return parsePreview(html, opts);
+}
+
+function parsePreview(html: string, opts: FetcherOptions): FetchOutcome {
   const titleTag = /<title[^>]*>([^<]*)<\/title>/i.exec(html)?.[1]?.trim();
   const title = OG(html, 'title') ?? titleTag;
   if (!title) return { state: 'failed' };
@@ -199,4 +185,33 @@ export async function fetchPreview(url: string, opts: FetcherOptions): Promise<F
   const site = OG(html, 'site_name');
   if (site) out.site_name = site.slice(0, 120);
   return out;
+}
+
+/** The production path: every hop (robots and page, each redirect) resolves once and connects
+ * only to the checked public addresses; no name is ever resolved twice. */
+async function fetchPreviewPinned(url: string, opts: FetcherOptions): Promise<FetchOutcome> {
+  let current = url;
+  let html: string | undefined;
+  for (let hop = 0; hop <= MAX_PREVIEW_REDIRECTS; hop++) {
+    if (refusedReason(current, opts.allowedSchemes, opts.ownHosts)) return { state: 'refused' };
+    const u = new URL(current);
+    if (u.username || u.password) return { state: 'refused' };
+    if (!(await robotsAllowPinned(u.origin, u.pathname || '/', opts.allowedSchemes, opts.timeoutMs))) return { state: 'refused' };
+    const res = await pinnedGet(current, opts.allowedSchemes, opts.timeoutMs, 512_000);
+    if (res === 'refused') return { state: 'refused' };
+    if (res === 'failed') return { state: 'failed' };
+    if ([301, 302, 303, 307, 308].includes(res.status)) {
+      const location = res.headers.location;
+      const loc = Array.isArray(location) ? location[0] : location;
+      if (!loc || hop === MAX_PREVIEW_REDIRECTS) return { state: 'failed' };
+      try { current = new URL(loc, current).toString(); } catch { return { state: 'failed' }; }
+      continue;
+    }
+    const type = String(res.headers['content-type'] ?? '');
+    if (res.status < 200 || res.status >= 300 || !/text\/html|application\/xhtml/i.test(type)) return { state: 'failed' };
+    html = res.text.slice(0, 512_000);
+    break;
+  }
+  if (html === undefined) return { state: 'failed' };
+  return parsePreview(html, opts);
 }

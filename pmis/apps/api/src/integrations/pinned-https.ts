@@ -6,6 +6,7 @@
  * cycle through the outbound service.
  */
 import { lookup } from "node:dns/promises";
+import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { isIP, type LookupFunction } from "node:net";
 import type { Readable } from "node:stream";
@@ -128,13 +129,23 @@ export interface ResolvedWebhookUrl {
  * which is what closes the DNS-rebinding window between checking and connecting.
  */
 export async function resolveWebhookUrl(raw: string): Promise<{ target: ResolvedWebhookUrl } | { error: string }> {
+  return resolvePublicUrl(raw, ["https"]);
+}
+
+/**
+ * The same one-resolution pinning for a caller whose scheme list may include http (link previews):
+ * every address the host resolves to must be public under isBlockedAddress, and the caller must
+ * connect through requestPinnedUrlBody with the returned addresses, never re-resolve by name.
+ * That closes the DNS-rebinding window for user-supplied preview URLs exactly as for webhooks.
+ */
+export async function resolvePublicUrl(raw: string, schemes: readonly string[]): Promise<{ target: ResolvedWebhookUrl } | { error: string }> {
   let u: URL;
   try {
     u = new URL(raw);
   } catch {
     return { error: "not a URL" };
   }
-  if (u.protocol !== "https:") return { error: "https only" };
+  if (!schemes.includes(u.protocol.replace(":", ""))) return { error: u.protocol === "https:" ? "scheme not allowed" : "https only" };
   if (u.username || u.password) return { error: "no credentials in the URL" };
   const host = u.hostname.replace(/^\[|\]$/g, "").replace(/\.$/, "");
   if (!host || host.includes("%")) return { error: "address not allowed" };
@@ -233,6 +244,16 @@ export function requestPinnedHttpsMeta(
   return pinnedHttps(target, opts, null).then((r) => ({ status: r.status, headers: r.headers }));
 }
 
+/** One pinned request to a resolved public URL (http or https, as resolved), returning status,
+ * headers and body. Redirects are never followed: a 3xx comes back for the caller to re-resolve
+ * and re-pin the next hop through resolvePublicUrl, so no hop can bounce onto a private address. */
+export function requestPinnedUrlBody(
+  target: ResolvedWebhookUrl,
+  opts: { method: string; headers: Record<string, string>; body?: string; timeoutMs?: number; maxResponseBytes: number },
+): Promise<{ status: number; headers: Record<string, string>; body: Buffer }> {
+  return pinnedHttps(target, opts, opts.maxResponseBytes);
+}
+
 /** Retry-After header (delta-seconds) of a pinned response, bounded. */
 export function retryAfterOf(headers: Record<string, string> | undefined): number | undefined {
   const v = headers?.["retry-after"]?.trim();
@@ -255,11 +276,11 @@ function pinnedHttps(
         fn();
       }
     };
-    const req = httpsRequest(
+    const req = (u.protocol === "https:" ? httpsRequest : httpRequest)(
       {
-        protocol: "https:",
+        protocol: u.protocol,
         hostname: host,
-        port: u.port ? Number(u.port) : 443,
+        port: u.port ? Number(u.port) : u.protocol === "https:" ? 443 : 80,
         path: `${u.pathname}${u.search}`,
         method: opts.method,
         agent: false,
