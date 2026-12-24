@@ -166,15 +166,25 @@ describe('orphan proposals behind steering_* (9919)', () => {
 });
 
 describe('absence approval delegation (9919)', () => {
-  it('creates the delegation from the stand-in settings, notifies, and cancels on absence delete', async () => {
-    const admin = await plainAdmin(app, db);
-    const absent = await actor(app, db, { level: 'entry', regions: [3] });
-    const delegate = await actor(app, db, { level: 'approve', regions: [3] });
+  // The three signed-in users are fixtures, built once in the hook (120 s):
+  // creating and signing in three users inside each test's own 30 s budget
+  // timed both tests out late in the parallel suite, before the absence
+  // flow they assert on even started. The two tests share them safely:
+  // the first absence is deleted, the second is a past window.
+  let admin: Awaited<ReturnType<typeof plainAdmin>>;
+  let absent: Awaited<ReturnType<typeof actor>>;
+  let delegate: Awaited<ReturnType<typeof actor>>;
+  beforeAll(async () => {
+    admin = await plainAdmin(app, db);
+    absent = await actor(app, db, { level: 'entry', regions: [3] });
+    delegate = await actor(app, db, { level: 'approve', regions: [3] });
     // only this person's stand-in is set; every other absence is untouched
     await db.query(
       `UPDATE settings SET value = jsonb_set(value, '{standins}', jsonb_build_object($1::text, $2::text))
         WHERE key = 'absence.delegation'`, [absent.user.id, delegate.user.id]);
+  });
 
+  it('creates the delegation from the stand-in settings, notifies, and cancels on absence delete', async () => {
     const today = (await db.query('SELECT cal_today()::text AS d')).rows[0].d as string;
     const addDays = (n: number): string => {
       const d = new Date(`${today}T00:00:00Z`);
@@ -226,12 +236,6 @@ describe('absence approval delegation (9919)', () => {
   });
 
   it('expires a delegation with its notice through the cancel path the tick uses', async () => {
-    const admin = await plainAdmin(app, db);
-    const absent = await actor(app, db, { level: 'entry', regions: [3] });
-    const delegate = await actor(app, db, { level: 'approve', regions: [3] });
-    await db.query(
-      `UPDATE settings SET value = jsonb_set(value, '{standins}', jsonb_build_object($1::text, $2::text))
-        WHERE key = 'absence.delegation'`, [absent.user.id, delegate.user.id]);
     const created = await admin.api.call('post', '/absences', {
       user_id: absent.user.id, kind: 'annual', from_date: '2020-01-06', to_date: '2020-01-07',
     });
