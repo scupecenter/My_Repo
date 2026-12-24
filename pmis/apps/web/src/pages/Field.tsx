@@ -17,7 +17,8 @@ import { GIS_COLLECTION_KIND, registerGisFieldSender } from '@/lib/gisField';
 import { FieldRegistersPanel, type EntryDraft } from '@/components/FieldRegistersPanel';
 import { PageHeader } from '@/components/PageHeader';
 import { useToast } from '@/components/Toast';
-import { enqueue, indexedDbStore, labelOf, memoryStore, newActionId, snapshotFresh, type FieldAction, type FieldStore } from '@/lib/fieldOutbox';
+import { enqueue, labelOf, newActionId, snapshotFresh, type FieldAction, type FieldStore } from '@/lib/fieldOutbox';
+import { fieldStoreFor } from '@/lib/fieldStore';
 import { registerFieldOfflineSenders } from '@/lib/fieldOffline';
 import { conflictInboxItem, planOfflineConflictRecovery, resolveConflictInboxItem, type ConflictChoice } from '@/lib/offlineConflictRecovery';
 import { apiSender, requeue, syncOutbox } from '@/lib/fieldSync';
@@ -86,7 +87,15 @@ export function Field() {
   const mapCfg = useMapSettings();
   const online = useOnline();
   useFieldWorker(cfg.enabled);
-  const store = useMemo<FieldStore | null>(() => (me ? (typeof indexedDB === 'undefined' ? memoryStore() : indexedDbStore(me.user.id)) : null), [me]);
+  const [storeState, setStoreState] = useState<{ userId: string; store: FieldStore | null } | null>(null);
+  const store = me && storeState?.userId === me.user.id ? storeState.store : null;
+  useEffect(() => {
+    let live = true;
+    if (!me) return;
+    const userId = me.user.id;
+    void fieldStoreFor(userId).then((s) => { if (live) setStoreState({ userId, store: s }); }, () => { if (live) setStoreState({ userId, store: null }); });
+    return () => { live = false; };
+  }, [me]);
   const [queue, setQueue] = useState<FieldAction[]>([]);
   const [conflictId, setConflictId] = useState<string | null>(null);
   const [tab, setTab] = useState<FieldTab>('tasks');
