@@ -300,6 +300,7 @@ BEGIN
 END $$;
 
 -- Dispatch mark: a failure requeues until 3 attempts, then stays failed. Signed job or admin.
+DROP FUNCTION IF EXISTS public.slack_message_mark_job(uuid, text, text, text);
 CREATE OR REPLACE FUNCTION public.slack_message_mark_job(p_id uuid, p_status text, p_note text, p_external_id text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE row public.slack_messages%ROWTYPE; v_attempts integer;
