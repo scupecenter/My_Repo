@@ -11,6 +11,7 @@ const EXCLUDED: Record<string, string> = {
   'pages/ProjectLinks.tsx': 'row selector for FormDialogs (add, remove); the form drafts live inside the dialogs, which are guarded',
   'pages/logs/JobRuns.tsx': 'durable job settings draft saved explicitly with a reason; defaults are one click away and nothing typed is long-lived',
   'pages/PerfSettings.tsx': 'performance settings draft saved explicitly with a reason and step-up; defaults are one click away and nothing typed is long-lived',
+  'pages/PmoSettingsDigest.tsx': 'digest settings draft saved explicitly with a reason; defaults are one click away and nothing typed is long-lived',
   // the edit state only selects the row whose edit dialog is open: the dialog is a FormDialog, which guards its own typed input
   'components/AnnotatePhoto.tsx': 'arrows and circles drawn on a photo in a short in-memory step with explicit Use and Cancel buttons; nothing typed, redrawn in seconds (follow-up if wanted)',
   'pages/settings/SiteMasterColumns.tsx': 'row selector for a FormDialog',
