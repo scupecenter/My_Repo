@@ -150,7 +150,7 @@ describe('N-094: Slack or Teams destination', () => {
     const u = userEvent.setup();
     open();
     await u.click(await screen.findByTestId('outbound-add'));
-    await u.selectOptions(await screen.findByTestId('outbound-kind'), 'chat');
+    await pickSelect(u, await screen.findByTestId('outbound-kind'), 'chat');
     await u.type(screen.getByTestId('outbound-label'), 'Ops channel');
     await u.type(screen.getByTestId('outbound-target'), 'https://evil.example/services/T0/B0/XXXX');
     await u.click(screen.getByTestId('outbound-event-approval_due'));

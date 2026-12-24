@@ -8,6 +8,7 @@ import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { IntegrationFramework } from './IntegrationFramework';
 import { Select } from '@/components/ui/Select'; // 9991 (own line)
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 type FieldDef = { key: string; label: string; type: 'text' | 'number' | 'select' | 'multi' | 'bool' | 'boolean'; options?: { value: string; label: string }[] };
 const NOTIFY_EVENTS = ['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published', 'meeting_created', 'meeting_cancelled', 'meeting_decision', 'minutes_ready', 'recording_ready', 'transcript_ready', 'decision_recorded', 'decision_approved'] as const;
@@ -468,6 +469,7 @@ function SlackWorkspaces() {
   };
   return (
     <div className="mt-3 rounded border border-border p-3" data-testid="extint-slack-workspaces">
+      <UnsavedGuard scope="settings" dirty={Boolean(form.team_id || form.team_name || form.bot_token || form.signing_secret || form.title_column || form.body_column)} label={t('extint.slack_workspaces')} />
       <h4 className="font-semibold">{t('extint.slack_workspaces')}</h4>
       <p className="text-sm text-mute">{t('extint.slack_workspaces_note')}</p>
       <ul className="mt-2 grid gap-2">
