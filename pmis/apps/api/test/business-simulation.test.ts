@@ -8,7 +8,7 @@ import { DbCallService } from '../src/db/db-call.service';
 import { DbService } from '../src/db/db.service';
 import { DurableJobsService, NonRetryableJobError } from '../src/jobs/durable-jobs.service';
 import { loggedIn, makeUser, startApp, superDb, testConfig } from './helpers';
-import { plainAdmin, type Actor } from './wf-helpers';
+import { addAssignment, plainAdmin, type Actor } from './wf-helpers';
 
 /**
  * E2E Business Simulation: one complete lifecycle on synthetic data only,
@@ -66,6 +66,12 @@ beforeAll(async () => {
   app = await startApp();
   db = await superDb();
   admin = await plainAdmin(app, db);
+  // The tower read door checks the admin.settings module grant itself;
+  // System Admin alone passes the write doors but not that read.
+  await addAssignment(db, admin.user.id, {
+    level: 'admin', regions: null, modules: null,
+    grants: [['admin.settings', 'view'], ['admin.settings', 'edit']],
+  });
   jobsDb = new DbService(testConfig());
   worker = new DurableJobsService(new DbCallService(jobsDb), testConfig());
 });
@@ -262,7 +268,9 @@ describe('E2E business simulation (synthetic lifecycle, real doors)', () => {
     }
     expect([200, 201]).toContain(scan.status);
     expect(scan.body.code).toBe('silent_failure_monitor');
-    expect(scan.body.ok).toBe(true);
+    const lastRun = await db.query(
+      `SELECT outcome, error FROM job_runs WHERE name = 'silent_failure_monitor' ORDER BY started_at DESC LIMIT 1`);
+    expect(scan.body.ok, JSON.stringify({ scan: scan.body, lastRun: lastRun.rows[0] })).toBe(true);
     const audit = await db.query(
       `SELECT count(*)::int AS n FROM audit_log
         WHERE action = 'automation_tower_retry' AND entity_id = 'silent_failure_monitor'
