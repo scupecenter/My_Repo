@@ -296,6 +296,10 @@ BEGIN
     END IF;
   END LOOP;
 END $$;
+-- 12083: explicit function grants for the plc22 initiation AI draft door (not left on the
+-- PostgreSQL PUBLIC default); the caller check inside the body (plc22_initiation_actor) is the gate.
+REVOKE ALL ON FUNCTION public.plc22_initiation_ai_draft_save(uuid, jsonb, jsonb, integer, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.plc22_initiation_ai_draft_save(uuid, jsonb, jsonb, integer, text) TO pmis_definer, pmis_app;
 REVOKE ALL ON initiation_ai_drafts FROM sham_app, pmis_app;  -- 12222: initiation AI drafts only through the initiation_draft_* definer doors (owner pmis_definer)
 REVOKE ALL ON pmo_delegation_limits, pmo_tolerances, pmo_investment_appraisals, pmo_status_reports FROM sham_app, pmis_app;  -- 9690-9699/9922: PMO features only through the pmo_* definer doors (owner pmis_definer)
 REVOKE ALL ON initiation_ai_drafts FROM sham_app, pmis_app;  -- 12223: initiation AI drafts only through the initiation_draft_* definer doors (owner pmis_definer)

@@ -4,7 +4,7 @@ import { AccessService } from '../access/access.service';
 import { DbCallService } from '../db/db-call.service';
 
 /** The shipped-defaults reader (migration 10181, contract 0.15.10181): what each setting shipped with, what it holds now, and whether it changed. */
-export interface SettingDefaultRow {
+interface SettingDefaultRow {
   key: string;
   shipped: unknown;
   current: unknown;

@@ -9,7 +9,7 @@ import { EntityRelatedService } from "./entity-related.service";
 import { LinkTypesService } from "./link-types.service";
 
 type LinkItem = Record<string, unknown> & { kind?: string; register_key?: string | null; link_type?: string; direction?: string; id?: string; source_ref?: string; source?: string; manual_link_id?: string | null; created_by?: string | null; can_delete?: boolean; label?: string | null; state?: string | null; href?: string | null };
-export interface LinkGroup { kind: string; register_key: string | null; count: number; items: LinkItem[] }
+interface LinkGroup { kind: string; register_key: string | null; count: number; items: LinkItem[] }
 
 /**
  * LH-9 (contract 0.15.1194): the page of ANY kind of record in the entity catalogue (entity_kinds): its label and state, the records linked to it through the

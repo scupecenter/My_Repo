@@ -165,24 +165,6 @@ export class DbCallService {
 export type RawDoorDb = { tx: Pick<Tx, '$queryRaw'> };
 
 /**
- * The session-less door read: a definer function that answers with no session
- * (for example pdf_engine_cfg() for the public health check) is read here, in
- * the one SQL door file, so callers outside db/ never add a new raw-query
- * file to the C4 ratchet. Returns the door's json answer, or undefined when
- * the door answered no row; the caller decides how a missing answer fails.
- */
-/**
- * The door read for services split out of a counted raw-query file: run one
- * definer-function statement in the request transaction and return its `j`,
- * exactly as the inline `one(db.tx.$queryRaw...)` unwrap did, so the split
- * file adds no new raw-query file to the C4 ratchet.
- */
-export async function readDoorJson<T>(db: RawDoorDb, sql: Prisma.Sql): Promise<T> {
-  const rows = await db.tx.$queryRaw<{ j: T }[]>(sql);
-  return rows[0]!.j;
-}
-
-/**
  * The numeric door result on a caller-owned transaction (a recorded job's
  * transaction, which is not the ambient request transaction): the statement
  * runs here in db/, the one SQL door, so the job's service adds no raw-query
@@ -194,6 +176,13 @@ export async function readDoorNumber(tx: Pick<Tx, '$queryRaw'>, sql: Prisma.Sql)
   return Number(rows[0]?.n ?? 0);
 }
 
+/**
+ * The session-less door read: a definer function that answers with no session
+ * (for example pdf_engine_cfg() for the public health check) is read here, in
+ * the one SQL door file, so callers outside db/ never add a new raw-query
+ * file to the C4 ratchet. Returns the door's json answer, or undefined when
+ * the door answered no row; the caller decides how a missing answer fails.
+ */
 export async function readSessionlessDoorJson<T>(db: RawDoorDb, sql: Prisma.Sql): Promise<T | undefined> {
   const rows = await db.tx.$queryRaw<{ j: T }[]>(sql);
   return rows[0]?.j;
