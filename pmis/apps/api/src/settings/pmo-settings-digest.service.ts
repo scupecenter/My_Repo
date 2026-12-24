@@ -8,7 +8,7 @@ import { parse } from '../common/zod';
 import { DbCallService } from '../db/db-call.service';
 import { pmoDigestQuerySchema, pmoDigestSendSchema, pmoDigestSettingsSchema } from './pmo-settings-digest.schema';
 
-interface DigestSettings {
+export interface DigestSettings {
   version: number;
   enabled: boolean;
   day: number;
@@ -18,7 +18,7 @@ interface DigestSettings {
   unsubscribed: string[];
 }
 
-interface DigestChange {
+export interface DigestChange {
   id: number;
   at: string;
   actor: { id: string; display_name: string; employee_id: string | null } | null;
@@ -59,10 +59,7 @@ function mondayOf(d: Date): Date {
 export class PmoSettingsDigestService {
   constructor(private readonly db: DbCallService, private readonly access: AccessService) {}
 
-  private async readSettings(): Promise<DigestSettings> {
-    const r = await this.db.rows<{ value: Record<string, unknown> | null }>(
-      Prisma.sql`SELECT value FROM settings WHERE key = ${DIGEST_KEY}`);
-    const v = r[0]?.value;
+  private normalize(v: Record<string, unknown> | null | undefined): DigestSettings {
     if (!v || typeof v !== 'object') return { ...DEFAULTS };
     return {
       version: typeof v.version === 'number' ? v.version : 1,
@@ -75,15 +72,17 @@ export class PmoSettingsDigestService {
     };
   }
 
-  private async writeSettings(_auth: AuthContext, next: DigestSettings, reason: string): Promise<DigestSettings> {
-    void _auth;
-    // One write door (9640): the key is declared in settings_registry by
-    // 10361/9912, so admin_save_setting enforces the declared required_keys,
-    // reason and audit; the digest version inside the value is the If-Match
-    // version setSettings already checked, so no row version is passed.
-    await this.db.rows(Prisma.sql`SELECT admin_save_setting(${DIGEST_KEY}::text, 'global'::text, ${null}::text,
-      ${null}::uuid, ${null}::text, ${JSON.stringify(next)}::jsonb, ${reason}::text, ${null}::int) AS j`);
-    return next;
+  private async readSettings(): Promise<DigestSettings> {
+    const r = await this.db.rows<{ value: Record<string, unknown> | null }>(
+      Prisma.sql`SELECT value FROM settings WHERE key = ${DIGEST_KEY}`);
+    return this.normalize(r[0]?.value);
+  }
+
+  /** The write goes through the definer door of migration 99973 (admin.settings edit for all regions, reason, If-Match version, audited); the app role writes no settings row directly. */
+  private async writeSettings(next: DigestSettings, reason: string, version: number | null): Promise<DigestSettings> {
+    const r = await this.db.guardedRows<{ j: Record<string, unknown> }>(
+      Prisma.sql`SELECT pmo_settings_digest_save(${JSON.stringify(next)}::jsonb, ${reason}::text, ${version}::int) AS j`);
+    return this.normalize(r[0]?.j);
   }
 
   private async requireBoardRead(auth: AuthContext): Promise<DigestSettings> {
@@ -164,11 +163,10 @@ export class PmoSettingsDigestService {
     const body = `The portfolio board's weekly summary of PMO settings changes: ${changes.length} changes to ${groupCount} settings.`;
     const link = `/dashboard/pmo-settings-digest?week=${monday}`;
     if (recipients.length > 0) {
-      // The one central notification unit (notify -> notify_emit) writes the
-      // rows, so the policy gate and personal layer govern this digest like
-      // every other notice; the stored channel stays in the audit/response.
-      await this.db.rows(Prisma.sql`SELECT notify('pmo_settings_digest'::text, 'setting'::text, ${null}::uuid,
-        ${recipients}::uuid[], ${title}::text, ${body}::text, ${link}::text) AS n`);
+      // The one writer of migration 99973: notification rows are created only by definer
+      // functions (app_grants revokes the app role's INSERT on notifications).
+      await this.db.guardedRows(Prisma.sql`SELECT pmo_settings_digest_send(${recipients}::uuid[], ${channel}::text,
+        ${title}::text, ${body}::text, ${link}::text) AS n`);
     }
     await this.db.rows(Prisma.sql`SELECT log_audit_write('pmo_settings_digest.send'::text, 'setting'::text, ${DIGEST_KEY}::text, NULL,
       ${JSON.stringify({ week: monday, recipients, channel, change_count: changes.length, groups: groupCount })}::jsonb, ${b.reason}::text)`);
@@ -191,16 +189,13 @@ export class PmoSettingsDigestService {
       throw new ProblemException(412, 'precondition_failed', { detail: 'The digest settings changed since you read them. Read them again.' });
     }
     const { reason, ...rest } = b;
-    return this.writeSettings(auth, { ...rest, version: cur.version + 1 }, reason);
+    return this.writeSettings({ ...rest, version: cur.version + 1 }, reason, version);
   }
 
-  /** POST /pmo/settings-digest/unsubscriptions — a board member opts out of the digest. */
-  async unsubscribe(auth: AuthContext) {
-    void auth;
-    // A board member is not a settings admin, so the opt-out goes through its
-    // own narrow door (10362): it appends only the signed-in actor to the
-    // unsubscribed list, bumps the version and audits; nothing else moves.
-    await this.db.rows(Prisma.sql`SELECT pmo_settings_digest_unsubscribe() AS j`);
-    return this.readSettings();
+  /** POST /pmo/settings-digest/unsubscriptions — a board member opts out of the digest. The door of migration 99973 adds only the caller to `unsubscribed` (a recipient, or already out), audited; no admin is needed and nothing else can change through it. */
+  async unsubscribe(_auth: AuthContext) {
+    const r = await this.db.guardedRows<{ j: Record<string, unknown> }>(
+      Prisma.sql`SELECT pmo_settings_digest_unsubscribe() AS j`);
+    return this.normalize(r[0]?.j);
   }
 }
