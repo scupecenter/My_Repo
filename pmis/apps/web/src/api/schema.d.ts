@@ -65402,6 +65402,10 @@ export interface components {
             prefill_from_last?: boolean;
             /** @description 0.15.8005 (C3-19). The form and the record warn when another current record of the register holds the same value (absent = no); warn only. */
             warn_duplicates?: boolean;
+            /** @description 0.15.99971. The record types this field belongs to (absent = every type). */
+            record_types?: string[];
+            /** @description 0.15.99971. The single source replacing this duplicated field; value kept, form hides it. */
+            deprecated_by?: string;
             is_custom?: boolean;
             /** @description 0.4.6. The form section of a base field (for example `Request`, `Validity`, `PTW checks`), in English, in the order of the fields. Absent for custom fields. */
             section?: string | null;

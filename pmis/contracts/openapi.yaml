@@ -84576,6 +84576,8 @@ components:
         default_value: { description: '0.15.154. Prefilled on a new record by the form (absent = none).' }
         prefill_from_last: { type: boolean, description: '0.15.731 (B3). On a new record the form prefills the field from the latest record of the chosen site (absent = no); never applied by the server.' }
         warn_duplicates: { type: boolean, description: '0.15.8005 (C3-19). The form and the record warn when another current record of the register holds the same value (absent = no); warn only.' }
+        record_types: { type: array, items: { type: string }, description: '0.15.99971. The record types this field belongs to (absent = every type).' }
+        deprecated_by: { type: string, description: '0.15.99971. The single source replacing this duplicated field; value kept, form hides it.' }
         is_custom: { type: boolean }
         section: { type: [string, 'null'], description: '0.4.6. The form section of a base field (for example `Request`, `Validity`, `PTW checks`), in English, in the order of the fields. Absent for custom fields.' }
         section_ar: { type: [string, 'null'], description: '0.15.156. The Arabic name of the field section (register_sections.name_ar, migration 0422); the web falls back to `section`. Absent when the section has no Arabic name yet.' }
