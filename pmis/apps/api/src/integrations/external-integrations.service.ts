@@ -22,7 +22,7 @@ import { connectorTemplate, evaluateSmokeGate, expiryState } from './framework/c
 import { pmoConnectorSeenKey } from '../automation-tower/engine-adapters';
 
 type Json = Record<string, unknown>;
-const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'google_meet', 'sharepoint', 'onedrive'] as const;
+const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'google_meet', 'sharepoint', 'onedrive', 'schedule'] as const;
 /** Kinds whose sealed secret is a JSON envelope entered part by part in Settings. */
 const ENVELOPE_SECRET_KEYS: Partial<Record<ExtKind, string[]>> = {
   slack: ['webhook_url', 'bot_token', 'signing_secret'],
@@ -34,6 +34,10 @@ const reason = z.string().trim().min(3).max(1000);
 const httpsUrl = z.string().trim().max(500).refine((v) => /^https:\/\/[^/\s]+/.test(v), 'An https URL.');
 const configSchema = z.object({
   base_url: httpsUrl.optional(),
+  // Project schedule sync (migration 9622, item 83): MS Project / Primavera P6 provider, file format, EVM in export.
+  schedule_provider: z.enum(['ms_project', 'p6']).optional(),
+  file_format: z.enum(['mpp', 'xml', 'xer']).optional(),
+  evm_in_export: z.boolean().optional(),
   workspace_name: z.string().trim().min(1).max(200).optional(),
   test_path: z.string().trim().regex(/^\/[A-Za-z0-9/_?=&.-]{0,300}$/).optional(),
   channel: z.string().trim().min(1).max(200).optional(),
@@ -170,6 +174,45 @@ const releaseItemBody = z.object({
   reason,
 }).strict();
 const NOTIFY_EVENTS = ['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published', 'meeting_created', 'meeting_cancelled', 'meeting_decision', 'minutes_ready', 'recording_ready', 'transcript_ready'] as const;
+const scheduleLinkBody = z.object({
+  entity_type: z.enum(['task', 'site']),
+  local_id: z.string().trim().min(1).max(200),
+  external_id: z.string().trim().min(1).max(512),
+  wbs: z.string().trim().max(100).optional(),
+  external_key: z.string().trim().max(200).optional(),
+  direction: z.enum(['two_way', 'inbound', 'outbound']).default('two_way'),
+  local_version: z.string().max(200).optional(),
+  external_version: z.string().max(200).optional(),
+  predecessors: z.array(z.string().trim().min(1).max(512)).max(200).default([]),
+  planned_start: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  planned_finish: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  payload: z.record(z.string(), z.unknown()).default({}),
+  reason,
+}).strict();
+const scheduleImportBody = z.object({
+  template: z.literal('schedule-import'),
+  version: z.literal(1),
+  provider: z.enum(['ms_project', 'p6']),
+  project_key: z.string().trim().regex(/^[A-Z][A-Z0-9_]{1,19}$/),
+  mode: z.enum(['preview', 'apply']).default('apply'),
+  // One explicit confirmation for the writing door: apply without it writes nothing.
+  confirm: z.boolean().default(false),
+  tasks: z.array(z.object({
+    external_id: z.string().trim().min(1).max(512),
+    wbs: z.string().trim().max(100).optional(),
+    name: z.string().trim().max(300).optional(),
+    planned_start: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    planned_finish: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    predecessors: z.array(z.string().trim().min(1).max(512)).max(200).default([]),
+    entity_type: z.enum(['task', 'site']).optional(),
+    local_id: z.string().trim().min(1).max(200).optional(),
+  }).strict()).max(5000),
+  file_ref: z.string().trim().max(1000).optional(),
+  reason,
+}).strict();
+
+
+
 const notifyBody = z.object({
   event_type: z.enum(NOTIFY_EVENTS),
   entity_type: z.enum(['task', 'record', 'site', 'contractor', 'invoice', 'document']).optional(),
@@ -600,6 +643,14 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     }
     if (b.enabled && kind === 'slack' && !b.config.channel) {
       throw problems.validation([{ path: '/config/channel', code: 'invalid', message: 'A channel is required to enable this integration.' }]);
+    }
+    if (b.enabled && kind === 'schedule' && b.config.file_format
+      && ((b.config.schedule_provider === 'p6' && b.config.file_format === 'mpp')
+        || (b.config.schedule_provider === 'ms_project' && b.config.file_format === 'xer'))) {
+      throw problems.validation([{ path: '/config/file_format', code: 'invalid', message: 'The file format does not belong to the chosen schedule provider (MS Project: mpp/xml, P6: xer/xml).' }]);
+    }
+    if (b.enabled && kind === 'schedule' && (!b.config.schedule_provider || !b.config.project_key)) {
+      throw problems.validation([{ path: '/config/project_key', code: 'invalid', message: 'A schedule provider and project key are required to enable this integration.' }]);
     }
     if (b.enabled && kind === 'slack' && !effectiveEnv.webhook_url && !effectiveEnv.bot_token) {
       throw problems.validation([{ path: '/secret/webhook_url', code: 'invalid', message: 'A Slack incoming-webhook URL or bot token is required to enable this integration.' }]);
@@ -2786,6 +2837,185 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const payload = { ...b, release_id: id };
     return this.door(Prisma.sql`SELECT release_item_save(${JSON.stringify(payload)}::jsonb, ${b.reason}::text) AS r`);
   }
+  // ---- Project schedule sync (migration 9622) ----
+  private async scheduleSetting(): Promise<{ provider: string; projectKey: string; config: Json; secret: string }> {
+    const s = await this.setting('schedule');
+    if (!s.enabled || !s.secret) {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'Project schedule sync is off. A System Admin enables it in Settings first.' });
+    }
+    const provider = typeof s.config.schedule_provider === 'string' ? s.config.schedule_provider : '';
+    const projectKey = typeof s.config.project_key === 'string' ? s.config.project_key : '';
+    if (provider !== 'ms_project' && provider !== 'p6') {
+      throw problems.validation([{ path: '/config/schedule_provider', code: 'invalid', message: 'A schedule provider is required.' }]);
+    }
+    if (!/^[A-Z][A-Z0-9_]{1,19}$/.test(projectKey)) {
+      throw problems.validation([{ path: '/config/project_key', code: 'invalid', message: 'A project key is required.' }]);
+    }
+    return { provider, projectKey, config: s.config, secret: s.secret };
+  }
+
+  async saveScheduleLink(raw: unknown): Promise<Json> {
+    const b = parse(scheduleLinkBody, raw);
+    const { provider, projectKey } = await this.scheduleSetting();
+    const payload = { ...b, provider, project_key: projectKey };
+    return this.door(Prisma.sql`SELECT schedule_link_save(${JSON.stringify(payload)}::jsonb, ${b.reason}::text) AS r`);
+  }
+
+  async listScheduleLinks(): Promise<Json> {
+    const s = await this.setting('schedule');
+    const provider = typeof s.config.schedule_provider === 'string' ? s.config.schedule_provider : null;
+    const projectKey = typeof s.config.project_key === 'string' ? s.config.project_key : null;
+    return this.door(Prisma.sql`SELECT schedule_links_json(${provider}::text, ${projectKey}::text) AS r`);
+  }
+
+  /** The system-generated schedule import template for the configured provider (MS Project and
+   *  P6 are separate provider positions): identity, structure and field map the import verifies. */
+  async scheduleImportTemplate(): Promise<Json> {
+    const s = await this.setting('schedule');
+    const provider = typeof s.config.schedule_provider === 'string' ? s.config.schedule_provider : null;
+    return {
+      template: 'schedule-import',
+      version: 1,
+      provider,
+      providers: ['ms_project', 'p6'],
+      project_key: typeof s.config.project_key === 'string' ? s.config.project_key : null,
+      fields: [
+        { name: 'external_id', required: true, type: 'string', max_length: 512 },
+        { name: 'wbs', required: false, type: 'string', max_length: 100 },
+        { name: 'name', required: false, type: 'string', max_length: 300 },
+        { name: 'planned_start', required: false, type: 'date' },
+        { name: 'planned_finish', required: false, type: 'date' },
+        { name: 'predecessors', required: false, type: 'string[]', default: [] },
+        { name: 'entity_type', required: false, type: 'enum', values: ['task', 'site'] },
+        { name: 'local_id', required: false, type: 'string', max_length: 200 },
+      ],
+      field_map: { external_id: 'link.external_id', local_id: 'link.local_id', wbs: 'link.wbs',
+        planned_start: 'link.planned_start', planned_finish: 'link.planned_finish', predecessors: 'link.predecessors' },
+      modes: ['preview', 'apply'],
+      requires_confirmation_for_apply: true,
+      tasks: [],
+    };
+  }
+
+  /** System template only: identity/provider/project must match the stored setting or the whole
+   *  file is refused. Preview classifies new/existing/duplicate/conflict writing nothing; apply
+   *  refuses whole on any conflict (no partial), SQL pre-validates every row before any write. */
+  async importSchedule(raw: unknown): Promise<Json> {
+    const b = parse(scheduleImportBody, raw);
+    const { provider, projectKey } = await this.scheduleSetting();
+    if (b.provider !== provider || b.project_key !== projectKey) {
+      throw problems.validation([{ path: '/provider', code: 'invalid', message: 'The file belongs to another schedule provider or project; nothing was applied.' }]);
+    }
+    const stored = await this.listScheduleLinks();
+    const storedLinks = ((stored.items as Json[]) ?? []).map((l) => ({
+      entity_type: String(l.entity_type ?? ''), local_id: String(l.local_id ?? ''), external_id: String(l.external_id ?? ''),
+    }));
+    const seen = new Map<string, string>(); const tasks: typeof b.tasks = []; const items: Json[] = [];
+    let duplicates = 0; let conflicts = 0;
+    for (let i = 0; i < b.tasks.length; i += 1) {
+      const task = b.tasks[i]!;
+      const pairing = `${task.entity_type ?? ''}\u0000${task.local_id ?? ''}`;
+      const prior = seen.get(task.external_id);
+      const sameExternal = storedLinks.find((l) => l.external_id === task.external_id);
+      const sameLocal = task.local_id ? storedLinks.find((l) => l.entity_type === (task.entity_type ?? 'task') && l.local_id === task.local_id) : undefined;
+      if (prior !== undefined && prior === pairing) { duplicates += 1; items.push({ row: i + 1, status: 'duplicate', external_id: task.external_id }); continue; }
+      if (prior !== undefined || (sameExternal && task.local_id && sameExternal.local_id !== task.local_id) || (sameLocal && sameLocal.external_id !== task.external_id)) {
+        conflicts += 1; items.push({ row: i + 1, status: 'conflict', external_id: task.external_id }); continue;
+      }
+      seen.set(task.external_id, pairing); tasks.push(task);
+      items.push({ row: i + 1, status: sameExternal ? 'existing' : 'new', external_id: task.external_id });
+    }
+    const classified = { template: b.template, version: b.version, provider, project_key: projectKey,
+      requires_confirmation: b.mode !== 'apply' || !b.confirm,
+      previewed: items.filter((x) => x.status === 'new').length, existing: items.filter((x) => x.status === 'existing').length,
+      duplicates, conflicts, items };
+    if (b.mode === 'preview') return { ...classified, mode: 'preview', imported: 0 };
+    if (!b.confirm) return { ...classified, mode: 'apply', status: 'confirmation_required', imported: 0 };
+    if (conflicts > 0) return { ...classified, mode: 'apply', status: 'refused', imported: 0 };
+    const rest: Record<string, unknown> = { ...b };
+    delete rest.confirm;
+    const payload = { ...rest, tasks, provider, project_key: projectKey };
+    const applied = await this.door(Prisma.sql`SELECT schedule_import_apply(${JSON.stringify(payload)}::jsonb, ${b.reason}::text) AS r`);
+    return { ...applied, ...classified, mode: 'apply' };
+  }
+
+  /** Exports the linked schedule: posts it to the provider API when one is configured, else returns the payload for file download. */
+  async exportSchedule(raw: unknown): Promise<Json> {
+    const b = parse(pushBody, raw);
+    const { provider, projectKey, config, secret } = await this.scheduleSetting();
+    const run = await this.door(Prisma.sql`SELECT schedule_run_start(${provider}::text, ${projectKey}::text, 'export'::text, NULL::text, ${b.reason}::text) AS r`);
+    const payload = await this.door(Prisma.sql`SELECT schedule_export_json(${provider}::text, ${projectKey}::text) AS r`);
+    // Item 83 EVM link: the export carries the earned-value status of every linked
+    // site (pmo_evm_status, migration 9923) unless the admin turned it off in
+    // Settings (evm_in_export). Imported planned dates feed the same EVM doors.
+    if (config.evm_in_export !== false) {
+      const links = await this.listScheduleLinks();
+      const siteIds = [...new Set(((links.items as Json[] | undefined) ?? [])
+        .filter((l) => l.entity_type === 'site' && typeof l.local_id === 'string')
+        .map((l) => l.local_id as string))].slice(0, 200);
+      const evm: Json[] = [];
+      for (const siteId of siteIds) {
+        try {
+          const st = await this.door(Prisma.sql`SELECT pmo_evm_status(${siteId}::uuid) AS r`);
+          evm.push({ site_id: siteId, ...st });
+        } catch { evm.push({ site_id: siteId, available: false }); }
+      }
+      payload.evm = evm;
+    }
+    const baseUrl = typeof config.base_url === 'string' ? config.base_url : '';
+    if (!baseUrl) {
+      const marked = await this.door(Prisma.sql`SELECT schedule_run_mark(${run.id as string}::uuid, 'processed'::text, 'export payload returned for file download'::text, NULL::jsonb) AS r`);
+      return { ...run, ...marked, payload };
+    }
+    const url = baseUrl.replace(/\/$/, '');
+    const bad = await checkWebhookUrl(url);
+    let error: string | null = bad ? `provider URL refused: ${bad}` : null;
+    if (!error) {
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${secret}` },
+          body: JSON.stringify(payload),
+          signal: AbortSignal.timeout(30_000),
+          redirect: 'error',
+        });
+        if (!res.ok) error = `provider answered ${res.status}`;
+      } catch {
+        error = 'provider request failed';
+      }
+    }
+    const marked = await this.door(Prisma.sql`SELECT schedule_run_mark(${run.id as string}::uuid,
+      ${error ? 'failed' : 'sent'}::text, ${error ?? 'exported'}::text, NULL::jsonb) AS r`);
+    return { ...run, ...marked };
+  }
+
+  // ---- Release management (FT-43) ----
+  async listReleases(): Promise<Json> {
+    return this.door(Prisma.sql`SELECT releases_json() AS r`);
+  }
+
+  async releaseHub(): Promise<Json> {
+    return this.door(Prisma.sql`SELECT release_hub_json() AS r`);
+  }
+
+  async createRelease(raw: unknown): Promise<Json> {
+    const b = parse(releaseBody, raw);
+    return this.door(Prisma.sql`SELECT release_save(${JSON.stringify(b)}::jsonb, ${b.reason}::text) AS r`);
+  }
+
+  async updateRelease(id: string, raw: unknown): Promise<Json> {
+    parse(z.string().uuid(), id);
+    const b = parse(releaseBody, raw);
+    return this.door(Prisma.sql`SELECT release_save(${JSON.stringify({ ...b, id })}::jsonb, ${b.reason}::text) AS r`);
+  }
+
+  async saveReleaseItem(id: string, raw: unknown): Promise<Json> {
+    parse(z.string().uuid(), id);
+    const b = parse(releaseItemBody, raw);
+    const payload = { ...b, release_id: id };
+    return this.door(Prisma.sql`SELECT release_item_save(${JSON.stringify(payload)}::jsonb, ${b.reason}::text) AS r`);
+  }
+
 }
 
 

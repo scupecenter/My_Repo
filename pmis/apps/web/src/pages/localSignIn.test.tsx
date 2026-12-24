@@ -819,7 +819,7 @@ describe('hybrid mode list', () => {
       'POST /settings/integrations/self-healing/dlq/replay', 'POST /settings/integrations/self-healing/circuit-resets',
       'POST /settings/integrations/self-healing/runs', 'POST /integrations/feedback/:channel', 'POST /inbound/:code/files',
       'POST /inbound/:code', 'GET /settings/integrations/external', 'PUT /settings/integrations/external/:kind',
-      'POST /settings/integrations/external/:kind/sync/links', 'GET /settings/integrations/external/:kind/sync/links', 'POST /settings/integrations/external/:kind/sync/links/:id/push',
+      'POST /settings/integrations/external/:kind/sync/links', 'GET /settings/integrations/external/:kind/sync/links', 'POST /settings/integrations/external/:kind/sync/links/:id/push', 'POST /settings/integrations/external/schedule/links', 'GET /settings/integrations/external/schedule/links', 'GET /settings/integrations/external/schedule/import-template', 'POST /settings/integrations/external/schedule/import', 'POST /settings/integrations/external/schedule/export',
       'POST /settings/integrations/external/slack/notify', 'POST /settings/integrations/external/slack/test-connection', 'GET /settings/integrations/external/slack/messages', 'POST /integrations/slack/events',
       'POST /settings/integrations/external/teams/notify', 'GET /settings/integrations/external/teams/messages',
       'POST /settings/integrations/external/:kind/files/test',

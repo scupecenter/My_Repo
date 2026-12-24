@@ -1,7 +1,7 @@
 import { PlugZap } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useExternalIntegrations, useGoogleMeetTest, useM365Copy, useM365CreateFolder, useM365DefaultFolders, useM365DeleteItem, useM365Download, useM365Invite, useM365Items, useM365Libraries, useM365LinkDecision, useM365Links, useM365OAuthCallback, useM365OAuthStart, useM365Permissions, useM365ProcessQueue, useM365Roundtrip, useM365ShareLink, useM365Status, useM365Synchronization, useM365Test, useM365Upload, useSaveExternalIntegration, useSlackMessages, useSlackNotify, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting, useTeamsSubscriptions, useGoogleMeetImported, useGoogleMeetOauthStart, useGoogleMeetSync } from '@/api/settings';
+import { useExternalIntegrations, useGoogleMeetTest, useM365Copy, useM365CreateFolder, useM365DefaultFolders, useM365DeleteItem, useM365Download, useM365Invite, useM365Items, useM365Libraries, useM365LinkDecision, useM365Links, useM365OAuthCallback, useM365OAuthStart, useM365Permissions, useM365ProcessQueue, useM365Roundtrip, useM365ShareLink, useM365Status, useM365Synchronization, useM365Test, useM365Upload, useSaveExternalIntegration, useScheduleLinks, useSaveScheduleLink, useImportSchedule, useExportSchedule, useSlackMessages, useSlackNotify, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting, useTeamsSubscriptions, useGoogleMeetImported, useGoogleMeetOauthStart, useGoogleMeetSync } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -140,6 +140,15 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
   onedrive: m365Fields([
     { key: 'user_principal_name', label: 'extint.user_principal_name', type: 'text' },
   ]),
+  schedule: [
+    { key: 'schedule_provider', label: 'extint.schedule_provider', type: 'select', options: [{ value: 'ms_project', label: 'extint.provider_ms_project' }, { value: 'p6', label: 'extint.provider_p6' }] },
+    { key: 'project_key', label: 'extint.project_key', type: 'text' },
+    { key: 'base_url', label: 'extint.base_url', type: 'text' },
+    { key: 'file_format', label: 'extint.file_format', type: 'select', options: [{ value: 'mpp', label: 'MPP' }, { value: 'xml', label: 'XML' }, { value: 'xer', label: 'XER' }] },
+    { key: 'direction', label: 'extint.direction', type: 'select', options: DIRECTION_OPTIONS },
+    { key: 'sync_interval_minutes', label: 'extint.sync_interval_minutes', type: 'number' },
+    { key: 'evm_in_export', label: 'extint.evm_in_export', type: 'bool' },
+  ],
   // __MORE_KIND_FIELDS__
   slack: [
     { key: 'channel', label: 'extint.channel', type: 'text' },
@@ -777,12 +786,156 @@ function GoogleMeetActivity() {
   );
 }
 
+function TextField({ label, value, onChange, required, type, wide }: { label: string; value: string; onChange: (v: string) => void; required?: boolean; type?: string; wide?: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <label className={wide ? 'block text-sm sm:col-span-2' : 'block text-sm'}>
+      <span className="mb-1 block font-medium">{t(label)}</span>
+      <input className="input w-full" type={type} value={value} onChange={(e) => onChange(e.target.value)} required={required} />
+    </label>
+  );
+}
+
+function SelectField({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: { value: string; label: string }[] }) {
+  const { t } = useTranslation();
+  return (
+    <label className="block text-sm">
+      <span className="mb-1 block font-medium">{t(label)}</span>
+      <select className="input w-full" value={value} onChange={(e) => onChange(e.target.value)}>
+        {options.map((o) => <option key={o.value} value={o.value}>{t(o.label)}</option>)}
+      </select>
+    </label>
+  );
+}
+
+const DIRECTION_OPTIONS = [
+  { value: 'two_way', label: 'extint.dir_two_way' },
+  { value: 'inbound', label: 'extint.dir_inbound' },
+  { value: 'outbound', label: 'extint.dir_outbound' },
+];
+
+function LinksSection({ empty, children }: { empty: boolean; children: ReactNode }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <h4 className="mt-4 font-semibold">{t('extint.links')}</h4>
+      {empty ? <p className="text-sm text-mute">{t('extint.empty_links')}</p> : <ul className="mt-2 divide-y divide-border">{children}</ul>}
+    </>
+  );
+}
+
+function ScheduleActivity({ ar }: { ar: boolean }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const links = useScheduleLinks();
+  const saveLink = useSaveScheduleLink();
+  const imp = useImportSchedule();
+  const exp = useExportSchedule();
+  const [entity, setEntity] = useState('task');
+  const [localId, setLocalId] = useState('');
+  const [extId, setExtId] = useState('');
+  const [wbs, setWbs] = useState('');
+  const [direction, setDirection] = useState('two_way');
+  const [reasonOpen, setReasonOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [tasksJson, setTasksJson] = useState('');
+  const [fileRef, setFileRef] = useState('');
+  const [importProvider, setImportProvider] = useState('ms_project');
+  const [importProject, setImportProject] = useState('');
+  const [importMode, setImportMode] = useState<'preview' | 'apply'>('preview');
+  const [importResult, setImportResult] = useState<Awaited<ReturnType<typeof imp.mutateAsync>> | null>(null);
+  const [exportPayload, setExportPayload] = useState<string | null>(null);
+  if (!links.data) return <QueryFallback queries={[links]} testid="schedule-links-loading" />;
+  return (
+    <div className="rounded border border-border p-3" data-testid="extint-activity-schedule">
+      <h3 className="font-semibold">{t('extint.kind_schedule')}</h3>
+      <form className="mt-2 grid gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); setReasonOpen(true); }}>
+        <SelectField label="extint.entity" value={entity} onChange={setEntity} options={[{ value: 'task', label: 'extint.ent_task' }, { value: 'site', label: 'extint.ent_site' }]} />
+        <TextField label="extint.local_id" value={localId} onChange={setLocalId} required />
+        <TextField label="extint.external_id" value={extId} onChange={setExtId} required />
+        <TextField label="extint.wbs" value={wbs} onChange={setWbs} />
+        <SelectField label="extint.direction" value={direction} onChange={setDirection} options={DIRECTION_OPTIONS} />
+        <div className="flex items-end justify-end">
+          <button className="btn btn-primary" type="submit" disabled={!localId || !extId || saveLink.isPending}>{t('extint.new_link')}</button>
+        </div>
+      </form>
+      {saveLink.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(saveLink.error, t)}</p>}
+      <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.new_link')} testid="extint-schedule-link" onSubmit={async (reason) => {
+        await saveLink.mutateAsync({ entity_type: entity, local_id: localId, external_id: extId, wbs: wbs || undefined, direction, reason });
+        toast(t('settings.audited'));
+        setReasonOpen(false);
+      }} />
+      <LinksSection empty={links.data.items.length === 0}>
+        {links.data.items.map((l) => (
+          <li key={l.id} className="py-2 text-sm">
+            <span className="font-medium">{l.external_id}</span>
+            <span className="text-mute"> · {l.entity_type} · {l.wbs ?? ''} · {l.direction} · {l.status}</span>
+          </li>
+        ))}
+      </LinksSection>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button className="btn btn-secondary" onClick={() => { setImportMode('preview'); setImportOpen(true); }}>{t('ui.preview')}</button>
+        <button className="btn btn-secondary" onClick={() => { setImportMode('apply'); setImportOpen(true); }}>{t('extint.import')}</button>
+        <button className="btn btn-secondary" onClick={() => setExportOpen(true)}>{t('extint.export')}</button>
+      </div>
+      {imp.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(imp.error, t)}</p>}
+      {exp.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(exp.error, t)}</p>}
+      {importResult && (
+        <div className="mt-2 text-sm" role="status" data-testid="extint-schedule-import-result">
+          <p>{importResult.provider} · {importResult.project_key} · {importResult.mode} · {importResult.status ?? ''}</p>
+          <p>{t('ui.preview')}: {importResult.previewed ?? 0} · {importResult.existing ?? 0} · {t('registers.duplicate')}: {importResult.duplicates ?? 0} · {t('tmap.review_status_conflict')}: {importResult.conflicts ?? 0}</p>
+          {(importResult.items ?? []).length > 0 && (<ul className="mt-1 list-disc ps-5">{(importResult.items ?? []).map((x) => <li key={x.row}>{x.row}: {x.external_id} · {x.status}</li>)}</ul>)}
+        </div>
+      )}
+      <FormDialog open={importOpen} onClose={() => setImportOpen(false)} title={importMode === 'preview' ? t('ui.preview') : t('extint.import')} testid="extint-schedule-import" onSubmit={async (reason) => {
+        let tasks: unknown[];
+        try { tasks = JSON.parse(tasksJson || '[]') as unknown[]; } catch { throw new Error('Invalid JSON'); }
+        setImportResult(await imp.mutateAsync({ template: 'schedule-import', version: 1, provider: importProvider, project_key: importProject, mode: importMode, confirm: importMode === 'apply', tasks, file_ref: fileRef || undefined, reason }));
+        toast(t('settings.audited'));
+        setImportOpen(false);
+      }}>
+        <SelectField label="extint.schedule_provider" value={importProvider} onChange={setImportProvider} options={[{ value: 'ms_project', label: 'extint.provider_ms_project' }, { value: 'p6', label: 'extint.provider_p6' }]} />
+        <TextField label="extint.project_key" value={importProject} onChange={setImportProject} required />
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.tasks_json')}</span>
+          <textarea className="input w-full" rows={6} value={tasksJson} onChange={(e) => setTasksJson(e.target.value)} />
+        </label>
+        <TextField label="extint.file_ref" value={fileRef} onChange={setFileRef} />
+      </FormDialog>
+      <FormDialog open={exportOpen} onClose={() => setExportOpen(false)} title={t('extint.export')} testid="extint-schedule-export" onSubmit={async (reason) => {
+        const res = await exp.mutateAsync({ reason });
+        if (res.payload) setExportPayload(JSON.stringify(res.payload, null, 2));
+        toast(t('settings.audited'));
+        setExportOpen(false);
+      }} />
+      {exportPayload && (
+        <pre className="mt-2 max-h-64 overflow-auto rounded bg-surface-muted p-2 text-xs">{exportPayload}</pre>
+      )}
+      <h4 className="mt-4 font-semibold">{t('extint.runs')}</h4>
+      {links.data.runs.length === 0 ? (
+        <p className="text-sm text-mute">{t('extint.empty_runs')}</p>
+      ) : (
+        <ul className="mt-2 divide-y divide-border">
+          {links.data.runs.map((r) => (
+            <li key={r.id} className="py-2 text-sm">
+              <span className="font-medium">{r.direction}</span>
+              <span className="text-mute"> · {r.status} · {fmtDateTime(r.received_at, ar ? 'ar' : 'en')}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function KindActivity({ kind, ar, item }: { kind: string; ar: boolean; item?: ExtIntegrationSetting }) {
   if (kind === 'teams') return <TeamsActivity ar={ar} />;
   if (kind === 'sharepoint' || kind === 'onedrive') return <M365Activity kind={kind} ar={ar} item={item} />;
   if (kind === 'zoom') return <ZoomActivity ar={ar} />;
   if (kind === 'slack') return <SlackActivity ar={ar} />;
   if (kind === 'google_meet') return <GoogleMeetActivity />;
+  if (kind === 'schedule') return <ScheduleActivity ar={ar} />;
   // __MORE_ACTIVITIES__
   return null;
 }
