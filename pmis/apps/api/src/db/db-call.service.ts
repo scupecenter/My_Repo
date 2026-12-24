@@ -304,3 +304,17 @@ export async function resolveAskPortfolioId(
     SELECT public.ask_portfolio_scope(${scope.project_id ?? null}::uuid, ${scope.portfolio_id ?? null}::uuid)::text AS portfolio_id`);
   return rows[0]?.portfolio_id ?? null;
 }
+
+/** Item 131: the `source:id` keys of these records that belong to the
+ * portfolio, from the ask_portfolio_record_keys definer door (999694),
+ * which re-proves portfolio membership for the signed-in actor. */
+export async function askPortfolioRecordKeys(
+  tx: AskProjectQueryTx,
+  portfolioId: string,
+  records: readonly AskProjectScopedRecord[],
+): Promise<Set<string>> {
+  if (!records.length) return new Set();
+  const rows = await tx.$queryRaw<{ k: string[] | null }[]>(Prisma.sql`
+    SELECT public.ask_portfolio_record_keys(${portfolioId}::uuid, ${records.map((r) => r.id)}::text[]) AS k`);
+  return new Set(rows[0]?.k ?? []);
+}

@@ -11,8 +11,8 @@ import { AiReaderService, kindParam, type AiRecordView } from "./ai-reader.servi
 import { redactText } from "./ai.client";
 import type { AiSource } from "./ai-features.service";
 import { applyContext, askContextBody, buildBundle, clarificationFor, type AskBundle, type AskContext } from "./ai-ask-bundle";
-import { ASK_MAX_QUESTION_CHARS, askAuditContext, assertAskEnabled, assertDailyCap, assertQuestionWithinCap, filterToAskProjectScope, resolveAskCaps, type AskCaps } from "../ask/ask-contract";
-import { askProjectRecordKeys, assertAskCallerInternal, assertAskProjectScope, resolveAskPortfolioId } from "../db/db-call.service";
+import { ASK_MAX_QUESTION_CHARS, askAuditContext, assertAskEnabled, assertDailyCap, assertQuestionWithinCap, filterToAskPortfolioScope, filterToAskProjectScope, resolveAskCaps, type AskCaps } from "../ask/ask-contract";
+import { askPortfolioRecordKeys, askProjectRecordKeys, assertAskCallerInternal, assertAskProjectScope, resolveAskPortfolioId } from "../db/db-call.service";
 import { TRAINING_CATALOG, gradeTrainingQuiz, publicTrainingModule, trainingProgress, trainingServeGate } from "./training-sandbox";
 import { AiRegistry81Service } from "./ai-registry81.service";
 import { citationInstruction, type Ai81Verdict } from "./ai-registry81.rules";
@@ -224,6 +224,12 @@ export class AiAskService {
     return filterToAskProjectScope(records, await askProjectRecordKeys(this.db.tx, projectId, records));
   }
 
+  /** Item 131: keep only the records that belong to the portfolio. */
+  private async scopeToPortfolio<T extends { kind: string; id: string }>(portfolioId: string, records: T[]): Promise<T[]> {
+    if (!records.length) return records;
+    return filterToAskPortfolioScope(records, await askPortfolioRecordKeys(this.db.tx, portfolioId, records));
+  }
+
   /** AI-11.01: approved simulation training modules for the caller, behind
    * the same ask gate (mode, ask switch, ai view right). Correct options
    * never leave the server; grading is server-side only. */
@@ -338,10 +344,12 @@ export class AiAskService {
           ...(portfolioId ? { portfolio_id: portfolioId } : {}),
           selection: projectId
             ? await this.scopeToProject(projectId, verified.context.selection)
-            : verified.context.selection,
+            : portfolioId
+              ? await this.scopeToPortfolio(portfolioId, verified.context.selection)
+              : verified.context.selection,
         }
       : verified.context;
-    const selected = projectId ? await this.scopeToProject(projectId, verified.selected) : verified.selected;
+    const selected = projectId ? await this.scopeToProject(projectId, verified.selected) : portfolioId ? await this.scopeToPortfolio(portfolioId, verified.selected) : verified.selected;
     const state: Record<string, unknown> = { ...(session?.state ?? {}), ...(context ? { context } : {}) };
     if (b.clarification_answer) state.clarification_answer = b.clarification_answer;
 
@@ -404,6 +412,7 @@ export class AiAskService {
     // hits alike): a kind outside the list never reaches the prompt or the sources.
     if (tuning.scope_kinds.length) records = records.filter((r) => tuning.scope_kinds.includes(r.kind));
     if (projectId) records = await this.scopeToProject(projectId, records);
+    else if (portfolioId) records = await this.scopeToPortfolio(portfolioId, records);
     if (tuning.max_records > 0) records = records.slice(0, tuning.max_records);
 
     // The ONE answer engine: this door keeps its shell (AI gate, session

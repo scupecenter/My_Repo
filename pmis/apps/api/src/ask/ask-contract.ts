@@ -187,3 +187,14 @@ export function filterToAskProjectScope<T extends AskProjectScopedRecord>(
     return source !== undefined && inProject.has(`${source}:${r.id}`);
   });
 }
+
+/** Portfolio scope (item 131): the same record-kind mapping as the project
+ * scope -- a record belongs to a portfolio only through its site's project;
+ * global kinds never pass. Keys come from the ask_portfolio_record_keys
+ * definer door, so one portfolio's records never reach another's answer. */
+export function filterToAskPortfolioScope<T extends AskProjectScopedRecord>(
+  records: readonly T[],
+  inPortfolio: ReadonlySet<string>,
+): T[] {
+  return filterToAskProjectScope(records, inPortfolio);
+}

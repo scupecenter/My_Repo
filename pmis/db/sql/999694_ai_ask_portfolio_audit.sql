@@ -63,6 +63,50 @@ BEGIN
   RETURN v_portfolio;
 END $$;
 
+-- Which of the given record ids belong to the portfolio, as source:id keys
+-- (the PMO39 project-scope mapping, one level up): a record belongs only
+-- through its site's project; global kinds have no key and never pass.
+-- Membership is re-proven through ask_portfolio_scope for the actor.
+CREATE OR REPLACE FUNCTION public.ask_portfolio_record_keys(p_portfolio uuid, p_ids text[])
+RETURNS text[]
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  PERFORM public.ask_portfolio_scope(NULL, p_portfolio);
+  RETURN coalesce((
+    SELECT array_agg(k) FROM (
+      SELECT 'site:' || s.id::text AS k FROM public.sites s
+        JOIN public.pmo_portfolio_projects pp ON pp.project_id = s.project_id
+        WHERE pp.portfolio_id = p_portfolio AND s.id::text = ANY (p_ids)
+      UNION
+      SELECT 'register:' || r.id::text FROM public.register_records r
+        JOIN public.sites s ON s.id = r.site_id
+        JOIN public.pmo_portfolio_projects pp ON pp.project_id = s.project_id
+        WHERE pp.portfolio_id = p_portfolio AND r.id::text = ANY (p_ids)
+      UNION
+      SELECT 'register:' || r.entity_id::text FROM public.register_records r
+        JOIN public.sites s ON s.id = r.site_id
+        JOIN public.pmo_portfolio_projects pp ON pp.project_id = s.project_id
+        WHERE pp.portfolio_id = p_portfolio AND r.entity_id::text = ANY (p_ids)
+      UNION
+      SELECT 'document:' || f.id::text FROM public.document_files f
+        JOIN public.document_slots sl ON sl.id = f.slot_id
+        JOIN public.sites s ON s.id = sl.site_id
+        JOIN public.pmo_portfolio_projects pp ON pp.project_id = s.project_id
+        WHERE pp.portfolio_id = p_portfolio AND f.id::text = ANY (p_ids)
+      UNION
+      SELECT 'task:' || t.id::text FROM public.task_instances t
+        JOIN public.sites s ON s.id = t.site_id
+        JOIN public.pmo_portfolio_projects pp ON pp.project_id = s.project_id
+        WHERE pp.portfolio_id = p_portfolio AND t.id::text = ANY (p_ids)
+      UNION
+      SELECT 'snag:' || sg.id::text FROM public.snags sg
+        JOIN public.sites s ON s.id = sg.site_id
+        JOIN public.pmo_portfolio_projects pp ON pp.project_id = s.project_id
+        WHERE pp.portfolio_id = p_portfolio AND sg.id::text = ANY (p_ids)
+    ) keys
+  ), '{}'::text[]);
+END $$;
+
 ALTER TABLE public.ai_calls
   ADD COLUMN IF NOT EXISTS portfolio_id uuid
     REFERENCES public.pmo_portfolios (id) ON DELETE SET NULL;
@@ -102,7 +146,7 @@ BEGIN
 END $$;
 
 DO $$ DECLARE f text; r text; BEGIN
-  FOREACH f IN ARRAY ARRAY['ask_portfolio_scope(uuid,uuid)', 'ai_call_trace(uuid,jsonb)'] LOOP
+  FOREACH f IN ARRAY ARRAY['ask_portfolio_scope(uuid,uuid)', 'ask_portfolio_record_keys(uuid,text[])', 'ai_call_trace(uuid,jsonb)'] LOOP
     EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);

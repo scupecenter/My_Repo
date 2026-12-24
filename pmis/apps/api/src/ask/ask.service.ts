@@ -15,8 +15,8 @@ import { FilterCatalogService } from '../views/filter-catalog.service';
 import { SearchService } from '../search/search.service';
 import { SyslogService } from '../auth/syslog.service';
 import { resolveAsk, type AskIntent } from './ask-intents';
-import { ASK_MAX_QUESTION_CHARS, askAuditContext, assertAskConfirmedNotProjectScoped, assertAskEnabled, assertDailyCap, assertQuestionWithinCap, filterToAskProjectScope, resolveAskCaps, type AskDoorId } from './ask-contract';
-import { askProjectRecordKeys, assertAskCallerInternal, assertAskProjectScope, resolveAskPortfolioId } from '../db/db-call.service';
+import { ASK_MAX_QUESTION_CHARS, askAuditContext, assertAskConfirmedNotProjectScoped, assertAskEnabled, assertDailyCap, assertQuestionWithinCap, filterToAskPortfolioScope, filterToAskProjectScope, resolveAskCaps, type AskDoorId } from './ask-contract';
+import { askPortfolioRecordKeys, askProjectRecordKeys, assertAskCallerInternal, assertAskProjectScope, resolveAskPortfolioId } from '../db/db-call.service';
 import { modelPayload, parseModelReply, type GeneratedQuery } from './ask-model';
 import {
   compareExport, compareItems, convertProposal, glossaryExport, glossaryMatches, multiStepPlan,
@@ -845,9 +845,18 @@ export class AskService extends DoorService {
     const scopedRead = cfg.scope_kinds.length
       ? { ...rawRead, records: rawRead.records.filter((r) => cfg.scope_kinds.includes(r.kind)) }
       : rawRead;
-    const read = cfg.max_records > 0
+    const cappedRead = cfg.max_records > 0
       ? { ...scopedRead, records: scopedRead.records.slice(0, cfg.max_records) }
       : scopedRead;
+    // Item 131 portfolio isolation: under a portfolio scope (no single
+    // project named) only that portfolio's projects' records may reach
+    // the prompt or be cited; global kinds are excluded fail-closed.
+    const read = portfolioId && !projectId
+      ? { ...cappedRead, records: filterToAskPortfolioScope(
+          cappedRead.records,
+          await askPortfolioRecordKeys(this.db.tx, portfolioId, cappedRead.records),
+        ) }
+      : cappedRead;
     const sources = sourcesOf(read.records);
     if (read.records.length === 0) {
       const text = lang === 'ar'
