@@ -22591,6 +22591,68 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/automation-tower:
+    get:
+      tags: [settings]
+      operationId: getAutomationTower
+      summary: Automation Control Tower read model (99962)
+      description: Loops, jobs, connectors, escalation, health and the four rule engines on one screen. System Admin or admin.settings view.
+      responses:
+        '200': {description: The tower., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/automation-tower/settings:
+    put:
+      tags: [settings]
+      operationId: saveAutomationTowerSettings
+      summary: Save unified rule-engine switches, priorities and silent-failure thresholds (admin.settings edit, reason, audited)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [reason, settings], properties: {reason: {type: string, minLength: 3, maxLength: 1000}, settings: {type: object, additionalProperties: true}}}}}
+      responses:
+        '200': {description: The saved settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/automation-tower/jobs/toggle:
+    post:
+      tags: [settings]
+      operationId: toggleAutomationTowerJob
+      summary: Switch a registered job or loop on or off (admin.settings edit, reason, audited)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [reason, code, is_active], properties: {reason: {type: string, minLength: 3, maxLength: 1000}, code: {type: string}, is_active: {type: boolean}}}}}
+      responses:
+        '200': {description: The updated job., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/automation-tower/jobs/retries:
+    post:
+      tags: [settings]
+      operationId: retryAutomationTowerJob
+      summary: Retry a registered job now (admin.settings edit, reason, audited)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [reason, code], properties: {reason: {type: string, minLength: 3, maxLength: 1000}, code: {type: string}}}}}
+      responses:
+        '200': {description: The retry result., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/automation-tower/silent-scan:
+    post:
+      tags: [settings]
+      operationId: runAutomationTowerSilentScan
+      summary: Run the silent-failure scan now (admin.settings edit, reason, audited)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [reason], properties: {reason: {type: string, minLength: 3, maxLength: 1000}}}}}
+      responses:
+        '200': {description: The scan result., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/automation-flows:
     get:
       tags: [settings]
