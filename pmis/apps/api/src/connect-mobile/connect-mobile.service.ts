@@ -20,6 +20,7 @@ import {
 import { MobilePushService } from './mobile-push.service';
 import { StorageService } from '../documents/storage.service';
 import { classifyBuildToken } from '../security-completion/build-dispatch-policy';
+import { narrowInterfacesForExternal } from './mobile-role-companion.rules';
 
 // Connect Mobile (migration 9732, contract 0.15.9732): the full settings contract of the Connect Mobile module,
 // behind mobile.features (off by default), edited from the one Settings > Connect > Mobile screen. Capacitor is
@@ -449,7 +450,7 @@ export class ConnectMobileService {
    * metadata the full settings state carries. Defaults mirror the contract
    * (all interfaces off) when nothing is stored yet.
    */
-  async interfaceState(): Promise<Record<string, unknown>> {
+  async interfaceState(auth: AuthContext): Promise<Record<string, unknown>> {
     const state = await this.featuresState();
     const settings = (state.settings ?? {}) as Record<string, unknown>;
     const section = (name: string): Record<string, unknown> => {
@@ -459,7 +460,12 @@ export class ConnectMobileService {
     return {
       enabled: settings.enabled === true || state.enabled === true,
       kill_switch: settings.killSwitch === true,
-      interfaces: section('interfaces'),
+      // External isolation: a guest/external principal only ever learns
+      // the contractor interface; staff keep the full narrow projection.
+      interfaces: narrowInterfacesForExternal(
+        section('interfaces'),
+        !!auth.state.guest || auth.state.externalGuest,
+      ),
       employee: section('employee'),
       connect: section('connect'),
       notifications: { pushEnabled: section('notifications').pushEnabled === true },

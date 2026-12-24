@@ -204,3 +204,25 @@ export function sanitizePushPayload(payload: Record<string, unknown>): {
     recordId: typeof payload.recordId === 'string' ? payload.recordId : '',
   };
 }
+
+/**
+ * External isolation for the interface read (items 105, 113): a guest or
+ * external-channel principal learns only the contractor interface that
+ * applies to them, never the field/reviewer/executive configuration.
+ * Staff principals keep the full narrow projection; their own interface
+ * is still resolved from role assignments and permissions, and every
+ * tab is re-checked against them in the shell.
+ */
+export function narrowInterfacesForExternal(
+  interfaces: Record<string, unknown>,
+  external: boolean,
+): Record<string, unknown> {
+  if (!external) return interfaces;
+  const contractor = interfaces.contractor;
+  return {
+    contractor:
+      contractor !== null && typeof contractor === 'object'
+        ? contractor
+        : {},
+  };
+}

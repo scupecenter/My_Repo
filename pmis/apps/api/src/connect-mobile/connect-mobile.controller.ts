@@ -15,8 +15,8 @@ export class ConnectMobileController {
 
   /** Which role interface applies to the caller (narrow projection; guests may read it too). */
   @Get('connect-mobile/interface')
-  interfaceState() {
-    return this.mobile.interfaceState();
+  interfaceState(@Auth() auth: AuthContext) {
+    return this.mobile.interfaceState(auth);
   }
 
   @Post('connect-mobile/push/register')

@@ -5,6 +5,7 @@ import {
   authorizeExecutiveDecision,
   authorizeMobileRecord,
   interfaceForPrincipal,
+  narrowInterfacesForExternal,
   outboxDedupeKey,
   sanitizePushPayload,
   withinQcGeofence,
@@ -189,4 +190,18 @@ test('QC geofence, push sanitization and Outbox dedupe (items 109, 110, 115)', (
     outboxDedupeKey('mobile.offline.applied', 'task-1', 'key-1'),
     'mobile.offline.applied:task-1:key-1',
   );
+});
+
+test('external interface read is narrowed to contractor only (items 105, 113)', () => {
+  const interfaces = {
+    field: { enabled: true },
+    contractor: { enabled: true, startRoute: '/portal' },
+    reviewer: { enabled: true },
+    executive: { enabled: true },
+  };
+  assert.deepEqual(narrowInterfacesForExternal(interfaces, true), {
+    contractor: { enabled: true, startRoute: '/portal' },
+  });
+  assert.deepEqual(narrowInterfacesForExternal({}, true), { contractor: {} });
+  assert.equal(narrowInterfacesForExternal(interfaces, false), interfaces);
 });
