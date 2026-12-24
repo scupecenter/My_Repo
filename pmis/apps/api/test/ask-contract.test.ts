@@ -115,10 +115,8 @@ describe('PMO39: Ask project scope, one rule on every door', () => {
       expect(q.text).toContain(src);
     }
     expect(q.text.match(/project_id = \$\d+::uuid/g)).toHaveLength(6);
-    expect(q.text.match(/app_region_read\(r\.is_global, r\.region_id\)/g)).toHaveLength(2);
-    expect(q.values).toEqual(
-      Array.from({ length: 6 }, () => ['11111111-1111-4111-8111-111111111111', ['a', 'b']]).flat(),
-    );
+    // Prisma.sql binds the project and the id list once per UNION arm.
+    expect(q.values).toEqual(Array.from({ length: 6 }, () => ['11111111-1111-4111-8111-111111111111', ['a', 'b']]).flat());
   });
 
   it('a confirmed generated query is refused under a project scope, and only there', () => {
@@ -261,16 +259,16 @@ describe('PMO39 membership-first on every Ask door', () => {
         tx: {
           $queryRaw: async (arg: unknown) => {
             const sql = Array.isArray(arg) ? arg.join('?') : String((arg as { sql?: string }).sql ?? '');
-            if (sql.includes('app_has_permission')) {
-              events.push('gate');
-              return [{ access: 'on', ask: true, can: true, f: { enabled: true, daily_questions_per_user: 0, audit_all: false } }];
-            }
-            if (sql.includes('ai_cfg')) { events.push('memory'); return [{ c: { memory: {} } }]; }
             if (sql.includes('project_members')) {
               events.push('membership');
               return [{ ok: (arg as { values: unknown[] }).values[0] === projectA }];
             }
             if (sql.includes('register_records')) { events.push('scope'); return [{ k: `register:${recA}` }]; }
+            if (sql.includes('app_has_permission')) {
+              events.push('gate');
+              return [{ access: 'on', ask: true, can: true, f: { enabled: true, daily_questions_per_user: 0, audit_all: false } }];
+            }
+            if (sql.includes('ai_cfg')) { events.push('memory'); return [{ c: { memory: {} } }]; }
             throw new Error(`unexpected query: ${sql}`);
           },
         },

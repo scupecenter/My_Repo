@@ -10,7 +10,7 @@ import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { FeatureSettingsService } from '../platform/feature-settings.service';
 import { callAskBridge, type AskBridgeFn, type AskBridgeResult } from './connect-ask-bridge';
-import { ASK_DOORS, ASK_MAX_QUESTION_CHARS, askAuditContext, assertAskEnabled, assertQuestionWithinCap, resolveAskCaps, type AskCaps } from '../ask/ask-contract';
+import { ASK_DOORS, ASK_MAX_QUESTION_CHARS, askAuditContext, assertAskEnabled, assertDailyCap, assertQuestionWithinCap, resolveAskCaps, type AskCaps } from '../ask/ask-contract';
 import { assertAskProjectScope } from '../db/db-call.service';
 
 /** 8080 (design docs/spec/connect-ask.md): the Connect Ask surface consumer. Read-only, per-person and private,
@@ -129,6 +129,10 @@ export class ConnectAskService extends FeatureSettingsService {
     const caps = resolveAskCaps(rows[0]?.f);
     assertAskEnabled(caps);
     assertQuestionWithinCap(caps, question);
+    if (caps.daily_questions_per_user > 0) {
+      const used = await this.db.tx.$queryRaw<{ used: number }[]>(Prisma.sql`SELECT public.ask_questions_today() AS used`);
+      assertDailyCap(caps, Number(used[0]?.used ?? 0));
+    }
     return caps;
   }
 

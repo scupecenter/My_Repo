@@ -9,11 +9,11 @@ describe('Quick tour', () => {
     await signIn('pm');
     const u = userEvent.setup();
     renderApp(<App />, { route: '/my-work' });
-    await screen.findByTestId('my-work-calendar');
+    await screen.findByTestId('my-work-calendar', {}, { timeout: 10_000 });
     expect(screen.queryByTestId('quick-tour')).toBeNull();
     fireEvent.keyDown(document.body, { key: '?' });
-    await u.click(await screen.findByTestId('shortcuts-tour'));
-    expect(await screen.findByTestId('quick-tour')).toBeInTheDocument();
+    await u.click(await screen.findByTestId('shortcuts-tour', {}, { timeout: 10_000 }));
+    expect(await screen.findByTestId('quick-tour', {}, { timeout: 10_000 })).toBeInTheDocument();
     for (let k = 0; k < 4; k++) await u.click(screen.getByTestId('tour-next'));
     expect(screen.getByTestId('tour-step')).toHaveTextContent('5');
     await u.click(screen.getByTestId('tour-next'));

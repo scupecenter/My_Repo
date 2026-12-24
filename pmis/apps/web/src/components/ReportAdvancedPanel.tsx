@@ -6,6 +6,7 @@ import {
   type CalculatedField, type CalcOp, type PackRun, type ReportCompare, type ReportLayout, type ReportRun,
 } from '@/api/reports';
 import { Tip } from './Tip';
+import { Select } from '@/components/ui/Select';
 
 function stripEdgeUnderscores(value: string): string {
   let start = 0;
@@ -106,25 +107,25 @@ export function ReportAdvancedPanel(props: {
           <div className="flex flex-wrap items-end gap-2">
             <label>{t('reportAdvanced.calc_name')}<input className="input block" value={label} onChange={(e) => setLabel(e.target.value)} data-testid="rc-calc-name" /></label>
             <label>{t('reportAdvanced.calc_left')}
-              <select className="input block" value={left} onChange={(e) => setLeft(e.target.value)} data-testid="rc-calc-left">
+              <Select className="input block" value={left} onChange={(e) => setLeft(e.target.value)} data-testid="rc-calc-left">
                 <option value="">{t('reportAdvanced.pick')}</option>
                 {numeric.map((c) => <option key={c.code} value={c.code}>{ar ? c.label_ar : c.label_en}</option>)}
-              </select></label>
+              </Select></label>
             <label>{t('reportAdvanced.calc_op')}
-              <select className="input block" value={op} onChange={(e) => setOp(e.target.value as CalcOp)} data-testid="rc-calc-op">
+              <Select className="input block" value={op} onChange={(e) => setOp(e.target.value as CalcOp)} data-testid="rc-calc-op">
                 {OPS.map((o) => <option key={o} value={o}>{t(`reportAdvanced.op.${o}`)}</option>)}
-              </select></label>
+              </Select></label>
             <label>{t('reportAdvanced.calc_right_kind')}
-              <select className="input block" value={rightKind} onChange={(e) => setRightKind(e.target.value as 'column' | 'const')} data-testid="rc-calc-right-kind">
+              <Select className="input block" value={rightKind} onChange={(e) => setRightKind(e.target.value as 'column' | 'const')} data-testid="rc-calc-right-kind">
                 <option value="column">{t('reportAdvanced.calc_column')}</option>
                 <option value="const">{t('reportAdvanced.calc_const')}</option>
-              </select></label>
+              </Select></label>
             {rightKind === 'column' ? (
               <label>{t('reportAdvanced.calc_right')}
-                <select className="input block" value={right} onChange={(e) => setRight(e.target.value)} data-testid="rc-calc-right">
+                <Select className="input block" value={right} onChange={(e) => setRight(e.target.value)} data-testid="rc-calc-right">
                   <option value="">{t('reportAdvanced.pick')}</option>
                   {numeric.map((c) => <option key={c.code} value={c.code}>{ar ? c.label_ar : c.label_en}</option>)}
-                </select></label>
+                </Select></label>
             ) : (
               <label>{t('reportAdvanced.calc_const')}<input className="input block" type="number" value={constant} onChange={(e) => setConstant(e.target.value)} data-testid="rc-calc-const" /></label>
             )}
@@ -137,16 +138,16 @@ export function ReportAdvancedPanel(props: {
           <p className="text-mute">{t('reportAdvanced.layout_hint')}</p>
           <div className="flex flex-wrap gap-2">
             <label>{t('reportAdvanced.orientation')}
-              <select className="input block" value={props.layout.orientation ?? 'landscape'} data-testid="rc-layout-orientation"
+              <Select className="input block" value={props.layout.orientation ?? 'landscape'} data-testid="rc-layout-orientation"
                 onChange={(e) => props.onLayout({ ...props.layout, orientation: e.target.value as 'portrait' | 'landscape' })}>
                 <option value="landscape">{t('reportAdvanced.landscape')}</option>
                 <option value="portrait">{t('reportAdvanced.portrait')}</option>
-              </select></label>
+              </Select></label>
             <label>{t('reportAdvanced.paper')}
-              <select className="input block" value={props.layout.paper ?? 'A4'} data-testid="rc-layout-paper"
+              <Select className="input block" value={props.layout.paper ?? 'A4'} data-testid="rc-layout-paper"
                 onChange={(e) => props.onLayout({ ...props.layout, paper: e.target.value as 'A4' | 'A3' | 'Letter' })}>
                 <option value="A4">A4</option><option value="A3">A3</option><option value="Letter">Letter</option>
-              </select></label>
+              </Select></label>
             <label className="flex items-center gap-1"><input type="checkbox" checked={props.layout.show_totals ?? true} data-testid="rc-layout-totals"
               onChange={(e) => props.onLayout({ ...props.layout, show_totals: e.target.checked })} />{t('reportAdvanced.show_totals')}</label>
             <label className="flex items-center gap-1"><input type="checkbox" checked={props.layout.show_as_of ?? true} data-testid="rc-layout-asof"
@@ -221,10 +222,10 @@ export function ReportAdvancedPanel(props: {
           <div className="flex flex-wrap items-end gap-2">
             <label>{t('reportAdvanced.pack_name')}<input className="input block" value={packName} onChange={(e) => setPackName(e.target.value)} data-testid="rc-pack-name" /></label>
             <label>{t('reportAdvanced.pack_reports')}
-              <select className="input block" multiple value={packReports} data-testid="rc-pack-reports"
+              <Select className="input block" multiple value={packReports} data-testid="rc-pack-reports"
                 onChange={(e) => setPackReports([...e.target.selectedOptions].map((o) => o.value))}>
                 {props.reportKeys.map((r) => <option key={r.key} value={r.key}>{r.label}</option>)}
-              </select></label>
+              </Select></label>
             <button type="button" className="btn" disabled={!cfg?.packs_enabled || !packName.trim() || !packReports.length || savePack.isPending} data-testid="rc-pack-save"
               onClick={() => savePack.mutate({
                 name: packName.trim(),

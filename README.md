@@ -8,6 +8,10 @@ Delivering a telecom site involves dozens of coordinated tasks across acquisitio
 
 Every task in the system moves through a multi-level review-and-approval workflow. Documents are versioned and immutable. Every change is audited. Access is scoped by region and role down to the database row level.
 
+## Current build state
+
+**Current state (2026-12-24 17:32 EET):** `main` is `15df5b43fa2e` after merges #4398 (settings-key matrix and rollback, 15:04 EET), #4302 (SharePoint/OneDrive, 16:25 EET), #4400 (Zero-Code Starters, 16:41 EET) and #4394 (the six automation items, 16:54 EET). Open ready carriers include #4395 (E2E Business Simulation), #4396 (Relationship & Trigger Impact View), #4397 (Event Coverage Registry), #4399 (architecture/diagrams repair), #4401 (Authority & Tolerance Matrix), #4402 (PMO Command Center/Copilot), #4403 (link-trigger proposal loop), #4404 (Project Board, 10 items), #4405 (governance roles and Project Assurance) and #4406 (register centralization items 52-68, 17 of 17 uploaded; exact-head checks and merge still pending). Master is updated through decision 549, with items 52-68 registered and read back 0/0/0. Uploaded is not merged, green-main or operationally accepted; merging continues one carrier at a time on exact-head 8/8 checks and audit, duplicates close only on 100% proof, #3497 merges absolutely last, and `enforce_admins=true` is enabled only after `main` is proven green with a narrow diagram-bot bypass or generation PR/Merge Queue route. The canonical Master record remains the source of truth for item ownership and status. The dated snapshot is in [`pmis/docs/STATUS.md`](pmis/docs/STATUS.md) and the reading order in [`pmis/HANDOVER.md`](pmis/HANDOVER.md).
+
 ## Product model
 
 - **Steering Committee** — separate, above the PMO; decides only above its delegation.

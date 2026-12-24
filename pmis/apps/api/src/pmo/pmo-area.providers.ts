@@ -2,9 +2,7 @@ import { PmoIntegrationController } from '../pmo-integration/pmo-integration.con
 import { PmoIntegrationService } from '../pmo-integration/pmo-integration.service';
 import { PmoFoundationController } from '../pmo-foundation/pmo-foundation.controller';
 import { PmoFoundationService } from '../pmo-foundation/pmo-foundation.service';
-import { PmoSettingsController } from '../pmo-foundation/pmo-settings.controller';
 import { PmoPathController } from '../pmo-path/pmo-path.controller';
-import { PmoPathSettingsController } from '../pmo-path/pmo-path-settings.controller';
 import { PmoPathService } from '../pmo-path/pmo-path.service';
 import { PlcFoundation28Controller } from '../pmo-path/plc-foundation28/foundation28.controller';
 import { PlcFoundation28Service } from '../pmo-path/plc-foundation28/foundation28.service';
@@ -21,7 +19,6 @@ import { RolloutPlanService } from '../rollout-plan/rollout-plan.service';
 import { PmoBaselineController } from '../pmo-baseline/pmo-baseline.controller';
 import { PmoBaselineService } from '../pmo-baseline/pmo-baseline.service';
 import { PmoFeaturesController } from '../pmo-features/pmo-features.controller';
-import { PmoFeaturesSettingsController } from '../pmo-features/pmo-features-settings.controller';
 import { PmoFeaturesService } from '../pmo-features/pmo-features.service';
 import { Pmo14ReadinessController } from '../pmo14/pmo14-readiness.controller';
 import { Pmo14ReadinessService } from '../pmo14/pmo14-readiness.service';
@@ -41,12 +38,12 @@ import { PmoExportKinds } from '../pmo-exports/pmo-export.kind'; // 0.15.10900
  * import ceiling. Foundation (integration + foundation + settings), the
  * PMO bundles (path/PLC surfaces, governance, rollout, baseline, sales readiness, features),
  * PMO risk/predictive and PMO exports each keep their original registration order. */
-export const PMO_FOUNDATION_CONTROLLERS = [PmoIntegrationController, PmoSettingsController, PmoFoundationController];
+export const PMO_FOUNDATION_CONTROLLERS = [PmoIntegrationController, PmoFoundationController];
 export const PMO_FOUNDATION_PROVIDERS = [PmoIntegrationService, PmoFoundationService];
 export const PMO_BUNDLE_CONTROLLERS = [
-  PmoPathController, PmoPathSettingsController, PlcSurfaces15Controller, PlcCreation22Controller, PlcFoundation28Controller, Plc32Controller,
+  PmoPathController, PlcSurfaces15Controller, PlcCreation22Controller, PlcFoundation28Controller, Plc32Controller,
   PmoGovernanceController, RolloutPlanController, PmoBaselineController, SalesReadinessController,
-  PmoFeaturesController, PmoFeaturesSettingsController, Pmo14ReadinessController,
+  PmoFeaturesController, Pmo14ReadinessController,
 ];
 export const PMO_BUNDLE_PROVIDERS = [
   PmoPathService, PlcSurfaces15Service, PlcCreation22Service, PlcFoundation28Service, Plc32Service,

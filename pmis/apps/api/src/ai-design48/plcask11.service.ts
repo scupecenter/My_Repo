@@ -19,6 +19,7 @@ const PLCASK11_OUT_OF_SCOPE = ['no floating Ask over tables, forms or maps','no 
 export class AiPlcAsk11Service extends Design48SurfaceService {
   constructor(db: DbService, access: AccessService) {
     super(db, access, {
+      governanceLayer: true,
       group: 'plcask11', route: 'ai/plc-draft-ask', items: PLCASK11_ITEMS,
       settingsKey: PLCASK11_SETTINGS_KEY, defaults: PLCASK11_DEFAULTS,
       operations: PLCASK11_OPS, outOfScope: PLCASK11_OUT_OF_SCOPE, run: runPlcAsk11,

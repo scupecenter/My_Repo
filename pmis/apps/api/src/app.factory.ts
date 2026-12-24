@@ -67,7 +67,11 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
     res.once('close', release);
     return next();
   });
-  // The document-reading AI feature carries one image as base64 JSON (10 MB decoded, ~14 MB on the wire); that one path gets a bigger parser, everything else stays at 100kb. Registered first: body-parser skips a request a parser already read.
+  // The document-reading AI feature carries one image as base64 JSON (10 MB decoded, ~14 MB on the wire); that one path gets a bigger parser, everything else stays small. Registered first: body-parser skips a request a parser already read.
+  // ARCH46-24: the ceilings are Settings > Security > Limits values read per
+  // request (upload.ai_doc_json_max_mb / upload.ai_visual_json_max_mb /
+  // upload.json_max_kb / upload.inbound_file_max_mb; 0 removes a ceiling), so
+  // a saved change applies to the next request without a restart.
   // TEST2-20261218-01: the two large parsers below run before the session guard, so a cheap
   // credential-presence + per-address pre-limit check runs first (same pattern as inbound files):
   // a request with no cookie and no bearer token never makes the server buffer megabytes.
@@ -109,7 +113,9 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
   });
   app.use(`/${API_PREFIX}/inbound`, (req: Request, res: Response, next: NextFunction) =>
     raw({ type: 'application/octet-stream', limit: parserLimitBytes(limit('upload.inbound_file_max_mb'), 1024 * 1024) })(req, res, next));
-  // 0146: while a project data reset runs, every route but the progress reads answers 503 (before the session guard and the request transaction)
+  // Prev51: the finished Connect Mobile build uploads its package file (APK/AAB/IPA) as raw
+  // bytes to register itself in the App Marketplace; that one path only, OIDC-proved in the door.
+  app.use(`/${API_PREFIX}/connect-mobile/build-release`, raw({ type: 'application/octet-stream', limit: '512mb' }));  // 0146: while a project data reset runs, every route but the progress reads answers 503 (before the session guard and the request transaction)
   app.use(app.get(MaintenanceService).middleware());
   app.setGlobalPrefix(API_PREFIX);
   if (opts.logger !== false) {

@@ -16,11 +16,11 @@ import { runEvalCases } from "./ai-eval";
 import {
   AI_GOVERNANCE_DEFAULTS, activePrompt, candidateFingerprint, citationFreshness, detectLanguage,
   evalByCategory, evalGate, feedbackEvalCandidates, feedbackSummary, knowledgeRefusal, knowledgeStatus,
-  automationDecision, capabilityRefusal, normalizeGovernance, promptDiff, registryRefusal, retrievedContentRefusal, routingDecision, traceFor, usageAnalytics,
+  automationDecision, capabilityRefusal, externalPartyRefusal, normalizeGovernance, promptDiff, registryRefusal, retrievedContentRefusal, routingDecision, traceFor, usageAnalytics,
   validateGovernance, type AiGovernance, type AiSensitivity, type AiTrace,
 } from "./ai-governance";
 import {
-  buildCitation, normalizePlatform, platformGate, redactPii, sanitizeModelOutput, verifyNumericClaims,
+  buildCitation, circuitBreakerDecision, normalizePlatform, platformGate, redactPii, sanitizeModelOutput, verifyNumericClaims,
   type AiPlatformSettings,
 } from "./ai-platform";
 import { aiCostSpentThisMonth, aiCostSpentToday, aiPlatformCallerContext, hardCostRefusal, settledCallCost, worstCaseCallEstimate } from "./ai-platform-context";
@@ -221,6 +221,8 @@ export interface AiState extends Record<string, unknown> {
  */
 @Injectable()
 export class AiService {
+  /** Item 138 circuit breaker state per provider kind (gateway-local). */
+  private readonly breaker = new Map<string, { failures: number; opened_at: number | null }>();
   constructor(
     private readonly db: DbService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
@@ -750,7 +752,10 @@ export class AiService {
     // secret block and tool contract before any model call; inert while the platform is off.
     const platform = await this.platformSettings();
     const sensitivity0: AiSensitivity = opts.sensitivity ?? "internal";
-    const caller = platform.enabled ? await aiPlatformCallerContext(this.db) : {};
+    const caller = await aiPlatformCallerContext(this.db).catch(() => ({}) as { roles?: string[] });
+    // Item 131: external parties are refused at the one gateway entry, before cost.
+    const externalRefused = externalPartyRefusal({ roles: caller.roles });
+    if (externalRefused) throw new ProblemException(403, "action_forbidden", { detail: externalRefused });
     const spentToday = platform.limits.max_cost_per_day > 0 ? (await aiCostSpentToday(this.db)).spent : 0;
     const spentMonth = platform.limits.max_cost_per_month > 0 ? (await aiCostSpentThisMonth(this.db)).spent : 0;
     const gate = platformGate(platform, {
@@ -776,7 +781,7 @@ export class AiService {
         });
     // ISDP-09: a feature may forbid the external provider outright (visual photos); then the
     // external provider is removed from the order before any call, fallback included.
-    const order = opts.allowExternal === false ? decision.order.filter((k) => k !== "external") : decision.order;
+    const order = (opts.allowExternal === false || platform.privacy_mode === "local_only") ? decision.order.filter((k) => k !== "external") : decision.order;
     if (!order.length) throw new ProblemException(403, "action_forbidden", { detail: "The external provider is not allowed for this feature and no local provider is in the routing order." });
     // The active system-prompt version (8404) prefixes the call while versioning is on; rollback is
     // activating an approved earlier version in Settings > AI, audited with the configuration.
@@ -821,6 +826,8 @@ export class AiService {
       const refused = registryRefusal(gov, model, kind);
       if (refused) { lastCode = refused.slice(0, 60); continue; }
       if (kind === "external" && !cfg.external_allowed) { lastCode = "external locked"; continue; }
+      const brk = this.breaker.get(kind) ?? { failures: 0, opened_at: null };
+      if (!circuitBreakerDecision(brk, Date.now()).allow) { lastCode = `${kind}: circuit open`; continue; }
       attempted += 1;
       attemptPrices.push(this.costPer1k(gov, platform, kind, model));
       lastKind = kind;
@@ -828,6 +835,7 @@ export class AiService {
       try {
         const temperature = feature === "ask" ? cfg.ask?.temperature : undefined;
         const reply = await callModel(kind, p, model, keys[kind], clean, { ...(images.length ? { images } : {}), ...(temperature !== undefined ? { temperature } : {}) });
+        this.breaker.set(kind, { failures: 0, opened_at: null });
         if (attempted > 1)
           await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_trace(${callId}::uuid, ${JSON.stringify({ ...stamp, routing_reason: `${decision.reason}; fallback to ${kind} after: ${lastCode}` })}::jsonb)`);
         const answerText = sanitizeModelOutput(platform, reply.text);
@@ -852,6 +860,9 @@ export class AiService {
         };
       } catch (e) {
         if (e instanceof ProblemException) throw e;
+        const prev = this.breaker.get(kind) ?? { failures: 0, opened_at: null };
+        const failures = prev.failures + 1;
+        this.breaker.set(kind, { failures, opened_at: failures >= 5 ? Date.now() : prev.opened_at });
         lastCode = e instanceof Error ? e.message.slice(0, 60) : "error";
       }
     }

@@ -6,7 +6,7 @@ export { Input } from './Input';
 export { Badge } from './Badge';
 export { SearchInput } from './SearchInput';
 export { Tabs } from './Tabs';
-export { Menu } from './Menu';
+export { Menu, Dropdown } from './Menu';
 export { Dialog } from './Dialog';
 export { Table, THead, TBody, Tr, Th, Td } from './Table';
 export { Select } from './Select';

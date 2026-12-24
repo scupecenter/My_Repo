@@ -14,6 +14,8 @@ import { RegistersService } from "../registers/registers.service";
 import { WorkflowService } from "../workflow/workflow.service";
 import { AiService } from "./ai.service";
 import { evaluateOutputQc, evaluateQc, QC_DEFAULTS, type QcConfig } from "./ai-qc";
+import { classifyProposal } from "./ai-hitl-policy";
+import { isSensitiveKey, REDACTED } from "../common/redact";
 import { planOps } from "./ai-ops";
 import { plcExternalAssess, PLC_EXTERNAL_SETTINGS_DEFAULT, PLC_EXTERNAL_STORAGE, type PlcExternalSettings } from "./plc-external-read.rules";
 import { guardUntrustedMail, meetingTranscriptionGate, proposeInboxTriage, reviewMeetingProposals } from "./meeting-mail-guard";
@@ -425,8 +427,14 @@ export class AiWriteService {
     const row = await this.one<WriteRow>(Prisma.sql`SELECT ai_write_propose(${b.client_id}::text, ${b.scope}::text, ${proposal.kind}::text, ${JSON.stringify(b.target)}::jsonb,
       ${JSON.stringify(proposal)}::jsonb, ${JSON.stringify(dry)}::jsonb, ${b.instruction}::text, ${reply.provider}::text, ${reply.model}::text) AS r`);
     // Critical/QC-flagged proposals are never finally approved automatically, even in a relaxed scope.
-    if (row.status === "proposed" && !row.approval_required && qc.decision === "pass") return this.settle(auth, row.id, true, "No approval needed for this scope");
-    return row;
+    // 99985 HITL: a sensitive action (status move, document, money/identity/credential
+    // fields) never executes silently either — QC passing is not a human decision.
+    // It stays proposed for the asker's explicit approval, whatever the scope says.
+    const verdict = classifyProposal(b.scope, proposal);
+    // Items 130-139: Zero Direct Mutation -- a proposal never executes itself,
+    // whatever the scope, QC or sensitivity says. A human decides via decide().
+    return { ...row, can_execute: false, approval_required: true,
+      hitl: { sensitive: verdict.sensitive, reasons: verdict.reasons, auto_executed: false } };
   }
 
   /** The person who asked approves (and the proposal runs once) or rejects. */
@@ -481,7 +489,7 @@ export class AiWriteService {
   /** Validates the target as the person (they can read it) and says what would change. Changes nothing. */
   private async dryRun(auth: AuthContext, p: Proposal): Promise<Record<string, unknown>> {
     switch (p.kind) {
-      case "record_create": return { would: "create a draft record", register_key: p.register_key, records_affected: 1, diff: Object.entries(p.body as object).map(([field, after]) => ({ field, before: null, after })), rollback: "withdraw or delete the created draft through its normal door" };
+      case "record_create": return { would: "create a draft record", register_key: p.register_key, records_affected: 1, diff: Object.entries(p.body as object).map(([field, after]) => ({ field, before: null, after: isSensitiveKey(field) ? REDACTED : after })), rollback: "withdraw or delete the created draft through its normal door" };
       case "comment_record": case "record_transition":
         await this.registers.get(auth, p.register_key as string, p.record_id as string);
         return p.kind === "comment_record" ? { would: "post this comment as you", records_affected: 1, diff: [{ field: "comment", before: null, after: p.text }], rollback: "delete the comment through its normal door" } : { would: `move the record: ${String(p.action)}`, records_affected: 1, diff: [{ field: "state", before: "current", after: p.action }], rollback: "move it back through the workflow door if the workflow allows" };

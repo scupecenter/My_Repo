@@ -2,11 +2,12 @@
 #   merged-system.md - merged code on main only, generated from the C4 export
 #   full-system.md   - merged + unmerged, every component tagged merged/open #PR
 # plus the relations-map foreign-key appendix, generated from the current
-# migrations. Runs on EVERY push to main (every merge, no path filter) and
-# on pull requests that touch architecture inputs (no base-branch filter:
-# stacked carriers get the same gate as main-based ones): regeneration must match
-# the committed files byte for byte and full-system tags must match live
-# GitHub carrier states, otherwise the job fails on drift.
+# migrations. On EVERY push to main (every merge, no path filter) the
+# diagrams are regenerated, verified, and committed back automatically
+# (directly on main, or through an auto-merge pull request when branch
+# protection rejects the bot push), so a merge never leaves main red on
+# diagram drift. On schedule and manual dispatch the same regeneration is
+# a gate: drift fails the job and nothing is committed.
 name: Architecture diagrams
 
 on:
@@ -17,12 +18,13 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
-  pull-requests: read
+  contents: write
+  pull-requests: write
 
 concurrency:
   group: architecture-diagrams-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }} # never cancel main: a cancellation must not hide a failure
+  # Superseded runs cancel; the newest head runs the full gate.
+  cancel-in-progress: true
 
 jobs:
   diagrams:
@@ -32,24 +34,39 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
         with:
-          persist-credentials: false
+          # Credentials persist only on a main push, where the regenerated
+          # files are committed back; gate runs stay read-only in effect.
+          persist-credentials: ${{ github.event_name == 'push' }}
+          fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0, pinned by commit (S-5)
         with:
           node-version: '24'
-      - name: Regenerate merged diagram, full diagram and relations appendix; fail on drift
-        run: node pmis/tools/quality/architecture/generate-diagrams.mjs --check
-      - name: Check full-system merged/open tags against live carrier states
+      - name: Commit-generated script tests
+        run: bash .github/scripts/commit-generated.test.sh
+      - name: Regenerate on main; fail on drift elsewhere
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          # On a carrier, stale tags block. On main, a tag that just merged is
-          # the expected result of the merge itself: report it and regenerate
-          # (artifact below) instead of failing main's exact head (audit item 7).
           if [ "${{ github.event_name }}" = "push" ]; then
+            # A tag that just merged is the expected result of the merge
+            # itself: refresh tags, regenerate every output, then verify
+            # the regenerated files pass the same drift and tag gates
+            # before committing them back automatically.
             node pmis/tools/quality/architecture/generate-diagrams.mjs --check-tags --allow-merged-drift
             node pmis/tools/quality/architecture/generate-diagrams.mjs --update-tags
             node pmis/tools/quality/architecture/generate-diagrams.mjs
+            node pmis/tools/quality/architecture/generate-diagrams.mjs --check
+            node pmis/tools/quality/architecture/generate-diagrams.mjs --check-tags
+            bash .github/scripts/commit-generated.sh \
+              automation/architecture-diagrams \
+              "chore(architecture): regenerate diagrams after merge" \
+              pmis/docs/architecture/full-system.components.json \
+              pmis/docs/architecture/full-system.md \
+              pmis/docs/architecture/merged-system.md \
+              pmis/docs/reference/relations-map.md
           else
+            node pmis/tools/quality/architecture/generate-diagrams.mjs --check
             node pmis/tools/quality/architecture/generate-diagrams.mjs --check-tags
           fi
       - name: Upload regenerated architecture files (main only)

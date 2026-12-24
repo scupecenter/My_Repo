@@ -29,6 +29,8 @@ export interface AiPlatformContext {
 }
 export interface AiPlatformSettings {
   enabled: boolean; version: number;
+  /** Item 138: one privacy enum. local_only = no external payload ever; disabled = deterministic fallback only. */
+  privacy_mode: "cloud_allowed" | "local_only" | "disabled";
   hierarchy: { enabled: boolean; overrides: AiHierarchyOverride[]; require_reason: boolean; preview_required: boolean };
   kill_switch: {
     enabled: boolean; global: boolean; tenants: string[]; projects: string[]; capabilities: string[];
@@ -68,7 +70,7 @@ export interface AiPlatformSettings {
 }
 
 export const AI_PLATFORM_DEFAULTS: AiPlatformSettings = {
-  enabled: false, version: 1,
+  enabled: false, version: 1, privacy_mode: "cloud_allowed",
   hierarchy: { enabled: false, overrides: [], require_reason: true, preview_required: true },
   kill_switch: {
     enabled: false, global: false, tenants: [], projects: [], capabilities: [], tools: [],
@@ -594,6 +596,26 @@ export function costBudget(p: AiPlatformSettings, spentToday: number, limit: num
   return { spent_today: spent, limit, remaining: Math.max(0, limit - spent), alert_at_pct: p.limits.alert_at_pct, state };
 }
 
+
+/** Item 138: the one privacy enum, fail-closed for a raw/absent config object. */
+export function privacyModeOf(raw: unknown): "cloud_allowed" | "local_only" | "disabled" {
+  const v = raw && typeof raw === "object" ? (raw as Record<string, unknown>).privacy_mode : undefined;
+  return v === "cloud_allowed" || v === "disabled" ? v : "local_only";
+}
+
+/** Item 138: provider circuit breaker. Opens after repeated failure, half-opens
+ * after the cooldown for one trial; callers fall back deterministically, the
+ * core never breaks. Pure decision; state lives with the gateway caller. */
+export function circuitBreakerDecision(
+  state: { failures: number; opened_at: number | null },
+  now: number, threshold = 5, cooldownMs = 5 * 60_000,
+): { state: "closed" | "open" | "half_open"; allow: boolean } {
+  if (state.failures < threshold || state.opened_at === null) return { state: "closed", allow: true };
+  return now - state.opened_at >= cooldownMs
+    ? { state: "half_open", allow: true }
+    : { state: "open", allow: false };
+}
+
 export interface AiPlatformGateInput extends AiPlatformContext {
   text?: string; field_codes?: string[]; provider_kind?: "local" | "external"; region?: string; training?: boolean; classification?: AiClassification;
   /** The live estimated cost already spent today; at/over the effective daily limit the gate soft-stops new calls. */
@@ -607,6 +629,10 @@ export function platformGate(p: AiPlatformSettings, input: AiPlatformGateInput):
   const effective = resolveHierarchy(p, input);
   const detected = classifyText(p, input.text ?? "", input.field_codes ?? []);
   const classification = input.classification && AI_CLASSIFICATION_ORDER.indexOf(input.classification) > AI_CLASSIFICATION_ORDER.indexOf(detected) ? input.classification : detected;
+  if (p.privacy_mode === "disabled")
+    return { allowed: false, reason: "AI privacy mode is disabled; deterministic fallback only", classification, effective, redact_required: false };
+  if (p.privacy_mode === "local_only" && input.provider_kind === "external")
+    return { allowed: false, reason: "AI privacy mode is local_only; no payload may leave to an external provider", classification, effective, redact_required: false };
   if (!p.enabled) {
     // The cost caps are the platform limits that bind on their own: an admin who set
     // max_cost_per_day / max_cost_per_month gets the hard stop even with the rest of the

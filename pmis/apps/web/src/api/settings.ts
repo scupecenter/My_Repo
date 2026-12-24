@@ -879,6 +879,13 @@ export type AutomationFlowLog = import('./schema').components['schemas']['Automa
 export const useAutomationFlows = () => useQuery({ queryKey: ['automationFlows'], queryFn: () => api.get<AutomationFlowsData>('/settings/automation-flows') });
 export const getAutomationFlowPreview = (id: string) => api.get<AutomationFlowPreview>(`/settings/automation-flows/${id}/preview`);
 export const getAutomationFlowLog = (id: string) => api.get<AutomationFlowLog>(`/settings/automation-flows/${id}/log`);
+export type RecordAutomations = import('./schema').components['schemas']['RecordAutomations'];
+/** 99982: the Automations tab of a record (fired + watching); any reader of the record, not admin-only. */
+export const useRecordAutomations = (recordId: string | null, enabled: boolean) => useQuery({
+  queryKey: ['recordAutomations', recordId],
+  queryFn: () => api.get<RecordAutomations>(`/register-records/${recordId}/automations`),
+  enabled: enabled && !!recordId,
+});
 export type AutomationEventReplay = import('./schema').components['schemas']['AutomationEventReplay'];
 export const useReplayAutomationEvent = () => {
   const qc = useQueryClient();
@@ -1039,10 +1046,107 @@ export const useTeamsNotify = () => {
   });
 };
 
+/** SharePoint / OneDrive files (migration 99966): connection test, items, links, decision document. */
+type M365Item = { id: string; name: string; is_folder: boolean; size: number | null; web_url: string | null; mime_type: string | null; modified_at: string | null; child_count: number | null };
+type M365Link = { id: string; kind: string; item_id: string; name: string; web_url: string | null; entity_type: string; local_id: string; relation: string; created_at: string };
+export const useM365Status = (kind: string) => useQuery({ queryKey: ['m365-status', kind], retry: false, queryFn: () => api.get<{ kind: string; enabled: boolean; last_test: { ok: boolean; tested_at: string } | null }>(`/settings/integrations/external/${kind}/files/status`) });
+export const useM365Test = (kind: string) => {
+  const qc = useQueryClient();
+  return useMutation<{ kind: string; ok: boolean; tested_at: string }, ApiError, { reason: string }>({
+    mutationFn: (body) => api.post(`/settings/integrations/external/${kind}/files/test`, { body }),
+    onSettled: () => refresh(qc, 'm365-status'),
+  });
+};
+export const useM365Items = (kind: string, enabled: boolean) => useQuery({ queryKey: ['m365-items', kind], retry: false, enabled, queryFn: () => api.get<{ kind: string; path: string; items: M365Item[] }>(`/settings/integrations/external/${kind}/files/items`) });
+export const useM365Links = (kind: string) => useQuery({ queryKey: ['m365-links', kind], retry: false, queryFn: () => api.get<{ items: M365Link[] }>(`/settings/integrations/external/${kind}/files/links`) });
+export const useM365CreateFolder = (kind: string) => {
+  const qc = useQueryClient();
+  return useMutation<{ item: M365Item }, ApiError, { name: string; reason: string }>({
+    mutationFn: (body) => api.post(`/settings/integrations/external/${kind}/files/folders`, { body }),
+    onSettled: () => refresh(qc, 'm365-items'),
+  });
+};
+export const useM365Upload = (kind: string) => {
+  const qc = useQueryClient();
+  return useMutation<{ item: M365Item }, ApiError, { name: string; content_base64: string; content_type?: string; reason: string }>({
+    mutationFn: (body) => api.post(`/settings/integrations/external/${kind}/files/upload`, { body }),
+    onSettled: () => { refresh(qc, 'm365-items'); refresh(qc, 'm365-links'); },
+  });
+};
+export const useM365ShareLink = (kind: string) => useMutation<{ link: { webUrl?: string; type?: string; scope?: string } }, ApiError, { item_id: string; reason: string }>({
+  mutationFn: ({ item_id, reason }) => api.post(`/settings/integrations/external/${kind}/files/items/${encodeURIComponent(item_id)}/share-link`, { body: { reason } }),
+});
+export const useM365LinkDecision = (kind: string) => {
+  const qc = useQueryClient();
+  return useMutation<{ item: M365Item; link: M365Link }, ApiError, { decision_id: string; reason: string }>({
+    mutationFn: ({ decision_id, reason }) => api.post(`/settings/integrations/external/${kind}/files/decisions/${decision_id}/link-document`, { body: { reason } }),
+    onSettled: () => refresh(qc, 'm365-links'),
+  });
+};
+export const useM365Download = (kind: string) => useMutation<{ download_url: string }, ApiError, { item_id: string }>({
+  mutationFn: ({ item_id }) => api.get(`/settings/integrations/external/${kind}/files/items/${encodeURIComponent(item_id)}/download`),
+});
+export const useM365Copy = (kind: string) => {
+  const qc = useQueryClient();
+  return useMutation<{ status: string }, ApiError, { item_id: string; reason: string }>({
+    mutationFn: ({ item_id, reason }) => api.post(`/settings/integrations/external/${kind}/files/items/${encodeURIComponent(item_id)}/copy`, { body: { reason } }),
+    onSettled: () => refresh(qc, 'm365-items'),
+  });
+};
+export const useM365DeleteItem = (kind: string) => {
+  const qc = useQueryClient();
+  return useMutation<{ deleted: boolean }, ApiError, { item_id: string; reason: string }>({
+    mutationFn: ({ item_id, reason }) => api.del(`/settings/integrations/external/${kind}/files/items/${encodeURIComponent(item_id)}`, { body: { reason } }),
+    onSettled: () => refresh(qc, 'm365-items'),
+  });
+};
+export const useM365Permissions = (kind: string) => useMutation<{ items: unknown[] }, ApiError, { item_id: string }>({
+  mutationFn: ({ item_id }) => api.get(`/settings/integrations/external/${kind}/files/items/${encodeURIComponent(item_id)}/permissions`),
+});
+export const useM365Invite = (kind: string) => useMutation<{ items: unknown[] }, ApiError, { item_id: string; email: string; reason: string }>({
+  mutationFn: ({ item_id, email, reason }) => api.post(`/settings/integrations/external/${kind}/files/items/${encodeURIComponent(item_id)}/invite`, { body: { recipients: [email], roles: ['read'], reason } }),
+});
+export const useM365OAuthStart = (kind: string) => useMutation<{ authorize_url: string }, ApiError, { reason: string }>({
+  mutationFn: (body) => api.post(`/settings/integrations/external/${kind}/files/oauth/start`, { body }),
+});
+export const useM365OAuthCallback = (kind: string) => useMutation<{ connected: boolean }, ApiError, { code: string; state: string; reason: string }>({
+  mutationFn: (body) => api.post(`/settings/integrations/external/${kind}/files/oauth/callback`, { body }),
+});
+type M365Library = { id: string; name: string; drive_type: string | null; web_url: string | null; quota_total: number | null; quota_used: number | null; selected: boolean };
+export const useM365Libraries = (kind: string, enabled: boolean) => useQuery({ queryKey: ['m365-libraries', kind], retry: false, enabled, queryFn: () => api.get<{ kind: string; selected_drive_id: string | null; items: M365Library[] }>(`/settings/integrations/external/${kind}/files/libraries`) });
+export const useM365DefaultFolders = (kind: string) => {
+  const qc = useQueryClient();
+  return useMutation<{ path: string; item: M365Item; created: string[]; subfolders: { path: string; created: boolean }[] }, ApiError, { entity_type: string; local_id: string; name?: string; register?: string; reason: string }>({
+    mutationFn: (body) => api.post(`/settings/integrations/external/${kind}/files/default-folders`, { body }),
+    onSettled: () => { refresh(qc, 'm365-items'); refresh(qc, 'm365-links'); },
+  });
+};
+export const useM365Synchronization = (kind: string) => {
+  const qc = useQueryClient();
+  return useMutation<{ scanned: number; applied: number; failed: number; counts: Record<string, number>; conflicts: unknown[]; missing: string[] }, ApiError, { dry_run: boolean; reason: string }>({
+    mutationFn: (body) => api.post(`/settings/integrations/external/${kind}/files/synchronization`, { body }),
+    onSettled: () => { refresh(qc, 'm365-items'); refresh(qc, 'm365-links'); },
+  });
+};
+export const useM365Roundtrip = (kind: string) => {
+  const qc = useQueryClient();
+  return useMutation<{ ok: boolean; size: number; sha256: string; downloaded_bytes: number; deleted: boolean }, ApiError, { keep_file: boolean; reason: string }>({
+    mutationFn: (body) => api.post(`/settings/integrations/external/${kind}/files/roundtrip`, { body }),
+    onSettled: () => refresh(qc, 'm365-items'),
+  });
+};
+export const useM365ProcessQueue = (kind: string) => {
+  const qc = useQueryClient();
+  return useMutation<{ queued: number; done: number; failed: number }, ApiError, { reason: string }>({
+    mutationFn: (body) => api.post(`/settings/integrations/external/${kind}/files/decisions/queue/process`, { body }),
+    onSettled: () => refresh(qc, 'm365-links'),
+  });
+};
+
 /** Zoom (migration 9987): test, OAuth connect, meetings, invites, recordings/transcripts, queue. */
 type ZoomMeeting = { id: string; connect_meeting_id: string | null; entity_type: string | null; local_id: string | null; zoom_meeting_id: string | null; topic: string; starts_at: string | null; join_url: string | null; status: string; note: string | null; invites: { id: string; email: string; name: string; role: string; status: string; join_url: string | null }[]; artifacts: { id: string; kind: string; file_type: string | null; status: string; has_transcript: boolean; transcript_text: string | null }[]; attendance: { id: string; email: string | null; name: string | null; join_time: string | null; leave_time: string | null; duration_seconds: number | null; source: string }[]; created_at: string };
 export const useZoomMeetings = () => useQuery({ queryKey: ['zoom-meetings'], queryFn: () => api.get<{ items: ZoomMeeting[]; queue: unknown[]; events: unknown[] }>('/settings/integrations/external/zoom/meetings') });
-export const useZoomTest = () => useMutation<{ ok: boolean; enabled: boolean; email: string | null; account_id: string | null }, ApiError, { reason: string }>({
+export const useZoomTest = () => useMutation<{ ok: boolean; enabled: boolean; email: string | null; account_id: string | null; checks?: { name: string; ok: boolean; detail: string }[]; expiry?: string; webhook_url_path?: string }, ApiError, { reason: string }>({
   mutationFn: (body) => api.post('/settings/integrations/external/zoom/test', { body }),
 });
 export const useZoomOauthStart = () => useMutation<{ authorize_url: string }, ApiError, { redirect_uri: string; reason: string }>({
@@ -1069,6 +1173,24 @@ export const useZoomProcessQueue = () => {
     onSettled: () => refresh(qc, 'zoom-meetings'),
   });
 };
+
+/** Connector activation (99979): Teams subscriptions, Meet OAuth connect + import/sync. */
+export const useTeamsSubscriptions = () => useMutation<{ ok: boolean; subscriptions: { event: string; ok: boolean; detail?: string }[] }, ApiError, { reason: string }>({
+  mutationFn: (body) => api.post('/settings/integrations/external/teams/subscriptions', { body }),
+});
+export const useGoogleMeetOauthStart = () => useMutation<{ authorize_url: string }, ApiError, { redirect_uri: string; reason: string }>({
+  mutationFn: (body) => api.post('/settings/integrations/external/google-meet/oauth/start', { body }),
+});
+type GoogleMeetImported = { id: string; google_event_id: string; join_url: string | null; summary: string | null; starts_at: string | null; attendance: { email: string | null; response_status: string }[]; synced_at: string };
+export const useGoogleMeetSync = () => {
+  const qc = useQueryClient();
+  return useMutation<{ ok: boolean; imported: number; scanned: number; items: GoogleMeetImported[] }, ApiError, { reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/google-meet/sync', { body }),
+    onSettled: () => refresh(qc, 'google-meet-imported'),
+  });
+};
+export const useGoogleMeetImported = () => useQuery({ queryKey: ['google-meet-imported'], retry: false,
+  queryFn: () => api.get<{ items: GoogleMeetImported[] }>('/settings/integrations/external/google-meet/imported') });
 
 /** Channel chat (migration 9986): message log + post a notification now. */
 export const useSlackMessages = () => useQuery({ queryKey: ['slack-messages'], queryFn: () => api.get<{ items: ExtIntegrationMessage[] }>('/settings/integrations/external/slack/messages') });

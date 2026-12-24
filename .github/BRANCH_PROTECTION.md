@@ -5,14 +5,16 @@ itself is a GitHub owner setting: no file in this repository can apply it, so th
 exactly this list in GitHub (Settings → Branches → `main`) and this document is the evidence of
 what was asked for and what is already applied.
 
-Measured live on 2026-12-18 (GitHub API, `branches/main/protection`), after the changes below:
-8 required checks (owner decision 2026-12-22: pull requests run only the
-8 required checks; every other check runs on push to `main` and nightly, never on a pull
-request), `strict=false`, required approving reviews 0, code-owner reviews not
-required, dismiss stale approvals on (preparatory while the count is 0), `enforce_admins=true`
-(applied 2026-12-18 once the nine required contexts were measured green on `main` itself and
-the last ten merges were all green on them), required signatures off, conversation resolution
-required, force-push and branch deletion forbidden, no rulesets.
+Measured live on 2026-12-23 (GitHub API, `branches/main/protection`):
+exactly the 8 required checks listed below (owner decision 2026-12-22: pull requests run
+only the 8 required checks; every other check runs on push to `main` and nightly, never on
+a pull request), `strict=false`, required approving reviews 0, code-owner reviews not
+required, dismiss stale approvals on (preparatory while the count is 0),
+`enforce_admins=false` as measured live on 2026-12-23 — this contradicts the
+`enforce_admins=true` recorded as applied on 2026-12-18 below and is flagged for the
+owner; this document records the measurement, it does not change the setting. Required
+signatures off, conversation resolution required, force-push and branch deletion
+forbidden, no rulesets.
 
 ## Required status checks (exact names)
 
@@ -32,38 +34,24 @@ no `paths:` filter can starve it, and each was measured reporting on a merged ca
    context, so requiring it makes grants and RLS mandatory together. It lives in `ci.yml`
    with no paths filter and no job condition, so it reports on every pull request to `main`.
 
-Not required on pull requests by owner decision 2026-12-22: items 10–16 and IaC
-(checkov), SonarQube, OWASP Dependency-Check, Merge gate and Performance budgets run on
-push to `main` and nightly in their own workflows. Historical blockers recorded below. Adding any of these today would hang pull
-requests whose branch cannot report it (a required check that never reports blocks forever),
-which is worse than the gate being advisory for one more merge cycle:
+Not required on pull requests by owner decision 2026-12-22 — the 8 checks above are the
+complete required set, and no other context may be added without changing that decision.
+The following run on push to `main` (some only when their `paths:` match), nightly, and on
+manual dispatch in their own workflows, never on a pull request, so requiring any of them
+would hang pull requests whose branch cannot report it (a required check that never
+reports blocks forever):
 
-10. `Structurizr/C4 model and drift check`
-11. `Knip + jscpd + Spectral (shrink-only ratchet gate)`
-12. `Tool pin drift gate (images, actions, Semgrep rules)`
-13. `Dependency graph (dependency-cruiser + Madge)`
-
-    Items 10–13: on `main` today their workflows still carry `branches: [main]` and `paths:`
-    filters, so a pull request that touches none of the listed paths never reports them.
-    This carrier (#4060) removes those filters. Require 10–13 in the same owner action that
-    follows #4060 merging, after one pull request on the new `main` has reported all four.
-14. `ast-grep + hadolint (structural and Dockerfile lint gate)` — the job exists only on
-    #4060; it does not exist on `main` yet. Require it with items 10–13 after #4060 merges.
-15. `Analyze (actions)`, `Analyze (javascript-typescript)`, `Analyze (python)` — CodeQL.
-    `continue-on-error: true` was removed from the Analyze job on this carrier (#4060) on
-    2026-12-18 (TEST2-39): this carrier's old base predates `codeql.yml`, so the file was
-    added here byte-identical to `main` except the removed line and its header comment.
-    Restack note: merging current `main` into this branch conflicts add/add on
-    `.github/workflows/codeql.yml`; resolve by keeping this carrier's version (no
-    `continue-on-error`). The three contexts are still not required yet: carriers based
-    before 2026-12-08 do not carry the file at all (measured 2026-12-18: #430 and #452
-    heads have no Analyze check-runs and no `codeql.yml` in tree), so requiring them today
-    would hang those pull requests forever. Require the three contexts after this carrier
-    merges and open carriers have been restacked past 2026-12-08.
-16. `Changed areas` — a detection job, not a gate, and absent from older `ci.yml` versions
-    (measured 2026-12-18: no such check-run on the #452 head), so it is not required.
-    `Performance budgets (warn-first)` stays warn-first by design (see below) and is
-    likewise absent from older `ci.yml` versions.
+- `Structurizr/C4 model and drift check`, `Knip + jscpd + Spectral (shrink-only ratchet
+  gate)`, `Tool pin drift gate (images, actions, Semgrep rules)` and
+  `ast-grep + hadolint (structural and Dockerfile lint gate)` (`quality-tools.yml`, every
+  push to `main`).
+- `Dependency graph (dependency-cruiser + Madge)` (`dependency-graph.yml`, push to `main`
+  only when `pmis/apps/**`, `pmis/tools/depgraph/**` or the workflow itself changes).
+- `Analyze (actions)`, `Analyze (javascript-typescript)`, `Analyze (python)` — CodeQL
+  (`codeql.yml`, every push to `main`).
+- IaC (checkov), OWASP Dependency-Check (`security-extended.yml`, push to `main` only
+  when a package manifest/lockfile, a Dockerfile or a workflow changes), SonarQube,
+  Merge gate and Performance budgets.
 
 ## Other protection settings
 
@@ -80,14 +68,15 @@ which is worse than the gate being advisory for one more merge cycle:
   second identity exists the count stays 0 by necessity, not by preference. When it exists:
   1 approval, code-owner review required, dismiss stale approvals on, approval of the most
   recent push on.
-- `enforce_admins`: **on since 2026-12-18 (TEST2-52)**. Applied after measuring the nine
-  required contexts green on `main` itself (7 success, API/Web completing, 0 failure at
-  measurement) and the last ten merges all green on the required contexts with 0 reviews,
-  so binding admins does not hang the merging flow that already merges only on full green;
-  it removes the admin bypass for direct pushes and for merging past a red or missing
-  required context or an unresolved conversation. If a required context breaks on `main`
-  for an external reason and blocks a repair merge, the owner can lift it for that merge
-  and re-apply it immediately after; that exception is recorded here so it is explicit.
+- `enforce_admins`: **intended on since 2026-12-18 (TEST2-52), but measured live
+  `false` on 2026-12-23** (GitHub API, `branches/main/protection`). The recorded intent:
+  binding admins does not hang the merging flow that already merges only on full green,
+  and it removes the admin bypass for direct pushes and for merging past a red or missing
+  required context or an unresolved conversation. Until the owner re-applies it, that
+  bypass exists; this document only records the measurement. If a required context breaks
+  on `main` for an external reason and blocks a repair merge, the owner can lift it for
+  that merge and re-apply it immediately after; that exception is recorded here so it is
+  explicit.
 - Required signed commits: owner decision (needs signing keys on every machine that pushes);
   recorded here as not yet required, not silently assumed.
 - Keep: conversation resolution required, force-push forbidden, branch deletion forbidden,
@@ -95,21 +84,45 @@ which is worse than the gate being advisory for one more merge cycle:
 
 ## Deliberately not per-pull-request required
 
-- SonarQube and OWASP Dependency-Check run nightly, on every push to `main` and on manual
-  dispatch (owner decision 2026-12-22; no longer on labelled pull requests). They are post-merge/scheduled gates by design: Sonar re-runs
-  both full test suites for coverage and OWASP downloads the NVD feed; requiring either on
-  every pull request would duplicate the API/Web jobs and couple merging to an external feed.
-  A red run on `main` is a repair item, exactly like a red required check.
+- SonarQube runs after CI completes on `main`, nightly and on manual dispatch; OWASP
+  Dependency-Check runs on push to `main` when a package manifest/lockfile, a Dockerfile
+  or a workflow changes, nightly and on manual dispatch (owner decision 2026-12-22; no
+  longer on labelled pull requests).
+  They are post-merge/scheduled gates by design: OWASP downloads the NVD feed, and
+  SonarQube measures coverage from the per-commit lcov artifacts the CI API/Web jobs
+  upload on `main` (2026-12-23; it re-runs both suites only when no artifact or cache
+  entry exists for that exact commit). Requiring either on every pull request would
+  duplicate the API/Web jobs and couple merging to an external feed. A red run on
+  `main` is a repair item, exactly like a red required check.
 - Performance budgets stay warn-first (separate measured topic), so they are not required here.
 - Mobile Android/iOS builds are dispatch/push builds for the in-system App Marketplace and
   are not required checks. They do run on pull requests that touch the native shell
   (`pmis/apps/web/ios/**` / `pmis/apps/web/android/**`), the Capacitor config, the web
   package manifests or `pmis/apps/connectmobile/**` (no base-branch filter, so stacked
   carriers are covered), so a native-breaking change is proven before merge instead of
-  after it; ordinary web changes do not queue a native build, and the paths filter is
+  after it; ordinary web changes do not queue a native build on a pull request. On push
+  to `main` (and `build/siteconnect-foundation`) they run when the workflow itself,
+  `pmis/apps/web/**` or `pmis/apps/connectmobile/**` changes. The paths filter is
   exactly why these contexts must not be made required (a path-skipped required check
   never reports).
 - `Regenerate diagrams and fail on drift` (architecture-diagrams) is likewise not a
-  required check while it keeps its `paths:` filter; it runs on every push to `main`
-  and on pull requests touching architecture inputs, with no base-branch filter so
-  stacked carriers get the same drift gate as main-based ones.
+  required check: it does not run on pull requests at all. It runs on push to `main`
+  only when `pmis/docs/architecture/**`, `pmis/apps/api/prisma/migrations/**`,
+  `pmis/tools/quality/architecture/**` or its own workflow changes, plus nightly and on
+  manual dispatch, so diagram drift is caught on that main push or the nightly run.
+
+
+## Merge batches and superseded runs (2026-12-22)
+
+The 8 required checks are unchanged. `ci.yml` and `security.yml` also trigger
+on `merge_group` (`checks_requested`), so a GitHub merge queue can be enabled
+without a workflow change; until then merges run in batches: the merge owner
+takes carriers that are green 8/8 on their exact head, merges them serially,
+and only the next carrier in the batch is updated over the new `main`.
+Superseded workflow runs (an older pull-request head, merge-queue group, or
+main head) cancel automatically; the newest head always runs the full 8
+required checks, so cancellation never hides a failure on the head that
+merges.
+Closing a pull request (merged or not) also cancels its still-queued or
+in-progress `pull_request` runs (`cancel-closed-pr.yml`, 2026-12-23); a merge
+gets its own push-to-main runs, and no open pull request is affected.

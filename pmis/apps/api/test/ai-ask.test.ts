@@ -264,7 +264,7 @@ describe('PMO39 explicit project scope in Ask (two projects, no crossing)', () =
     const stamp = Date.now().toString(36).toUpperCase();
     const mkProject = async (suffix: string) => {
       const r = await db.query(
-        `INSERT INTO projects (code, name_en, is_active, status) VALUES ($1, $2, false, 'draft') RETURNING id::text AS id`,
+        `INSERT INTO projects (code, name_en, is_active, status) VALUES ($1, $2, true, 'draft') RETURNING id::text AS id`,
         [`PMO39${suffix}${stamp}`.slice(0, 30), `PMO39 project ${suffix}`],
       );
       return r.rows[0].id as string;

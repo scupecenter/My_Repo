@@ -1,5 +1,5 @@
--- 99997_ai_governance_default_on (ARCH46-32): AI governance is ON by default in the database too.
--- Mirror: db/sql/99997_ai_governance_default_on.sql (byte-identical to the Prisma mirror).
+-- 99993_ai_governance_default_on (ARCH46-32): AI governance is ON by default in the database too.
+-- Mirror: db/sql/99993_ai_governance_default_on.sql (byte-identical to the Prisma mirror).
 --
 -- WHY. The TypeScript defaults (ai-governance.ts) turned governance on, but ai_cfg() still returned
 -- every governance section explicitly OFF, and an explicit stored/default value wins over the
@@ -8,10 +8,8 @@
 -- place (the 9941 pattern), so owner, grants and search_path stay exactly as the definers left them.
 --   1. ai_cfg(): the governance defaults become the default-on set -- evaluation with human review
 --      (blocking on fail stays an admin switch once golden sets exist, so first activation is never
---      locked), registry consulted, versioning, analytics, feedback, observability, knowledge
---      governance (require_sources stays an admin switch so an answer with no records says so),
---      sensitive-local routing (the legacy fallback switch governs while no explicit chain is
---      stored),
+--      locked), registry consulted, versioning, analytics, feedback, observability, knowledge with
+--      sources required, sensitive-local routing with the configured-first fallback chain kept,
 --      capability enforcement with human approval (never auto-publish/delete/approve money), and
 --      automation in simulate mode.
 --   2. admin_set_ai_config(): its shape sentence says on by default, not all off.

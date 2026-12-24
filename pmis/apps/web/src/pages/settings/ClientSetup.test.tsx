@@ -4,7 +4,7 @@ import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { api } from '@/api/client';
 import type { ClientSetup, SystemFooter } from '@/api/clientSetup';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
 vi.mock('@/components/EChart', () => ({ EChart: ({ label, testid }: { label: string; testid?: string }) => <div role="img" aria-label={label} data-testid={testid} /> }));
@@ -36,6 +36,33 @@ describe('Client Setup', () => {
     expect(await api.get('/ui/public/client-branding')).toMatchObject({ enabled: true, client_name: 'Acme Telecom' });
     const now = await api.get<ClientSetup>('/settings/client-setup');
     await api.put('/settings/client-setup/branding', { version: now.branding.version, body: { ...now.branding, logo: undefined, updated_at: undefined, updated_by: undefined, version: undefined, enabled: false, reason: 'Client installation 2026-12-12' } });
+  });
+
+  it('a System Admin sets the client font and default theme, then resets to the built-in default (12612)', async () => {
+    await signIn('pm');
+    await api.post('/__mock/step-up');
+    const u = userEvent.setup();
+    renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/client-setup/branding' });
+    await screen.findByTestId('client-branding');
+    await u.click(screen.getByTestId('client-branding-enabled'));
+    await u.type(screen.getByTestId('client-branding-name'), 'Acme Telecom');
+    await pickSelect(u, screen.getByTestId('client-branding-font'), 'arabic_first');
+    await pickSelect(u, screen.getByTestId('client-branding-theme'), 'dark');
+    await u.click(screen.getByTestId('client-branding-save'));
+    await u.type(await screen.findByTestId('client-branding-dialog-reason'), 'Client installation 2026-12-22');
+    await u.click(screen.getByTestId('client-branding-dialog-submit'));
+    await waitFor(async () => expect((await api.get<ClientSetup>('/settings/client-setup')).branding).toMatchObject({ enabled: true, font_family: 'arabic_first', default_theme: 'dark' }));
+    expect(await api.get('/ui/public/client-branding')).toMatchObject({ font_family: 'arabic_first', default_theme: 'dark' });
+    // Reset fills the built-in defaults; saving them (with a reason) turns the fingerprint off again.
+    await waitFor(() => expect(screen.getByTestId('client-branding-reset')).not.toBeDisabled());
+    await u.click(screen.getByTestId('client-branding-reset'));
+    expect(screen.getByTestId('client-branding-enabled')).not.toBeChecked();
+    expect(screen.getByTestId('client-branding-font')).toHaveValue('default');
+    expect(screen.getByTestId('client-branding-theme')).toHaveValue('user');
+    await u.click(screen.getByTestId('client-branding-save'));
+    await u.type(await screen.findByTestId('client-branding-dialog-reason'), 'Reset to default 2026-12-22');
+    await u.click(screen.getByTestId('client-branding-dialog-submit'));
+    await waitFor(async () => expect((await api.get<ClientSetup>('/settings/client-setup')).branding).toMatchObject({ enabled: false, client_name: '', font_family: 'default', default_theme: 'user' }));
   });
 
   it('a System Admin starts the trial; the status reads active with days left', async () => {

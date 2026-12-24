@@ -13,6 +13,7 @@ import type { AiSource } from "./ai-features.service";
 import { applyContext, askContextBody, buildBundle, clarificationFor, type AskBundle, type AskContext } from "./ai-ask-bundle";
 import { ASK_MAX_QUESTION_CHARS, askAuditContext, assertAskEnabled, assertDailyCap, assertQuestionWithinCap, filterToAskProjectScope, resolveAskCaps, type AskCaps } from "../ask/ask-contract";
 import { askProjectRecordKeys, assertAskProjectScope } from "../db/db-call.service";
+import { redactSensitive, verifyCitations } from "../ask/ai-interface";
 import { TRAINING_CATALOG, gradeTrainingQuiz, publicTrainingModule, trainingProgress, trainingServeGate } from "./training-sandbox";
 
 const askBody = z
@@ -365,7 +366,7 @@ export class AiAskService {
     if (tuning.system_prompt_extra.trim()) lines.push(tuning.system_prompt_extra.trim());
     for (const r of records) {
       lines.push(`Record ${r.kind} "${r.display}" (id ${r.id}):`);
-      for (const f of r.fields) lines.push(`- ${f.code}: ${f.value ?? ""}`);
+      for (const f of r.fields) lines.push(`- ${f.code}: ${redactSensitive(String(f.value ?? ""))}`);
     }
     if (records.length === 0) lines.push("No records were read for this answer; say plainly that it is general wording, no records used.");
     if (session) {
@@ -382,9 +383,9 @@ export class AiAskService {
         for (const t of memory) lines.push(`Q: ${t.question}`, `A: ${t.answer}`);
       }
     }
-    lines.push(`Question: ${b.question}`);
+    lines.push(`Question: ${redactSensitive(b.question)}`);
     const r = await this.ai.runFeature("ask", lines.join("\n"), [], records.map((x) => x.kind));
-    const answerText = r.text.slice(0, tuning.max_answer_chars);
+    const answerText = verifyCitations(r.text, records.map((x) => ({ entity: x.kind, id: x.id }))).text.slice(0, tuning.max_answer_chars);
     const sources = records.map((x) => ({ entity: x.kind, id: x.id, display: x.display }));
     await this.auditAsk(askFeatures, { engine: "ai", question: b.question, sources: sources.length, call_id: r.id, ...(projectId ? { project_id: projectId } : {}) });
     if (session) {
@@ -413,14 +414,14 @@ export class AiAskService {
 
   /** Converts the session's answer into a proposed task / report / decision (proposal only, audited; the real
    *  creation or decision stays with its own domain door, permission and approval). */
-  async convert(body: unknown): Promise<{ proposal: Record<string, unknown>; execution_status: "proposed" }> {
+  async convert(body: unknown): Promise<{ proposal: Record<string, unknown>; execution_status: "proposed"; can_execute: false }> {
     const b = parse(convertBody, body);
     const mem = await this.memoryCfg();
     if (mem.proposals_enabled === false) throw problems.forbidden("action_forbidden", "Ask proposals are switched off.");
     const rows = await this.db.tx.$queryRaw<{ p: Record<string, unknown> }[]>(
       Prisma.sql`SELECT ai_ask_proposal_add(${b.session_id}::uuid, ${b.kind}::text, ${b.title}::text, ${b.note ?? ""}::text) AS p`,
     );
-    return { proposal: rows[0]!.p, execution_status: "proposed" };
+    return { proposal: rows[0]!.p, execution_status: "proposed", can_execute: false };
   }
 
   private async setState(id: string, patch: Record<string, unknown>): Promise<void> {

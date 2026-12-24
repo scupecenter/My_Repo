@@ -1,11 +1,14 @@
-/* Carbon presentation foundation for PMO, tables (every view), forms and filters.
-   IBM Carbon supplies the presentation grammar - Tile, Button, TextInput, Tabs,
-   ContentSwitcher, DataTable, OverflowMenu, Tag - while colours alias this product's
-   semantic tokens (styles/tokens.css), so every design profile and light/dark recolour
-   these surfaces, status colours are never redefined, IBM Plex Sans Arabic/RTL stay
-   (logical properties only). The Dashboard (page-dashboard) is deliberately outside
-   this foundation and keeps its own design and presentation exactly as it is.
-   No feature, filter, sorting, selection or permission behaviour changes. */
+/* Owned presentation layer (file name kept for the import; the system is ours):
+   Radix primitives + Tailwind over the ONE semantic token set in styles/tokens.css.
+   Neither Carbon nor Material as-is. Two surfaces share those tokens: executive
+   (dashboard, reports - soft corners, light shadow) and operational (registers,
+   settings, forms - high density, precise borders), selected with data-surface.
+   The Dashboard is an executive surface inside this system, not an exception:
+   page-dashboard is in the scope lists below like every other screen. Colours alias
+   the semantic tokens, so every design profile and light/dark recolour these
+   surfaces, status colours are never redefined, IBM Plex Sans Arabic/RTL stay
+   (logical properties only). No feature, filter, sorting, selection or permission
+   behaviour changes. The --cds-* names below are compatibility aliases only. */
 
 /* Carbon token aliases (Carbon $ names as --cds-*, product values). */
 :root{
@@ -17,7 +20,7 @@
   --cds-button-primary:var(--primary); --cds-button-primary-hover:var(--primaryHover);
   --cds-button-secondary:var(--ink); --cds-button-danger:var(--late);
   --cds-focus:var(--accent); --cds-support-error:var(--lateInk);
-  --cds-radius:0px; --cds-control-sm:32px; --cds-control-md:40px; --cds-control-lg:48px;
+  --cds-radius:var(--surface-radius-control); --cds-control-sm:32px; --cds-control-md:40px; --cds-control-lg:48px;
   --cds-row-sm:32px; --cds-row-md:40px; --cds-row-lg:48px; --cds-row-xl:64px;
   --cds-shadow-floating:0 2px 6px rgb(0 0 0 / 0.2);
 }
@@ -27,8 +30,8 @@
    dark) and selectable in Settings > Identity & themes; this file is the presentation
    grammar only and recolours through the semantic tokens. */
 
-/* One scope list for every rule below. page-dashboard is never in it. */
-:where([data-testid='page-pmo'],[data-table-standard],
+/* One scope list for every rule below, dashboard included as an executive surface. */
+:where([data-testid='page-pmo'],[data-testid='page-dashboard'],[data-surface],[data-table-standard],
   [data-testid='unified-filter'],[data-testid='filter-popover'],[data-testid='filter-tree'],
   [data-carbon='form'],[data-carbon='form-dialog'],[data-testid='tile-map'],.gx){
   font-family:var(--font);
@@ -36,25 +39,23 @@
 
 /* Box: PMO cards and table containers keep their shape and radius; Carbon adds the
    resting border/shadow pair. */
-:where([data-testid='page-pmo']) .card,
+:where([data-testid='page-pmo'],[data-testid='page-dashboard'],[data-surface]) .card,
 :where([data-carbon='form-dialog']).card{
-  border-color:var(--cds-border-subtle);
-  box-shadow:var(--shadow-sm);
-}
-:where([data-testid='page-pmo']) section.card{
-  border-radius:var(--radius-6);
+  border-color:var(--surface-border);
+  border-radius:var(--surface-radius-card);
+  box-shadow:var(--surface-shadow-card);
 }
 
 /* Button: Carbon resting shadow and radius; size/padding utilities of each screen still win
    for geometry because this file sets no padding. */
-:where([data-testid='page-pmo'],[data-table-standard],
+:where([data-testid='page-pmo'],[data-testid='page-dashboard'],[data-surface],[data-table-standard],
   [data-testid='unified-filter'],[data-testid='filter-popover'],[data-testid='filter-tree'],
   [data-carbon='form'],[data-carbon='form-dialog'],[data-testid='tile-map']) .btn{
   border-radius:var(--cds-radius);
   box-shadow:inset 0 1px 0 color-mix(in oklab,var(--card) 55%,transparent);
   transition:background-color .12s ease,border-color .12s ease;
 }
-:where([data-testid='page-pmo'],[data-table-standard],
+:where([data-testid='page-pmo'],[data-testid='page-dashboard'],[data-surface],[data-table-standard],
   [data-carbon='form-dialog']) .btn-danger{
   color:var(--cds-support-error);
   border-color:color-mix(in oklab,var(--late) 55%,var(--line));
@@ -63,7 +64,7 @@
 /* FormControl: one field treatment for PMO filters, table search, entity forms, the
    advanced filter builder and form dialogs - resting inset shadow, Carbon focus ring, and the
    danger border/ring on aria-invalid (the message itself stays the form's own role=alert). */
-:where([data-testid='page-pmo'],[data-table-standard],
+:where([data-testid='page-pmo'],[data-testid='page-dashboard'],[data-surface],[data-table-standard],
   [data-testid='unified-filter'],[data-testid='filter-popover'],[data-testid='filter-tree'],
   [data-carbon='form'],[data-carbon='form-dialog']) .input{
   border-radius:var(--cds-radius);
@@ -72,14 +73,14 @@
   color:var(--cds-text-primary);
   box-shadow:inset 0 1px 0 color-mix(in oklab,var(--ink) 4%,transparent);
 }
-:where([data-testid='page-pmo'],[data-table-standard],
+:where([data-testid='page-pmo'],[data-testid='page-dashboard'],[data-surface],[data-table-standard],
   [data-testid='unified-filter'],[data-testid='filter-popover'],[data-testid='filter-tree'],
   [data-carbon='form'],[data-carbon='form-dialog']) .input:focus{
   border-color:var(--cds-focus);
   box-shadow:inset 0 0 0 1px var(--cds-focus);
   outline:none;
 }
-:where([data-testid='page-pmo'],[data-table-standard],
+:where([data-testid='page-pmo'],[data-testid='page-dashboard'],[data-surface],[data-table-standard],
   [data-testid='filter-tree'],[data-carbon='form'],[data-carbon='form-dialog'])
   .input[aria-invalid='true']{
   border-color:var(--late);
@@ -96,7 +97,7 @@
 
 /* UnderlineNav: the PMO level switcher. The selected tab carries the
    Carbon underline in the profile accent; unselected tabs stay muted until hover. */
-:where([data-testid='page-pmo']) [role='tablist']{
+:where([data-testid='page-pmo'],[data-testid='page-dashboard'],[data-surface]) [role='tablist']{
   border-bottom:1px solid var(--cds-border-subtle);
 }
 :where([data-carbon='underline-nav']) button[aria-pressed='true']{
@@ -107,13 +108,13 @@
 
 /* SegmentedControl: the density toggle (comfortable default, compact tightens only). */
 [data-carbon='segmented-control']{
-  border-radius:var(--cds-radius);
+  border-radius:var(--surface-radius-control);
   border-color:var(--cds-border-subtle);
   background-color:var(--cds-layer-02);
   padding:2px;
 }
 [data-carbon='segmented-control'] button{
-  border-radius:var(--cds-radius);
+  border-radius:var(--surface-radius-control);
   min-height:var(--cds-control-sm);
 }
 [data-carbon='segmented-control'] button[aria-pressed='true']{
@@ -138,11 +139,11 @@
 
 /* ActionList: filter field list, column menus and toolbar menus - Carbon row hover/active. */
 :where([data-testid='filter-popover']) [role='option'],
-:where([data-table-standard],[data-testid='page-pmo']) [role='menuitem']{
+:where([data-table-standard],[data-testid='page-pmo'],[data-testid='page-dashboard']) [role='menuitem']{
   border-radius:var(--cds-radius);
 }
 :where([data-testid='filter-popover']) [role='option']:hover,
-:where([data-table-standard],[data-testid='page-pmo']) [role='menuitem']:hover{
+:where([data-table-standard],[data-testid='page-pmo'],[data-testid='page-dashboard']) [role='menuitem']:hover{
   background-color:var(--cds-layer-hover);
 }
 [data-testid='filter-popover']{
@@ -153,7 +154,7 @@
 
 /* Token: filter chips and status chips get the Carbon token border; their fill (accent-soft or
    a status colour) is the chip's own and is not overridden. */
-:where([data-testid='unified-filter'],[data-testid='page-pmo'],.gx) .chip{
+:where([data-testid='unified-filter'],[data-testid='page-pmo'],[data-testid='page-dashboard'],.gx) .chip{
   border:1px solid color-mix(in oklab,currentColor 28%,transparent);
   font-weight:600;
 }
@@ -184,11 +185,11 @@
 }
 
 @media (prefers-reduced-motion:reduce){
-  :where([data-testid='page-pmo'],[data-table-standard],
+  :where([data-testid='page-pmo'],[data-testid='page-dashboard'],[data-surface],[data-table-standard],
     [data-testid='unified-filter'],[data-carbon='form-dialog']) .btn{transition:none}
 }
 @media (forced-colors:active){
-  :where([data-testid='page-pmo']) .card,
+  :where([data-testid='page-pmo'],[data-testid='page-dashboard'],[data-surface]) .card,
   [data-testid='filter-popover'],[data-carbon='segmented-control']{
     border:1px solid CanvasText;
     box-shadow:none;
@@ -198,28 +199,31 @@
   }
 }
 @media print{
-  :where([data-testid='page-pmo']) .card{box-shadow:none}
+  :where([data-testid='page-pmo'],[data-testid='page-dashboard'],[data-surface]) .card{box-shadow:none}
 }
 
-/* Carbon component shape: square corners, 40px controls, bottom-border fields,
-   48/32px table rows by density, 40px menu items. The Dashboard is outside this scope. */
-:where([data-testid='page-pmo'],[data-table-standard],
+/* Owned component shape: surface corners (soft executive, precise operational),
+   density control height, bottom-border fields, 48/32px table rows by density,
+   menu items at control height. The Dashboard follows the executive surface. */
+:where([data-testid='page-pmo'],[data-testid='page-dashboard'],[data-table-standard],
   [data-testid='unified-filter'],[data-carbon='form'],[data-carbon='form-dialog']) .btn{
-  min-height:var(--cds-control-md); padding-inline:16px; border-radius:var(--cds-radius);
+  min-height:var(--ui-control-h); padding-inline:16px; border-radius:var(--surface-radius-control);
   font-weight:400; letter-spacing:0.16px; box-shadow:none;
 }
-:where([data-carbon='form'],[data-carbon='form-dialog'],[data-testid='unified-filter']) .input{
-  min-height:var(--cds-control-md); border:0; border-bottom:1px solid var(--cds-border-strong);
-  border-radius:var(--cds-radius); padding-inline:16px; box-shadow:none;
+:where([data-carbon='form'],[data-carbon='form-dialog'],[data-testid='unified-filter'],
+  [data-testid='page-dashboard']) .input{
+  min-height:var(--ui-control-h); border:0; border-bottom:1px solid var(--surface-border-strong);
+  border-radius:var(--surface-radius-control); padding-inline:16px; box-shadow:none;
 }
-:where([data-carbon='form'],[data-carbon='form-dialog']) .input:focus{
-  outline:2px solid var(--cds-focus); outline-offset:-2px; box-shadow:none;
+:where([data-carbon='form'],[data-carbon='form-dialog'],
+  [data-testid='page-dashboard']) .input:focus{
+  outline:2px solid var(--surface-focus-ring); outline-offset:-2px; box-shadow:none;
 }
 .gx-head{font-weight:600}
 :where([data-density='comfortable'],[data-dash-density='comfortable']) .gx-row{min-height:var(--cds-row-lg)}
 :where([data-density='compact'],[data-dash-density='compact']) .gx-row{min-height:var(--cds-row-sm)}
 :where([data-testid='filter-popover']) [role='option'],
-:where([data-table-standard],[data-testid='page-pmo']) [role='menuitem']{
-  min-height:var(--cds-control-md); padding-inline:16px; border-radius:var(--cds-radius);
+:where([data-table-standard],[data-testid='page-pmo'],[data-testid='page-dashboard']) [role='menuitem']{
+  min-height:var(--ui-control-h); padding-inline:16px; border-radius:var(--surface-radius-control);
 }
-[data-testid='filter-popover']{border-radius:var(--cds-radius)}
+[data-testid='filter-popover']{border-radius:var(--surface-radius-raised)}
