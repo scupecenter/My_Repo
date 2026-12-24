@@ -6,6 +6,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fieldErrors, fieldErrorId } from '@/lib/fields';
+import { Select } from '@/components/ui/Select';
 
 const EMPTY: ApprovalLimitRow = { register_key: '', role: '', level: 1, max_amount: 0, amount_field: '' };
 
@@ -36,9 +37,9 @@ export function ApprovalLimits() {
           <li key={i} className="flex flex-wrap items-center gap-2 text-sm" data-testid={`approval-limit-${i}`}>
             <input className="input" dir="ltr" aria-label={t('approvalLimits.register')} placeholder={t('approvalLimits.register')} disabled={!cur.can_edit} value={r.register_key} onChange={(e) => edit(i, { register_key: e.target.value })} />
             <input className="input" dir="ltr" aria-label={t('approvalLimits.role')} placeholder={t('approvalLimits.role')} disabled={!cur.can_edit} value={r.role} onChange={(e) => edit(i, { role: e.target.value })} />
-            <select className="input" aria-label={t('approvalLimits.level')} disabled={!cur.can_edit} value={r.level} onChange={(e) => edit(i, { level: Number(e.target.value) })}>
+            <Select className="input" aria-label={t('approvalLimits.level')} disabled={!cur.can_edit} value={r.level} onChange={(e) => edit(i, { level: Number(e.target.value) })}>
               {[1, 2, 3].map((l) => <option key={l} value={l}>{t('approvalLimits.level_n', { n: l })}</option>)}
-            </select>
+            </Select>
             <input className="input w-32" type="number" min={0} dir="ltr" aria-label={t('approvalLimits.max')} placeholder={t('approvalLimits.max')} disabled={!cur.can_edit} value={r.max_amount} onChange={(e) => edit(i, { max_amount: Number(e.target.value) })} />
             <input className="input" dir="ltr" aria-label={t('approvalLimits.field')} placeholder={t('approvalLimits.field')} disabled={!cur.can_edit} value={r.amount_field} onChange={(e) => edit(i, { amount_field: e.target.value })} />
             {cur.can_edit && <button className="btn" data-testid={`approval-limit-remove-${i}`} onClick={() => setDraft(rows.filter((_, k) => k !== i))}>{t('common.remove')}</button>}

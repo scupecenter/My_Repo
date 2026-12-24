@@ -5,6 +5,7 @@ import { useRegions } from '@/api/sites';
 import { useUiFeatures } from '@/api/uiFeatures';
 import { PmoWbsPanel } from '@/components/PmoWbsPanel';
 import { PageHeader } from '@/components/PageHeader';
+import { Select } from '@/components/ui/Select';
 
 /**
  * Dedicated WBS page (/pmo-wbs): the hierarchical work breakdown of one site with dependencies,
@@ -22,10 +23,10 @@ export function PmoWbsPage() {
       <PageHeader title={t('pmoWbsPage.title')} />
       <p className="text-sm text-mute">{t('pmoWbsPage.note')}</p>
       <div className="flex flex-wrap items-center gap-2">
-        <select className="input w-auto" aria-label={t('sites.all_regions')} data-testid="pmo-wbs-region" value={region} onChange={(e) => setRegion(e.target.value)}>
+        <Select className="input w-auto" aria-label={t('sites.all_regions')} data-testid="pmo-wbs-region" value={region} onChange={(e) => setRegion(e.target.value)}>
           <option value="">{t('sites.all_regions')}</option>
           {(regions.data ?? []).map((r) => <option key={r.id} value={r.id}>{(i18n.language === 'ar' && r.name_ar) || r.name_en}</option>)}
-        </select>
+        </Select>
         <Link className="btn px-2 py-1 text-xs" to="/pmo-wbs/complete" data-testid="pmo-wbs-complete-link">WBS / workflow / launch planning</Link>
         <Link className="btn px-2 py-1 text-xs" to="/admin/settings/workflow/editor" data-testid="pmo-wbs-workflow-link">{t('pmoWbsPage.workflow_link')}</Link>
         <Link className="btn px-2 py-1 text-xs" to="/workload" data-testid="pmo-wbs-tasks-link">{t('pmoWbsPage.tasks_link')}</Link>

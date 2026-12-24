@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { API_BASE } from '@/api/client';
 import { server } from '@/mocks/server';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { LinkHealthPanel } from './LinkHealthPanel';
 
 describe('LinkHealthPanel (L3)', () => {
@@ -46,7 +46,7 @@ describe('LinkHealthPanel page (LH-12)', () => {
     const items = screen.getAllByTestId(/^link-health-(issues|invoices)-/);
     expect(items[0]).toHaveAttribute('data-testid', 'link-health-invoices-procurement_record_id');
     expect(screen.getByTestId('link-health-add-r2')).toHaveAttribute('href', '/registers/invoices?record=r2');
-    await userEvent.selectOptions(screen.getByTestId('link-health-show'), 'healthy');
+    await pickSelect(userEvent, screen.getByTestId('link-health-show'), 'healthy');
     expect(screen.queryByTestId('link-health-invoices-procurement_record_id')).toBeNull();
     expect(screen.getByTestId('link-health-issues-procurement_order_id')).toBeInTheDocument();
     await userEvent.type(screen.getByTestId('link-health-search'), 'zzz');

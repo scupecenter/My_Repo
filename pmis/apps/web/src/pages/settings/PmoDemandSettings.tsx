@@ -10,6 +10,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { useRowIds } from '@/lib/rowIds';
+import { Select } from '@/components/ui/Select';
 
 const TYPES: PmoType[] = ['supportive', 'controlling', 'directive', 'strategic'];
 const CODE = /^[a-z][a-z0-9_]{1,40}$/;
@@ -129,9 +130,9 @@ export function PmoDemandSettings() {
           disabled={!criteriaOk}
           onSubmit={(reason) => save.mutate({ version: cur.version, body: { pmo_type: type, scoring_criteria: criteria.map((c) => ({ ...c, code: c.code.trim(), label_en: c.label_en.trim(), label_ar: c.label_ar?.trim() || null })), funding_ceiling: ceiling.trim() === '' ? null : num(ceiling), reason } }, { onSuccess: done })}>
           <label className="block text-sm">{t('pmodem.pmo_type')}
-            <select className="input w-full" value={type} disabled data-testid="pmodem-type">
+            <Select className="input w-full" value={type} disabled data-testid="pmodem-type">
               {TYPES.map((x) => <option key={x} value={x}>{t(`pmodem.type_${x}`)}</option>)}
-            </select>
+            </Select>
           </label>
           <p className="text-xs text-mute">{t('pmodem.type_note')}</p>
           <label className="block text-sm">{t('pmodem.funding_ceiling')}

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { api, API_BASE } from '@/api/client';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { Connect } from './Connect';
 import { MeetingsSettings } from './settings/MeetingsSettings';
 
@@ -40,7 +40,7 @@ const createMeeting = async (u: ReturnType<typeof userEvent.setup>) => {
   await u.type(within(dialog).getByTestId('meet-new-title'), 'Weekly delivery sync');
   await u.type(within(dialog).getByTestId('meet-new-starts'), '2027-01-05T10:00');
   await u.type(within(dialog).getByTestId('meet-new-ends'), '2027-01-05T11:00');
-  await u.selectOptions(within(dialog).getByTestId('meet-new-provider'), 'zoom');
+  await pickSelect(u, within(dialog).getByTestId('meet-new-provider'), 'zoom');
   await u.type(within(dialog).getByTestId('meet-new-join'), 'https://zoom.example.test/j/123');
   await pick(u, dialog, 'meet-new-picker', '1102');
   await u.click(within(dialog).getByTestId('meet-new-submit'));
@@ -113,7 +113,7 @@ describe('connect meetings (M3)', () => {
     const u = userEvent.setup();
     await u.click(await screen.findByTestId('metset-enabled'));
     await u.click(screen.getByTestId('metset-maybe'));
-    await u.selectOptions(screen.getByTestId('metset-minutes-edit'), 'participants');
+    await pickSelect(u, screen.getByTestId('metset-minutes-edit'), 'participants');
     await u.click(screen.getByTestId('metset-save'));
     const dialog = await screen.findByTestId('metset-dialog');
     await api.post('/__mock/step-up');
@@ -132,7 +132,7 @@ describe('connect meetings (M3)', () => {
     const dialog = await screen.findByTestId('presence-dialog');
     await u.click(within(dialog).getByTestId('presence-opt-dnd'));
     await u.type(within(dialog).getByTestId('presence-message'), 'In the field');
-    await u.selectOptions(within(dialog).getByTestId('presence-duration'), '60');
+    await pickSelect(u, within(dialog).getByTestId('presence-duration'), '60');
     await u.click(within(dialog).getByTestId('presence-dialog-submit'));
     await waitFor(() => expect(screen.getByTestId('presence-open').textContent).toContain('Do not disturb'));
   });

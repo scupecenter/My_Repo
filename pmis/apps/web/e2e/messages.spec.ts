@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { answerAnnouncements, login, type DemoAccount, signOutViaMenu } from './helpers';
+import { pickSelect } from './select';
 
 async function signIn(page: Page, locale: 'en' | 'ar', account: DemoAccount) {
   await page.addInitScript((l) => { if (!localStorage.getItem('sham.locale')) localStorage.setItem('sham.locale', l); }, locale);
@@ -54,10 +55,10 @@ for (const locale of ['en', 'ar'] as const) {
       await expect(page.getByTestId('ann-detail-title')).toHaveText(title);
       await expect(page.getByTestId('ann-stat-disagree')).toContainText('1');
       await expect(page.getByTestId('ann-resp-note-1204')).toHaveText('Clashes with the night shift');
-      await page.getByTestId('ann-filter').selectOption('disagree');
+      await pickSelect(page, page.getByTestId('ann-filter'), 'disagree');
       await expect(page.locator('[data-testid^="ann-resp-1"]').filter({ has: page.getByTestId('ann-resp-decision-1204') })).toHaveCount(1);
       await expect(page.getByTestId('ann-resp-1102')).toHaveCount(0);
-      await page.getByTestId('ann-filter').selectOption('pending');
+      await pickSelect(page, page.getByTestId('ann-filter'), 'pending');
       await expect(page.getByTestId('ann-resp-1102')).toBeVisible(); // has not answered the new one
       const download = page.waitForEvent('download');
       await page.getByTestId('ann-export').click();
@@ -69,7 +70,7 @@ for (const locale of ['en', 'ar'] as const) {
       await signIn(page, locale, 'auditor'); // Demo User 03, reports to Demo User 02
       await page.getByTestId('nav-messages').click();
       await page.getByTestId('messages-new').click();
-      await page.getByTestId('new-message-to').selectOption({ index: 1 });
+      await pickSelect(page, page.getByTestId('new-message-to'), { index: 1 });
       await page.getByTestId('new-message-subject').fill(subject);
       await page.getByTestId('new-message-body').fill('Which site first?\nPlease confirm.');
       await page.getByTestId('new-message-submit').click();
@@ -114,7 +115,7 @@ for (const locale of ['en', 'ar'] as const) {
       await expect(page.getByTestId('org-manager-value')).toContainText('1102');
       await page.getByTestId('org-edit').click();
       await page.getByTestId('org-dialog-reason').fill('Moved to civil works');
-      await page.getByTestId('org-department').selectOption({ index: 1 });
+      await pickSelect(page, page.getByTestId('org-department'), { index: 1 });
       await page.getByTestId('org-dialog-submit').click();
       await page.getByTestId('stepup-password').fill('Demo-Pm-2026-pass');
       await page.getByTestId('stepup-continue').click();
