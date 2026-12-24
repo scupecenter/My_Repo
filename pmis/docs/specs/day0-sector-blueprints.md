@@ -61,3 +61,20 @@ screens these extend. Blueprint instances are row-level-security forced and
 door-only; applying a blueprint needs a System Admin because the automation
 flow door does. Nothing activates by itself: blueprints are off by default and
 applied rules start disabled unless the admin chooses otherwise.
+
+## Zero-Code Starters and portfolios by default (99978)
+
+Portfolios are enabled by default: they group projects directly, with no
+programme layer and no Project Group. An explicit admin off in
+Settings > Dashboard > Portfolio is preserved. Advanced PMO features
+(enforcement, AI, external portal) stay optional admin activations in
+Settings.
+
+The Zero-Code PMO starters blueprint applies in one click (preview, then
+apply) as eight ordinary automation flows over the existing engine:
+Intake, Gate completeness check, Change request and impact, Delay and
+critical-risk escalation, Cross-portfolio resource conflict, Steering
+meeting preparation, Closure conditions, and Benefits follow-up (which
+creates the follow-up entry automatically through the existing create
+action, then notifies). Applied instances enable, disable and delete with
+a reason and audit, exactly as the sector blueprints.
