@@ -3,7 +3,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { Auth, Public } from '../auth/decorators';
 import { UpdaterService } from './updater.service';
 
-/** Contract 0.15.9703 (migration 9703): on-prem pull updater administration + host report. System Admin only, except the token-proved host report. */
+/** Contract 0.15.97031 (migration 97031): on-prem pull updater administration + host report. System Admin only, except the token-proved host report. */
 @Controller()
 export class UpdaterController {
   constructor(private readonly svc: UpdaterService) {}

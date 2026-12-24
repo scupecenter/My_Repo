@@ -5,7 +5,7 @@ info:
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.9704 (2026-12-24, migrations 9704 + 999683, mirrors `db/sql/9704_support_centre_tickets_break_glass.sql`, `db/sql/999683_support_mail_kind_guard.sql`): Support Centre, tickets and break-glass (items 124-129) over the existing SupportAccess delegation (0291): contact details from `support.*` settings (never hard-coded), report button in the top bar and on error screens for authorized roles only (403 otherwise), tickets `TKT-YYYY-XXXX` with P1-P4 priorities, categories, type/size/ClamAV-scanned attachments, secret-redacted diagnostics previewed before sending, states draft->sent->acknowledged->in_progress->resolved->closed, delivery email (default) / HMAC webhook (secret sealed in the Secret Vault) / air-gapped file / multi with DLQ after 3 attempts and a file fallback. Break-glass off by default (`support.break_glass_enabled=false`), TTL cap 24h, ticket reference required, expiry closes it. Events `support.ticket_created/sent/send_failed`, `support.access_opened/expired/revoked` via the support_events Outbox and Automation Tower intake; no private cron. New paths under `/support-centre/*`, `/settings/support-centre`, `POST /support-access/break-glass`. Additive.
-    - 0.15.9703 (2026-12-24, migration 9703, mirror `db/sql/9703_onprem_pull_updater.sql`): On-Prem Pull Updater (items 118-123): a host service outside the API pulls a signed manifest/package from `updater.feed_url` or imports one air-gapped bundle; Ed25519 + SHA-256, anti-rollback, compatibility, full backup, expand -> /health -> contract, automatic rollback, audit log. Settings-engine keys `updater.mode` (off by default), `feed_url`, `maintenance_window`, `require_backup`, `allow_airgapped_import`, `signing_public_key`, `current_version`, `approved_version`, `report_token_hash`. New paths `GET`/`PUT /settings/updater`, `POST /settings/updater/approve`, `POST /settings/updater/import`, `POST /updater/report` (host token hash). Events `updater.available/started/succeeded/failed/rolled_back` through the updater_events Outbox and the Automation Tower intake; no private cron. Additive.
+    - 0.15.97031 (2026-12-24, migration 97031, mirror `db/sql/97031_onprem_pull_updater.sql`): On-Prem Pull Updater (items 118-123): a host service outside the API pulls a signed manifest/package from `updater.feed_url` or imports one air-gapped bundle; Ed25519 + SHA-256, anti-rollback, compatibility, full backup, expand -> /health -> contract, automatic rollback, audit log. Settings-engine keys `updater.mode` (off by default), `feed_url`, `maintenance_window`, `require_backup`, `allow_airgapped_import`, `signing_public_key`, `current_version`, `approved_version`, `report_token_hash`. New paths `GET`/`PUT /settings/updater`, `POST /settings/updater/approve`, `POST /settings/updater/import`, `POST /updater/report` (host token hash). Events `updater.available/started/succeeded/failed/rolled_back` through the updater_events Outbox and the Automation Tower intake; no private cron. Additive.
     - 0.15.12701 (2026-12-23, migration 12701, mirror `db/sql/12701_auto02_04_automation_suite.sql`): AUTO-02 predictive SLA alerts (configurable lead hours, default 48/24, PTW/HSE/DLP/PMO-gate sources, existing Teams/Slack/in-app channels, signed single-use one-tap approval), AUTO-03 zero-touch signed compliance PDF packs on committee/stage-gate/project-closure decisions (minutes, attendance, decision, approval chain, audit), AUTO-04 nightly PMIS/ERP/Jira reconciliation reported only on difference. All off by default, settings in Settings > Alerts > Automation suite, Jira token sealed write-only. Additive.
     - 0.15.10140 (2026-12-22): Report visibility (migration 10140, mirror `db/sql/10140_report_visibility.sql`). Additive. Role visibility + PMO-type depth + single-engine reconciliation: `GET /reports/visibility` (memberships with per-portfolio depth, live type profile, role depths), `GET /reports/visibility/depth`, `GET /reports/visibility/reconciliation`, `POST /reports/visibility/reconciliation/runs`, `POST /reports/visibility/reconciliation/register`, `PUT /reports/visibility/roles/{level}`, `POST /reports/visibility/members`, `GET /reports/visibility/metrics/{key}/value` (the one PMO-09 dictionary door). New schemas ReportVisibility, PmoTypeDepth, RoleDepth, ReconciliationItem, ReconcileResult.
     - 0.15.99995 (2026-12-22, migration 99981, mirror `db/sql/99981_durable_job_queue.sql`): the one durable job engine on PostgreSQL, no Redis: `durable_jobs` queue with atomic FOR UPDATE SKIP LOCKED claim across worker processes, transactional enqueue with a unique (queue, idempotency_key), lease + heartbeat + claim-token fencing, restart recovery on lease expiry, exponential-backoff retry, dead letter with audit, admin alert and audited requeue, pg_notify wake-up with polling fallback, job_registry code durable_jobs seeded ON. No new path, operation, permission key or role; the existing loops keep their doors.
@@ -30805,7 +30805,7 @@ paths:
     get:
       tags: [settings]
       operationId: getUpdater
-      summary: On-prem pull updater settings, runs and pending events (System Admin only) (0.15.9703)
+      summary: On-prem pull updater settings, runs and pending events (System Admin only) (0.15.97031)
       description: System Admin only (403 `action_forbidden` otherwise). The report token hash is never returned, only `report_token_set`.
       x-db-path: updater_state
       responses:
@@ -30819,7 +30819,7 @@ paths:
     put:
       tags: [settings]
       operationId: setUpdater
-      summary: Save updater.* settings (System Admin, reason, step-up, audited) (0.15.9703)
+      summary: Save updater.* settings (System Admin, reason, step-up, audited) (0.15.97031)
       description: Writes each updater.* key through the one settings-engine door. `feed_url` must be https. Mode `off` by default.
       x-step-up: true
       x-db-path: admin_save_setting
@@ -30841,7 +30841,7 @@ paths:
     post:
       tags: [settings]
       operationId: approveUpdate
-      summary: Approve one exact version for the host updater (System Admin, reason, step-up) (0.15.9703)
+      summary: Approve one exact version for the host updater (System Admin, reason, step-up) (0.15.97031)
       description: Manual-approve mode. A supplied manifest is verified (Ed25519, anti-rollback) and must name the approved version.
       x-step-up: true
       x-db-path: updater_record
@@ -30864,7 +30864,7 @@ paths:
     post:
       tags: [settings]
       operationId: importUpdateBundle
-      summary: Validate one air-gapped bundle and approve its version (System Admin, reason, step-up) (0.15.9703)
+      summary: Validate one air-gapped bundle and approve its version (System Admin, reason, step-up) (0.15.97031)
       description: Same Ed25519 + SHA-256 + anti-rollback checks as the pull path. The host service applies the bundle.
       x-step-up: true
       x-db-path: updater_record
@@ -30887,7 +30887,7 @@ paths:
     post:
       tags: [settings]
       operationId: reportUpdaterRun
-      summary: Host updater reports a run (report-token hash proof, no session) (0.15.9703)
+      summary: Host updater reports a run (report-token hash proof, no session) (0.15.97031)
       description: The `x-updater-token` header is compared by SHA-256 hash in constant time; the token itself is never stored. Records the run and emits the updater.* event to the Outbox.
       x-db-path: updater_record
       parameters:
@@ -88399,7 +88399,7 @@ components:
         entity_types: { type: array, items: { type: string }, description: The types currently recorded. }
     UpdaterRun:
       type: object
-      description: '0.15.9703. One updater run (migration 9703).'
+      description: '0.15.97031. One updater run (migration 97031).'
       properties:
         id: { type: string, format: uuid }
         kind: { type: string, enum: [check, approve, import, apply, rollback] }
@@ -88412,7 +88412,7 @@ components:
         finished_at: { type: [string, 'null'], format: date-time }
     UpdaterState:
       type: object
-      description: '0.15.9703. Updater settings (never the report token hash), last runs, pending Outbox events.'
+      description: '0.15.97031. Updater settings (never the report token hash), last runs, pending Outbox events.'
       required: [settings, report_token_set, runs, pending_events]
       properties:
         settings: { type: object, additionalProperties: true }

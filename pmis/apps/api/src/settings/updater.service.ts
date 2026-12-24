@@ -36,7 +36,7 @@ const reportBody = z.object({
 type Json = Record<string, unknown>;
 
 /**
- * On-Prem Pull Updater administration (items 118-123, migration 9703).
+ * On-Prem Pull Updater administration (items 118-123, migration 97031).
  * The API never downloads or applies anything: the host service outside the
  * API pulls, verifies, backs up, applies and rolls back. Here a System Admin
  * configures the updater.* settings-engine keys (step-up, reason, audited by

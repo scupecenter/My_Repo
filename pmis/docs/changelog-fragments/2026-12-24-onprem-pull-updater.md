@@ -1,4 +1,4 @@
-# On-Prem Pull Updater (items 118-123, migration 9703)
+# On-Prem Pull Updater (items 118-123, migration 97031)
 
 - Host service outside the API (`tools/updater`, systemd + Docker overlay):
   pulls a signed manifest/package from `updater.feed_url` (HTTPS only) or

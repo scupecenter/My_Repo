@@ -8,7 +8,7 @@ import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 
 /**
- * Settings > Data > On-prem updater (items 118-123, migration 9703). The host
+ * Settings > Data > On-prem updater (items 118-123, migration 97031). The host
  * service outside the API pulls a signed manifest/package (or imports one
  * air-gapped bundle), verifies Ed25519 + SHA-256, refuses older versions,
  * backs up, migrates expand -> health -> contract and rolls back on failure.

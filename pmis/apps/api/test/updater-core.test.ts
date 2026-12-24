@@ -11,7 +11,7 @@ function manifest(over: Record<string, unknown> = {}) {
   return m as never;
 }
 
-describe('on-prem pull updater core (9703)', () => {
+describe('on-prem pull updater core (97031)', () => {
   it('refuses unsigned and forged manifests', () => {
     const unsigned = manifest() as Record<string, unknown>; delete unsigned.signature;
     expect(() => verifyManifest(unsigned as never, pub)).toThrow(/unsigned/);

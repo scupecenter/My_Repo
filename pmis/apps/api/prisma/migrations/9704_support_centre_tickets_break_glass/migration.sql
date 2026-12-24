@@ -16,7 +16,7 @@
 -- Events support.ticket_created/sent/send_failed and
 -- support.access_opened/expired/revoked go to the support_events Outbox and
 -- the Automation Tower intake; no private cron. Additive, SAFE TO REPEAT.
--- 9704 sorts after 9703/9640 and before the 9997 sweep / 9998 definer patch.
+-- 9704 sorts after 97031/9640 and before the 9997 sweep / 9998 definer patch.
 SELECT set_config('app.region_ids', '*', true);
 
 CREATE SEQUENCE IF NOT EXISTS public.support_ticket_seq;

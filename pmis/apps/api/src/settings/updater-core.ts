@@ -1,7 +1,7 @@
 import { createHash, createPublicKey, timingSafeEqual, verify as cryptoVerify } from 'node:crypto';
 
 /**
- * On-Prem Pull Updater verification core (items 118-123, migration 9703).
+ * On-Prem Pull Updater verification core (items 118-123, migration 97031).
  * The same canonical-JSON + Ed25519 + SHA-256 + anti-rollback rules the host
  * service (tools/updater/updater.mjs) enforces, applied in the API when a
  * customer admin imports an air-gapped bundle or approves a version, so a
