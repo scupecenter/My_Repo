@@ -59,6 +59,6 @@ describe('PMO Command Center', () => {
     fireEvent.click(screen.getByTestId('pmo-copilot-run-steering_meeting'));
     expect(await screen.findByTestId('pmo-copilot-answer')).toHaveTextContent('Prepared brief');
     expect(posted).toMatchObject({ context: { filters: { pmo_copilot_template: 'steering_meeting', pmo_copilot_mode: 'prepare', proposal_only: true } } });
-    expect(String(posted?.question)).toContain('Writing, approving, executing and sending are forbidden');
+    expect(String((posted as Record<string, unknown> | null)?.question)).toContain('Writing, approving, executing and sending are forbidden');
   });
 });
