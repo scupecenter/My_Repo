@@ -42,7 +42,7 @@ const saveDigestSettings = async (recipients: string[]) => {
   let saved = await admin.api.call('put', '/pmo/settings-digest/settings',
     { enabled: true, day: 1, time: '09:00', channel: 'in_app', recipients, unsubscribed: [], reason: 'Board asked for it' },
     { 'If-Match': String((await admin.api.call('get', '/pmo/settings-digest/settings')).headers.etag) });
-  for (let i = 0; i < 5 && saved.status === 422; i += 1) {
+  for (let i = 0; i < 5 && saved.status === 412; i += 1) {
     saved = await admin.api.call('put', '/pmo/settings-digest/settings',
       { enabled: true, day: 1, time: '09:00', channel: 'in_app', recipients, unsubscribed: [], reason: 'Board asked for it' },
       { 'If-Match': String((await admin.api.call('get', '/pmo/settings-digest/settings')).headers.etag) });
@@ -98,7 +98,7 @@ describe('weekly PMO settings digest (C2-6)', () => {
 
   it('sends to the board members (minus opt-outs) and audits the send', async () => {
     const saved = await saveDigestSettings([other.user.id]);
-    expect(saved.status).toBe(200);
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
     expect(saved.body.recipients).toEqual([other.user.id]);
     const sent = await admin.api.call('post', '/pmo/settings-digest/deliveries', { reason: 'Weekly board summary' });
     expect(sent.status).toBe(200);
@@ -113,7 +113,7 @@ describe('weekly PMO settings digest (C2-6)', () => {
 
   it('a board member unsubscribes, and is then left out of the send', async () => {
     const saved = await saveDigestSettings([other.user.id]);
-    expect(saved.status).toBe(200);
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
     const out = await other.api.call('post', '/pmo/settings-digest/unsubscriptions', {});
     expect(out.status).toBe(200);
     expect(out.body.unsubscribed).toContain(other.user.id);

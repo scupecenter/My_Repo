@@ -31,11 +31,14 @@ export class SettingsChangesService {
     const sectionLike = section === null ? null : `${section}.%`;
     const filters: Record<string, unknown> = { entity_type: 'setting', from };
     if (decoded) { const [at, id] = decoded as [string, string]; filters.cursor_at = at; filters.cursor_id = id; }
+    // The section and exclude_mine filters run after the reader, so read a wider
+    // window when either is active or matching rows fall outside the first page.
+    const readerLimit = section !== null || q.exclude_mine ? Math.max(limit + 1, 1000) : limit + 1;
     const rawRows = await this.db.rows<{
       id: bigint; at_text: string; actor_id: string | null; action: string; entity_id: string | null;
       before: unknown; after: unknown; reason: string | null;
     }>(Prisma.sql`SELECT a.id, log_ts_text(a.at) AS at_text, a.actor_id, a.action, a.entity_id, a.before, a.after, a.reason
-      FROM log_audit_read(${JSON.stringify(filters)}::jsonb, ${limit + 1}::int) a
+      FROM log_audit_read(${JSON.stringify(filters)}::jsonb, ${readerLimit}::int) a
       WHERE (${section}::text IS NULL OR a.entity_id = ${section}::text OR a.entity_id LIKE ${sectionLike}::text)
       ORDER BY a.at DESC, a.id DESC`);
     // `exclude_mine` is an inequality the reader has no filter for, so it is applied here, after
