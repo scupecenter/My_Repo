@@ -538,13 +538,8 @@ export function AutomationFlows() {
           </div>
           {['state_changed', 'date_reached', 'record_idle', 'record_event', 'version_created'].includes(v.kind) && (
             <label className="block text-sm font-semibold">{t('automationFlows.register')}
-<<<<<<< branch
               <Select className="input mt-1 font-normal" data-testid="am-register" value={v.register_key} onChange={(e) => setF({ ...v, register_key: e.target.value, date_field: '' })}>
-                <option value="">{t('registers.choose')}</option>
-=======
-              <select className="input mt-1 font-normal" data-testid="am-register" value={v.register_key} onChange={(e) => setF({ ...v, register_key: e.target.value, date_field: '' })}>
-                <option value="">{v.kind === 'date_reached' ? t('registers.choose') : t('automationFlows.all_registers')}</option>
->>>>>>> main
+                <option value=\"\">{v.kind === 'date_reached' ? t('registers.choose') : t('automationFlows.all_registers')}</option>
                 {catalogue.registers.map((r) => <option key={r.register_key} value={r.register_key}>{ar && r.name_ar ? r.name_ar : r.name_en}</option>)}
               </Select></label>
           )}
@@ -611,27 +606,17 @@ export function AutomationFlows() {
               <label className="text-sm font-semibold">{t('automationFlows.event')}
                 <Select className="input mt-1 font-normal" data-testid="am-event" value={v.event} onChange={(e) => setF({ ...v, event: e.target.value })}>
                   {catalogue.record_events.map((x) => <option key={x} value={x}>{t(`automationFlows.rec_${x}`, { defaultValue: x })}</option>)}
-<<<<<<< branch
                 </Select></label>
-              {v.event === 'field_changed' && (
-=======
-                </select></label>
               {v.event === 'field_changed' && (v.register_key === '' ? (
                 <label className="text-sm font-semibold">{t('automationFlows.field')}
                   <input className="input mt-1 font-normal" data-testid="am-field" dir="ltr" value={v.field} onChange={(e) => setF({ ...v, field: e.target.value })} /></label>
               ) : (
->>>>>>> main
                 <label className="text-sm font-semibold">{t('automationFlows.field')}
                   <Select className="input mt-1 font-normal" data-testid="am-field" value={v.field} onChange={(e) => setF({ ...v, field: e.target.value })}>
                     <option value="">{t('registers.choose')}</option>
                     {catalogue.fields.filter((x) => x.register_key === v.register_key).map((x) => <option key={x.code} value={x.code}>{ar && x.label_ar ? x.label_ar : x.label_en}</option>)}
-<<<<<<< branch
                   </Select></label>
-              )}
-=======
-                  </select></label>
               ))}
->>>>>>> main
             </div>
           )}
           {v.kind === 'scheduled' && (
