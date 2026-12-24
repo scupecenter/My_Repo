@@ -18,7 +18,7 @@ import { PdfService } from '../pdf/pdf.service';
 import { DbDoorService } from '../platform/db-door';
 import { TickingJobService } from '../platform/ticking-job.service';
 import {
-  complianceHtml, effectiveSettings, leadBucket, manifestLines, minimalPdf, nightlyDue,
+  activationReadiness, complianceHtml, effectiveSettings, leadBucket, manifestLines, minimalPdf, nightlyDue,
   reconcileDiffs, sha256Hex, signApprovalToken, signPack, sourceEnabled, verifyApprovalToken,
   type AutomationSuiteSettings, type JiraItem, type PmisItem,
 } from './automation-suite.rules';
@@ -59,7 +59,6 @@ const reasonBody = z.object({ reason: reasonSchema }).strict();
  */
 @Injectable()
 export class AutomationSuiteService extends TickingJobService {
-  private lastNightlyKey = '';
 
   constructor(
     db: DbService,
@@ -98,8 +97,10 @@ export class AutomationSuiteService extends TickingJobService {
     const raw = job
       ? await this.jobDoor<J>(Prisma.sql`SELECT auto_suite_settings_json() AS j`)
       : await this.door<J>(Prisma.sql`SELECT auto_suite_settings_json() AS j`);
+    const cfg = effectiveSettings(raw.config);
+    if (!cfg.approval_link_base && this.config.appBaseUrl) cfg.approval_link_base = this.config.appBaseUrl;
     return {
-      cfg: effectiveSettings(raw.config),
+      cfg,
       version: Number(raw.version ?? 1),
       hasJira: raw.has_jira_token === true,
     };
@@ -114,11 +115,42 @@ export class AutomationSuiteService extends TickingJobService {
     return { config: cfg, version, has_jira_token: hasJira };
   }
 
+  async readiness(auth: AuthContext): Promise<J> {
+    void auth;
+    await this.access.requireAdmin('admin.settings', 'view');
+    const { cfg, hasJira } = await this.settings();
+    const r = activationReadiness(cfg, hasJira);
+    return { ready: r.ready, checks: r.checks, reconciliation_enabled: cfg.reconciliation_enabled,
+      reconciliation_auto_fix_enabled: cfg.reconciliation_auto_fix_enabled };
+  }
+
+  /** Activate predictive + compliance only when readiness passes; reason is
+   * audited. Reconciliation and its auto-fix keep their separate switches. */
+  async activateAll(auth: AuthContext, raw: unknown): Promise<J> {
+    const b = parse(reasonBody, raw);
+    await this.access.requireAdmin('admin.settings', 'edit');
+    await this.stepUp.require(auth);
+    const { cfg, version, hasJira } = await this.settings();
+    const r = activationReadiness(cfg, hasJira);
+    if (!r.ready) {
+      throw problems.validation(r.checks.filter((c) => !c.ok).map((c) => ({
+        path: `/readiness/${c.key}`, code: 'invalid', message: c.detail })));
+    }
+    const next = { ...cfg, predictive_enabled: true, compliance_enabled: true };
+    const saved = await this.door<J>(Prisma.sql`SELECT auto_suite_settings_save(
+      ${JSON.stringify(next)}::jsonb, ${null}::text, ${false}::boolean,
+      ${version}::int, ${b.reason}::text) AS j`);
+    await this.door(Prisma.sql`SELECT log_audit_write('automation_suite_activate_all', 'automation_suite', '1',
+      NULL, ${JSON.stringify({ checks: r.checks.map((c) => c.key), by: auth.user.id })}::jsonb, ${b.reason}::text) AS j`);
+    return { activated: true, config: effectiveSettings(saved.config), version: saved.version, checks: r.checks };
+  }
+
   async saveSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<J> {
     const b = parse(settingsBody, raw);
     await this.access.requireAdmin('admin.settings', 'edit');
     await this.stepUp.require(auth);
     const cfg = effectiveSettings(b.config);
+    if (!cfg.approval_link_base && this.config.appBaseUrl) cfg.approval_link_base = this.config.appBaseUrl;
     if (cfg.jira.enabled && !/^https:\/\/[^/\s]+/.test(cfg.jira.base_url)) {
       throw problems.validation([{ path: '/config/jira/base_url', code: 'invalid',
         message: 'An https Jira base URL is required to enable Jira reconciliation.' }]);
@@ -180,9 +212,10 @@ export class AutomationSuiteService extends TickingJobService {
       const title = `Expiry within ${bucket}h: ${String(c.title)}`;
       const text = `${String(c.title)} (${kind}) expires at ${String(c.expires_at)}. `
         + `Approve in one tap: ${link}`;
-      const channels: J = { in_app: cfg.channels.in_app, mobile: cfg.channels.mobile };
-      if (cfg.channels.teams) channels.teams = await this.tryNotify('teams', title, text, kind, job);
-      if (cfg.channels.slack) channels.slack = await this.tryNotify('slack', title, text, kind, job);
+      const hasApprover = typeof c.approver_id === 'string' && c.approver_id.length > 0;
+      const channels: J = { in_app: cfg.channels.in_app && hasApprover, mobile: cfg.channels.mobile && hasApprover };
+      if (cfg.channels.teams) channels.teams = await this.tryNotify('teams', title, text, kind, job, alertId);
+      if (cfg.channels.slack) channels.slack = await this.tryNotify('slack', title, text, kind, job, alertId);
       const mark = Prisma.sql`SELECT auto_sla_alert_channels(${alertId}::uuid, ${JSON.stringify(channels)}::jsonb) AS j`;
       if (job) await this.jobDoor(mark); else await this.door(mark);
     }
@@ -191,13 +224,14 @@ export class AutomationSuiteService extends TickingJobService {
 
   /** Queue on the existing Teams/Slack message tables: Teams drains through its
    * scheduler, Slack through slackDispatchQueued. Works for admin and job alike. */
-  private async tryNotify(channel: 'teams' | 'slack', title: string, text: string, kind: string, job = false): Promise<string> {
+  private async tryNotify(channel: 'teams' | 'slack', title: string, text: string, kind: string, job = false, dedupeSuffix = ''): Promise<string> {
     try {
-      const dedupe = `auto-suite:${channel}:${kind}:${title.slice(0, 120)}:${new Date().toISOString().slice(0, 13)}`;
+      const dedupe = `auto-suite:${channel}:${kind}:${dedupeSuffix || title.slice(0, 120)}:${new Date().toISOString().slice(0, 13)}`;
       const sql = Prisma.sql`SELECT auto_channel_queue(${channel}, ${title.slice(0, 300)},
         ${text.slice(0, 2000)}, ${dedupe}) AS j`;
       if (job) await this.jobDoor(sql); else await this.door(sql);
       if (channel === 'slack') await this.external.slackDispatchQueued();
+      if (channel === 'teams') await this.external.teamsDispatchSystem();
       return 'queued';
     } catch (e) {
       return `failed: ${e instanceof Error ? e.message.split('\n')[0]!.slice(0, 160) : 'error'}`;
@@ -331,7 +365,7 @@ export class AutomationSuiteService extends TickingJobService {
       const report: J = {
         pmis_count: pmis.length, jira_count: jira.length,
         erp_open_conflicts: erpConflicts.length, diffs,
-        generated_at: new Date().toISOString(),
+        generated_at: new Date().toISOString(), auto_fix_enabled: cfg.reconciliation_auto_fix_enabled,
       };
       let notified = false;
       if (diffs.length > 0) {
@@ -383,8 +417,9 @@ export class AutomationSuiteService extends TickingJobService {
     if (cfg.reconciliation_enabled
       && nightlyDue(new Date(), cfg.reconciliation_hour, cfg.reconciliation_timezone)) {
       const key = new Date().toISOString().slice(0, 13);
-      if (key !== this.lastNightlyKey) {
-        this.lastNightlyKey = key;
+      const claimed = await this.jobDoor<{ claimed: boolean }>(
+        Prisma.sql`SELECT auto_suite_nightly_claim(${key}::text) AS j`).catch(() => ({ claimed: false }));
+      if (claimed.claimed) {
         await this.reconcile(true).catch((e) =>
           this.log.warn(`nightly reconciliation failed: ${e instanceof Error ? e.message : 'error'}`));
       }

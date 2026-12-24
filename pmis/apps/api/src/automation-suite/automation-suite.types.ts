@@ -16,6 +16,7 @@ export interface AutomationSuiteSettings {
   compliance_triggers: { committee: boolean; stage_gate: boolean; project_closure: boolean };
   signer_name: string;
   reconciliation_enabled: boolean;
+  reconciliation_auto_fix_enabled: boolean;
   reconciliation_hour: number;
   reconciliation_timezone: string;
   jira: { enabled: boolean; base_url: string; email: string; jql: string; jira_key_field: string; erp_ref_field: string };

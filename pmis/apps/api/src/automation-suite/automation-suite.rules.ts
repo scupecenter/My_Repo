@@ -20,6 +20,7 @@ const DEFAULT_SETTINGS: AutomationSuiteSettings = {
   compliance_triggers: { committee: true, stage_gate: true, project_closure: true },
   signer_name: 'Sham EPM automation',
   reconciliation_enabled: false,
+  reconciliation_auto_fix_enabled: false,
   reconciliation_hour: 2,
   reconciliation_timezone: 'Africa/Tripoli',
   jira: { enabled: false, base_url: '', email: '', jql: '', jira_key_field: 'jira_key', erp_ref_field: 'erp_ref' },
@@ -70,6 +71,7 @@ export function effectiveSettings(raw: unknown): AutomationSuiteSettings {
     },
     signer_name: str(c.signer_name, d.signer_name, 160) || d.signer_name,
     reconciliation_enabled: bool(c.reconciliation_enabled, d.reconciliation_enabled),
+    reconciliation_auto_fix_enabled: bool(c.reconciliation_auto_fix_enabled, false),
     reconciliation_hour: intIn(c.reconciliation_hour, d.reconciliation_hour, 0, 23),
     reconciliation_timezone: str(c.reconciliation_timezone, d.reconciliation_timezone, 80) || d.reconciliation_timezone,
     jira: {
@@ -260,4 +262,26 @@ export function nightlyDue(now: Date, hour: number, timeZone: string): boolean {
     const m = Number(parts.find((p) => p.type === 'minute')?.value ?? -1);
     return h === hour && m < 15;
   } catch { return false; }
+}
+
+export interface ReadinessCheck { key: string; ok: boolean; detail: string }
+
+/** Activation readiness: every prerequisite named, pass/fail explicit.
+ * Reconciliation stays a separate switch (off by default) and is reported,
+ * never silently enabled by Activate all. */
+export function activationReadiness(s: AutomationSuiteSettings, hasJiraToken: boolean): { ready: boolean; checks: ReadinessCheck[] } {
+  const checks: ReadinessCheck[] = [
+    { key: 'approval_link_base', ok: /^https?:\/\/[^/\s]+/.test(s.approval_link_base),
+      detail: s.approval_link_base || 'Set APP_PUBLIC_URL or the approval link base so one-tap links are absolute.' },
+    { key: 'channels', ok: s.channels.in_app || s.channels.teams || s.channels.slack,
+      detail: 'At least one alert channel (in-app, Teams or Slack) must be on.' },
+    { key: 'sources', ok: s.sources.ptw || s.sources.hse || s.sources.dlp || s.sources.pmo_gate,
+      detail: 'At least one predictive source must be on.' },
+    { key: 'signer', ok: s.signer_name.trim().length > 0, detail: 'Compliance packs need a signer name.' },
+    { key: 'jira', ok: !s.jira.enabled || (/^https:\/\/[^/\s]+/.test(s.jira.base_url) && hasJiraToken),
+      detail: s.jira.enabled ? 'Jira needs an https base URL and a sealed token.' : 'Jira reconciliation is off (separate switch).' },
+    { key: 'reconciliation_auto_fix', ok: true,
+      detail: s.reconciliation_auto_fix_enabled ? 'Auto-fix is ON (separate switch).' : 'Auto-fix is OFF by default (separate switch).' },
+  ];
+  return { ready: checks.every((c) => c.ok), checks };
 }

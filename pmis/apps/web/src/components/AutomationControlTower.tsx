@@ -74,6 +74,17 @@ export function AutomationControlTower() {
         )}
       </header>
 
+      {d.engines.some((e) => e.error) && (
+        <div className="card space-y-1 p-4" role="alert" data-testid="at-engines-unavailable">
+          <strong>{ar ? 'تنبيه: محرك قواعد غير متاح' : 'Alert: a rule engine is unavailable'}</strong>
+          <ul className="text-sm">
+            {d.engines.filter((e) => e.error).map((e) => (
+              <li key={e.key}>{ar ? e.label_ar : e.label_en}: {e.error}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       <div className="card space-y-2 p-4" data-testid="at-engines">
         <h3 className="font-semibold">{t('automationTower.engines')}</h3>
         <ul className="grid gap-2 md:grid-cols-2">
