@@ -6,7 +6,7 @@ import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbCallService } from '../db/db-call.service';
 import { putSettingsSidebarSchema } from './settings-sidebar.schema';
-import type { SettingsSidebarPrefs } from './ui-prefs';
+import type { SettingsSidebarPrefs } from '../platform/ui-prefs';
 
 const SECTION_KEY = /^[a-z0-9_]+\/[a-z0-9_]+$/;
 const GROUP_KEY = /^[a-z0-9_]+(\/[a-z0-9_]+)?$/;

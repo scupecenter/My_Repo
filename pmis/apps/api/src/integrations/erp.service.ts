@@ -10,7 +10,8 @@ import { DbService } from "../db/db.service";
 import { TickingJobService } from "../platform/ticking-job.service";
 import { applyContext, jobContext } from "../common/context";
 import { JobRunsService } from "../jobs/job-runs.service";
-import { requestPinnedHttps, resolveWebhookUrl, signPayload } from "./outbound.service";
+import { signPayload } from "./outbound.service";
+import { requestPinnedHttps, resolveWebhookUrl } from "./pinned-https";
 import {
   integrationArchiveSchema,
   integrationEdiTemplateSchema,

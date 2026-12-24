@@ -14,10 +14,10 @@ import { DateInput } from '@/components/DateInput';
 import { Select } from '@/components/ui/Select';
 import { useEngineVirtualizer } from '@/components/TableEngine';
 import { PASTE_MAX_SEED } from '@/api/displaySeed';
-import { applicable, norm, parseClipboard, planFillDown, planPaste, toClipboard, type PasteItem, type Pos, type Range } from '@/lib/tablePaste';
+import { applicable, norm, parseClipboard, planFillDown, planPaste, toClipboard, type PasteItem, type Pos, type Range, type WideInput } from '@/lib/tablePaste';
 
-/** The editor of one cell of the wide table. */
-export type WideInput = 'date' | 'number' | 'list' | 'text' | 'boolean';
+/** The editor of one cell of the wide table (defined in lib/tablePaste, re-exported for the screens). */
+export type { WideInput };
 
 /** A column of the wide table: its key, its name, and the section (header row 1) and group (header row 2) it sits under. */
 export interface WideColumn { key: string; header: string; top?: string | null; mid?: string | null; title?: string; minWidth?: number }

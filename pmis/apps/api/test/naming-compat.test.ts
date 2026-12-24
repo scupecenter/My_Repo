@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { readEnvWithFallback } from '../src/common/env-fallback';
-import { UI_BRANDS, normalizeUiBrand, uiBrandInput } from '../src/settings/ui-identity.service';
+import { UI_BRANDS, normalizeUiBrand, uiBrandInput } from '../src/platform/ui-identity.service';
 import {
   DEFAULT_DISPLAY_NAME,
   EPM_EXPANSION,
