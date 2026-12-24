@@ -156,3 +156,87 @@ export function stageFloats(model: GanttModel, cfg: CpmSettings = CPM_DEFAULTS):
   }
   return out;
 }
+
+/** Item 80: the settings of the what-if scenarios (ui.features, section whatif). Web only: a scenario is a picture on the screen, nothing is saved and no API is called. */
+export interface WhatIfSettings { enabled: boolean; max_delta_days: number; max_moves: number; show_float_impact: boolean }
+export const WHATIF_DEFAULTS: WhatIfSettings = { enabled: true, max_delta_days: 365, max_moves: 5, show_float_impact: true };
+
+export interface WhatIfMove { code: string; delta: number }
+export interface WhatIfScenario {
+  moves: WhatIfMove[];
+  /** New day of every row that moves under the whole scenario. */
+  moved: Record<string, number>;
+  finish: number | null;
+  finishShift: number;
+  varianceDays: number | null;
+  conflicts: string[];
+  /** Moves that were applied, and moves refused (done stage, unknown stage, or beyond the settings limit). */
+  applied: WhatIfMove[];
+  rejected: WhatIfMove[];
+}
+
+/**
+ * A what-if scenario: several stage moves applied in order on the same picture.
+ * Each move pushes its stage and every open stage after it (the whatIf rule);
+ * a stage with an actual date never moves and ends that push. Deltas are
+ * clamped to the settings limit and moves beyond max_moves are rejected, never
+ * silently dropped. Display only; the model is not changed.
+ */
+export function whatIfScenario(model: GanttModel, moves: WhatIfMove[], cfg: WhatIfSettings = WHATIF_DEFAULTS): WhatIfScenario | null {
+  if (!cfg.enabled) return null;
+  const maxDelta = Math.max(1, Math.min(3650, Math.trunc(cfg.max_delta_days) || WHATIF_DEFAULTS.max_delta_days));
+  const maxMoves = Math.max(1, Math.min(50, Math.trunc(cfg.max_moves) || WHATIF_DEFAULTS.max_moves));
+  const applied: WhatIfMove[] = [];
+  const rejected: WhatIfMove[] = [];
+  const moved: Record<string, number> = {};
+  const dayOf = (r: GanttRow): number | null => moved[r.code] ?? rowDay(r);
+  for (const mv of moves) {
+    const delta = Math.max(-maxDelta, Math.min(maxDelta, Math.trunc(mv.delta) || 0));
+    const i = model.rows.findIndex((r) => r.code === mv.code);
+    const start = model.rows[i];
+    if (applied.length >= maxMoves || !start || delta === 0 || dayOf(start) === null || start.actual !== null) {
+      rejected.push(mv);
+      continue;
+    }
+    for (let k = i; k < model.rows.length; k += 1) {
+      const r = model.rows[k]!;
+      const d = dayOf(r);
+      if (d === null) continue;
+      if (r.actual !== null) break;
+      moved[r.code] = d + delta;
+    }
+    applied.push({ code: mv.code, delta });
+  }
+  if (!applied.length) return null;
+  const dated = model.rows.filter((r) => dayOf(r) !== null);
+  const last = dated[dated.length - 1];
+  const finish = last ? dayOf(last) : null;
+  const conflicts: string[] = [];
+  for (let k = 1; k < dated.length; k += 1) if (dayOf(dated[k]!)! < dayOf(dated[k - 1]!)!) conflicts.push(dated[k]!.code);
+  const base = model.critical.baselineFinish;
+  return {
+    moves: applied, moved, finish,
+    finishShift: finish !== null && model.critical.finish !== null ? finish - model.critical.finish : 0,
+    varianceDays: finish !== null && base !== null ? finish - base : null,
+    conflicts, applied, rejected,
+  };
+}
+
+/** Compare two scenarios (A against B): positive finishDelta means B finishes later than A. */
+export function compareScenarios(a: WhatIfScenario, b: WhatIfScenario): { finishDelta: number | null; shiftDelta: number; varianceDelta: number | null; conflictDelta: number; movedDelta: number } {
+  return {
+    finishDelta: a.finish !== null && b.finish !== null ? b.finish - a.finish : null,
+    shiftDelta: b.finishShift - a.finishShift,
+    varianceDelta: a.varianceDays !== null && b.varianceDays !== null ? b.varianceDays - a.varianceDays : null,
+    conflictDelta: b.conflicts.length - a.conflicts.length,
+    movedDelta: Object.keys(b.moved).length - Object.keys(a.moved).length,
+  };
+}
+
+/** The CPM float of every open stage under a scenario, by the same stageFloats rule on the moved dates. Display only. */
+export function scenarioFloats(model: GanttModel, scenario: WhatIfScenario, cfg: CpmSettings = CPM_DEFAULTS): Record<string, StageFloat> | null {
+  const rows = model.rows.map((r) => (scenario.moved[r.code] !== undefined && r.actual === null
+    ? { ...r, planned: scenario.moved[r.code]!, baseline: r.baseline }
+    : r));
+  return stageFloats({ ...model, rows }, cfg);
+}

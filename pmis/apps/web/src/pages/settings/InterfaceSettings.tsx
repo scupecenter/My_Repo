@@ -254,6 +254,21 @@ export function InterfaceSettings() {
         </label>
         <FieldErr errs={errs} path="/sections/cpm" />
       </section>
+      <section className="card space-y-3 p-4" data-testid="ui-whatif">
+        <div>
+          <h2 className="font-bold">{t('ui.whatif_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.whatif_note')}</p>
+        </div>
+        <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can} data-testid="ui-whatif-enabled" checked={v.whatif?.enabled !== false} onChange={(e) => set('whatif', { ...v.whatif, enabled: e.target.checked })} />{t('ui.whatif_enabled')}</label>
+        <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can} data-testid="ui-whatif-float" checked={v.whatif?.show_float_impact !== false} onChange={(e) => set('whatif', { ...v.whatif, show_float_impact: e.target.checked })} />{t('ui.whatif_float')}</label>
+        <label className="block text-sm font-semibold">{t('ui.whatif_max_delta')}
+          <input type="number" min={1} max={3650} className="input mt-1 w-28 font-normal" disabled={!can} data-testid="ui-whatif-max-delta" value={v.whatif?.max_delta_days ?? 365} onChange={(e) => set('whatif', { ...v.whatif, max_delta_days: Math.min(3650, Math.max(1, Math.trunc(Number(e.target.value) || 365))) })} />
+        </label>
+        <label className="block text-sm font-semibold">{t('ui.whatif_max_moves')}
+          <input type="number" min={1} max={50} className="input mt-1 w-28 font-normal" disabled={!can} data-testid="ui-whatif-max-moves" value={v.whatif?.max_moves ?? 5} onChange={(e) => set('whatif', { ...v.whatif, max_moves: Math.min(50, Math.max(1, Math.trunc(Number(e.target.value) || 5))) })}  {...fieldAria(errs, '/sections/whatif')}/>
+        </label>
+        <FieldErr errs={errs} path="/sections/whatif" />
+      </section>
       <section className="card space-y-3 p-4" data-testid="ui-field-first">
         <div>
           <h2 className="font-bold">{t('ui.ff_title')}</h2>

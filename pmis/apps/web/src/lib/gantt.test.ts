@@ -114,3 +114,44 @@ describe('stageFloats (GAP2-03)', () => {
     expect(stageFloats(late(), { ...CPM_DEFAULTS, enabled: false })).toBeNull();
   });
 });
+
+describe('what-if scenarios (item 80)', () => {
+  const m = buildGantt([
+    n('A', 'done', '2026-01-01', undefined, '2026-01-05'),
+    n('B', 'planned', '2026-01-10', '2026-01-25'),
+    n('C', 'planned', '2026-01-20', '2026-02-01'),
+    n('D', 'planned', '2026-02-10', '2026-02-12'),
+  ])!;
+  it('applies several moves in order on one picture and never changes the model', async () => {
+    const { whatIfScenario } = await import('./gantt');
+    const before = JSON.stringify(m.rows.map((r) => [r.code, r.planned]));
+    const sc = whatIfScenario(m, [{ code: 'B', delta: 7 }, { code: 'D', delta: -3 }])!;
+    expect(sc.applied).toEqual([{ code: 'B', delta: 7 }, { code: 'D', delta: -3 }]);
+    expect(sc.finishShift).toBe(4);
+    expect(JSON.stringify(m.rows.map((r) => [r.code, r.planned]))).toBe(before);
+  });
+  it('clamps a move to the settings limit and rejects done stages and moves over max_moves', async () => {
+    const { whatIfScenario, WHATIF_DEFAULTS } = await import('./gantt');
+    const sc = whatIfScenario(m, [{ code: 'B', delta: 9999 }, { code: 'A', delta: 5 }, { code: 'C', delta: 1 }],
+      { ...WHATIF_DEFAULTS, max_delta_days: 10, max_moves: 1 })!;
+    expect(sc.applied).toEqual([{ code: 'B', delta: 10 }]);
+    expect(sc.rejected.map((x) => x.code)).toEqual(['A', 'C']);
+  });
+  it('is null while disabled or with no applicable move', async () => {
+    const { whatIfScenario, WHATIF_DEFAULTS } = await import('./gantt');
+    expect(whatIfScenario(m, [{ code: 'B', delta: 7 }], { ...WHATIF_DEFAULTS, enabled: false })).toBeNull();
+    expect(whatIfScenario(m, [{ code: 'A', delta: 7 }])).toBeNull();
+    expect(whatIfScenario(m, [])).toBeNull();
+  });
+  it('compares two scenarios and recomputes float under a scenario', async () => {
+    const { whatIfScenario, compareScenarios, scenarioFloats } = await import('./gantt');
+    const a = whatIfScenario(m, [{ code: 'B', delta: 7 }])!;
+    const b = whatIfScenario(m, [{ code: 'B', delta: 14 }])!;
+    const cmp = compareScenarios(a, b);
+    expect(cmp.finishDelta).toBe(7);
+    expect(cmp.shiftDelta).toBe(7);
+    expect(cmp.conflictDelta).toBe(0);
+    const fl = scenarioFloats(m, b)!;
+    expect(fl.D!.state).toBe('critical');
+  });
+});

@@ -77,6 +77,7 @@ export function Site() {
   const view = sp.get('view') ?? '';
   const site = useSite(siteId), regions = useRegions();
   const uiCpm = useUiFeatures().cpm;
+  const uiWhatIf = useUiFeatures().whatif;
   const s = site.data;
   // W1 (2026-11-23): one phase row, its phases taken from the site's published workflow version (streams and views, in their configured order);
   // old `stream=` and `view=` links open the matching phase
@@ -170,7 +171,7 @@ export function Site() {
             <span className={`chip ${TONE[s.overall_status]}`} data-testid="site-status">{t(`status.${s.overall_status}`)}</span>
           </div>
           <SiteSummaryStrip site={s} />
-          <SiteGantt site={s} cpm={uiCpm} />
+          <SiteGantt site={s} cpm={uiCpm} whatif={uiWhatIf} />
           <SitePendingChanges siteId={s.id} />
           {/* DS-10: identity, edit and details sit in one header row instead of three wide stacked cards (each hides itself when it has nothing to show) */}
           <div className="mt-3 grid items-start gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr))] [&>section]:mt-0" data-testid="site-header-row">
