@@ -5,7 +5,7 @@ import { mapDbError } from '../common/db-errors';
 import { ProblemException } from '../common/problem';
 import { DbService } from './db.service';
 import type { Tx } from './tx';
-import { assertAskProjectMember, type AskProjectScopedRecord } from '../ask/ask-contract';
+import { assertAskInternalParty, assertAskPortfolioMember, assertAskProjectMember, type AskProjectScopedRecord } from '../ask/ask-contract';
 
 /**
  * The one SQL door: a definer-function call inside a savepoint, so a database
@@ -262,4 +262,92 @@ export async function askProjectRecordKeys(
   if (!records.length) return new Set();
   const rows = await tx.$queryRaw<{ k: string }[]>(askProjectScopeQuery(projectId, records.map((r) => r.id)));
   return new Set(rows.map((r) => r.k));
+}
+
+/**
+ * Portfolio-scope probes for the one Ask contract, mirroring the PMO39
+ * project probes above: membership is pmo_portfolio_members (or System
+ * Admin), and a record belongs to the portfolio only through its site's
+ * project (pmo_portfolio_projects). Row security still applies beneath:
+ * this only narrows what the caller could already read, so one
+ * portfolio's records never reach another portfolio's answer.
+ */
+/** Membership probe: the portfolio exists and the caller is a System Admin or a portfolio member. */
+export function askPortfolioMemberQuery(portfolioId: string): Prisma.Sql {
+  return Prisma.sql`SELECT EXISTS (
+             SELECT 1 FROM pmo_portfolios pf
+             WHERE pf.id = ${portfolioId}::uuid
+               AND (public.app_actor_is_system_admin()
+                    OR EXISTS (SELECT 1 FROM pmo_portfolio_members pm
+                               WHERE pm.portfolio_id = pf.id AND pm.user_id = public.app_actor()))
+           ) AS ok`;
+}
+
+/** Which of the given record ids belong to the portfolio, as `source:id` keys. */
+export function askPortfolioScopeQuery(
+  portfolioId: string,
+  ids: readonly string[],
+): Prisma.Sql {
+  const idList = [...ids];
+  return Prisma.sql`SELECT 'site:' || s.id::text AS k FROM sites s
+             JOIN pmo_portfolio_projects pp ON pp.project_id = s.project_id
+             WHERE pp.portfolio_id = ${portfolioId}::uuid AND s.id::text = ANY(${idList}::text[])
+           UNION
+           SELECT 'register:' || r.id::text FROM register_records r
+             JOIN sites s ON s.id = r.site_id
+             JOIN pmo_portfolio_projects pp ON pp.project_id = s.project_id
+             WHERE pp.portfolio_id = ${portfolioId}::uuid AND r.id::text = ANY(${idList}::text[])
+           UNION
+           SELECT 'register:' || r.entity_id::text FROM register_records r
+             JOIN sites s ON s.id = r.site_id
+             JOIN pmo_portfolio_projects pp ON pp.project_id = s.project_id
+             WHERE pp.portfolio_id = ${portfolioId}::uuid AND r.entity_id::text = ANY(${idList}::text[])
+           UNION
+           SELECT 'document:' || f.id::text FROM document_files f
+             JOIN document_slots sl ON sl.id = f.slot_id
+             JOIN sites s ON s.id = sl.site_id
+             JOIN pmo_portfolio_projects pp ON pp.project_id = s.project_id
+             WHERE pp.portfolio_id = ${portfolioId}::uuid AND f.id::text = ANY(${idList}::text[])
+           UNION
+           SELECT 'task:' || t.id::text FROM task_instances t
+             JOIN sites s ON s.id = t.site_id
+             JOIN pmo_portfolio_projects pp ON pp.project_id = s.project_id
+             WHERE pp.portfolio_id = ${portfolioId}::uuid AND t.id::text = ANY(${idList}::text[])
+           UNION
+           SELECT 'snag:' || sg.id::text FROM snags sg
+             JOIN sites s ON s.id = sg.site_id
+             JOIN pmo_portfolio_projects pp ON pp.project_id = s.project_id
+             WHERE pp.portfolio_id = ${portfolioId}::uuid AND sg.id::text = ANY(${idList}::text[])`;
+}
+
+/** The named portfolio exists and the caller is a member (or System Admin), else the one 403 — identical on every door. */
+export async function assertAskPortfolioScope(tx: AskProjectQueryTx, portfolioId: string): Promise<void> {
+  const rows = await tx.$queryRaw<{ ok: boolean }[]>(askPortfolioMemberQuery(portfolioId));
+  assertAskPortfolioMember(rows[0]?.ok === true);
+}
+
+/** The `source:id` keys of these records that belong to the portfolio. */
+export async function askPortfolioRecordKeys(
+  tx: AskProjectQueryTx,
+  portfolioId: string,
+  records: readonly AskProjectScopedRecord[],
+): Promise<Set<string>> {
+  if (!records.length) return new Set();
+  const rows = await tx.$queryRaw<{ k: string }[]>(askPortfolioScopeQuery(portfolioId, records.map((r) => r.id)));
+  return new Set(rows.map((r) => r.k));
+}
+
+/**
+ * Item 131: the caller's active role codes, resolved inside the request
+ * transaction from the signed database context — never from client input.
+ * Every Ask door runs the one external-party refusal on these before any
+ * record read, queueing or model call, deterministic intents included.
+ */
+export async function assertAskCallerInternal(tx: AskProjectQueryTx): Promise<void> {
+  const rows = await tx.$queryRaw<{ roles: string[] | null }[]>(Prisma.sql`
+    SELECT ARRAY(SELECT DISTINCT r.code FROM public.user_role_assignments a
+        JOIN public.roles r ON r.id = a.role_id
+        WHERE a.user_id = public.app_actor() AND a.valid_from <= now()
+          AND (a.valid_to IS NULL OR a.valid_to > now()) ORDER BY 1) AS roles`);
+  assertAskInternalParty(rows[0]?.roles ?? []);
 }

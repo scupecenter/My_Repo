@@ -41,6 +41,32 @@ export function resolveAskCaps(features: Record<string, unknown> | null | undefi
   };
 }
 
+/** Item 131/139: contractors, vendors and guest access never reach AI/Ask/What-If.
+ * The one pure rule lives in this contract so every door (POST /ask deterministic
+ * intents included, POST /ai/ask, Connect Ask) refuses an external party before
+ * any record read, queueing or model call -- not only inside AiService.runFeature.
+ * ai-governance re-exports it for the gateway and the capability registry. */
+const EXTERNAL_PARTY_ROLES = new Set([
+  'contractor', 'vendor', 'guestaccess', 'guest_access', 'contractor_team_leader',
+  'external', 'supplier',
+]);
+export function externalPartyRefusal(input: {
+  role?: string | null; roles?: readonly string[] | null; party_type?: string | null;
+}): string | null {
+  const names = [input.role, input.party_type, ...(input.roles ?? [])]
+    .filter((x): x is string => typeof x === 'string')
+    .map((x) => x.trim().toLowerCase().replace(/[\s-]+/g, '_'));
+  return names.some((n) => EXTERNAL_PARTY_ROLES.has(n))
+    ? 'AI/Ask is internal only; contractor, vendor and guest access are refused at the gateway'
+    : null;
+}
+
+/** The one external-party refusal, identical on every Ask door (403, before anything runs). */
+export function assertAskInternalParty(roles: readonly string[] | null | undefined): void {
+  const refused = externalPartyRefusal({ roles: roles ?? [] });
+  if (refused) throw new ProblemException(403, 'action_forbidden', { detail: refused });
+}
+
 /** The one switch: Ask off in Settings stops every door with the same refusal. */
 export function assertAskEnabled(caps: AskCaps): void {
   if (!caps.enabled) {
@@ -72,7 +98,8 @@ export function assertDailyCap(caps: AskCaps, usedToday: number): void {
  * only while audit_all is on. A project scope is not question content: when
  * the question named a project, `project_id` rides every scoped audit row
  * on every door (Connect queue row and answer row alike), audit_all or not,
- * so a scoped question is never audited as an unscoped one. This row is also
+ * so a scoped question is never audited as an unscoped one; a named
+ * portfolio rides the same way as `portfolio_id`. This row is also
  * the daily-cap counter, which is what makes the cap one allowance across
  * the three doors.
  */
@@ -87,6 +114,7 @@ export function askAuditContext(
   // even with audit_all off, or the bridge answer row would double-count.
   const kept: Record<string, unknown> = { door, engine };
   if (extra.project_id) kept.project_id = extra.project_id;
+  if (extra.portfolio_id) kept.portfolio_id = extra.portfolio_id;
   if (extra.cap_counted === false) kept.cap_counted = false;
   return kept;
 }
@@ -144,6 +172,27 @@ export function assertAskProjectMember(ok: boolean): void {
   }
 }
 
+/** The confirmed-query refusal under a portfolio scope, exactly as under a project scope. */
+export function assertAskConfirmedNotPortfolioScoped(
+  portfolioId: string | undefined,
+  confirmed: unknown,
+): void {
+  if (portfolioId && confirmed !== undefined) {
+    throw new ProblemException(422, 'validation_failed', {
+      detail: 'A confirmed Ask query cannot run under a portfolio scope. Ask the question again inside the portfolio.',
+    });
+  }
+}
+
+/** The one portfolio membership refusal, identical on every door. */
+export function assertAskPortfolioMember(ok: boolean): void {
+  if (!ok) {
+    throw new ProblemException(403, 'action_forbidden', {
+      detail: 'Ask portfolio scope needs membership in that portfolio.',
+    });
+  }
+}
+
 /** Keep only the records proven inside the project (`source:id` keys from the db door's askProjectScopeQuery). */
 export function filterToAskProjectScope<T extends AskProjectScopedRecord>(
   records: readonly T[],
@@ -153,4 +202,26 @@ export function filterToAskProjectScope<T extends AskProjectScopedRecord>(
     const source = ASK_PROJECT_RECORD_SOURCES[r.kind];
     return source !== undefined && inProject.has(`${source}:${r.id}`);
   });
+}
+
+/**
+ * Portfolio scope (items 69-77/130-136): a question may name one portfolio
+ * (`context.portfolio_id` on POST /ask and POST /ai/ask, `portfolio_id` on
+ * POST /connect/ask/questions). The scope is enforced on the server on
+ * every door, never by the screen: the caller must be a member of that
+ * portfolio (pmo_portfolio_members) or a System Admin, and only records
+ * whose site belongs to a project of that portfolio may be read, cited or
+ * counted. Global master records belong to no portfolio, so under a
+ * portfolio scope they are excluded fail-closed; the deterministic
+ * portfolio engines never run under a portfolio scope at all, and a
+ * `confirmed` generated query is refused outright (422). The audit row
+ * carries `portfolio_id` on every door, audit_all or not, and the
+ * ai_calls stamp carries it too, so a scoped run is never audited as an
+ * unscoped one and one portfolio's runs are isolated from another's.
+ */
+export function filterToAskPortfolioScope<T extends AskProjectScopedRecord>(
+  records: readonly T[],
+  inPortfolio: ReadonlySet<string>,
+): T[] {
+  return filterToAskProjectScope(records, inPortfolio);
 }

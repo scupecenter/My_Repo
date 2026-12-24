@@ -18,6 +18,8 @@ export interface AskContext {
   locale?: string;
   /** PMO39: the one project this question is scoped to (server-enforced membership + record filter). */
   project_id?: string;
+  /** The one portfolio this question is scoped to (server-enforced membership + record filter, audit carries portfolio_id). */
+  portfolio_id?: string;
 }
 
 export interface AskTurn { role: 'question' | 'answer'; text: string }
@@ -31,6 +33,7 @@ export interface AskState {
   selection_count: number;
   surface?: string | null;
   project_id?: string | null;
+  portfolio_id?: string | null;
 }
 
 interface ClarificationOption { key: string; label_en: string; label_ar: string; question: string }
@@ -214,5 +217,6 @@ export function stateOf(
     selection_count: context?.selection?.length ?? 0,
     surface: context?.surface ?? null,
     project_id: context?.project_id ?? null,
+    portfolio_id: context?.portfolio_id ?? null,
   };
 }

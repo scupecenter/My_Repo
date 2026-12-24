@@ -10,8 +10,8 @@ import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { FeatureSettingsService } from '../platform/feature-settings.service';
 import { callAskBridge, type AskBridgeFn, type AskBridgeResult } from './connect-ask-bridge';
-import { ASK_DOORS, ASK_MAX_QUESTION_CHARS, askAuditContext, assertAskEnabled, assertDailyCap, assertQuestionWithinCap, resolveAskCaps, type AskCaps } from '../ask/ask-contract';
-import { assertAskProjectScope } from '../db/db-call.service';
+import { ASK_DOORS, ASK_MAX_QUESTION_CHARS, askAuditContext, assertAskEnabled, assertAskInternalParty, assertDailyCap, assertQuestionWithinCap, resolveAskCaps, type AskCaps } from '../ask/ask-contract';
+import { assertAskCallerInternal, assertAskPortfolioScope, assertAskProjectScope } from '../db/db-call.service';
 
 /** 8080 (design docs/spec/connect-ask.md): the Connect Ask surface consumer. Read-only, per-person and private,
  * audited; asking itself belongs to the independent Ask module (its switch/settings/caps govern; the surface
@@ -23,6 +23,8 @@ const askBody = z.object({
   question: z.string().trim().min(1).max(ASK_MAX_QUESTION_CHARS),
   /** PMO39: scope this question to one project the caller is a member of. */
   project_id: uuidSchema.optional(),
+  /** Scope this question to one portfolio the caller is a member of (audit carries portfolio_id). */
+  portfolio_id: uuidSchema.optional(),
 }).strict();
 
 const shareBody = z.object({
@@ -73,8 +75,8 @@ export class ConnectAskService extends FeatureSettingsService {
   /** Call the bridge inside a savepoint: a bridge failure (including a database
    * error that would poison the request transaction) never takes the queued
    * question down with it. */
-  private async answerViaBridge(auth: AuthContext, threadId: string, question: string, projectId?: string): Promise<AskBridgeResult> {
-    const run = () => callAskBridge(() => this.bridgeFn(), auth, threadId, question, projectId);
+  private async answerViaBridge(auth: AuthContext, threadId: string, question: string, projectId?: string, portfolioId?: string): Promise<AskBridgeResult> {
+    const run = () => callAskBridge(() => this.bridgeFn(), auth, threadId, question, projectId, portfolioId);
     if (!this.db.inRequestTx) return run();
     await this.db.tx.$executeRaw`SAVEPOINT ask_bridge`;
     const answer = await run();
@@ -139,11 +141,12 @@ export class ConnectAskService extends FeatureSettingsService {
   /** One ask_query audit row per queued question (the shared daily-cap counter), the same row
    *  POST /ask and POST /ai/ask write, so asking here spends the same allowance. Never breaks
    *  the queued question. */
-  private async auditAsk(caps: AskCaps, question: string, projectId?: string): Promise<void> {
+  private async auditAsk(caps: AskCaps, question: string, projectId?: string, portfolioId?: string): Promise<void> {
     try {
       // PMO39: a scoped queued question's audit row carries its project_id,
-      // the same scope the answer row carries (kept even audit_all=false).
-      const ctx = askAuditContext(caps, 'connect-ask', 'connect', { question, ...(projectId ? { project_id: projectId } : {}) });
+      // the same scope the answer row carries (kept even audit_all=false);
+      // a portfolio scope rides the same way as portfolio_id.
+      const ctx = askAuditContext(caps, 'connect-ask', 'connect', { question, ...(projectId ? { project_id: projectId } : {}), ...(portfolioId ? { portfolio_id: portfolioId } : {}) });
       await this.db.tx.$executeRaw(
         Prisma.sql`SELECT log_system_write('info'::text, 'api'::text, 'ask_query'::text, ${JSON.stringify(ctx)}::jsonb, public.app_actor(), ${null}::text)`,
       );
@@ -159,6 +162,10 @@ export class ConnectAskService extends FeatureSettingsService {
     // PMO39: membership is checked before queueing, with the same refusal
     // as the other doors; the scope then rides the bridge to the answer.
     if (b.project_id) await assertAskProjectScope(this.db.tx, b.project_id);
+    if (b.portfolio_id) await assertAskPortfolioScope(this.db.tx, b.portfolio_id);
+    // Item 131: external parties never reach Connect Ask either, queue included.
+    if (auth.state?.externalGuest || auth.state?.guest) assertAskInternalParty(['guest_access']);
+    await assertAskCallerInternal(this.db.tx);
     const caps = await this.assertContract(b.question);
     let queued: Record<string, unknown>;
     try {
@@ -168,8 +175,8 @@ export class ConnectAskService extends FeatureSettingsService {
     } catch (e) {
       throw mapDbError(e) ?? e;
     }
-    if (caps) await this.auditAsk(caps, b.question, b.project_id);
-    const answer = await this.answerViaBridge(auth, String(queued.thread_id ?? ''), b.question, b.project_id);
+    if (caps) await this.auditAsk(caps, b.question, b.project_id, b.portfolio_id);
+    const answer = await this.answerViaBridge(auth, String(queued.thread_id ?? ''), b.question, b.project_id, b.portfolio_id);
     return { ...queued, answer };
   }
 

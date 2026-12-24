@@ -1,5 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { wrapContent, type ContentSource } from "./ai-tool-governance.rules";
+import { externalPartyRefusal } from "../ask/ask-contract";
+export { externalPartyRefusal };
 
 /**
  * AI evaluation / governance (ai.config.governance, migration 9937): the genuinely new layer over the
@@ -596,21 +598,9 @@ export const AI_CAPABILITY_REGISTRY = [
 ] as const;
 
 /** Item 131/139: contractors, vendors and guest access never reach AI/Ask/What-If.
- * Checked at the gateway entry, before any model call or cost. */
-const EXTERNAL_PARTY_ROLES = new Set([
-  "contractor", "vendor", "guestaccess", "guest_access", "contractor_team_leader",
-  "external", "supplier",
-]);
-export function externalPartyRefusal(input: {
-  role?: string | null; roles?: readonly string[] | null; party_type?: string | null;
-}): string | null {
-  const names = [input.role, input.party_type, ...(input.roles ?? [])]
-    .filter((x): x is string => typeof x === "string")
-    .map((x) => x.trim().toLowerCase().replace(/[\s-]+/g, "_"));
-  return names.some((n) => EXTERNAL_PARTY_ROLES.has(n))
-    ? "AI/Ask is internal only; contractor, vendor and guest access are refused at the gateway"
-    : null;
-}
+ * The one pure rule lives in the Ask contract (ask/ask-contract.ts) so every
+ * Ask door refuses an external party before any read, queueing or model call;
+ * re-exported here for the gateway entry and the capability registry below. */
 
 /** Layer x capability x role gate over the registry above: external roles are
  * refused outright, an unregistered layer/capability pair is refused, and a

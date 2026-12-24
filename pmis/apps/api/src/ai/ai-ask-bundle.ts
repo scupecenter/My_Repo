@@ -20,6 +20,8 @@ export const askContextBody = z
     language: z.enum(["ar", "en"]).optional(),
     /** PMO39: the one project this question is scoped to (server-enforced membership + record filter). */
     project_id: z.string().uuid().optional(),
+    /** The one portfolio this question is scoped to (server-enforced membership + record filter, audit carries portfolio_id). */
+    portfolio_id: z.string().uuid().optional(),
   })
   .strict();
 export type AskContext = z.infer<typeof askContextBody>;

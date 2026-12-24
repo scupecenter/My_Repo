@@ -763,7 +763,7 @@ export class AiService {
    */
   async runFeature(
     feature: AiFeature, prompt: string, images: { mime: string; data_base64: string }[] = [], sourceKinds: string[] = [],
-    opts: { language?: "ar" | "en"; sensitivity?: AiSensitivity; forceProvider?: AiProviderKind; forceModel?: string; model?: string; cited_values?: number[]; allowExternal?: boolean } = {},
+    opts: { language?: "ar" | "en"; sensitivity?: AiSensitivity; forceProvider?: AiProviderKind; forceModel?: string; model?: string; cited_values?: number[]; allowExternal?: boolean; project_id?: string; portfolio_id?: string } = {},
   ): Promise<{
     id: string; text: string; trace: AiTrace | null;
     routing: { order: AiProviderKind[]; reason: string; rule_id: string | null; provider_used: AiProviderKind };
@@ -829,6 +829,11 @@ export class AiService {
     // Every call is stamped with model (ai_calls.model) + prompt/agent version while versioning is
     // on, sampled or not; the routing reason/language/sensitivity ride the same stamp (8404/8407).
     const stamp = {
+      // Scope isolation in the audit: a project/portfolio-scoped run stamps
+      // its scope on the ai_calls row, so scoped runs are never audited as
+      // unscoped and one portfolio's runs stay separable from another's.
+      ...(opts.project_id ? { project_id: opts.project_id } : {}),
+      ...(opts.portfolio_id ? { portfolio_id: opts.portfolio_id } : {}),
       trace_id: trace?.trace_id ?? null,
       prompt_version: gov.versioning.enabled ? gov.versioning.prompt_version : trace?.prompt_version ?? null,
       agent_version: gov.versioning.enabled ? gov.versioning.agent_version : trace?.agent_version ?? null,
@@ -836,7 +841,7 @@ export class AiService {
       routing_reason: gov.routing.enabled || opts.forceProvider ? decision.reason : null,
       language, sensitivity,
     };
-    if (trace || gov.versioning.enabled || gov.routing.enabled || opts.forceProvider)
+    if (trace || gov.versioning.enabled || gov.routing.enabled || opts.forceProvider || opts.project_id || opts.portfolio_id)
       await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_trace(${callId}::uuid, ${JSON.stringify(stamp)}::jsonb)`);
     let lastCode = "error";
     let attempted = 0;

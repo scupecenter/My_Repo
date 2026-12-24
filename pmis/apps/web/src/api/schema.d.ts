@@ -20784,7 +20784,7 @@ export interface paths {
         };
         /**
          * AI registry/citations/eval posture and settings (admin, flag OFF by default)
-         * @description Decision 551 posture (can_read/review/draft true, can_execute false, HITL mandatory) plus the live ai.registry_citations_eval settings and validation.
+         * @description Decision 551 posture (can_read, can_review and can_draft true; can_execute false and HITL mandatory, never a setting) plus the live ai.registry_citations_eval settings and their validation. Admin of `ai` view.
          */
         get: operations["getAiRegistry81State"];
         put?: never;
@@ -20804,7 +20804,7 @@ export interface paths {
         };
         /**
          * One AI run with cited records, HITL approvals, review flags and audit (admin)
-         * @description Run to cited-record to HITL to audit linkage for one ai_calls run.
+         * @description The run owner or an admin of `ai` edit only, enforced inside ai81_run_links; anyone else answers 404. Cited records carry the origin link confirmed as the caller.
          */
         get: operations["getAiRunLinks"];
         put?: never;
@@ -20824,7 +20824,7 @@ export interface paths {
         };
         /**
          * Open AI citation review queue (admin)
-         * @description Uncited, fabricated or stale answers flagged for human review while citation_mode is flag.
+         * @description Uncited, fabricated or stale answers flagged for human review while citation_mode is flag. Admin of `ai` edit.
          */
         get: operations["getAiReviewFlags"];
         put?: never;
@@ -20846,7 +20846,7 @@ export interface paths {
         put?: never;
         /**
          * Resolve one AI citation review flag (admin)
-         * @description Records the human resolution of a flagged answer; executes nothing.
+         * @description Records the human resolution of a flagged answer; executes nothing (can_execute=false). Admin of `ai` edit.
          */
         post: operations["resolveAiReviewFlag"];
         delete?: never;
@@ -64523,9 +64523,11 @@ export interface components {
             id: string;
             version: number;
         };
+        /** @description OPS-01..05 request body (migration 99958); fields are validated by the API schema and the database door for the operation. */
         AutomationReliabilityInput: {
             [key: string]: unknown;
         };
+        /** @description OPS-01..05 result (migration 99958); shape depends on the operation (board, settings, guard decision, conflict evaluation, saga state, identity, dry-run report). */
         AutomationReliabilityResult: {
             [key: string]: unknown;
         };
@@ -92821,6 +92823,11 @@ export interface operations {
                          * @description PMO39 project scope: the caller must be a member of this project (or a System Admin) and only that project records are read or cited; global records are excluded and the deterministic portfolio engines never run under a scope. 403 for a non-member.
                          */
                         project_id?: string;
+                        /**
+                         * Format: uuid
+                         * @description Portfolio scope: the caller must be a member of this portfolio (or a System Admin) and only that portfolio projects records are read or cited; global records are excluded, the deterministic engines never run under a scope, and the audit row carries portfolio_id. 403 for a non-member.
+                         */
+                        portfolio_id?: string;
                     };
                     /** @description 0.15.9939: prior turns of this conversation for follow-ups. */
                     history?: {
@@ -96069,6 +96076,11 @@ export interface operations {
                      * @description PMO39 project scope, as on POST /ask: membership checked before queueing (403 for a non-member) and the answer reads only that project records.
                      */
                     project_id?: string;
+                    /**
+                     * Format: uuid
+                     * @description Portfolio scope, as on POST /ask: membership checked before queueing (403 for a non-member), the answer reads only that portfolio projects records, and the audit rows carry portfolio_id.
+                     */
+                    portfolio_id?: string;
                 };
             };
         };
@@ -118429,13 +118441,44 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK. */
+            /** @description The posture and settings. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, never>;
+                    "application/json": {
+                        posture: {
+                            /** @constant */
+                            can_read: true;
+                            /** @constant */
+                            can_review: true;
+                            /** @constant */
+                            can_draft: true;
+                            /** @constant */
+                            can_execute: false;
+                            /** @constant */
+                            hitl_required: true;
+                        };
+                        settings: {
+                            enabled: boolean;
+                            /** @enum {string} */
+                            citation_mode: "reject" | "flag";
+                            require_citations: boolean;
+                            min_citations: number;
+                            freshness_max_age_days: number;
+                            block_stale_citations: boolean;
+                            eval_min_pass_rate: number;
+                            eval_category_min: {
+                                [key: string]: number;
+                            };
+                            eval_regression_drop: number;
+                            rollback_on_regression: boolean;
+                            feedback_window_days: number;
+                            posture: Record<string, never>;
+                        };
+                        validation: string[];
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -118453,13 +118496,19 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK. */
+            /** @description The run and everything linked to it. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, never>;
+                    "application/json": {
+                        run: Record<string, never>;
+                        cited_records: Record<string, never>[];
+                        hitl_approvals: Record<string, never>[];
+                        review_flags: Record<string, never>[];
+                        audit_log: Record<string, never>[];
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -118476,13 +118525,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK. */
+            /** @description The open queue. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, never>;
+                    "application/json": {
+                        items: Record<string, never>[];
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -118506,7 +118557,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK. */
+            /** @description Resolved. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -119001,7 +119052,7 @@ export interface operations {
                      * @description 0.15.9734: continue this ask session (needs the ask_memory switch); without it the ask is stateless. The last 10 turns (6000 characters at most, oldest dropped first) are prepended to the prompt; the turn is stored on success.
                      */
                     session_id?: string;
-                    /** @description AI-02/ASK/QAL-03 structured context envelope {surface, selection[{kind,id}], filters, period{from,to}, language, project_id}; PMO39: project_id scopes the question to one project the caller is a member of (403 otherwise) and only that project records are read or cited, global kinds excluded; the server validates it, caps the selection by ai.config memory.context_max_selection and re-reads every selected record as the caller - forged or hidden ids never enter the state, plan or prompt. Filters and period narrow the records read and stay visible in the bundle state. */
+                    /** @description AI-02/ASK/QAL-03 structured context envelope {surface, selection[{kind,id}], filters, period{from,to}, language, project_id, portfolio_id}; PMO39: project_id scopes the question to one project the caller is a member of (403 otherwise) and only that project records are read or cited, global kinds excluded; portfolio_id scopes it to one portfolio the caller is a member of (403 otherwise) and only that portfolio projects records are read or cited, global kinds excluded, the audit row and ai_calls stamp carry portfolio_id; the server validates it, caps the selection by ai.config memory.context_max_selection and re-reads every selected record as the caller - forged or hidden ids never enter the state, plan or prompt. Filters and period narrow the records read and stay visible in the bundle state. */
                     context?: {
                         [key: string]: unknown;
                     };
@@ -119552,6 +119603,16 @@ export interface operations {
                     /** Format: uuid */
                     thread_id: string;
                     question: string;
+                    /**
+                     * Format: uuid
+                     * @description PMO39 project scope: membership checked before the bridge (403 for a non-member).
+                     */
+                    project_id?: string;
+                    /**
+                     * Format: uuid
+                     * @description Portfolio scope: membership checked before the bridge (403 for a non-member); audit rows carry portfolio_id.
+                     */
+                    portfolio_id?: string;
                 };
             };
         };
