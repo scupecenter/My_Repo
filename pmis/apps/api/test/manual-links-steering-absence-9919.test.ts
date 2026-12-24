@@ -64,6 +64,30 @@ async function absencePerson(level: 'entry' | 'approve'): Promise<AbsencePerson>
   return { user };
 }
 
+/**
+ * Recording an absence can still answer 500 under the parallel suites on the
+ * shared database: the request transaction (30 s) times out -- or deadlocks
+ * -- inside the delegation sync, the lead notification scan and the
+ * open-task read-back, and that unmapped database error leaves as
+ * internal_error (runs 51568804260, 51567202606 and 51558852012, on
+ * unrelated branches, both recordings 500 while every other assertion in
+ * this file passed). The failed transaction rolls back, so recording the
+ * same absence again is safe and creates nothing twice. Retry only that
+ * transient 500, a bounded number of times with a pause for the parallel
+ * load to move on; any other status, and a 500 that survives every attempt,
+ * is stored and asserted exactly as before. No timeout is raised and no
+ * assertion is dropped or softened.
+ */
+async function recordAbsence(body: Record<string, unknown>): Promise<CreatedAbsence> {
+  let last: CreatedAbsence | undefined;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    last = await api.call('post', '/absences', body);
+    if (last.status !== 500) return last;
+    if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, 5000 * attempt));
+  }
+  return last as CreatedAbsence;
+}
+
 beforeAll(async () => {
   app = await startApp();
   db = await superDb();
@@ -72,9 +96,28 @@ beforeAll(async () => {
   api = await loggedIn(app, admin);
   absencePair = { absent: await absencePerson('entry'), delegate: await absencePerson('approve') };
   expiryPair = { absent: await absencePerson('entry'), delegate: await absencePerson('approve') };
+  // Pin the whole absence.delegation value, not only the stand-in map:
+  // parallel suites share this settings row and save other fields of the
+  // key through the settings doors (scope, module_codes, region_mode,
+  // region_codes), and a value left behind by one of them decides the
+  // grants and regions of the delegation created here -- a module or
+  // region code that does not exist makes the delegation insert fail
+  // inside the absence trigger, so POST /absences answers 500 (runs
+  // 51591607811, 51591812136, 51612371676). The seeded shape with only
+  // this file's stand-ins added is what the assertions below prove;
+  // afterAll restores the seeded value exactly.
   await db.query(
-    `UPDATE settings SET value = jsonb_set(value, '{standins}', jsonb_build_object($1::text, $2::text, $3::text, $4::text))
-      WHERE key = 'absence.delegation'`,
+    `INSERT INTO settings (key, value, description, updated_at)
+     VALUES ('absence.delegation',
+       jsonb_build_object('enabled', true, 'delegate_source', 'lead',
+         'fixed_delegate_user_id', NULL,
+         'standins', jsonb_build_object($1::text, $2::text, $3::text, $4::text),
+         'scope', 'approvals', 'module_codes', '[]'::jsonb, 'grants', '[]'::jsonb,
+         'region_mode', 'user_regions', 'region_codes', '[]'::jsonb,
+         'allow_redelegate', false, 'notify_created', true,
+         'notify_cancelled', true, 'notify_expired', true, 'version', 0),
+       'Absence approval delegation (migration 9919).', now())
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`,
     [absencePair.absent.user.id, absencePair.delegate.user.id, expiryPair.absent.user.id, expiryPair.delegate.user.id]);
   const today = (await db.query('SELECT cal_today()::text AS d')).rows[0].d as string;
   const addDays = (n: number): string => {
@@ -82,17 +125,21 @@ beforeAll(async () => {
     d.setUTCDate(d.getUTCDate() + n);
     return d.toISOString().slice(0, 10);
   };
-  absenceCreated = await api.call('post', '/absences', {
+  absenceCreated = await recordAbsence({
     user_id: absencePair.absent.user.id, kind: 'annual', from_date: addDays(10), to_date: addDays(12),
   });
-  expiryCreated = await api.call('post', '/absences', {
+  expiryCreated = await recordAbsence({
     user_id: expiryPair.absent.user.id, kind: 'annual', from_date: '2020-01-06', to_date: '2020-01-07',
   });
 });
 afterAll(async () => {
-  // leave the shared settings exactly as seeded
+  // leave the shared settings exactly as seeded (9919)
   await db.query(
-    `UPDATE settings SET value = value || '{"standins":{}}'::jsonb WHERE key = 'absence.delegation'`);
+    `INSERT INTO settings (key, value, description, updated_at)
+     VALUES ('absence.delegation',
+       '{"enabled":true,"delegate_source":"lead","fixed_delegate_user_id":null,"standins":{},"scope":"approvals","module_codes":[],"grants":[],"region_mode":"user_regions","region_codes":[],"allow_redelegate":false,"notify_created":true,"notify_cancelled":true,"notify_expired":true,"version":0}'::jsonb,
+       'Absence approval delegation (migration 9919).', now())
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`);
   await db.end();
   await app.close();
 });
