@@ -33,8 +33,13 @@ export class EntityRelatedService {
     const rows = await this.read(k, id, anchor);
     const defs = await this.db.tx.$queryRaw<{ register_key: string; module_key: string }[]>`SELECT register_key, module_key FROM register_definitions`;
     const modOf = new Map(defs.map((d) => [d.register_key, d.module_key]));
+    // daily_plan is its own Matrix module (daily-plan.service), not a register:
+    // routing it through the register fallback sent it to 'admin', whose scope
+    // refused the whole entity page (403) instead of filtering the group.
+    const moduleFor = (grp: string, rk: string | null): string =>
+      rk === 'daily_plan' ? 'daily_plan' : rk ? (modOf.get(rk) ?? 'admin') : this.moduleOf(grp);
     const needed = new Set<string>();
-    for (const r of rows) needed.add(r.register_key ? (modOf.get(r.register_key) ?? 'admin') : this.moduleOf(r.grp));
+    for (const r of rows) needed.add(moduleFor(r.grp, r.register_key));
     const have = new Map<string, Regions>();
     for (const m of needed) have.set(m, await regs(m));
     // Project door (12312), per row module: a linked record of an excluded project is
@@ -46,7 +51,7 @@ export class EntityRelatedService {
       ? (await this.db.tx.$queryRaw<{ id: string; project_id: string | null }[]>`SELECT id::text AS id, project_id::text AS project_id FROM sites WHERE id = ANY(${siteIds}::uuid[])`).map((s) => [s.id, s.project_id])
       : []);
     const visibleRows = rows.filter((r) => {
-      const m = r.register_key ? (modOf.get(r.register_key) ?? 'admin') : this.moduleOf(r.grp);
+      const m = moduleFor(r.grp, r.register_key);
       const projs = projsOf.get(m);
       if (projs === undefined) return false;
       if (projs === null || !r.site_id) return true;
@@ -58,7 +63,7 @@ export class EntityRelatedService {
       item: { id: r.id, title: r.title ?? r.id, state: r.state, href: r.href },
     }));
     const groups = buildGroups(raw, (g, rk, region, glob) => {
-      const m = rk ? (modOf.get(rk) ?? 'admin') : this.moduleOf(g);
+      const m = moduleFor(g, rk);
       return regionAllows(have.get(m) ?? [], region, glob);
     }, rows.length >= ROW_CAP);
     return { kind: k, groups };
@@ -202,13 +207,12 @@ export class EntityRelatedService {
       FROM document_slots x JOIN document_types dt ON dt.id = x.doc_type_id WHERE ${where}`;
     // daily_plan is not a register_records register (own daily_plans/daily_plan_rows
     // tables), so it never appeared beside car_dispatcher/financial_advances
-    // register rows for the same site. Surface the plans containing the site
-    // through the 12707 read door only: app_grants.sql revokes every grant on
-    // those tables from the app role (0149), so reading them directly answers
-    // permission denied (403) for every caller, admins included.
-    // register_key 'daily_plan' routes permission/region checks to its module.
-    const plans = (siteId: string) => Prisma.sql`SELECT grp, register_key, region_id, is_global, site_id, id, title, state, href
-      FROM daily_plan_related_plans(${siteId}::uuid)`;
+    // register rows for the same site. Surface the plans containing the site;
+    // register_key 'daily_plan' routes permission/region checks to its own Matrix module (see moduleFor).
+    const plans = (siteId: string) => Prisma.sql`SELECT 'daily_plan' AS grp, 'daily_plan'::text AS register_key, p.region_id, false AS is_global, r.site_id::text AS site_id, p.id::text AS id,
+        'Daily Plan ' || p.plan_date::text AS title, CASE WHEN p.locked_at IS NULL THEN 'open' ELSE 'locked' END AS state,
+        '/my-work/daily-plan?date=' || p.plan_date::text AS href
+      FROM daily_plans p JOIN daily_plan_rows r ON r.plan_id = p.id AND NOT r.removed WHERE r.site_id = ${siteId}::uuid`;
     switch (kind) {
       case 'site':
         parts.push(reg(Prisma.sql`r.site_id = ${id}::uuid`), tasks(Prisma.sql`t.site_id = ${id}::uuid`), snags(Prisma.sql`s.site_id = ${id}::uuid`), docs(Prisma.sql`x.site_id = ${id}::uuid`), plans(id),
