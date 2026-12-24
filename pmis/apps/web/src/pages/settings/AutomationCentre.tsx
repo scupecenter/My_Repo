@@ -8,6 +8,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { alertRuleTargetHref } from '@/lib/alertRuleTargets';
+import { AutomationControlTower } from '@/components/AutomationControlTower';
 import { fmtDateTime } from '@/lib/time';
 import {
   useAutomationReliability, useDecideConflict, useDeleteConflictPolicy, useDryRun,
@@ -55,6 +56,8 @@ function RuleProbe({ rule }: { rule: AlertRule }) {
  * Settings, Alerts, Automation (admin only): the "when ... do" view over the alert rules (contract 0.15.473, migration 0614). It adds no engine: a
  * rule is an alert rule (0.15.242), the only action is a notification, and a template only creates a normal alert rule through the same call as the
  * Rules screen, with a reason. Runs are done by the system (no actor) and show here and in the Audit Log as `alert_rule_run`.
+ * The Automation Control Tower (99962) is a section of this same screen, not a new settings page (decision 520
+ * guardrail 2); its component registers UnsavedGuard with onSave for the tower settings draft.
  */
 export function AutomationCentre() {
   const { t, i18n } = useTranslation();
@@ -63,8 +66,15 @@ export function AutomationCentre() {
   const runs = useAlertRuleRuns();
   const create = useCreateAlertRule();
   const [pick, setPick] = useState<AlertRuleTemplate | null>(null);
-  if (!rules.data) return <section className="card p-4" data-testid="page-automation">
-      <p><Link className="underline" to="/ai/design48/automation">AI automation and operations manager</Link></p><QueryFallback queries={[rules]} testid="au-loading" /></section>;
+  if (!rules.data) return (
+    <div className="space-y-4">
+      <section className="card p-4" data-testid="page-automation">
+        <p><Link className="underline" to="/ai/design48/automation">AI automation and operations manager</Link></p>
+        <QueryFallback queries={[rules]} testid="au-loading" />
+      </section>
+      <AutomationControlTower />
+    </div>
+  );
   const { rules: list, catalogue } = rules.data;
   const ar = i18n.language === 'ar';
   const lastRun = (id: string) => runs.data?.runs.find((r) => r.rule_id === id);
@@ -162,6 +172,8 @@ export function AutomationCentre() {
         </table>
         <Link className="text-xs underline" to="/audit" data-testid="au-audit-link">{t('automation.audit_link')}</Link>
       </div>
+
+      <AutomationControlTower />
 
       {pick && (
         <FormDialog open onClose={() => setPick(null)} testid="au-dialog" title={t('automation.use_title', { name: ar ? pick.title_ar : pick.title_en })} busy={create.isPending}
