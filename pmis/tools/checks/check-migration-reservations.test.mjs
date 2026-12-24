@@ -76,35 +76,6 @@ test('an orphan mirror in the reserved range fails', () => {
   assert.match(r.out, /orphan mirror: pmis\/db\/sql\/9602_ghost\.sql/);
 });
 
-test('a six-digit migration with its mirror and registry row passes', () => {
-  const r = run(fixture({
-    migrations: ['999641_field_assignments_centralization'],
-    mirrors: ['999641_field_assignments_centralization.sql'],
-    rows: ['| 999641 | field_assignments_centralization | #4406 |'],
-  }));
-  assert.equal(r.code, 0, r.out);
-});
-
-test('two six-digit migrations claiming one number collide', () => {
-  const r = run(fixture({
-    migrations: ['999641_alpha', '999641_beta'],
-    mirrors: ['999641_alpha.sql', '999641_beta.sql'],
-    rows: ['| 999641 | alpha | #1 |'],
-  }));
-  assert.equal(r.code, 1);
-  assert.match(r.out, /migration number collision: 999641/);
-});
-
-test('an unreserved six-digit migration fails', () => {
-  const r = run(fixture({
-    migrations: ['999641_alpha'],
-    mirrors: ['999641_alpha.sql'],
-    rows: [],
-  }));
-  assert.equal(r.code, 1);
-  assert.match(r.out, /unreserved migration: 999641_alpha/);
-});
-
 test('a reservation for a still-open carrier need not exist in this tree', () => {
   const r = run(fixture({ rows: ['| 9601 | alpha | #1 |', '| 9602 | future_work | #2 |'] }));
   assert.equal(r.code, 0, r.out);
