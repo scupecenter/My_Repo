@@ -60,7 +60,7 @@ INSERT INTO public.automation_event_coverage_registry
   ('notification', 'notification', ARRAY['notification_created'], 'coverage_trigger', 'trigger on notifications; legacy channel_failed emits as notifications (4038)', 'notifications', 70),
   ('report', 'report', ARRAY['report_changed'], 'coverage_trigger', 'trigger on pmo_report_runs', 'pmo_report_runs', 80),
   ('document', 'document', ARRAY['document_changed'], 'coverage_trigger', 'trigger on document_engine_jobs', 'document_engine_jobs', 90),
-  ('calendar', 'calendar', ARRAY['calendar_changed'], 'coverage_trigger', 'trigger on meetings', 'meetings', 100),
+  ('calendar', 'calendar', ARRAY['calendar_changed'], 'coverage_trigger', 'trigger on connect_meetings', 'connect_meetings', 100),
   ('settings', 'settings', ARRAY['settings_changed'], 'existing_door', 'settings engine door (4297/9640)', NULL, 110)
 ON CONFLICT (unit) DO UPDATE SET source = EXCLUDED.source, events = EXCLUDED.events,
   emitter_kind = EXCLUDED.emitter_kind, emitter_ref = EXCLUDED.emitter_ref,
@@ -119,7 +119,7 @@ DO $$
 DECLARE t text;
 BEGIN
   FOREACH t IN ARRAY ARRAY['approval_decisions','task_instances','pmo_ledger_entries',
-      'integration_runs','notifications','pmo_report_runs','document_engine_jobs','meetings'] LOOP
+      'integration_runs','notifications','pmo_report_runs','document_engine_jobs','connect_meetings'] LOOP
     EXECUTE format('DROP TRIGGER IF EXISTS automation_event_coverage_emit ON public.%I', t);
     EXECUTE format('CREATE TRIGGER automation_event_coverage_emit AFTER INSERT OR UPDATE ON public.%I '
       || 'FOR EACH ROW EXECUTE FUNCTION public.automation_event_coverage_emit()', t);

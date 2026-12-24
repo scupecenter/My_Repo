@@ -84,8 +84,8 @@ describe('event coverage registry (99963)', () => {
         sql: `INSERT INTO document_engine_jobs (id, kind, stage, owner_id) VALUES ($1,'export','generated',$2)`,
         params: [randomUUID(), admin.user.id] },
       { source: 'calendar', event: 'calendar_changed',
-        sql: `INSERT INTO meetings (id, title, meeting_date) VALUES ($1,'Coverage proof','2026-12-24T10:00:00Z')`,
-        params: [randomUUID()] },
+        sql: `INSERT INTO connect_meetings (id, title, starts_at, ends_at, created_by) VALUES ($1,'Coverage proof','2026-12-24T10:00:00Z','2026-12-24T11:00:00Z',$2)`,
+        params: [randomUUID(), admin.user.id] },
     ];
     const ids = writes.map((w) => w.params[0] as string);
     const outboxFor = async () => (await db.query(

@@ -31,7 +31,7 @@ export const EVENT_COVERAGE_REGISTRY: EventCoverageUnit[] = [
   { unit: 'notification', source: 'notification', events: ['notification_created'], emitterKind: 'coverage_trigger', emitterRef: 'trigger on notifications; legacy channel_failed emits as notifications (4038)', tableName: 'notifications', sortOrder: 70 },
   { unit: 'report', source: 'report', events: ['report_changed'], emitterKind: 'coverage_trigger', emitterRef: 'trigger on pmo_report_runs', tableName: 'pmo_report_runs', sortOrder: 80 },
   { unit: 'document', source: 'document', events: ['document_changed'], emitterKind: 'coverage_trigger', emitterRef: 'trigger on document_engine_jobs', tableName: 'document_engine_jobs', sortOrder: 90 },
-  { unit: 'calendar', source: 'calendar', events: ['calendar_changed'], emitterKind: 'coverage_trigger', emitterRef: 'trigger on meetings', tableName: 'meetings', sortOrder: 100 },
+  { unit: 'calendar', source: 'calendar', events: ['calendar_changed'], emitterKind: 'coverage_trigger', emitterRef: 'trigger on connect_meetings', tableName: 'connect_meetings', sortOrder: 100 },
   { unit: 'settings', source: 'settings', events: ['settings_changed'], emitterKind: 'existing_door', emitterRef: 'settings engine door (4297/9640)', tableName: null, sortOrder: 110 },
 ];
 
