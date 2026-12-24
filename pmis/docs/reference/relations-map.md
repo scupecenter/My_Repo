@@ -200,8 +200,8 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 ## 5. Appendix: every foreign key (parent, then children)
 
 <!-- generated:fk-appendix:start -->
-Generated from the 1073 migration folders under `pmis/apps/api/prisma/migrations` on main
-(752 tables, 1144 foreign keys) by
+Generated from the 1075 migration folders under `pmis/apps/api/prisma/migrations` on main
+(758 tables, 1146 foreign keys) by
 `pmis/tools/quality/architecture/generate-diagrams.mjs`; CI regenerates it on
 every push to main and fails on drift. The part in brackets is the
 referencing column(s). Do not hand-edit between the markers.
@@ -276,7 +276,7 @@ referencing column(s). Do not hand-edit between the markers.
 - **mail_accounts**: `mail_account_secrets` (account_id), `mail_messages` (account_id), `mail_sync_log` (account_id)
 - **mail_messages**: `mail_message_attachments` (message_id)
 - **mail_shared_inboxes**: `mail_shared_items` (inbox_id), `mail_shared_members` (inbox_id)
-- **marketplace_releases**: `connect_mobile_build_files` (release_id), `marketplace_requests` (release_id)
+- **marketplace_releases**: `marketplace_requests` (release_id)
 - **master_columns**: `master_header_aliases` (letter), `template_task_fields` (master_col)
 - **master_reconciliation_runs**: `hrf_stage_marks` (run_id), `import_uploads` (run_id), `master_reconciliation_diffs` (run_id), `master_reconciliation_rows` (run_id), `mi_apply_jobs` (run_id)
 - **matrix_cells**: `matrix_cell_assignees` (cell_id)

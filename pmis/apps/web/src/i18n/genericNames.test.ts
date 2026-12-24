@@ -42,6 +42,8 @@ const ALLOW = new Set([
   'extint.jira_auth_email', 'extint.jira_webhook_enabled', 'extint.jira_webhook_url',
   'extint.jira_webhook_registrations', 'extint.jira_webhook_hint', 'extint.jira_webhook_register',
   'extint.api_token', 'extint.webhook_secret',
+  // SharePoint/OneDrive files (99966): provider labels for the external file stores; they keep their own names.
+  'extint.kind_sharepoint', 'extint.desc_sharepoint', 'extint.kind_onedrive', 'extint.desc_onedrive', 'extint.cloud', 'extint.connect_oauth', 'extint.oauth_no_code',
 ]);
 const walk = (o: unknown, path: string, out: string[]) => {
   if (typeof o === 'string') { if (NAMES.test(o) && !ALLOW.has(path.replace(/^(en|ar)\./, ''))) out.push(`${path}: ${o.slice(0, 80)}`); }
