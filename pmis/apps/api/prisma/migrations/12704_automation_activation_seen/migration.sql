@@ -14,6 +14,11 @@ CREATE OR REPLACE FUNCTION public.auto_suite_nightly_claim(p_key text) RETURNS j
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE claimed boolean;
 BEGIN
+  -- grant-gate: internal scheduler claim; only the signed automation_suite job or an admin.settings editor may claim.
+  IF public.app_actor() IS NOT NULL AND NOT public.app_actor_is_admin('admin.settings', 'edit')
+     AND NOT public.app_user_is_system_admin(public.app_actor()) THEN
+    PERFORM public.wf_err('action_forbidden');
+  END IF;
   UPDATE public.automation_suite_settings
      SET last_nightly_key = p_key
    WHERE id = 1 AND last_nightly_key IS DISTINCT FROM p_key;
@@ -25,6 +30,11 @@ CREATE OR REPLACE FUNCTION public.pmo_connector_seen(p_key text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE touched boolean;
 BEGIN
+  -- grant-gate: internal seen touch from a proven-healthy connector test/probe; admin or job actor only.
+  IF public.app_actor() IS NOT NULL AND NOT public.app_actor_is_admin('admin.settings', 'edit')
+     AND NOT public.app_user_is_system_admin(public.app_actor()) THEN
+    PERFORM public.wf_err('action_forbidden');
+  END IF;
   PERFORM public.pmo_connectors_seed();
   UPDATE public.pmo_connectors
      SET last_seen_at = now(), updated_at = now()
