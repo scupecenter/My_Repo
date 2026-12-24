@@ -1127,7 +1127,7 @@ export interface SlackWorkspace {
   title_column: string | null; body_column: string | null; enabled: boolean;
   has_bot_token: boolean; has_signing_secret: boolean; token_verified_at: string | null; token_hint: string;
 }
-export interface SlackWorkspaceInput {
+interface SlackWorkspaceInput {
   team_id: string; team_name?: string; bot_token?: string; signing_secret?: string;
   default_register_key?: string; title_column?: string | null; body_column?: string | null;
   enabled?: boolean; reason: string;
