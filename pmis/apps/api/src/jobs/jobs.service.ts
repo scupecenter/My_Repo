@@ -372,6 +372,16 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     return n;
   }
 
+  /** One approval-escalation pass on its own: the same gated pass the
+   * hourly step runs (policyStep), so the registry row OFF is a no-op and
+   * an activated row runs the tick once. The timer still reaches it only
+   * through runPolicyTick; this door lets a caller prove this one loop
+   * without running every other hourly loop over the whole database.
+   * Never throws; returns the notices written. */
+  runApprovalEscalationTick(): Promise<number> {
+    return this.approvalEscalationTick();
+  }
+
   /** 99984: one pass of the approval-escalation tick (9920) through the
    * central hourly step; the approval_escalation registry switch is seeded
    * OFF (fail-closed) and the single-operation lock keeps replicated

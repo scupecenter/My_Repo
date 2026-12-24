@@ -2,8 +2,8 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { randomBytes } from 'node:crypto';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { beginAs, loggedIn, makeAdmin, startApp, superDb } from './helpers';
-import { actor, plainAdmin } from './wf-helpers';
+import { beginAs, loggedIn, makeAdmin, makeUser, startApp, superDb } from './helpers';
+import { actor, addAssignment } from './wf-helpers';
 
 /**
  * Migration 9919, the three gaps in one carrier:
@@ -21,6 +21,29 @@ let app: NestExpressApplication;
 let db: PgClient;
 let adminId: string;
 let api: Awaited<ReturnType<typeof loggedIn>>;
+type AbsencePerson = { user: { id: string } };
+let absencePair: { absent: AbsencePerson; delegate: AbsencePerson };
+let expiryPair: { absent: AbsencePerson; delegate: AbsencePerson };
+
+/**
+ * The absent person and the delegate never sign in in the absence tests:
+ * only their ids and their assignments (level, region 3, default grants)
+ * decide the delegation. actor() would add a login and a step-up per person
+ * inside the 30 s test budget, which parallel suites on the shared database
+ * pushed past the limit on CI (run 51476864656: both tests timed out at
+ * 30000 ms). The assignment written here is exactly the one actor() writes.
+ * Creating the people and writing the stand-in map is setup, not part of
+ * what is proved, so it runs in beforeAll under the 120 s hook budget:
+ * even the reduced in-test setup timed out again under the same parallel
+ * load (run 51505040347). The stand-in map names only this file's two
+ * absent people, so no other test's absence is touched; afterAll restores
+ * the seeded empty map.
+ */
+async function absencePerson(level: 'entry' | 'approve'): Promise<AbsencePerson> {
+  const user = await makeUser(db, { status: 'active' });
+  await addAssignment(db, user.id, { level, regions: [3] });
+  return { user };
+}
 
 beforeAll(async () => {
   app = await startApp();
@@ -28,6 +51,12 @@ beforeAll(async () => {
   const admin = await makeAdmin(db);
   adminId = admin.id;
   api = await loggedIn(app, admin);
+  absencePair = { absent: await absencePerson('entry'), delegate: await absencePerson('approve') };
+  expiryPair = { absent: await absencePerson('entry'), delegate: await absencePerson('approve') };
+  await db.query(
+    `UPDATE settings SET value = jsonb_set(value, '{standins}', jsonb_build_object($1::text, $2::text, $3::text, $4::text))
+      WHERE key = 'absence.delegation'`,
+    [absencePair.absent.user.id, absencePair.delegate.user.id, expiryPair.absent.user.id, expiryPair.delegate.user.id]);
 });
 afterAll(async () => {
   // leave the shared settings exactly as seeded
@@ -166,32 +195,20 @@ describe('orphan proposals behind steering_* (9919)', () => {
 });
 
 describe('absence approval delegation (9919)', () => {
-  // The three signed-in users are fixtures, built once in the hook (120 s):
-  // creating and signing in three users inside each test's own 30 s budget
-  // timed both tests out late in the parallel suite, before the absence
-  // flow they assert on even started. The two tests share them safely:
-  // the first absence is deleted, the second is a past window.
-  let admin: Awaited<ReturnType<typeof plainAdmin>>;
-  let absent: Awaited<ReturnType<typeof actor>>;
-  let delegate: Awaited<ReturnType<typeof actor>>;
-  beforeAll(async () => {
-    admin = await plainAdmin(app, db);
-    absent = await actor(app, db, { level: 'entry', regions: [3] });
-    delegate = await actor(app, db, { level: 'approve', regions: [3] });
-    // only this person's stand-in is set; every other absence is untouched
-    await db.query(
-      `UPDATE settings SET value = jsonb_set(value, '{standins}', jsonb_build_object($1::text, $2::text))
-        WHERE key = 'absence.delegation'`, [absent.user.id, delegate.user.id]);
-  });
-
   it('creates the delegation from the stand-in settings, notifies, and cancels on absence delete', async () => {
+    // The file's signed-in admin records the absence: the absences doors
+    // require no step-up, so a fresh plainAdmin login per test is setup
+    // cost inside the test budget, not part of what is proved. The people
+    // and the stand-in map were prepared in beforeAll.
+    const { absent, delegate } = absencePair;
+
     const today = (await db.query('SELECT cal_today()::text AS d')).rows[0].d as string;
     const addDays = (n: number): string => {
       const d = new Date(`${today}T00:00:00Z`);
       d.setUTCDate(d.getUTCDate() + n);
       return d.toISOString().slice(0, 10);
     };
-    const created = await admin.api.call('post', '/absences', {
+    const created = await api.call('post', '/absences', {
       user_id: absent.user.id, kind: 'annual', from_date: addDays(10), to_date: addDays(12),
     });
     expect(created.status, JSON.stringify(created.body)).toBe(201);
@@ -217,11 +234,11 @@ describe('absence approval delegation (9919)', () => {
       [created.body.id]);
     expect(audit.rows.map((r) => r.action)).toContain('absence_delegation_created');
 
-    const status = await admin.api.call('get', '/absences/delegation-status');
+    const status = await api.call('get', '/absences/delegation-status');
     expect(status.status).toBe(200);
     expect(status.body.settings.enabled).toBe(true);
 
-    const removed = await admin.api.call('delete', `/absences/${created.body.id}`, undefined, { 'If-Match': `"${created.body.version}"` });
+    const removed = await api.call('delete', `/absences/${created.body.id}`, undefined, { 'If-Match': `"${created.body.version}"` });
     expect(removed.status).toBe(204);
     const after = await db.query(`SELECT revoked FROM delegations WHERE id = $1`, [delegationId]);
     expect(after.rows[0].revoked).toBe(true);
@@ -236,7 +253,8 @@ describe('absence approval delegation (9919)', () => {
   });
 
   it('expires a delegation with its notice through the cancel path the tick uses', async () => {
-    const created = await admin.api.call('post', '/absences', {
+    const { absent, delegate } = expiryPair;
+    const created = await api.call('post', '/absences', {
       user_id: absent.user.id, kind: 'annual', from_date: '2020-01-06', to_date: '2020-01-07',
     });
     expect(created.status, JSON.stringify(created.body)).toBe(201);
