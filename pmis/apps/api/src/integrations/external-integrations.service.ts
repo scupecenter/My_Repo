@@ -13,14 +13,15 @@ import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../common/context';
-import { checkWebhookUrl, requestPinnedHttps, requestPinnedHttpsBody, resolveWebhookUrl, retryAfterOf, type ResolvedWebhookUrl } from './pinned-https';
+import { checkWebhookUrl, requestPinnedHttps, requestPinnedHttpsBody, resolveWebhookUrl, type ResolvedWebhookUrl } from './outbound.service';
 import { DEFAULT_DISPLAY_NAME } from '../settings/system-identifier';
+import { checkWebhookUrl, requestPinnedHttps, requestPinnedHttpsBody, resolveWebhookUrl, retryAfterOf, type ResolvedWebhookUrl } from './pinned-https';
 import { adaptiveBackoffSeconds } from './self-healing/suppression';
 import { buildGoogleMeetEvent, googleMeetCalendarPath, googleMeetMissing, googleMeetSendUpdates, googleMeetTokenBody, parseGoogleMeetEvent, GOOGLE_MEET_HOSTS } from './google-meet'; // 99989
 import { gated } from '../jobs/job-gate';
 
 type Json = Record<string, unknown>;
-const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'google_meet'] as const;
+const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'google_meet', 'sharepoint', 'onedrive'] as const;
 /** Kinds whose sealed secret is a JSON envelope entered part by part in Settings. */
 const ENVELOPE_SECRET_KEYS: Partial<Record<ExtKind, string[]>> = {
   slack: ['webhook_url', 'bot_token', 'signing_secret'],
@@ -42,7 +43,7 @@ const configSchema = z.object({
   send_updates: z.enum(['all', 'externalOnly', 'none']).optional(),
   timezone: z.string().trim().min(1).max(100).optional(),
   team_name: z.string().trim().min(1).max(200).optional(),
-  auth_mode: z.enum(['server_to_server', 'oauth']).optional(),
+  auth_mode: z.enum(['server_to_server', 'oauth', 'client_credentials', 'delegated_refresh']).optional(),
   account_id: z.string().trim().min(1).max(200).optional(),
   host_email: z.string().trim().max(320).optional(),
   api_base_url: httpsUrl.optional(),
@@ -57,16 +58,16 @@ const configSchema = z.object({
   approval_type: z.number().int().min(0).max(2).optional(),
   registration_required: z.boolean().optional(),
   ...adoptedConfigShape,
-  // Teams Graph (99986): tenant/organizer/team/channel ids are data, the client secret
-  // lives in the sealed secret envelope. Sovereign clouds are an enum, never a free URL (SSRF).
-  // notify_on overrides the adopted shape with the Teams meeting events added.
+  // Teams Graph (99986) + Google Meet (99989) + Microsoft 365 files (99977): ids are data,
+  // secrets live in the sealed secret envelope. Sovereign clouds are an enum, never a free URL.
   notify_on: z.array(z.enum(['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published', 'meeting_created', 'meeting_cancelled', 'meeting_decision', 'minutes_ready', 'recording_ready', 'transcript_ready'])).max(20).optional(),
+  message_format: z.enum(['card', 'text']).optional(),
   graph_enabled: z.boolean().optional(),
-  tenant_id: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9.-]{2,99}$/).optional(),
+  tenant_id: z.string().trim().min(1).max(200).optional(),
   organizer_upn: z.string().trim().email().max(320).optional(),
   team_id: z.string().trim().min(1).max(200).optional(),
   channel_id: z.string().trim().min(1).max(500).optional(),
-  cloud: z.enum(['global', 'us_gov', 'china']).optional(),
+  cloud: z.enum(['global', 'us_gov', 'gcc', 'gcc_high', 'dod', 'china']).optional(),
   auto_create_meetings: z.boolean().optional(),
   sync_recording: z.boolean().optional(),
   sync_transcript: z.boolean().optional(),
@@ -76,6 +77,28 @@ const configSchema = z.object({
   record_automatically: z.boolean().optional(),
   allow_transcription: z.boolean().optional(),
   lobby_bypass: z.enum(['organizer', 'organization', 'organizationAndFederated', 'everyone', 'invited']).optional(),
+  site_hostname: z.string().trim().regex(/^[A-Za-z0-9.-]+$/).max(253).optional(),
+  site_path: z.string().trim().regex(/^\/[A-Za-z0-9/_-]*$/).max(500).optional(),
+  drive_id: z.string().trim().min(1).max(512).optional(),
+  user_principal_name: z.string().trim().email().max(320).optional(),
+  root_folder: z.string().trim().max(500).optional(),
+  decision_folder: z.string().trim().max(200).optional(),
+  auto_link_decisions: z.boolean().optional(),
+  sharing_scope: z.enum(['anonymous', 'organization', 'users']).optional(),
+  sharing_type: z.enum(['view', 'edit', 'embed']).optional(),
+  max_upload_mb: z.number().int().min(1).max(100).optional(),
+  file_events: z.array(z.enum(['decision_created', 'document_linked', 'file_uploaded', 'file_shared', 'file_copied'])).max(10).optional(),
+  oauth_redirect_uri: httpsUrl.optional(),
+  // SharePoint/OneDrive libraries, default folders and two-way sync rules (point 22).
+  library_name: z.string().trim().min(1).max(200).optional(),
+  sync_enabled: z.boolean().optional(),
+  sync_delete_propagation: z.boolean().optional(),
+  sync_folder: z.string().trim().max(500).optional(),
+  sync_max_items: z.number().int().min(1).max(1000).optional(),
+  project_folder_template: z.string().trim().min(1).max(300).optional(),
+  record_folder_template: z.string().trim().min(1).max(300).optional(),
+  register_folder_template: z.string().trim().min(1).max(300).optional(),
+  default_subfolders: z.string().trim().min(1).max(500).optional(),
 }).strict();
 const settingBody = z.object({
   enabled: z.boolean(),
@@ -431,15 +454,39 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       throw p;
     }
     const r = rows[0]?.r ?? {};
-    let secret: string | null = null;
-    if (typeof r.secret_enc === 'string' && r.secret_enc) {
-      try {
-        secret = makeVault(this.config.fileEnc, this.encKey()).decrypt(kind, r.secret_enc); // 9991 vault; legacy v1 readable
-      } catch {
-        throw new ProblemException(500, 'internal_error', { detail: 'The stored integration secret cannot be read.' });
-      }
-    }
+    const secret = this.decryptStoredSecret(kind, r);
     return { enabled: r.enabled === true, config: (r.config as Json) ?? {}, secret };
+  }
+
+  private decryptStoredSecret(kind: ExtKind, r: Json): string | null {
+    if (typeof r.secret_enc !== 'string' || !r.secret_enc) return null;
+    try {
+      return makeVault(this.config.fileEnc, this.encKey()).decrypt(kind, r.secret_enc); // 9991 vault; legacy v1 readable
+    } catch {
+      throw new ProblemException(500, 'internal_error', { detail: 'The stored integration secret cannot be read.' });
+    }
+  }
+
+  /** Framework access for sibling connectors (Microsoft 365 files, migration 99977): the stored
+   *  setting with its decrypted secret, and the audited database door. Same checks as internal use. */
+  integrationSetting(kind: ExtKind): Promise<{ enabled: boolean; config: Json; secret: string | null }> {
+    return this.setting(kind);
+  }
+
+  integrationDoor(sql: Prisma.Sql): Promise<Json> {
+    return this.door(sql);
+  }
+
+  /** Scheduled-job access (migration 99977): the signed m365_files job reads the setting
+   *  through its own database door; no person and no request transaction are involved. */
+  async integrationSettingForJob(kind: ExtKind, job: string): Promise<{ enabled: boolean; config: Json; secret: string | null }> {
+    const r = await this.doorJob(Prisma.sql`SELECT m365_job_setting(${kind}::text) AS r`, job);
+    const secret = this.decryptStoredSecret(kind, r);
+    return { enabled: r.enabled === true, config: (r.config as Json) ?? {}, secret };
+  }
+
+  integrationDoorJob(sql: Prisma.Sql, job: string): Promise<Json> {
+    return this.doorJob(sql, job);
   }
 
   // ---- Settings (System Admin) ----
@@ -507,6 +554,20 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     }
     if (b.enabled && kind === 'jira' && !b.config.project_key) {
       throw problems.validation([{ path: '/config/project_key', code: 'invalid', message: 'A project key is required to enable this integration.' }]);
+    }
+    if (b.enabled && (kind === 'sharepoint' || kind === 'onedrive')) {
+      // Activation only: every value the Graph connector needs is entered here by the admin.
+      const missing: { path: string; code: string; message: string }[] = [];
+      if (!b.config.tenant_id) missing.push({ path: '/config/tenant_id', code: 'invalid', message: 'A tenant ID is required to enable this integration.' });
+      if (!b.config.client_id) missing.push({ path: '/config/client_id', code: 'invalid', message: 'A client ID is required to enable this integration.' });
+      if (kind === 'sharepoint' && !b.config.drive_id && !(b.config.site_hostname && b.config.site_path)) {
+        missing.push({ path: '/config/site_hostname', code: 'invalid', message: 'A site hostname and site path (or a drive ID) are required to enable SharePoint.' });
+      }
+      if (kind === 'onedrive' && !b.config.drive_id && !b.config.user_principal_name
+        && b.config.auth_mode !== 'delegated_refresh') {
+        missing.push({ path: '/config/user_principal_name', code: 'invalid', message: 'A drive owner (or a drive ID) is required to enable OneDrive.' });
+      }
+      if (missing.length > 0) throw problems.validation(missing);
     }
     if (b.enabled && kind === 'teams' && b.config.graph_enabled && b.config.client_id && !/^[0-9a-fA-F-]{36}$/.test(b.config.client_id)) {
       throw problems.validation([{ path: '/config/client_id', code: 'invalid', message: 'A Teams Graph client_id must be a GUID.' }]);
@@ -860,7 +921,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
 
   // ---- Team chat (migration 9619) ----
   private teamsCard(config: Json, b: { event_type: string; entity_type?: string; local_id?: string; title: string; text: string }): Json {
-    const where = b.entity_type ? `${b.entity_type}${b.local_id ? ` ${b.local_id}` : ''}` : 'Sham';
+    const where = b.entity_type ? `${b.entity_type}${b.local_id ? ` ${b.local_id}` : ''}` : DEFAULT_DISPLAY_NAME;
     if (config.message_format === 'text') return { text: `${b.title}\n${b.text}` };
     return {
       '@type': 'MessageCard', '@context': 'https://schema.org/extensions', summary: b.title, themeColor: '0078D4',
