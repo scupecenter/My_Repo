@@ -528,4 +528,14 @@ jobs:
           python3 -m pip install --quiet openpyxl
           python3 -m unittest discover -s tools/master-import/tests -v
 
+      # Branch-protection automation (items 15, 28): the diagram bot
+      # lands only through an auto-merge pull request gated by the 8
+      # required checks, and enforce-admins.py is the one-time narrow
+      # activation command (--dry-run reads only, refuses a red main).
+      # Both are proven here on every pull request with fakes only.
+      - name: Diagram-bot PR path and enforce_admins command tests
+        run: |
+          bash .github/scripts/commit-generated.test.sh
+          python3 .github/scripts/enforce-admins.test.py
+
 

@@ -155,23 +155,31 @@ Preconditions, verified live in this order:
    exactly the 8 required contexts above. Anything else means stop and reconcile
    before touching the setting.
 
-Activation (the narrow endpoint; it changes nothing else):
+Activation is the ready-made narrow command
+`.github/scripts/enforce-admins.py` (mocked unit tests in
+`.github/scripts/enforce-admins.test.py`, run on every pull request by the
+installer job). It re-verifies every precondition above live and refuses to
+write anything while `main` is red, still running, moved, or protected
+differently from the recorded state. Dry-run first (precondition reads only,
+writes nothing), then activate exactly once with the direct-push rejection
+proof:
 
 ```
-POST /repos/scupecenter/My_Repo/branches/main/protection/enforce_admins
+GH_TOKEN=<admin token> python3 .github/scripts/enforce-admins.py --dry-run
+GH_TOKEN=<admin token> python3 .github/scripts/enforce-admins.py \
+    --prove-direct-push-rejected
 ```
 
-Read-back proof, immediately after:
-
-```
-GET /repos/scupecenter/My_Repo/branches/main/protection
-```
-
-`enforce_admins.enabled` must be `true`, with `strict=false` and the same 8 required
-contexts unchanged. Then prove the bypass is gone: record the `main` head SHA, attempt
-one direct push of a throwaway empty commit to `main` as the admin account, and
-confirm GitHub rejects it as a protected-branch update and the `main` head SHA is
-unchanged afterwards. If the push is not rejected, stop and alert the owner at once —
-do not retry, do not force anything, and do not merge past the finding. Record the
-activation date, the green `main` SHA it was activated on, and the rejection proof in
+Its single write is the narrow endpoint
+`POST /repos/scupecenter/My_Repo/branches/main/protection/enforce_admins`,
+which changes that setting alone. It then reads protection back
+(`GET /repos/scupecenter/My_Repo/branches/main/protection`) and requires
+`enforce_admins.enabled=true` with `strict=false`, the same 8 required
+contexts, and every other captured setting unchanged. The proof then attempts
+one direct ref update of a throwaway empty commit to `main` as the admin
+account and requires GitHub to reject it (HTTP 422) with the `main` head SHA
+unchanged afterwards. If the push is not rejected, or any write answers
+403/429, the command stops loudly: alert the owner at once — do not retry, do
+not force anything, and do not merge past the finding. Record the activation
+date, the green `main` SHA it was activated on, and the rejection proof in
 this file in the same change that updates the measurement paragraph at the top.
