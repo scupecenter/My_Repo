@@ -46,7 +46,7 @@ export interface MobileRoleInterfaceSettings {
 
 export type MobileRoleInterfaces = Record<MobileRoleKey, MobileRoleInterfaceSettings>;
 
-export const MOBILE_ROLE_KEYS: readonly MobileRoleKey[] = ['field', 'contractor', 'reviewer', 'executive'];
+const MOBILE_ROLE_KEYS: readonly MobileRoleKey[] = ['field', 'contractor', 'reviewer', 'executive'];
 
 export const MOBILE_TAB_ROUTES: Record<MobileTabKey, string> = {
   field: '/field',

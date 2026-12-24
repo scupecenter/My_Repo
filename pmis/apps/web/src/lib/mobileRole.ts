@@ -53,7 +53,7 @@ export interface ResolvedMobileInterface {
 const activeAssignments = (person: MobileRolePerson) =>
   (person.assignments ?? []).filter((a) => a.is_active_now !== false);
 
-export const isGuestPerson = (person: MobileRolePerson | undefined): boolean =>
+const isGuestPerson = (person: MobileRolePerson | undefined): boolean =>
   !!person && activeAssignments(person).some((a) => a.role.code === 'GUEST');
 
 const roleCodes = (person: MobileRolePerson): string[] =>
@@ -107,7 +107,7 @@ export function mobileRoleCandidates(person: MobileRolePerson | undefined): Mobi
 }
 
 /** Whether one tab may be offered to this person under these settings. */
-export function mobileTabPermitted(
+function mobileTabPermitted(
   tab: MobileTabKey,
   person: MobileRolePerson,
   settings: MobileInterfaceSettings,

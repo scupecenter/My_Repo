@@ -228,7 +228,9 @@ function ShellFrame() {
   const sideItems = filterNavForMobile(sideItemsAll, mobile.settings, mobile.native);
   const barOn = (!!ff?.tab_bar || !!mobile.resolved) && loc.pathname !== '/field' && !loc.pathname.startsWith('/field/');
   const mobileLoc = useRef({ pathname: loc.pathname, startRoute: mobile.resolved?.startRoute ?? '/my-work' });
-  mobileLoc.current = { pathname: loc.pathname, startRoute: mobile.resolved?.startRoute ?? '/my-work' };
+  useEffect(() => {
+    mobileLoc.current = { pathname: loc.pathname, startRoute: mobile.resolved?.startRoute ?? '/my-work' };
+  }, [loc.pathname, mobile.resolved?.startRoute]);
   useEffect(() => {
     if (!mobile.native) return;
     let remove: (() => Promise<void>) | undefined;
@@ -310,12 +312,8 @@ function ShellFrame() {
   const switchLang = () => { const l = lang === 'en' ? 'ar' : 'en'; void applyLocale(l); savePref({ locale: l }); };
   const switchTheme = () => { const n = theme === 'light' ? 'dark' : 'light'; applyTheme(n); savePref({ theme: n }); };
 
-  // Native kill switch / module off: the app stops here (web is unaffected);
-  // pending offline work is kept, only sign-in, push and sync stop.
-  if (mobile.native && mobile.loaded && mobile.settings && (!mobile.settings.enabled || mobile.settings.killSwitch)) {
-    return <MobileKilledNotice onSignOut={() => logout.mutate(undefined, { onSuccess: () => nav('/login') })} />;
-  }
   // TV mode (/dashboard?tv=1): the Dashboard alone, larger, refreshed every minute, for a wall screen. Esc or the button leaves it. Same data and permissions as the normal page.
+  // Declared before every early return below so the hook order never changes.
   const tv = loc.pathname === '/dashboard' && new URLSearchParams(loc.search).get('tv') === '1';
   useEffect(() => {
     if (!tv) return;
@@ -324,6 +322,11 @@ function ShellFrame() {
     window.addEventListener('keydown', esc);
     return () => { window.clearInterval(id); window.removeEventListener('keydown', esc); };
   }, [tv, qc, nav]);
+  // Native kill switch / module off: the app stops here (web is unaffected);
+  // pending offline work is kept, only sign-in, push and sync stop.
+  if (mobile.native && mobile.loaded && mobile.settings && (!mobile.settings.enabled || mobile.settings.killSwitch)) {
+    return <MobileKilledNotice onSignOut={() => logout.mutate(undefined, { onSuccess: () => nav('/login') })} />;
+  }
   if (tv) {
     return (
       <div className="min-h-dvh bg-bg p-6" data-testid="tv-mode" style={{ zoom: 1.2 }}>

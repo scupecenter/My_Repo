@@ -25,7 +25,7 @@ interface MobileInterfaceState {
   attendance?: { enabled?: boolean };
 }
 
-export interface MobileRoleState {
+interface MobileRoleState {
   /** Settings resolved over the contract defaults; undefined while loading or on error (fail open to legacy). */
   settings: MobileInterfaceSettings | undefined;
   pushEnabled: boolean;

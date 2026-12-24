@@ -197,7 +197,7 @@ export function openExternalLink(url: string): boolean {
  * is accepted only as an internal path. Heavy desktop routes are refused by
  * the shell guard after navigation, exactly like a typed address.
  */
-export interface MobilePushData {
+interface MobilePushData {
   type?: string;
   id?: string;
   route?: string;
@@ -223,7 +223,7 @@ const PUSH_TYPE_ROUTES: Record<string, string> = {
 };
 
 /** An internal app path from a push/deep-link value, or null when it is not one. */
-export function internalRouteOf(value: unknown): string | null {
+function internalRouteOf(value: unknown): string | null {
   if (typeof value !== 'string' || !value.trim()) return null;
   const raw = value.trim();
   // Custom scheme deep link: sham-connect://approvals or app.sham.connect://field
@@ -256,7 +256,7 @@ export function resolveDeepLink(url: string): string | null {
   return internalRouteOf(url);
 }
 
-export type MobileBackAction = 'history' | 'start' | 'exit';
+type MobileBackAction = 'history' | 'start' | 'exit';
 
 /** Android back: history first, then the role start route, then leave the app. */
 export function resolveBackAction(input: {
@@ -269,7 +269,7 @@ export function resolveBackAction(input: {
   return 'exit';
 }
 
-export interface MobileListenerHandlers {
+interface MobileListenerHandlers {
   onNavigate: (route: string) => void;
   onPushReceived?: (data: MobilePushData) => void;
   /** Current location, read at press time so the handler never goes stale. */
