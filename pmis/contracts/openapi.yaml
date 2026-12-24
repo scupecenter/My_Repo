@@ -34518,6 +34518,44 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /entities/{kind}/{id}/impact:
+    get:
+      tags: [registers]
+      operationId: getEntityImpact
+      summary: Relationship and trigger impact before editing a record
+      description: |
+        Read only; nothing is stored and no second engine or table is used. Multi-level relationship paths (depth 1 to 5, cycle-safe, capped)
+        over the existing related readers, the link_triggers and automation_flows touching the involved registers, and an optional value
+        trace when field and value are given, from the source field through link triggers to automation flows. Permissions are inherited
+        from the related readers: a record the caller may not read never appears, with its paths.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [site, company, task, snag, document, warehouse_item]}}
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: depth, in: query, schema: {type: integer, minimum: 1, maximum: 5, default: 3}}
+      - {name: field, in: query, schema: {type: string, pattern: '^[a-z][a-z0-9_]{0,40}$'}}
+      - {name: value, in: query, schema: {type: string, maxLength: 200}}
+      responses:
+        '200':
+          description: The impact view.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [kind, id, depth, truncated, registers, paths, link_triggers, automation_flows, trace]
+                properties:
+                  kind: { type: string }
+                  id: { type: string, format: uuid }
+                  depth: { type: integer }
+                  truncated: { type: boolean }
+                  registers: { type: array, items: { type: string } }
+                  paths: { type: array, items: { type: object } }
+                  link_triggers: { type: array, items: { type: object } }
+                  automation_flows: { type: array, items: { type: object } }
+                  trace: { type: array, items: { type: object } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /registers/car_dispatcher/records/{record_id}/extend:
     post:
       tags: [registers]

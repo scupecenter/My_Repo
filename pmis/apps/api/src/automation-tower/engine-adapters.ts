@@ -149,6 +149,7 @@ export const NON_RETRYABLE_REASONS: Record<string, string> = {
   pmo_report_schedules: 'scheduled reports own their runs', task_due: 'runs inside the daily pass',
   ext_sync: 'fail-closed loop, activation screen owns it', jira_sync: 'fail-closed loop, activation screen owns it',
   approval_escalation: 'fail-closed loop, activation screen owns it', zoom_sync: 'queue drain is continuous',
+  m365_files: 'SharePoint/OneDrive connector sync tick, activation screen owns it',
   ai_semantic_ingest_documents: 'ingest queue drain', ai_semantic_ingest_messages: 'ingest queue drain',
   ai_semantic_ingest_mail: 'ingest queue drain', ai_semantic_ingest_calendar: 'ingest queue drain',
   ai_semantic_ingest_dashboards: 'ingest queue drain', ai_semantic_tombstones: 'ingest queue drain',
@@ -157,7 +158,6 @@ export const NON_RETRYABLE_REASONS: Record<string, string> = {
   durable_jobs: 'durable queue drain is continuous', absence_delegation: 'runs inside the daily pass',
   connector_maintenance: 'hourly connector maintenance tick owns its renewals',
   connector_self_healing: 'self-healing tick owns its probes',
-  m365_files: 'SharePoint/OneDrive sync tick owns its queue',
 };
 
 /** Retryable = registered in job_registry AND backed by a real runner. */

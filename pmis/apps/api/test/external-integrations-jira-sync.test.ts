@@ -405,7 +405,7 @@ describe('jira sync (9625)', () => {
     // Jira: enable with a sealed secret, link, then disable keeping config and secret.
     await putJira(api, jiraConfig());
     const jiraLink = await api.call('post', '/settings/integrations/external/jira/sync/links', {
-      entity_type: 'task', local_id: `task-${TAG}-off`, external_id: `10005-${TAG}`,
+      entity_type: 'task', local_id: `task-${TAG}-off`, external_id: `10008-${TAG}`,
       external_key: `OPS-${TAG.slice(-4)}5`, external_version: '1', reason,
     });
     expect(jiraLink.status, JSON.stringify(jiraLink.body)).toBe(201);
@@ -474,7 +474,7 @@ describe('jira sync (9625)', () => {
     expect(saved.status).toBe(200);
     expect(JSON.stringify(saved.body)).not.toContain(webhookSecret);
     const link = await api.call('post', '/settings/integrations/external/jira/sync/links', {
-      entity_type: 'task', local_id: `task-${TAG}-wh`, external_id: `10006-${TAG}`,
+      entity_type: 'task', local_id: `task-${TAG}-wh`, external_id: `10009-${TAG}`,
       external_key: `OPS-${TAG.slice(-4)}6`, external_version: '1', reason,
     });
     expect(link.status).toBe(201);
@@ -482,7 +482,7 @@ describe('jira sync (9625)', () => {
       webhookEvent: 'jira:issue_updated', timestamp: Date.now(),
       user: { displayName: 'Jira User' },
       issue: {
-        id: `10006-${TAG}`, key: `OPS-${TAG.slice(-4)}`,
+        id: `10009-${TAG}`, key: `OPS-${TAG.slice(-4)}`,
         fields: {
           summary: 'Native webhook issue', updated: '2026-12-23T00:00:00.000+0000',
           issuetype: { name: 'Task' }, status: { name: 'Done' }, project: { key: 'OPS' },

@@ -16192,6 +16192,14 @@
     "manual_delete_reason_label": "سبب حذف رابط يدوي"
   },
   "related": {
+    "impact_title": "أثر العلاقات والمشغلات",
+    "impact_depth": "العمق",
+    "impact_field": "الحقل المراد تتبعه",
+    "impact_value": "القيمة المقترحة",
+    "impact_summary": "{{paths}} مسارًا، {{triggers}} مشغل ربط، {{flows}} تدفق أتمتة",
+    "impact_truncated": "(محدود بالسقف)",
+    "impact_enabled": "مفعّل",
+    "impact_disabled": "معطّل",
     "new_linked": "سجل جديد في {{register}} مرتبط بهذا السجل",
     "open": "المرتبطة",
     "empty": "لا يوجد ما يرتبط بهذا السجل.",
