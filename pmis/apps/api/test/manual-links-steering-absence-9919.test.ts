@@ -2,7 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { randomBytes } from 'node:crypto';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { beginAs, loggedIn, makeAdmin, makeUser, startApp, superDb } from './helpers';
+import { beginAs, loggedIn, makeAdmin, makeUser, notificationSettingsLock, releaseNotificationSettingsLock, startApp, superDb } from './helpers';
 import { actor, addAssignment } from './wf-helpers';
 
 /**
@@ -19,6 +19,7 @@ const PREFIX = `m9919${randomBytes(3).toString('hex')}`;
 type J = Record<string, any>;
 let app: NestExpressApplication;
 let db: PgClient;
+let settingsLock: PgClient;
 let adminId: string;
 let api: Awaited<ReturnType<typeof loggedIn>>;
 type AbsencePerson = { user: { id: string } };
@@ -65,6 +66,11 @@ async function absencePerson(level: 'entry' | 'approve'): Promise<AbsencePerson>
 }
 
 beforeAll(async () => {
+  // Recording an absence emits its absence_alert notices through the central
+  // notifications unit, which reads the shared notification settings other
+  // suites switch under this lock (see helpers): join the same serialisation
+  // so a parallel suite's switched settings cannot land inside the recording.
+  settingsLock = await notificationSettingsLock();
   app = await startApp();
   db = await superDb();
   const admin = await makeAdmin(db);
@@ -88,13 +94,14 @@ beforeAll(async () => {
   expiryCreated = await api.call('post', '/absences', {
     user_id: expiryPair.absent.user.id, kind: 'annual', from_date: '2020-01-06', to_date: '2020-01-07',
   });
-});
+}, 600_000);   // waiting for the notification-settings lock can outlast the 120 s hook timeout
 afterAll(async () => {
   // leave the shared settings exactly as seeded
   await db.query(
     `UPDATE settings SET value = value || '{"standins":{}}'::jsonb WHERE key = 'absence.delegation'`);
   await db.end();
   await app.close();
+  await releaseNotificationSettingsLock(settingsLock);
 });
 
 async function registerRecord(title: string): Promise<string> {

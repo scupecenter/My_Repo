@@ -90,4 +90,15 @@ BEGIN
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
+  -- The API calls the three push doors as the application role (the 0256
+  -- push doors' shape); each door still checks the signed-in actor itself
+  -- (System Admin for the admin pair, own rows for push_my_subscriptions).
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION push_admin_subscriptions_json(integer),
+      push_admin_delete_subscription(uuid, text), push_my_subscriptions() TO pmis_app;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    GRANT EXECUTE ON FUNCTION push_admin_subscriptions_json(integer),
+      push_admin_delete_subscription(uuid, text), push_my_subscriptions() TO sham_app;
+  END IF;
 END $$;
