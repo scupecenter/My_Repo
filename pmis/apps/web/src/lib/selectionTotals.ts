@@ -2,7 +2,6 @@ import { computeTotal, TOTAL_FNS, type TotalFn } from './columnTotals';
 import { loadPref, savePref } from './localPref';
 
 export type { TotalFn };
-export { TOTAL_FNS };
 
 /**
  * C3-4: the live status bar of a selection, the totals that travel with an export, and the PMO

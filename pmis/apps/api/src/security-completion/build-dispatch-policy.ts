@@ -21,7 +21,7 @@
  */
 
 export const GITHUB_API_ORIGIN = 'https://api.github.com';
-export const SERVER_URL_ALLOWLIST_MAX = 20;
+const SERVER_URL_ALLOWLIST_MAX = 20;
 
 /** Normalise a bare https origin, or null when it is anything else. */
 export function normaliseServerOrigin(raw: unknown): string | null {

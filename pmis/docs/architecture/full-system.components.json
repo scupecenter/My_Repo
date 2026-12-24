@@ -177,8 +177,7 @@
         {
           "id": "ask",
           "name": "AI/Ask governance and cost caps",
-          "state": "open",
-          "pr": 4059
+          "state": "merged"
         },
         {
           "id": "mobile",

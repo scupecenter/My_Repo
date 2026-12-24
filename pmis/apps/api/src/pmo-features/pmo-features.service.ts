@@ -104,7 +104,6 @@ import {
   governanceSettingsSchema,
   gateEvidenceSchema,
   lessonCreateSchema,
-  lessonPutSchema,
   lessonSuggestSchema,
   lessonSuggestionStatusSchema,
   monteCarloRunSchema,
@@ -123,7 +122,6 @@ import {
   scenarioProjectSchema,
   scenarioPutSchema,
   stakeholderCreateSchema,
-  stakeholderPutSchema,
 } from "./pmo-features.schema";
 
 /** Signed 32-bit wrap (the mulberry32 state transition), via Math.trunc. */
@@ -949,7 +947,7 @@ export class PmoFeaturesService extends PmoInitiationContextService {
   async updateStakeholder(_auth: AuthContext, id: string, ifMatch: string | undefined, raw: unknown) {
     await this.admin();
     const version = parseIfMatch(ifMatch);
-    const b = parse(stakeholderPutSchema, raw);
+    const b = parse(stakeholderCreateSchema, raw);
     return this.one<Record<string, unknown>>(
       this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_stakeholder_save(${parse(uuidSchema, id)}::uuid, ${b.portfolio_id}::uuid, ${b.project_id ?? null}::uuid, ${b.name}::text, ${b.role}::text, ${b.influence}::integer, ${b.interest}::integer, ${b.contact_note ?? null}::text, ${b.reason}::text, ${version}::int) AS j`,
@@ -1180,7 +1178,7 @@ export class PmoFeaturesService extends PmoInitiationContextService {
   async updateLesson(_auth: AuthContext, id: string, ifMatch: string | undefined, raw: unknown) {
     await this.admin();
     const version = parseIfMatch(ifMatch);
-    const b = parse(lessonPutSchema, raw);
+    const b = parse(lessonCreateSchema, raw);
     return this.one<Record<string, unknown>>(
       this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_lesson_save(${parse(uuidSchema, id)}::uuid, ${b.portfolio_id}::uuid, ${b.project_id ?? null}::uuid, ${b.source_kind}::text, ${b.source_ref}::text, ${b.title}::text, ${b.body}::text, ${b.category ?? "general"}::text, ${b.reason}::text, ${version}::int) AS j`,

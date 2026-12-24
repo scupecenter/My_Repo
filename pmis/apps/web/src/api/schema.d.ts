@@ -8055,6 +8055,7 @@ export interface paths {
         get: operations["getAutomationSuiteSettings"];
         /**
          * Save automation suite settings (reason, step-up, If-Match, audited)
+         * @description System Admin or admin.settings edit with step-up, a reason and If-Match. The Jira token is sealed at rest and never returned; the save is audited.
          */
         put: operations["saveAutomationSuiteSettings"];
         post?: never;
@@ -8075,6 +8076,7 @@ export interface paths {
         put?: never;
         /**
          * Run predictive scan, compliance packs and reconciliation now (admin.settings edit, reason)
+         * @description System Admin or admin.settings edit with a reason. Runs the predictive SLA scan, compliance-pack generation and PMIS/ERP/Jira reconciliation once, now; results are reported per engine.
          */
         post: operations["runAutomationSuite"];
         delete?: never;
@@ -8092,6 +8094,7 @@ export interface paths {
         };
         /**
          * Predictive SLA alerts (AUTO-02)
+         * @description System Admin or admin.settings view. Predictive SLA alerts raised by the scan, newest first, optionally filtered by status.
          */
         get: operations["listAutomationAlerts"];
         put?: never;
@@ -8113,6 +8116,7 @@ export interface paths {
         put?: never;
         /**
          * Watch a PMO gate deadline for predictive alerts (admin.settings edit, reason)
+         * @description System Admin or admin.settings edit with a reason. Watches one PMO gate deadline so the predictive scan can alert its approver before it falls due.
          */
         post: operations["saveAutomationGateWatch"];
         delete?: never;
@@ -8132,6 +8136,7 @@ export interface paths {
         put?: never;
         /**
          * One-tap approval from the signed Teams/Slack/mobile link (single-use nonce, named approver)
+         * @description One-tap decision from the signed approval link; the single-use nonce names the alert and its approver, and the decision is audited. No session is required; an expired or reused link is refused.
          */
         post: operations["approveAutomationAlert"];
         delete?: never;
@@ -8149,6 +8154,7 @@ export interface paths {
         };
         /**
          * Zero-touch compliance packs (AUTO-03)
+         * @description System Admin or admin.settings view. Zero-touch compliance packs generated on committee, stage-gate and project-closure triggers, newest first.
          */
         get: operations["listCompliancePacks"];
         put?: never;
@@ -8168,6 +8174,7 @@ export interface paths {
         };
         /**
          * Download a signed compliance pack PDF (X-Pack-Sha256 header)
+         * @description System Admin or admin.settings view. Downloads the signed compliance pack PDF; the X-Pack-Sha256 header carries the pack hash.
          */
         get: operations["downloadCompliancePackPdf"];
         put?: never;
@@ -8187,6 +8194,7 @@ export interface paths {
         };
         /**
          * Nightly PMIS/ERP/Jira reconciliation runs (AUTO-04); reported only on difference
+         * @description System Admin or admin.settings view. Nightly PMIS/ERP/Jira reconciliation runs, newest first; a run is reported only when it finds differences.
          */
         get: operations["listReconciliationRuns"];
         put?: never;
@@ -16066,6 +16074,94 @@ export interface paths {
          * @description DIRECT-ACT-49 (migration 9995): System Admin, reason, audited. A deleted rule never fires.
          */
         delete: operations["deleteAlertRule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/automation-tower": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Automation Control Tower read model (99962)
+         * @description Loops, jobs, connectors, escalation, health and the four rule engines on one screen. System Admin or admin.settings view.
+         */
+        get: operations["getAutomationTower"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/automation-tower/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save unified rule-engine switches, priorities and silent-failure thresholds (admin.settings edit, reason, audited) */
+        put: operations["saveAutomationTowerSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/automation-tower/jobs/toggle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Switch a registered job or loop on or off (admin.settings edit, reason, audited) */
+        post: operations["toggleAutomationTowerJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/automation-tower/jobs/retries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retry a registered job now (admin.settings edit, reason, audited) */
+        post: operations["retryAutomationTowerJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/automation-tower/silent-scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run the silent-failure scan now (admin.settings edit, reason, audited) */
+        post: operations["runAutomationTowerSilentScan"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -38654,7 +38750,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The caller's report visibility */
+        /**
+         * The caller's report visibility
+         * @description Returns the caller's portfolio memberships with per-portfolio depth, the live PMO type profile and the role depths.
+         */
         get: operations["getReportVisibility"];
         put?: never;
         post?: never;
@@ -38671,7 +38770,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The depth profile of the live PMO type */
+        /**
+         * The depth profile of the live PMO type
+         * @description Returns the live PMO type and its depth profile (drill depth, variances, audit and record drill).
+         */
         get: operations["getReportVisibilityDepth"];
         put?: never;
         post?: never;
@@ -38688,7 +38790,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The single-engine reconciliation registry */
+        /**
+         * The single-engine reconciliation registry
+         * @description Lists every Report Center report with its one dictionary metric and reconciliation status.
+         */
         get: operations["getReportReconciliation"];
         put?: never;
         post?: never;
@@ -38707,7 +38812,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Run the single-engine reconciliation */
+        /**
+         * Run the single-engine reconciliation
+         * @description Runs the single-engine reconciliation and reports ok, drift with the missing metrics, or deferred when the dictionary is absent.
+         */
         post: operations["runReportReconciliation"];
         delete?: never;
         options?: never;
@@ -38724,7 +38832,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Register a Center report against one dictionary metric */
+        /**
+         * Register a Center report against one dictionary metric
+         * @description Registers one Report Center report against one dictionary metric, with a reason, in the reconciliation registry.
+         */
         post: operations["registerReportReconciliation"];
         delete?: never;
         options?: never;
@@ -38740,7 +38851,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Set the depth of one role level */
+        /**
+         * Set the depth of one role level
+         * @description Sets the visibility depth of one role level, with a reason, through the guarded door.
+         */
         put: operations["setReportRoleDepth"];
         post?: never;
         delete?: never;
@@ -38758,7 +38872,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Seed or replace one portfolio membership */
+        /**
+         * Seed or replace one portfolio membership
+         * @description Seeds or replaces one portfolio membership for report visibility, with a reason.
+         */
         post: operations["setReportPortfolioMember"];
         delete?: never;
         options?: never;
@@ -38773,7 +38890,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** One metric's value through the single engine */
+        /**
+         * One metric's value through the single engine
+         * @description Returns the value of one PMO-09 dictionary metric through the single metric door.
+         */
         get: operations["getReportMetricValue"];
         put?: never;
         post?: never;
@@ -94443,7 +94563,6 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** Format: uuid */
                 id: string;
             };
             cookie?: never;
@@ -108268,6 +108387,160 @@ export interface operations {
             };
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    getAutomationTower: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tower. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    saveAutomationTowerSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    settings: {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The saved settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    toggleAutomationTowerJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    code: string;
+                    is_active: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The updated job. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    retryAutomationTowerJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    code: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The retry result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    runAutomationTowerSilentScan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The scan result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getAutomationFlows: {

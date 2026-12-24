@@ -305,7 +305,7 @@ import { NewDeviceService } from './auth/new-device.service';
 import { PasskeyController } from './security/passkeys.controller';
 import { PasskeyService } from './auth/passkeys.service';
 import { ExportLockInterceptor } from './security/export-lock';
-import { UiIdentityService } from './settings/ui-identity.service';
+import { UiIdentityService } from './platform/ui-identity.service';
 import { CapacityController } from './capacity/capacity.controller';
 import { CapacityService } from './capacity/capacity.service';
 import { PmoAllocationController, PmoAllocationSimulationsController, PmoWorkforceController, PmoInitiationResourceDraftsController } from './pmo-allocation/pmo-allocation.controller';
@@ -340,6 +340,8 @@ import { AutomationFlowsService } from './jobs/automation-flows.service';
 import { AutomationFlowsController, RegisterRecordAutomationsController } from './settings/automation-flows.controller';
 import { LinkTriggersController } from './settings/link-triggers.controller';
 import { LinkTriggersService } from './settings/link-triggers.service';
+import { AutomationTowerController } from './settings/automation-tower.controller';
+import { AutomationTowerService } from './automation-tower/automation-tower.service';
 import { HistoricalWaiverController } from './settings/historical-waiver.controller';
 import { HistoricalWaiverService } from './settings/historical-waiver.service';
 import { DataResetController } from './settings/data-reset.controller';
@@ -462,8 +464,8 @@ import { BoardPackController } from './board-pack/board-pack.controller';
 import { BoardPackService } from './board-pack/board-pack.service';
 import { ExportKindRegistry } from './exports/kinds'; // 0.15.10900
 import { EnginesController as TemplateEnginesController } from './template-engine/engines.controller'; // 0.15.10900
-import { DocumentEngineController } from './document-engine/document-engine.controller'; // 12703 unified document & template engine
-import { DocumentEngineService } from './document-engine/document-engine.service'; // 12703
+import { DocumentEngineController } from './document-lifecycle/document-engine.controller'; // 12703 unified document & template engine
+import { DocumentEngineService } from './document-lifecycle/document-engine.service'; // 12703
 import { DocumentEngineSettingsController } from './settings/document-engine-settings.controller'; // 12703
 import { ReportDesignerController } from './reports/report-designer.controller';
 import { ReportDesignerService } from './reports/report-designer.service';
@@ -532,7 +534,7 @@ DashboardController, SiteHealthController, DashboardSharesController, PortfolioI
 CapacityController,
 StartChecklistController,
       ...APPROVAL_ENGINE_CONTROLLERS, WeeklyDraftController, 
-LinkTriggersController, 
+LinkTriggersController, AutomationTowerController, 
 GuestAccessController,
       LegalHoldController,
       ApprovalLimitsController,
@@ -680,7 +682,7 @@ StartChecklistService,
       ...PMO_RISK_PROVIDERS, // PMO risk + predictive (pmo-area.providers)
       JobRegistryService, LinkFillsService, ...APPROVAL_ENGINE_PROVIDERS, LinkDeriveService,
       WeeklyDraftService, 
-LinkTriggersService, 
+LinkTriggersService, AutomationTowerService, 
 GuestAccessService, PmoAllocationService, HealthChecks,
       LegalHoldService,
       PartialCreditService, // 0.15.269 progress standards

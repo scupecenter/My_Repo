@@ -28,20 +28,19 @@ export class SettingsChangesService {
     const from = new Date(Date.now() - q.days * 24 * 60 * 60 * 1000).toISOString();
     const decoded = q.cursor ? decodeCursor(q.cursor, 2) : null;
     const section = q.section?.trim() ?? null;
-    const sectionLike = section === null ? null : `${section}.%`;
+    // Section and exclude-mine are reader filters (10363), applied before the
+    // reader LIMIT; filtering after it dropped matching rows on busy weeks.
     const filters: Record<string, unknown> = { entity_type: 'setting', from };
+    if (section !== null) filters.entity_prefix = section;
+    if (q.exclude_mine) filters.exclude_actor_id = auth.user.id;
     if (decoded) { const [at, id] = decoded as [string, string]; filters.cursor_at = at; filters.cursor_id = id; }
     const rawRows = await this.db.rows<{
       id: bigint; at_text: string; actor_id: string | null; action: string; entity_id: string | null;
       before: unknown; after: unknown; reason: string | null;
     }>(Prisma.sql`SELECT a.id, log_ts_text(a.at) AS at_text, a.actor_id, a.action, a.entity_id, a.before, a.after, a.reason
       FROM log_audit_read(${JSON.stringify(filters)}::jsonb, ${limit + 1}::int) a
-      WHERE (${section}::text IS NULL OR a.entity_id = ${section}::text OR a.entity_id LIKE ${sectionLike}::text)
       ORDER BY a.at DESC, a.id DESC`);
-    // `exclude_mine` is an inequality the reader has no filter for, so it is applied here, after
-    // the reader has already enforced what the caller may see.
-    const mine = auth.user.id;
-    const rows = (q.exclude_mine ? rawRows.filter((r) => r.actor_id !== mine) : rawRows).slice(0, limit + 1);
+    const rows = rawRows.slice(0, limit + 1);
     const ids = [...new Set(rows.map((r) => r.actor_id).filter((x): x is string => !!x))];
     const users = ids.length === 0 ? [] : await this.db.rows<{ id: string; display_name: string; employee_id: string | null }>(
       Prisma.sql`SELECT id::text AS id, display_name, employee_id FROM users WHERE id = ANY(${ids}::uuid[])`);

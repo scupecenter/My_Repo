@@ -1,29 +1,14 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import type { AutomationSuiteSettings } from './automation-suite.types';
+
+export type { AutomationSuiteSettings };
 
 /** AUTO-02/03/04 pure rules: settings shape, lead-time buckets, signed one-tap
  * approval tokens, compliance-pack rendering/signing and reconciliation diffs.
  * No I/O here; the service owns database doors and channel dispatch. */
 
-export interface AutomationSuiteSettings {
-  predictive_enabled: boolean;
-  lead_hours: number[];
-  sources: { ptw: boolean; hse: boolean; dlp: boolean; pmo_gate: boolean };
-  channels: { in_app: boolean; teams: boolean; slack: boolean; mobile: boolean };
-  gate_sla_days: number;
-  approval_link_base: string;
-  approval_token_hours: number;
-  compliance_enabled: boolean;
-  compliance_triggers: { committee: boolean; stage_gate: boolean; project_closure: boolean };
-  signer_name: string;
-  reconciliation_enabled: boolean;
-  reconciliation_hour: number;
-  reconciliation_timezone: string;
-  jira: { enabled: boolean; base_url: string; email: string; jql: string; jira_key_field: string; erp_ref_field: string };
-  erp: { enabled: boolean };
-  report_channels: { teams: boolean; slack: boolean; in_app: boolean };
-}
 
-export const DEFAULT_SETTINGS: AutomationSuiteSettings = {
+const DEFAULT_SETTINGS: AutomationSuiteSettings = {
   predictive_enabled: false,
   lead_hours: [48, 24],
   sources: { ptw: true, hse: true, dlp: true, pmo_gate: true },
@@ -121,7 +106,7 @@ export function sourceEnabled(kind: string, s: AutomationSuiteSettings): boolean
 
 /* ---------------- one-tap approval token (HMAC, single-use nonce in DB) ---------------- */
 
-export interface ApprovalClaim { alert_id: string; nonce: string; exp: number }
+interface ApprovalClaim { alert_id: string; nonce: string; exp: number }
 
 const b64url = (b: Buffer): string => b.toString('base64url');
 
