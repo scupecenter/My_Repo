@@ -7017,7 +7017,8 @@
     "t_wbs_structure_assigned": "WBS structure assigned to you",
     "p_initiation_ai_draft": "Initiation AI draft {{x}}",
     "t_report_quality_alert": "Report quality alert",
-    "t_approval_waiting": "Approval waiting"
+    "t_approval_waiting": "Approval waiting",
+    "p_expiry_approaching": "Expiry approaching: {{x}}"
   },
   "tis": {
     "tab": "Time",
