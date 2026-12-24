@@ -24118,6 +24118,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/entities/{kind}/{id}/impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Relationship and trigger impact before editing a record
+         * @description Read only; nothing is stored and no second engine or table is used. Multi-level relationship paths (depth 1 to 5, cycle-safe, capped)
+         *     over the existing related readers, the link_triggers and automation_flows touching the involved registers, and an optional value
+         *     trace when field and value are given, from the source field through link triggers to automation flows. Permissions are inherited
+         *     from the related readers: a record the caller may not read never appears, with its paths.
+         */
+        get: operations["getEntityImpact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/car_dispatcher/records/{record_id}/extend": {
         parameters: {
             query?: never;
@@ -122961,6 +122984,55 @@ export interface operations {
                                 state: string | null;
                                 href: string | null;
                             }[];
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getEntityImpact: {
+        parameters: {
+            query?: {
+                depth?: number;
+                field?: string;
+                value?: string;
+            };
+            header?: never;
+            path: {
+                kind: "site" | "company" | "task" | "snag" | "document" | "warehouse_item";
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The impact view. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        kind: string;
+                        id: string;
+                        depth: number;
+                        truncated: boolean;
+                        registers: string[];
+                        paths: {
+                            [key: string]: unknown;
+                        }[];
+                        link_triggers: {
+                            [key: string]: unknown;
+                        }[];
+                        automation_flows: {
+                            [key: string]: unknown;
+                        }[];
+                        trace: {
+                            [key: string]: unknown;
                         }[];
                     };
                 };

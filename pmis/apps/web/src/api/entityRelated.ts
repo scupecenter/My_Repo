@@ -17,7 +17,7 @@ export const useEntityRelated = (kind: EntityKind, id: string | null | undefined
     queryFn: () => api.get<{ groups: EntityRelatedGroup[] }>(`/entities/${kind}/${id}/related`).then((r) => r.groups),
   });
 
-export interface EntityImpact {
+interface EntityImpact {
   kind: string; id: string; depth: number; truncated: boolean; registers: string[];
   paths: { depth: number; nodes: { key: string; kind: string; id: string; title: string; register_key: string | null; href: string | null }[] }[];
   link_triggers: { id: string; register_key: string; field_code: string; target_register: string; source_field: string; target_field: string; enabled: boolean }[];
