@@ -10,7 +10,7 @@ import { SwitchRow } from '@/components/SwitchRow';
 import { SaveModelNote } from '@/components/SaveModelNote';
 import { useToast } from '@/components/Toast';
 import { fieldErrors, fieldErrorId } from '@/lib/fields';
-import { Switch } from '@/components/ui';
+import { Switch, Select } from '@/components/ui';
 
 type Kinds = Record<string, { enabled: boolean; mode: string }>;
 interface Draft { enabled: boolean; mode: string; domains: string; kinds: Kinds }
@@ -45,10 +45,10 @@ export function MailPolicy() {
       {cur.block_public_sharing && <div role="alert" className="flex gap-2 rounded-md bg-waitBg p-3 text-sm text-waitInk" data-testid="mail-policy-lock"><ShieldAlert size={16} />{t('mailPolicy.lock')}</div>}
       <SwitchRow label={t('mailPolicy.enabled')} checked={d.enabled} testid="mail-policy-enabled" onChange={(on) => patch({ enabled: on })} />
       <label className="block text-sm">{t('mailPolicy.mode')}
-        <select className="input ms-2" data-testid="mail-policy-mode" value={d.mode} onChange={(e) => patch({ mode: e.target.value })}>
+        <Select className="input ms-2" data-testid="mail-policy-mode" value={d.mode} onChange={(e) => patch({ mode: e.target.value })}>
           <option value="internal_only">{t('mailPolicy.internal_only')}</option>
           <option value="internal_external">{t('mailPolicy.internal_external')}</option>
-        </select>
+        </Select>
       </label>
       <label className="block text-sm">{t('mailPolicy.domains')}
         <input className="input mt-1 w-full" dir="ltr" data-testid="mail-policy-domains" value={d.domains} onChange={(e) => patch({ domains: e.target.value })} placeholder="example.com, example.org" />
@@ -58,11 +58,11 @@ export function MailPolicy() {
         {cur.catalogue.map((c) => (
           <li key={c.kind} className="flex flex-wrap items-center gap-2 text-sm">
             <Switch label={<><span className="mono text-xs" dir="ltr">{c.kind}</span></>} data-testid={`mail-policy-kind-${c.kind}`} checked={kind(c.kind).enabled} onChange={(e) => setKind(c.kind, { enabled: e.target.checked })} />
-            <select className="input" aria-label={c.kind} data-testid={`mail-policy-kind-mode-${c.kind}`} value={kind(c.kind).mode} onChange={(e) => setKind(c.kind, { mode: e.target.value })}>
+            <Select className="input" aria-label={c.kind} data-testid={`mail-policy-kind-mode-${c.kind}`} value={kind(c.kind).mode} onChange={(e) => setKind(c.kind, { mode: e.target.value })}>
               <option value="inherit">{t('mailPolicy.inherit')}</option>
               <option value="internal_only">{t('mailPolicy.internal_only')}</option>
               <option value="internal_external">{t('mailPolicy.internal_external')}</option>
-            </select>
+            </Select>
           </li>
         ))}
       </ul>

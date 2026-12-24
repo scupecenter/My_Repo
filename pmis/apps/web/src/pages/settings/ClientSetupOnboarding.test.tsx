@@ -4,7 +4,7 @@ import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import en from '@/i18n/en.json';
 import ar from '@/i18n/ar.json';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { SETTINGS_TABS, SettingsRoutes } from './Settings';
 
 /** Settings, Client Setup (contract 0.15.10870): the first tab, the migration / import preview and the commercial checklist. */
@@ -33,7 +33,7 @@ describe('Settings, Client Setup, commercial checklist', () => {
     expect(await screen.findByTestId('client-setup-checklist-step-installation')).toHaveTextContent('Installation');
     expect(screen.getByTestId('client-setup-checklist-step-go_live')).toHaveTextContent('Go-live');
     expect(screen.getByTestId('client-setup-checklist-progress')).toHaveTextContent('of 9 steps done');
-    await u.selectOptions(screen.getByTestId('client-setup-checklist-status-training'), 'done');
+    await pickSelect(u, screen.getByTestId('client-setup-checklist-status-training'), 'done');
     await u.click(screen.getByTestId('client-setup-checklist-save-training'));
     await u.type(await screen.findByTestId('client-setup-checklist-step-dialog-training-reason'), 'Training delivered');
     await u.click(screen.getByTestId('client-setup-checklist-step-dialog-training-submit'));

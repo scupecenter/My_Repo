@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { api, ApiError } from '@/api/client';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect, readSelectOptions } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
 /** Phase 5 (contract 0.15.474): the method of the dashboard forecast, editable in Settings > Dashboard with its own reason and audit. */
@@ -17,9 +17,9 @@ describe('forecast method', () => {
     open();
     const sel = await screen.findByTestId('forecast-method-method');
     expect(sel).toHaveValue('mean');
-    expect(sel.querySelectorAll('option')).toHaveLength(2);
+    expect(await readSelectOptions(u, sel)).toHaveLength(2);
     expect(screen.getByTestId('forecast-method-save')).toBeDisabled();
-    await u.selectOptions(sel, 'linear');
+    await pickSelect(u, sel, 'linear');
     await u.click(screen.getByTestId('forecast-method-save'));
     await u.type(await screen.findByTestId('forecast-method-dialog-reason'), 'Owner chose the straight line fit');
     await u.click(screen.getByTestId('forecast-method-dialog-submit'));

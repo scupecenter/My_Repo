@@ -4,6 +4,7 @@ import {
   connectAnalytics, connectContext, connectEditHistory, connectEdiscovery,
   connectProjectChannels, useConnectAdvancedFeatures, useConnectModeration,
 } from '@/api/msg';
+import { Select } from '@/components/ui/Select';
 
 /**
  * Connect advanced operational surface (PLATREV-20261213-12/13/15/16/18/19).
@@ -89,10 +90,10 @@ export function ConnectAdvancedPanel() {
               onClick={() => run(moderation.reports('open'))}>{t.queue}</button>
             <button type="button" className="btn btn-sm" data-testid="connect-advanced-offenders" disabled={busy}
               onClick={() => run(moderation.repeatOffenders())}>{t.offenders}</button>
-            <select className="input" data-testid="connect-advanced-resolve-action" value={action}
+            <Select className="input" data-testid="connect-advanced-resolve-action" value={action}
               onChange={(e) => setAction(e.target.value as typeof action)}>
               {(['hide', 'restore', 'dismiss', 'warn', 'remove', 'suspend'] as const).map((a) => <option key={a} value={a}>{a}</option>)}
-            </select>
+            </Select>
           </div>
           {items.length === 0 && out && <p className="text-xs text-mute" data-testid="connect-advanced-empty">{t.empty}</p>}
           {items.map((r) => {
@@ -136,10 +137,10 @@ export function ConnectAdvancedPanel() {
           <div className="flex flex-wrap gap-1">
             <button type="button" className="btn btn-sm btn-accent" data-testid="connect-advanced-ensure" disabled={busy || !siteId.trim()}
               onClick={() => run(connectProjectChannels.ensure(siteId.trim()))}>{t.ensure}</button>
-            <select className="input" data-testid="connect-advanced-lifecycle-action" value={lifecycle}
+            <Select className="input" data-testid="connect-advanced-lifecycle-action" value={lifecycle}
               onChange={(e) => setLifecycle(e.target.value as typeof lifecycle)}>
               {(['sync_members', 'rename', 'archive', 'reopen'] as const).map((a) => <option key={a} value={a}>{a}</option>)}
-            </select>
+            </Select>
             <button type="button" className="btn btn-sm" data-testid="connect-advanced-lifecycle" disabled={busy || !siteId.trim()}
               onClick={() => run(connectProjectChannels.lifecycle(siteId.trim(), lifecycle))}>{t.lifecycle}</button>
           </div>

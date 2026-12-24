@@ -53,7 +53,7 @@ jobs:
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
         with:
           path: ~/.cache/structural-lint-tools
-          key: structural-lint-tools-v1
+          key: structural-lint-tools-ast-grep-0.51.4-hadolint-2.16.1-${{ runner.os }}-${{ runner.arch }}
       # Pinned official release binaries, sha256-verified before use
       # (same pinning discipline as the tool images in tool-pins.json).
       - name: Download pinned ast-grep 0.51.4 and hadolint 2.16.1
@@ -135,7 +135,7 @@ jobs:
             pmis/tools/quality/node_modules
             pmis/apps/api/node_modules
             pmis/apps/web/node_modules
-          key: quality-deps-${{ hashFiles('pmis/tools/quality/package-lock.json', 'pmis/apps/api/package-lock.json', 'pmis/apps/web/package-lock.json') }}
+          key: quality-deps-${{ runner.os }}-${{ runner.arch }}-node24-${{ hashFiles('pmis/tools/quality/package-lock.json', 'pmis/apps/api/package-lock.json', 'pmis/apps/web/package-lock.json') }}
       - name: Install quality tools and app dependencies
         if: steps.quality-deps-cache.outputs.cache-hit != 'true'
         run: |
@@ -224,10 +224,16 @@ jobs:
     name: Structurizr/C4 model and drift check
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    # Write only so a main push can commit the regenerated C4 exports back
+    # automatically; gate runs commit nothing.
+    permissions:
+      contents: write
+      pull-requests: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
         with:
-          persist-credentials: false
+          persist-credentials: ${{ github.event_name == 'push' }}
+          fetch-depth: 0
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0, pinned by commit (S-5)
         with:
@@ -264,20 +270,36 @@ jobs:
 
       # The generated diagram files are committed in docs
       # (pmis/docs/architecture/c4/diagrams/, ARCHPLAN-20261214-08), not
-      # only in the run artifact: a model change that does not regenerate
-      # them in the same pull request fails here instead of leaving stale
-      # diagrams in the repository.
-      - name: Committed diagram exports in docs match the model
+      # only in the run artifact. On a push to main the fresh export is
+      # committed back automatically (directly on main, or through an
+      # auto-merge pull request when branch protection rejects the bot
+      # push), so a merge never leaves main red on C4 export drift. The
+      # inventory/ratchet drift check below still gates every event: a
+      # structural change that is not registered in the C4 model and
+      # inventory, or a grown ratchet, still fails. On schedule and
+      # manual dispatch stale exports fail here and nothing is committed.
+      - name: Commit regenerated C4 exports on main; fail on drift elsewhere
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if ! diff -r pmis/docs/architecture/c4/diagrams structurizr-c4-reports; then
-            echo "::error::pmis/docs/architecture/c4/diagrams is stale: regenerate the Mermaid/JSON exports from workspace.dsl in this pull request (see pmis/docs/architecture/c4/README.md)"
-            exit 1
+          if [ "${{ github.event_name }}" = "push" ]; then
+            rm -rf pmis/docs/architecture/c4/diagrams
+            mkdir -p pmis/docs/architecture/c4/diagrams
+            cp -R structurizr-c4-reports/. pmis/docs/architecture/c4/diagrams/
+            diff -r pmis/docs/architecture/c4/diagrams structurizr-c4-reports
+            (cd pmis/tools/quality && npm run check:c4)
+            bash .github/scripts/commit-generated.sh \
+              automation/c4-diagrams \
+              "chore(architecture): regenerate C4 diagrams after merge" \
+              pmis/docs/architecture/c4/diagrams
+          else
+            if ! diff -r pmis/docs/architecture/c4/diagrams structurizr-c4-reports; then
+              echo "::error::pmis/docs/architecture/c4/diagrams is stale: regenerate the Mermaid/JSON exports from workspace.dsl in this pull request (see pmis/docs/architecture/c4/README.md)"
+              exit 1
+            fi
+            echo "Committed C4 diagram exports match the fresh export."
+            (cd pmis/tools/quality && npm run check:c4)
           fi
-          echo "Committed C4 diagram exports match the fresh export."
-
-      - name: Drift check against the recorded inventory
-        working-directory: pmis/tools/quality
-        run: npm run check:c4
 
       - name: Upload the C4 exports
         if: always()

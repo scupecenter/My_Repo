@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { api } from '@/api/client';
 import type { RegisterLinkCatalogue } from '@/api/registerLinks';
 import { resetRegisterColumns } from '@/mocks/handlers.registerColumns';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { RegisterColumns } from './settings/RegisterColumns';
 
 /** LS-3: the column dialog can make a text column a link to a register in one step (the declaration goes to Settings > Register links). */
@@ -19,7 +19,7 @@ describe('add column as a link to a register', () => {
     await u.click(await screen.findByTestId('regcols-add'));
     await u.type(await screen.findByTestId('col-label-en'), 'Order link');
     await u.click(await screen.findByTestId('col-link-on'));
-    await u.selectOptions(await screen.findByTestId('col-link-to'), 'procurement');
+    await pickSelect(u, await screen.findByTestId('col-link-to'), 'procurement');
     await u.type(screen.getByTestId('column-dialog-reason'), 'Link GECOL to the order');
     await u.click(screen.getByTestId('column-dialog-submit'));
     await waitFor(async () => {

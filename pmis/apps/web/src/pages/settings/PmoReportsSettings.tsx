@@ -5,6 +5,7 @@ import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { UnsavedGuard } from "@/lib/unsavedGuard";
+import { Select } from '@/components/ui/Select';
 
 /** Settings, PMO, Reports (contract 0.15.9643): the reports section of the PMO settings document. */
 export function PmoReportsSettings() {
@@ -28,7 +29,7 @@ export function PmoReportsSettings() {
       <label className="block text-sm font-semibold" htmlFor="pmo-reports-scope">
         {t("pmo.reports_default_scope")}
       </label>
-      <select
+      <Select
         id="pmo-reports-scope"
         data-testid="pmo-reports-scope"
         className="input"
@@ -36,7 +37,7 @@ export function PmoReportsSettings() {
         onChange={(e) => setDraft({ ...row, default_scope: e.target.value })}
       >
         <option value="all">all</option>
-      </select>
+      </Select>
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" data-testid="pmo-reports-unverified" checked={row.include_unverified} onChange={(e) => setDraft({ ...row, include_unverified: e.target.checked })} />
         {t("pmo.reports_include_unverified")}

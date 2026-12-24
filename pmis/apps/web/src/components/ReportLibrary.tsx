@@ -7,6 +7,7 @@ import {
   useSaveFolder, useSaveTag, useSuggestedTags, type LibraryTag,
 } from '@/api/reportLibrary';
 import type { LibraryFolderNode } from '@/reports/report-library';
+import { Select } from '@/components/ui/Select';
 
 /**
  * C1-1 (migration 10260): the report library — folders (an unbounded tree), tags (one registry),
@@ -112,10 +113,10 @@ export function ReportLibrary({ reportId, onSelectReport }: { reportId?: string 
         <div className="space-y-2 border-t border-line pt-3">
           <h3 className="text-sm font-semibold">{t('reports.library.assign')}</h3>
           <label className="block text-sm">{t('reports.library.folder')}
-            <select className="input mt-1 w-full" value={assignFolder} onChange={(e) => setAssignFolder(e.target.value)} data-testid="reports-library-assign-folder">
+            <Select className="input mt-1 w-full" value={assignFolder} onChange={(e) => setAssignFolder(e.target.value)} data-testid="reports-library-assign-folder">
               <option value="">{t('reports.library.unassigned')}</option>
               {flat(folders).map(({ node }) => <option key={node.id} value={node.id}>{node.name}</option>)}
-            </select>
+            </Select>
           </label>
           <button type="button" className="btn" disabled={doAssignFolder.isPending}
             onClick={() => doAssignFolder.mutate({ report_id: reportId, folder_id: assignFolder || null, reason: why() }, { onSuccess: () => ok(t('reports.library.saved')), onError: fail })} data-testid="reports-library-assign-folder-save">
@@ -146,10 +147,10 @@ export function ReportLibrary({ reportId, onSelectReport }: { reportId?: string 
           </label>
           <div className="flex gap-2">
             <input className="input min-w-0 flex-1" value={newFolder} onChange={(e) => setNewFolder(e.target.value)} placeholder={t('reports.library.new_folder')} maxLength={80} data-testid="reports-library-new-folder" />
-            <select className="input" value={newFolderParent} onChange={(e) => setNewFolderParent(e.target.value)} aria-label={t('reports.library.parent')} data-testid="reports-library-new-folder-parent">
+            <Select className="input" value={newFolderParent} onChange={(e) => setNewFolderParent(e.target.value)} aria-label={t('reports.library.parent')} data-testid="reports-library-new-folder-parent">
               <option value="">{t('reports.library.no_parent')}</option>
               {flat(folders).map(({ node }) => <option key={node.id} value={node.id}>{node.name}</option>)}
-            </select>
+            </Select>
             <button type="button" className="btn" disabled={!newFolder.trim() || saveFolder.isPending}
               onClick={() => saveFolder.mutate({ parent_id: newFolderParent || null, name: newFolder.trim(), reason: why() }, { onSuccess: () => { setNewFolder(''); ok(t('reports.library.saved')); }, onError: fail })} data-testid="reports-library-new-folder-save">
               {t('reports.library.create')}
@@ -164,14 +165,14 @@ export function ReportLibrary({ reportId, onSelectReport }: { reportId?: string 
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span>{t('reports.library.merge')}</span>
-            <select className="input" value={keepTag} onChange={(e) => setKeepTag(e.target.value)} aria-label={t('reports.library.keep_tag')} data-testid="reports-library-merge-keep">
+            <Select className="input" value={keepTag} onChange={(e) => setKeepTag(e.target.value)} aria-label={t('reports.library.keep_tag')} data-testid="reports-library-merge-keep">
               <option value="">{t('reports.library.keep_tag')}</option>
               {tags.map((tag: LibraryTag) => <option key={tag.id} value={tag.id}>{tag.name}</option>)}
-            </select>
-            <select className="input" value={dropTag} onChange={(e) => setDropTag(e.target.value)} aria-label={t('reports.library.drop_tag')} data-testid="reports-library-merge-drop">
+            </Select>
+            <Select className="input" value={dropTag} onChange={(e) => setDropTag(e.target.value)} aria-label={t('reports.library.drop_tag')} data-testid="reports-library-merge-drop">
               <option value="">{t('reports.library.drop_tag')}</option>
               {tags.map((tag: LibraryTag) => <option key={tag.id} value={tag.id}>{tag.name}</option>)}
-            </select>
+            </Select>
             <button type="button" className="btn" disabled={!keepTag || !dropTag || keepTag === dropTag || mergeTags.isPending}
               onClick={() => mergeTags.mutate({ keep_id: keepTag, drop_id: dropTag, reason: why() }, { onSuccess: () => { setKeepTag(''); setDropTag(''); ok(t('reports.library.saved')); }, onError: fail })} data-testid="reports-library-merge-save">
               {t('reports.library.merge')}
