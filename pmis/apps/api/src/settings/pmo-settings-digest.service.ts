@@ -163,9 +163,10 @@ export class PmoSettingsDigestService {
     const body = `The portfolio board's weekly summary of PMO settings changes: ${changes.length} changes to ${groupCount} settings.`;
     const link = `/dashboard/pmo-settings-digest?week=${monday}`;
     if (recipients.length > 0) {
-      await this.db.tx.notification.createMany({
-        data: recipients.map((userId) => ({ user_id: userId, channel, kind: 'pmo_settings_digest', title, body, link, module_key: 'pmo' })),
-      });
+      for (const userId of recipients) {
+        await this.db.rows(Prisma.sql`INSERT INTO notification (user_id, channel, kind, title, body, link, module_key)
+          VALUES (${userId}::uuid, ${channel}::text, 'pmo_settings_digest'::text, ${title}::text, ${body}::text, ${link}::text, 'pmo'::text) RETURNING id`);
+      }
     }
     await this.db.rows(Prisma.sql`SELECT log_audit_write('pmo_settings_digest.send'::text, 'setting'::text, ${DIGEST_KEY}::text, NULL,
       ${JSON.stringify({ week: monday, recipients, channel, change_count: changes.length, groups: groupCount })}::jsonb, ${b.reason}::text)`);
