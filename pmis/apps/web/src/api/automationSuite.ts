@@ -52,3 +52,13 @@ export const listReconciliationRuns = () =>
 export const saveGateWatch = (body: {
   gate_key: string; subject_id: string; title: string; due_at: string; reason: string;
 }) => api.post('/automation-suite/gate-watches', { body });
+
+interface ReadinessCheck { key: string; ok: boolean; detail: string }
+export interface ActivationReadiness {
+  ready: boolean; checks: ReadinessCheck[];
+  reconciliation_enabled: boolean; reconciliation_auto_fix_enabled: boolean;
+}
+export const getActivationReadiness = () =>
+  api.get<ActivationReadiness>('/settings/automation-suite/readiness');
+export const activateAllAutomation = (reason: string) =>
+  api.post<{ activated: boolean; checks: ReadinessCheck[] }>('/settings/automation-suite/activate-all', { body: { reason } });
