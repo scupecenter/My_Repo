@@ -97,14 +97,18 @@ CREATE TABLE IF NOT EXISTS public.support_secrets (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
-DO $$ DECLARE t text; BEGIN
+-- Dual revoke (SWEEP-3490): app_grants.sql grants sham_app directly, so both app roles are
+-- named together; whichever of sham_app/pmis_app exists on this install is revoked.
+DO $$ DECLARE t text; app_roles text; BEGIN
+  SELECT string_agg(quote_ident(rolname), ', ') INTO app_roles
+    FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app');
   FOREACH t IN ARRAY ARRAY['support_tickets','support_ticket_attachments','support_ticket_deliveries','support_events','support_break_glass','support_secrets'] LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO pmis_definer', t);
     EXECUTE format('GRANT SELECT, UPDATE, DELETE ON public.%I TO pmis_reset_owner', t);
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN EXECUTE format('REVOKE ALL ON public.%I FROM sham_app, pmis_app', t); END IF;
+    IF app_roles IS NOT NULL THEN EXECUTE format('REVOKE ALL ON public.%I FROM %s', t, app_roles); END IF;
   END LOOP;
 END $$;
 GRANT USAGE, SELECT ON SEQUENCE public.support_ticket_seq TO pmis_definer;
