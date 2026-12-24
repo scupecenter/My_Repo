@@ -418,6 +418,8 @@ function staffRoutes() {
         <Route path="admin/logs/online" element={<OnlineSessions />} />
         <Route path="admin/logs/alerts" element={<SecurityAlerts />} />
         <Route path="admin/logs/job-runs" element={<JobRuns />} />
+        {/* 99962: the Control Tower is a section of the existing Automation screen (decision 520); old links land there. */}
+        <Route path="admin/settings/automation-tower" element={<Navigate to="/admin/settings/alerts/automation" replace />} />
         <Route path="admin/logs/deployments" element={<Deployments />} />
         <Route path="admin/logs/activity-report" element={<ActivityReport />} />
         <Route path="admin/logs/mail" element={<MailDelivery />} />

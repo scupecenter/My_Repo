@@ -340,6 +340,8 @@ import { AutomationFlowsService } from './jobs/automation-flows.service';
 import { AutomationFlowsController, RegisterRecordAutomationsController } from './settings/automation-flows.controller';
 import { LinkTriggersController } from './settings/link-triggers.controller';
 import { LinkTriggersService } from './settings/link-triggers.service';
+import { AutomationTowerController } from './settings/automation-tower.controller';
+import { AutomationTowerService } from './automation-tower/automation-tower.service';
 import { HistoricalWaiverController } from './settings/historical-waiver.controller';
 import { HistoricalWaiverService } from './settings/historical-waiver.service';
 import { DataResetController } from './settings/data-reset.controller';
@@ -533,7 +535,7 @@ DashboardController, SiteHealthController, DashboardSharesController, PortfolioI
 CapacityController,
 StartChecklistController,
       ...APPROVAL_ENGINE_CONTROLLERS, WeeklyDraftController, 
-LinkTriggersController, 
+LinkTriggersController, AutomationTowerController, 
 GuestAccessController,
       LegalHoldController,
       ApprovalLimitsController,
@@ -681,7 +683,7 @@ StartChecklistService,
       ...PMO_RISK_PROVIDERS, // PMO risk + predictive (pmo-area.providers)
       JobRegistryService, LinkFillsService, ...APPROVAL_ENGINE_PROVIDERS, LinkDeriveService,
       WeeklyDraftService, 
-LinkTriggersService, 
+LinkTriggersService, AutomationTowerService, 
 GuestAccessService, PmoAllocationService, HealthChecks,
       LegalHoldService,
       PartialCreditService, // 0.15.269 progress standards
