@@ -152,6 +152,16 @@ describe('AI capability + automation policy (AI-04..AI-13, on by default ARCH46-
     const auto = normalizeGovernance({ automation: { enabled: true, mode: 'auto_limited', max_actions_per_hour: 5, require_approval_high_impact: true, idempotency_required: true } });
     expect(automationDecision(auto, 'external_send').decision).toBe('approve');
     expect(automationDecision(auto, 'draft').decision).toBe('allow');
+    // Decision 551: registry flags + HITL. Read/review/draft granted, execute never.
+    const reg = normalizeGovernance(undefined);
+    expect(capabilityRefusal(reg, 'nl_search')).toBeNull();
+    expect(capabilityRefusal(reg, 'data_quality')).toBeNull();
+    expect(capabilityRefusal(reg, 'draft_text', 'can_execute')).toContain('can_execute');
+    const noDraft = normalizeGovernance({ capabilities: { enabled: true, enforced: true, switches: { writing: { enabled: true, approval: 'human', can_read: true, can_review: true, can_draft: false, can_execute: false, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false } } } });
+    expect(capabilityRefusal(noDraft, 'draft_text')).toContain('can_draft');
+    expect(automationDecision(auto, 'task_create').decision).toBe('approve'); // HITL: execution waits for a human
+    const exec = normalizeGovernance({ capabilities: { enabled: true, enforced: true, switches: { writing: { enabled: true, approval: 'human', can_execute: true } } } });
+    expect(validateGovernance(exec).join(' ')).toContain('can_execute is never granted');
     const sim = normalizeGovernance({ automation: { enabled: true, mode: 'simulate', max_actions_per_hour: 5, require_approval_high_impact: true, idempotency_required: true } });
     expect(automationDecision(sim, 'data_write').decision).toBe('simulate');
     expect(imageMagicOk('image/png', new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]))).toBe(true);

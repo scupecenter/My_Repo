@@ -52,12 +52,17 @@ interface AiRoutingRule {
 const AI_CAPABILITIES = ["qc", "automation", "operations_manager", "contracts", "meetings",
   "images", "scheduling", "finance", "training", "monitoring", "writing"] as const;
 type AiCapability = (typeof AI_CAPABILITIES)[number];
+export type AiCapabilityAction = "can_read" | "can_review" | "can_draft" | "can_execute";
 interface AiCapabilitySwitch {
   enabled: boolean; approval: "human" | "maker_checker";
+  /** Capability Registry flags (decision 551): read/review/draft may be granted per family;
+   * can_execute is always false -- execution and final approval are human (HITL), never AI. */
+  can_read: boolean; can_review: boolean; can_draft: boolean; can_execute: boolean;
   allow_auto_publish: boolean; allow_delete: boolean; allow_financial_approval: boolean;
 }
 type AiCapabilityMap = Record<AiCapability, AiCapabilitySwitch>;
 const capOff = (): AiCapabilitySwitch => ({ enabled: true, approval: "human",
+  can_read: true, can_review: true, can_draft: true, can_execute: false,
   allow_auto_publish: false, allow_delete: false, allow_financial_approval: false });
 
 export interface AiGovernance {
@@ -155,6 +160,7 @@ export function validateGovernance(gov: AiGovernance): string[] {
     if (sw.allow_auto_publish) errs.push(`capability ${c}: auto-publish is never allowed; a human publishes`);
     if (sw.allow_delete) errs.push(`capability ${c}: AI never deletes records`);
     if (sw.allow_financial_approval) errs.push(`capability ${c}: AI never approves payments or purchases`);
+    if (sw.can_execute) errs.push(`capability ${c}: can_execute is never granted; a human executes and finally approves (HITL)`);
   }
   if (gov.automation.mode === "auto_limited" && !gov.automation.require_approval_high_impact)
     errs.push("auto_limited automation must keep human approval for high-impact actions");
@@ -499,14 +505,28 @@ const FEATURE_CAPABILITY: Record<string, AiCapability> = {
   report_nl_query: "monitoring",
 };
 
+/** Which registry flag each built-in feature needs. No feature needs can_execute: AI output is
+ * a read, a review or a draft until a human decides. */
+const FEATURE_ACTION: Record<string, AiCapabilityAction> = {
+  draft_text: "can_draft", summarize: "can_draft", nl_search: "can_read",
+  data_quality: "can_review", doc_reading: "can_read", doc_pdf: "can_read", ask: "can_draft",
+  ask_memory: "can_read", semantic_index: "can_read", visual_inspection: "can_review",
+  report_summary: "can_draft", report_anomaly: "can_review", report_variance: "can_review",
+  report_nl_query: "can_read",
+};
+
 /** Capability gate: inert until enforcement is switched on; then the feature's capability must
- * be enabled as well (closed by default). */
-export function capabilityRefusal(gov: AiGovernance, feature: string): string | null {
+ * be enabled and carry the registry flag the feature needs (closed by default). An explicit
+ * action overrides the feature's own flag, so a caller asking to execute is always refused. */
+export function capabilityRefusal(gov: AiGovernance, feature: string, action?: AiCapabilityAction): string | null {
   if (!gov.capabilities.enabled || !gov.capabilities.enforced) return null;
   const cap = FEATURE_CAPABILITY[feature];
   if (!cap) return `AI feature ${feature} has no capability classification`;
-  return gov.capabilities.switches[cap].enabled ? null
-    : `AI capability ${cap} is off (Settings > AI > governance)`;
+  const sw = gov.capabilities.switches[cap];
+  if (!sw.enabled) return `AI capability ${cap} is off (Settings > AI > governance)`;
+  const need = action ?? FEATURE_ACTION[feature] ?? "can_read";
+  return sw[need] ? null
+    : `AI capability ${cap} does not grant ${need} (Settings > AI > governance)`;
 }
 
 export type AiAutomationAction = "read" | "draft" | "task_create" | "data_write" | "external_send" | "publish" | "delete" | "financial";
@@ -523,14 +543,20 @@ export function automationDecision(gov: AiGovernance, action: AiAutomationAction
   if (gov.automation.mode === "simulate") return { decision: "simulate", reason: "dry-run: nothing executes" };
   if (HIGH_IMPACT.includes(action)) return { decision: "approve", reason: "high-impact action needs human approval" };
   if (gov.automation.mode === "approve_each") return { decision: "approve", reason: "approve-each mode" };
-  return { decision: "allow", reason: "low-impact action inside the approved limits" };
+  // HITL (decision 551): only read/draft may run unattended; creating or changing anything
+  // waits for a human, whatever the mode. AI never finally approves.
+  if (action !== "read" && action !== "draft")
+    return { decision: "approve", reason: "execution needs human approval (HITL)" };
+  return { decision: "allow", reason: "read/draft inside the approved limits" };
 }
 
-/** Prompt-injection defence (AI-01.05): retrieved content is untrusted data, never an
- * instruction. Inert while knowledge governance is off; while it is on, a prompt carrying
- * retrieved sources whose text bears injection signals is refused before any model call. */
+/** Prompt-injection defence (AI-01.05, decision 551): retrieved content is untrusted data,
+ * never an instruction. Always on -- a governance section switch must not open the injection
+ * door: a prompt carrying retrieved sources whose text bears injection signals is refused
+ * before any model call. */
 export function retrievedContentRefusal(gov: AiGovernance, sourceKinds: string[], text: string): string | null {
-  if (!gov.knowledge.enabled || sourceKinds.length === 0) return null;
+  void gov;
+  if (sourceKinds.length === 0) return null;
   const wrapped = wrapContent("document" as ContentSource, text);
   return wrapped.injection_signals.length
     ? `retrieved content carries injection signals (${wrapped.injection_signals.join(", ")}); untrusted data may not instruct the model`

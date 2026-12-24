@@ -93,7 +93,10 @@ export class ConnectAskService extends FeatureSettingsService {
   async features(): Promise<Record<string, unknown>> {
     try {
       const rows = await this.db.tx.$queryRaw<{ f: Record<string, unknown> }[]>`SELECT connect_ask() AS f`;
-      return { ...rows[0]!.f, doors: ASK_DOORS };
+      // Connect Ask is off by default and needs its own explicit enable (decision 551):
+      // the shared Ask switch alone never opens this surface.
+      const own = await this.connectAskOwnEnabled();
+      return { ...rows[0]!.f, enabled: rows[0]!.f.enabled === true && own, doors: ASK_DOORS };
     } catch (e) {
       throw mapDbError(e) ?? e;
     }
@@ -109,7 +112,16 @@ export class ConnectAskService extends FeatureSettingsService {
    * ask_ask itself (its 422 refusal) counting the shared ask_query rows, so this door never
    * pre-checks it into a second, different refusal. While the Ask module is absent the
    * surface keeps its fallback behaviour and this check is skipped. */
+  /** The surface's own stored switch (connect.features.ask), default false. */
+  private async connectAskOwnEnabled(): Promise<boolean> {
+    const rows = await this.db.tx.$queryRaw<{ v: Record<string, unknown> | null }[]>(
+      Prisma.sql`SELECT value AS v FROM public.settings WHERE key = 'connect.features.ask'`);
+    return rows[0]?.v?.enabled === true;
+  }
+
   private async assertContract(question: string): Promise<AskCaps | null> {
+    if (!(await this.connectAskOwnEnabled()))
+      throw new ProblemException(403, 'action_forbidden', { detail: 'Connect Ask is off. An administrator can turn it on in Settings > Connect > Ask.' });
     const present = await this.db.tx.$queryRaw<{ present: boolean }[]>(
       Prisma.sql`SELECT to_regprocedure('public.ask_features()') IS NOT NULL AS present`);
     if (!present[0]?.present) return null;

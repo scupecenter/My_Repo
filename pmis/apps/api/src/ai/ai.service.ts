@@ -156,6 +156,10 @@ const configBody = z.object({
       enabled: z.boolean(), enforced: z.boolean(),
       switches: z.record(z.enum(["qc", "automation", "operations_manager", "contracts", "meetings", "images", "scheduling", "finance", "training", "monitoring", "writing"]),
         z.object({ enabled: z.boolean(), approval: z.enum(["human", "maker_checker"]),
+          // Capability Registry flags (decision 551); optional so older payloads still save,
+          // normalizeGovernance fills read/review/draft=true and can_execute=false.
+          can_read: z.boolean().optional(), can_review: z.boolean().optional(),
+          can_draft: z.boolean().optional(), can_execute: z.boolean().optional(),
           allow_auto_publish: z.boolean(), allow_delete: z.boolean(), allow_financial_approval: z.boolean() }).strict()),
     }).strict(),
     automation: z.object({ enabled: z.boolean(), mode: z.enum(["simulate", "approve_each", "auto_limited"]),
