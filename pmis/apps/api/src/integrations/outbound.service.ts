@@ -512,10 +512,6 @@ export function maskChatUrl(raw: string): string {
 export function isMaskedChatTarget(t: string): boolean {
   return /^https:\/\/[^/\s]+\/\u2026$/.test(t);
 }
-export function isMaskedChatTarget(t: string): boolean {
-  return /^https:\/\/[^/\s]+\/\u2026$/.test(t);
-}
-
 /** "slack", "teams" or "signed" (an HMAC webhook or an email): worked out from the kind and the host, so no column is needed (N-094 format, 0.15.2785+). */
 export function destinationFormat(kind: string, target: string): "signed" | "slack" | "teams" {
   if (kind !== "chat") return "signed";
