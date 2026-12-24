@@ -142,6 +142,31 @@ function cpmFloat(rows: WhatIfCompareRow[], baseFinish: string | null) {
   };
 }
 
+/**
+ * Server summary folded from #4422 (variance and order conflicts): variance
+ * is the scenario finish against the current (base) finish, and a conflict
+ * is a dated stage whose scenario finish falls before the dated stage
+ * before it in the compare-card order. Computed here only; the web client
+ * displays these numbers and calculates no scenario figure itself (137).
+ */
+function scenarioSummary(compare: CompareShape) {
+  const rows = compare.rows ?? [];
+  const scenario = compare.scenario ?? {};
+  const dated = rows.filter((r) => dayNumber(r.scenario_finish) !== null);
+  const conflicts: string[] = [];
+  for (let k = 1; k < dated.length; k += 1) {
+    if (dayNumber(dated[k]!.scenario_finish)! < dayNumber(dated[k - 1]!.scenario_finish)!)
+      conflicts.push(dated[k]!.stage_code);
+  }
+  return {
+    variance_days: days(scenario.base_finish ?? null, scenario.scenario_finish ?? null),
+    conflicts,
+    conflict_count: conflicts.length,
+    moved_stages: rows.filter((r) => r.moved).length,
+    stale_stages: rows.filter((r) => r.stale).map((r) => r.stage_code),
+  };
+}
+
 export function buildWhatIfInsights(compare: CompareShape, settings: WhatIfInsightSettings = {}) {
   const rows = compare.rows ?? [];
   const inputs = compare.insight_inputs ?? {};
@@ -225,6 +250,7 @@ export function buildWhatIfInsights(compare: CompareShape, settings: WhatIfInsig
   return {
     can_execute: false as const,
     citations,
+    summary: scenarioSummary(compare),
     adapters: { 'pmo-wbs': wbs, 'pmo-allocation': allocation, 'pmo-baseline': baseline,
       'pmo-predictive': predictive, vehicle_reservations: vehicle,
       'portfolio-insight': portfolio },
@@ -237,17 +263,19 @@ export function buildWhatIfInsights(compare: CompareShape, settings: WhatIfInsig
 export function buildWhatIfAbCard(a: CompareShape, b: CompareShape,
   settings: WhatIfInsightSettings = {}) {
   const shift = (c: CompareShape) => c.scenario?.finish_shift_days ?? null;
-  const movedCount = (c: CompareShape) => (c.rows ?? []).filter((r) => r.moved).length;
-  const staleCount = (c: CompareShape) => (c.rows ?? []).filter((r) => r.stale).length;
   const sa = shift(a); const sb = shift(b);
+  const sumA = scenarioSummary(a); const sumB = scenarioSummary(b);
   return {
     can_execute: false as const,
     a: { scenario: a.scenario ?? {}, insights: buildWhatIfInsights(a, settings) },
     b: { scenario: b.scenario ?? {}, insights: buildWhatIfInsights(b, settings) },
     delta: {
       finish_shift_days: sa === null || sb === null ? null : sb - sa,
-      moved_stages: movedCount(b) - movedCount(a),
-      stale_stages: staleCount(b) - staleCount(a),
+      variance_days: sumA.variance_days === null || sumB.variance_days === null
+        ? null : sumB.variance_days - sumA.variance_days,
+      conflict_stages: sumB.conflict_count - sumA.conflict_count,
+      moved_stages: sumB.moved_stages - sumA.moved_stages,
+      stale_stages: sumB.stale_stages.length - sumA.stale_stages.length,
     },
   };
 }
