@@ -11,6 +11,7 @@ import { parse } from '../common/zod';
 import { APP_CONFIG, type AppConfig } from '../config/config';
 import { openPushKey, sealPushKey } from '../connect-mobile/push-crypto';
 import { DbCallService } from '../db/db-call.service';
+import { applyContext, jobContext } from '../common/context';
 import { makeVault } from '../integrations/framework/secret-vault';
 import {
   GITHUB_API_ORIGIN, PAT_FORBIDDEN_SURFACES, PAT_RECIPE, classifyBuildToken,
@@ -381,13 +382,30 @@ export class SecurityCompletionService {
     };
   }
 
+  /**
+   * Session-less build-guard reads/writes run in a short transaction signed
+   * as the connect_mobile_build job: the definer doors beneath require a
+   * signed context only this process can sign (9998 door rule), and a bare
+   * client call is refused, which would silently drop the attempt audit
+   * and fall back to default limits.
+   */
+  private async sessionless<T>(sql: Prisma.Sql): Promise<T> {
+    return this.door.clientTransaction(async (tx) => {
+      await applyContext(tx, jobContext('connect_mobile_build'));
+      return this.door.runIn(tx, async () => {
+        const rows = await this.door.rows<{ r: T }>(sql);
+        return rows[0]!.r;
+      });
+    });
+  }
+
   /** Audit one build attempt in its own transaction; never throws. */
   async recordBuildAttempt(args: {
     door: string; platform: string | null; outcome: string;
     reasonCode: string; actorId: string | null; sourceHash: string | null;
   }): Promise<void> {
     try {
-      await this.door.clientResult(Prisma.sql`
+      await this.sessionless(Prisma.sql`
         SELECT mobile_build_attempt_record(${args.door}::text, ${args.platform}::text,
           ${args.outcome}::text, ${args.reasonCode}::text, ${args.actorId}::uuid, ${args.sourceHash}::text) AS r`);
     } catch (e) {
@@ -396,7 +414,7 @@ export class SecurityCompletionService {
   }
 
   async buildGuardCfg(): Promise<Record<string, unknown>> {
-    return this.door.clientResult<Record<string, unknown>>(
+    return this.sessionless<Record<string, unknown>>(
       Prisma.sql`SELECT build_guard_cfg() AS r`).catch(() => ({} as Record<string, unknown>));
   }
 }

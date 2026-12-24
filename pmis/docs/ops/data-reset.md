@@ -381,6 +381,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | report_source_quality_history | Source quality history for the monitor (migration 11711); kept. |
 | workflow_definitions | KEEP | Workflow versions. |
 | marketplace_releases | KEEP | FT-32 PART 2 (9401): release records (fingerprint, scan, compatibility, snapshot) are audit evidence. |
+| connect_mobile_build_files | KEEP | Mobile activation completion (9985): registered build files are release records, audit evidence like marketplace_releases. |
+| connect_mobile_build_tokens | KEEP | Mobile activation completion (9985): one-time build tokens, hash only, are access evidence; kept like api_tokens. |
 | marketplace_requests | KEEP | FT-32 PART 2 (9402): request, decision and apply history is audit evidence. |
 | field_form_photos | KEEP | Photos of the check items of a filled field form (1507), one JPEG per item; kept in the keep list of data_reset_plan() by migration 1507. |
 | field_form_qc_points | KEEP | KCP/Smart QC control points of a filled field form (1510), one row per point with its result, decision and Snag/NCR links; kept in the keep list of data_reset_plan() by migration 1510. |

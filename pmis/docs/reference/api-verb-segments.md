@@ -43,7 +43,7 @@ Re-measured 2026-12-21 on #4011 (PMO register templates): `POST /pmo-register-te
 | `generate` | 3 | `POST /library/forms/:id/generate` |
 | `scan` | 1 | `POST /media/geo/scan` |
 | `schedule` | 1 | `PUT /reports/custom/:id/schedule` |
-| `dispatch` | 2 | `POST /notifications/pmi-communications/dispatch` |
+| `dispatch` | 3 | `POST /notifications/pmi-communications/dispatch`, `POST /settings/connect-mobile-build/dispatch` (mobile build job) |
 | `retry` | 1 | `POST /admin/mail/outbox/:id/retry` |
 | `refresh` | 2 | `POST /reports/source-index/:sourceKey/refresh` |
 | `purge` | 2 | `POST /admin/voice-notes/purge` |
@@ -59,7 +59,7 @@ Re-measured 2026-12-21 on #4011 (PMO register templates): `POST /pmo-register-te
 |---|---|---|
 | `export` | 31 | `GET /ai/design48/ask29/settings/export` |
 | `import` | 11 | `GET /engines/import/profiles` |
-| `download` | 14 | `GET /audit-log/archive/exports/:id/download` |
+| `download` | 17 | `GET /audit-log/archive/exports/:id/download`, `GET /connect-mobile/app-releases/:platform/download` (mobile app file) |
 | `upload` | 1 | `POST /structure-proposals/upload` |
 
 ## Auth, session and switches
@@ -111,7 +111,7 @@ Re-measured 2026-12-21 on #4011 (PMO register templates): `POST /pmo-register-te
 | `commit` | 1 | `POST /pmo/allocations/:id/commit` |
 | `compare` | 3 | `POST /document-review/compare` |
 | `deindex` | 1 | `GET /knowledge-base/governance/deindex` |
-| `delete` | 7 | `POST /document-library/:doc_type_id/delete` |
+| `delete` | 8 | `POST /document-library/:doc_type_id/delete`, `POST /settings/connect-mobile-signing-key/delete` (sealed signing key removal with reason) |
 | `discard` | 1 | `POST /workflow/versions/:version/discard` |
 | `dismiss` | 1 | `POST /link-proposals/:id/dismiss` |
 | `dissolve` | 1 | `POST /pmo/plc-creation/initiation/packages/:id/dissolve` |
@@ -163,7 +163,7 @@ The document-engine facade reuses the classified workflow-transition and
 file-transfer segments of the doors it fronts, on its own resources:
 `submit` 8 -> 9 (`POST /document-engine/imports/:id/submit`), `apply` 7 -> 8
 (`POST /document-engine/master-imports/:id/apply`), `rollback` 25 -> 26
-(`POST /document-engine/imports/:id/rollback`), `download` 14 -> 16
+(`POST /document-engine/imports/:id/rollback`), `download` 14 -> 17 with the mobile app download on carrier #4066
 (`GET /document-engine/templates/:templateId/download`,
 `GET /document-engine/exports/:id/download`) and `run` 26 -> 27
 (`POST /document-engine/schedules/:id/run`). The gate baseline was raised to
