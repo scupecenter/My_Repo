@@ -4,6 +4,7 @@ info:
   version: 0.15.12701
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9622 (2026-12-11): Project schedule sync as an external integration kind (migration 9622, mirror db/sql/9622_external_integrations_schedule.sql). Additive, off by default. Settings > Security > Integrations: kind schedule joins GET /settings/integrations/external and PUT /settings/integrations/external/{kind} (config schedule_provider ms_project/p6, project_key, base_url, file_format, direction, sync_interval_minutes, evm_in_export; secret provider API token stored encrypted, never returned). POST /settings/integrations/external/schedule/links, GET .../links, GET .../import-template (the system-generated schedule-import template: identity, structure and field map), POST .../import (upserts links, writes linked tasks' planned dates only, never actuals), POST .../export (posts to the provider API when configured, else returns the payload for file download; payload carries pmo_evm_status per linked site unless evm_in_export is off, item 83). Tables schedule_links, schedule_runs; guarded triggers, RLS definer-only, data-reset KEEP.
     - 0.15.12701 (2026-12-23, migration 12701, mirror `db/sql/12701_auto02_04_automation_suite.sql`): AUTO-02 predictive SLA alerts (configurable lead hours, default 48/24, PTW/HSE/DLP/PMO-gate sources, existing Teams/Slack/in-app channels, signed single-use one-tap approval), AUTO-03 zero-touch signed compliance PDF packs on committee/stage-gate/project-closure decisions (minutes, attendance, decision, approval chain, audit), AUTO-04 nightly PMIS/ERP/Jira reconciliation reported only on difference. All off by default, settings in Settings > Alerts > Automation suite, Jira token sealed write-only. Additive.
     - 0.15.10140 (2026-12-22): Report visibility (migration 10140, mirror `db/sql/10140_report_visibility.sql`). Additive. Role visibility + PMO-type depth + single-engine reconciliation: `GET /reports/visibility` (memberships with per-portfolio depth, live type profile, role depths), `GET /reports/visibility/depth`, `GET /reports/visibility/reconciliation`, `POST /reports/visibility/reconciliation/runs`, `POST /reports/visibility/reconciliation/register`, `PUT /reports/visibility/roles/{level}`, `POST /reports/visibility/members`, `GET /reports/visibility/metrics/{key}/value` (the one PMO-09 dictionary door). New schemas ReportVisibility, PmoTypeDepth, RoleDepth, ReconciliationItem, ReconcileResult.
     - 0.15.99995 (2026-12-22, migration 99981, mirror `db/sql/99981_durable_job_queue.sql`): the one durable job engine on PostgreSQL, no Redis: `durable_jobs` queue with atomic FOR UPDATE SKIP LOCKED claim across worker processes, transactional enqueue with a unique (queue, idempotency_key), lease + heartbeat + claim-token fencing, restart recovery on lease expiry, exponential-backoff retry, dead letter with audit, admin alert and audited requeue, pg_notify wake-up with polling fallback, job_registry code durable_jobs seeded ON. No new path, operation, permission key or role; the existing loops keep their doors.
@@ -3719,6 +3720,125 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/schedule/links:
+    post:
+      tags: [settings]
+      operationId: saveScheduleLink
+      summary: Link a local row to a schedule task (reason, audited)
+      description: |
+        0.15.9622. System Admin (403 `action_forbidden` otherwise). The local row must exist (task -> task_instances, site -> sites); 404 `not_found` otherwise. `reason` 3 to 1000 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [entity_type, local_id, external_id, reason]
+              properties:
+                entity_type: {type: string, enum: [task, site]}
+                local_id: {type: string, minLength: 1, maxLength: 200}
+                external_id: {type: string, minLength: 1, maxLength: 512}
+                wbs: {type: string, maxLength: 100}
+                direction: {type: string, enum: [two_way, inbound, outbound]}
+                predecessors: {type: array, items: {type: string}, maxItems: 200}
+                planned_start: {type: string, format: date}
+                planned_finish: {type: string, format: date}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    get:
+      tags: [settings]
+      operationId: listScheduleLinks
+      summary: The schedule links and runs
+      description: |
+        0.15.9622. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
+      responses:
+        '200':
+          description: The schedule links and runs.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/external/schedule/import-template:
+    get:
+      tags: [settings]
+      operationId: getScheduleImportTemplate
+      summary: The system-generated schedule import template
+      description: |
+        0.15.9622. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`. Returns the `schedule-import` template (version 1) the import verifies: identity, the configured provider (`ms_project`/`p6`, null until configured) and project_key, the providers list, field structure and field map, modes `preview`/`apply` with confirmation required for apply, and an empty tasks list to fill.
+      responses:
+        '200':
+          description: The schedule import template.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/external/schedule/import:
+    post:
+      tags: [settings]
+      operationId: importSchedule
+      summary: Import a provider schedule (reason, audited)
+      description: |
+        0.15.9622. System Admin (403 `action_forbidden` otherwise). Links are upserted and the linked tasks' planned dates are written; actuals are never written. One bad task is counted as an error and never aborts the run. `reason` 3 to 1000 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tasks, reason]
+              properties:
+                tasks: {type: array, items: {type: object, additionalProperties: true}, maxItems: 5000}
+                file_ref: {type: string, maxLength: 1000}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Imported.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/schedule/export:
+    post:
+      tags: [settings]
+      operationId: exportSchedule
+      summary: Export the linked schedule (reason, audited)
+      description: |
+        0.15.9622. System Admin (403 `action_forbidden` otherwise). Posts the payload to the configured provider API when one is set, otherwise returns the payload for file download. `reason` 3 to 1000 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Exported (or the payload for file download).
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '502': {$ref: '#/components/responses/InternalServerError'}
   /settings/integrations/external/teams/notify:
     post:
       tags: [settings]

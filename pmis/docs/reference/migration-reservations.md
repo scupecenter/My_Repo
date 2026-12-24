@@ -72,6 +72,7 @@ migrations are documented exceptions below, not renames.
 | 9613 | pmo07_finance | #3872 |
 | 9614 | pmo_integration_wiring | #3875 |
 | 9619 | external_integrations_teams | main |
+| 9622 | external_integrations_schedule | #3886 schedule-only rebuild on main (item 83; slack cumulative part already on main as 9986, calendar stays in #3884) |
 | 9620 | task_due_reminder | #3885 (keeper) |
 | 9623 | notification_matrix_all_channels | #3889 |
 | 9624 | prefill_from_last_seed | main |

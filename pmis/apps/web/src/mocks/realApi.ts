@@ -2049,6 +2049,12 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/integrations/external/:kind/sync/links'],
   ['get', '/settings/integrations/external/:kind/sync/links'],
   ['post', '/settings/integrations/external/:kind/sync/links/:id/push'],
+  // Project schedule sync (migration 9622, item 83).
+  ['post', '/settings/integrations/external/schedule/links'],
+  ['get', '/settings/integrations/external/schedule/links'],
+  ['get', '/settings/integrations/external/schedule/import-template'],
+  ['post', '/settings/integrations/external/schedule/import'],
+  ['post', '/settings/integrations/external/schedule/export'],
   // Channel chat (migration 9986).
   ['post', '/settings/integrations/external/slack/notify'],
   ['post', '/settings/integrations/external/slack/test-connection'],

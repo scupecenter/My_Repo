@@ -6,7 +6,7 @@ import { startApp, superDb } from "./helpers";
 /** V2-3 / #3325 (migration 9178): the tables below are closed to pmis_app by grants AND by row-level security. */
 let app: NestExpressApplication;
 let db: PgClient;
-const TABLES = ["ext_integration_settings", "scim_identities", "esign_envelopes", "sync_links", "sync_events", "releases", "release_items", "teams_messages", "teams_meeting_links", "teams_connection_tests", "slack_messages", "zoom_meetings", "zoom_invites", "zoom_artifacts", "zoom_attendance", "zoom_events", "zoom_sync_queue", "zoom_decision_links", "zoom_oauth_tokens", "zoom_oauth_states"];
+const TABLES = ["ext_integration_settings", "scim_identities", "esign_envelopes", "sync_links", "sync_events", "releases", "release_items", "teams_messages", "teams_meeting_links", "teams_connection_tests", "slack_messages", "zoom_meetings", "zoom_invites", "zoom_artifacts", "zoom_attendance", "zoom_events", "zoom_sync_queue", "zoom_decision_links", "zoom_oauth_tokens", "zoom_oauth_states", "schedule_links", "schedule_runs"];
 
 beforeAll(async () => {
   app = await startApp();

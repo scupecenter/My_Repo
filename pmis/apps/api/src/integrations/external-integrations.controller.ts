@@ -190,6 +190,43 @@ export class GoogleMeetWebhookController {
   }
 }
 
+/** Project schedule sync settings (System Admin; migration 9622): links, import, export, runs. */
+@Controller('settings/integrations/external/schedule')
+export class ScheduleSettingsController {
+  constructor(private readonly svc: ExternalIntegrationsService) {}
+
+  @Post('links')
+  @HttpCode(200)
+  saveLink(@Body() body: unknown) {
+    return this.svc.saveScheduleLink(body);
+  }
+
+  @Get('links')
+  @Header('Cache-Control', 'no-store')
+  listLinks() {
+    return this.svc.listScheduleLinks();
+  }
+
+  @Get('import-template')
+  @Header('Cache-Control', 'no-store')
+  importTemplate() {
+    return this.svc.scheduleImportTemplate();
+  }
+
+  @Post('import')
+  @HttpCode(200)
+  import(@Body() body: unknown) {
+    return this.svc.importSchedule(body);
+  }
+
+  @Post('export')
+  @HttpCode(200)
+  export(@Body() body: unknown) {
+    return this.svc.exportSchedule(body);
+  }
+}
+
+
 /** Release management and the release hub (FT-43). */
 @Controller('releases')
 export class ReleasesController {
