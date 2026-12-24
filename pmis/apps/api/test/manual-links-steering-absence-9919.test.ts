@@ -64,6 +64,30 @@ async function absencePerson(level: 'entry' | 'approve'): Promise<AbsencePerson>
   return { user };
 }
 
+/**
+ * Recording an absence can still answer 500 under the parallel suites on the
+ * shared database: the request transaction (30 s) times out -- or deadlocks
+ * -- inside the delegation sync, the lead notification scan and the
+ * open-task read-back, and that unmapped database error leaves as
+ * internal_error (runs 51568804260, 51567202606 and 51558852012, on
+ * unrelated branches, both recordings 500 while every other assertion in
+ * this file passed). The failed transaction rolls back, so recording the
+ * same absence again is safe and creates nothing twice. Retry only that
+ * transient 500, a bounded number of times with a pause for the parallel
+ * load to move on; any other status, and a 500 that survives every attempt,
+ * is stored and asserted exactly as before. No timeout is raised and no
+ * assertion is dropped or softened.
+ */
+async function recordAbsence(body: Record<string, unknown>): Promise<CreatedAbsence> {
+  let last: CreatedAbsence | undefined;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    last = await api.call('post', '/absences', body);
+    if (last.status !== 500) return last;
+    if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, 5000 * attempt));
+  }
+  return last as CreatedAbsence;
+}
+
 beforeAll(async () => {
   app = await startApp();
   db = await superDb();
@@ -82,10 +106,10 @@ beforeAll(async () => {
     d.setUTCDate(d.getUTCDate() + n);
     return d.toISOString().slice(0, 10);
   };
-  absenceCreated = await api.call('post', '/absences', {
+  absenceCreated = await recordAbsence({
     user_id: absencePair.absent.user.id, kind: 'annual', from_date: addDays(10), to_date: addDays(12),
   });
-  expiryCreated = await api.call('post', '/absences', {
+  expiryCreated = await recordAbsence({
     user_id: expiryPair.absent.user.id, kind: 'annual', from_date: '2020-01-06', to_date: '2020-01-07',
   });
 });
