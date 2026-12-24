@@ -16,6 +16,10 @@ const ALLOW = new Set([
   'mailbox.provider_graph',
   // Connect Mobile (9732): provider labels for the external channels; the external systems keep their own names, these are not our product naming.
   'cmset.f.connect.whatsappEnabled',
+  'cmset.f.notifications.googleServices.configured', 'cmset.f.notifications.googleServices.projectId',
+  'cmset.f.notifications.googleServices.packageName', 'cmset.f.notifications.googleServices.uploadedAt',
+  'cmset.pushkeys.google_file', 'cmset.pushkeys.google_note', 'cmset.pushkeys.google_paste',
+  'cmset.pushkeys.google_title', 'cmset.pushkeys.apns_note', 'cmset.pushkeys.fcm_note',
   'cmset.f.connect.telegramEnabled',
   // Notification matrix (9623): channel labels for the external systems; they keep their own names.
   'np.ch_whatsapp',

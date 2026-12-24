@@ -19,6 +19,7 @@ info:
     - 0.15.99996 (2026-12-12): state-kind colour overrides (L4-4, v2 wave 0, migrations 99995 and 99996). Additive. The setting `state_kinds.colours` (one colour per kind, or null for the shared default tone): `GET /settings/state-kind-colours` (every signed-in user) and `PUT /settings/state-kind-colours` (System Admin, reason, If-Match, audited `state_kind_colours_update`). The eight reconciled kinds default to null; the ten PMO kinds (project health on-track/at-risk/late, gate outcome pass/conditional/kill, risk low/medium/high/critical) carry their named colours. No new notification type, no grant change beyond the new functions.
     - 0.15.99995 (2026-12-12): state kinds reconciled to the closed eight (L4-4, v2 wave 0, migration 99995). Additive. `list_values.kind` (open, progress, waiting, done, late, rejected, neutral, lock; default neutral), backfilled from the value names (wait becomes waiting; progress and rejected re-inferred; lock stays lock with its distinct colour). `ListValue`, `ListValueInput` and `ListValuePatch` gain `kind`; `admin_save_list_value` accepts it. Settings > Registers > Lists shows the kind and lets it be picked per value (suggested from the label).
     - 0.15.99994 (2026-12-21, architecture audit item 45, migration 99994, mirror `db/sql/99994_integration_circuit_deadletter.sql`, carrier #4068): circuit breaker per integration (ERP link, outbound destination, messenger channel, Connect connection) with per-integration failure-threshold/open-seconds/half-open-probe/success-threshold settings, fail-fast deferral without burning delivery attempts, audited and alerted open/close transitions; `GET /integration/circuits` and `POST /integration/circuits/{key}/reset`. Automated dead-letter requeue with audit and alert: automation event bus (`outbox_dead_letter_auto` off by default, delay and max-replay settings on OrchestrationSettings), ERP deliveries (link dlq policy measured from dead_at) and outbound deliveries (`integrations.global.dead_letter`). OAuth refresh-token status/expiry/failure recorded, audited, alerted and returned on the Connect connection list — never silent; Connect config gains `circuit_breaker`, link policies gain `circuit`.
+    - 0.15.9985 (2026-12-19, migration 9985, mirror `db/sql/9985_connect_mobile_activation.sql`): Connect Mobile activation-only completion. Additive, off by default. The push-keys state gains `google_services_configured`, `ios_certificate_configured` and `ios_profile_configured`; new write-only doors `PUT /settings/connect-mobile-google-services` and `PUT /settings/connect-mobile-ios-signing` enter google-services.json and the iOS distribution certificate/provisioning profile from Settings > Connect > Mobile, sealed AES-256-GCM, reason + step-up, audited `connect_mobile_build_secret_update`, non-secret metadata mirrored into the contract (`notifications.googleServices`, `release.ios`). The push sender reads only the APNs/FCM keys. The settings contract gains a `branding` section (white-label native identity, off by default: display/short names Arabic + English, primary/accent/background/splash/icon-background colours, status-bar style); the build inventory carries it resolved beside `distribution.bundleId` and the runner stamps it into the Android/iOS files, which are distributed only from the system's own App Marketplace.
     - 0.15.12312 (2026-12-19, migration 12312, mirror `db/sql/12312_assignment_project_scope.sql`): assignment project scope. `Assignment.project_ids` is required: `all` (explicit delegated portfolio authority: exactly the projects of the portfolios the person is an explicit member of, refused without that delegation and never inferred from a role name), a list of project ids (one project or several named projects), or an empty list (no project, fail closed). `AssignmentPatch.project_ids` and `BulkAssignRequest.defaults.project_ids` accept `all` or a non-empty list of 1 to 500 project ids; an empty list is refused. Rights are independent per project: the same position on project A and project B are separate rows whose rights never union.
     - 0.15.12417 (2026-12-20, Site Hub structure review queue, migration 9911, mirror `db/sql/9911_site_hub_excel_seed_retirement.sql`, carrier #1156): the non-matching Master columns (added at any order, inactive, unknown section) and the unproven orphan template assignments that 9911 queues in `site_hub_structure_review` are read and decided from the system screens (Settings > Registers > Columns). `GET /site-master/structure-review` (`listSiteHubStructureReview`) lists the pending rows and `POST /site-master/structure-review/{id}/decision` (`decideSiteHubStructureReview`, step-up, a mandatory note) decides one: `accept_system` returns the column to `structure_origin` `system` (every pending reason of the column together), `keep_review` leaves it `review`; both are documented on the queue row and in one audit row, and neither deletes a value or an assignment nor regenerates anything from a file. Only a proven TPL-MASTER orphan part is deleted by the migration; a template task field row is never deleted. No new permission key: `admin.settings` edit reads and decides, checked in the database doors `site_hub_structure_review_json` and `site_hub_structure_review_decide`, granted to `sham_app` and `pmis_app`. The same contract also carries the slice 3 gap fixes (migration 12415, same carrier): the generation blockers include `automation_disabled` and `flow_disabled` in the database guard and the plan door, a direct insert of an `applied` plan is judged by the same guard, the source-event door accepts no event type from the caller (sending one is a 422; the type is derived server-side from the saved record) under one deterministic dedupe key without the event type, and a failed emit is recorded as a pending outbox row for one retry instead of being swallowed.
     - 0.15.12416 (2026-12-20, Site Hub project pin, migration 12416, mirror `db/sql/12416_site_hub_project_pin.sql`, carrier #1156): approval of a PLC project copy stores its pinned Site Hub definition. `POST /pmo/plc/project-copy/approve` takes the preview body plus `reason`; the Site Hub lists are never in the body, the server reads the live `ui.features` `site_hub.names` with its version, pins them into the frozen copy and stores the pin (definition, version, fingerprint) in `plc_project_site_hub_pins` through the definer door `plc_site_hub_pin_approve`, which reads the definition again server-side and refuses a stale pin, a list whose `stage_code` is not a stage of the approved copy, and anyone without `admin.settings` edit; the creator/submitter cannot approve and approval is not activation. `GET /site-master/{menu}/rows` in the project perspective now fills `site_hub_pin` from that stored pin (with its fingerprint; definition version 0 is the seeded definition), so the Hub reads the project's own lists and publishing a newer definition changes the live lists only. No new permission key: `admin.settings` edit approves, the existing project scope reads.
@@ -31676,6 +31677,365 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/connect-mobile-google-services:
+    put:
+      tags: [settings]
+      operationId: setConnectMobileGoogleServices
+      summary: Enter or clear google-services.json for Connect Mobile (0.15.9985)
+      description: |
+        0.15.9985. The Android client file from the Firebase project, entered by an admin in
+        Settings > Connect > Mobile, validated (project id + package name), sealed with AES-256-GCM
+        before storage and never returned; `google_services_json: null` clears it. Reason and
+        step-up required. Audited `connect_mobile_build_secret_update`; the non-secret project and
+        package metadata is mirrored into `notifications.googleServices` in the settings contract.
+      x-db-path: mobile_build_secret_set
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [google_services_json, reason]
+              properties:
+                google_services_json: {type: [string, 'null'], maxLength: 100000}
+                reason: {type: string, minLength: 3, maxLength: 500}
+      responses:
+        '200':
+          description: Saved; the key state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConnectMobilePushKeys'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/connect-mobile-ios-signing:
+    put:
+      tags: [settings]
+      operationId: setConnectMobileIosSigning
+      summary: Enter or clear Connect Mobile iOS release signing (0.15.9985)
+      description: |
+        0.15.9985. The iOS distribution certificate (.p12, base64, with its password) and the
+        provisioning profile (.mobileprovision, base64), entered by an admin in
+        Settings > Connect > Mobile, validated, sealed with AES-256-GCM before storage and never
+        returned; a null item clears it, an absent item is left unchanged. Reason and step-up
+        required. Audited `connect_mobile_build_secret_update`; non-secret metadata (fingerprint,
+        expiry, profile name) is mirrored into `release.ios` in the settings contract. With nothing
+        stored the iOS build stays the unsigned test file.
+      x-db-path: mobile_build_secret_set
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                certificate_base64: {type: [string, 'null'], maxLength: 200000}
+                certificate_password: {type: string, maxLength: 200}
+                provisioning_profile_base64: {type: [string, 'null'], maxLength: 200000}
+                reason: {type: string, minLength: 3, maxLength: 500}
+      responses:
+        '200':
+          description: Saved; the key state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConnectMobilePushKeys'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/connect-mobile-test:
+    post:
+      tags: [settings]
+      operationId: testConnectMobile
+      summary: Test one entered Connect Mobile item against its real service (0.15.9985)
+      description: |
+        0.15.9985. Tests the sealed APNs key (provider token accepted by APNs), the FCM service
+        account (OAuth exchange), google-services.json (project/package match), the iOS
+        certificate/profile (open + expiry), the Android signing key (open + fingerprint match),
+        or the release-build connection (repository/workflow accepted). Step-up required.
+        The answer is ok plus a plain detail; no secret is returned.
+      x-db-path: mobile_sealed_inventory_for_admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [provider]
+              properties:
+                provider: {type: string, enum: [apns, fcm, google_services, ios_signing, android_signing, build]}
+      responses:
+        '200':
+          description: The test result.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [provider, ok, detail, checked_at]
+                properties:
+                  provider: {type: string}
+                  ok: {type: boolean}
+                  detail: {type: string}
+                  checked_at: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/connect-mobile-test-send:
+    post:
+      tags: [settings]
+      operationId: testSendConnectMobilePush
+      summary: Send one real test push to the admin's own devices (0.15.9985)
+      description: |
+        0.15.9985. Sends one IDs-only test push through APNs and FCM to the requesting
+        admin's own registered devices only, with the sealed provider keys entered in
+        Settings and the mobile push switches. Nothing is sent while push is switched
+        off or no key is entered; the answer says which, per provider, with device,
+        sent and failed counts. No device token or secret is returned. Step-up required.
+      x-db-path: mobile_my_push_devices_for_test
+      responses:
+        '200':
+          description: The test-send result per provider.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, apns, fcm, checked_at]
+                properties:
+                  ok: {type: boolean}
+                  apns: {$ref: '#/components/schemas/ConnectMobileTestSendProvider'}
+                  fcm: {$ref: '#/components/schemas/ConnectMobileTestSendProvider'}
+                  checked_at: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/connect-mobile-build:
+    get:
+      tags: [settings]
+      operationId: getConnectMobileBuild
+      summary: The Connect Mobile release-build configuration (0.15.9985)
+      description: |
+        0.15.9985. Enabled, repository owner/name, ref, public server address and workflow
+        names, plus token_configured. The token itself is never returned. Off by default.
+      x-db-path: mobile_build_config_state
+      responses:
+        '200':
+          description: The build configuration.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enabled, owner, repo, ref, server_url, android_workflow, ios_workflow, token_configured]
+                properties:
+                  enabled: {type: boolean}
+                  owner: {type: string}
+                  repo: {type: string}
+                  ref: {type: string}
+                  server_url: {type: string}
+                  android_workflow: {type: string}
+                  ios_workflow: {type: string}
+                  token_configured: {type: boolean}
+                  can_edit: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setConnectMobileBuild
+      summary: Enter the Connect Mobile release-build configuration and token (0.15.9985)
+      description: |
+        0.15.9985. The admin enters the build repository, ref, public server address, workflow
+        names and a write-only token (sealed AES-256-GCM, never returned; null clears it, absent
+        leaves it). Reason and step-up required. Audited connect_mobile_build_config_update.
+      x-db-path: mobile_build_config_set
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [enabled, owner, repo, ref, server_url, android_workflow, ios_workflow, reason]
+              properties:
+                enabled: {type: boolean}
+                owner: {type: string, maxLength: 100}
+                repo: {type: string, maxLength: 100}
+                ref: {type: string, maxLength: 200}
+                server_url: {type: string, maxLength: 500}
+                android_workflow: {type: string, maxLength: 200}
+                ios_workflow: {type: string, maxLength: 200}
+                token: {type: [string, 'null'], maxLength: 500}
+                reason: {type: string, minLength: 3, maxLength: 500}
+      responses:
+        '200':
+          description: Saved; the build configuration.
+          content:
+            application/json:
+              schema: {type: object}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/connect-mobile-build/dispatch:
+    post:
+      tags: [settings]
+      operationId: dispatchConnectMobileBuild
+      summary: Start a Connect Mobile release build from the sealed inventory (0.15.9985)
+      description: |
+        0.15.9985. Mints a one-time build token (hash only stored, 30 minutes, one platform,
+        single use), dispatches the workflow with it, and the runner exchanges it once at
+        POST /connect-mobile/build-inventory for the sealed inventory. Reason and step-up
+        required. Audited connect_mobile_build_dispatch.
+      x-db-path: mobile_build_token_create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [platform, reason]
+              properties:
+                platform: {type: string, enum: [android, ios]}
+                reason: {type: string, minLength: 3, maxLength: 500}
+      responses:
+        '200':
+          description: Dispatched.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [platform, dispatched, workflow, ref]
+                properties:
+                  platform: {type: string}
+                  dispatched: {type: boolean}
+                  workflow: {type: string}
+                  ref: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /connect-mobile/build-inventory:
+    post:
+      tags: [settings]
+      operationId: connectMobileBuildInventory
+      summary: The build runner exchanges its one-time token for the sealed inventory (0.15.9985)
+      description: |
+        0.15.9985. No session: the one-time token plus the runner's GitHub OIDC identity are the proof.
+        Single use, one platform,
+        30 minutes; a wrong, expired, reused or wrong-platform token is refused the same way.
+        Returns only that platform's build material (google-services.json and the Android
+        signing keystore, or the iOS certificate/profile) unsealed in the API process.
+        Audited connect_mobile_build_inventory.
+      x-db-path: mobile_build_inventory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token, platform, oidc_token]
+              properties:
+                token: {type: string, maxLength: 200}
+                platform: {type: string, enum: [android, ios]}
+                oidc_token: {type: string, minLength: 20, maxLength: 10000}
+      responses:
+        '200':
+          description: The platform build inventory.
+          content:
+            application/json:
+              schema: {type: object}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/connect-mobile-signing-key/delete:
+    post:
+      tags: [settings]
+      operationId: deleteConnectMobileSigningKey
+      summary: Delete the persisted Android signing key (reason, step-up, audited)
+      description: |
+        Prev51 closure (9985). System Admin settings door: the sealed keystore and its
+        metadata mirror are removed together, so the android_signing test and every later
+        build fail closed with no key and no CI secret fallback can sign instead.
+        Audited connect_mobile_signing_key_deleted.
+      x-db-path: mobile_signing_key_delete
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - type: object
+                additionalProperties: false
+      responses:
+        '200':
+          description: The signing-key state after deletion (persisted false).
+          content:
+            application/json:
+              schema: {type: object}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /connect-mobile/build-release:
+    post:
+      tags: [settings]
+      operationId: connectMobileBuildRelease
+      summary: The finished build registers its file in the App Marketplace (raw bytes)
+      description: |
+        Prev51 closure (9985). No session: the runner's GitHub OIDC identity (header
+        x-build-oidc-token) plus a run id that already redeemed a one-time build token
+        for the platform are the proof, matched in the database against the entered
+        build configuration. Headers x-build-platform, x-build-file-name, x-build-signed
+        and x-build-version describe the raw package file (APK/AAB/IPA). The file is
+        stored in the system object storage, its SHA-256 computed server-side, and the
+        marketplace release recorded; a signed build is scan-passed and enabled
+        automatically, an unsigned test build is recorded scan-pending and never enabled.
+        Audited connect_mobile_build_release_registered.
+      x-db-path: mobile_build_release_register
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: {type: string, format: binary}
+      responses:
+        '200':
+          description: The registered marketplace release.
+          content:
+            application/json:
+              schema: {type: object}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /connect-mobile/app-releases/{platform}/download:
+    parameters:
+    - name: platform
+      in: path
+      required: true
+      schema: {type: string, enum: [android, ios]}
+    get:
+      tags: [settings]
+      operationId: downloadConnectMobileAppRelease
+      summary: Download the enabled marketplace build file of one platform
+      description: |
+        Prev51 closure (9985). Signed-in users download the stored file behind the
+        enabled, scan-passed App Marketplace release of the platform, under the same
+        gates as the app-releases read (module open or admin preview; direct download
+        switch for Android). The file SHA-256 rides in X-File-Sha256.
+      x-db-path: mobile_build_file_for_download
+      responses:
+        '200':
+          description: The package file.
+          content:
+            application/octet-stream:
+              schema: {type: string, format: binary}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /settings/meeting-carry-over:
     get:
       tags: [settings]
@@ -88004,14 +88364,23 @@ components:
         replayed: {type: boolean}
     ConnectMobilePushKeys:
       type: object
-      required: [apns_configured, fcm_configured, apns_env_configured, fcm_env_configured, updated_at, can_edit]
+      required: [apns_configured, fcm_configured, updated_at, can_edit]
       properties:
         apns_configured: {type: boolean}
         fcm_configured: {type: boolean}
-        apns_env_configured: {type: boolean}
-        fcm_env_configured: {type: boolean}
+        google_services_configured: {type: boolean}
+        ios_certificate_configured: {type: boolean}
+        ios_profile_configured: {type: boolean}
         updated_at: {type: [string, 'null'], format: date-time}
         can_edit: {type: boolean}
+    ConnectMobileTestSendProvider:
+      type: object
+      required: [devices, sent, failed, detail]
+      properties:
+        devices: {type: integer}
+        sent: {type: integer}
+        failed: {type: integer}
+        detail: {type: string}
     MeetingCarryOver:
       type: object
       required: [enabled, version, updated_at, updated_by]
