@@ -7961,6 +7961,162 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/automation-suite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Automation suite settings — AUTO-02/03/04 switches (0.15.12701)
+         * @description System Admin or admin.settings view. The sealed Jira token is never returned; only has_jira_token.
+         */
+        get: operations["getAutomationSuiteSettings"];
+        /**
+         * Save automation suite settings (reason, step-up, If-Match, audited)
+         */
+        put: operations["saveAutomationSuiteSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/automation-suite/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run predictive scan, compliance packs and reconciliation now (admin.settings edit, reason)
+         */
+        post: operations["runAutomationSuite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/automation-suite/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Predictive SLA alerts (AUTO-02)
+         */
+        get: operations["listAutomationAlerts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/automation-suite/gate-watches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Watch a PMO gate deadline for predictive alerts (admin.settings edit, reason)
+         */
+        post: operations["saveAutomationGateWatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/automation-suite/alert-decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * One-tap approval from the signed Teams/Slack/mobile link (single-use nonce, named approver)
+         */
+        post: operations["approveAutomationAlert"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/automation-suite/compliance-packs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Zero-touch compliance packs (AUTO-03)
+         */
+        get: operations["listCompliancePacks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/automation-suite/compliance-packs/{id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download a signed compliance pack PDF (X-Pack-Sha256 header)
+         */
+        get: operations["downloadCompliancePackPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/automation-suite/reconciliation-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Nightly PMIS/ERP/Jira reconciliation runs (AUTO-04); reported only on difference
+         */
+        get: operations["listReconciliationRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pmo/stage-gates/settings": {
         parameters: {
             query?: never;
@@ -28092,6 +28248,112 @@ export interface paths {
         get: operations["getSettingsChangeLog"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recent changes of the settings home page, filtered on the server (C2-6, 0.15.10361)
+         * @description 0.15.10361. The audit rows the settings saves already write, newest first, through the same reader (`log_audit_read`) as `GET /audit-log`: the page no longer filters in the browser. Defaults: the last 7 days, excluding the caller's own changes. Needs `admin.settings` view (403 `module_forbidden` otherwise); the whole list is hidden from anyone without the audit read right, and a change to a setting the caller may not see is never sent.
+         *     `section` is the setting key's first segment (`ops` matches `ops.*` and `ops` itself). Served by the partial index of migration 10360.
+         */
+        get: operations["getSettingsChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/settings-digest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Weekly summary of PMO settings changes for the portfolio board (C2-6, 0.15.10361)
+         * @description 0.15.10361. Generated on demand from the audit log: the `pmo.*` settings rows of one week, grouped by setting, with before/after, the actor and a deep link (`/admin/settings/all#setting:<key>` until the per-setting links of C2-1 land). Empty weeks answer `empty: true` with no groups. At most 1,000 changes (`truncated: true` above that). For the board members, a System Admin, or `admin.settings` view. Today the PMO settings are portfolio-level keys, so the groups are by setting; project-level grouping activates when project-scoped PMO settings land.
+         *     `week` is any date inside the week (YYYY-MM-DD); it is normalised to that week's Monday.
+         */
+        get: operations["getPmoSettingsDigest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/settings-digest/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send the weekly PMO settings digest to the board (C2-6, 0.15.10361)
+         * @description 0.15.10361. The manual send: one notification per board member through the unified notifications module (in-app, or an email notification row for the module to deliver, by the channel setting). No new scheduler is switched on here. Empty weeks are skipped (`sent: false, skipped: empty_week`), never sent. The send itself is audited (`pmo_settings_digest.send`). Needs `admin.settings` edit or a System Admin. `recipients` and `channel` default to the digest's own settings; unsubscribed members are always left out.
+         */
+        post: operations["sendPmoSettingsDigest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/settings-digest/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The PMO settings digest's own settings (C2-6, 0.15.10361)
+         * @description 0.15.10361. The `pmo.settings_digest` row: the day/time, the recipients (the board members), the channel (in-app/email) and the per-member opt-outs. Off by default. For the board members, a System Admin, or `admin.settings` view.
+         */
+        get: operations["getPmoSettingsDigestSettings"];
+        /**
+         * Save the PMO settings digest's settings (reason, If-Match, audited, versioned) (C2-6, 0.15.10361)
+         * @description 0.15.10361. System Admin, or a delegation of `admin.settings` edit (403 `action_forbidden` otherwise). The version travels in If-Match; a stale version answers 412. One audit row per save.
+         */
+        put: operations["setPmoSettingsDigestSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/settings-digest/unsubscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A board member opts out of the PMO settings digest (C2-6, 0.15.10361)
+         * @description 0.15.10361. The signed-in user is added to the digest's unsubscribed list (audited); unsubscribed members are always left out of the send. No body.
+         */
+        post: operations["unsubscribePmoSettingsDigest"];
         delete?: never;
         options?: never;
         head?: never;
@@ -51083,6 +51345,23 @@ export interface components {
             quorum_policy_id?: string | null;
             is_active?: boolean;
             reason?: string;
+        };
+        AutomationSuiteSettings: {
+            /** @description predictive_enabled, lead_hours (default [48,24]), sources, channels, gate_sla_days, approval_link_base, approval_token_hours, compliance_enabled, compliance_triggers, signer_name, reconciliation_enabled, reconciliation_hour, reconciliation_timezone, jira, erp, report_channels. */
+            config: {
+                [key: string]: unknown;
+            };
+            version: number;
+            has_jira_token: boolean;
+        };
+        AutomationSuiteSettingsInput: {
+            config: {
+                [key: string]: unknown;
+            };
+            /** @description Write-only; sealed at rest, never returned. */
+            jira_token?: string | null;
+            clear_jira_token?: boolean;
+            reason: string;
         };
         /** @description 0.15.9795. Stage gates settings (migration 9795). */
         StageGateSettings: {
@@ -93752,6 +94031,265 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getAutomationSuiteSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationSuiteSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    saveAutomationSuiteSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutomationSuiteSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description The saved settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationSuiteSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    runAutomationSuite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Per-engine results. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listAutomationAlerts: {
+        parameters: {
+            query?: {
+                status?: "pending" | "approved" | "dismissed" | "expired";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Alerts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    saveAutomationGateWatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    gate_key: string;
+                    subject_id: string;
+                    title: string;
+                    /** Format: date-time */
+                    due_at: string;
+                    /** Format: uuid */
+                    approver_id?: string | null;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The watch. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    approveAutomationAlert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    token: string;
+                    /**
+                     * @default approve
+                     * @enum {string}
+                     */
+                    action?: "approve" | "dismiss";
+                };
+            };
+        };
+        responses: {
+            /** @description The decision. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listCompliancePacks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Packs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    downloadCompliancePackPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** Format: uuid */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The PDF. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listReconciliationRuns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Runs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     getStageGateSettings: {
         parameters: {
             query?: never;
@@ -129098,6 +129636,267 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSettingsChanges: {
+        parameters: {
+            query?: {
+                days?: number;
+                exclude_mine?: boolean;
+                section?: string;
+                limit?: components["parameters"]["Limit"];
+                /** @description Opaque cursor from `page.next_cursor`. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The recent changes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        days: number;
+                        exclude_mine: boolean;
+                        section: string | null;
+                        items: {
+                            id?: number;
+                            /** Format: date-time */
+                            at?: string;
+                            actor?: {
+                                [key: string]: unknown;
+                            } | null;
+                            action?: string;
+                            setting?: string;
+                            reason?: string | null;
+                            before?: unknown;
+                            after?: unknown;
+                        }[];
+                        page: components["schemas"]["PageInfo"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoSettingsDigest: {
+        parameters: {
+            query?: {
+                /** @description Any date inside the week (YYYY-MM-DD). */
+                week?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The weekly summary. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: date */
+                        week: string;
+                        /** Format: date-time */
+                        from: string;
+                        /** Format: date-time */
+                        to: string;
+                        empty: boolean;
+                        truncated: boolean;
+                        change_count: number;
+                        groups: {
+                            setting?: string;
+                            count?: number;
+                            changes?: {
+                                id?: number;
+                                /** Format: date-time */
+                                at?: string;
+                                actor?: {
+                                    [key: string]: unknown;
+                                } | null;
+                                action?: string;
+                                setting?: string;
+                                reason?: string | null;
+                                before?: unknown;
+                                after?: unknown;
+                                link?: string;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    sendPmoSettingsDigest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date */
+                    week?: string;
+                    recipients?: string[];
+                    /** @enum {string} */
+                    channel?: "in_app" | "email";
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Sent, or skipped because the week is empty. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: date */
+                        week: string;
+                        sent: boolean;
+                        /** @enum {string|null} */
+                        skipped: "empty_week" | null;
+                        change_count: number;
+                        groups?: number;
+                        recipients?: string[];
+                        /** @enum {string} */
+                        channel?: "in_app" | "email";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoSettingsDigestSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The digest settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        version: number;
+                        enabled: boolean;
+                        /** @description 0 = Sunday, 1 = Monday. */
+                        day: number;
+                        time: string;
+                        /** @enum {string} */
+                        channel: "in_app" | "email";
+                        recipients: string[];
+                        unsubscribed: string[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setPmoSettingsDigestSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    day: number;
+                    time: string;
+                    /** @enum {string} */
+                    channel: "in_app" | "email";
+                    recipients: string[];
+                    unsubscribed: string[];
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        version: number;
+                        enabled: boolean;
+                        day: number;
+                        time: string;
+                        /** @enum {string} */
+                        channel: "in_app" | "email";
+                        recipients: string[];
+                        unsubscribed: string[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    unsubscribePmoSettingsDigest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The digest settings with the caller opted out. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        version: number;
+                        enabled: boolean;
+                        day: number;
+                        time: string;
+                        /** @enum {string} */
+                        channel: "in_app" | "email";
+                        recipients: string[];
+                        unsubscribed: string[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     getGoals: {

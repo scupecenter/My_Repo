@@ -145,6 +145,7 @@ import { DraftRegion } from '@/components/DraftRegion';
 import { WeatherSettings } from './WeatherSettings';
 import { LinkTriggers } from './LinkTriggers';
 import { AutomationCentre } from './AutomationCentre';
+import { AutomationSuite } from '../AutomationSuite';
 import { Orchestration } from './Orchestration';
 import { AutomationFlows } from './AutomationFlows';
 import { AlertSettingsPanel } from './AlertSettings';
@@ -200,6 +201,7 @@ import { ClientSetupMigrationImport } from './ClientSetupMigrationImport';
 import { ClientSetupChecklist } from './ClientSetupChecklist';
 import { Day0Wizard, SectorBlueprints } from './Day0Blueprints';
 import { CollapsibleGroupCard, MobileNavDrawer, ReadMark, SettingsSidebar } from './SettingsSidebar';
+import { RecentChanges } from './RecentChanges';
 import { markSectionRead, resolveSettingsHome, sanitizeSettingsSidebar, toggleCollapsed, useSaveSettingsSidebar, useSettingsSidebar } from '@/api/settingsSidebar';
 import type { SettingsSidebarPrefs, SettingsSearchMatchCounts } from '@/api/settingsSidebar';
 import { SettingsHome } from './SettingsHome';
@@ -462,6 +464,8 @@ function SettingsIndex({ matchCounts }: { matchCounts?: SettingsSearchMatchCount
   // sections, deep links, live group value and fold state, listed under the one hub it belongs to.
   return (
     <div className="space-y-6" data-testid="settings-index">
+      {/* C2-6: the recent-changes list of the settings home page (last 7 days, excluding my changes, filtered on the server). */}
+      <RecentChanges />
       {SETTINGS_GROUPS.map((g) => {
         const tabs = g.tabs.map((k) => visible.find((x) => x.key === k)).filter((x): x is SettingsTab => !!x);
         if (tabs.length === 0) return null;
@@ -666,6 +670,7 @@ export function SettingsRoutes() {
           <Route path="mail" element={<><MailPolicy /><MailKinds /><EmailChannelSettings /></>} />
           <Route path="expiry" element={<ExpiryRadar />} />
           <Route path="automation" element={<AutomationCentre />} />
+          <Route path="automation-suite" element={<AutomationSuite />} />
           <Route path="automation-flows" element={<AutomationFlows />} />
           <Route path="sector-blueprints" element={<SectorBlueprints />} />
           <Route path="orchestration" element={<Orchestration />} />
