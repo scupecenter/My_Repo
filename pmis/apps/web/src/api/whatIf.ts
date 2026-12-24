@@ -2,12 +2,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
 
 /** Saved What-If scenarios for the site Gantt (item 80, migration 9700). */
-export interface WhatIfAdjustment {
+interface WhatIfAdjustment {
   stage_code: string; task_id: string | null; delta_days: number;
   from_planned_start: string | null; from_planned_finish: string | null;
   to_planned_start: string | null; to_planned_finish: string | null;
 }
-export interface WhatIfScenario {
+interface WhatIfScenario {
   id: string; site_id: string; name: string; description: string | null;
   status: 'draft' | 'approved' | 'rejected' | 'applied' | 'archived';
   base_finish: string | null; scenario_finish: string | null;
@@ -15,7 +15,7 @@ export interface WhatIfScenario {
   adjustments: WhatIfAdjustment[];
   events: { event: string; actor_id: string | null; reason: string | null; created_at: string }[];
 }
-export interface WhatIfCompare {
+interface WhatIfCompare {
   scenario: WhatIfScenario;
   rows: {
     stage_code: string; name: string;
@@ -24,7 +24,7 @@ export interface WhatIfCompare {
     delta_days: number; moved: boolean; stale: boolean;
   }[];
 }
-export interface WhatIfCompletion {
+interface WhatIfCompletion {
   enabled: boolean; save: boolean; compare: boolean; approve: boolean;
   apply: boolean; outbox_events: boolean; require_second_approver: boolean;
 }

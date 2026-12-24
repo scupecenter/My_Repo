@@ -6,7 +6,7 @@ import { SiteNetwork } from './SiteNetwork';
 import { Select } from '@/components/ui/Select';
 import {
   useApplyWhatIfScenario, useDecideWhatIfScenario, useSaveWhatIfScenario,
-  useWhatIfCompare, useWhatIfCompletion, useWhatIfScenarios,
+  useSaveWhatIfCompletion, useWhatIfCompare, useWhatIfCompletion, useWhatIfScenarios,
 } from '@/api/whatIf';
 
 type SiteDetail = components['schemas']['SiteDetail'];
@@ -21,6 +21,7 @@ export function SiteGantt({ site, today, cpm }: { site: SiteDetail; today?: stri
   const [wiDays, setWiDays] = useState(0);
   const siteId = (site as { id?: string }).id;
   const completion = useWhatIfCompletion();
+  const saveCompletion = useSaveWhatIfCompletion();
   const scenarios = useWhatIfScenarios(siteId);
   const saveScenario = useSaveWhatIfScenario(siteId);
   const decideScenario = useDecideWhatIfScenario(siteId);
@@ -103,7 +104,16 @@ export function SiteGantt({ site, today, cpm }: { site: SiteDetail; today?: stri
       <div className="mb-2 rounded border border-dashed border-line p-2 text-xs" data-testid="gantt-whatif-scenarios">
         <span className="font-semibold">{t('gantt.whatif_saved')}</span>
         {completion.data && !completion.data.enabled && (
-          <span className="ms-2 text-mute">{t('gantt.whatif_off')}</span>
+          <>
+            <span className="ms-2 text-mute">{t('gantt.whatif_off')}</span>
+            <button type="button" className="btn btn-ghost ms-2" data-testid="gantt-whatif-enable"
+              disabled={scenarioReason.trim().length < 3 || saveCompletion.isPending}
+              onClick={() => completion.data && saveCompletion.mutate({
+                ...completion.data, enabled: true, reason: scenarioReason.trim(),
+              })}>
+              ●
+            </button>
+          </>
         )}
         <div className="mt-1 flex flex-wrap items-end gap-2">
           <label>{t('gantt.whatif_name')}
