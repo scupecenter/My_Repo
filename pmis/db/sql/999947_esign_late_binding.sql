@@ -1,5 +1,5 @@
--- 99971_esign_late_binding: late binding for 12314_esign_envelope_lifecycle (carrier #3901; renumbered from 9985 on the union with main c637b879ab86 because 9985 is connect_mobile_activation on main; 99971 verified free on main and in the reservations registry, sorts after 4296/9178/9619-9627 and before 9998 definer doors).
--- Mirror: db/sql/99971_esign_late_binding.sql (kept identical to prisma/migrations/99971_esign_late_binding/migration.sql).
+-- 999947_esign_late_binding: late binding for 12314_esign_envelope_lifecycle (carrier #3901; renumbered from 9985 on the union with main c637b879ab86 because 9985 is connect_mobile_activation on main; 999947 verified free on main and in the reservations registry, sorts after 4296/9178/9619-9627 and after the 9998 definer doors).
+-- Mirror: db/sql/999947_esign_late_binding.sql (kept identical to prisma/migrations/999947_esign_late_binding/migration.sql).
 --
 -- WHY. Migrations apply in lexicographic name order, so 12314 replays before
 -- 4296_external_integrations_releases. 12314 therefore pre-creates the 4296
@@ -463,4 +463,4 @@ VALUES ('esign_late_binding_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'esign_envelope_lifecycle',
           'tables', jsonb_build_array('esign_test_runs', 'esign_provider_adapters',
             'esign_policy_rules', 'esign_signers', 'esign_webhook_events')),
-        'E-signature lifecycle doors restored as final after 4296 in lexicographic replay (migration 99971 late binding for 12314).');
+        'E-signature lifecycle doors restored as final after 4296 in lexicographic replay (migration 999947 late binding for 12314).');
