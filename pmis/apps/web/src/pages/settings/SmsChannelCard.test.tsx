@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { API_BASE } from "@/api/client";
 import { server } from "@/mocks/server";
-import { renderApp, signIn } from "@/test/utils";
+import { renderApp, signIn, pickSelect } from "@/test/utils";
 import { SmsChannelCard, previewSmsTemplate, SMS_LIMIT } from "./SmsChannelCard";
 
 /** SMS channel card: dormant without the channels doors, complete settings once they exist. The channels doors land with #2819; these handlers stand in for them. */
@@ -59,7 +59,7 @@ describe("SMS channel card", () => {
     expect(await screen.findByTestId("sms-state")).toHaveTextContent(/OFF/i);
     await u.click(screen.getByTestId("sms-edit"));
     await u.click(await screen.findByTestId("sms-enabled"));
-    await u.selectOptions(screen.getByTestId("sms-provider"), "twilio");
+    await pickSelect(u, screen.getByTestId("sms-provider"), "twilio");
     await u.type(screen.getByTestId("sms-sender"), "+15005550006");
     await u.type(screen.getByTestId("sms-secret"), "ACabcdef12345678:token1234567890");
     await u.type(screen.getByTestId("sms-template-default"), "Hello {{title}}");

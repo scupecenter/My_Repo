@@ -7,7 +7,7 @@ import { FieldRegistersPanel, type EntryDraft } from '@/components/FieldRegister
 import { enqueue, memoryStore } from '@/lib/fieldOutbox';
 import { entryProblems, entrySupported } from '@/lib/fieldRegisters';
 import { apiSender, syncOutbox } from '@/lib/fieldSync';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect, readSelectOptions } from '@/test/utils';
 
 /** Offline register entry in Field mode (migration 1502, contract 0.15.1502). */
 const F = (code: string, type: RegisterField['type'], extra: Partial<RegisterField> = {}): RegisterField => ({ code, label_en: code, type, ...extra }) as RegisterField;
@@ -56,8 +56,8 @@ describe('Field register panel', () => {
     const queued: EntryDraft[] = [];
     renderApp(<FieldRegistersPanel siteId={SITE} keys={['procurement', 'hard']} defs={[DEF, HARD]} entries={[REC]} loadEntries={() => undefined} onQueue={async (d) => { queued.push(d); return true; }} />);
     const pick = await screen.findByTestId('field-reg-kind');
-    expect(pick.querySelectorAll('option')).toHaveLength(2);
-    await u.selectOptions(pick, 'procurement');
+    expect(await readSelectOptions(u, pick)).toHaveLength(2);
+    await pickSelect(u, pick, 'procurement');
     await u.click(screen.getByTestId('field-reg-queue'));
     expect(queued).toHaveLength(0);
     expect(screen.getAllByRole('alert').length).toBeGreaterThan(0);
@@ -65,7 +65,7 @@ describe('Field register panel', () => {
     await u.click(screen.getByTestId('field-reg-queue'));
     expect(queued[0]).toMatchObject({ registerKey: 'procurement', data: { title: 'Cement' } });
     expect(queued[0]?.recordId).toBeUndefined();
-    await u.selectOptions(screen.getByTestId('field-reg-kind'), 'procurement');
+    await pickSelect(u, screen.getByTestId('field-reg-kind'), 'procurement');
     await u.click(await screen.findByTestId('field-reg-edit'));
     expect(screen.getByTestId('field-reg-editing')).toBeInTheDocument();
     await u.type(screen.getByTestId('reg-field-title'), ' 2');

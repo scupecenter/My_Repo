@@ -8,6 +8,7 @@ import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { AiWriteSettings } from './AiWriteSettings';
+import { Select } from '@/components/ui/Select';
 
 const FEATURES = ['draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading', 'doc_pdf', 'ask', 'ask_memory', 'semantic_index', 'visual_inspection', 'report_summary', 'report_anomaly', 'report_variance', 'report_nl_query'] as const;
 /** Ready-made connections: picking one fills only the endpoint; the admin adds model names and the sealed key.
@@ -79,9 +80,9 @@ const GovNum = ({ label, value, onChange, testid, step }: { label: string; value
 );
 const GovSelect = ({ label, value, options, onChange, testid }: { label: string; value: string; options: string[]; onChange: (v: string) => void; testid: string }) => (
   <label className="space-y-1 text-sm"><span>{label}</span>
-    <select className="input" data-testid={testid} value={value} onChange={(e) => onChange(e.target.value)}>
+    <Select className="input" data-testid={testid} value={value} onChange={(e) => onChange(e.target.value)}>
       {options.map((o) => <option key={o} value={o}>{o}</option>)}
-    </select></label>
+    </Select></label>
 );
 const csv = (v: string[]) => v.join(', ');
 const uncsv = (v: string) => v.split(',').map((x) => x.trim()).filter(Boolean);
@@ -293,10 +294,10 @@ export function AiSettings() {
       <fieldset className="space-y-2 rounded border border-line p-3" data-testid={`aiset-prov-${kind}`}>
         <legend className="px-1 text-sm font-medium">{t(`aiset.prov_${kind}`)}</legend>
         <label className="block space-y-1 text-sm"><span>{t('aiset.preset')}</span>
-          <select className="input" data-testid={`aiset-preset-${kind}`} value="" onChange={(e) => { const pr = PRESETS[kind].find((x) => x.key === e.target.value); if (pr) setP(kind, { endpoint_url: pr.endpoint }); }}>
+          <Select className="input" data-testid={`aiset-preset-${kind}`} value="" onChange={(e) => { const pr = PRESETS[kind].find((x) => x.key === e.target.value); if (pr) setP(kind, { endpoint_url: pr.endpoint }); }}>
             <option value="">{t('aiset.preset_pick')}</option>
             {PRESETS[kind].map((pr) => <option key={pr.key} value={pr.key}>{t(`aiset.preset_${pr.key}`)}</option>)}
-          </select>
+          </Select>
         </label>
         <label className="block space-y-1 text-sm"><span>{t('aiset.endpoint')}</span>
           <input className="input" dir="ltr" maxLength={200} placeholder={kind === 'local' ? 'http://localhost:11434/v1' : 'https://api.example.com/v1'} data-testid={`aiset-endpoint-${kind}`} value={p.endpoint_url} onChange={(e) => setP(kind, { endpoint_url: e.target.value })} />
@@ -333,17 +334,17 @@ export function AiSettings() {
       </div>
       <div className="grid gap-2 sm:grid-cols-2">
         <label className="space-y-1 text-sm font-medium" title={t('aiset.access_tip')}><span>{t('aiset.access')}</span>
-          <select className="input" data-testid="aiset-access" value={cfg.access} onChange={(e) => setC({ access: e.target.value as AiConfig['access'] })}>
+          <Select className="input" data-testid="aiset-access" value={cfg.access} onChange={(e) => setC({ access: e.target.value as AiConfig['access'] })}>
             <option value="off">{t('aiset.access_off')}</option>
             <option value="read">{t('aiset.access_read')}</option>
             <option value="read_write">{t('aiset.access_read_write')}</option>
-          </select>
+          </Select>
         </label>
         <label className="space-y-1 text-sm"><span>{t('aiset.provider')}</span>
-          <select className="input" data-testid="aiset-provider" value={cfg.provider} onChange={(e) => setC({ provider: e.target.value as AiProviderKind })}>
+          <Select className="input" data-testid="aiset-provider" value={cfg.provider} onChange={(e) => setC({ provider: e.target.value as AiProviderKind })}>
             <option value="local">{t('aiset.prov_local')}</option>
             <option value="external">{t('aiset.prov_external')}</option>
-          </select>
+          </Select>
         </label>
       </div>
       {cfg.access !== 'off' && <button type="button" className="btn btn-danger" data-testid="aiset-kill" onClick={() => setKillOpen(true)}>{t('aiset.kill')}</button>}
@@ -445,11 +446,11 @@ export function AiSettings() {
             <input className="input" dir="ltr" maxLength={60} data-testid="aiset-gov-agent-version" value={cfg.governance.versioning.agent_version} onChange={(e) => setGov('versioning', { agent_version: e.target.value })} />
           </label>
           <label className="space-y-1 text-sm"><span>{t('aiset.gov_routing_strategy')}</span>
-            <select className="input" data-testid="aiset-gov-routing-strategy" value={cfg.governance.routing.strategy} onChange={(e) => setGov('routing', { strategy: e.target.value as AiGovernance['routing']['strategy'] })}>
+            <Select className="input" data-testid="aiset-gov-routing-strategy" value={cfg.governance.routing.strategy} onChange={(e) => setGov('routing', { strategy: e.target.value as AiGovernance['routing']['strategy'] })}>
               <option value="configured">{t('aiset.gov_strategy_configured')}</option>
               <option value="local_first">{t('aiset.gov_strategy_local_first')}</option>
               <option value="external_first">{t('aiset.gov_strategy_external_first')}</option>
-            </select>
+            </Select>
           </label>
           <label className="space-y-1 text-sm"><span>{t('aiset.gov_min_pass_rate')}</span>
             <input className="input" dir="ltr" type="number" min={0} max={1} step={0.05} data-testid="aiset-gov-min-pass" value={cfg.governance.evaluation.min_pass_rate} onChange={(e) => setGov('evaluation', { min_pass_rate: Number(e.target.value) })} />
@@ -480,9 +481,9 @@ export function AiSettings() {
         </div>
         <div className="grid gap-2 sm:grid-cols-2">
           <label className="space-y-1 text-sm"><span>{t('aiset.gov_group_by')}</span>
-            <select className="input" data-testid="aiset-gov-group-by" value={cfg.governance.analytics.group_by} onChange={(e) => setGov('analytics', { group_by: e.target.value as AiGovernance['analytics']['group_by'] })}>
+            <Select className="input" data-testid="aiset-gov-group-by" value={cfg.governance.analytics.group_by} onChange={(e) => setGov('analytics', { group_by: e.target.value as AiGovernance['analytics']['group_by'] })}>
               {(['feature', 'provider', 'model', 'status', 'user'] as const).map((g) => <option key={g} value={g}>{g}</option>)}
-            </select>
+            </Select>
           </label>
           <label className="space-y-1 text-sm"><span>{t('aiset.gov_alert_error_rate')}</span>
             <input className="input" dir="ltr" type="number" min={0} max={1} step={0.05} data-testid="aiset-gov-alert-error" value={cfg.governance.analytics.alert_error_rate} onChange={(e) => setGov('analytics', { alert_error_rate: Number(e.target.value) })} />
@@ -534,18 +535,18 @@ export function AiSettings() {
         </label>
         <div className="grid gap-2 sm:grid-cols-2">
           <label className="space-y-1 text-sm"><span>{t('aiset.platform_class_default')}</span>
-            <select className="input" data-testid="aiset-platform-class-default"
+            <Select className="input" data-testid="aiset-platform-class-default"
               value={typeof platAt(plat, ['classification', 'default']) === 'string' ? (platAt(plat, ['classification', 'default']) as string) : 'internal'}
               onChange={(e) => setPlat(['classification', 'default'], e.target.value)}>
               {['public', 'internal', 'sensitive', 'restricted'].map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
+            </Select>
           </label>
           <label className="space-y-1 text-sm"><span>{t('aiset.platform_class_max_external')}</span>
-            <select className="input" data-testid="aiset-platform-class-max-external"
+            <Select className="input" data-testid="aiset-platform-class-max-external"
               value={typeof platAt(plat, ['classification', 'max_external']) === 'string' ? (platAt(plat, ['classification', 'max_external']) as string) : 'internal'}
               onChange={(e) => setPlat(['classification', 'max_external'], e.target.value)}>
               {['public', 'internal', 'sensitive'].map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
+            </Select>
           </label>
           {platNum('aiset.platform_max_steps', ['orchestrator', 'max_steps'], 'aiset-platform-max-steps')}
           {platNum('aiset.platform_max_records', ['limits', 'max_records'], 'aiset-platform-max-records')}

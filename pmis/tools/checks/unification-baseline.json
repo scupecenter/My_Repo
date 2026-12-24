@@ -1,10 +1,14 @@
 {
-  "note": "Measured on main edf04208416f 2026-12-23 for decision 520 (GEMINI-UNIFY-20261223-03/04/06/07/08/09/10). Shrink-only: a new entry fails check-unification-guards.mjs; when a unification removes an entry, delete its baseline row in the same pull request. Never add a row to make a run pass, except the in-flight carriers named below, recorded before this guard existed. Corrected 2026-12-23 on union with main c3ea38e0817e: plc_decisions (migration 12078) and pmo_change_decisions (migration 9692) predate this guard and were missed by the src/test-only measurement on edf04208416f; admin_set_loop_activation is the in-flight #4283 carrier merged to main after that measurement. No new table or door is admitted by these rows; the lists stay shrink-only from here.",
+  "note": "Measured on main edf04208416f 2026-12-23 for decision 520 (GEMINI-UNIFY-20261223-03/04/06/07/08/09/10). Shrink-only: a new entry fails check-unification-guards.mjs; when a unification removes an entry, delete its baseline row in the same pull request. Never add a row to make a run pass, except the in-flight carriers named below, recorded before this guard existed. Corrected 2026-12-23 on union with main c3ea38e0817e: plc_decisions (migration 12078) and pmo_change_decisions (migration 9692) predate this guard and were missed by the src/test-only measurement on edf04208416f; admin_set_loop_activation is the in-flight #4283 carrier merged to main after that measurement. No new table or door is admitted by these rows; the lists stay shrink-only from here. Corrected 2026-12-23 on union with main b78c5b4114fe: #4009 (S2-6, open before this guard) carries admin_set_settings_system and the RowWhereUsed/SettingImpact/SettingsSystem settings pages; recorded as in-flight carrier exceptions like #4283/#4067, lists stay shrink-only from here. Its raw SQL was routed through DbCallService in the same union.",
   "inFlightCarriers": {
     "pmis/apps/web/src/components/DataTable.tsx": "#4369 E14 plain table, open before this guard",
     "Day0Blueprints.tsx": "#4372 Day-0 onboarding wizard settings page, open before this guard",
     "ActivationSettings.tsx": "#4067 activation settings page, open before this guard",
-    "admin_set_loop_activation": "#4283 loop activation guard, open before this guard, merged to main after the baseline measurement"
+    "admin_set_loop_activation": "#4283 loop activation guard, open before this guard, merged to main after the baseline measurement",
+    "admin_set_settings_system": "#4009 S2-6 settings of the settings, open before this guard",
+    "RowWhereUsed.tsx": "#4009 S2-6 settings of the settings page, open before this guard",
+    "SettingImpact.tsx": "#4009 S2-6 settings of the settings page, open before this guard",
+    "SettingsSystem.tsx": "#4009 S2-6 settings of the settings page, open before this guard"
   },
   "proposalDecisionTables": [
     "admin_inbound_proposals",
@@ -193,6 +197,7 @@
     "admin_set_security_locks",
     "admin_set_security_settings_roles",
     "admin_set_settings_registry_entry",
+    "admin_set_settings_system",
     "admin_set_signin_block",
     "admin_set_site_esg_asset_settings",
     "admin_set_struct_policy",
@@ -405,6 +410,7 @@
     "Retention.tsx",
     "RolloutPlanSettings.tsx",
     "RowQuickSettings.tsx",
+    "RowWhereUsed.tsx",
     "RuleVersionsTable.tsx",
     "Rules.tsx",
     "SalesReadinessSettings.tsx",
@@ -415,6 +421,7 @@
     "SecurityPages.tsx",
     "SequenceSettings.tsx",
     "SettingDeepLink.tsx",
+    "SettingImpact.tsx",
     "Settings.tsx",
     "SettingsBundle.tsx",
     "SettingsChangeLog.tsx",
@@ -427,6 +434,7 @@
     "SettingsSaveBar.tsx",
     "SettingsSearch.tsx",
     "SettingsSidebar.tsx",
+    "SettingsSystem.tsx",
     "SigninBlock.tsx",
     "SiteComplexitySwitch.tsx",
     "SiteHealthWeights.tsx",

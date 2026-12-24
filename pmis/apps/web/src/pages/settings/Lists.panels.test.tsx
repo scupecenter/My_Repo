@@ -5,8 +5,9 @@ import { describe, expect, it } from "vitest";
 import { http, HttpResponse } from "msw";
 import { API_BASE } from "@/api/client";
 import { server } from "@/mocks/server";
-import { renderApp, signIn } from "@/test/utils";
+import { renderApp, signIn, pickSelect } from "@/test/utils";
 import { SettingsRoutes } from "./Settings";
+import { readSelectOptions } from '@/test/utils';
 
 /** F17 follow-up: the import (template + xlsx, reason of 3 or more characters) and bind-to-column panels on the Lists tab. */
 const settings = () =>
@@ -53,14 +54,14 @@ describe("Settings, lists: import and bind panels (F17)", () => {
     const register = within(panel).getByTestId(
       "lists-bind-register",
     ) as HTMLSelectElement;
-    await waitFor(() => expect(register.options.length).toBeGreaterThan(1));
-    await u.selectOptions(register, register.options[1].value);
+    await waitFor(async () => expect((await readSelectOptions(u, register)).length).toBeGreaterThan(1));
+    await pickSelect(u, register, 1);
     await waitFor(() => expect(field).toBeEnabled());
     await u.type(within(panel).getByTestId("lists-bind-reason"), "ok");
     expect(submit).toBeDisabled();
     await u.type(within(panel).getByTestId("lists-bind-reason"), "k");
     expect(submit).toBeDisabled();
-    expect(field.options.length).toBeGreaterThanOrEqual(1);
+    expect((await readSelectOptions(u, field)).length).toBeGreaterThanOrEqual(1);
   });
 
   it("shows neither panel for the mirrored Severity list, which follows the snag severities", async () => {

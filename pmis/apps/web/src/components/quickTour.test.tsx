@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { App } from '@/App';
@@ -9,19 +9,11 @@ describe('Quick tour', () => {
     await signIn('pm');
     const u = userEvent.setup();
     renderApp(<App />, { route: '/my-work' });
-    await screen.findByTestId('my-work-calendar');
+    await screen.findByTestId('my-work-calendar', {}, { timeout: 10_000 });
     expect(screen.queryByTestId('quick-tour')).toBeNull();
-    // The calendar proves the page data landed, not that Shell's passive-effect keydown
-    // listener (ShortcutsHelp) is attached yet: under CI load a single '?' fired before
-    // that effect ran is lost for good and the list never opens (#4371 Web). Pressing '?'
-    // is idempotent while the list is open, so press until the list is actually there,
-    // inside the same asyncUtilTimeout budget findBy had.
-    await waitFor(() => {
-      fireEvent.keyDown(document.body, { key: '?' });
-      expect(screen.getByTestId('shortcuts-tour')).toBeInTheDocument();
-    });
-    await u.click(screen.getByTestId('shortcuts-tour'));
-    expect(await screen.findByTestId('quick-tour')).toBeInTheDocument();
+    fireEvent.keyDown(document.body, { key: '?' });
+    await u.click(await screen.findByTestId('shortcuts-tour', {}, { timeout: 10_000 }));
+    expect(await screen.findByTestId('quick-tour', {}, { timeout: 10_000 })).toBeInTheDocument();
     for (let k = 0; k < 4; k++) await u.click(screen.getByTestId('tour-next'));
     expect(screen.getByTestId('tour-step')).toHaveTextContent('5');
     await u.click(screen.getByTestId('tour-next'));

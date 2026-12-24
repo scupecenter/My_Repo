@@ -8,6 +8,7 @@ import type { FieldFormKind } from '@/api/types';
 import { FieldFormQcReportSummary, FieldFormQcReview } from '@/components/FieldFormQcReview';
 import { SignaturePad } from '@/components/SignaturePad';
 import { shrinkPhoto } from '@/lib/photoShrink';
+import { Select } from '@/components/ui/Select';
 
 type FormLinks = { task_id?: string | null; work_order_ref?: string | null; acceptance_record_id?: string | null; rework_of_submission_id?: string | null };
 export type FormDraft = { formCode: string; formLabel: string; answers: Record<string, unknown>; signature: string | null; signerName: string | null; photos?: Record<string, string>; links?: FormLinks };
@@ -100,10 +101,10 @@ export function FieldFormsPanel({ siteId, online, onQueue }: { siteId: string | 
       {siteId && kinds.data && enabled.length === 0 && <p className="text-sm text-mute" data-testid="field-forms-none">{t('field.forms_none')}</p>}
       {siteId && enabled.length > 0 && (
         <>
-          <select className="input" aria-label={t('field.forms_pick')} data-testid="field-form-kind" value={code} onChange={(e) => { setCode(e.target.value); setPhotos({}); setPhotoErr(null); setAnswers({}); setLinks({}); setSig(null); setSigner(''); setTried(false); setPadKey((k) => k + 1); }}>
+          <Select className="input" aria-label={t('field.forms_pick')} data-testid="field-form-kind" value={code} onChange={(e) => { setCode(e.target.value); setPhotos({}); setPhotoErr(null); setAnswers({}); setLinks({}); setSig(null); setSigner(''); setTried(false); setPadKey((k) => k + 1); }}>
             <option value="">{t('field.forms_pick')}</option>
             {enabled.map((f) => <option key={f.code} value={f.code}>{name(f)}</option>)}
-          </select>
+          </Select>
           {form && (
             <div className="space-y-3" data-testid="field-form-body">
               {form.fields.map((f) => {
@@ -116,9 +117,9 @@ export function FieldFormsPanel({ siteId, online, onQueue }: { siteId: string | 
                     {f.type === 'check' && (
                       <div className="mt-1 flex flex-wrap items-center gap-3" data-testid={`ffc-${f.key}`}>
                         {f.qc ? (
-                          <select {...common} className="input" aria-label={`${t('field.qc_point')}: ${label}`} value={answers[f.key] === undefined ? '' : String(answers[f.key])} onChange={(e) => setAnswers({ ...answers, [f.key]: e.target.value === '' ? undefined : e.target.value === 'true' })}>
+                          <Select {...common} className="input" aria-label={`${t('field.qc_point')}: ${label}`} value={answers[f.key] === undefined ? '' : String(answers[f.key])} onChange={(e) => setAnswers({ ...answers, [f.key]: e.target.value === '' ? undefined : e.target.value === 'true' })}>
                             <option value="">-</option><option value="true">{t('field.qc_pass')}</option><option value="false">{t('field.qc_fail')}</option>
-                          </select>
+                          </Select>
                         ) : (
                           <label className="flex items-center gap-2 text-sm"><input {...common} type="checkbox" checked={answers[f.key] === true} onChange={(e) => setAnswers({ ...answers, [f.key]: e.target.checked })} />{t('field.check_done')}</label>
                         )}
@@ -155,14 +156,14 @@ export function FieldFormsPanel({ siteId, online, onQueue }: { siteId: string | 
                     {f.type === 'longtext' && <textarea {...common} rows={3} className="input mt-1 w-full" maxLength={4000} value={String(answers[f.key] ?? '')} onChange={(e) => setAnswers({ ...answers, [f.key]: e.target.value })} />}
                     {f.type === 'number' && <input {...common} type="number" inputMode="decimal" className="input mt-1 w-full" value={answers[f.key] === undefined ? '' : String(answers[f.key])} onChange={(e) => setAnswers({ ...answers, [f.key]: e.target.value === '' ? undefined : Number(e.target.value) })} />}
                     {f.type === 'yesno' && (
-                      <select {...common} className="input mt-1 w-full" value={answers[f.key] === undefined ? '' : String(answers[f.key])} onChange={(e) => setAnswers({ ...answers, [f.key]: e.target.value === '' ? undefined : e.target.value === 'true' })}>
+                      <Select {...common} className="input mt-1 w-full" value={answers[f.key] === undefined ? '' : String(answers[f.key])} onChange={(e) => setAnswers({ ...answers, [f.key]: e.target.value === '' ? undefined : e.target.value === 'true' })}>
                         <option value="">-</option><option value="true">{t('common.yes')}</option><option value="false">{t('common.no')}</option>
-                      </select>
+                      </Select>
                     )}
                     {f.type === 'choice' && (
-                      <select {...common} className="input mt-1 w-full" value={String(answers[f.key] ?? '')} onChange={(e) => setAnswers({ ...answers, [f.key]: e.target.value === '' ? undefined : e.target.value })}>
+                      <Select {...common} className="input mt-1 w-full" value={String(answers[f.key] ?? '')} onChange={(e) => setAnswers({ ...answers, [f.key]: e.target.value === '' ? undefined : e.target.value })}>
                         <option value="">-</option>{f.options.map((o) => <option key={o} value={o}>{o}</option>)}
-                      </select>
+                      </Select>
                     )}
                     {err && <p role="alert" id={`ff-error-${f.key}`} className="mt-1 text-xs text-danger">{t('field.forms_required')}</p>}
                     {tried && bad.includes(`photo:${f.key}`) && <p role="alert" id={`ffe-${f.key}`} className="mt-1 text-xs text-danger" data-testid={`ffe-${f.key}`}>{t('field.check_photo_required')}</p>}

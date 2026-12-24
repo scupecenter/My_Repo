@@ -4,7 +4,7 @@ import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { api, ApiError } from '@/api/client';
 import { siteIdOf } from '@/mocks/sites';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { MyLabels } from './MyLabels';
 import { Site } from './Site';
 
@@ -54,7 +54,7 @@ describe('personal labels', () => {
     renderApp(<MyLabels />, { route: '/my-labels' });
     expect(await screen.findByTestId('labels-group-Alpha')).toBeInTheDocument();
     expect(screen.getByTestId('labels-group-Beta')).toBeInTheDocument();
-    await u.selectOptions(screen.getByTestId('labels-filter'), a.id);
+    await pickSelect(u, screen.getByTestId('labels-filter'), a.id);
     await waitFor(() => expect(screen.queryByTestId('labels-group-Beta')).toBeNull());
     await api.post(`/labels/${a.id}/archive`);
   });
