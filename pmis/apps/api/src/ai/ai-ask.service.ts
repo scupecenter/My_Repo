@@ -281,8 +281,22 @@ export class AiAskService {
     const askFeatures = await this.askGate();
     assertQuestionWithinCap(askFeatures, b.question);
     await this.checkDailyCap(askFeatures);
-    // PLAN14-10: over the daily cost cap, nothing is read and nothing runs on the AI door.
-    await this.ai.assertCostHeadroom();
+    // PLAN14-10 + items 130-139 deterministic fallback: over the cost cap
+    // nothing is read and no model runs, but the door answers with the
+    // sourced 'none' refusal instead of a bare gate throw.
+    try {
+      await this.ai.assertCostHeadroom();
+    } catch {
+      const text = "No sourced answer: the AI cost cap is reached, and no model was called for this question.";
+      await this.auditAsk(askFeatures, { engine: "none", question: b.question, sources: 0 });
+      return {
+        id: null, text, sources: [],
+        bundle: buildBundle({
+          requestId: null, answer: text, records: [], state: {}, limit: 0, semantic: false,
+          clarification: null, proposalsEnabled: false, hasSession: !!b.session_id,
+        }),
+      };
+    }
     const tuning = await this.ai.askSettings();
     const mem = await this.memoryCfg();
     let session: AskSession | null = null;

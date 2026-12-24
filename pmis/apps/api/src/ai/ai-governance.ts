@@ -256,7 +256,7 @@ export function routingOrder(
   const chain = gov.routing.fallback_chain.length ? gov.routing.fallback_chain
     : legacyFallback ? [first === "local" ? "external" as const : "local" as const] : [];
   const order: AiProviderKindName[] = [];
-  for (const k of [first, ...gov.routing.fallback_chain]) if (!order.includes(k)) order.push(k);
+  for (const k of [first, ...chain]) if (!order.includes(k)) order.push(k);
   if (legacyFallback && order.length === 1) order.push(order[0] === "local" ? "external" : "local");
   return order.slice(0, Math.max(1, Math.min(2, gov.routing.max_attempts)));
 }
@@ -578,20 +578,20 @@ export function retrievedContentRefusal(gov: AiGovernance, sourceKinds: string[]
 }
 
 
-/** Items 132-136: the one capability registry, layer x capability. Every entry is
+/** Items 132-136: the one capability registry, layer x capability x role. Every entry is
  * proposal/draft only (can_execute false, hard server policy); a human or committee
  * approves and the Outbox executes after approval. No parallel engine or folder. */
 export const AI_CAPABILITY_REGISTRY = [
-  { layer: "steering", capability: "steering_report_audit", output: "proposal", can_execute: false, approval: "committee" },
-  { layer: "steering", capability: "change_control_draft", output: "draft", can_execute: false, approval: "committee" },
-  { layer: "pmo", capability: "portfolio_evaluation", output: "proposal", can_execute: false, approval: "human" },
-  { layer: "pmo", capability: "what_if_compare_explain", output: "proposal", can_execute: false, approval: "human" },
-  { layer: "project", capability: "project_draft", output: "draft", can_execute: false, approval: "human" },
-  { layer: "project", capability: "what_if_proposal", output: "proposal", can_execute: false, approval: "human" },
-  { layer: "registers", capability: "register_review", output: "proposal", can_execute: false, approval: "human" },
-  { layer: "registers", capability: "fleet_custody_review", output: "proposal", can_execute: false, approval: "human" },
-  { layer: "mobile_connect", capability: "connect_ask", output: "draft", can_execute: false, approval: "human" },
-  { layer: "support", capability: "support_draft", output: "draft", can_execute: false, approval: "human" },
+  { layer: "steering", capability: "steering_report_audit", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "committee" },
+  { layer: "steering", capability: "change_control_draft", output: "draft", role_scope: "internal_only", can_execute: false, approval: "committee" },
+  { layer: "pmo", capability: "portfolio_evaluation", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "pmo", capability: "what_if_compare_explain", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "project", capability: "project_draft", output: "draft", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "project", capability: "what_if_proposal", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "registers", capability: "register_review", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "registers", capability: "fleet_custody_review", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "mobile_connect", capability: "connect_ask", output: "draft", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "support", capability: "support_draft", output: "draft", role_scope: "internal_only", can_execute: false, approval: "human" },
 ] as const;
 
 /** Item 131/139: contractors, vendors and guest access never reach AI/Ask/What-If.
@@ -609,6 +609,21 @@ export function externalPartyRefusal(input: {
   return names.some((n) => EXTERNAL_PARTY_ROLES.has(n))
     ? "AI/Ask is internal only; contractor, vendor and guest access are refused at the gateway"
     : null;
+}
+
+/** Layer x capability x role gate over the registry above: external roles are
+ * refused outright, an unregistered layer/capability pair is refused, and a
+ * caller with no internal role is refused (fail-closed). Per-role switches
+ * stay in the settings hierarchy; this gate never grants can_execute. */
+export function capabilityRegistryRefusal(
+  layer: string, capability: string, roles: readonly string[] | null | undefined,
+): string | null {
+  const external = externalPartyRefusal({ roles: roles ?? [] });
+  if (external) return external;
+  const entry = AI_CAPABILITY_REGISTRY.find((e) => e.layer === layer && e.capability === capability);
+  if (!entry) return `AI capability ${layer}/${capability} is not in the capability registry`;
+  if (!roles?.length) return "AI capability requires an internal role (fail-closed)";
+  return null;
 }
 
 /** Upload sniff (SEC-05): the decoded bytes must really be the declared image type. */

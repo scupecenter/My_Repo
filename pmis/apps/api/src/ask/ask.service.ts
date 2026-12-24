@@ -776,7 +776,18 @@ export class AskService extends DoorService {
     // on this door either -- Ask, Connect (through answerConnectThread) and /ai/ask share
     // the one cap and authority. The deterministic branch above already answered without
     // the model, so reaching the cap never cancels the Ask feature itself.
-    await ai.assertCostHeadroom();
+    try {
+      await ai.assertCostHeadroom();
+    } catch {
+      // Deterministic fallback at the cap: the deterministic branch above
+      // already answered what it could; a free-form question gets the sourced
+      // 'none' refusal, never a bare gate throw and never a model call.
+      const text = lang === 'ar'
+        ? 'لا توجد إجابة موثقة: بلغت تكلفة الذكاء الاصطناعي حدها، ولم يُستدعَ أي نموذج لهذا السؤال.'
+        : 'No sourced answer: the AI cost cap is reached, and no model was called for this question.';
+      await audit('none', 0);
+      return { id: 'ask-none', text, sources: [], citations: [], engine: 'none', caps, bundle: this.bundle('none', question, {}, f, input.context ?? null, text) };
+    }
     const cfg = await ai.askSettings();
     if (!cfg.allow_unanchored && !input.records?.length) {
       throw new ProblemException(422, 'validation_failed', { detail: 'Ask is set to anchored questions only.' });

@@ -1,7 +1,7 @@
 /** Items 130-139 acceptance: one gateway, can_execute=false, Zero Direct Mutation. */
 import { describe, expect, it } from 'vitest';
 import {
-  AI_CAPABILITY_REGISTRY, automationDecision, capabilityRefusal, externalPartyRefusal,
+  AI_CAPABILITY_REGISTRY, automationDecision, capabilityRefusal, capabilityRegistryRefusal, externalPartyRefusal,
   normalizeGovernance, retrievedContentRefusal,
 } from '../src/ai/ai-governance';
 import {
@@ -44,6 +44,15 @@ describe('can_execute=false hard + Zero Direct Mutation', () => {
     expect(gov.capabilities.switches.writing.can_execute).toBe(false);
     expect(gov.capabilities.switches.writing.allow_delete).toBe(false);
     expect(capabilityRefusal(gov, 'draft_text', 'can_execute')).not.toBeNull();
+  });
+  it('registry gate is layer x capability x role, fail-closed', () => {
+    for (const cap of AI_CAPABILITY_REGISTRY) {
+      expect(cap.role_scope).toBe('internal_only');
+      expect(capabilityRegistryRefusal(cap.layer, cap.capability, ['project_manager'])).toBeNull();
+      expect(capabilityRegistryRefusal(cap.layer, cap.capability, ['contractor'])).not.toBeNull();
+      expect(capabilityRegistryRefusal(cap.layer, cap.capability, [])).not.toBeNull();
+    }
+    expect(capabilityRegistryRefusal('project', 'no_such_capability', ['project_manager'])).not.toBeNull();
   });
   it('unclassified feature is refused by the capability registry', () => {
     expect(capabilityRefusal(normalizeGovernance(undefined), 'no_such_feature')).not.toBeNull();
