@@ -165,6 +165,18 @@ export class DbCallService {
 export type RawDoorDb = { tx: Pick<Tx, '$queryRaw'> };
 
 /**
+ * The numeric door result on a caller-owned transaction (a recorded job's
+ * transaction, which is not the ambient request transaction): the statement
+ * runs here in db/, the one SQL door, so the job's service adds no raw-query
+ * file outside db/engines (decision 520 area 4). Returns the `n` column as a
+ * number, 0 when the door answered no row.
+ */
+export async function readDoorNumber(tx: Pick<Tx, '$queryRaw'>, sql: Prisma.Sql): Promise<number> {
+  const rows = await tx.$queryRaw<{ n: bigint | number }[]>(sql);
+  return Number(rows[0]?.n ?? 0);
+}
+
+/**
  * The session-less door read: a definer function that answers with no session
  * (for example pdf_engine_cfg() for the public health check) is read here, in
  * the one SQL door file, so callers outside db/ never add a new raw-query

@@ -59,7 +59,7 @@ Rights are not coded in the API. They come from the responsibility matrix (modul
 
 ## 4. Modules of the API
 
-The API modules under `pmis/apps/api/src` are grouped below by area; the table lists every one of the 134 tracked module folders.
+The API modules under `pmis/apps/api/src` are grouped below by area; the table lists every one of the 135 tracked module folders.
 
 | Group | Modules |
 |---|---|
@@ -73,7 +73,7 @@ The API modules under `pmis/apps/api/src` are grouped below by area; the table l
 | PMO and governance | `pmo`, `pmo-allocation`, `pmo-baseline`, `pmo-benefits`, `pmo-demand`, `pmo-exports`, `pmo-features`, `pmo-foundation`, `pmo-governance`, `pmo-integration`, `pmo-path`, `pmo-predictive`, `pmo-reports`, `pmo-risk`, `pmo-wbs`, `pmo-wbs21`, `pmo14`, `approvals`, `approvals-engine`, `portfolio-insight`, `portfolios`, `projects`, `steering-committee` |
 | Engines and shared surfaces | `engines`, `engines-hub`, `template-engine`, `entity-locks`, `excel`, `pdf`, `gis`, `maps`, `weather`, `health` |
 | AI, Ask and Connect | `ai`, `ai-design48`, `ai-governance52`, `ai-qal22`, `ask`, `connect-advanced`, `connect-ask`, `connect-mobile`, `integrations`, `imports` |
-| Operations and insight | `acceptance`, `advanced-ops`, `attendance`, `automation-ops`, `automation-suite`, `bi`, `board-pack`, `capacity`, `comments`, `contract-lifecycle`, `field-forms`, `file-limits`, `intake`, `knowledge`, `knowledge-base`, `labels`, `mailbox`, `meeting-carry`, `meetings`, `perf`, `platform`, `record-templates`, `relations`, `reports`, `rollout-plan`, `sales-readiness`, `schedules`, `time`, `voice`, `wiki` |
+| Operations and insight | `acceptance`, `advanced-ops`, `attendance`, `automation-ops`, `automation-suite`, `automation-tower`, `bi`, `board-pack`, `capacity`, `comments`, `contract-lifecycle`, `field-forms`, `file-limits`, `intake`, `knowledge`, `knowledge-base`, `labels`, `mailbox`, `meeting-carry`, `meetings`, `perf`, `platform`, `record-templates`, `relations`, `reports`, `rollout-plan`, `sales-readiness`, `schedules`, `time`, `voice`, `wiki` |
 
 Each module has its endpoints in the contract, its tests in `pmis/apps/api/test` and, where it has a screen, its page in `pmis/apps/web/src/pages`.
 
@@ -123,16 +123,16 @@ The checks GitHub requires for `main` are listed in [Contributing](CONTRIBUTING.
 
 ## 8. Numbers and how to recount them
 
-<!-- architecture-snapshot: {"migrations": 1066, "mirrors": 1066, "models": 241, "enums": 35, "paths": 2304, "operations": 2872, "apiDirs": 134, "webPages": 468, "apiTests": 868, "webTests": 729} -->
+<!-- architecture-snapshot: {"migrations": 1068, "mirrors": 1068, "models": 241, "enums": 35, "paths": 2309, "operations": 2877, "apiDirs": 135, "webPages": 468, "apiTests": 870, "webTests": 729} -->
 | Fact | Value on 2026-12-23 | Recount |
 |---|---|---|
-| Prisma migrations | 1066 folders, highest `999945` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
-| SQL mirrors | 1066 files, highest `999945` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
+| Prisma migrations | 1068 folders, highest `999945` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
+| SQL mirrors | 1068 files, highest `999945` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
 | Prisma models and enums | 241 and 35 | `grep -c '^model ' pmis/apps/api/prisma/schema.prisma` |
-| API paths and operations | 2304 and 2872 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
-| API module folders | 134 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
+| API paths and operations | 2309 and 2877 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
+| API module folders | 135 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
 | Web pages | 468 entries in `pmis/apps/web/src/pages` | `ls pmis/apps/web/src/pages \| wc -l` |
-| API test files | 868 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
+| API test files | 870 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
 | Web test files | 729 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
 
 These numbers are recounted by the architecture gate

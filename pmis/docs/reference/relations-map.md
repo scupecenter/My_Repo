@@ -200,8 +200,8 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 ## 5. Appendix: every foreign key (parent, then children)
 
 <!-- generated:fk-appendix:start -->
-Generated from the 1066 migration folders under `pmis/apps/api/prisma/migrations` on main
-(747 tables, 1143 foreign keys) by
+Generated from the 1068 migration folders under `pmis/apps/api/prisma/migrations` on main
+(748 tables, 1143 foreign keys) by
 `pmis/tools/quality/architecture/generate-diagrams.mjs`; CI regenerates it on
 every push to main and fails on drift. The part in brackets is the
 referencing column(s). Do not hand-edit between the markers.
