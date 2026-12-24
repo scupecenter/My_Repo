@@ -380,6 +380,38 @@ describe('Job runs and deployments', () => {
     expect(row).toHaveTextContent('0.12.0');
     expect(row).toHaveTextContent('_logs_field_changes.sql');
   });
+
+  it('draws the job registry through the table engine: search narrows it, the switches stay', async () => {
+    await signIn('pm');
+    renderApp(<JobRuns />);
+    await screen.findByTestId('job-registry-sla_escalation');
+    expect(screen.getByTestId('job-registry-daily_digest')).toBeInTheDocument();
+    fireEvent.change(screen.getByTestId('job-registry-table-search'), { target: { value: 'sla' } });
+    await waitFor(() => expect(screen.queryByTestId('job-registry-daily_digest')).toBeNull());
+    expect(screen.getByTestId('job-registry-sla_escalation')).toBeInTheDocument();
+  });
+
+  it('filters job runs per column and totals the numeric columns over the loaded rows', async () => {
+    await signIn('pm');
+    renderApp(<JobRuns />);
+    await screen.findByTestId('job-job-1');
+    expect(screen.getByTestId('jobs-total-rows')).toHaveTextContent('4,980'); // first page: rows 120 + 7i for i = 1..24, the running run has none
+    fireEvent.change(screen.getByTestId('jobs-filter-outcome'), { target: { value: 'Failed' } });
+    await waitFor(() => expect(screen.getAllByTestId(/^job-job-/)).toHaveLength(2));
+    expect(screen.getByTestId('job-outcome-job-5')).toHaveTextContent('Failed');
+  });
+
+  it('filters, sorts and totals deployments through the engine', async () => {
+    await signIn('pm');
+    renderApp(<Deployments />);
+    await screen.findByTestId('deployment-dep-8');
+    expect(screen.getByTestId('deployments-total-migrations')).toHaveTextContent('6'); // 3 of the 8 deployments carry 2 migrations each
+    fireEvent.click(screen.getByTestId('col-sort-version'));
+    await waitFor(() => expect(screen.getAllByTestId(/^deployment-dep-/)[0]).toHaveAttribute('data-testid', 'deployment-dep-1'));
+    fireEvent.change(screen.getByTestId('deployments-filter-version'), { target: { value: '0.12.0' } });
+    await waitFor(() => expect(screen.getAllByTestId(/^deployment-dep-/)).toHaveLength(1));
+    expect(screen.getByTestId('deployment-dep-8')).toBeInTheDocument();
+  });
 });
 
 describe('Monthly activity report', () => {

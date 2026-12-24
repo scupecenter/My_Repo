@@ -6,6 +6,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { diffConfig } from '@/lib/configDiff';
 import { fmtDateTime } from '@/lib/time';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 const SIGN = { added: '+', removed: '-', changed: '~' } as const;
 const TONE = { added: 'text-okText', removed: 'text-dangerText', changed: 'text-warnText' } as const;
@@ -50,6 +51,15 @@ export function PmoSettingsDigest() {
   };
   return (
     <div className="space-y-4" data-testid="page-pmo-digest">
+      {/* Decision 11: an unsaved digest-settings draft is asked about before the user leaves (Save asks for the reason, as the save dialog does) */}
+      <UnsavedGuard scope="settings" dirty={form !== null} needsReason label={t('pmoDigest.settings_title')}
+        onSave={(reason) => {
+          if (!v || badRecipients.length > 0) return false;
+          return new Promise<boolean>((res) => {
+            save.mutate({ input: { enabled: v.enabled, day: v.day, time: v.time, channel: v.channel, recipients: v.recipients, unsubscribed: v.unsubscribed, reason }, version: saved?.version ?? 1 },
+              { onSuccess: () => { toast(t('settings.audited')); setForm(null); res(true); }, onError: () => res(false) });
+          });
+        }} />
       <div>
         <h1 className="text-2xl font-bold">{t('pmoDigest.title')}</h1>
         <p className="text-sm text-mute">{t('pmoDigest.note')}</p>

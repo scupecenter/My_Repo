@@ -430,6 +430,14 @@ async function setupInner(): Promise<() => Promise<void>> {
   const ssaDb = await buildDatabase(adminUrl, ssa, appPassword);
   process.env.TEST_DATABASE_URL_SSA = ssaDb.appUrl;
   process.env.TEST_SUPER_URL_SSA = ssaDb.superUrl;
+  // The change-digests database (C2-6, migration 10361): the suite counts the settings audit rows
+  // of its week exactly, so no other suite's settings saves may meet it (the SSA database above is
+  // the settings-screens suite's, whose notification-policy saves polluted these counts), and
+  // audit_log is append-only, so the suite cannot delete its way to isolation either.
+  const cdig = `${dbName}_cdig`;
+  const cdigDb = await buildDatabase(adminUrl, cdig, appPassword);
+  process.env.TEST_DATABASE_URL_CDIG = cdigDb.appUrl;
+  process.env.TEST_SUPER_URL_CDIG = cdigDb.superUrl;
   // The Knowledge Base database (migrations 2730 to 2732, N-135): the suite switches the module on and off, so no other suite may share it.
   const kbn = `${dbName}_kbn`;
   const kbnDb = await buildDatabase(adminUrl, kbn, appPassword);
