@@ -28,9 +28,36 @@ WHERE NOT EXISTS (SELECT 1 FROM register_sections s WHERE s.register_key = 'staf
 INSERT INTO nav_item_catalogue (key, default_group, ord, added_in)
 VALUES ('staff_competencies', 'registers', 46, '999651')
 ON CONFLICT (key) DO NOTHING;
+INSERT INTO template_definitions (template_id, name, name_ar, target_entity, kind, register_key, module_key, custom_entity, match_keys, sort_order)
+SELECT 'TPL-STAFF-COMPETENCIES', r.name_en, r.name_ar, r.register_key, 'register', r.register_key, r.module_key, NULL, '[["user_id", "competency"]]'::jsonb, r.sort_order
+FROM register_definitions r WHERE r.register_key = 'staff_competencies'
+ON CONFLICT (template_id) DO NOTHING;
+SELECT tpl_sync_all();
+-- Data-reset part for staff_competencies (same pattern as tenders, 8260):
+-- every register key must classify in data_reset_register_part.
+DO $$
+DECLARE def text;
+  add text := E'\n    (''staff_competencies'', ''registers'', ''project'', 298, ''Staff Competencies'', ''كفاءات الموظفين'', ''{sites}''::text[]),';
+BEGIN
+  def := pg_get_functiondef('public.data_reset_parts()'::regprocedure);
+  IF position('''staff_competencies''' IN def) = 0 THEN
+    IF position('''tools_equipment''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_parts() has no tools_equipment row to patch'; END IF;
+    EXECUTE regexp_replace(def, E'(\\n    \\(''tools_equipment'',[^\\n]*)', E'\\1' || add);
+  END IF;
+  def := pg_get_functiondef('public.data_reset_register_part(text)'::regprocedure);
+  IF position('''staff_competencies''' IN def) = 0 THEN
+    IF position('''tools_equipment''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_register_part() has no tools_equipment key to patch'; END IF;
+    EXECUTE regexp_replace(def, '''tools_equipment''', '''tools_equipment'', ''staff_competencies''');
+  END IF;
+END $$;
 
--- 61: project dimension for risks / meetings / contract_boq / tenders.
-UPDATE register_definitions SET site_scoped = true
+-- 61: project dimension for risks / meetings / contract_boq / tenders. The site
+-- link is optional (999711 rules.site_link): a record with a site carries that
+-- site's project and is isolated by it; a genuinely portfolio-level record
+-- stays a global PMO row with no forced site.
+UPDATE register_definitions
+   SET site_scoped = true,
+       rules = coalesce(rules, '{}'::jsonb) || '{"site_link": "optional"}'::jsonb
  WHERE register_key IN ('risks', 'meetings', 'contract_boq', 'tenders');
 UPDATE register_records r
    SET site_id = s.id, region_id = s.region_id, is_global = false

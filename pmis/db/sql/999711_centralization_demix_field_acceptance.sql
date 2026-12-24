@@ -76,7 +76,8 @@ END $$;
 
 UPDATE register_definitions
    SET rules = rules || '{"site_link": "optional"}'::jsonb
- WHERE register_key IN ('benefits_realization', 'benefit_reviews', 'lessons_learned', 'ehs_certificates', 'ppe_issues');
+ WHERE register_key IN ('benefits_realization', 'benefit_reviews', 'lessons_learned', 'ehs_certificates', 'ppe_issues',
+                        'risks', 'meetings', 'contract_boq', 'tenders');
 
 -- Matrix-only / scope rows are never offline registers and never a record source.
 UPDATE register_definitions

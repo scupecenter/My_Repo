@@ -164,7 +164,7 @@ export class EntityRelatedService {
         if (projs !== null) {
           const s = await this.db.tx.$queryRaw<{ project_id: string | null }[]>`SELECT project_id::text AS project_id FROM sites WHERE id = ${rows[0].site_id}::uuid`;
           const projectId = s[0]?.project_id ?? null;
-          if (projectId === null || !projs.includes(projectId)) throw problems.notFound();
+          if (projectId !== null && !projs.includes(projectId)) throw problems.notFound();
         }
       }
       return rows[0];

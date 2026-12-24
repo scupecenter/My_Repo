@@ -23,17 +23,29 @@ afterEach(async () => { await db.query('SELECT pg_advisory_unlock(770101)'); });
 afterAll(async () => { await db.end(); await app.close(); });
 
 interface Ctx { fa: Team; car: Team; fin: Team; m1: Actor; m2: Actor }
+/** The global cell of a register row (global types: the vehicle) names these holders. */
+async function globalCell(key: string, level: 1 | 3, users: string[]): Promise<void> {
+  await db.query('DELETE FROM matrix_cells WHERE register_key = $1 AND level = $2 AND region_id IS NULL', [key, level]);
+  const c = await db.query(`INSERT INTO matrix_cells (register_key, level, rule, region_id, is_global, updated_at) VALUES ($1, $2, 'any_one', NULL, true, now()) RETURNING id`, [key, level]);
+  for (const u of users) await db.query(`INSERT INTO matrix_cell_assignees (cell_id, kind, ref_id) VALUES ($1, 'user'::"AssigneeKind", $2)`, [c.rows[0].id, u]);
+}
 async function setup(): Promise<Ctx> {
   const fa = await team(app, db, 'field_assignments', 'field_assignments', R);
+  await globalCell('field_assignments', 1, [fa.entry.user.id]);
+  await globalCell('field_assignments', 3, [fa.approve.user.id]);
   const carEntry = await actor(app, db, { level: 'entry', grants: G('car_dispatcher', 'view', 'create', 'edit'), regions: [R], modules: null });
   const carApprove = await actor(app, db, { level: 'approve', grants: G('car_dispatcher', 'view', 'approve'), regions: [R], modules: null });
   await regCell(db, 'car_dispatcher', R, 'entry', { user: [carEntry.user.id] });
   await regCell(db, 'car_dispatcher', R, 'approve', { user: [carApprove.user.id] });
+  await globalCell('car_dispatcher', 1, [carEntry.user.id]);
+  await globalCell('car_dispatcher', 3, [carApprove.user.id]);
   const car: Team = { entry: carEntry, review: carApprove, approve: carApprove, site: fa.site, region: R, key: 'car_dispatcher' };
   const finEntry = await actor(app, db, { level: 'entry', grants: G('financial_advances', 'view', 'create', 'edit'), regions: [R], modules: null });
   const finApprove = await actor(app, db, { level: 'approve', grants: G('financial_advances', 'view', 'approve'), regions: [R], modules: null });
   await regCell(db, 'financial_advances', R, 'entry', { user: [finEntry.user.id] });
   await regCell(db, 'financial_advances', R, 'approve', { user: [finApprove.user.id] });
+  await globalCell('financial_advances', 1, [finEntry.user.id]);
+  await globalCell('financial_advances', 3, [finApprove.user.id]);
   const fin: Team = { entry: finEntry, review: finApprove, approve: finApprove, site: fa.site, region: R, key: 'financial_advances' };
   const m1 = await actor(app, db, { regions: [R], modules: null });
   const m2 = await actor(app, db, { regions: [R], modules: null });
@@ -79,8 +91,8 @@ describe('field assignments centralization (999641)', () => {
     });
     const done = await approveFlex(c.fa, rec.id, rec.version);
     expect(done.state).toBe('approved');
-    const b = await children('car_dispatcher', 'booking', done.entity_id);
-    const a = await children('financial_advances', 'advance', done.entity_id);
+    const b = await children('car_dispatcher', 'booking', rec.entity_id);
+    const a = await children('financial_advances', 'advance', rec.entity_id);
     expect(b).toHaveLength(1);
     expect(b[0]).toMatchObject({ state: 'entry', is_global: false });
     expect(b[0]!.site_id).toBe(c.fa.site.id);
@@ -89,8 +101,8 @@ describe('field assignments centralization (999641)', () => {
     const nv = await c.fa.entry.api.call('post', recPath('field_assignments', done.id, '/versions'), undefined, { 'If-Match': `"${done.version}"` });
     expect(nv.status).toBe(201);
     await approveFlex(c.fa, nv.body.id, nv.body.version);
-    expect(await children('car_dispatcher', 'booking', done.entity_id)).toHaveLength(1);
-    expect(await children('financial_advances', 'advance', done.entity_id)).toHaveLength(2);
+    expect(await children('car_dispatcher', 'booking', rec.entity_id)).toHaveLength(1);
+    expect(await children('financial_advances', 'advance', rec.entity_id)).toHaveLength(2);
   });
 
   it('project A cannot see project B assignment/booking/custody; PMO scope sees its authorized projects', async () => {
@@ -107,8 +119,8 @@ describe('field assignments centralization (999641)', () => {
       for (const p of ps) await db.query('INSERT INTO project_members (project_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [p, u]);
       const asg = await db.query('SELECT id FROM user_role_assignments WHERE user_id = $1', [u]);
       for (const row of asg.rows) {
-        await db.query('UPDATE user_role_assignments SET project_scope_enforced = true WHERE id = $1', [row.id]);
         for (const p of ps) await db.query('INSERT INTO user_role_assignment_projects (assignment_id, project_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [row.id, p]);
+        await db.query('UPDATE user_role_assignments SET project_scope_enforced = true WHERE id = $1', [row.id]);
       }
     }
     const seed = async (key: string, rt: string, site: string, marker: string) =>

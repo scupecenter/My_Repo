@@ -72,6 +72,7 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'ste
   { key: 'acquisition', to: '/registers/acquisition', icon: 'acquisition', group: 'registers' },
   { key: 'contractors', to: '/companies', icon: 'contractor', group: 'registers' },
   { key: 'field_assignments', to: '/registers/field_assignments', icon: 'handover', group: 'registers' },
+  { key: 'staff_competencies', to: '/registers/staff_competencies', icon: 'handover', group: 'registers' },
   { key: 'car_dispatcher', to: '/registers/car_dispatcher', icon: 'dismantle', group: 'registers' },
   { key: 'finance_hub', to: '/finance-hub', icon: 'financeHub', group: 'registers' },
   { key: 'financial_advances', to: '/registers/financial_advances', icon: 'procurement', group: 'registers' },

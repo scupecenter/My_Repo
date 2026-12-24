@@ -1220,12 +1220,14 @@ export class RegistersService {
     return this.dbCall.call<T>(auth, sql, async (id) => (await this.view.userRefs([id])).get(id));
   }
 
-  /** 999711: a typed record may only carry fields of its record type (legacy untyped records keep every field). */
+  /** 999711: a typed record may only carry fields of its record type (legacy untyped records keep every field).
+   * A deprecated duplicate (deprecated_by names its single source) is exempt: its stored
+   * value stays writable/readable for legacy records, the form hides it. */
   private async assertFieldTypes(key: string, recordType: string | null | undefined, data: Record<string, unknown> | undefined): Promise<void> {
     if (!recordType || !data) return;
     const rows = await this.db.tx.$queryRaw<{ code: string; applies_to_types: string[] }[]>(Prisma.sql`
       SELECT code, applies_to_types FROM register_fields
-       WHERE register_key = ${key} AND is_active AND cardinality(applies_to_types) > 0
+       WHERE register_key = ${key} AND is_active AND deprecated_by IS NULL AND cardinality(applies_to_types) > 0
          AND NOT (${recordType} = ANY (applies_to_types))`);
     const bad = rows.filter((r) => data[r.code] !== undefined && data[r.code] !== null && data[r.code] !== '');
     if (bad.length) throw problems.validation(bad.map((r) => ({

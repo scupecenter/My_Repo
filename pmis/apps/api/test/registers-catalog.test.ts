@@ -108,6 +108,8 @@ interface Spec {
   key: string;
   module: string;
   global?: boolean;
+  /** 999651: site-scoped with an optional site link (global row or site/project row) */
+  siteOptional?: boolean;
   type?: string;
   data: (t: Team) => Record<string, unknown>;
   bad: {
@@ -190,6 +192,7 @@ const SPECS: Spec[] = [
     key: "risks",
     module: "risks",
     global: true,
+    siteOptional: true,
     fieldsInclude: ["risk_id", "risk_statement", "probability", "impact"],
     data: (t) => ({
       ...PMO_LINKAGE_RISKS_CHANGE,
@@ -248,6 +251,7 @@ const SPECS: Spec[] = [
     key: "meetings",
     module: "meetings",
     global: true,
+    siteOptional: true,
     fieldsInclude: ["meeting_date", "title", "attendees"],
     data: () => ({
       meeting_date: "2026-01-08",
@@ -332,7 +336,7 @@ describe.each(SPECS)("$key register", (s) => {
     expect(def).toMatchObject({
       register_key: s.key,
       module_key: s.module,
-      site_scoped: !s.global,
+      site_scoped: !s.global || s.siteOptional === true,
       approval_levels: expect.any(Number),
     });
     expect(def.fields.map((f: { code: string }) => f.code)).toEqual(
@@ -439,11 +443,17 @@ describe.each(SPECS)("$key register", (s) => {
         ...(s.type ? { record_type: s.type } : {}),
         data: s.data(t),
       });
-      expect(withSite.status).toBe(422);
-      expect(withSite.body.errors[0]).toMatchObject({
-        path: "/site_id",
-        code: "not_site_scoped",
-      });
+      if (s.siteOptional) {
+        // 999651: a site may be carried (it gives the project); no site stays global
+        expect(withSite.status, JSON.stringify(withSite.body)).toBe(201);
+        expect(withSite.body.is_global).toBe(false);
+      } else {
+        expect(withSite.status).toBe(422);
+        expect(withSite.body.errors[0]).toMatchObject({
+          path: "/site_id",
+          code: "not_site_scoped",
+        });
+      }
     } else {
       const noSite = await t.entry.api.call("post", recPath(s.key), {
         ...(s.type ? { record_type: s.type } : {}),
