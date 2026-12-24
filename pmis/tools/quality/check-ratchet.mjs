@@ -251,7 +251,12 @@ if (mode === '--sonar') {
 for (const note of notes) console.log(note);
 if (problems.length) {
   console.error(`Ratchet gate FAILED (${problems.length}):`);
-  for (const problem of problems) console.error(`- ${problem}`);
+  for (const problem of problems) {
+    console.error(`- ${problem}`);
+    // Surface each measured-vs-baseline problem as a workflow annotation so
+    // the exact count is visible on the check run itself, not only in logs.
+    console.error(`::error::Ratchet gate: ${problem}`);
+  }
   process.exit(1);
 }
 console.log('Ratchet gate passed: no count above its shrink-only baseline.');
