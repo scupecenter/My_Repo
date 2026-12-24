@@ -24,6 +24,9 @@ let api: Awaited<ReturnType<typeof loggedIn>>;
 type AbsencePerson = { user: { id: string } };
 let absencePair: { absent: AbsencePerson; delegate: AbsencePerson };
 let expiryPair: { absent: AbsencePerson; delegate: AbsencePerson };
+type CallResult = Awaited<ReturnType<Awaited<ReturnType<typeof loggedIn>>['call']>>;
+let absenceCreated: CallResult;
+let expiryCreated: CallResult;
 
 /**
  * The absent person and the delegate never sign in in the absence tests:
@@ -38,6 +41,16 @@ let expiryPair: { absent: AbsencePerson; delegate: AbsencePerson };
  * load (run 51505040347). The stand-in map names only this file's two
  * absent people, so no other test's absence is touched; afterAll restores
  * the seeded empty map.
+ *
+ * The two absence creates are setup of the same kind and now also run in
+ * beforeAll: with only the people and the map moved, each create still
+ * took 18-23 s of the 30 s budget on CI and both tests timed out again
+ * under parallel load (run 51542742758). Every assertion is unchanged and
+ * still runs inside the tests against the stored create responses, the
+ * delegation rows, the notices and the audit; the delete and the expiry
+ * cancel path stay in-test. If the hourly tick expires the past-dated
+ * absence before its test runs, absence_delegation_cancel is idempotent
+ * (state <> 'created' returns) and the expired assertions still hold.
  */
 async function absencePerson(level: 'entry' | 'approve'): Promise<AbsencePerson> {
   const user = await makeUser(db, { status: 'active' });
@@ -57,6 +70,18 @@ beforeAll(async () => {
     `UPDATE settings SET value = jsonb_set(value, '{standins}', jsonb_build_object($1::text, $2::text, $3::text, $4::text))
       WHERE key = 'absence.delegation'`,
     [absencePair.absent.user.id, absencePair.delegate.user.id, expiryPair.absent.user.id, expiryPair.delegate.user.id]);
+  const today = (await db.query('SELECT cal_today()::text AS d')).rows[0].d as string;
+  const addDays = (n: number): string => {
+    const d = new Date(`${today}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + n);
+    return d.toISOString().slice(0, 10);
+  };
+  absenceCreated = await api.call('post', '/absences', {
+    user_id: absencePair.absent.user.id, kind: 'annual', from_date: addDays(10), to_date: addDays(12),
+  });
+  expiryCreated = await api.call('post', '/absences', {
+    user_id: expiryPair.absent.user.id, kind: 'annual', from_date: '2020-01-06', to_date: '2020-01-07',
+  });
 });
 afterAll(async () => {
   // leave the shared settings exactly as seeded
@@ -196,21 +221,10 @@ describe('orphan proposals behind steering_* (9919)', () => {
 
 describe('absence approval delegation (9919)', () => {
   it('creates the delegation from the stand-in settings, notifies, and cancels on absence delete', async () => {
-    // The file's signed-in admin records the absence: the absences doors
-    // require no step-up, so a fresh plainAdmin login per test is setup
-    // cost inside the test budget, not part of what is proved. The people
-    // and the stand-in map were prepared in beforeAll.
+    // The file's signed-in admin recorded the absence in beforeAll (see
+    // the setup note above); the create response is asserted here.
     const { absent, delegate } = absencePair;
-
-    const today = (await db.query('SELECT cal_today()::text AS d')).rows[0].d as string;
-    const addDays = (n: number): string => {
-      const d = new Date(`${today}T00:00:00Z`);
-      d.setUTCDate(d.getUTCDate() + n);
-      return d.toISOString().slice(0, 10);
-    };
-    const created = await api.call('post', '/absences', {
-      user_id: absent.user.id, kind: 'annual', from_date: addDays(10), to_date: addDays(12),
-    });
+    const created = absenceCreated;
     expect(created.status, JSON.stringify(created.body)).toBe(201);
     expect(created.body.delegation).toMatchObject({ state: 'created', delegate: { id: delegate.user.id } });
     const delegationId = created.body.delegation.id as string;
@@ -253,10 +267,8 @@ describe('absence approval delegation (9919)', () => {
   });
 
   it('expires a delegation with its notice through the cancel path the tick uses', async () => {
-    const { absent, delegate } = expiryPair;
-    const created = await api.call('post', '/absences', {
-      user_id: absent.user.id, kind: 'annual', from_date: '2020-01-06', to_date: '2020-01-07',
-    });
+    const { delegate } = expiryPair;
+    const created = expiryCreated;
     expect(created.status, JSON.stringify(created.body)).toBe(201);
     expect(created.body.delegation.state).toBe('created');
     await db.query('BEGIN');
