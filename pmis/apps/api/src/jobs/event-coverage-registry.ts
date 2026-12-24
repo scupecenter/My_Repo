@@ -157,10 +157,11 @@ export function engineDispatchPlan(settings: EngineConflictSettings = {}) {
  */
 export function engineConflictPolicy(settings: EngineConflictSettings = {}) {
   const order = AUTOMATION_ENGINE_PRIORITY
-    .map((e) => ({ engine: e.engine, writes: e.writes,
+    .map((e, i) => ({ engine: e.engine, writes: e.writes, canonical: i,
       priority: settings.priority?.[e.engine] ?? e.priority,
-      enabled: settings.enabled?.[e.engine] !== false }))
-    .sort((a, b) => a.priority - b.priority || a.engine.localeCompare(b.engine));
+      enabled: settings.masterEnabled !== false && settings.enabled?.[e.engine] !== false }))
+    .sort((a, b) => a.priority - b.priority || a.canonical - b.canonical)
+    .map(({ canonical: _canonical, ...e }) => e);
   const preview = resolveEngineConflicts(
     AUTOMATION_ENGINE_PRIORITY.map((e) => ({ engine: e.engine, target: '*', field: '*', value: e.writes, refId: e.engine })),
     settings);

@@ -136,6 +136,11 @@ describe('engine conflict runtime completeness (item 29 acceptance)', () => {
     const tied = engineDispatchPlan({ priority: {
       link_triggers: 10, derive_rules: 10, automation_flows: 10, alert_rules: 10 } });
     expect(tied.order).toEqual(['link_triggers', 'derive_rules', 'automation_flows', 'alert_rules']);
+    // The served policy order is the same canonical tie-break, and the
+    // master switch marks every engine disabled there too.
+    const policy = engineConflictPolicy({ priority: { automation_flows: 10, alert_rules: 10 } });
+    expect(policy.order.map((e) => e.engine)).toEqual(['link_triggers', 'automation_flows', 'alert_rules', 'derive_rules']);
+    expect(engineConflictPolicy({ masterEnabled: false }).order.every((e) => !e.enabled)).toBe(true);
     const r = resolveEngineConflicts([
       { engine: 'automation_flows', target: 'rec1', field: 'due', value: '2027-02-01', refId: 'f1' },
       { engine: 'link_triggers', target: 'rec1', field: 'due', value: '2027-01-01', refId: 'l1' },
