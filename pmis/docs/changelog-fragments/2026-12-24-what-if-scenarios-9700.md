@@ -1,0 +1,1 @@
+- What-If scenarios (9700): save, compare, approve (second person) and apply site Gantt scenarios; apply writes planned dates only and refuses whole on a stale plan; settings off by default; Outbox lifecycle events.
