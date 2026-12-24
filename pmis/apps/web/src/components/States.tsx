@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Component, useState, type ReactNode } from 'react';
 import { api, ApiError } from '@/api/client';
 import { errText } from './FormDialog';
+import { SupportReportButton } from './SupportReportButton';
 import { perfSettings } from '@/lib/perf';
 
 const box = 'flex flex-col items-center gap-2 p-8 text-center text-mute';
@@ -115,6 +116,7 @@ export function ErrorState({ onRetry, message, testid = 'state-error', height }:
     <div role="alert" data-testid={testid} style={height ? { minHeight: height } : undefined} className={box}>
       <CircleAlert size={20} strokeWidth={1.75} aria-hidden className="text-lateInk" /><p className="font-semibold text-lateInk">{message ?? t('errors.generic')}</p>
       {onRetry && <button className="btn" data-testid={`${testid}-retry`} onClick={onRetry}>{t('states.retry')}</button>}
+      <SupportReportButton testid={`${testid}-report`} />
     </div>
   );
 }

@@ -13,6 +13,7 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '@/api/client';
 import { useKbSettings } from '@/api/knowledgeBase';
 import { ScreenHelp } from './ScreenHelp';
+import { SupportReportButton } from './SupportReportButton';
 import { useLogout, useMe, useNotifications, useSession } from '@/api/hooks';
 import { useMenuCounts, useMyPresence, usePresenceFeatures, usePresenceHeartbeat, useUnreadTotal } from '@/api/msg';
 import { useUiFeatures } from '@/api/uiFeatures';
@@ -355,6 +356,7 @@ function ShellFrame() {
           <button className="btn" data-testid="topbar-theme" aria-label={t('top.theme')} onClick={switchTheme}>{theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}</button>
           <ProjectSwitcher />
           <ScreenHelp />
+          <SupportReportButton />
           <QuickCreate me={me.data} allowed={allowed} />
           {allowed.has('messages') && (
             <Link to="/connect/chat" className="btn relative" data-testid="topbar-connect" aria-label={t('connect.title')} title={t('connect.title')}>

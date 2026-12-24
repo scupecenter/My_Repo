@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: Telecom Site Delivery Workspace EPM API
-  version: 0.15.9703
+  version: 0.15.9704
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9704 (2026-12-24, migrations 9704 + 99968, mirrors `db/sql/9704_support_centre_tickets_break_glass.sql`, `db/sql/99968_support_mail_kind_guard.sql`): Support Centre, tickets and break-glass (items 124-129) over the existing SupportAccess delegation (0291): contact details from `support.*` settings (never hard-coded), report button in the top bar and on error screens for authorized roles only (403 otherwise), tickets `TKT-YYYY-XXXX` with P1-P4 priorities, categories, type/size/ClamAV-scanned attachments, secret-redacted diagnostics previewed before sending, states draft->sent->acknowledged->in_progress->resolved->closed, delivery email (default) / HMAC webhook (secret sealed in the Secret Vault) / air-gapped file / multi with DLQ after 3 attempts and a file fallback. Break-glass off by default (`support.break_glass_enabled=false`), TTL cap 24h, ticket reference required, expiry closes it. Events `support.ticket_created/sent/send_failed`, `support.access_opened/expired/revoked` via the support_events Outbox and Automation Tower intake; no private cron. New paths under `/support-centre/*`, `/settings/support-centre`, `POST /support-access/break-glass`. Additive.
     - 0.15.9703 (2026-12-24, migration 9703, mirror `db/sql/9703_onprem_pull_updater.sql`): On-Prem Pull Updater (items 118-123): a host service outside the API pulls a signed manifest/package from `updater.feed_url` or imports one air-gapped bundle; Ed25519 + SHA-256, anti-rollback, compatibility, full backup, expand -> /health -> contract, automatic rollback, audit log. Settings-engine keys `updater.mode` (off by default), `feed_url`, `maintenance_window`, `require_backup`, `allow_airgapped_import`, `signing_public_key`, `current_version`, `approved_version`, `report_token_hash`. New paths `GET`/`PUT /settings/updater`, `POST /settings/updater/approve`, `POST /settings/updater/import`, `POST /updater/report` (host token hash). Events `updater.available/started/succeeded/failed/rolled_back` through the updater_events Outbox and the Automation Tower intake; no private cron. Additive.
     - 0.15.12701 (2026-12-23, migration 12701, mirror `db/sql/12701_auto02_04_automation_suite.sql`): AUTO-02 predictive SLA alerts (configurable lead hours, default 48/24, PTW/HSE/DLP/PMO-gate sources, existing Teams/Slack/in-app channels, signed single-use one-tap approval), AUTO-03 zero-touch signed compliance PDF packs on committee/stage-gate/project-closure decisions (minutes, attendance, decision, approval chain, audit), AUTO-04 nightly PMIS/ERP/Jira reconciliation reported only on difference. All off by default, settings in Settings > Alerts > Automation suite, Jira token sealed write-only. Additive.
     - 0.15.10140 (2026-12-22): Report visibility (migration 10140, mirror `db/sql/10140_report_visibility.sql`). Additive. Role visibility + PMO-type depth + single-engine reconciliation: `GET /reports/visibility` (memberships with per-portfolio depth, live type profile, role depths), `GET /reports/visibility/depth`, `GET /reports/visibility/reconciliation`, `POST /reports/visibility/reconciliation/runs`, `POST /reports/visibility/reconciliation/register`, `PUT /reports/visibility/roles/{level}`, `POST /reports/visibility/members`, `GET /reports/visibility/metrics/{key}/value` (the one PMO-09 dictionary door). New schemas ReportVisibility, PmoTypeDepth, RoleDepth, ReconciliationItem, ReconcileResult.
@@ -30906,6 +30907,252 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/UpdaterRun'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /support-centre/config:
+    get:
+      tags: [settings]
+      operationId: getSupportCentreConfig
+      summary: Support Centre contact details and switches from support.* settings; can_open_ticket for this caller (0.15.9704)
+      x-db-path: support_centre_config
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SupportCentreConfig'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/support-centre:
+    get:
+      tags: [settings]
+      operationId: getSupportCentreSettings
+      summary: Support settings for the admin screen (System Admin only; webhook secret never returned) (0.15.9704)
+      x-db-path: support_centre_config
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SupportAdminSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    put:
+      tags: [settings]
+      operationId: setSupportCentreSettings
+      summary: Save support.* settings (System Admin, reason, step-up, audited; webhook secret sealed in the Secret Vault) (0.15.9704)
+      x-db-path: admin_save_setting
+      x-step-up: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SupportSettingsInput'}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SupportAdminSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /support-centre/diagnostics/preview:
+    post:
+      tags: [settings]
+      operationId: previewSupportDiagnostics
+      summary: Preview the secret-redacted diagnostics bundle exactly as it would be attached (0.15.9704)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SupportDiagnosticsInput'}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SupportDiagnosticsPreview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /support-centre/tickets:
+    get:
+      tags: [settings]
+      operationId: listSupportTickets
+      summary: Tickets visible to the caller (own, or all for a System Admin) (0.15.9704)
+      x-db-path: support_ticket_list
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SupportTicketList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [settings]
+      operationId: createSupportTicket
+      summary: Open a draft ticket TKT-YYYY-XXXX (ticketing on + authorized role only, 403 otherwise) (0.15.9704)
+      x-db-path: support_ticket_create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SupportTicketInput'}
+      responses:
+        '201':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SupportTicket'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /support-centre/tickets/{ticket_id}:
+    get:
+      tags: [settings]
+      operationId: getSupportTicket
+      summary: One ticket with attachments and deliveries (0.15.9704)
+      x-db-path: support_ticket_json
+      parameters:
+      - {name: ticket_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SupportTicket'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /support-centre/tickets/{ticket_id}/attachments:
+    post:
+      tags: [settings]
+      operationId: attachSupportTicket
+      summary: Attach a type/size/virus-scanned file to a draft ticket (0.15.9704)
+      x-db-path: support_ticket_attach
+      parameters:
+      - {name: ticket_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SupportAttachmentInput'}
+      responses:
+        '201':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SupportAttachment'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /support-centre/tickets/{ticket_id}/send:
+    post:
+      tags: [settings]
+      operationId: sendSupportTicket
+      summary: Send a ticket by its delivery mode; failures record DLQ state and keep the file fallback (0.15.9704)
+      x-db-path: support_delivery_record
+      parameters:
+      - {name: ticket_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SupportSendResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /support-centre/tickets/{ticket_id}/transition:
+    post:
+      tags: [settings]
+      operationId: transitionSupportTicket
+      summary: Move a ticket draft->sent->acknowledged->in_progress->resolved->closed (0.15.9704)
+      x-db-path: support_ticket_transition
+      parameters:
+      - {name: ticket_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SupportTransitionInput'}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SupportTicket'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /support-centre/tickets/{ticket_id}/file:
+    get:
+      tags: [settings]
+      operationId: downloadSupportTicketFile
+      summary: Download one air-gapped ticket file (the delivery fallback) (0.15.9704)
+      x-db-path: support_ticket_json
+      parameters:
+      - {name: ticket_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The ticket file.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /support-access/break-glass:
+    post:
+      tags: [settings]
+      operationId: openBreakGlass
+      summary: Open temporary break-glass support access over the 0291 delegation (System Admin, step-up, ticket reference, TTL cap) (0.15.9704)
+      description: Refused while support.break_glass_enabled is off. Expiry closes the grant by itself; support.access_opened/expired/revoked events are emitted.
+      x-step-up: true
+      x-db-path: support_break_glass_check
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/BreakGlassInput'}
+      responses:
+        '201':
+          description: Break-glass grant opened.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BreakGlassGrant'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/guest-access:
     get:
@@ -88218,6 +88465,142 @@ components:
         from_version: { type: [string, 'null'] }
         state: { type: string, enum: [available, started, succeeded, failed, rolled_back] }
         detail: { type: [string, 'null'] }
+    SupportCentreConfig:
+      type: object
+      description: '0.15.9704. Contact details from support.* settings only, switches, and whether this caller may open a ticket.'
+      properties:
+        company_name: {type: string}
+        company_email: {type: string}
+        company_phone: {type: string}
+        company_whatsapp: {type: string}
+        working_hours: {type: string}
+        portal_url: {type: string}
+        emergency_note: {type: string}
+        ticketing_enabled: {type: boolean}
+        delivery_mode: {type: string, enum: [email, webhook, airgapped_file, multi]}
+        include_diagnostics_default: {type: boolean}
+        max_attachment_mb: {type: integer}
+        can_open_ticket: {type: boolean}
+        is_system_admin: {type: boolean}
+    SupportAdminSettings:
+      type: object
+      properties:
+        settings: {type: object, additionalProperties: true}
+        webhook_secret_set: {type: boolean, description: The secret itself is sealed in the Secret Vault and never returned.}
+    SupportSettingsInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [company_name, company_email, company_phone, company_whatsapp, working_hours, portal_url, emergency_note, ticketing_enabled, delivery_mode, webhook_url, allowed_roles_to_open_ticket, include_diagnostics_default, max_attachment_mb, redact_extra_patterns, break_glass_enabled, break_glass_max_ttl_hours, break_glass_require_ticket_ref]
+          properties:
+            company_name: {type: string}
+            company_email: {type: string}
+            company_phone: {type: string}
+            company_whatsapp: {type: string}
+            working_hours: {type: string}
+            portal_url: {type: string}
+            emergency_note: {type: string}
+            ticketing_enabled: {type: boolean}
+            delivery_mode: {type: string, enum: [email, webhook, airgapped_file, multi]}
+            webhook_url: {type: string}
+            webhook_secret: {type: string, description: Write-only; sealed in the Secret Vault.}
+            allowed_roles_to_open_ticket: {type: array, items: {type: string}}
+            include_diagnostics_default: {type: boolean}
+            max_attachment_mb: {type: integer, minimum: 1, maximum: 100}
+            redact_extra_patterns: {type: array, items: {type: string}}
+            break_glass_enabled: {type: boolean, description: false by default.}
+            break_glass_max_ttl_hours: {type: integer, minimum: 1, maximum: 168, description: Default 24.}
+            break_glass_require_ticket_ref: {type: boolean, description: Default true.}
+    SupportDiagnosticsInput:
+      type: object
+      required: [diagnostics]
+      properties:
+        diagnostics: {description: Any JSON; returned secret-redacted.}
+    SupportDiagnosticsPreview:
+      type: object
+      properties:
+        diagnostics: {description: The redacted bundle exactly as it would be attached.}
+    SupportTicketInput:
+      type: object
+      required: [title, body, category, priority]
+      properties:
+        title: {type: string}
+        body: {type: string}
+        category: {type: string, enum: [incident, question, access, data, performance, integration, other]}
+        priority: {type: string, enum: [P1, P2, P3, P4]}
+        delivery_mode: {type: string, enum: [email, webhook, airgapped_file, multi]}
+        include_diagnostics: {type: boolean}
+        diagnostics: {description: Redacted server-side before storage.}
+        reason: {type: string}
+    SupportTicket:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        ref: {type: string, pattern: '^TKT-[0-9]{4}-[0-9]{4,}$'}
+        title: {type: string}
+        body: {type: string}
+        category: {type: string}
+        priority: {type: string, enum: [P1, P2, P3, P4]}
+        state: {type: string, enum: [draft, sent, acknowledged, in_progress, resolved, closed]}
+        delivery_mode: {type: string}
+        include_diagnostics: {type: boolean}
+        diagnostics: {}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+        sent_at: {type: [string, 'null'], format: date-time}
+        attachments: {type: array, items: {$ref: '#/components/schemas/SupportAttachment'}}
+        deliveries: {type: array, items: {type: object, additionalProperties: true}}
+    SupportTicketList:
+      type: object
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/SupportTicket'}}
+    SupportAttachmentInput:
+      type: object
+      required: [name, content_type, content_base64]
+      properties:
+        name: {type: string}
+        content_type: {type: string}
+        content_base64: {type: string}
+    SupportAttachment:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        content_type: {type: string}
+        size_bytes: {type: integer}
+        sha256: {type: string}
+        scan_state: {type: string, enum: [clean, infected, unscanned]}
+    SupportTransitionInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [to]
+          properties:
+            to: {type: string, enum: [sent, acknowledged, in_progress, resolved, closed]}
+    SupportSendResult:
+      type: object
+      properties:
+        ticket: {$ref: '#/components/schemas/SupportTicket'}
+        deliveries: {type: array, items: {type: object, additionalProperties: true}}
+        file_fallback: {type: boolean}
+    BreakGlassInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [to_user_id, rights, hours]
+          properties:
+            to_user_id: {type: string, format: uuid}
+            rights: {type: array, items: {type: string}}
+            hours: {type: integer, minimum: 1, maximum: 168}
+            ticket_ref: {type: string, pattern: '^TKT-[0-9]{4}-[0-9]{4,}$'}
+    BreakGlassGrant:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        delegation_id: {type: string, format: uuid}
+        ticket_ref: {type: [string, 'null']}
+        expires_at: {type: string, format: date-time}
+        state: {type: string, enum: [active, expired, revoked]}
     SupportAccessSetting:
       type: object
       description: '0.15.191. The support access setting (`security.support_access`, migration 0291).'
