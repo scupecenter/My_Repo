@@ -22,6 +22,12 @@ export class DbCallService {
     return this.db.tx.$queryRaw<T[]>(sql);
   }
 
+  /** Door read returning the definer function's json answer (`j`), in the request transaction. */
+  async doorJson<T>(sql: Prisma.Sql): Promise<T> {
+    const rows = await this.db.tx.$queryRaw<{ j: T }[]>(sql);
+    return rows[0]!.j;
+  }
+
   /** Row-returning read on a caller-owned transaction (a job pass that opened its own). */
   async rowsIn<T>(tx: Tx, sql: Prisma.Sql): Promise<T[]> {
     return tx.$queryRaw<T[]>(sql);
