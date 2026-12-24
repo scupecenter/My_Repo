@@ -38291,6 +38291,142 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reports/visibility": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's report visibility */
+        get: operations["getReportVisibility"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/visibility/depth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The depth profile of the live PMO type */
+        get: operations["getReportVisibilityDepth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/visibility/reconciliation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The single-engine reconciliation registry */
+        get: operations["getReportReconciliation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/visibility/reconciliation/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run the single-engine reconciliation */
+        post: operations["runReportReconciliation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/visibility/reconciliation/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Register a Center report against one dictionary metric */
+        post: operations["registerReportReconciliation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/visibility/roles/{level}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set the depth of one role level */
+        put: operations["setReportRoleDepth"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/visibility/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Seed or replace one portfolio membership */
+        post: operations["setReportPortfolioMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/visibility/metrics/{key}/value": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One metric's value through the single engine */
+        get: operations["getReportMetricValue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pmo-reports/metrics": {
         parameters: {
             query?: never;
@@ -61144,6 +61280,59 @@ export interface components {
             } | null;
             version: number;
             can_edit: boolean;
+        };
+        ReportVisibility: {
+            pmo_type?: components["schemas"]["PmoTypeDepth"];
+            memberships?: {
+                portfolio_key?: string;
+                project_key?: string;
+                /** @enum {string} */
+                role_level?: "executive" | "pmo" | "delivery";
+                depth?: components["schemas"]["RoleDepth"];
+            }[];
+            role_depth?: {
+                [key: string]: components["schemas"]["RoleDepth"];
+            };
+            viewer_regions?: number[] | null;
+        };
+        PmoTypeDepth: {
+            /** @enum {string} */
+            type?: "supportive" | "controlling" | "directive" | "strategic";
+            max_drill_depth?: number;
+            show_variances?: boolean;
+            show_audit?: boolean;
+            allow_record_drill?: boolean;
+            compliance_mandatory?: boolean;
+            direct_management?: boolean;
+        };
+        RoleDepth: {
+            domains?: string[];
+            max_drill_depth?: number;
+            show_variances?: boolean;
+            show_audit?: boolean;
+            allow_record_drill?: boolean;
+        };
+        ReconciliationItem: {
+            /** Format: uuid */
+            report_view_id?: string;
+            report_name?: string;
+            metric_key?: string;
+            source?: string;
+            /** @enum {string} */
+            status?: "unchecked" | "ok" | "missing_metric" | "unregistered_metric" | "stale";
+            /** Format: date-time */
+            last_checked_at?: string | null;
+            last_detail?: Record<string, never>;
+        };
+        ReconcileResult: {
+            /** @enum {string} */
+            status?: "ok" | "drift" | "deferred";
+            /** Format: date-time */
+            checked_at?: string;
+            missing_metric?: string[];
+            unregistered_metric?: string[];
+            stale?: number;
+            detail?: string;
         };
         PmoMetric: {
             key: string;
@@ -146032,6 +146221,219 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    getReportVisibility: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Memberships with per-portfolio depth, the live type profile, the role depths. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportVisibility"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getReportVisibilityDepth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The live PMO type and its depth (drill depth, variances, audit, record drill). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoTypeDepth"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getReportReconciliation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every Center report and its one dictionary metric, with its status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items?: components["schemas"]["ReconciliationItem"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    runReportReconciliation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok, drift (with the missing metrics), or deferred when the dictionary is absent. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReconcileResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    registerReportReconciliation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    report_view_id: string;
+                    metric_key: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The registry row. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setReportRoleDepth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                level: "executive" | "pmo" | "delivery";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleDepth"];
+            };
+        };
+        responses: {
+            /** @description The updated role depth. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setReportPortfolioMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    portfolio_key: string;
+                    project_key: string;
+                    /** Format: uuid */
+                    user_id: string;
+                    /** @enum {string} */
+                    role_level: "executive" | "pmo" | "delivery";
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The membership. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getReportMetricValue: {
+        parameters: {
+            query?: {
+                region_id?: number;
+                as_of?: string;
+            };
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The dictionary's value for the metric, in the caller's own regions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description No such metric. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     getPmoMetrics: {

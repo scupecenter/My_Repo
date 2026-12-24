@@ -2806,6 +2806,15 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/pmo-reports/schedules/:x/run'],
   ['get', '/pmo-reports/runs'],
   ['get', '/pmo-reports/runs/:x'],
+  // Contract 0.15.10140 (migration 10140; apps/api: reports): role visibility + PMO-type depth + reconciliation.
+  ['get', '/reports/visibility'],
+  ['get', '/reports/visibility/depth'],
+  ['get', '/reports/visibility/reconciliation'],
+  ['post', '/reports/visibility/reconciliation/runs'],
+  ['post', '/reports/visibility/reconciliation/register'],
+  ['put', '/reports/visibility/roles/:x'],
+  ['post', '/reports/visibility/members'],
+  ['get', '/reports/visibility/metrics/:x/value'],
   ['get', '/bi/odata/$metadata'],
   // PMO-13 (migration 9629; apps/api: settings): PMO type setting routes.
   ['post', '/project-portfolios'],
