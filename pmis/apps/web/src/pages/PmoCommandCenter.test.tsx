@@ -51,6 +51,8 @@ describe('PMO Command Center', () => {
     );
     renderApp(<Routes><Route path="/pmo/command-center" element={<PmoCommandCenter />} /></Routes>, { route: '/pmo/command-center' });
     expect(await screen.findByTestId('pmo-command-stakeholders')).toHaveTextContent('1');
+    expect(await screen.findByTestId('pmo-command-overdue-engagement')).toHaveTextContent('2');
+    expect(screen.getByTestId('pmo-command-overdue-engagement').querySelectorAll('a')).toHaveLength(2);
     expect(await screen.findByTestId('pmo-command-health')).toHaveTextContent('82');
     expect(await screen.findByTestId('pmo-command-submissions')).toHaveTextContent('5');
     expect(await screen.findByTestId('pmo-command-jobs')).toHaveTextContent('4/5');

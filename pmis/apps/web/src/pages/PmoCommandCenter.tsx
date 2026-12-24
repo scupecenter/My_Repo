@@ -74,7 +74,11 @@ export function PmoCommandCenter() {
             <Metric label={t('pmoCommandCenter.lessons')} value={counts.lessons} source="/registers/lessons_learned" action="/registers/lessons_learned" testid="pmo-command-lessons" />
           </ul>
         ) : <QueryFallback queries={[insight.overview]} testid="pmo-command-insight-loading" />}
-        {insight.engagement.data && <p className="text-sm">{t('pmoCommandCenter.overdue_engagement')}: {insight.engagement.data.overdue_actions}</p>}
+        {insight.engagement.data && (
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            <Metric label={t('pmoCommandCenter.overdue_engagement')} value={insight.engagement.data.overdue_actions} source="/pmo" action="/pmo" testid="pmo-command-overdue-engagement" />
+          </ul>
+        )}
       </section>
       <section className="card space-y-3 p-4" data-testid="pmo-command-predictive">
         <h2 className="font-bold">{t('pmoCommandCenter.predictive')}</h2>
