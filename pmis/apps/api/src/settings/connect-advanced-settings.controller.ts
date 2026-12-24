@@ -11,4 +11,8 @@ export class ConnectAdvancedSettingsController {
   @Put('connect-advanced') set(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown) {
     return this.svc.setSettings(auth, ifMatch, body);
   }
+  @Get('connect-policies') policies() { return this.svc.policiesState(); }
+  @Put('connect-policies') setPolicies(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown) {
+    return this.svc.setPolicies(auth, ifMatch, body);
+  }
 }
