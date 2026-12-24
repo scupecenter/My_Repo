@@ -141,6 +141,7 @@ export const BASELINE = {
   verify: 4,
   void: 3,
   withdraw: 4,
+  invite: 1,
 };
 export const CANDIDATE_VERBS = new Set([
   'abandon',
@@ -179,7 +180,6 @@ export const CANDIDATE_VERBS = new Set([
   'impersonate',
   'ingest',
   'initialize',
-  'invite',
   'invoke',
   'kill',
   'migrate',
