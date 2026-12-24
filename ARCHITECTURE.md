@@ -123,13 +123,13 @@ The checks GitHub requires for `main` are listed in [Contributing](CONTRIBUTING.
 
 ## 8. Numbers and how to recount them
 
-<!-- architecture-snapshot: {"migrations": 1075, "mirrors": 1075, "models": 241, "enums": 35, "paths": 2370, "operations": 2946, "apiDirs": 136, "webPages": 468, "apiTests": 877, "webTests": 730} -->
+<!-- architecture-snapshot: {"migrations": 1080, "mirrors": 1080, "models": 241, "enums": 35, "paths": 2372, "operations": 2948, "apiDirs": 136, "webPages": 468, "apiTests": 878, "webTests": 730} -->
 | Fact | Value on 2026-12-23 | Recount |
 |---|---|---|
-| Prisma migrations | 1075 folders, highest `999945` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
-| SQL mirrors | 1075 files, highest `999945` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
+| Prisma migrations | 1080 folders, highest `999945` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
+| SQL mirrors | 1080 files, highest `999945` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
 | Prisma models and enums | 241 and 35 | `grep -c '^model ' pmis/apps/api/prisma/schema.prisma` |
-| API paths and operations | 2370 and 2946 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
+| API paths and operations | 2372 and 2948 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
 | API module folders | 136 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
 | Web pages | 468 entries in `pmis/apps/web/src/pages` | `ls pmis/apps/web/src/pages \| wc -l` |
 | API test files | 874 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
@@ -144,7 +144,7 @@ The contract version is the `version:` line (line 4) of `pmis/contracts/openapi.
 
 ## 9. Latest audit state (2026-12-24)
 
-**Current state (2026-12-24):** Merged on `main` `d50d95fb9783`: #4391 (db grants), #4390 and #4392 (main-red repairs) and #4320 (connector activation framework). Open: #4393 (Spectral warnings, merges first), #4394 (the six automation items: dynamic `RETRYABLE_CODES` with retry test and `job_runs` heartbeat, `approval_link_base` derived from `APP_PUBLIC_URL`, connector `last_seen_at`, activation-readiness screen with Activate all, automation-suite dispatch completion, `lastNightlyKey` moved to the database). The 11-item Gemini list is registered in Master decisions 532-537; of it, the 4 new-coding items are the priority (Event Coverage Registry, Relationship & Trigger Impact View, settings-key matrix audit, E2E Business Simulation), executed complete with full features and settings and verified item by item before review. Merge order after #4393/#4394: #4380, #4268, #4303, #4272, #4302, #1812, #4330, #4066, #4058, duplicates closed only on 100% proof, #3497 absolutely last. `enforce_admins=true` is re-enabled once `main` is green, with a narrow bypass for the diagram bot (#4389). Live tests, ASVS 3, load and penetration testing run at the end of the work, after merging completes and the version is frozen, not now. The canonical Master record remains the source of truth for item ownership and status.
+**Current state (2026-12-24 17:32 EET):** `main` is `15df5b43fa2e` after merges #4398 (settings-key matrix and rollback, 15:04 EET), #4302 (SharePoint/OneDrive, 16:25 EET), #4400 (Zero-Code Starters, 16:41 EET) and #4394 (the six automation items, 16:54 EET). Open ready carriers include #4395 (E2E Business Simulation), #4396 (Relationship & Trigger Impact View), #4397 (Event Coverage Registry), #4399 (architecture/diagrams repair), #4401 (Authority & Tolerance Matrix), #4402 (PMO Command Center/Copilot), #4403 (link-trigger proposal loop), #4404 (Project Board, 10 items), #4405 (governance roles and Project Assurance) and #4406 (register centralization items 52-68, 17 of 17 uploaded; exact-head checks and merge still pending). Master is updated through decision 549, with items 52-68 registered and read back 0/0/0. Uploaded is not merged, green-main or operationally accepted; merging continues one carrier at a time on exact-head 8/8 checks and audit, duplicates close only on 100% proof, #3497 merges absolutely last, and `enforce_admins=true` is enabled only after `main` is proven green with a narrow diagram-bot bypass or generation PR/Merge Queue route. The canonical Master record remains the source of truth for item ownership and status.
 
 What the audit changed in the picture: Steering Committee is merged on
 `main` above PMO (#4050), with committee decision links reading it (#3980 merged);
