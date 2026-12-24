@@ -51791,6 +51791,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sites/what-if/scenarios/{a}/compare-ab/{b}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One A/B comparison card for two saved scenarios (server deltas) */
+        get: operations["compare_two_what_if_scenarios_ab_card"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sites/what-if/scenarios/{id}/simulations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Simulate a scenario (compare card, simulated lifecycle event) */
+        post: operations["simulate_a_scenario_compare_card_simulated_event"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/sites/what-if/scenarios/{id}/decide": {
         parameters: {
             query?: never;
@@ -171503,7 +171537,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Current vs scenario dates with stale flags. */
+            /** @description Current vs scenario dates with stale flags, insight adapters fed server-side by what_if_insight_inputs (raw inputs never returned) and four proposal-only AI drafts. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -171511,6 +171545,50 @@ export interface operations {
                 content?: never;
             };
             403: components["responses"]["Forbidden"];
+        };
+    };
+    compare_two_what_if_scenarios_ab_card: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                a: string;
+                b: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A/B card with finish-shift, moved and stale deltas and six adapters. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    simulate_a_scenario_compare_card_simulated_event: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Simulated compare card with insights (adapters and AI drafts as on compare). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
         };
     };
     approve_or_reject_a_draft_scenario_second_person: {
