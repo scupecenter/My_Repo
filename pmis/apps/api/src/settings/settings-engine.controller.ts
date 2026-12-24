@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Headers, Post, Put, Query } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Headers, HttpCode, Post, Put, Query } from "@nestjs/common";
 import type { AuthContext } from "../auth/auth.types";
 import { Auth } from "../auth/decorators";
 import { SettingsEngineService } from "./settings-engine.service";
@@ -29,6 +29,7 @@ export class SettingsEngineController {
   }
 
   @Post("settings/engine/rollback")
+  @HttpCode(200)
   async rollback(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.rollback(auth, body);
   }
