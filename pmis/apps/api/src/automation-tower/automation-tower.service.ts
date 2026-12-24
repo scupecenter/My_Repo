@@ -16,7 +16,7 @@ import { JobRunsService } from '../jobs/job-runs.service';
 import { JobsService } from '../jobs/jobs.service';
 import { classifyConnector, classifyJob, healthWord, type JobSubject } from './silent-failure';
 import {
-  normalizeRule, normalizeTowerSettings, orderedEngines, RULE_ENGINE_ADAPTERS,
+  normalizeRule, normalizeTowerSettings, orderedEngines, retryableCodes, RULE_ENGINE_ADAPTERS,
   type RuleEngineKey, type TowerSettings,
 } from './engine-adapters';
 
@@ -37,11 +37,9 @@ const settingsBody = z.object({
 const toggleBody = z.object({ reason, code: z.string().regex(/^[a-z][a-z0-9_]{1,60}$/), is_active: z.boolean() }).strict();
 const retryBody = z.object({ reason, code: z.string().regex(/^[a-z][a-z0-9_]{1,60}$/) }).strict();
 
-/** Codes the tower can really re-run now, through their existing runners. */
-export const RETRYABLE_CODES = [
-  'daily', 'automation_flows', 'security_alerts', 'backup_check', 'log_purge',
-  'daily_plan', 'historical_waiver_expire', 'silent_failure_monitor',
-] as const;
+/** Retryable codes are derived from the live job registry (registered AND
+ * backed by a real runner), never a fixed list. Re-exported for tests. */
+export { RETRY_RUNNER_CODES, retryableCodes } from './engine-adapters';
 
 /**
  * Automation Control Tower (99962): one read model over loops, jobs,
@@ -136,6 +134,7 @@ export class AutomationTowerService {
       code: string; last_heartbeat: string | null; last_success: string | null; last_outcome: string | null;
     }>>(Prisma.sql`SELECT automation_tower_jobs_json() AS j`);
     const runsByCode = new Map(runRows.map((r) => [r.code, r]));
+    const retryable = new Set(retryableCodes((registry.items ?? []).map((i) => String(i.code))));
     const jobs = (registry.items ?? []).map((item) => {
       const subject: JobSubject = {
         code: String(item.code), is_active: item.is_active !== false, cadence: String(item.cadence ?? ''),
@@ -144,7 +143,7 @@ export class AutomationTowerService {
         last_outcome: runsByCode.get(String(item.code))?.last_outcome ?? null,
       };
       return { ...item, ...subject, ...classifyJob(subject, settings, now),
-               retryable: (RETRYABLE_CODES as readonly string[]).includes(subject.code) };
+               retryable: retryable.has(subject.code) };
     });
     const connectors = (await this.door.rows<Record<string, unknown>>(Prisma.sql`
       SELECT key, kind, display_name_en, display_name_ar, state, health, error_code, last_seen_at, error_since
@@ -170,6 +169,7 @@ export class AutomationTowerService {
         rules_total: engines.reduce((n, e) => n + e.total, 0),
         rules_effective: engines.reduce((n, e) => n + e.effective, 0),
         open_silent_alerts: alerts.open,
+        engines_unavailable: engines.filter((e) => e.error !== null).length,
       },
     };
   }
@@ -211,9 +211,11 @@ export class AutomationTowerService {
   async retry(auth: AuthContext, raw: unknown) {
     await this.access.requireAdmin('settings', 'edit');
     const b = parse(retryBody, raw);
-    if (!(RETRYABLE_CODES as readonly string[]).includes(b.code)) {
+    const registry = await this.registry.list() as { items?: { code: string }[] };
+    const allowed = retryableCodes((registry.items ?? []).map((i) => String(i.code)));
+    if (!allowed.includes(b.code)) {
       throw problems.validation([{ path: '/code', code: 'invalid',
-        message: `Retry is available for: ${RETRYABLE_CODES.join(', ')}.` }]);
+        message: `Retry is available for: ${allowed.join(', ')}.` }]);
     }
     await this.door.json(Prisma.sql`
       SELECT log_audit_write('automation_tower_retry', 'job', ${b.code}::text, NULL,
