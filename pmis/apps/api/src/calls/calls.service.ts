@@ -114,7 +114,7 @@ export class CallsService {
     const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
     try {
-      // Decision 520 guardrail 2: calls.features is declared in settings_registry (99964) and
+      // Decision 520 guardrail 2: calls.features is declared in settings_registry (99954) and
       // written through the one settings engine door; the PUT merges the sent keys into the
       // shape in force, so the full clean value is what the door stores and audits.
       const cur = await this.features();
@@ -167,7 +167,7 @@ export class CallsService {
     }
   }
 
-  /** Delete the typed configuration and return to the embedded server (99990). Audited, step-up. */
+  /** Delete the typed configuration and return to the embedded server (99953). Audited, step-up. */
   async clearConfig(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
     const b = parse(reasonBody, raw);
     const etag = parseIfMatch(ifMatch);

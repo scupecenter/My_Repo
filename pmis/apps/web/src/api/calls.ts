@@ -53,7 +53,7 @@ export function useSetCallsConfig() {
   });
 }
 
-/** Live test against the configured call server (99990); the outcome is recorded as connector health. */
+/** Live test against the configured call server (99953); the outcome is recorded as connector health. */
 export function useTestCallsConfig() {
   const qc = useQueryClient();
   return useMutation<CallsConfigTest, ApiError, { reason: string }>({
@@ -62,7 +62,7 @@ export function useTestCallsConfig() {
   });
 }
 
-/** Delete the typed configuration; embedded mode takes over again (99990). */
+/** Delete the typed configuration; embedded mode takes over again (99953). */
 export function useClearCallsConfig() {
   const qc = useQueryClient();
   return useMutation<CallsConfig, ApiError, { version?: number; reason: string }>({

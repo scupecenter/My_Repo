@@ -34,9 +34,11 @@
 -- No table, no policy, no permission, no default and no recipient changes:
 -- four existing functions are replaced in place (CREATE OR REPLACE keeps
 -- owner and grants), so the 9997 policy sweep and the 9998 definer patch
--- stay final. Numbered 99965 (verified free on main, on this carrier and in
--- the reservations registry) so it sorts after 9919 and 99964 and before
--- the 9997/9998 sweeps in lexicographic migration order. The anchors below
+-- stay final. Numbered 99955 (renumbered from 99955 on 2026-12-24: 99955 is
+-- event_coverage_registry (#4397) on main; 99955 verified free on main
+-- 77cf8936, on this carrier and in the reservations registry) so it
+-- sorts after 9919, 99953 and 99954 and before the 9997/9998 sweeps in
+-- lexicographic migration order. The anchors below
 -- refuse to overwrite a newer definition of any of the four functions: if a
 -- later carrier changed one of these bodies, this migration stops loudly
 -- instead of silently restoring the 0140 text.
@@ -65,8 +67,8 @@ BEGIN
     ) AS t(sig, mark)
   LOOP
     def := pg_get_functiondef(anchor.sig::regprocedure);
-    IF position('99965' IN def) = 0 AND position(anchor.mark IN def) = 0 THEN
-      RAISE EXCEPTION '99965: % no longer carries the 0140 body this migration replaces; rebase the optimisation on the newer definition instead of overwriting it', anchor.sig;
+    IF position('99955' IN def) = 0 AND position(anchor.mark IN def) = 0 THEN
+      RAISE EXCEPTION '99955: % no longer carries the 0140 body this migration replaces; rebase the optimisation on the newer definition instead of overwriting it', anchor.sig;
     END IF;
   END LOOP;
 END $$;
@@ -74,7 +76,7 @@ END $$;
 -- 1. The lead rule, checked on the deciding regions only (see the header).
 CREATE OR REPLACE FUNCTION public.rsn_leads_person(p_lead uuid, p_person uuid) RETURNS boolean
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
--- 99965: same rule as 0140/139; only the deciding regions are checked.
+-- 99955: same rule as 0140/139; only the deciding regions are checked.
 DECLARE pr integer[];
 BEGIN
   IF p_lead IS NULL OR p_person IS NULL THEN RETURN false; END IF;
@@ -94,7 +96,7 @@ END $$;
 -- 2. Visible absences without a permission walk per row (see the header).
 CREATE OR REPLACE FUNCTION public.rsn_visible_absences() RETURNS SETOF absences
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
--- 99965: same visible set as 0140/139; resolved once per person, not per row.
+-- 99955: same visible set as 0140/139; resolved once per person, not per row.
 DECLARE a uuid := public.app_actor(); lr integer[];
 BEGIN
   IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
@@ -128,7 +130,7 @@ END $$;
 -- 3. The lead notice, with the absent person's regions read once.
 CREATE OR REPLACE FUNCTION public.rsn_notify_absence(p_absence uuid) RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
--- grant-gate: internal notice helper; invoked only by ops_save_absence (0140/139) inside the recorder's transaction, EXECUTE revoked from the app role and PUBLIC, never a direct caller surface. 99965: same recipients and notice as 0140/139; the absent person's regions are read once.
+-- grant-gate: internal notice helper; invoked only by ops_save_absence (0140/139) inside the recorder's transaction, EXECUTE revoked from the app role and PUBLIC, never a direct caller surface. 99955: same recipients and notice as 0140/139; the absent person's regions are read once.
 DECLARE ab public.absences%ROWTYPE; who text; recipients uuid[]; u uuid; a uuid := public.app_actor(); pr integer[];
 BEGIN
   SELECT * INTO ab FROM public.absences WHERE id = p_absence;
@@ -174,7 +176,7 @@ END $$;
 -- when the person has any (see the header).
 CREATE OR REPLACE FUNCTION public.rsn_open_task_counts(p_users uuid[]) RETURNS TABLE (user_id uuid, n integer)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
--- 99965: same count as 0140/139; pinned tasks need no rsn_task_on call.
+-- 99955: same count as 0140/139; pinned tasks need no rsn_task_on call.
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   RETURN QUERY
@@ -198,7 +200,7 @@ END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 SELECT 'absence_create_perf_applied', 'workflow', NULL,
-        jsonb_build_object('migration', 99965,
+        jsonb_build_object('migration', 99955,
           'note', 'Absence recording without per-row permission walks: rsn_leads_person checks the deciding regions only, rsn_visible_absences resolves visible people once per person, rsn_notify_absence reads the absent person regions once, rsn_open_task_counts counts pinned tasks on their index; same rules, recipients and counts as 0140/139.'),
-        'Absence create performance (migration 99965): the same absence rules, notice recipients and open-task counts without per-row permission walks, so recording an absence answers inside the request budget.'
+        'Absence create performance (migration 99955): the same absence rules, notice recipients and open-task counts without per-row permission walks, so recording an absence answers inside the request budget.'
 WHERE NOT EXISTS (SELECT 1 FROM audit_log WHERE action = 'absence_create_perf_applied');

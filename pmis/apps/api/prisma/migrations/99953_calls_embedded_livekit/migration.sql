@@ -1,4 +1,8 @@
--- 99963: embedded LiveKit mode for Connect calls (8064 completion). The deployment ships a LiveKit server and a
+-- 99953_calls_embedded_livekit (#4267): embedded LiveKit mode
+-- Mirror: db/sql/99953_calls_embedded_livekit.sql (kept byte-identical).
+-- Renumbered from 99963 on 2026-12-24: 99963 is automation_tower_read_door
+-- (#4395) on main; 99953 verified free on main 77cf8936 and in the
+-- reservations registry. for Connect calls (8064 completion). The deployment ships a LiveKit server and a
 -- coturn TURN relay (infra/docker/docker-compose.yml) whose keys the installer generates; with mode 'embedded'
 -- (the default) an admin only enables calls in Settings and no URL/key/secret is typed. Mode 'cloud' keeps the
 -- 8064 behaviour: URL, API key and the sealed secret entered on the settings screen (LiveKit Cloud or any

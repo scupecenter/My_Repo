@@ -73,7 +73,7 @@ const schema = z.object({
   SMTP_ALLOW_PLAIN_AUTH: z.enum(['true', 'false']).optional(),
   SMTP_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).optional(),
   SMTP_HELO_NAME: z.string().optional(),
-  // Embedded LiveKit + coturn TURN (99990): the deployment ships both services and the installer generates
+  // Embedded LiveKit + coturn TURN (99953): the deployment ships both services and the installer generates
   // these keys, so Connect calls work in embedded mode with no typed URL/key/secret. LIVEKIT_EMBEDDED_URL is
   // the browser-reachable wss:// address, LIVEKIT_EMBEDDED_INTERNAL_URL the API-to-server http:// address used
   // by the connection test. Absent: embedded mode reports itself unavailable and cloud mode still works.
@@ -174,7 +174,7 @@ export interface AppConfig {
   appBaseUrl?: string;
   /** Directory of the external anchor files of the integrity check. */
   anchorDir?: string;
-  /** Embedded LiveKit/coturn keys written by the installer (99990). Optional: test literals may omit it. */
+  /** Embedded LiveKit/coturn keys written by the installer (99953). Optional: test literals may omit it. */
   livekitEmbedded?: { url: string; internalUrl: string; apiKey: string; apiSecret: string; turnUrl: string; turnSecret: string };
 }
 

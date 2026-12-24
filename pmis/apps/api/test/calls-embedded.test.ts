@@ -4,7 +4,7 @@ import { livekitHttpBase, mintCallAdminToken, mintCallToken, turnCredential } fr
 
 const payloadOf = (jwt: string) => JSON.parse(Buffer.from(jwt.split('.')[1]!, 'base64url').toString('utf8'));
 
-describe('embedded LiveKit calls (99990)', () => {
+describe('embedded LiveKit calls (99953)', () => {
   it('mints a room token with the roomJoin grant, signed with the server secret', () => {
     const jwt = mintCallToken('sham-key', 'server-secret', 'call_abc', 'user-1', 'Ahmed');
     const [header, payload, sig] = jwt.split('.');

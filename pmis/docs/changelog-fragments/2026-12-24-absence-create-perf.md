@@ -1,4 +1,4 @@
-# Recording an absence answers inside the request budget (99965)
+# Recording an absence answers inside the request budget (99955)
 
 Recording an absence no longer walks the whole absences table and every
 candidate lead with a permission check per row. The lead rule now checks

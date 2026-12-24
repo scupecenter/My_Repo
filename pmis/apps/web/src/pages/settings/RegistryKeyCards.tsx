@@ -301,7 +301,7 @@ export function DocumentEngineSettingsCard() {
  * Settings > Connect > Calls (migration 8064, contract 0.15.8064), rendered by this
  * schema-driven component (decision 520 guardrail 2: no new settings page). OFF by
  * default: while off, no call can be started or joined. The module switch and the
- * per-surface options are declared in settings_registry (calls.features, 99964) and
+ * per-surface options are declared in settings_registry (calls.features, 99954) and
  * written through the one settings engine door with a reason and a step-up, audited.
  * The call server configuration (url, API key, secret) is a typed activation door:
  * the secret is write-only, stored encrypted and never returned (has_secret marks it),
@@ -322,7 +322,7 @@ export function CallsSettings() {
   const [mode, setMode] = useState<'embedded' | 'cloud'>('embedded');
   const [testOpen, setTestOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  // Audio/video device test (99990): microphone level and camera preview on this device only; nothing is
+  // Audio/video device test (99953): microphone level and camera preview on this device only; nothing is
   // sent anywhere, and every track stops when the panel closes or the page is left.
   const [devOpen, setDevOpen] = useState(false);
   const [devState, setDevState] = useState<{ mic: 'idle' | 'ok' | 'failed'; cam: 'idle' | 'ok' | 'failed' }>({ mic: 'idle', cam: 'idle' });

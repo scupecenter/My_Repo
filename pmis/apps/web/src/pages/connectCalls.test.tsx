@@ -87,7 +87,7 @@ describe('connect calls (8064)', () => {
     const u = userEvent.setup();
     const page = await screen.findByTestId('page-calls-settings');
     expect(within(page).getByTestId('callset-enabled')).not.toBeChecked();
-    // Embedded LiveKit is the default mode: ready with no cloud url/key entered (99990).
+    // Embedded LiveKit is the default mode: ready with no cloud url/key entered (99953).
     expect(within(page).getByTestId('callset-mode-state')).toBeInTheDocument();
     expect(within(page).getByTestId('callset-embedded-state')).toBeInTheDocument();
     expect(within(page).getByTestId('callset-turn-state')).toHaveTextContent('TURN relay (coturn)');
