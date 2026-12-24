@@ -58,7 +58,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 |---|---|---|
 | `export` | 31 | `GET /ai/design48/ask29/settings/export` |
 | `import` | 11 | `GET /engines/import/profiles` |
-| `download` | 17 | `GET /audit-log/archive/exports/:id/download`, `GET /connect-mobile/app-releases/:platform/download` (mobile app file) |
+| `download` | 18 | `GET /audit-log/archive/exports/:id/download`, `GET /connect-mobile/app-releases/:platform/download` (mobile app file) |
 | `upload` | 2 | `POST /structure-proposals/upload` |
 
 ## Auth, session and switches
