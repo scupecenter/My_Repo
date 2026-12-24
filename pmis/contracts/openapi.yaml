@@ -70810,9 +70810,9 @@ paths:
         - { name: a, in: path, required: true, schema: { type: string, format: uuid } }
         - { name: b, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
-        '200': { description: 'A/B card with finish-shift, moved and stale deltas and six adapters.' }
+        '200': { description: A/B card with finish-shift, moved and stale deltas and six adapters. }
         '403': { $ref: '#/components/responses/Forbidden' }
-  /sites/what-if/scenarios/{id}/simulate:
+  /sites/what-if/scenarios/{id}/simulations:
     post:
       summary: Simulate a scenario (compare card, simulated lifecycle event)
       operationId: simulate_a_scenario_compare_card_simulated_event

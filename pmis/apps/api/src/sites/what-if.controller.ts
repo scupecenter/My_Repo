@@ -30,7 +30,7 @@ export class WhatIfController {
     return this.svc.compareAb(a, b);
   }
 
-  @Post('what-if/scenarios/:id/simulate')
+  @Post('what-if/scenarios/:id/simulations')
   @HttpCode(200)
   simulate(@Param('id') id: string, @Body() body: unknown) {
     return this.svc.simulate(id, body);

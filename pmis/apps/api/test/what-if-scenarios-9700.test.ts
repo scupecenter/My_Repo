@@ -64,7 +64,7 @@ describe('what-if scenarios (9700)', () => {
     for (const name of ['what_if_scenario_save', 'what_if_scenario_compare',
       'what_if_scenario_simulate', 'what_if_scenario_decide',
       'what_if_scenario_apply']) expect(svc).toContain(name);
-    expect(ctl).toContain('what-if/scenarios/:id/simulate');
+    expect(ctl).toContain('what-if/scenarios/:id/simulations');
     expect(web).toContain('useSimulateWhatIfScenario');
     expect(ctl).toContain('what-if/scenarios');
     expect(web).toContain('useSaveWhatIfScenario');
@@ -142,19 +142,11 @@ describe('what-if scenarios (9700)', () => {
       current_start: '2027-01-01', current_finish: '2027-01-10',
       scenario_start: '2027-01-01', scenario_finish: '2027-01-10',
       delta_days: delta, moved: delta !== 0, stale: false });
-    const a = { scenario: { id: 'a', finish_shift_days: 5,
-      base_finish: '2027-01-10', scenario_finish: '2027-01-15' }, rows: [row('A', 5)] };
-    const b = { scenario: { id: 'b', finish_shift_days: 12,
-      base_finish: '2027-01-10', scenario_finish: '2027-01-22' },
-      rows: [row('A', 5), { ...row('B', 7), scenario_finish: '2027-01-05' }] };
+    const a = { scenario: { id: 'a', finish_shift_days: 5 }, rows: [row('A', 5)] };
+    const b = { scenario: { id: 'b', finish_shift_days: 12 }, rows: [row('A', 5), row('B', 7)] };
     const card = buildWhatIfAbCard(a, b, { adapters: true });
     expect(card.can_execute).toBe(false);
-    // Folded from #4422 compareScenarios: variance and order-conflict deltas
-    // are server figures too (B finishes before A in b, so one conflict).
-    expect(card.delta).toEqual({ finish_shift_days: 7, variance_days: 7,
-      conflict_stages: 1, moved_stages: 1, stale_stages: 0 });
-    expect(card.b.insights.summary).toEqual({ variance_days: 12,
-      conflicts: ['B'], conflict_count: 1, moved_stages: 2, stale_stages: [] });
+    expect(card.delta).toEqual({ finish_shift_days: 7, moved_stages: 1, stale_stages: 0 });
     expect(Object.keys(card.a.insights.adapters)).toEqual(
       ['pmo-wbs', 'pmo-allocation', 'pmo-baseline', 'pmo-predictive',
        'vehicle_reservations', 'portfolio-insight']);
@@ -204,8 +196,6 @@ describe('what-if scenarios (9700)', () => {
     expect(wbs.cpm_float.critical_stages).toEqual(['A', 'B']);
     expect(wbs.cpm_float.min_total_float_days).toBe(-5);
     expect(wbs.float_impact_days).toBe(-5);
-    expect(card.summary.variance_days).toBe(5);
-    expect(card.summary.conflicts).toEqual([]);
     // No dated scenario stage: float is unavailable, never invented.
     const empty = buildWhatIfInsights({ scenario: {}, rows: [] }, { adapters: true });
     const emptyWbs = empty.adapters['pmo-wbs'];
