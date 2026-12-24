@@ -118,6 +118,26 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
     if (!this.enabled || this.busy) return { sent: 0, failed: 0 };
     this.busy = true;
     try {
+      // Connect admin policies (99979): push_notifications off, or inside the
+      // admin quiet hours, means no browser push this pass (in-app inbox and
+      // e-mail are untouched). Read live from the database: no restart.
+      const policyRows = await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext('web_push'));
+        return tx.$queryRaw<{ r: { push_notifications?: boolean; push_quiet_start?: string | null; push_quiet_end?: string | null } }[]>(
+          Prisma.sql`SELECT connect_policies() AS r`);
+      }).catch(() => []);
+      const policy = policyRows[0]?.r;
+      if (policy && policy.push_notifications === false) return { sent: 0, failed: 0 };
+      const quiet = (v: string | null | undefined): number | null => {
+        const m = typeof v === 'string' ? /^(\d{2}):(\d{2})$/.exec(v) : null;
+        return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+      };
+      const qStart = quiet(policy?.push_quiet_start); const qEnd = quiet(policy?.push_quiet_end);
+      if (qStart !== null && qEnd !== null && qStart !== qEnd) {
+        const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
+        const inQuiet = qStart < qEnd ? (nowMin >= qStart && nowMin < qEnd) : (nowMin >= qStart || nowMin < qEnd);
+        if (inQuiet) return { sent: 0, failed: 0 };
+      }
       // 9998: push_due checks the signed web_push job context, like push_mark below
       const rows = await this.db.client.$transaction(async (tx) => {
         await applyContext(tx, jobContext('web_push'));
