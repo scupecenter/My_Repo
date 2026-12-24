@@ -1,10 +1,14 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSaveSettingValue, useSettingsRegistry, type SettingsRegistryItem } from '@/api/settingsRegistry';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { Phone } from 'lucide-react';
+import type { CallsFeatures } from '@/api/types';
+import { useCallsConfig, useCallsSettings, useClearCallsConfig, useSetCallsConfig, useSetCallsSettings, useTestCallsConfig } from '@/api/calls';
+import { fmtDateTime } from '@/lib/time';
 
 /**
  * The three keys that were declared 'no screen' in the registry (9639) get their proper admin cards here
@@ -203,5 +207,297 @@ export function MasterOrderStatusCard() {
         );
       }}
     </CardShell>
+  );
+}
+
+const DE_BOOLS = [
+  'enabled', 'template_generation', 'import_enabled', 'master_import_enabled', 'export_enabled',
+  'scheduled_exports_enabled', 'unattended_schedules', 'require_preview_before_apply', 'require_approval',
+  'allow_rollback', 'mapping_wizard_enabled', 'cleanup_whitespace', 'cleanup_dates', 'cleanup_lists',
+  'notify_on_done', 'notify_on_failure',
+] as const;
+const DE_INTS: { key: string; min: number; max: number }[] = [
+  { key: 'rollback_window_hours', min: 1, max: 8760 },
+  { key: 'mapping_min_score_percent', min: 50, max: 100 },
+  { key: 'max_preview_rows', min: 1, max: 1000 },
+  { key: 'max_schedules_per_user', min: 1, max: 500 },
+  { key: 'schedule_min_interval_hours', min: 1, max: 720 },
+  { key: 'audit_retention_days', min: 30, max: 3650 },
+  { key: 'job_retention_days', min: 7, max: 3650 },
+];
+type DocumentEngineValue = Record<string, boolean | number>;
+
+/**
+ * document_engine (12703, declared in 99961): the complete switches of the Unified
+ * Document & Template Engine, rendered from its settings-registry declaration and
+ * written through the one settings engine door (decision 520 guardrail 2: no new
+ * settings page, no per-key write door). Defaults keep every existing door on.
+ */
+export function DocumentEngineSettingsCard() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const { q, item } = useRegistryKey('document_engine');
+  const save = useSaveSettingValue();
+  const [draft, setDraft] = useState<DocumentEngineValue | null>(null);
+  const [open, setOpen] = useState(false);
+  return (
+    <CardShell testid="page-document-engine-settings" title={t('documentEngine.settings_title')} note={t('documentEngine.settings_note')} q={q} item={item}>
+      {(it) => {
+        const cur = { ...(it.default as DocumentEngineValue), ...((it.current_value ?? {}) as DocumentEngineValue) };
+        const v: DocumentEngineValue = draft ?? cur;
+        const bad = DE_INTS.some((i) => {
+          const n = v[i.key] as number;
+          return typeof n !== 'number' || !Number.isInteger(n) || n < i.min || n > i.max;
+        });
+        const set = (k: string, val: boolean | number) => setDraft({ ...v, [k]: val });
+        const submit = (reason: string, done: (ok: boolean) => void) =>
+          save.mutate({ key: it.key, scope: 'global', value: v, reason, version: it.value_version },
+            { onSuccess: () => { toast(t('settings.audited')); setDraft(null); done(true); }, onError: () => done(false) });
+        return (
+          <>
+            <div className="flex flex-wrap gap-4">
+              {DE_BOOLS.map((k) => (
+                <label key={k} className="block text-sm">
+                  <span className="font-semibold">{t(`documentEngine.set_${k}`)}</span>
+                  <input type="checkbox" className="mt-1 block" data-testid={`document-engine-set-${k}`}
+                    checked={v[k] === true} onChange={(e) => set(k, e.target.checked)} />
+                  <span className="block max-w-xs text-xs text-mute">{t(`documentEngine.set_${k}_hint`)}</span>
+                </label>
+              ))}
+            </div>
+            <div className="flex flex-wrap gap-4">
+              {DE_INTS.map((i) => (
+                <label key={i.key} className="block text-sm">
+                  <span className="font-semibold">{t(`documentEngine.set_${i.key}`)}</span>
+                  <input type="number" dir="ltr" className="input mt-1 block w-32" min={i.min} max={i.max} step={1}
+                    data-testid={`document-engine-set-${i.key}`}
+                    value={Number.isFinite(v[i.key] as number) ? (v[i.key] as number) : ''}
+                    onChange={(e) => set(i.key, e.target.value === '' ? Number.NaN : Number(e.target.value))} />
+                  <span className="block max-w-xs text-xs text-mute">{t(`documentEngine.set_${i.key}_hint`, { min: i.min, max: i.max })}</span>
+                </label>
+              ))}
+            </div>
+            {bad && <p role="alert" className="text-xs text-lateInk" data-testid="document-engine-settings-invalid">{t('documentEngine.settings_invalid')}</p>}
+            <div className="flex gap-2">
+              <button type="button" className="btn btn-accent" data-testid="document-engine-settings-save"
+                disabled={!draft || bad} onClick={() => setOpen(true)}>{t('common.save')}</button>
+              <button type="button" className="btn" data-testid="document-engine-settings-discard"
+                disabled={!draft} onClick={() => setDraft(null)}>{t('common.cancel')}</button>
+            </div>
+            <UnsavedGuard scope="settings" dirty={!!draft && !bad} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => submit(reason, res))} />
+            <SaveDialog testid="document-engine-settings" title={t('documentEngine.settings_title')} open={open} onClose={() => setOpen(false)}
+              busy={save.isPending} error={save.isError ? save.error : null}
+              onSubmit={(reason) => submit(reason, (ok) => { if (ok) setOpen(false); })}>
+              <p className="text-sm text-mute">{t('documentEngine.settings_note')}</p>
+            </SaveDialog>
+          </>
+        );
+      }}
+    </CardShell>
+  );
+}
+
+/**
+ * Settings > Connect > Calls (migration 8064, contract 0.15.8064), rendered by this
+ * schema-driven component (decision 520 guardrail 2: no new settings page). OFF by
+ * default: while off, no call can be started or joined. The module switch and the
+ * per-surface options are declared in settings_registry (calls.features, 99964) and
+ * written through the one settings engine door with a reason and a step-up, audited.
+ * The call server configuration (url, API key, secret) is a typed activation door:
+ * the secret is write-only, stored encrypted and never returned (has_secret marks it),
+ * with a live connection test and delete returning to the embedded server.
+ */
+export function CallsSettings() {
+  const { t, i18n } = useTranslation();
+  const toast = useToast();
+  const q = useCallsSettings(), set = useSetCallsSettings();
+  const cfg = useCallsConfig(), setCfg = useSetCallsConfig(), testCfg = useTestCallsConfig(), clearCfg = useClearCallsConfig();
+  const [draft, setDraft] = useState<CallsFeatures | null>(null);
+  const [open, setOpen] = useState(false);
+  const [cfgOpen, setCfgOpen] = useState(false);
+  const [url, setUrl] = useState('');
+  const [apiKey, setApiKey] = useState('');
+  const [secret, setSecret] = useState('');
+  const [clearSecret, setClearSecret] = useState(false);
+  const [mode, setMode] = useState<'embedded' | 'cloud'>('embedded');
+  const [testOpen, setTestOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  // Audio/video device test (99990): microphone level and camera preview on this device only; nothing is
+  // sent anywhere, and every track stops when the panel closes or the page is left.
+  const [devOpen, setDevOpen] = useState(false);
+  const [devState, setDevState] = useState<{ mic: 'idle' | 'ok' | 'failed'; cam: 'idle' | 'ok' | 'failed' }>({ mic: 'idle', cam: 'idle' });
+  const [micLevel, setMicLevel] = useState(0);
+  const streamRef = useRef<MediaStreamTrack[]>([]);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const audioRef = useRef<{ ctx: AudioContext; timer: number } | null>(null);
+  const stopDevices = () => {
+    streamRef.current.forEach((track) => track.stop());
+    streamRef.current = [];
+    if (videoRef.current) videoRef.current.srcObject = null;
+    if (audioRef.current) { window.clearInterval(audioRef.current.timer); void audioRef.current.ctx.close(); audioRef.current = null; }
+    setMicLevel(0);
+  };
+  useEffect(() => () => {
+    streamRef.current.forEach((track) => track.stop());
+    if (audioRef.current) { window.clearInterval(audioRef.current.timer); void audioRef.current.ctx.close(); }
+  }, []);
+  const startDevices = async () => {
+    stopDevices();
+    setDevState({ mic: 'idle', cam: 'idle' });
+    if (!navigator.mediaDevices?.getUserMedia) { setDevState({ mic: 'failed', cam: 'failed' }); return; }
+    const tracks: MediaStreamTrack[] = [];
+    try {
+      const audio = await navigator.mediaDevices.getUserMedia({ audio: true });
+      tracks.push(...audio.getAudioTracks());
+      setDevState((d) => ({ ...d, mic: 'ok' }));
+      const Ctx = window.AudioContext;
+      try { if (Ctx) {
+        const ctx = new Ctx();
+        const analyser = ctx.createAnalyser();
+        ctx.createMediaStreamSource(audio).connect(analyser);
+        const buf = new Uint8Array(analyser.fftSize);
+        const timer = window.setInterval(() => {
+          analyser.getByteTimeDomainData(buf);
+          let sum = 0;
+          for (const x of buf) sum += (x - 128) * (x - 128);
+          setMicLevel(Math.min(100, Math.round(Math.sqrt(sum / buf.length) * 4)));
+        }, 200);
+        audioRef.current = { ctx, timer };
+      } } catch { /* the level meter is optional; the microphone itself already opened */ }
+    } catch { setDevState((d) => ({ ...d, mic: 'failed' })); }
+    try {
+      const video = await navigator.mediaDevices.getUserMedia({ video: true });
+      tracks.push(...video.getVideoTracks());
+      setDevState((d) => ({ ...d, cam: 'ok' }));
+      // Attaching the preview must never re-mark a working camera as failed (some
+      // environments refuse srcObject/play while getUserMedia itself succeeded).
+      try { if (videoRef.current) { videoRef.current.srcObject = video; void videoRef.current.play().catch(() => undefined); } } catch { /* preview only */ }
+    } catch { setDevState((d) => ({ ...d, cam: 'failed' })); }
+    streamRef.current = tracks;
+  };
+  if (!q.data || !cfg.data) return <QueryFallback queries={[q, cfg]} testid="callset-loading" />;
+  const cur = q.data;
+  const base: CallsFeatures = { enabled: cur.enabled, video: cur.video, direct: cur.direct, channels: cur.channels, meetings: cur.meetings };
+  const v = draft ?? base;
+  const dirty = JSON.stringify(v) !== JSON.stringify(base);
+  const ro = !cur.can_edit;
+  const patch = (p: Partial<CallsFeatures>) => setDraft({ ...v, ...p });
+  const toggle = (key: keyof CallsFeatures, testid: string, label: string, note?: string) => (
+    <label className="flex items-start gap-2 text-sm">
+      <input type="checkbox" className="mt-1" data-testid={testid} disabled={ro || (key !== 'enabled' && !v.enabled)} checked={!!v[key]} onChange={(e) => patch({ [key]: e.target.checked })} />
+      <span><span className="font-semibold">{t(label)}</span>{note && <span className="block text-xs text-mute">{t(note)}</span>}</span>
+    </label>
+  );
+  const openCfg = () => { setMode(cfg.data?.mode ?? 'embedded'); setUrl(cfg.data?.url ?? ''); setApiKey(cfg.data?.api_key ?? ''); setSecret(''); setClearSecret(false); setCfgOpen(true); };
+  return (
+    <section className="card space-y-4 p-4" data-testid="page-calls-settings">
+      <div>
+        <h2 className="flex items-center gap-2 font-bold"><Phone size={16} aria-hidden />{t('callset.title')}</h2>
+        <p className="text-sm text-mute">{t('callset.note')}</p>
+      </div>
+      {toggle('enabled', 'callset-enabled', 'callset.enabled', 'callset.enabled_note')}
+      {toggle('video', 'callset-video', 'callset.video', 'callset.video_note')}
+      {toggle('direct', 'callset-direct', 'callset.direct', 'callset.direct_note')}
+      {toggle('channels', 'callset-channels', 'callset.channels', 'callset.channels_note')}
+      {toggle('meetings', 'callset-meetings', 'callset.meetings', 'callset.meetings_note')}
+      <div className="rounded-md bg-soft p-3" data-testid="callset-config">
+        <h3 className="text-sm font-semibold">{t('callset.config')}</h3>
+        <p className="mt-1 text-sm" data-testid="callset-config-state">
+          {cfg.data.mode === 'embedded'
+            ? t(cfg.data.embedded_available ? 'callset.embedded_ready' : 'callset.embedded_missing')
+            : cfg.data.configured
+              ? t('callset.config_set', { url: cfg.data.url, key: cfg.data.api_key })
+              : t('callset.config_missing')}
+          {cfg.data.has_secret && <span className="ms-1 text-xs text-mute">{t('callset.has_secret')}</span>}
+        </p>
+        <p className="mt-1 text-sm" data-testid="callset-mode-state">{t(cfg.data.mode === 'embedded' ? 'callset.mode_embedded' : 'callset.mode_cloud')}</p>
+        {cfg.data.mode === 'embedded' && <p className="mt-1 text-sm text-mute" data-testid="callset-embedded-state">{t(cfg.data.embedded_available ? 'callset.embedded_ready' : 'callset.embedded_missing')}</p>}
+        <p className="mt-1 text-sm text-mute" data-testid="callset-turn-state">
+          {t(cfg.data.turn_available ? 'callset.turn_ready' : 'callset.turn_missing')}
+          <span className="block text-xs" data-testid="callset-turn-ports">{t('callset.turn_ports')}</span>
+        </p>
+        <p className="mt-1 text-sm" data-testid="callset-health">
+          {t('callset.health')}: {t(`callset.health_${cfg.data.health.status}`)}
+          {cfg.data.health.last_test_at && <span className="ms-1 text-xs text-mute">{fmtDateTime(cfg.data.health.last_test_at, i18n.language === 'ar' ? 'ar' : 'en')}</span>}
+          {cfg.data.health.detail && <span className="block text-xs text-mute">{cfg.data.health.detail}</span>}
+        </p>
+        {!ro && (
+          <span className="mt-2 flex flex-wrap gap-2">
+            <button type="button" className="btn" data-testid="callset-config-open" onClick={openCfg}>{t('callset.config_edit')}</button>
+            <button type="button" className="btn" data-testid="callset-test-open" onClick={() => setTestOpen(true)}>{t('callset.test')}</button>
+            <button type="button" className="btn" data-testid="callset-delete-open" onClick={() => setDeleteOpen(true)}>{t('callset.delete_config')}</button>
+            <button type="button" className="btn" data-testid="callset-device-open" onClick={() => { setDevOpen(true); void startDevices(); }}>{t('callset.device_test')}</button>
+          </span>
+        )}
+      </div>
+      <p className="text-xs text-mute" data-testid="callset-updated">
+        {cur.updated_by && cur.updated_at ? t('threads.updated', { name: cur.updated_by.display_name, when: fmtDateTime(cur.updated_at, i18n.language === 'ar' ? 'ar' : 'en') }) : t('threads.never')}
+      </p>
+      {ro
+        ? <p className="text-sm text-mute" data-testid="callset-readonly">{t('threads.readonly')}</p>
+        : <button className="btn btn-accent" data-testid="callset-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+      <UnsavedGuard scope="settings" dirty={dirty && !ro} needsReason label={t('callset.title')}
+        onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, value: v, reason }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />
+      {open && (
+        <FormDialog open onClose={() => setOpen(false)} testid="callset-dialog" title={t('callset.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
+          onSubmit={(reason) => set.mutate({ version: cur.version, value: v, reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } })}>
+          <p className="text-sm text-mute">{t('callset.note')}</p>
+        </FormDialog>
+      )}
+      {cfgOpen && (
+        <FormDialog open onClose={() => setCfgOpen(false)} testid="callset-config-dialog" title={t('callset.config')} busy={setCfg.isPending} error={setCfg.isError ? errText(setCfg.error, t) : null}
+          onSubmit={(reason) => setCfg.mutate({
+            version: cfg.data?.version, reason, mode,
+            url: url.trim() || undefined, api_key: apiKey.trim() || undefined,
+            secret: secret || undefined, clear_secret: clearSecret || undefined,
+          }, { onSuccess: () => { toast(t('settings.audited')); setCfgOpen(false); } })}>
+          <label className="block text-sm font-semibold">{t('callset.mode')}
+            <select className="input mt-1 font-normal" data-testid="callset-mode" value={mode} onChange={(e) => setMode(e.target.value as 'embedded' | 'cloud')}>
+              <option value="embedded">{t('callset.mode_embedded')}</option>
+              <option value="cloud">{t('callset.mode_cloud')}</option>
+            </select></label>
+          {mode === 'embedded' && <p className="text-sm text-mute" data-testid="callset-embedded-note">{t(cfg.data?.embedded_available ? 'callset.embedded_ready' : 'callset.embedded_missing')}</p>}
+          <label className="block text-sm font-semibold">{t('callset.url')}
+            <input className="input mt-1 font-normal" dir="ltr" data-testid="callset-url" maxLength={500} placeholder="wss://" value={url} onChange={(e) => setUrl(e.target.value)} /></label>
+          <label className="block text-sm font-semibold">{t('callset.api_key')}
+            <input className="input mt-1 font-normal" dir="ltr" data-testid="callset-apikey" maxLength={200} value={apiKey} onChange={(e) => setApiKey(e.target.value)} /></label>
+          <label className="block text-sm font-semibold">{t('callset.secret')}
+            <input type="password" className="input mt-1 font-normal" dir="ltr" data-testid="callset-secret" maxLength={500} placeholder={cfg.data?.has_secret ? t('callset.secret_keep') : ''} value={secret} onChange={(e) => setSecret(e.target.value)} /></label>
+          {cfg.data?.has_secret && (
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" data-testid="callset-clear-secret" checked={clearSecret} onChange={(e) => setClearSecret(e.target.checked)} />{t('callset.clear_secret')}
+            </label>
+          )}
+        </FormDialog>
+      )}
+      {testOpen && (
+        <FormDialog open onClose={() => setTestOpen(false)} testid="callset-test-dialog" title={t('callset.test')} busy={testCfg.isPending} error={testCfg.isError ? errText(testCfg.error, t) : null}
+          onSubmit={(reason) => testCfg.mutate({ reason }, { onSuccess: (r) => { toast(t(r.ok ? 'callset.test_ok' : 'callset.test_failed')); setTestOpen(false); } })}>
+          <p className="text-sm text-mute">{t('callset.health')}: {t(`callset.health_${cfg.data.health.status}`)}</p>
+        </FormDialog>
+      )}
+      {devOpen && (
+        <div className="rounded-md bg-soft p-3" data-testid="callset-device-panel">
+          <h3 className="text-sm font-semibold">{t('callset.device_test')}</h3>
+          <p className="mt-1 text-sm text-mute">{t('callset.device_note')}</p>
+          <video ref={videoRef} data-testid="callset-device-video" className="mt-2 w-full max-w-sm rounded-md bg-black" muted playsInline />
+          <p className="mt-2 text-sm" data-testid="callset-device-mic">{t(devState.mic === 'ok' ? 'callset.device_mic_ok' : devState.mic === 'failed' ? 'callset.device_mic_failed' : 'callset.device_waiting')}</p>
+          <div className="mt-1 h-2 w-full max-w-sm rounded bg-soft" role="meter" aria-label={t('callset.device_level')} aria-valuenow={micLevel} aria-valuemin={0} aria-valuemax={100} data-testid="callset-device-mic-level">
+            <div className="h-2 rounded bg-accent" style={{ width: `${micLevel}%` }} />
+          </div>
+          <p className="mt-2 text-sm" data-testid="callset-device-cam">{t(devState.cam === 'ok' ? 'callset.device_cam_ok' : devState.cam === 'failed' ? 'callset.device_cam_failed' : 'callset.device_waiting')}</p>
+          <span className="mt-2 flex flex-wrap gap-2">
+            <button type="button" className="btn" data-testid="callset-device-restart" onClick={() => void startDevices()}>{t('callset.device_start')}</button>
+            <button type="button" className="btn" data-testid="callset-device-stop" onClick={() => { stopDevices(); setDevOpen(false); setDevState({ mic: 'idle', cam: 'idle' }); }}>{t('callset.device_stop')}</button>
+          </span>
+        </div>
+      )}
+      {deleteOpen && (
+        <FormDialog open onClose={() => setDeleteOpen(false)} testid="callset-delete-dialog" title={t('callset.delete_config')} busy={clearCfg.isPending} error={clearCfg.isError ? errText(clearCfg.error, t) : null}
+          onSubmit={(reason) => clearCfg.mutate({ version: cfg.data?.version, reason }, { onSuccess: () => { toast(t('settings.audited')); setDeleteOpen(false); } })}>
+          <p className="text-sm text-mute">{t('callset.delete_note')}</p>
+        </FormDialog>
+      )}
+    </section>
   );
 }

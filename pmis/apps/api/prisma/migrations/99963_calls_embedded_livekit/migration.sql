@@ -36,7 +36,7 @@ BEGIN
     'updated_by', coalesce(public.wfe_user_ref(c.updated_by), 'null'::jsonb));
 END $$;
 
-CREATE OR REPLACE FUNCTION public.admin_set_calls_mode(p_mode text, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
+CREATE OR REPLACE FUNCTION public.calls_mode_save(p_mode text, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE cur public.connect_calls_config%ROWTYPE;
 BEGIN
@@ -164,7 +164,7 @@ END $$;
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['calls_config_json()', 'admin_set_calls_mode(text,text,integer)',
+  FOREACH f IN ARRAY ARRAY['calls_config_json()', 'calls_mode_save(text,text,integer)',
     'admin_record_calls_test(boolean,text)', 'admin_clear_calls_config(text,integer)',
     'calls_config_for_token()', 'call_start(text,uuid)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);

@@ -18,7 +18,6 @@ import { DocumentSearchIndex } from './DocumentSearchIndex';
 import { Notifications } from './Notifications';
 import { CommentThreadsSettings } from './CommentThreadsSettings';
 import { MessagingSettings } from './MessagingSettings';
-import { CallsSettings } from './CallsSettings';
 import { ChannelsSettings } from './ChannelsSettings';
 import { ReactionsSettings } from './ReactionsSettings';
 import { ConnectSearchSettings } from './ConnectSearchSettings';
@@ -52,10 +51,8 @@ import { OutboundSettings } from './OutboundSettings';
 import { InboundSettings } from './InboundSettings';
 import { AccessRequestTexts } from '@/components/AccessRequestTexts';
 import { useMe } from '@/api/hooks';
-import { useSecurityPagesAccess } from '@/api/settings';
-import { useMyProfile, useUpdateMyProfile } from '@/api/profile';
 import { useChangedSections } from '@/api/settingsDefaults';
-import { useToast } from '@/components/Toast';
+import { readLastSettingsSection, useSettingsPrefs, writeLastSettingsSection } from '@/lib/settingsPrefs';
 import { NewBadge } from '@/components/NewBadge';
 import { ContractorRules } from './ContractorRules';
 import { CompanyDocumentTypes } from './CompanyDocumentTypes';
@@ -191,17 +188,25 @@ import { BiFeed } from './BiFeed';
 import { MaskedFields } from './MaskedFields';
 import { ChangePreviewSwitch } from '@/components/ChangePreview';
 import { SettingsSearch, WhereUsed } from './SettingsSearch';
+import { SectionImpacts } from './SettingImpact';
+import { formatGroupValue, useGroupValues } from '@/api/settingsLiveValues';
 import { CopySettingLinkButton, SettingNoAccess, useSettingDeepLink } from './SettingDeepLink';
 import { buildSettingDeepLink, parseSettingHash, sectionSettingKey } from './settingsDeepLink';
 import { SettingsBundle } from './SettingsBundle';
+import { SettingsSystem } from './SettingsSystem';
+import { RowWhereUsed } from './RowWhereUsed';
 import { ApprovalEngineSettings } from './ApprovalEngineSettings';
 import { ClientSetupMigrationImport } from './ClientSetupMigrationImport';
 import { ClientSetupChecklist } from './ClientSetupChecklist';
-import { SettingsSidebar } from './SettingsSidebar';
+import { Day0Wizard, SectorBlueprints } from './Day0Blueprints';
+import { CollapsibleGroupCard, MobileNavDrawer, ReadMark, SettingsSidebar } from './SettingsSidebar';
+import { markSectionRead, resolveSettingsHome, sanitizeSettingsSidebar, toggleCollapsed, useSaveSettingsSidebar, useSettingsSidebar } from '@/api/settingsSidebar';
+import type { SettingsSidebarPrefs, SettingsSearchMatchCounts } from '@/api/settingsSidebar';
 import { SettingsHome } from './SettingsHome';
 import { SettingsGroupPage } from './SettingsGroupPage';
 import { SETTINGS_TABS, type SettingsTab } from './settingsTabs';
 import { SETTINGS_GROUPS } from './settingsGroups';
+import { settingsTabPages, useSecurityVisible, useSettingsMode, visibleSettingsTabs } from './settingsVisibility';
 
 export { SETTINGS_TABS } from './settingsTabs';
 import { SettingsSaveBar } from './SettingsSaveBar';
@@ -210,7 +215,7 @@ import { createRecorder } from '@/lib/controlChanges';
 import { useDirtyKey } from '@/lib/unsavedGuard';
 import { useSettingsStars } from '@/lib/settingsStars';
 import { useProductNameText } from '@/lib/useProductName';
-import { MasterOrderStatusCard, NotifyAdminsCooldownCard, RequireMfaCard } from './RegistryKeyCards';
+import { DocumentEngineSettingsCard, MasterOrderStatusCard, NotifyAdminsCooldownCard, RequireMfaCard, CallsSettings } from './RegistryKeyCards';
 import { SettingsRegistryScreen } from './SettingsRegistry';
 import { ExternalServicesSettings } from './ExternalServicesSettings';
 import { SettingsHealth } from './SettingsHealth';
@@ -258,32 +263,12 @@ export const LEGACY_SETTINGS_PATHS: Readonly<Record<string, string>> = {
   'site360-columns': 'registers/columns?register=stream:design_acq',
 };
 
-/** N-050: may the signed-in user open the security settings pages? Undefined (still loading) reads as visible, so the nav does not jump for admins; the API blocks either way. */
-function useSecurityVisible(): boolean {
-  const acc = useSecurityPagesAccess();
-  return acc.data?.may_view !== false;
-}
-
 /** N-050: a security settings page for a role that may not see it. The API answers 403 the same way; this is the UI half of the same rule. */
 function RequireSecurity({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const visible = useSecurityVisible();
   if (!visible) return <p className="card p-4 text-mute" data-testid="security-blocked">{t('settings.security_blocked')}</p>;
   return <>{children}</>;
-}
-
-/** Basic or Advanced Settings (N-051): a personal choice (ui_prefs.settings_mode). Basic hides the tabs marked `advanced`; the link shows them again. */
-function useSettingsMode() {
-  const q = useMyProfile();
-  const save = useUpdateMyProfile();
-  const toast = useToast();
-  const { t } = useTranslation();
-  const mode = (q.data?.appearance as { settings_mode?: string } | undefined)?.settings_mode === 'basic' ? 'basic' : 'advanced';
-  const set = (m: 'basic' | 'advanced') => {
-    if (!q.data) return;
-    save.mutate({ version: q.data.version, patch: { ui_prefs: { settings_mode: m } } }, { onError: () => toast(t('settings.mode_locked')) });
-  };
-  return { mode, set, busy: save.isPending };
 }
 
 function Layout() {
@@ -293,10 +278,26 @@ function Layout() {
   const productName = useProductNameText();
   const secVisible = useSecurityVisible();
   const { mode, set, busy } = useSettingsMode();
+  const prefs = useSettingsSidebar();
+  const save = useSaveSettingsSidebar();
+  const [mobileOpen, setMobileOpen] = useState(false);
   const me = useMe(true);
   const { pathname } = useLocation();
   const { tabs: changedTabs } = useChangedSections();
-  const tabs = (mode === 'basic' ? SETTINGS_TABS.filter((x) => !x.advanced) : SETTINGS_TABS).filter((tab) => tab.key !== 'security' || secVisible);
+  const sysPrefs = useSettingsPrefs();
+  const tabs = visibleSettingsTabs(mode, secVisible);
+  // C2-9: the sidebar state follows the user across devices; the mobile nav starts as a drawer (default).
+  const sidebar = sanitizeSettingsSidebar(prefs.data?.settings_sidebar);
+  const mobileCollapsed = sidebar.mobile_collapsed !== false;
+  const homeOn = sidebar.home === 'last_section';
+  const savePrefs = (next: SettingsSidebarPrefs) => {
+    if (!prefs.data || save.isPending) return;
+    save.mutate({ version: prefs.data.version, settings_sidebar: next });
+  };
+  const tabLinks = (<>
+    <NavLink to="/admin/settings/all" data-testid="settings-tab-all" className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t('settings.tab_all')}</NavLink>
+    {tabs.map((tab) => <NavLink key={tab.key} to={`/admin/settings/${tab.key}`} data-testid={`settings-tab-${tab.key}`} className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t(`settings.tab_${tab.key}`)}</NavLink>)}
+  </>);
   const body = useRef<HTMLDivElement>(null);
   const rec = useRef<ReturnType<typeof createRecorder> | null>(null);
   const dirtyKey = useDirtyKey();
@@ -319,7 +320,7 @@ function Layout() {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
       const el = e.target as HTMLElement | null;
-      if (el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))) return;
+      if (el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || el.getAttribute('role') === 'combobox')) return;
       const box = document.getElementById('settings-search-input');
       if (box) { e.preventDefault(); box.focus(); }
     };
@@ -334,10 +335,21 @@ function Layout() {
       <div className="mt-3 flex flex-col gap-4 md:flex-row">
         <aside className="carbon-settings-aside w-full shrink-0 space-y-3 self-start p-3 md:sticky md:top-4 md:w-60" data-testid="settings-aside">
           {!onHome && <SettingsSearch />}
-          <SettingsSidebar tabs={tabs} countOf={countOf} changedTabs={changedTabs} />
-          <button type="button" className="btn px-2 py-1 text-xs" data-testid="settings-mode-toggle" data-mode={mode} disabled={busy} aria-pressed={mode === 'advanced'} onClick={() => set(mode === 'basic' ? 'advanced' : 'basic')}>
-            {t(mode === 'basic' ? 'settings.mode_show_advanced' : 'settings.mode_hide_advanced')}
-          </button>
+          {mobileCollapsed && (
+            <button type="button" className="btn px-2 py-1 text-xs md:hidden" data-testid="settings-mobile-menu" aria-expanded={mobileOpen} onClick={() => setMobileOpen((v) => !v)}>
+              {t('settingsSidebar.mobile_menu')}
+            </button>
+          )}
+          <div className={mobileCollapsed ? 'hidden space-y-3 md:block' : 'space-y-3'}>
+            <SettingsSidebar tabs={tabs} countOf={countOf} changedTabs={sysPrefs.showChangedDots ? changedTabs : new Set<string>()} />
+            <button type="button" className="btn px-2 py-1 text-xs" data-testid="settings-mode-toggle" data-mode={mode} disabled={busy} aria-pressed={mode === 'advanced'} onClick={() => set(mode === 'basic' ? 'advanced' : 'basic')}>
+              {t(mode === 'basic' ? 'settings.mode_show_advanced' : 'settings.mode_hide_advanced')}
+            </button>
+            <button type="button" className="btn ms-1 px-2 py-1 text-xs" data-testid="settings-home-toggle" disabled={!prefs.data || save.isPending} aria-pressed={homeOn} onClick={() => savePrefs({ ...sidebar, home: homeOn ? 'default' : 'last_section' })}>
+              {t('settingsSidebar.home_last_section')}
+            </button>
+          </div>
+          <MobileNavDrawer open={mobileOpen && mobileCollapsed} onClose={() => setMobileOpen(false)} title={t('nav.admin.settings')}>{tabLinks}</MobileNavDrawer>
         </aside>
         <div className="carbon-settings-panel min-w-0 flex-1 space-y-3 p-4" ref={body} data-sui-bar={!onSecurity ? '' : undefined}>
           {!onSecurity && <SettingsUnsavedBanner />}
@@ -367,10 +379,29 @@ function TabFrame({ tab }: { tab: string }) {
   const me = useMe(true);
   const secVisible = useSecurityVisible();
   const { sections: changedSections } = useChangedSections();
+  const sysPrefs = useSettingsPrefs();
   const def = SETTINGS_TABS.find((x) => x.key === tab);
   const sections = (def?.sections ?? []).filter((s) => !s.adminOnly || me.data?.is_system_admin);
-  const section = useLocation().pathname.split('/')[4] ?? '';
-  const deepKey = parseSettingHash(useLocation().hash);
+  const location = useLocation();
+  const section = location.pathname.split('/')[4] ?? '';
+  // C2-9: reading-position tracking — the section just opened is marked read and remembered as the last section
+  // (best effort: a failed save never blocks the page, and an unchanged value is never sent again).
+  const prefs = useSettingsSidebar();
+  const save = useSaveSettingsSidebar();
+  const savedRef = useRef('');
+  const id = section ? `${tab}/${section}` : '';
+  useEffect(() => {
+    if (!id || !prefs.data || save.isPending) return;
+    const cur = sanitizeSettingsSidebar(prefs.data.settings_sidebar);
+    const next: SettingsSidebarPrefs = { ...cur, read: markSectionRead(cur.read, id), last_section: id };
+    const json = JSON.stringify(next);
+    if (json === JSON.stringify(cur) || json === savedRef.current) return;
+    savedRef.current = json;
+    save.mutate({ version: prefs.data.version, settings_sidebar: next });
+  }, [id, prefs.data, save]);
+  const read = sanitizeSettingsSidebar(prefs.data?.settings_sidebar).read ?? [];
+  useEffect(() => { if (section) writeLastSettingsSection(`${tab}/${section}`); }, [location.pathname, section, tab]);
+  const deepKey = parseSettingHash(location.hash);
   if (tab === 'security' && !secVisible) {
     // A deep link into a tab this role may not open shows the no-access notice and never the setting or its value.
     if (deepKey) return <SettingNoAccess />;
@@ -383,10 +414,19 @@ function TabFrame({ tab }: { tab: string }) {
     // The Security tab keeps its own controls exactly as they are: the redesign (switch look, banners, countdown) does not touch security settings.
     <div data-sui-skip={tab === 'security' ? '' : undefined} data-testid={`settings-frame-${tab}`} data-settings-section={section ? `${tab}/${section}` : tab} data-setting-key={sectionSettingKey(tab, section || null)}>
       <nav className="mb-3 flex gap-1 overflow-x-auto border-b border-line" aria-label={t(`settings.tab_${tab}`)} data-testid={`settings-tabs-${tab}`}>
-        {sections.map((s) => <NavLink key={s.key} to={`/admin/settings/${tab}/${s.key}`} data-testid={`settings-section-${tab}-${s.key}`} className="sui-tab-link">{t(`settings.section_${tab}_${s.key}`)}{changedSections.has(`${tab}/${s.key}`) && <span aria-label={t('settings.changed')} title={t('settings.changed')} data-testid={`settings-section-changed-${tab}-${s.key}`} className="ms-1 inline-block h-2 w-2 rounded-full bg-accent" />}{tab === 'screens' && s.key === 'interface' && <NewBadge feature="interface-settings" />}</NavLink>)}
+        {sections.map((s) => {
+          const sid = `${tab}/${s.key}`;
+          return (
+            <NavLink key={s.key} to={`/admin/settings/${tab}/${s.key}`} data-testid={`settings-section-${tab}-${s.key}`} className="sui-tab-link">
+              {t(`settings.section_${tab}_${s.key}`)}{read.includes(sid) && <ReadMark label={t('settingsSidebar.read')} />}{sysPrefs.showChangedDots && changedSections.has(sid) && <span aria-label={t('settings.changed')} title={t('settings.changed')} data-testid={`settings-section-changed-${tab}-${s.key}`} className="ms-1 inline-block h-2 w-2 rounded-full bg-accent" />}{tab === 'screens' && s.key === 'interface' && <NewBadge feature="interface-settings" />}
+            </NavLink>
+          );
+        })}
+        {section && <span className="ms-auto"><CopySettingLinkButton group={tab} section={section} /></span>}
       </nav>
       {section && <span className="mb-3 flex flex-wrap items-start gap-2"><StarSection id={`${tab}/${section}`} /><CopySettingLinkButton group={tab} section={section} /></span>}
       <WhereUsed id={`${tab}/${section}`} />
+      <SectionImpacts tab={tab} section={section} />
       {/* R3-6: a draft of what is typed on a Settings page, except the security tab (nothing of it is kept in the browser) */}
       {tab === 'security' ? <Outlet /> : <DraftRegion id={`settings.${tab}.${section}`} scope="settings"><Outlet /></DraftRegion>}
       <div className="mt-8"><SystemFooter surface="settings" /></div>
@@ -401,37 +441,74 @@ function LegacyRedirect({ to }: { to: string }) {
   return <Navigate to={{ pathname: `/admin/settings/${path}`, search: search || (query ? `?${query}` : ''), hash }} replace />;
 }
 
-/** The first page of Settings (review item 11): every tab with its sections, so nobody has to guess where a setting lives. System-admin-only sections are hidden from others. */
-function SettingsIndex() {
+/** All settings: every tab with its sections, grouped under its hub (Core, Experience, Administration, PMO) so the whole catalogue reads by function, not as one flat row. Every visible tab sits in exactly one hub; system-admin-only sections are hidden from others. */
+function SettingsIndex({ matchCounts }: { matchCounts?: SettingsSearchMatchCounts }) {
   const { t } = useTranslation();
   const me = useMe(true);
   const secVisible = useSecurityVisible();
   const { mode } = useSettingsMode();
   const { sections: changedSections } = useChangedSections();
-  const visible = (mode === 'basic' ? SETTINGS_TABS.filter((x) => !x.advanced) : SETTINGS_TABS).filter((tab) => tab.key !== 'security' || secVisible);
+  const values = useGroupValues();
+  const sysPrefs = useSettingsPrefs();
+  // C2-9: each group folds; the search match counts (C2-2) ride on the folded groups so folding never hides results.
+  const prefs = useSettingsSidebar();
+  const save = useSaveSettingsSidebar();
+  const sidebar = sanitizeSettingsSidebar(prefs.data?.settings_sidebar);
+  const collapsed = sidebar.collapsed ?? [];
+  const read = sidebar.read ?? [];
+  const visible = visibleSettingsTabs(mode, secVisible);
+  const isAdmin = !!me.data?.is_system_admin;
   // All settings, grouped by the functional hubs (Core, Experience, Administration, PMO): every tab card keeps its
-  // sections and deep links, listed under the one hub it belongs to instead of one flat row of 15 tabs.
+  // sections, deep links, live group value and fold state, listed under the one hub it belongs to.
   return (
     <div className="space-y-6" data-testid="settings-index">
       {SETTINGS_GROUPS.map((g) => {
         const tabs = g.tabs.map((k) => visible.find((x) => x.key === k)).filter((x): x is SettingsTab => !!x);
         if (tabs.length === 0) return null;
+        const pages = tabs.reduce((n, tab) => n + settingsTabPages(tab, isAdmin), 0);
         return (
-          <section key={g.key} className="space-y-3" aria-labelledby={`settings-index-hub-${g.key}`} data-testid={`settings-index-hub-${g.key}`}>
-            <h2 id={`settings-index-hub-${g.key}`} className="text-lg font-bold"><NavLink to={`/admin/settings/group/${g.key}`} className="hover:underline">{t(`settings.group_${g.key}`)}</NavLink></h2>
+          <section key={g.key} className="space-y-3" aria-labelledby={`settings-index-hub-${g.key}`} data-testid={`settings-index-group-${g.key}`}>
+            <h2 id={`settings-index-hub-${g.key}`} className="text-lg font-bold">
+              <NavLink to={`/admin/settings/group/${g.key}`} className="hover:underline" data-testid={`settings-index-group-link-${g.key}`}>{t(`settings.group_${g.key}`)}</NavLink>
+              <span className="ms-2 text-xs font-normal text-mute" data-testid={`settings-index-group-count-${g.key}`}>{t('settings.hub_count', { tabs: tabs.length, pages })}</span>
+            </h2>
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {tabs.map((tab) => {
-                const sections = tab.sections.filter((sec) => !sec.adminOnly || me.data?.is_system_admin);
+                const sections = tab.sections.filter((s) => !s.adminOnly || me.data?.is_system_admin);
+                const isCollapsed = collapsed.includes(tab.key);
+                const live = formatGroupValue(t, values.data?.tabs[tab.key]?.value ?? null);
                 return (
-                  <div key={tab.key} className="card space-y-2 p-4" data-testid={`settings-index-${tab.key}`}>
+                  <CollapsibleGroupCard
+                    key={tab.key}
+                    id={tab.key}
+                    testIdPrefix="settings-index"
+                    title={t(`settings.tab_${tab.key}`)}
+                    description={t(`settings.index_${tab.key}`)}
+                    matchCount={matchCounts?.[tab.key]}
+                    value={live}
+                    collapsed={isCollapsed}
+                    onToggle={() => {
+                      if (!prefs.data || save.isPending) return;
+                      save.mutate({ version: prefs.data.version, settings_sidebar: { ...sidebar, collapsed: toggleCollapsed(collapsed, tab.key) } });
+                    }}
+                  >
                     <h3 className="font-bold"><NavLink to={buildSettingDeepLink(tab.key, null)} className="hover:underline">{t(`settings.tab_${tab.key}`)}</NavLink></h3>
-                    <p className="text-xs text-mute">{t(`settings.index_${tab.key}`)}</p>
+                    {live && <p className="text-xs font-semibold" data-testid={`settings-index-${tab.key}-value`}>{live}</p>}
                     {sections.length > 0 && (
                       <ul className="flex flex-wrap gap-1">
-                        {sections.map((sec) => <li key={sec.key}><NavLink to={buildSettingDeepLink(tab.key, sec.key)} data-testid={`settings-index-${tab.key}-${sec.key}`} className="btn px-2 py-1 text-xs">{t(`settings.section_${tab.key}_${sec.key}`)}{changedSections.has(`${tab.key}/${sec.key}`) && <span aria-label={t('settings.changed')} title={t('settings.changed')} data-testid={`settings-index-changed-${tab.key}-${sec.key}`} className="ms-1 inline-block h-2 w-2 rounded-full bg-accent" />}</NavLink></li>)}
+                        {sections.map((s) => {
+                          const sid = `${tab.key}/${s.key}`;
+                          return (
+                            <li key={s.key}>
+                              <NavLink to={buildSettingDeepLink(tab.key, s.key)} data-testid={`settings-index-${tab.key}-${s.key}`} className="btn px-2 py-1 text-xs">
+                                {t(`settings.section_${tab.key}_${s.key}`)}{read.includes(sid) && <ReadMark label={t('settingsSidebar.read')} />}{sysPrefs.showChangedDots && changedSections.has(sid) && <span aria-label={t('settings.changed')} title={t('settings.changed')} data-testid={`settings-index-changed-${tab.key}-${s.key}`} className="ms-1 inline-block h-2 w-2 rounded-full bg-accent" />}
+                              </NavLink>
+                            </li>
+                          );
+                        })}
                       </ul>
                     )}
-                  </div>
+                  </CollapsibleGroupCard>
                 );
               })}
             </div>
@@ -440,6 +517,32 @@ function SettingsIndex() {
       })}
     </div>
   );
+}
+
+/** The Settings home: the last visited section when the user chose it, else the Settings home page. A hidden last section falls back to the default home. */
+function SettingsHomeRedirect() {
+  const me = useMe(true);
+  const secVisible = useSecurityVisible();
+  const prefs = useSettingsSidebar();
+  const target = resolveSettingsHome(sanitizeSettingsSidebar(prefs.data?.settings_sidebar), (id) => {
+    const [tab, section] = id.split('/');
+    const def = SETTINGS_TABS.find((x) => x.key === tab);
+    const s = def?.sections.find((x) => x.key === section);
+    if (!def || !s) return false;
+    if (s.adminOnly && !me.data?.is_system_admin) return false;
+    if (tab === 'security' && !secVisible) return false;
+    return true;
+  });
+  return target ? <Navigate to={target} replace /> : <DefaultSettingsRoute />;
+}
+
+/** The first page of Settings follows the default-page preference (migration 10182): Start and All open the index (the start page itself lands with S2-4), Last reopens the last section the user visited. */
+function DefaultSettingsRoute() {
+  const sysPrefs = useSettingsPrefs();
+  const last = readLastSettingsSection();
+  if (sysPrefs.defaultPage === 'last' && last) return <Navigate to={last} replace />;
+  if (sysPrefs.defaultPage === 'all') return <Navigate to="all" replace />;
+  return <SettingsHome />;
 }
 
 /** Settings > Access: the People screens (Users, Roles, ...) listed with what each one holds. Each opens only for people who may open it. */
@@ -472,7 +575,7 @@ export function SettingsRoutes() {
   return (
     <Routes>
       <Route element={<Layout />}>
-        <Route index element={<SettingsHome />} />
+        <Route index element={<SettingsHomeRedirect />} />
         <Route path="all" element={<SettingsIndex />} />
         <Route path="group/:g" element={<SettingsGroupPage />} />
         <Route path="ai" element={<TabFrame tab="ai" />}>
@@ -498,7 +601,7 @@ export function SettingsRoutes() {
           <Route path="calls" element={<CallsSettings />} />
           <Route path="mobile" element={<ConnectMobileSettings />} />
         </Route>
-        <Route path="identity" element={<div data-settings-section="identity" data-setting-key="identity"><span className="mb-3 block"><CopySettingLinkButton group="identity" section={null} /></span><WhereUsed id="identity" /><Identity /></div>} />
+        <Route path="identity" element={<div data-settings-section="identity" data-setting-key="identity"><span className="mb-3 block"><CopySettingLinkButton group="identity" section={null} /></span><WhereUsed id="identity" /><RowWhereUsed row="identity" /><Identity /></div>} />
         <Route path="client-setup" element={<TabFrame tab="client-setup" />}>
           <Route index element={<Navigate to="branding" replace />} />
           <Route path="branding" element={<ClientBrandingSettings />} />
@@ -506,6 +609,7 @@ export function SettingsRoutes() {
           <Route path="footer" element={<ClientFooterSettings />} />
           <Route path="import" element={<ClientSetupMigrationImport />} />
           <Route path="checklist" element={<ClientSetupChecklist />} />
+          <Route path="day0" element={<Day0Wizard />} />
         </Route>
         <Route path="screens" element={<TabFrame tab="screens" />}>
           <Route index element={<Navigate to="dashboard" replace />} />
@@ -558,12 +662,13 @@ export function SettingsRoutes() {
         <Route path="alerts" element={<TabFrame tab="alerts" />}>
           <Route index element={<Navigate to="policy" replace />} />
           <Route path="overview" element={<AlertsOverview sections={(SETTINGS_TABS.find((x) => x.key === 'alerts')?.sections ?? []).map((x) => x.key)} />} />
-          <Route path="policy" element={<><Notifications /><NotifyAdminsCooldownCard /></>} />
+          <Route path="policy" element={<><RowWhereUsed row="notifications-policy" /><Notifications /><NotifyAdminsCooldownCard /></>} />
           <Route path="threads" element={<CommentThreadsSettings />} />
           <Route path="mail" element={<><MailPolicy /><MailKinds /><EmailChannelSettings /></>} />
           <Route path="expiry" element={<ExpiryRadar />} />
           <Route path="automation" element={<AutomationCentre />} />
           <Route path="automation-flows" element={<AutomationFlows />} />
+          <Route path="sector-blueprints" element={<SectorBlueprints />} />
           <Route path="orchestration" element={<Orchestration />} />
           <Route path="outbound" element={<OutboundSettings />} />
           <Route path="inbound" element={<InboundSettings />} />
@@ -632,11 +737,12 @@ export function SettingsRoutes() {
           </Route>
         <Route path="data" element={<TabFrame tab="data" />}>
           <Route index element={<Navigate to="imports" replace />} />
-          <Route path="imports" element={<><Imports /><TemplateNoticeCard /><DuplicateRowsCard /><SiteMerge /><ContractorMerge /><HeaderAliases /><MasterOrderStatusCard /></>} />
+          <Route path="imports" element={<><Imports /><DocumentEngineSettingsCard /><TemplateNoticeCard /><DuplicateRowsCard /><SiteMerge /><ContractorMerge /><HeaderAliases /><MasterOrderStatusCard /></>} />
           <Route path="mapping" element={<TemplateMappingPanel />} />
           <Route path="historical" element={<HistoricalWaiver />} />
           <Route path="counts" element={<GecolHlcCounts />} />
           <Route path="export" element={<ExportSchedulesScreen />} />
+          <Route path="document-engine" element={<DocumentEngineSettingsCard />} />
           <Route path="bi" element={<BiFeed />} />
           <Route path="bundle" element={<SettingsBundle />} />
           <Route path="masking" element={<MaskedFields />} />
@@ -662,6 +768,7 @@ export function SettingsRoutes() {
           <Route path="pmo-path" element={<PmoPathSettings />} />
           <Route path="rollout-plan" element={<RolloutPlanSettings />} />
           <Route path="features" element={<PmoFeaturesSettings />} />
+          <Route path="system" element={<SettingsSystem />} />
           <Route path="changes" element={<ConfigChanges />} />
                   <Route path="pmo-export" element={<PmoExportSettings />} />
                   <Route path="external-services" element={<ExternalServicesSettings />} />
@@ -673,10 +780,10 @@ export function SettingsRoutes() {
         <Route path="security" element={<TabFrame tab="security" />}>
           <Route index element={<Navigate to="staff" replace />} />
           <Route path="staff" element={<RequireSecurity><StaffVisibility /></RequireSecurity>} />
-          <Route path="retention" element={<RequireSecurity><Retention /></RequireSecurity>} />
+          <Route path="retention" element={<RequireSecurity><RowWhereUsed row="retention" /><Retention /></RequireSecurity>} />
           <Route path="dlp" element={<RequireSecurity><Dlp /></RequireSecurity>} />
           <Route path="locks" element={<RequireSecurity><SecurityLocks /></RequireSecurity>} />
-          <Route path="limits" element={<RequireSecurity><OpsLimits /></RequireSecurity>} />
+          <Route path="limits" element={<RequireSecurity><RowWhereUsed row="ops-limits" /><OpsLimits /></RequireSecurity>} />
           <Route path="alerts" element={<RequireSecurity><AlertSettingsPanel /></RequireSecurity>} />
           <Route path="support" element={<RequireSecurity><SupportAccess /></RequireSecurity>} />
           <Route path="newdevice" element={<RequireSecurity><NewDeviceCode /></RequireSecurity>} />

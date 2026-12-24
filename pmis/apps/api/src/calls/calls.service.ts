@@ -114,8 +114,20 @@ export class CallsService {
     const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
     try {
-      return await this.door.rawDoorR<Record<string, unknown>>(
-        Prisma.sql`SELECT admin_set_calls_features(${JSON.stringify(b.value)}::jsonb, ${b.reason}::text, ${etag}::int) AS r`);
+      // Decision 520 guardrail 2: calls.features is declared in settings_registry (99964) and
+      // written through the one settings engine door; the PUT merges the sent keys into the
+      // shape in force, so the full clean value is what the door stores and audits.
+      const cur = await this.features();
+      const clean: Record<string, boolean> = {
+        enabled: typeof b.value.enabled === 'boolean' ? b.value.enabled : Boolean(cur.enabled),
+        video: typeof b.value.video === 'boolean' ? b.value.video : cur.video !== false,
+        direct: typeof b.value.direct === 'boolean' ? b.value.direct : cur.direct !== false,
+        channels: typeof b.value.channels === 'boolean' ? b.value.channels : cur.channels !== false,
+        meetings: typeof b.value.meetings === 'boolean' ? b.value.meetings : cur.meetings !== false,
+      };
+      await this.door.rawDoorR<Record<string, unknown>>(
+        Prisma.sql`SELECT admin_save_setting('calls.features'::text, 'global'::text, NULL::text, NULL::uuid, NULL::text, ${JSON.stringify(clean)}::jsonb, ${b.reason}::text, ${etag}::int) AS r`);
+      return await this.featuresState();
     } catch (e) {
       throw mapDbError(e) ?? e;
     }
@@ -144,10 +156,10 @@ export class CallsService {
     const enc = b.secret ? encryptSecret(this.encKey(), 'calls:server', Buffer.from(b.secret, 'utf8')) : null;
     try {
       let state = await this.door.rawDoorR<Record<string, unknown>>(
-        Prisma.sql`SELECT admin_set_calls_config(${b.url ?? null}::text, ${b.api_key ?? null}::text, ${enc}::text, ${b.clear_secret ?? false}::boolean, ${b.reason}::text, ${etag}::int) AS r`);
+        Prisma.sql`SELECT calls_config_save(${b.url ?? null}::text, ${b.api_key ?? null}::text, ${enc}::text, ${b.clear_secret ?? false}::boolean, ${b.reason}::text, ${etag}::int) AS r`);
       if (b.mode && b.mode !== state.mode) {
         state = await this.door.rawDoorR<Record<string, unknown>>(
-          Prisma.sql`SELECT admin_set_calls_mode(${b.mode}::text, ${b.reason}::text, ${Number(state.version)}::int) AS r`);
+          Prisma.sql`SELECT calls_mode_save(${b.mode}::text, ${b.reason}::text, ${Number(state.version)}::int) AS r`);
       }
       return { ...state, embedded_available: this.embedded() !== null, turn_available: !!this.config.livekitEmbedded?.turnUrl };
     } catch (e) {

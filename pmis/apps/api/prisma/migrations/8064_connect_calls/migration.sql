@@ -8,7 +8,7 @@
 -- ---------------------------------------------------------------------------------------------------------------------
 INSERT INTO public.settings (key, value, description, updated_at)
 VALUES ('calls.features', '{"enabled": false}'::jsonb,
-        'Calls (8064): voice, video and group calls in Connect and their options. Changed only through admin_set_calls_features.', now())
+        'Calls (8064): voice, video and group calls in Connect and their options. Changed only through the one settings engine door (admin_save_setting, decision 520).', now())
 ON CONFLICT (key) DO NOTHING;
 
 -- The central settings registry (9639) declares this key where it already exists (an existing database
@@ -19,7 +19,7 @@ BEGIN
   IF to_regclass('public.settings_registry') IS NOT NULL THEN
     INSERT INTO public.settings_registry
       (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
-      ('calls.features', 'connect', 'object', '{"enabled": false}'::jsonb, 'admin_set_calls_features', '/settings/connect/calls', 'Voice, video and group calls in Connect over LiveKit (migration 8064). Off by default.',
+      ('calls.features', 'connect', 'object', '{"enabled": false}'::jsonb, 'admin_save_setting', '/settings/connect/calls', 'Voice, video and group calls in Connect over LiveKit (migration 8064). Off by default.',
        'calls in Connect (8064): key seeded by this carrier, declared with its seed default', now(), ARRAY['global'], '{"required_keys":["enabled"]}'::jsonb, '{"control":"json","section":"connect/calls","label_en":"Calls","label_ar":"المكالمات","order":113}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/connect/calls","en":"Calls settings screen","ar":"شاشة إعدادات المكالمات"}]'::jsonb)
     ON CONFLICT (key) DO NOTHING;
   END IF;
@@ -62,34 +62,6 @@ BEGIN
               AND (public.app_actor_is_system_admin() OR public.app_actor_region_filter('admin.settings', 'edit') IS NULL));
 END $$;
 
-CREATE OR REPLACE FUNCTION public.admin_set_calls_features(p_value jsonb, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE cur jsonb; clean jsonb; before jsonb;
-BEGIN
-  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
-  IF NOT (coalesce(public.app_actor_is_admin('admin.settings', 'edit'), false)
-          AND (public.app_actor_is_system_admin() OR public.app_actor_region_filter('admin.settings', 'edit') IS NULL)) THEN
-    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only a System Admin or an all-regions delegate of admin.settings changes the call settings.'));
-  END IF;
-  IF p_reason IS NULL OR btrim(p_reason) = '' OR char_length(btrim(p_reason)) < 3 THEN
-    PERFORM public.wf_err('reason_required', jsonb_build_object('detail', 'A reason is required.'));
-  END IF;
-  IF p_version IS NOT NULL AND p_version <> public.settings_etag('calls.features') THEN
-    PERFORM public.wf_err('precondition_failed', jsonb_build_object('detail', 'The call settings changed since they were read.'));
-  END IF;
-  cur := public.calls_features();
-  before := cur;
-  -- merge the sent keys into the shape in force (the PUT merges, it does not replace)
-  clean := cur;
-  IF p_value ? 'enabled' THEN clean := jsonb_set(clean, '{enabled}', to_jsonb(coalesce((p_value ->> 'enabled')::boolean, false))); END IF;
-  IF p_value ? 'video' THEN clean := jsonb_set(clean, '{video}', to_jsonb(coalesce((p_value ->> 'video')::boolean, true))); END IF;
-  IF p_value ? 'direct' THEN clean := jsonb_set(clean, '{direct}', to_jsonb(coalesce((p_value ->> 'direct')::boolean, true))); END IF;
-  IF p_value ? 'channels' THEN clean := jsonb_set(clean, '{channels}', to_jsonb(coalesce((p_value ->> 'channels')::boolean, true))); END IF;
-  IF p_value ? 'meetings' THEN clean := jsonb_set(clean, '{meetings}', to_jsonb(coalesce((p_value ->> 'meetings')::boolean, true))); END IF;
-  UPDATE public.settings SET value = clean, updated_by = public.app_actor(), updated_at = clock_timestamp() WHERE key = 'calls.features';
-  PERFORM public.log_audit_write('calls_features_update', 'setting', 'calls.features', before, clean, btrim(p_reason));
-  RETURN public.calls_features_state();
-END $$;
 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 2. Tables: the call ledger and the single-row server configuration
@@ -145,7 +117,7 @@ BEGIN
     'version', c.version, 'updated_at', c.updated_at, 'updated_by', coalesce(public.wfe_user_ref(c.updated_by), 'null'::jsonb));
 END $$;
 
-CREATE OR REPLACE FUNCTION public.admin_set_calls_config(p_url text, p_api_key text, p_secret_enc text, p_clear_secret boolean, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
+CREATE OR REPLACE FUNCTION public.calls_config_save(p_url text, p_api_key text, p_secret_enc text, p_clear_secret boolean, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE cur public.connect_calls_config%ROWTYPE; before jsonb;
 BEGIN
@@ -317,8 +289,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.connect_calls_config TO pmis_defi
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['calls_features()', 'calls_open()', 'calls_features_state()', 'admin_set_calls_features(jsonb,text,integer)',
-    'calls_config_json()', 'admin_set_calls_config(text,text,text,boolean,text,integer)', 'calls_config_for_token()',
+  FOREACH f IN ARRAY ARRAY['calls_features()', 'calls_open()', 'calls_features_state()',
+    'calls_config_json()', 'calls_config_save(text,text,text,boolean,text,integer)', 'calls_config_for_token()',
     'call_is_visible(text,uuid)', 'call_live_for(text,uuid)', 'call_start(text,uuid)', 'call_join(uuid)', 'call_end(uuid)', 'call_state(uuid)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);

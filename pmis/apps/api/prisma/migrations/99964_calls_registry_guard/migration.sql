@@ -13,7 +13,7 @@ SELECT set_config('app.region_ids', '*', true);
 
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
-  ('calls.features', 'connect', 'object', '{"enabled": false}'::jsonb, 'admin_set_calls_features', '/settings/connect/calls', 'Voice, video and group calls in Connect over LiveKit (migration 8064). Off by default.',
+  ('calls.features', 'connect', 'object', '{"enabled": false}'::jsonb, 'admin_save_setting', '/settings/connect/calls', 'Voice, video and group calls in Connect over LiveKit (migration 8064). Off by default.',
    'calls registry guard (99964): key seeded by 8064 before the settings registry, declared with its seed default', now(), ARRAY['global'], '{"required_keys":["enabled"]}'::jsonb, '{"control":"json","section":"connect/calls","label_en":"Calls","label_ar":"المكالمات","order":113}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/connect/calls","en":"Calls settings screen","ar":"شاشة إعدادات المكالمات"}]'::jsonb)
 ON CONFLICT (key) DO NOTHING;
 

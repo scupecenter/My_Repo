@@ -6,7 +6,7 @@ import { api } from '@/api/client';
 import { renderApp, signIn } from '@/test/utils';
 import { Messages } from './Messages';
 import { CallPage } from './CallPage';
-import { CallsSettings } from './settings/CallsSettings';
+import { CallsSettings } from './settings/RegistryKeyCards';
 
 // Calls (0.15.8064, migration 8064): voice, video and group calls in Connect over LiveKit. The mock module is OFF by
 // default; a test turns it on through the real mock door. livekit-client is stubbed: the jsdom build has no WebRTC.
