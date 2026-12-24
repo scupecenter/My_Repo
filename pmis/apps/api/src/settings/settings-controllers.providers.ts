@@ -78,6 +78,7 @@ import { InboundAdminController } from './inbound-admin.controller';
 import { ErpAdminController } from './erp-admin.controller';
 import { ExternalSettingsController } from './external-settings.controller';
 import { SlackSettingsController } from './slack-settings.controller';
+import { SlackAdminController } from './slack-admin.controller';
 import { TeamsSettingsController } from './teams-settings.controller';
 import { ZoomSettingsController } from './zoom-settings.controller';
 import { GoogleMeetSettingsController } from './google-meet-settings.controller';
