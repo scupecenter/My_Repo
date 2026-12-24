@@ -21,8 +21,8 @@ import {
  */
 const root = join(__dirname, '..', '..', '..');
 const migration = readFileSync(
-  join(__dirname, '..', 'prisma', 'migrations', '99969_contractors_gateway_automation', 'migration.sql'), 'utf8');
-const mirror = readFileSync(join(root, 'db', 'sql', '99969_contractors_gateway_automation.sql'), 'utf8');
+  join(__dirname, '..', 'prisma', 'migrations', '999691_contractors_gateway_automation', 'migration.sql'), 'utf8');
+const mirror = readFileSync(join(root, 'db', 'sql', '999691_contractors_gateway_automation.sql'), 'utf8');
 const service = readFileSync(join(__dirname, '..', 'src', 'contractors', 'gateway-automation.service.ts'), 'utf8');
 const tower = readFileSync(join(__dirname, '..', 'src', 'automation-tower', 'automation-tower.service.ts'), 'utf8');
 const e2e = readFileSync(join(root, 'apps', 'web', 'e2e', 'contractors-gateway.spec.ts'), 'utf8');

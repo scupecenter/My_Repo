@@ -305,7 +305,7 @@ export const GATEWAY_SETTINGS_DEFAULTS: GatewaySettings = {
   sensitive_requires_qa: true,
 };
 
-/** Registry keys (one declaration per key, migration 99969). */
+/** Registry keys (one declaration per key, migration 999691). */
 export const GATEWAY_SETTING_KEYS = {
   enabled: 'portal.enabled',
   unlock_trigger: 'portal.unlock_trigger',

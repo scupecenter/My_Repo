@@ -6,7 +6,7 @@
   (`automation_emit_event`, 4297/4298): canonical dedupe, echo guard, ordering,
   retry and dead-letter are the outbox's, not a new queue.
 - Automatic routing by specialization: QC/Acceptance/Snag to `QC_GENERAL`,
-  sensitive work to `QA_ASSURANCE` (seeded in migration 99969), CW dates to
+  sensitive work to `QA_ASSURANCE` (seeded in migration 999691), CW dates to
   `CW_TL`, TE dates to `TE_TL`, financial/IPC to `FIN_ADVISOR` + `PM`.
 - Rejection loop preserves the rejected version with its mandatory reason and
   reopens a new working version; reminder/escalation/access-expiry planning is
