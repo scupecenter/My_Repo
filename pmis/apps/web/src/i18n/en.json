@@ -20525,6 +20525,7 @@
     "review_decide": "Record decision"
   },
   "pmoGovernance": {
+    "authority_matrix": "Authority & Tolerance Matrix (JSON: per decision kind approver, recommender, notify roles, financial and time tolerance)",
     "title": "PMO governance and value",
     "note": "Business-case appraisal, readiness gate, gate assurance, decision register, workforce, goals alignment and reprioritization. Off by default; an admin only chooses, activates and adds data.",
     "enabled": "Enable PMO governance",
