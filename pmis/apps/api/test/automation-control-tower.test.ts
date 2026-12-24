@@ -7,6 +7,9 @@ import {
 } from '../src/automation-tower/engine-adapters';
 import { classifyConnector, classifyJob, healthWord, shouldNotify } from '../src/automation-tower/silent-failure';
 import { JOB_REGISTRY_CODES } from '../src/jobs/job-gate';
+import {
+  engineConflictPolicy, engineDispatchPlan, parseEngineConflictSettings, resolveEngineConflicts,
+} from '../src/jobs/event-coverage-registry';
 
 const now = new Date('2026-12-23T12:00:00Z');
 const hoursAgo = (h: number) => new Date(now.getTime() - h * 3_600_000).toISOString();
@@ -113,5 +116,47 @@ describe('silent failure classification (99962)', () => {
     expect(mig).not.toContain('admin_set_automation_tower');
     expect(mig).toContain("'admin_save_setting'");
     expect(mig).toContain('automation.control_tower');
+  });
+});
+
+describe('engine conflict runtime completeness (item 29 acceptance)', () => {
+  it('tower master switch suppresses all four engines in plan, policy and parse', () => {
+    const settings = parseEngineConflictSettings(normalizeTowerSettings({ enabled: false }));
+    expect(settings.masterEnabled).toBe(false);
+    const plan = engineDispatchPlan(settings);
+    expect(plan.order).toEqual([]);
+    expect(plan.suppressed).toEqual(['link_triggers', 'derive_rules', 'automation_flows', 'alert_rules']);
+    expect(plan.audit.every((a) => a.decision === 'suppressed' && a.reason === 'disabled')).toBe(true);
+    expect(engineConflictPolicy(settings).accepted).toEqual([]);
+    expect(parseEngineConflictSettings({ enabled: false })).toEqual({ masterEnabled: false });
+    expect(parseEngineConflictSettings({ enabled: 'off' })).toEqual({});
+  });
+
+  it('equal priorities keep canonical order; conflicting field claimed once, echo fires once', () => {
+    const tied = engineDispatchPlan({ priority: {
+      link_triggers: 10, derive_rules: 10, automation_flows: 10, alert_rules: 10 } });
+    expect(tied.order).toEqual(['link_triggers', 'derive_rules', 'automation_flows', 'alert_rules']);
+    const r = resolveEngineConflicts([
+      { engine: 'automation_flows', target: 'rec1', field: 'due', value: '2027-02-01', refId: 'f1' },
+      { engine: 'link_triggers', target: 'rec1', field: 'due', value: '2027-01-01', refId: 'l1' },
+      { engine: 'derive_rules', target: 'rec1', field: 'due', value: '2027-03-01', refId: 'd1' },
+      { engine: 'alert_rules', target: 'rec1', field: 'due', value: 'notice', refId: 'a1' },
+      { engine: 'alert_rules', target: 'rec1', field: 'due', value: 'notice', refId: 'a2' },
+      { engine: 'automation_flows', target: 'rec2', field: 'due', value: '2027-02-01', refId: 'f2' },
+    ]);
+    expect(r.accepted.map((x) => x.refId)).toEqual(['l1', 'f2', 'a1']);
+    expect(r.audit.filter((a) => a.decision === 'suppressed').map((a) => [a.refId, a.reason, a.winnerRefId]))
+      .toEqual([['d1', 'conflict', 'l1'], ['f1', 'conflict', 'l1'], ['a2', 'duplicate', null]]);
+  });
+
+  it('runtime doors really pass through the resolver: retry gate, pending fires, fail-closed settings', () => {
+    const tower = readFileSync(join(__dirname, '../src/automation-tower/automation-tower.service.ts'), 'utf8');
+    expect(tower).toContain('engineDispatchPlan(parseEngineConflictSettings(await this.cfg()))');
+    expect(tower).toContain('suppressed: true');
+    expect(tower).toContain('engine_dispatch_plan: engineDispatchPlan(parseEngineConflictSettings(settings))');
+    const flows = readFileSync(join(__dirname, '../src/jobs/automation-flows.service.ts'), 'utf8');
+    expect(flows).toContain('resolveEngineConflicts(pendingReactions)');
+    const jobs = readFileSync(join(__dirname, '../src/jobs/jobs.service.ts'), 'utf8');
+    expect(jobs).toContain('engineDispatchPlan({ masterEnabled: false })');
   });
 });

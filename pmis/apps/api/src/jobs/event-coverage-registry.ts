@@ -52,7 +52,7 @@ export const AUTOMATION_ENGINE_PRIORITY = [
 ] as const;
 export type AutomationEngine = typeof AUTOMATION_ENGINE_PRIORITY[number]['engine'];
 export interface EngineReaction { engine: AutomationEngine; target: string; field?: string | null; value?: unknown; refId: string }
-export interface EngineConflictSettings { enabled?: Partial<Record<AutomationEngine, boolean>>; priority?: Partial<Record<AutomationEngine, number>> }
+export interface EngineConflictSettings { masterEnabled?: boolean; enabled?: Partial<Record<AutomationEngine, boolean>>; priority?: Partial<Record<AutomationEngine, number>> }
 export interface EngineConflictAudit { refId: string; engine: AutomationEngine; target: string; field: string | null; decision: 'accepted' | 'suppressed'; reason: 'priority' | 'conflict' | 'duplicate' | 'disabled'; winnerRefId: string | null }
 /**
  * One deterministic conflict resolution for reactions of the four engines to
@@ -69,14 +69,16 @@ export function resolveEngineConflicts(
   settings: EngineConflictSettings = {},
 ): { accepted: EngineReaction[]; suppressed: EngineReaction[]; audit: EngineConflictAudit[] } {
   const order = new Map(AUTOMATION_ENGINE_PRIORITY.map((e) => [e.engine, settings.priority?.[e.engine] ?? e.priority]));
-  const sorted = [...reactions].sort((a, b) => (order.get(a.engine)! - order.get(b.engine)!) || a.refId.localeCompare(b.refId));
+  const canonical = new Map(AUTOMATION_ENGINE_PRIORITY.map((e, i) => [e.engine, i]));
+  const sorted = [...reactions].sort((a, b) => (order.get(a.engine)! - order.get(b.engine)!)
+    || (canonical.get(a.engine)! - canonical.get(b.engine)!) || a.refId.localeCompare(b.refId));
   const claimed = new Map<string, string>();
   const seen = new Set<string>();
   const accepted: EngineReaction[] = []; const suppressed: EngineReaction[] = []; const audit: EngineConflictAudit[] = [];
   for (const r of sorted) {
     const field = r.field ?? null;
     const base = { refId: r.refId, engine: r.engine, target: r.target, field };
-    if (settings.enabled?.[r.engine] === false) {
+    if (settings.masterEnabled === false || settings.enabled?.[r.engine] === false) {
       suppressed.push(r); audit.push({ ...base, decision: 'suppressed', reason: 'disabled', winnerRefId: null }); continue;
     }
     const dupeKey = `${r.engine}|${r.target}|${field ?? ''}|${JSON.stringify(r.value ?? null)}`;
@@ -104,9 +106,12 @@ export function resolveEngineConflicts(
  * every engine enabled, exactly the tower defaults.
  */
 export function parseEngineConflictSettings(raw: unknown): EngineConflictSettings {
-  const engines = (raw && typeof raw === 'object'
-    ? (raw as Record<string, unknown>).engines : null) as Record<string, unknown> | null;
-  if (!engines || typeof engines !== 'object') return {};
+  const root = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  // The tower master switch: off suppresses every engine, exactly as the
+  // per-engine switch suppresses one. Absent/malformed keeps the default on.
+  const master = typeof root.enabled === 'boolean' ? { masterEnabled: root.enabled } : {};
+  const engines = root.engines as Record<string, unknown> | null;
+  if (!engines || typeof engines !== 'object') return master;
   const enabled: Partial<Record<AutomationEngine, boolean>> = {};
   const priority: Partial<Record<AutomationEngine, number>> = {};
   for (const e of AUTOMATION_ENGINE_PRIORITY) {
@@ -118,7 +123,7 @@ export function parseEngineConflictSettings(raw: unknown): EngineConflictSetting
       priority[e.engine] = Math.min(999, Math.max(1, Math.trunc(s.priority)));
     }
   }
-  return { enabled, priority };
+  return { ...master, enabled, priority };
 }
 
 /**

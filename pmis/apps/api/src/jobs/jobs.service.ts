@@ -196,8 +196,9 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         // executed, and a settings reprioritisation reorders the steps.
         // Canonical order: link proposals, derived values (write-time in
         // the database, no daily step), automation actions, then alert
-        // notifications. A settings read failure falls back to the
-        // canonical plan; it never blocks the daily run.
+        // notifications. A settings read failure suppresses the engine
+        // pass (fail-closed: an engine switched off in the tower must never
+        // execute on a settings error); the rest of the daily run continues.
         const plan = await this.enginePlan();
         result.engineDispatch = plan.order;
         if (plan.suppressed.length > 0) {
@@ -712,15 +713,16 @@ Open the app or reply to this email to answer.
 
   /** Item 29: the resolved daily engine plan under the live tower
    * settings (automation_tower_cfg, the same door the Control Tower
-   * reads). Never throws: an unreadable settings row yields the
-   * canonical priority plan with every engine enabled. */
+   * reads). Never throws, fail-closed: unreadable settings suppress every
+   * engine in this pass instead of running one an admin switched off. */
   private async enginePlan(): Promise<ReturnType<typeof engineDispatchPlan>> {
     try {
       const rows = await this.db.client.$queryRaw<{ j: unknown }[]>`SELECT automation_tower_cfg() AS j`;
       return engineDispatchPlan(parseEngineConflictSettings(rows[0]?.j));
     } catch (e) {
-      this.log.warn(`engine dispatch settings unreadable, canonical order used: ${e instanceof Error ? e.message.split('\n')[0] : 'failed'}`);
-      return engineDispatchPlan();
+      this.log.warn(`engine dispatch settings unreadable, engines suppressed: ${e instanceof Error ? e.message.split('\n')[0] : 'failed'}`);
+      await this.syslog.write('error', 'engine dispatch suppressed: tower settings unreadable', {});
+      return engineDispatchPlan({ masterEnabled: false });
     }
   }
 
