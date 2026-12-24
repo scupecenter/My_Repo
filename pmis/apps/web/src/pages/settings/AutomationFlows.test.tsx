@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
-import { renderApp, signIn, pickSelect } from '@/test/utils';
+import { renderApp, signIn, pickSelect, readSelectOptions } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
 /** Settings, Alerts, Automations (I-1 stage 1, 0.15.4297, migration 4297): trigger + conditions + actions; the reused alert kinds and link triggers are read through. */
@@ -52,11 +52,11 @@ describe('Settings, automation flows', () => {
     expect(screen.getByTestId('am-rule-starter-idle-entry')).toHaveTextContent('All registers');
     expect(screen.getByTestId('am-rule-starter-idle-entry')).toHaveTextContent('entry holders');
     await u.click(screen.getByTestId('am-new'));
-    const kind = screen.getByTestId('am-kind') as HTMLSelectElement;
-    expect([...kind.options].map((o) => o.value)).toContain('version_created');
-    await u.selectOptions(kind, 'version_created');
-    const register = screen.getByTestId('am-register') as HTMLSelectElement;
-    expect([...register.options].map((o) => o.value)).toContain('');
+    const kind = screen.getByTestId('am-kind');
+    expect((await readSelectOptions(u, kind)).map((o) => o.value)).toContain('version_created');
+    await pickSelect(u, kind, 'version_created');
+    const register = screen.getByTestId('am-register');
+    expect((await readSelectOptions(u, register)).map((o) => o.value)).toContain('');
     expect(register).toHaveTextContent('All registers');
   });
 
