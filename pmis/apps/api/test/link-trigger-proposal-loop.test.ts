@@ -78,8 +78,7 @@ describe('link-trigger proposal loop (99964)', () => {
     // proposed value, made by the approver (what RegistersService does)
     const made = (await db.query(
       `INSERT INTO register_records (entity_id, register_key, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, created_by, supersedes_id, version_no, data)
-       VALUES ($1, $2, $3, $4, false, false, 'entry', 1, 3, 0, $5, $6,
-               (SELECT coalesce(max(version_no), 0) + 1 FROM register_records WHERE entity_id = $1), $7::jsonb) RETURNING id`,
+       VALUES ($1, $2, $3, $4, false, false, 'entry', 1, 3, 0, $5, $6, 2, $7::jsonb) RETURNING id`,
       [target.entity_id, p.target_register, site.id, REGION, adminId, target.id,
        JSON.stringify({ code: 'LPL-T1', [p.target_field]: 'new' })])).rows[0];
     await db.query(`SELECT link_trigger_proposal_close($1::uuid, 'applied'::text, $2::uuid) AS j`, [open[0]!.id, made.id]);
