@@ -183,8 +183,10 @@ describe('SSO identity completion (9633)', () => {
       .send({ identifier: `nobody-${TAG}@example.test`, password: user.password });
     expect(wrong.status).toBe(401);
     expect(unknown.status).toBe(401);
-    expect(wrong.body).toEqual(login.body);
-    expect(unknown.body).toEqual(login.body);
+    // Identical apart from the per-request request_id correlation field.
+    const sansRequestId = (b: Record<string, unknown>) => ({ ...b, request_id: undefined });
+    expect(sansRequestId(wrong.body)).toEqual(sansRequestId(login.body));
+    expect(sansRequestId(unknown.body)).toEqual(sansRequestId(login.body));
     const unlinked = await makeUser(db);
     const localOk = await request(app.getHttpServer()).post(`${API}/auth/local/login`)
       .send({ identifier: unlinked.email, password: unlinked.password });
