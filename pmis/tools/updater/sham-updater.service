@@ -1,0 +1,20 @@
+[Unit]
+Description=Sham EPM on-prem pull updater host service (outside the API)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+EnvironmentFile=/etc/sham/updater.env
+ExecStart=/usr/bin/node /opt/sham/current/pmis/tools/updater/updater.mjs serve
+Restart=on-failure
+RestartSec=5
+# The updater owns the installation tree and backups; nothing else.
+ProtectSystem=strict
+ReadWritePaths=/opt/sham /var/backups/sham
+PrivateTmp=true
+NoNewPrivileges=false
+
+[Install]
+WantedBy=multi-user.target

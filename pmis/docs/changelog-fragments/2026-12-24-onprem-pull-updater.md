@@ -1,0 +1,1 @@
+- On-prem pull updater + independent host service (99967): signed manifest/artifact pull or one air-gapped bundle, Ed25519 + SHA-256 + anti-rollback, compatibility checks, database + files backup, Expand-Migrate-Contract, /health gate, automatic rollback with restore, audit ledger; updater.* settings off by default in Settings > Security > Updates.

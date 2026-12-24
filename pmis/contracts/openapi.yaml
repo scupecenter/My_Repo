@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: Telecom Site Delivery Workspace EPM API
-  version: 0.15.12701
+  version: 0.15.99967
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.99967 (2026-12-24, migration 99967, mirror `db/sql/99967_onprem_pull_updater.sql`): on-prem pull updater + independent host service (items 118-129 carrier 1): signed manifest/artifact pull or one air-gapped .shamupd file, Ed25519 + SHA-256 + anti-rollback, Node/PostgreSQL/disk compatibility, database + files backup, Expand-Migrate-Contract, /health gate, automatic rollback with restore, audit ledger; updater.* settings (mode off, air-gapped off, backup required by default), admin command queue and token-hash host claim/report doors. Additive.
     - 0.15.12701 (2026-12-23, migration 12701, mirror `db/sql/12701_auto02_04_automation_suite.sql`): AUTO-02 predictive SLA alerts (configurable lead hours, default 48/24, PTW/HSE/DLP/PMO-gate sources, existing Teams/Slack/in-app channels, signed single-use one-tap approval), AUTO-03 zero-touch signed compliance PDF packs on committee/stage-gate/project-closure decisions (minutes, attendance, decision, approval chain, audit), AUTO-04 nightly PMIS/ERP/Jira reconciliation reported only on difference. All off by default, settings in Settings > Alerts > Automation suite, Jira token sealed write-only. Additive.
     - 0.15.10140 (2026-12-22): Report visibility (migration 10140, mirror `db/sql/10140_report_visibility.sql`). Additive. Role visibility + PMO-type depth + single-engine reconciliation: `GET /reports/visibility` (memberships with per-portfolio depth, live type profile, role depths), `GET /reports/visibility/depth`, `GET /reports/visibility/reconciliation`, `POST /reports/visibility/reconciliation/runs`, `POST /reports/visibility/reconciliation/register`, `PUT /reports/visibility/roles/{level}`, `POST /reports/visibility/members`, `GET /reports/visibility/metrics/{key}/value` (the one PMO-09 dictionary door). New schemas ReportVisibility, PmoTypeDepth, RoleDepth, ReconciliationItem, ReconcileResult.
     - 0.15.99995 (2026-12-22, migration 99981, mirror `db/sql/99981_durable_job_queue.sql`): the one durable job engine on PostgreSQL, no Redis: `durable_jobs` queue with atomic FOR UPDATE SKIP LOCKED claim across worker processes, transactional enqueue with a unique (queue, idempotency_key), lease + heartbeat + claim-token fencing, restart recovery on lease expiry, exponential-backoff retry, dead letter with audit, admin alert and audited requeue, pg_notify wake-up with polling fallback, job_registry code durable_jobs seeded ON. No new path, operation, permission key or role; the existing loops keep their doors.
@@ -30799,6 +30800,91 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/updater:
+    get:
+      tags: [settings]
+      operationId: getUpdater
+      summary: On-prem pull updater settings, commands and runs (0.15.99967)
+      description: Admin only. updater.mode is off by default; air-gapped import is off; a verified backup is required by default.
+      x-db-path: updater_state_json
+      responses:
+        '200': {description: Updater state., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/updater/settings:
+    put:
+      tags: [settings]
+      operationId: setUpdaterSettings
+      summary: Save updater.* settings through the settings-engine door (step-up, reason, audited) (0.15.99967)
+      x-step-up: true
+      x-db-path: admin_save_setting
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: Saved., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/updater/commands:
+    post:
+      tags: [settings]
+      operationId: createUpdaterCommand
+      summary: Queue a check, apply or air-gapped import command for the host service (step-up, reason, audited) (0.15.99967)
+      x-step-up: true
+      x-db-path: updater_command_create
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '201': {description: Queued., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/updater/host-token:
+    post:
+      tags: [settings]
+      operationId: rotateUpdaterHostToken
+      summary: Rotate the updater host token, shown once, stored only as SHA-256 (System Admin, step-up) (0.15.99967)
+      x-step-up: true
+      x-db-path: updater_host_token_set
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: New token, shown once., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/updater/host/claims:
+    post:
+      tags: [settings]
+      operationId: claimUpdaterCommand
+      summary: Host service claims the next pending updater command (bearer token hash door) (0.15.99967)
+      security: []
+      x-db-path: updater_host_claim
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: Command and settings, or command null., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/updater/host/reports:
+    post:
+      tags: [settings]
+      operationId: reportUpdaterRun
+      summary: Host service reports an updater run result (bearer token hash door) (0.15.99967)
+      security: []
+      x-db-path: updater_host_report
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: Recorded run., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/guest-access:
     get:
       tags: [settings]

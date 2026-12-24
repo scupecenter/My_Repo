@@ -346,6 +346,14 @@ let cmActivation = { google_services_configured: false, ios_certificate_configur
 let cmBuild = { enabled: false, owner: '', repo: '', ref: 'main', server_url: '', android_workflow: 'mobile-android.yml', ios_workflow: 'mobile-ios.yml', token_configured: false, can_edit: true };
 const cmPushKeysView = () => ({ ...settingsState.cmPushKeys, ...cmActivation });
 
+const updaterState = {
+  settings: { mode: 'off', feed_url: '', maintenance_window: { enabled: false, days: [] as number[], start: '02:00', end: '04:00', timezone: 'UTC' },
+    require_backup: true, airgapped: false, channel: 'stable', auto_rollback: true, health_url: 'http://127.0.0.1:3000/api/v1/health' },
+  host_token_set: false,
+  commands: [] as { id: string; kind: string; status: string; reason: string; created_at: string; finished_at: string | null }[],
+  runs: [] as { id: string; version: string | null; status: string; backup_dir: string | null; created_at: string }[],
+};
+const updaterView = () => ({ settings: updaterState.settings, can_edit: true, host_token_set: updaterState.host_token_set, commands: updaterState.commands, runs: updaterState.runs });
 export const settingsHandlers = [
   // Engine package H (9930-9934): settings screen status and registries, off by default.
   http.get(`${B}/engines/status`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ search: { settings: { enabled: false }, corpora: 0, entries: 0 }, scoring: { settings: { enabled: false }, profiles: 0, history: 0 }, contract: { settings: { enabled: false }, schemas: 0 }, labels: { settings: { enabled: false }, labels: 0, missing_arabic: 0 }, attachments: { settings: { enabled: false }, profiles: 0, attachments: 0 }, can_write: isAdmin() }); }),
@@ -2735,6 +2743,38 @@ export const settingsHandlers = [
     r.revoked = true; r.revoked_at = new Date().toISOString();
     return HttpResponse.json(supportDto(r));
   }),
+
+  // ------------------------------------------------------------------ 0.15.99967: on-prem pull updater
+  http.get(`${B}/settings/updater`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(updaterView()); }),
+  http.put(`${B}/settings/updater/settings`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ settings?: Record<string, unknown>; reason?: string } & Record<string, unknown>>(request);
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (!stepUpValid()) return stepUp();
+    Object.assign(updaterState.settings, b.settings ?? {});
+    return HttpResponse.json(updaterView());
+  }),
+  http.post(`${B}/settings/updater/commands`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ kind?: string; reason?: string } & Record<string, unknown>>(request);
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (!stepUpValid()) return stepUp();
+    if (b.kind !== 'import' && updaterState.settings.mode === 'off') return problem(409, 'invalid_transition', 'updater.mode is off');
+    if (b.kind === 'import' && !updaterState.settings.airgapped) return problem(409, 'invalid_transition', 'updater.airgapped is off');
+    const row = { id: `uc-${updaterState.commands.length + 1}`, kind: b.kind ?? 'check', status: 'pending', reason: b.reason ?? '', created_at: new Date().toISOString(), finished_at: null };
+    updaterState.commands.unshift(row);
+    return HttpResponse.json(row, { status: 201 });
+  }),
+  http.post(`${B}/settings/updater/host-token`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string } & Record<string, unknown>>(request);
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (!stepUpValid()) return stepUp();
+    updaterState.host_token_set = true;
+    return HttpResponse.json({ token: 'a'.repeat(64), note: 'Shown once.' });
+  }),
+  http.post(`${B}/settings/updater/host/claims`, () => HttpResponse.json({ command: null, settings: updaterState.settings })),
+  http.post(`${B}/settings/updater/host/reports`, () => HttpResponse.json({ id: 'ur-1', status: 'available', version: null })),
 
   // ------------------------------------------------------------------ 0.15.730: guest access (System Admin only)
   http.get(`${B}/settings/guest-access`, () => { const g = needAdmin(); if (g) return g; const j = guestView(); return HttpResponse.json(j, tag(j.version)); }),

@@ -1669,6 +1669,12 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/me/api-tokens'],
   ['post', '/me/api-tokens/:id/revoke'],
   // Contract 0.15.191 (migration 0291; apps/api: security): support access (Settings, Security, Support access).
+  ['get', '/settings/updater'],
+  ['put', '/settings/updater/settings'],
+  ['post', '/settings/updater/commands'],
+  ['post', '/settings/updater/host-token'],
+  ['post', '/settings/updater/host/claims'],
+  ['post', '/settings/updater/host/reports'],
   ['get', '/settings/support-access'],
   ['put', '/settings/support-access'],
   ['get', '/support-access'],

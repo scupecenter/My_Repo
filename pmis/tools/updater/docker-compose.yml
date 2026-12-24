@@ -1,0 +1,10 @@
+services:
+  updater:
+    build: .
+    restart: unless-stopped
+    env_file: /etc/sham/updater.env
+    ports:
+      - "127.0.0.1:8791:8791"
+    volumes:
+      - /opt/sham:/opt/sham
+      - /var/backups/sham:/var/backups/sham
