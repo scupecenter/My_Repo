@@ -40880,6 +40880,43 @@ paths:
         '200': {description: The generated defaults rows., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/engine/matrix:
+    get:
+      tags: [settings]
+      operationId: getSettingsKeyMatrix
+      summary: The settings key matrix, generated from the registry (99990)
+      description: |
+        Migration 99990. Every registered key in every domain (group) with exactly one definition, its owner door,
+        shipped default (masked when sensitive), screen, declared consumers and declared rollback (clear the layer
+        through POST /settings/engine/rollback, falling back to the next layer then the registry default), plus
+        per-domain and summary completeness counts naming every key still missing an owner, a consumer or a screen.
+        Needs `admin.settings` view. Read only.
+      x-db-path: settings_key_matrix_json
+      responses:
+        '200': {description: The generated key matrix., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/engine/rollback:
+    post:
+      tags: [settings]
+      operationId: rollbackSettingValue
+      summary: Roll back one setting layer to the next layer, then the registry default (99990)
+      description: |
+        Migration 99990. The declared rollback of every registered key: clears the named layer through the one delete
+        door (admin_delete_setting) with a required reason, declared-scope validation, step-up when the declared audit
+        policy says so and one audit row; resolution then falls back to the next layer and finally to the registry
+        default. Needs `admin.settings` edit.
+      x-db-path: admin_delete_setting
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ScopedSettingDeleteInput'}
+      responses:
+        '200': {description: The rollback result., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/engine/search:
     get:
       tags: [settings]

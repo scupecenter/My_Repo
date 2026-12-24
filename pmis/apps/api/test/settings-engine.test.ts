@@ -87,9 +87,33 @@ describe('settings engine (9640)', () => {
     expect(s.body.items.some((i: { key: string }) => i.key === KEY)).toBe(true);
   });
 
+  it('the key matrix declares one definition, owner, default, consumers and rollback per key', async () => {
+    const mig99990 = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '99990_settings_key_matrix', 'migration.sql'), 'utf8');
+    const mirror99990 = readFileSync(join(root, 'db', 'sql', '99990_settings_key_matrix.sql'), 'utf8');
+    expect(mig99990).toBe(mirror99990);
+    const m = await admin.api.call('get', '/settings/engine/matrix');
+    expect(m.status).toBe(200);
+    expect(m.body.summary.total).toBe(m.body.items.length);
+    expect(m.body.summary.domains).toBe(m.body.domains.length);
+    expect(m.body.summary.missing_owner).toEqual([]);
+    const row = m.body.items.find((i: { key: string }) => i.key === KEY);
+    expect(row).toMatchObject({ domain: 'registry_test', definitions: 1, owner_door: 'admin_save_setting', default: 7, complete: true });
+    expect(row.consumers.map((c: { surface: string }) => c.surface)).toEqual(['dashboard', 'mobile']);
+    expect(row.rollback).toMatchObject({ method: 'delete_layer', door: 'admin_delete_setting', endpoint: 'POST /settings/engine/rollback' });
+    const save = await admin.api.call('put', '/settings/engine/value', { key: KEY, scope: 'global', value: 9, reason: 'matrix rollback test' });
+    expect(save.status).toBe(200);
+    const rb = await admin.api.call('post', '/settings/engine/rollback', { key: KEY, scope: 'global', reason: 'matrix rollback test' });
+    expect(rb.status).toBe(200);
+    expect(rb.body).toMatchObject({ rolled_back: true, falls_back_to: 'next_layer_then_registry_default' });
+    const back = await admin.api.call('get', `/settings/resolved?key=${KEY}`);
+    expect(back.body).toMatchObject({ value: 7, scope: 'default' });
+  });
+
   it('a caller without admin.settings gets 403', async () => {
     expect((await plain.api.call('get', '/settings/engine/where-used')).status).toBe(403);
     expect((await plain.api.call('get', '/settings/engine/defaults')).status).toBe(403);
+    expect((await plain.api.call('get', '/settings/engine/matrix')).status).toBe(403);
+    expect((await plain.api.call('post', '/settings/engine/rollback', { key: KEY, scope: 'global', reason: 'engine test' })).status).toBe(403);
     expect((await plain.api.call('put', '/settings/engine/value', { key: KEY, scope: 'global', value: 3, reason: 'engine test' })).status).toBe(403);
   });
 
