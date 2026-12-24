@@ -3035,11 +3035,11 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     // link_shared unfurl: a generic card naming the record only; no record content leaves the system.
     if (inner.type === 'link_shared' && recorded.duplicate !== true
       && typeof inner.channel === 'string' && typeof inner.message_ts === 'string' && Array.isArray(inner.links)) {
-      const unfurls: Json = {};
+      const unfurls: Json = Object.create(null) as Json;
       for (const link of inner.links as Json[]) {
         const url = typeof link.url === 'string' ? link.url : '';
         const m = /\/(tasks?|records?|decisions?|meetings?)\/([A-Za-z0-9-]{1,200})/.exec(url);
-        if (url && m) {
+        if (url && m && url !== '__proto__' && url !== 'constructor' && url !== 'prototype') {
           unfurls[url] = { blocks: [{ type: 'section', text: { type: 'mrkdwn', text: `${m[1]} ${m[2]}` } }] };
         }
       }

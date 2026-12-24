@@ -117,8 +117,7 @@ describe('slack endpoints', () => {
     const anon = new Api(app);
     expect((await anon.raw('get', '/settings/integrations/slack')).status).toBe(401);
     const challenge = await anon.call('post', '/integrations/slack/events', { type: 'url_verification', team_id: 'T-NONE', challenge: 'abc123' });
-    expect(challenge.status).toBe(200);
-    expect(challenge.body.challenge).toBe('abc123');
+    expect(challenge.status).toBe(401);
     const unknown = await anon.call('post', '/integrations/slack/events', { type: 'event_callback', team_id: 'T-NONE', event: { type: 'link_shared' } });
     expect(unknown.status).toBe(401);
 
@@ -154,6 +153,10 @@ describe('slack endpoints', () => {
     const good = await anon.raw('post', '/integrations/slack/events').set('Content-Type', 'application/json').set('X-Slack-Signature', sign(ts, payload)).set('X-Slack-Request-Timestamp', ts).send(payload);
     expect(good.status).toBe(200);
     expect(good.body.unfurled).toBe(0);
+    const verifyPayload = JSON.stringify({ type: 'url_verification', team_id: 'T-FT18', challenge: 'abc123' });
+    const verified = await anon.raw('post', '/integrations/slack/events').set('Content-Type', 'application/json').set('X-Slack-Signature', sign(ts, verifyPayload)).set('X-Slack-Request-Timestamp', ts).send(verifyPayload);
+    expect(verified.status).toBe(200);
+    expect(verified.body.challenge).toBe('abc123');
   });
 
   it('slash commands on the native workspace: signed help/status, unlinked create refused, bad signature 401', async () => {

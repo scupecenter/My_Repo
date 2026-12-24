@@ -259,8 +259,10 @@ export class SlackService {
   async handleEvent(rawBody: Buffer, signature: string | undefined, timestamp: string | undefined, body: Record<string, unknown>): Promise<Record<string, unknown>> {
     const teamId = typeof body.team_id === 'string' ? body.team_id : '';
     if (body.type === 'url_verification' && typeof body.challenge === 'string') {
+      // The challenge is answered only for a registered workspace with a valid
+      // signature: an unsigned or unknown-team request never gets an answer.
       const ws = teamId ? await this.lookup(teamId) : null;
-      if (ws && !verifySlackSignature(this.decrypt(ws.signing_secret_enc, ws.id), timestamp, signature, rawBody)) {
+      if (!ws || !verifySlackSignature(this.decrypt(ws.signing_secret_enc, ws.id), timestamp, signature, rawBody)) {
         throw new ProblemException(401, 'unauthenticated', { detail: 'The Slack signature is not valid.' });
       }
       return { challenge: body.challenge };
@@ -279,10 +281,10 @@ export class SlackService {
     const userId = slackUserId ? await this.linkedUser(ws.team_id, slackUserId) : null;
     if (!userId || !channel || !ts) return { ok: true, unfurled: 0 };
     const auth = { user: { id: userId } } as unknown as AuthContext;
-    const unfurls: Record<string, unknown> = {};
+    const unfurls: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
     for (const l of event.links as { url?: unknown }[]) {
       const taskId = typeof l.url === 'string' ? parseTaskUrl(l.url) : null;
-      if (!taskId) continue;
+      if (!taskId || l.url === '__proto__' || l.url === 'constructor' || l.url === 'prototype') continue;
       try {
         const task = await this.detail.get(auth, taskId);
         unfurls[l.url as string] = { blocks: buildUnfurlBlocks(task, this.appUrl()) };
