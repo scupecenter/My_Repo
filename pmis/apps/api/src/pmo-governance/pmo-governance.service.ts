@@ -7,10 +7,10 @@ import { parseIfMatch } from "../common/etag";
 import { ProblemException } from "../common/problem";
 import { parse } from "../common/zod";
 import { DbDoorService } from "../platform/db-door";
-import { assuranceCoverage, assuranceErrors, decisionErrors, evidencePackCheck, gateAnalytics } from "../pmo/gate-assurance.rules";
+import { assuranceCoverage, assuranceErrors, decisionErrors, evidencePackCheck, gateAnalytics } from "./gate-assurance.rules";
 import { appraise, businessCaseHealth, compareWorkforceScenarios, goalAlignmentScore, readinessGate, reprioritize, workforceGaps,
   type BusinessCaseInput, type Cashflow, type GoalLinks, type ReadinessAssessment, type WorkforceRow } from "./pmo-governance.rules";
-import type { AssuranceRecord, DecisionRecord } from "../pmo/gate-assurance.rules";
+import type { AssuranceRecord, DecisionRecord } from "./gate-assurance.rules";
 import { mayWrite, ownershipErrors, resolveOwner } from "./ownership.rules";
 
 const uuid = z.string().uuid();
