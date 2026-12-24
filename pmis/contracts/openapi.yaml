@@ -88773,6 +88773,9 @@ components:
             allow_airgapped_import: { type: boolean }
             signing_public_key: { type: string, description: Ed25519 public key PEM; empty refuses every package. }
             report_token_hash: { type: string, pattern: '^([0-9a-f]{64})?$', description: SHA-256 of the host report token; the token itself is never stored. }
+            channel: { type: string, description: 'Update channel the host pulls from (stable by default); a manifest for another channel is refused.' }
+            auto_rollback: { type: boolean, description: 'Restore the pre-update backup automatically when the new version is unhealthy (on by default).' }
+            health_url: { type: string, description: 'Health endpoint the host requires after switching to the new version.' }
     UpdaterApproveInput:
       allOf:
         - $ref: '#/components/schemas/WithReason'
