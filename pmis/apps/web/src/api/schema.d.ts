@@ -7973,9 +7973,7 @@ export interface paths {
          * @description System Admin or admin.settings view. The sealed Jira token is never returned; only has_jira_token.
          */
         get: operations["getAutomationSuiteSettings"];
-        /**
-         * Save automation suite settings (reason, step-up, If-Match, audited)
-         */
+        /** Save automation suite settings (reason, step-up, If-Match, audited) */
         put: operations["saveAutomationSuiteSettings"];
         post?: never;
         delete?: never;
@@ -7993,9 +7991,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Run predictive scan, compliance packs and reconciliation now (admin.settings edit, reason)
-         */
+        /** Run predictive scan, compliance packs and reconciliation now (admin.settings edit, reason) */
         post: operations["runAutomationSuite"];
         delete?: never;
         options?: never;
@@ -8010,9 +8006,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Predictive SLA alerts (AUTO-02)
-         */
+        /** Predictive SLA alerts (AUTO-02) */
         get: operations["listAutomationAlerts"];
         put?: never;
         post?: never;
@@ -8031,9 +8025,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Watch a PMO gate deadline for predictive alerts (admin.settings edit, reason)
-         */
+        /** Watch a PMO gate deadline for predictive alerts (admin.settings edit, reason) */
         post: operations["saveAutomationGateWatch"];
         delete?: never;
         options?: never;
@@ -8050,9 +8042,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * One-tap approval from the signed Teams/Slack/mobile link (single-use nonce, named approver)
-         */
+        /** One-tap approval from the signed Teams/Slack/mobile link (single-use nonce, named approver) */
         post: operations["approveAutomationAlert"];
         delete?: never;
         options?: never;
@@ -8067,9 +8057,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Zero-touch compliance packs (AUTO-03)
-         */
+        /** Zero-touch compliance packs (AUTO-03) */
         get: operations["listCompliancePacks"];
         put?: never;
         post?: never;
@@ -8086,9 +8074,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Download a signed compliance pack PDF (X-Pack-Sha256 header)
-         */
+        /** Download a signed compliance pack PDF (X-Pack-Sha256 header) */
         get: operations["downloadCompliancePackPdf"];
         put?: never;
         post?: never;
@@ -8105,9 +8091,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Nightly PMIS/ERP/Jira reconciliation runs (AUTO-04); reported only on difference
-         */
+        /** Nightly PMIS/ERP/Jira reconciliation runs (AUTO-04); reported only on difference */
         get: operations["listReconciliationRuns"];
         put?: never;
         post?: never;
@@ -94269,7 +94253,6 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** Format: uuid */
                 id: string;
             };
             cookie?: never;
