@@ -148,6 +148,7 @@ export const NON_RETRYABLE_REASONS: Record<string, string> = {
   pmo_ticks: 'runs inside the daily pass', ai_ask_memory: 'runs inside the daily pass',
   pmo_report_schedules: 'scheduled reports own their runs', task_due: 'runs inside the daily pass',
   ext_sync: 'fail-closed loop, activation screen owns it', jira_sync: 'fail-closed loop, activation screen owns it',
+  m365_files: 'queue drain is continuous',
   approval_escalation: 'fail-closed loop, activation screen owns it', zoom_sync: 'queue drain is continuous',
   m365_files: 'SharePoint/OneDrive connector sync tick, activation screen owns it',
   ai_semantic_ingest_documents: 'ingest queue drain', ai_semantic_ingest_messages: 'ingest queue drain',
