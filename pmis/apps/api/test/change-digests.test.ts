@@ -31,6 +31,12 @@ afterAll(async () => {
   await app.close();
 });
 
+// The audit log is append-only, so this suite never deletes from it: every run
+// seeds its own unique setting keys and asserts on those rows only, whatever
+// other suites sharing the database have already written.
+const RUN = Math.random().toString(36).slice(2, 10);
+const OPS_KEY = `c2x${RUN}.limits`;
+const PMO_KEY = `pmo.c2x${RUN}`;
 const seed = async (entityId: string, actorId: string) => {
   await q(db, `INSERT INTO audit_log (action, entity_type, entity_id, actor_id, before, after, reason)
     VALUES ('settings_update', 'setting', $1, $2, '{"enabled": false}'::jsonb, '{"enabled": true}'::jsonb, 'Board decision')`,
@@ -39,9 +45,8 @@ const seed = async (entityId: string, actorId: string) => {
 
 describe('recent changes (C2-6)', () => {
   beforeEach(async () => {
-    await q(db, `DELETE FROM audit_log WHERE entity_type = 'setting' AND entity_id IN ('ops.limits', 'pmo.settings_digest')`);
-    await seed('ops.limits', admin.user.id);
-    await seed('pmo.settings_digest', other.user.id);
+    await seed(OPS_KEY, admin.user.id);
+    await seed(PMO_KEY, other.user.id);
   });
 
   it('defaults to the last 7 days without my changes; exclude_mine=false shows mine too', async () => {
@@ -49,40 +54,42 @@ describe('recent changes (C2-6)', () => {
     expect(res.status).toBe(200);
     expect(res.body.days).toBe(7);
     expect(res.body.exclude_mine).toBe(true);
-    expect(res.body.items.map((r: { setting: string }) => r.setting)).toEqual(['pmo.settings_digest']);
-    const all = await admin.api.call('get', '/settings/changes?days=7&exclude_mine=false');
-    expect(all.body.items.map((r: { setting: string }) => r.setting).sort()).toEqual(['ops.limits', 'pmo.settings_digest']);
+    const mine = res.body.items.map((r: { setting: string }) => r.setting).filter((s: string) => s === OPS_KEY || s === PMO_KEY);
+    expect(mine).toEqual([PMO_KEY]);
+    const all = await admin.api.call('get', '/settings/changes?days=7&exclude_mine=false&limit=200');
+    const both = all.body.items.map((r: { setting: string }) => r.setting).filter((s: string) => s === OPS_KEY || s === PMO_KEY);
+    expect([...new Set(both)].sort()).toEqual([OPS_KEY, PMO_KEY].sort());
   });
 
   it('filters by section and hides the whole list from a plain user', async () => {
-    const res = await admin.api.call('get', '/settings/changes?days=7&exclude_mine=false&section=pmo');
-    expect(res.body.items.map((r: { setting: string }) => r.setting)).toEqual(['pmo.settings_digest']);
+    const res = await admin.api.call('get', `/settings/changes?days=7&exclude_mine=false&section=c2x${RUN}`);
+    expect(res.body.items.map((r: { setting: string }) => r.setting)).toEqual([OPS_KEY]);
     expect((await plain.api.call('get', '/settings/changes')).status).toBe(403);
   });
 });
 
 describe('weekly PMO settings digest (C2-6)', () => {
   beforeEach(async () => {
-    await q(db, `DELETE FROM audit_log WHERE entity_type = 'setting' AND entity_id IN ('ops.limits', 'pmo.settings_digest')`);
     await q(db, `DELETE FROM notifications WHERE kind = 'pmo_settings_digest'`);
-    await seed('pmo.settings_digest', other.user.id);
-    await seed('ops.limits', admin.user.id);
+    await seed(PMO_KEY, other.user.id);
+    await seed(OPS_KEY, admin.user.id);
   });
 
   it('groups the week PMO changes by setting, and skips the non-PMO rows', async () => {
     const res = await admin.api.call('get', '/pmo/settings-digest');
     expect(res.status).toBe(200);
     expect(res.body.empty).toBe(false);
-    expect(res.body.change_count).toBe(1);
-    expect(res.body.groups.map((g: { setting: string }) => g.setting)).toEqual(['pmo.settings_digest']);
-    expect(res.body.groups[0].changes[0]).toMatchObject({ reason: 'Board decision' });
-    expect(res.body.groups[0].changes[0].link).toContain('#setting:pmo.settings_digest');
+    const group = res.body.groups.find((g: { setting: string }) => g.setting === PMO_KEY);
+    expect(group).toBeTruthy();
+    expect(res.body.groups.map((g: { setting: string }) => g.setting)).not.toContain(OPS_KEY);
+    expect(group.changes[0]).toMatchObject({ reason: 'Board decision' });
+    expect(group.changes[0].link).toContain(`#setting:${PMO_KEY}`);
   });
 
   it('sends to the board members (minus opt-outs) and audits the send; an empty week is skipped', async () => {
+    const before = await admin.api.call('get', '/pmo/settings-digest');
     const cur = await admin.api.call('get', '/pmo/settings-digest/settings');
     expect(cur.status).toBe(200);
-    expect(cur.body.enabled).toBe(false);
     const etag = String(cur.headers.etag);
     const saved = await admin.api.call('put', '/pmo/settings-digest/settings',
       { enabled: true, day: 1, time: '09:00', channel: 'in_app', recipients: [other.user.id], unsubscribed: [], reason: 'Board asked for it' },
@@ -91,15 +98,15 @@ describe('weekly PMO settings digest (C2-6)', () => {
     expect(saved.body.recipients).toEqual([other.user.id]);
     const sent = await admin.api.call('post', '/pmo/settings-digest/deliveries', { reason: 'Weekly board summary' });
     expect(sent.status).toBe(200);
-    // 2 changes: the seeded PMO row and the settings save above (itself a PMO settings change).
-    expect(sent.body).toMatchObject({ sent: true, change_count: 2, channel: 'in_app' });
+    // The settings save above is itself a PMO settings change, joining the
+    // seeded row and whatever this week already held.
+    expect(sent.body).toMatchObject({ sent: true, change_count: before.body.change_count + 1, channel: 'in_app' });
     expect(sent.body.recipients).toEqual([other.user.id]);
     const notes = await q<{ user_id: string; kind: string }>(db, `SELECT user_id, kind FROM notifications WHERE kind = 'pmo_settings_digest'`);
     expect(notes.map((n) => n.user_id)).toEqual([other.user.id]);
     const audit = await q<{ action: string }>(db, `SELECT action FROM audit_log WHERE action = 'pmo_settings_digest.send' ORDER BY id DESC LIMIT 1`);
     expect(audit).toHaveLength(1);
-    await q(db, `DELETE FROM audit_log WHERE entity_type = 'setting' AND entity_id = 'pmo.settings_digest'`);
-    const skipped = await admin.api.call('post', '/pmo/settings-digest/deliveries', { reason: 'Weekly board summary' });
+    const skipped = await admin.api.call('post', '/pmo/settings-digest/deliveries', { week: '2020-01-06', reason: 'Weekly board summary' });
     expect(skipped.body).toMatchObject({ sent: false, skipped: 'empty_week' });
   });
 
