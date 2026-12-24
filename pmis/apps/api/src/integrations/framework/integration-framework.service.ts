@@ -989,6 +989,7 @@ export class IntegrationFrameworkService {
       key, renewed: true, subscription_id: newId || null, expires_at: newExpiry,
       connection: saved,
     };
+  }
 
   /** Refresh only when the stored access token is expired/expiring (AUTO-01, before use). */
   private async refreshIfDue(key: string, reasonText: string): Promise<void> {
