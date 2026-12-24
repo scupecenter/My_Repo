@@ -92,6 +92,7 @@ const Ask = lazy(() => import('@/pages/Ask').then((m) => ({ default: m.Ask })));
 const Pmo = lazy(() => import('@/pages/Pmo').then((m) => ({ default: m.Pmo })));
 const PmoRiskPage = lazy(() => import('@/pages/PmoRisk').then((m) => ({ default: m.PmoRiskPage })));
 const PmoDashboard = lazy(() => import('@/pages/PmoDashboard').then((m) => ({ default: m.PmoDashboard })));
+const PmoCommandCenter = lazy(() => import('@/pages/PmoCommandCenter').then((m) => ({ default: m.PmoCommandCenter })));
 const PmoProjectSites = lazy(() => import('@/pages/PmoProjectSites').then((m) => ({ default: m.PmoProjectSites })));
 const PmoRegionSites = lazy(() => import('@/pages/PmoRegionSites').then((m) => ({ default: m.PmoRegionSites })));
 const Portfolio = lazy(() => import('@/pages/Portfolio').then((m) => ({ default: m.Portfolio })));
@@ -328,6 +329,7 @@ function staffRoutes() {
         <Route path="settings/engines-hub" element={<EnginesHubPage />} />
         <Route path="pmo/initiation" element={<PmoInitiation />} />
         <Route path="pmo/foundation" element={<PmoDashboard />} />
+        <Route path="pmo/command-center" element={<PmoCommandCenter />} />
         <Route path="pmo/projects/:projectId" element={<PmoProjectSites />} />
         <Route path="pmo/regions/:regionId" element={<PmoRegionSites />} />
         <Route path="portfolio" element={<Portfolio />} />

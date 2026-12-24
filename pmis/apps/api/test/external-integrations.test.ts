@@ -43,7 +43,7 @@ describe('external integrations and releases (4296)', () => {
     const list = await api.call('get', '/settings/integrations/external');
     expect(list.status).toBe(200);
     const items = list.body.items as Record<string, unknown>[];
-    expect(items.map((i) => i.kind)).toEqual(['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'google_meet']);
+    expect(items.map((i) => i.kind)).toEqual(['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'google_meet', 'sharepoint', 'onedrive']);
     for (const i of items.filter((x) => x.kind !== 'release')) expect(i.enabled).toBe(false);
     expect(items.find((i) => i.kind === 'release')?.enabled).toBe(true);
 
