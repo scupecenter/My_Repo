@@ -134,7 +134,9 @@ const PATTERNS: [RegExp, string][] = [
   [/^Updated: (.+)$/, 'p_meeting_updated'],
   [/^Cancelled: (.+)$/, 'p_meeting_cancelled'],
   [/^Ethics escalation: (.+)$/, 'p_ethics_escalation'],
+  [/^Expiry approaching: (.+)$/, 'p_expiry_approaching'],
   [/^Initiation AI draft (.+)$/, 'p_initiation_ai_draft'],
+  [/^An email address was suppressed \((.+)\)$/, 'p_email_address_suppressed'],
 ];
 
 export function notificationTitle(title: string, lang: string, t: TFunction): string {
@@ -152,5 +154,7 @@ export function notificationTitle(title: string, lang: string, t: TFunction): st
 export function isMappedTitleLiteral(lit: string): boolean {
   const l = lit.trim();
   if (EXACT[l]) return true;
-  return PATTERNS.some(([re]) => re.test(`${l} x`) || re.test(`${l}x`) || re.test(l));
+  // The fixed part may end inside a parenthesised capture ('... suppressed ('),
+  // so also try completing the parenthesis, not only appending the value.
+  return PATTERNS.some(([re]) => re.test(`${l} x`) || re.test(`${l}x`) || re.test(`${l}x)`) || re.test(l));
 }

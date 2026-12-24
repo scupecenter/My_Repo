@@ -18,7 +18,7 @@ const REGISTERED_WITH_ONSAVE: readonly string[] = [
   'MediaSettings.tsx', 'MeetingCarrySettings.tsx', 'NewDeviceCode.tsx', 'Notifications.tsx',
   'OpsLimits.tsx', 'PartyTypeMap.tsx', 'Passkeys.tsx', 'PmSchedulesSettings.tsx',
   'ReadyNotifyRules.tsx', 'SchedulesSettings.tsx', 'ScopeFlags.tsx',
-  'SecurityLocks.tsx', 'SecurityPages.tsx', 'SigninBlock.tsx', 'SiteHealthWeights.tsx', 'SlaE2eBounds.tsx',
+  'EmailChannelSettings.tsx', 'SecurityLocks.tsx', 'SecurityPages.tsx', 'SigninBlock.tsx', 'SiteHealthWeights.tsx', 'SlaE2eBounds.tsx',
   'SlaRules.tsx', 'StaffVisibility.tsx', 'SupportAccess.tsx',
   'StateKindColours.tsx', 'SystemValues.tsx', 'TaskSourceRules.tsx', 'TeamScopeMatch.tsx', 'TrainingMode.tsx',
   'ViewLog.tsx', 'WarrantyDefaultMonths.tsx', 'WeatherSettings.tsx', 'WikiPagesSettings.tsx',
@@ -60,7 +60,7 @@ const REGISTERED_WITH_ONSAVE: readonly string[] = [
   'MessagingSettings.tsx',
   'ReactionsSettings.tsx',
   'AskSettings.tsx',
-  'StageGatesSettings.tsx',
+  'StageGatesSettings.tsx', 'AutomationCentre.tsx',
   'ReportCalendarPanel.tsx',
   'ClientSetup.tsx',
   'MilestoneWeightSuggestionSettings.tsx',
@@ -73,6 +73,7 @@ const REGISTERED_WITHOUT_ONSAVE: readonly string[] = [
   'AiWriteSettings.tsx', 'AttendanceSettings.tsx', 'ExpiryRadar.tsx', 'WarehouseLots.tsx', 'ApiPerfSettings.tsx', 'ClientErrorSettings.tsx',
   'SystemHealth.tsx', 'SettingsCoverage.tsx', 'ApprovalEngineSettings.tsx', 'ClientSetupChecklist.tsx', 'ClientSetupMigrationImport.tsx',
   'Identities.tsx', 'Templates.tsx', 'Mapping.tsx',
+  'SystemHealth.tsx', 'SettingsCoverage.tsx', 'ApprovalEngineSettings.tsx', 'ClientSetupChecklist.tsx', 'ClientSetupMigrationImport.tsx', 'Day0Blueprints.tsx',
 ];
 const EXCLUDED: Record<string, string> = {
   // the edit state only selects the row whose edit dialog is open: the dialog is a FormDialog, which guards its own typed input

@@ -7,7 +7,7 @@ import { api, API_BASE } from '@/api/client';
 import ar from '@/i18n/ar.json';
 import en from '@/i18n/en.json';
 import { server } from '@/mocks/server';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { SettingsRoutes } from './settings/Settings';
 
 /** Contract 0.15.401 (migration 0560): Settings > Data > Edit through templates, the live templates, the proposals, the review and the approval. */
@@ -72,7 +72,7 @@ describe('Settings, edit the structure through templates', () => {
     expect(await screen.findByTestId('structp-policy')).toBeInTheDocument();
     expect(screen.getByTestId('structp-who_approves')).toHaveValue('admins');
     expect(screen.getByTestId('structp-save')).toBeDisabled();
-    await u.selectOptions(screen.getByTestId('structp-two_person'), 'always');
+    await pickSelect(u, screen.getByTestId('structp-two_person'), 'always');
     await u.clear(screen.getByTestId('structp-max'));
     await u.type(screen.getByTestId('structp-max'), '600');
     expect(screen.getByTestId('structp-save')).toBeDisabled();

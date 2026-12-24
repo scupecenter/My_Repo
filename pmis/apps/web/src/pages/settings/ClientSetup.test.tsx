@@ -4,7 +4,7 @@ import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { api } from '@/api/client';
 import type { ClientSetup, SystemFooter } from '@/api/clientSetup';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
 vi.mock('@/components/EChart', () => ({ EChart: ({ label, testid }: { label: string; testid?: string }) => <div role="img" aria-label={label} data-testid={testid} /> }));
@@ -46,8 +46,8 @@ describe('Client Setup', () => {
     await screen.findByTestId('client-branding');
     await u.click(screen.getByTestId('client-branding-enabled'));
     await u.type(screen.getByTestId('client-branding-name'), 'Acme Telecom');
-    await u.selectOptions(screen.getByTestId('client-branding-font'), 'arabic_first');
-    await u.selectOptions(screen.getByTestId('client-branding-theme'), 'dark');
+    await pickSelect(u, screen.getByTestId('client-branding-font'), 'arabic_first');
+    await pickSelect(u, screen.getByTestId('client-branding-theme'), 'dark');
     await u.click(screen.getByTestId('client-branding-save'));
     await u.type(await screen.findByTestId('client-branding-dialog-reason'), 'Client installation 2026-12-22');
     await u.click(screen.getByTestId('client-branding-dialog-submit'));

@@ -7,8 +7,8 @@ import { adminApi, API, grantProfile, loggedIn, makeUser, startApp, superDb, Api
 import { ExternalIntegrationsService } from '../src/integrations/external-integrations.service';
 // pinnedFetch seam: the provider stub below replaces global fetch, so the pinned transport is
 // routed to it in tests only. Production keeps resolve-then-pin (SSRF/DNS-rebinding blocked).
-vi.mock('../src/integrations/outbound.service', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../src/integrations/outbound.service')>();
+vi.mock('../src/integrations/pinned-https', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../src/integrations/pinned-https')>();
   return {
     ...actual,
     resolveWebhookUrl: async (raw: string) => {

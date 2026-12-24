@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { api, ApiError } from '@/api/client';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
 /** Settings review item 3 (contract 0.15.2772): the schedules. The defaults are the former code hours. */
@@ -22,7 +22,7 @@ describe('Schedules (Settings > Data)', () => {
     expect(screen.getByTestId('schedules-malware_rescan')).toHaveValue('4');
     expect(screen.getByTestId('schedules-integrity')).toHaveValue('3');
     expect(screen.getByTestId('schedules-save')).toBeDisabled();
-    await u.selectOptions(d, '5');
+    await pickSelect(u, d, '5');
     await u.click(screen.getByTestId('schedules-save'));
     await u.type(await screen.findByTestId('schedules-dialog-reason'), 'Move the daily job after the night shift');
     await u.click(screen.getByTestId('schedules-dialog-submit'));

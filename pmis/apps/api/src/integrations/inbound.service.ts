@@ -15,7 +15,7 @@ import { inboundArchiveSchema, inboundDecideSchema, inboundFileAttachSchema, inb
 import { sniff } from "../documents/sniff";
 import { DocumentsService } from "../documents/documents.service";
 import { bodySha256, nonceOk, signInbound, timestampFresh, verifyInbound } from "./inbound.signing";
-import { checkWebhookUrl, requestPinnedHttpsBody, resolveWebhookUrl } from "./outbound.service";
+import { checkWebhookUrl, requestPinnedHttpsBody, resolveWebhookUrl } from "./pinned-https";
 
 const RETRY_EVERY_MS = 60_000;
 const PULL_EVERY_MS = 60_000;

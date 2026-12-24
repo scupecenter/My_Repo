@@ -6,6 +6,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { fieldErrors, fieldErrorId } from '@/lib/fields';
+import { Select } from '@/components/ui/Select';
 
 /**
  * Settings > Screens > PMO integration (PMO-15, migration 9614): the connector registry, the
@@ -104,19 +105,19 @@ export function PmoIntegrationSettings() {
       <h3 className="font-semibold">{t('pmoIntegration.change_state')}</h3>
       <div className="flex flex-wrap items-end gap-2">
         <label className="text-sm">{t('pmoIntegration.col_connector')}
-          <select className="input ms-2" data-testid="pmo-integration-pick" value={key} onChange={(e) => { setKey(e.target.value); setDraft(null); }}>
+          <Select className="input ms-2" data-testid="pmo-integration-pick" value={key} onChange={(e) => { setKey(e.target.value); setDraft(null); }}>
             {connectors.map((c) => <option key={c.key} value={c.key}>{nameOf(c)}</option>)}
-          </select>
+          </Select>
         </label>
         <label className="text-sm">{t('pmoIntegration.col_state')}
-          <select className="input ms-2" data-testid="pmo-integration-state" value={state} onChange={(e) => setState(e.target.value as PmoConnectorState)}>
+          <Select className="input ms-2" data-testid="pmo-integration-state" value={state} onChange={(e) => setState(e.target.value as PmoConnectorState)}>
             {STATES.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
-          </select>
+          </Select>
         </label>
         <label className="text-sm">{t('pmoIntegration.col_health')}
-          <select className="input ms-2" data-testid="pmo-integration-health" value={health} onChange={(e) => setHealth(e.target.value as PmoConnectorHealth)}>
+          <Select className="input ms-2" data-testid="pmo-integration-health" value={health} onChange={(e) => setHealth(e.target.value as PmoConnectorHealth)}>
             {HEALTHS.map((h) => <option key={h} value={h}>{statusLabel(h)}</option>)}
-          </select>
+          </Select>
         </label>
         <button className="btn btn-accent" data-testid="pmo-integration-save" onClick={() => setOpen(true)}>{t('common.save')}</button>
       </div>

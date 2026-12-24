@@ -251,6 +251,31 @@ export class DbDoorService extends DoorService {
   }
 
   /**
+   * Raw rows on the plain client, no request or job context, no error
+   * mapping: background passes and public-intake reads that must not
+   * inherit an ambient request transaction (its context and row
+   * security) read through here instead of adding a raw-query file
+   * outside the door (decision 520 area 4).
+   */
+  async clientRows<T>(sql: Prisma.Sql): Promise<T[]> {
+    return this.db.client.$queryRaw<T[]>(sql);
+  }
+
+  /**
+   * The raw `AS j` shape in its own transaction after a prepare step, no
+   * error mapping (door errors surface as-is): job-context doors whose
+   * callers catch and log the database error themselves, exactly as the
+   * inline own-transaction call did.
+   */
+  async rawDoorJInOwnTransaction<T>(prepare: (tx: Tx) => Promise<void>, sql: Prisma.Sql): Promise<T> {
+    return this.db.client.$transaction(async (tx) => {
+      await prepare(tx);
+      const rows = await tx.$queryRaw<{ j: T }[]>(sql);
+      return rows[0]!.j;
+    });
+  }
+
+  /**
    * The `AS j` door in its own transaction after a prepare step: public
    * callback doors whose signed state is the proof, where the caller sets
    * the job context in prepare before the statement runs.

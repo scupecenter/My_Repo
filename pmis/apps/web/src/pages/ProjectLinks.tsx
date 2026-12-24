@@ -8,6 +8,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { Table, TBody, Td, Th, THead, Tr } from '@/components/ui/Table';
 import { EmptyState, QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { Select } from '@/components/ui/Select';
 
 /**
  * m205: the multi-project layer — one page per project identity, listing the
@@ -88,10 +89,10 @@ function AddLinkDialog({ code, onClose }: { code: string; onClose: () => void })
     <FormDialog open onClose={onClose} testid="project-link-add-dialog" title={t('projectlinks.add_title', { code })}
       disabled={!registerKey || !uuidOk || !reason.trim() || m.isPending} busy={m.isPending} error={err} onSubmit={submit}>
       <label className="block text-sm font-semibold">{t('projectlinks.register')}
-        <select className="input mt-1 w-full" value={registerKey} onChange={(e) => setRegisterKey(e.target.value)} data-testid="project-link-register">
+        <Select className="input mt-1 w-full" value={registerKey} onChange={(e) => setRegisterKey(e.target.value)} data-testid="project-link-register">
           <option value="">{t('projectlinks.pick_register')}</option>
           {(defs.data ?? []).map((d) => <option key={d.register_key} value={d.register_key}>{ar && d.name_ar ? d.name_ar : d.name_en}</option>)}
-        </select>
+        </Select>
       </label>
       <label className="mt-3 block text-sm font-semibold">{t('projectlinks.record_id')}
         <input className="input mt-1 w-full" value={recordId} onChange={(e) => setRecordId(e.target.value)} placeholder="00000000-0000-0000-0000-000000000000" data-testid="project-link-record" />

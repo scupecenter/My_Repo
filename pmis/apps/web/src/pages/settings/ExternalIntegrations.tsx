@@ -7,7 +7,8 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
-import { IntegrationFramework } from './IntegrationFramework'; // 9991 (own line)
+import { IntegrationFramework } from './IntegrationFramework';
+import { Select } from '@/components/ui/Select'; // 9991 (own line)
 
 type FieldDef = { key: string; label: string; type: 'text' | 'number' | 'select' | 'multi' | 'bool' | 'boolean'; options?: { value: string; label: string }[] };
 const NOTIFY_EVENTS = ['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published', 'meeting_created', 'meeting_cancelled', 'meeting_decision', 'minutes_ready', 'recording_ready', 'transcript_ready'] as const;
@@ -208,10 +209,10 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
               <input className="input w-full" type="number" value={typeof config[f.key] === 'number' ? (config[f.key] as number) : ''} onChange={(e) => setField(f.key, e.target.value === '' ? undefined : Number(e.target.value))} />
             )}
             {f.type === 'select' && (
-              <select className="input w-full" data-testid={`extint-field-${item.kind}-${f.key}`} value={typeof config[f.key] === 'string' ? (config[f.key] as string) : ''} onChange={(e) => setField(f.key, e.target.value)}>
+              <Select className="input w-full" data-testid={`extint-field-${item.kind}-${f.key}`} value={typeof config[f.key] === 'string' ? (config[f.key] as string) : ''} onChange={(e) => setField(f.key, e.target.value)}>
                 <option value="" />
                 {(f.options ?? []).map((o) => <option key={o.value} value={o.value}>{t(o.label)}</option>)}
-              </select>
+              </Select>
             )}
             {f.type === 'bool' && (
               <input type="checkbox" checked={config[f.key] === true} onChange={(e) => setField(f.key, e.target.checked)} aria-label={t(f.label)} />
@@ -330,15 +331,15 @@ function ChannelActivity({ kind, ar, list, notify, testConnection, testReason, e
       <form className="mt-2 grid gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); setReasonOpen(true); }}>
         <label className="block text-sm">
           <span className="mb-1 block font-medium">{t('extint.event')}</span>
-          <select className="input w-full" value={event} onChange={(e) => setEvent(e.target.value)}>
+          <Select className="input w-full" value={event} onChange={(e) => setEvent(e.target.value)}>
             {NOTIFY_EVENTS.map((e) => <option key={e} value={e}>{t(`extint.ev_${e}`)}</option>)}
-          </select>
+          </Select>
         </label>
         <label className="block text-sm">
           <span className="mb-1 block font-medium">{t('extint.entity')}</span>
-          <select className="input w-full" value={entity} onChange={(e) => setEntity(e.target.value)}>
+          <Select className="input w-full" value={entity} onChange={(e) => setEntity(e.target.value)}>
             {ENTITY_TYPES.map((e) => <option key={e} value={e}>{t(`extint.ent_${e}`)}</option>)}
-          </select>
+          </Select>
         </label>
         <label className="block text-sm">
           <span className="mb-1 block font-medium">{t('extint.local_id')}</span>

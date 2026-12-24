@@ -60,9 +60,9 @@ describe('automation-flows routes (4297)', () => {
     const res = await admin.api.call('get', PATH);
     expect(res.status).toBe(200);
     expect(Array.isArray(res.body.rules)).toBe(true);
-    expect(res.body.catalogue.triggers.map((t: { kind: string }) => t.kind)).toEqual(['state_changed', 'date_reached', 'record_idle', 'weekly_status_missing', 'pmo_event', 'engine_event', 'record_event', 'scheduled', 'settings_changed']);
+    expect(res.body.catalogue.triggers.map((t: { kind: string }) => t.kind)).toEqual(['state_changed', 'date_reached', 'record_idle', 'version_created', 'weekly_status_missing', 'pmo_event', 'engine_event', 'record_event', 'scheduled', 'settings_changed']);
     expect(res.body.catalogue.states).toEqual(['submitted', 'in_review', 'approved', 'returned']);
-    expect(res.body.catalogue.audiences).toContain('ball_holder');
+    expect(res.body.catalogue.audiences).toEqual(['system_admin', 'module', 'group', 'role', 'ball_holder', 'entry_holders', 'explicit']);
     expect(res.body.catalogue.registers.some((r: { register_key: string }) => r.register_key === 'issues')).toBe(true);
     expect(res.body.catalogue.date_fields.some((d: { register_key: string; code: string }) => d.register_key === 'issues' && d.code === 'due_date')).toBe(true);
     expect(Array.isArray(res.body.alert_rules)).toBe(true);
@@ -376,6 +376,8 @@ describe('automation-flows routes (4297)', () => {
       record_event: await mk('record', { kind: 'record_event', register_key: reg.register_key, event: 'created' }),
     };
     const allIds = [...Object.values(daily), ...Object.values(event)];
+    // 99982 armed_at: state_changed only sees versions changed after the rule was switched on (no flood of old records).
+    await db.query('UPDATE register_records SET updated_at = now() WHERE id = $1', [approved]);
     const notes = async (suffix: string): Promise<number> =>
       Number((await db.query(`SELECT count(*)::int AS n FROM notifications WHERE kind = 'alert_rule' AND title LIKE $1`, [`${PREFIX} ${suffix}%`])).rows[0].n);
     const firesOf = async (id: string): Promise<number> =>
@@ -505,6 +507,132 @@ describe('automation-flows routes (4297)', () => {
             conditions: rule.conditions, actions: rule.actions, enabled: false, reason: 'Disable six-channel proof rule' },
           { 'If-Match': `"${rule.version}"` });
         expect(off.status, JSON.stringify(off.body)).toBe(200);
+      }
+    }
+  });
+
+
+  it('99982 starters: four seeded OFF cross-register rules, preview of a switched-off rule writes nothing', async () => {
+    const list = await admin.api.call('get', PATH);
+    expect(list.status).toBe(200);
+    type Starter = { id: string; code: string; trigger: Record<string, unknown>; actions: { audience?: { type?: string } }[]; enabled: boolean; is_starter: boolean; armed_at: string | null };
+    const starters = (list.body.rules as Starter[]).filter((r) => r.is_starter);
+    expect(starters.map((r) => r.code).sort()).toEqual(['starter-idle-entry', 'starter-late-approval', 'starter-returned', 'starter-weekly-status']);
+    for (const r of starters) {
+      expect(r.enabled, r.code).toBe(false);
+      expect(r.armed_at, r.code).toBeNull();
+    }
+    const byCode = new Map(starters.map((r) => [r.code, r]));
+    expect(byCode.get('starter-late-approval')!.trigger).toEqual({ kind: 'record_idle', state: 'in_approval', days: 3 });
+    expect(byCode.get('starter-late-approval')!.actions[0]?.audience?.type).toBe('ball_holder');
+    expect(byCode.get('starter-idle-entry')!.trigger).toEqual({ kind: 'record_idle', state: 'entry', days: 14 });
+    expect(byCode.get('starter-idle-entry')!.actions[0]?.audience?.type).toBe('entry_holders');
+    expect(byCode.get('starter-returned')!.trigger).toEqual({ kind: 'state_changed', to: ['returned'] });
+    expect(byCode.get('starter-weekly-status')!.trigger).toEqual({ kind: 'weekly_status_missing' });
+    // Simulation of a switched-off starter: dry run, targets counted, no fire row written.
+    const idle = byCode.get('starter-idle-entry')!;
+    const preview = await admin.api.call('get', `${PATH}/${idle.id}/preview`);
+    expect(preview.status, JSON.stringify(preview.body)).toBe(200);
+    expect(preview.body).toMatchObject({ dry_run: true, enabled: false, is_starter: true });
+    expect(typeof preview.body.total).toBe('number');
+    const fires = await db.query('SELECT count(*)::int AS n FROM automation_flow_fires WHERE rule_id = $1', [idle.id]);
+    expect(fires.rows[0].n).toBe(0);
+  });
+
+  it('99982 cross-register + version_created + armed_at: old records never flood, new versions fire once', async () => {
+    const reg = (await db.query(
+      `SELECT d.register_key FROM register_definitions d WHERE d.is_active
+       ORDER BY (SELECT count(*) FROM register_records r WHERE r.register_key = d.register_key), d.register_key LIMIT 1`)).rows[0] as { register_key: string };
+    const site = await makeSite(db, 5, { prefix: 'AUTO82' });
+    const oldRec = (await db.query(
+      `INSERT INTO register_records (entity_id, version_no, register_key, site_id, region_id, is_global, state, is_current, data, created_at, updated_at)
+       VALUES (gen_random_uuid(), 1, $1, $2, 5, false, 'entry', false, $3::jsonb, now() - interval '30 days', now() - interval '30 days') RETURNING id`,
+      [reg.register_key, site.id, JSON.stringify({ title: `${PREFIX} old version` })])).rows[0].id as string;
+    const notify = [{ type: 'notify', audience: { type: 'entry_holders' }, title_en: `${PREFIX} version {{record}}`, title_ar: `${PREFIX} version {{record}}`, body_en: 'New version in {{register}}', body_ar: 'New version in {{register}}' }];
+    // Cross-register (no register_key) with conditions is refused; date_reached still needs its register;
+    // entry_holders on a trigger with no record is refused.
+    const crossCond = await admin.api.call('post', PATH, {
+      code: `${PREFIX}-cross-cond`, name_en: 'Cross cond', name_ar: 'Cross cond',
+      trigger: { kind: 'version_created' }, conditions: { op: 'and', items: [] }, actions: notify, enabled: false, reason: 'Cross conditions refused',
+    });
+    expect(crossCond.status).toBe(422);
+    const dateNoReg = await admin.api.call('post', PATH, {
+      code: `${PREFIX}-date-noreg`, name_en: 'Date no register', name_ar: 'Date no register',
+      trigger: { kind: 'date_reached', date_field: 'due_date', days_before: 1 }, conditions: null, actions: notify, enabled: false, reason: 'Date needs register',
+    });
+    expect(dateNoReg.status).toBe(422);
+    const weeklyEntry = await admin.api.call('post', PATH, {
+      code: `${PREFIX}-weekly-entry`, name_en: 'Weekly entry', name_ar: 'Weekly entry',
+      trigger: { kind: 'weekly_status_missing' }, conditions: null, actions: notify, enabled: false, reason: 'Entry holders need a record',
+    });
+    expect(weeklyEntry.status).toBe(422);
+
+    const made = await admin.api.call('post', PATH, {
+      code: `${PREFIX}-version-created`, name_en: 'Any new version', name_ar: 'Any new version',
+      trigger: { kind: 'version_created' }, conditions: null, actions: notify, enabled: true, reason: 'Cross-register version rule',
+    });
+    expect(made.status, JSON.stringify(made.body)).toBe(201);
+    const id = made.body.id as string;
+    try {
+      const list = await admin.api.call('get', PATH);
+      const row = (list.body.rules as { id: string; armed_at: string | null; is_starter: boolean }[]).find((r) => r.id === id)!;
+      expect(row.armed_at).not.toBeNull();
+      expect(row.is_starter).toBe(false);
+      const newRec = (await db.query(
+        `INSERT INTO register_records (entity_id, version_no, register_key, site_id, region_id, is_global, state, is_current, data)
+         VALUES (gen_random_uuid(), 1, $1, $2, 5, false, 'entry', false, $3::jsonb) RETURNING id`,
+        [reg.register_key, site.id, JSON.stringify({ title: `${PREFIX} new version` })])).rows[0].id as string;
+      await db.query('BEGIN');
+      try {
+        await beginAs(db, null, { via: 'job', jobName: 'automation_flows' });
+        const pending = (await db.query('SELECT period_key, target FROM automation_flow_pending($1::uuid)', [id])).rows as { period_key: string; target: string }[];
+        expect(pending.some((p) => p.target === oldRec)).toBe(false);
+        expect(pending).toContainEqual({ period_key: 'version_created', target: newRec });
+        const first = await db.query('SELECT automation_flow_fire($1::uuid, $2, $3) AS n', [id, 'version_created', newRec]);
+        const second = await db.query('SELECT automation_flow_fire($1::uuid, $2, $3) AS n', [id, 'version_created', newRec]);
+        expect(Number(second.rows[0].n)).toBe(0);
+        void first;
+        await db.query('COMMIT');
+      } catch (e) { await db.query('ROLLBACK'); throw e; }
+      // entry_holders resolves exactly through reg_entry_holders(register, region).
+      const pair = (await db.query(
+        `SELECT d.register_key, g.id AS region_id FROM register_definitions d CROSS JOIN regions g
+         WHERE d.is_active ORDER BY d.register_key, g.id LIMIT 1`)).rows[0] as { register_key: string; region_id: number };
+      await db.query('BEGIN');
+      try {
+        await beginAs(db, null, { via: 'job', jobName: 'automation_flows' });
+        const got = (await db.query(
+          `SELECT user_id::text AS id FROM automation_flow_recipients('{"type":"entry_holders"}'::jsonb, $1, NULL, '{}'::jsonb, $2) ORDER BY 1`,
+          [pair.region_id, pair.register_key])).rows.map((r: { id: string }) => r.id);
+        const want = (await db.query(
+          `SELECT e.user_id::text AS id FROM reg_entry_holders($1, $2) e
+           JOIN users ux ON ux.id = e.user_id AND ux.status = 'active' AND ux.deleted_at IS NULL AND NOT ux.is_break_glass ORDER BY 1`,
+          [pair.register_key, pair.region_id])).rows.map((r: { id: string }) => r.id);
+        expect(got).toEqual([...new Set(want)]);
+        await db.query('COMMIT');
+      } catch (e) { await db.query('ROLLBACK'); throw e; }
+      // The record Automations tab: fired + watching for a reader of the record, 404 otherwise.
+      const tab = await admin.api.call('get', `/register-records/${newRec}/automations`);
+      expect(tab.status, JSON.stringify(tab.body)).toBe(200);
+      expect(tab.body.register_key).toBe(reg.register_key);
+      expect((tab.body.fired as { code: string }[]).some((f) => f.code === `${PREFIX}-version-created`)).toBe(true);
+      expect((tab.body.watching as { code: string }[]).some((w) => w.code === `${PREFIX}-version-created`)).toBe(true);
+      expect((tab.body.watching as { code: string }[]).some((w) => w.code === 'starter-idle-entry')).toBe(false);
+      const missing = await admin.api.call('get', '/register-records/00000000-0000-4000-8000-000000000099/automations');
+      expect(missing.status).toBe(404);
+      const badId = await admin.api.call('get', '/register-records/not-a-uuid/automations');
+      expect(badId.status).toBe(422);
+    } finally {
+      const list = await admin.api.call('get', PATH);
+      const row = (list.body.rules as { id: string; code: string; name_en: string; name_ar: string; trigger: unknown; conditions: unknown; actions: unknown; version: number }[]).find((r) => r.id === id);
+      if (row) {
+        const off = await admin.api.call('put', `${PATH}/${id}`,
+          { code: row.code, name_en: row.name_en, name_ar: row.name_ar, trigger: row.trigger, conditions: row.conditions, actions: row.actions, enabled: false, reason: 'Disable 99982 proof rule' },
+          { 'If-Match': `"${row.version}"` });
+        expect(off.status, JSON.stringify(off.body)).toBe(200);
+        const after = await admin.api.call('get', PATH);
+        const offRow = (after.body.rules as { id: string; armed_at: string | null }[]).find((r) => r.id === id)!;
+        expect(offRow.armed_at).toBeNull();
       }
     }
   });

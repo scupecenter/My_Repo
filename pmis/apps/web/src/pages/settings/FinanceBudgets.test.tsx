@@ -1,7 +1,7 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect, readSelectOptions } from '@/test/utils';
 import { FinanceBudgets } from './FinanceBudgets';
 
 describe('Settings, Finance hub: budgets', () => {
@@ -10,10 +10,11 @@ describe('Settings, Finance hub: budgets', () => {
     await signIn('pm');
     renderApp(<FinanceBudgets />, { route: '/' });
     expect(await screen.findByTestId('fb-empty')).toBeInTheDocument();
-    const sel = screen.getByTestId('fb-add-party') as HTMLSelectElement;
-    await waitFor(() => expect(sel.options.length).toBeGreaterThan(1));
-    await u.selectOptions(sel, sel.options[1]!.value);
-    const input = await screen.findByTestId(`fb-planned-party-${sel.options[1]!.value}`);
+    const sel = screen.getByTestId('fb-add-party');
+    await waitFor(async () => expect((await readSelectOptions(u, sel)).length).toBeGreaterThan(1));
+    const party = (await readSelectOptions(u, sel))[1]!.value;
+    await pickSelect(u, sel, 1);
+    const input = await screen.findByTestId(`fb-planned-party-${party}`);
     await u.clear(input);
     await u.type(input, '5000');
     expect(input).toHaveValue(5000);
