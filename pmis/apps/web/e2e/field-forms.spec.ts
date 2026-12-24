@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { login, saveSettingsBar, stepUp } from './helpers';
+import { pickSelect } from './select';
 
 // Offline field forms: an admin defines a form kind in Settings, a field user fills it on the Field screen, draws the signature and the form is queued, then sent. EN, AR, and a 390px phone.
 for (const c of [{ locale: 'en', w: 1280 }, { locale: 'ar', w: 1280 }, { locale: 'en', w: 390 }] as const) {
@@ -39,9 +40,9 @@ for (const c of [{ locale: 'en', w: 1280 }, { locale: 'ar', w: 1280 }, { locale:
     await page.getByTestId('field-tab-snags').click(); // the site picker lives in the Snags tab of the Field screen
     const site = page.getByTestId('field-site');
     await site.waitFor();
-    await site.selectOption({ index: 1 });
+    await pickSelect(page, site, { index: 1 });
     await page.getByTestId('field-tab-forms').click();
-    await page.getByTestId('field-form-kind').selectOption('handover');
+    await pickSelect(page, page.getByTestId('field-form-kind'), 'handover');
     await page.getByTestId('field-form-queue').click();
     await expect(page.getByTestId('field-form-sig-err')).toBeVisible();
     await page.getByTestId('ff-note').fill('All clear');

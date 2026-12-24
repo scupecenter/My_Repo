@@ -5,6 +5,7 @@ import { useAiGovernanceReview, useAiOpsPlan, useAiPlcExternalAssess, useAiWrite
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { Select } from '@/components/ui/Select';
 
 /**
  * Settings > AI > Write (migration 2020). Everything is off by default and approval is required for every scope. Admin only
@@ -42,9 +43,9 @@ export function AiWriteSettings() {
             <label className="flex items-center gap-1"><input type="checkbox" data-testid={`aiwset-on-${s}`} checked={cfg.scopes[s].enabled} onChange={(e) => setS(s, { enabled: e.target.checked })} />{t('aiwrite.set_on')}</label>
             <label className="flex items-center gap-1"><input type="checkbox" data-testid={`aiwset-appr-${s}`} checked={s === 'status_moves' || cfg.scopes[s].approval_required} disabled={s === 'status_moves'} onChange={(e) => setS(s, { approval_required: e.target.checked })} />{t('aiwrite.set_appr')}</label>
             <label className="flex items-center gap-1">{t('aiwrite.set_phase')}
-              <select className="input w-28" data-testid={`aiwset-phase-${s}`} value={cfg.scopes[s].phase ?? 'off'} onChange={(e) => setS(s, { phase: e.target.value as 'off' | 'pilot' | 'general' })}>
+              <Select className="input w-28" data-testid={`aiwset-phase-${s}`} value={cfg.scopes[s].phase ?? 'off'} onChange={(e) => setS(s, { phase: e.target.value as 'off' | 'pilot' | 'general' })}>
                 <option value="off">{t('aiwrite.phase_off')}</option><option value="pilot">{t('aiwrite.phase_pilot')}</option><option value="general">{t('aiwrite.phase_general')}</option>
-              </select></label>
+              </Select></label>
             <span className="text-sm text-mute" data-testid={`aiwset-key-${s}`}>{cur.has_key?.[s] ? t('aiwrite.set_has_key') : t('aiwrite.set_no_key')}</span>
             <button className="btn" data-testid={`aiwset-keybtn-${s}`} onClick={() => setKeyScope(s)}>{t('aiwrite.set_key')}</button>
           </li>

@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { api, API_BASE } from '@/api/client';
 import { server } from '@/mocks/server';
 import { siteIdOf, taskIdOf } from '@/mocks/sites';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect, readSelectOptions } from '@/test/utils';
 import { MatrixPage } from './Matrix';
 import { Site } from './Site';
 import { Sites } from './Sites';
@@ -204,8 +204,8 @@ describe('Responsibility Matrix', () => {
     renderApp(<MatrixPage />, { route: '/admin/matrix' });
     const u = userEvent.setup();
     expect(await screen.findByTestId('matrix-overrides-empty')).toBeInTheDocument(); // no task overrides; region overrides show once a region is chosen
-    await waitFor(() => expect(within(screen.getByTestId('matrix-overrides-region')).getAllByRole('option').length).toBeGreaterThan(1));
-    await u.selectOptions(screen.getByTestId('matrix-overrides-region'), '4');
+    await waitFor(async () => expect((await readSelectOptions(u, screen.getByTestId('matrix-overrides-region'))).length).toBeGreaterThan(1));
+    await pickSelect(u, screen.getByTestId('matrix-overrides-region'), '4');
     const item = await screen.findByTestId(/^matrix-override-(?!delete|reason|confirm|dialog)/);
     expect(item).toHaveTextContent('L1');
     const cellId = item.getAttribute('data-testid')!.replace('matrix-override-', '');

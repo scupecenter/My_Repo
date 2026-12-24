@@ -26,6 +26,7 @@ import { useWeatherForecast } from '@/api/weather';
 import { WeatherCredit } from '@/components/WeatherBadge';
 import { accessOf, daysOf } from '@/lib/weather';
 import { formatDistance, nearestFirst, type LatLon } from '@/lib/geoDistance';
+import { Select } from '@/components/ui/Select';
 
 /**
  * Field mode (contract 0.15.340, migration 0411): a narrow screen for site teams with a weak connection. It shows the person's tasks and the snags of a site,
@@ -379,10 +380,10 @@ export function Field() {
       {tab === 'snags' && <section className="card space-y-3 p-4" data-testid="field-snags">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="font-bold">{t('field.snags_title')}</h2>
-          <select className="input" aria-label={t('field.pick_site')} data-testid="field-site" value={siteId ?? ''} onChange={(e) => setSiteId(e.target.value || null)}>
+          <Select className="input" aria-label={t('field.pick_site')} data-testid="field-site" value={siteId ?? ''} onChange={(e) => setSiteId(e.target.value || null)}>
             <option value="">{t('field.pick_site')}</option>
             {sitesByDistance.map((s) => <option key={s.id} value={s.id}>{s.km === null ? s.code : `${s.code} · ${t('field.site_away', { distance: formatDistance(s.km, cfg.distance_unit ?? 'km') })}`}</option>)}
-          </select>
+          </Select>
           {showDistance && <button type="button" className="btn text-sm" data-testid="field-nearest" disabled={locating || !coords.data} title={t('field.nearest_note')} onClick={() => void findNearest()}><Navigation size={14} aria-hidden />{locating ? t('field.nearest_busy') : t('field.nearest')}</button>}
         </div>
         {mapCfg.weather_mode === 'manual' && siteId && (i18n.language.startsWith('ar') ? mapCfg.weather_note_ar || mapCfg.weather_note_en : mapCfg.weather_note_en || mapCfg.weather_note_ar) && (
@@ -441,11 +442,11 @@ export function Field() {
 
       {tab === 'records' && <section className="card space-y-3 p-4" data-testid="field-records">
         <h2 className="font-bold">{t('field.records_title')}</h2>
-        <select className="input" aria-label={t('field.pick_register')} data-testid="field-register" value={regKey}
+        <Select className="input" aria-label={t('field.pick_register')} data-testid="field-register" value={regKey}
           onChange={(e) => { setRegKey(e.target.value); setEditing(null); setFormData({}); setFormType(''); }}>
           <option value="">{t('field.pick_register')}</option>
           {(defs.data?.data ?? []).map((d) => <option key={d.register_key} value={d.register_key}>{regName(d)}</option>)}
-        </select>
+        </Select>
         {defs.isError && <p role="alert" className="text-lateInk">{t('field.no_data')}</p>}
         {def && def.site_scoped && !siteId && <p className="text-sm text-mute">{t('field.records_pick_site')}</p>}
         {def && records.isError && <p role="alert" className="text-lateInk">{t('field.no_data')}</p>}
@@ -470,20 +471,20 @@ export function Field() {
             {skippedFields > 0 && <p className="text-xs text-mute">{t('field.form_partial', { count: skippedFields })}</p>}
             {(def.record_types?.length ?? 0) > 0 && !editing && (
               <label className="block text-sm"><span>{t('field.record_type')}</span>
-                <select className="input mt-1 w-full" data-testid="field-record-type" value={formType} onChange={(e) => setFormType(e.target.value)}>
+                <Select className="input mt-1 w-full" data-testid="field-record-type" value={formType} onChange={(e) => setFormType(e.target.value)}>
                   <option value="">{t('field.record_type_none')}</option>
                   {def.record_types!.map((rt) => <option key={rt} value={rt}>{rt}</option>)}
-                </select>
+                </Select>
               </label>
             )}
             {editableFields.map((f) => (
               <label key={f.code} className="block text-sm"><span>{fieldLabel(f)}{f.required ? ' *' : ''}</span>
                 {f.type === 'list' ? (
-                  <select className="input mt-1 w-full" data-testid={`field-input-${f.code}`} value={String(formData[f.code] ?? '')}
+                  <Select className="input mt-1 w-full" data-testid={`field-input-${f.code}`} value={String(formData[f.code] ?? '')}
                     onChange={(e) => setFormData((d) => ({ ...d, [f.code]: e.target.value }))}>
                     <option value="" />
                     {(f.options ?? []).map((o) => <option key={o.value} value={o.value}>{i18n.language.startsWith('ar') ? o.label_ar || o.label_en : o.label_en}</option>)}
-                  </select>
+                  </Select>
                 ) : f.type === 'yes_no' ? (
                   <input type="checkbox" className="ms-2" data-testid={`field-input-${f.code}`} checked={formData[f.code] === true}
                     onChange={(e) => setFormData((d) => ({ ...d, [f.code]: e.target.checked }))} />

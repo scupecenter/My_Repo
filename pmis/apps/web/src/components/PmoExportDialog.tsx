@@ -7,6 +7,7 @@ import { usePmoSettings, useSavePmoSettings, type PmoSettings } from "@/api/pmoF
 import { downloadPmoExport, usePmoExports, useStartBulkExport, usePmoExportSettings, useStartSitePackage, type PmoExportFormat, type PmoExportJob } from "@/api/pmoExports";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
+import { Select } from '@/components/ui/Select';
 
 /** The export dialog (contract 0.15.9643, item 1t): the export options of the PMO settings document. The file itself is produced by the export carrier; the dialog records what the file must contain. */
 function PmoExportOptionsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -48,10 +49,10 @@ function PmoExportOptionsDialog({ open, onClose }: { open: boolean; onClose: () 
         <label className="block text-sm font-semibold" htmlFor="pmo-export-format">
           {t("pmo.export_format")}
         </label>
-        <select id="pmo-export-format" data-testid="pmo-export-format" className="input" value={format} onChange={(e) => setDraft({ ...row, default_format: e.target.value as "xlsx" | "csv" })}>
+        <Select id="pmo-export-format" data-testid="pmo-export-format" className="input" value={format} onChange={(e) => setDraft({ ...row, default_format: e.target.value as "xlsx" | "csv" })}>
           <option value="xlsx">xlsx</option>
           <option value="csv">csv</option>
-        </select>
+        </Select>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" data-testid="pmo-export-notify" checked={notify} onChange={(e) => setDraft({ ...row, notify_on_done: e.target.checked })} />
           {t("pmo.export_notify_on_done")}

@@ -11,6 +11,7 @@ import { useToast } from '@/components/Toast';
 import { Table, TBody, Th, THead, Tr } from '@/components/ui/Table';
 import { safeHref } from '@/lib/markdown';
 import { useUnsavedGuard } from '@/lib/unsavedGuard';
+import { Select } from '@/components/ui/Select';
 
 const P = 'client-setup-checklist';
 const STATUSES: ChecklistStatus[] = ['pending', 'in_progress', 'done', 'blocked', 'not_applicable'];
@@ -100,10 +101,10 @@ function StepRow({ item }: { item: ChecklistItem }) {
         {link && <Link className="btn mt-1 px-2 py-0.5 text-xs" to={link} data-testid={`${P}-open-${item.step_key}`}>{t('clientSetup.open_screen')}</Link>}
       </td>
       <td className="p-2">
-        <select className="input w-40 py-1" data-testid={`${P}-status-${item.step_key}`} value={status} aria-label={t('clientSetup.status')}
+        <Select className="input w-40 py-1" data-testid={`${P}-status-${item.step_key}`} value={status} aria-label={t('clientSetup.status')}
           onChange={(e) => setStatus(e.target.value as ChecklistStatus)}>
           {STATUSES.map((s) => <option key={s} value={s}>{t(`clientSetup.status_${s}`)}</option>)}
-        </select>
+        </Select>
       </td>
       <td className="p-2">
         <input className="input w-44 py-1" data-testid={`${P}-owner-${item.step_key}`} value={ownerId} aria-label={t('clientSetup.owner_id')}

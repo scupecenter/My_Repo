@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 import { mobileInstallUrl } from '@/api/mobileApp';
 
@@ -108,7 +108,7 @@ describe('Connect Mobile settings', () => {
 
     await user.click(screen.getByTestId('cmset-f-enabled'));
     await user.click(screen.getByTestId('cmset-f-connect-whatsappEnabled'));
-    await user.selectOptions(screen.getByTestId('cmset-f-location-trackingMode'), 'check_in');
+    await pickSelect(user, screen.getByTestId('cmset-f-location-trackingMode'), 'check_in');
     expect(screen.getByTestId('cmset-save')).toBeEnabled();
     await user.click(screen.getByTestId('cmset-save'));
     expect(await screen.findByTestId('cmset-dialog')).toBeInTheDocument();

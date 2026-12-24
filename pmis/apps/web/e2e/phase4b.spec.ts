@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { answerAnnouncements, login } from './helpers';
+import { pickSelect } from './select';
 
 // Phase 4b (X1 to X7) in both languages and both themes: English with the light theme, Arabic with the dark one (RTL needs no special cases).
 const MENTION = '30000000-0000-4000-8000-000000000003'; // seeded mention of the task WM105 D14
@@ -31,9 +32,9 @@ for (const [locale, theme] of [['en', 'light'], ['ar', 'dark']] as const) {
       await page.getByTestId('inbox-snooze-30000000-0000-4000-8000-000000000002').click();
       await page.getByTestId('inbox-snooze-tomorrow-30000000-0000-4000-8000-000000000002').click();
       await expect(page.getByTestId('inbox-item-30000000-0000-4000-8000-000000000002')).toHaveCount(0);
-      await page.getByTestId('inbox-show').selectOption('snoozed');
+      await pickSelect(page, page.getByTestId('inbox-show'), 'snoozed');
       await expect(page.getByTestId('inbox-item-30000000-0000-4000-8000-000000000002')).toBeVisible();
-      await page.getByTestId('inbox-show').selectOption('all');
+      await pickSelect(page, page.getByTestId('inbox-show'), 'all');
 
       await page.getByTestId(`inbox-open-${MENTION}`).click();
       await expect(page.getByTestId('task-drawer-body')).toBeVisible();
@@ -94,7 +95,7 @@ for (const [locale, theme] of [['en', 'light'], ['ar', 'dark']] as const) {
       await expect(page.getByTestId('page-status-updates')).toBeVisible();
       await page.getByTestId('status-new').click();
       await expect(page.getByTestId('status-dialog-submit')).toBeDisabled();
-      await page.getByTestId('status-region').selectOption('3');
+      await pickSelect(page, page.getByTestId('status-region'), '3');
       await page.getByTestId('status-summary').fill('Zawia sites are on plan.');
       await page.getByTestId('status-health-at_risk').check();
       await page.getByTestId('status-dialog-submit').click();

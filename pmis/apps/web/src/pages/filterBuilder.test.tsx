@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { API_BASE } from '@/api/client';
 import { decodeFilter, type FilterTree } from '@/api/views';
 import { server } from '@/mocks/server';
-import { pickFilterField, renderApp, signIn } from '@/test/utils';
+import { pickFilterField, renderApp, signIn, pickSelect, selectHasOption } from '@/test/utils';
 import { MyWork } from './MyWork';
 import { RegisterPage } from './Register';
 import { Sites } from './Sites';
@@ -31,7 +31,7 @@ async function advancedGroup(u: U, field: string, index = 0) {
   await u.click(screen.getByTestId('filter-advanced'));
   const dlg = await screen.findByTestId('filter-dialog');
   await u.click(within(dlg).getByTestId('filter-add-group'));
-  await u.selectOptions(within(dlg).getByTestId(`filter-group-${index}-cond-0-field`), field);
+  await pickSelect(u, within(dlg).getByTestId(`filter-group-${index}-cond-0-field`), field);
   await u.click(within(dlg).getByTestId('filter-dialog-submit'));
 }
 
@@ -59,10 +59,10 @@ describe('unified filter', () => {
     await u.click(screen.getByTestId('views-save'));
     await u.type(screen.getByTestId('views-name'), 'Batches 3 and 4');
     await u.click(screen.getByTestId('views-name-ok'));
-    await waitFor(() => expect(within(screen.getByTestId('views-select')).getByRole('option', { name: 'Batches 3 and 4' })).toBeInTheDocument());
+    await waitFor(async () => expect(await selectHasOption(u, screen.getByTestId('views-select'), 'Batches 3 and 4')).toBe(true));
     await u.click(screen.getByTestId('filter-clear-all'));
     await waitFor(() => expect(screen.queryByTestId('filter-chips')).toBeNull());
-    await u.selectOptions(screen.getByTestId('views-select'), screen.getByRole('option', { name: 'Batches 3 and 4' }));
+    await pickSelect(u, screen.getByTestId('views-select'), { name: 'Batches 3 and 4' });
     expect(await screen.findByTestId('filter-chip-0')).toHaveTextContent('Delivery batch: B3, B4');
   }, 30_000);
 
@@ -239,8 +239,8 @@ describe('saved view sharing', () => {
     await u.click(screen.getByTestId('views-save'));
     await u.type(screen.getByTestId('views-name'), 'By region');
     await u.click(screen.getByTestId('views-name-ok'));
-    await waitFor(() => expect(within(screen.getByTestId('views-select')).getByRole('option', { name: 'By region' })).toBeInTheDocument());
-    await u.selectOptions(screen.getByTestId('views-select'), screen.getByRole('option', { name: 'By region' }));
+    await waitFor(async () => expect(await selectHasOption(u, screen.getByTestId('views-select'), 'By region')).toBe(true));
+    await pickSelect(u, screen.getByTestId('views-select'), { name: 'By region' });
     await u.click(screen.getByTestId('views-share'));
     const dlg = await screen.findByTestId('views-share-dialog');
     await u.click(await within(dlg).findByTestId('views-share-region-4'));
@@ -248,6 +248,6 @@ describe('saved view sharing', () => {
     await u.click(within(dlg).getByTestId('views-share-dialog-submit'));
     await waitFor(() => expect(bodies.length).toBe(1));
     expect(bodies[0]).toMatchObject({ audience: { region_ids: [1, 4] } });
-    await waitFor(() => expect(within(screen.getByTestId('views-select')).getByRole('option', { name: /By region · shared/ })).toBeInTheDocument());
+    await waitFor(async () => expect(await selectHasOption(u, screen.getByTestId('views-select'), /By region · shared/)).toBe(true));
   }, 30_000);
 });

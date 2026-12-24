@@ -8,6 +8,7 @@ import { useToast } from '@/components/Toast';
 import { usePmoSettings, useSavePmoSettings } from '@/api/pmoFoundation';
 import { UnsavedGuard } from "@/lib/unsavedGuard";
 import { InitiationDraftsPanel } from '@/components/InitiationDraftsPanel';
+import { Select } from '@/components/ui/Select';
 
 interface Values {
   default_mode: string;
@@ -90,7 +91,7 @@ function PmoAllocationCarrierSettings() {
         <p className="text-xs text-mute">{t('pmoAllocSet.off_by_default')}</p>
       </div>
       <label className="block text-sm font-semibold">{t('pmoAllocSet.default_mode')}
-        <select className="input mt-1 w-56 font-normal" disabled={!canEdit} data-testid="pmoAllocSet-default_mode" value={v.default_mode} onChange={(e) => set({ ...v, default_mode: e.target.value })}><option value="hours">{t('pmoAllocSet.default_mode_hours')}</option><option value="percent">{t('pmoAllocSet.default_mode_percent')}</option></select>
+        <Select className="input mt-1 w-56 font-normal" disabled={!canEdit} data-testid="pmoAllocSet-default_mode" value={v.default_mode} onChange={(e) => set({ ...v, default_mode: e.target.value })}><option value="hours">{t('pmoAllocSet.default_mode_hours')}</option><option value="percent">{t('pmoAllocSet.default_mode_percent')}</option></Select>
         <span className="block text-xs font-normal text-mute">{t('pmoAllocSet.default_mode_hint')}</span>
       </label>
       <label className="block text-sm font-semibold">{t('pmoAllocSet.default_weekly_hours')}
@@ -142,11 +143,11 @@ function PmoAllocationCarrierSettings() {
         <span className="block text-xs font-normal text-mute">{t('pmoAllocSet.reallocation_horizon_weeks_hint')}</span>
       </label>
       <label className="block text-sm font-semibold">{t('pmoAllocSet.qualification_mode')}
-        <select className="input mt-1 w-56 font-normal" disabled={!canEdit} data-testid="pmoAllocSet-qualification_mode" value={v.qualification_mode} onChange={(e) => set({ ...v, qualification_mode: e.target.value, qualification_guard_enabled: e.target.value !== 'off', qualification_warn_only: e.target.value === 'warn' })}>
+        <Select className="input mt-1 w-56 font-normal" disabled={!canEdit} data-testid="pmoAllocSet-qualification_mode" value={v.qualification_mode} onChange={(e) => set({ ...v, qualification_mode: e.target.value, qualification_guard_enabled: e.target.value !== 'off', qualification_warn_only: e.target.value === 'warn' })}>
           <option value="off">{t('pmoAllocSet.qualification_mode_off')}</option>
           <option value="warn">{t('pmoAllocSet.qualification_mode_warn')}</option>
           <option value="block">{t('pmoAllocSet.qualification_mode_block')}</option>
-        </select>
+        </Select>
         <span className="block text-xs font-normal text-mute">{t('pmoAllocSet.qualification_mode_hint')}</span>
       </label>
       <label className="block text-sm font-semibold">{t('pmoAllocSet.critical_skill_codes')}

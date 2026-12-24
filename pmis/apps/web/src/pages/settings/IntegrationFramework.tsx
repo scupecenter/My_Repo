@@ -6,6 +6,7 @@ import { errText } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { Select } from '@/components/ui/Select';
 import { SelfHealingPanel } from '@/components/SelfHealingPanel';
 
 /**
@@ -238,10 +239,10 @@ export function IntegrationFramework() {
         {field(t('intfw.key'), 'key')}{field(t('intfw.provider'), 'provider')}{field(t('intfw.name'), 'display_name')}
         <label className="block text-sm">
           <span className="mb-1 block font-medium">{t('intfw.auth')}</span>
-          <select className="input w-full" value={form.auth_type} onChange={(e) => set('auth_type', e.target.value)}>
+          <Select className="input w-full" value={form.auth_type} onChange={(e) => set('auth_type', e.target.value)}>
             <option value="api_key">api_key</option><option value="oauth2">oauth2</option>
             <option value="webhook">webhook</option><option value="none">none</option>
-          </select>
+          </Select>
         </label>
         {field(t('intfw.base'), 'base_url')}{field(t('intfw.test_path'), 'test_path')}
         {form.auth_type === 'api_key' && field(t('intfw.auth_header'), 'auth_header')}

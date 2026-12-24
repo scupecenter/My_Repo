@@ -8,6 +8,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { QueryFallback } from '@/components/States';
+import { Select } from '@/components/ui/Select';
 
 const MIN = 10;
 const MAX = 500;
@@ -115,9 +116,9 @@ function MatchSettings() {
       <div className="space-y-2 border-t border-line pt-3">
         <h3 className="text-sm font-semibold">{t('importsSettings.match_test')}</h3>
         <div className="flex flex-wrap items-start gap-2">
-          <select className="input" data-testid="match-kind" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
+          <Select className="input" data-testid="match-kind" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
             {(['site', 'contractor', 'user'] as const).map((k) => <option key={k} value={k}>{t(`importsSettings.match_kind_${k}`)}</option>)}
-          </select>
+          </Select>
           <textarea className="input min-h-20 w-72" data-testid="match-names" aria-label={t('importsSettings.match_names')} placeholder={t('importsSettings.match_names')} value={names} onChange={(e) => setNames(e.target.value)} />
           <button className="btn" data-testid="match-run" disabled={!list.length || test.isPending} onClick={() => test.mutate({ kind, values: list })}>{t('importsSettings.match_run')}</button>
         </div>
@@ -339,10 +340,10 @@ function ExcelSecurity() {
           </label>
         ))}
         <label className="text-sm">{t('importsSettings.excel_scan_failure')}
-          <select className="input mt-1 block" data-testid="excel-scan_failure" value={String(val('scan_failure'))} onChange={(e) => patch('scan_failure', e.target.value)}>
+          <Select className="input mt-1 block" data-testid="excel-scan_failure" value={String(val('scan_failure'))} onChange={(e) => patch('scan_failure', e.target.value)}>
             <option value="fail_closed">{t('importsSettings.excel_fail_closed')}</option>
             <option value="fail_open">{t('importsSettings.excel_fail_open')}</option>
-          </select>
+          </Select>
         </label>
       </fieldset>
       <div className="flex flex-wrap gap-3">
