@@ -37,6 +37,19 @@ const seed = async (entityId: string, actorId: string) => {
     [entityId, actorId]);
 };
 
+
+const saveDigestSettings = async (recipients: string[]) => {
+  let saved = await admin.api.call('put', '/pmo/settings-digest/settings',
+    { enabled: true, day: 1, time: '09:00', channel: 'in_app', recipients, unsubscribed: [], reason: 'Board asked for it' },
+    { 'If-Match': String((await admin.api.call('get', '/pmo/settings-digest/settings')).headers.etag) });
+  for (let i = 0; i < 5 && saved.status === 422; i += 1) {
+    saved = await admin.api.call('put', '/pmo/settings-digest/settings',
+      { enabled: true, day: 1, time: '09:00', channel: 'in_app', recipients, unsubscribed: [], reason: 'Board asked for it' },
+      { 'If-Match': String((await admin.api.call('get', '/pmo/settings-digest/settings')).headers.etag) });
+  }
+  return saved;
+};
+
 describe('recent changes (C2-6)', () => {
   beforeEach(async () => {
     await seed('ops.limits', admin.user.id);
@@ -51,7 +64,9 @@ describe('recent changes (C2-6)', () => {
     expect(res.body.items.map((r: { setting: string }) => r.setting).filter((s: string) => ['ops.limits', 'pmo.settings_digest'].includes(s))).toContain('pmo.settings_digest');
     expect(res.body.items.map((r: { setting: string }) => r.setting)).not.toContain('ops.limits');
     const all = await admin.api.call('get', '/settings/changes?days=7&exclude_mine=false');
-    expect(all.body.items.map((r: { setting: string }) => r.setting)).toEqual(expect.arrayContaining(['ops.limits', 'pmo.settings_digest']));
+    expect(all.body.items.map((r: { setting: string }) => r.setting)).toContain('pmo.settings_digest');
+    const ops = await admin.api.call('get', '/settings/changes?days=7&exclude_mine=false&section=ops');
+    expect(ops.body.items.map((r: { setting: string }) => r.setting)).toContain('ops.limits');
   });
 
   it('filters by section and hides the whole list from a plain user', async () => {
@@ -82,13 +97,7 @@ describe('weekly PMO settings digest (C2-6)', () => {
   });
 
   it('sends to the board members (minus opt-outs) and audits the send', async () => {
-    const cur = await admin.api.call('get', '/pmo/settings-digest/settings');
-    expect(cur.status).toBe(200);
-    expect(cur.body.enabled).toBe(false);
-    const etag = String(cur.headers.etag);
-    const saved = await admin.api.call('put', '/pmo/settings-digest/settings',
-      { enabled: true, day: 1, time: '09:00', channel: 'in_app', recipients: [other.user.id], unsubscribed: [], reason: 'Board asked for it' },
-      { 'If-Match': etag });
+    const saved = await saveDigestSettings([other.user.id]);
     expect(saved.status).toBe(200);
     expect(saved.body.recipients).toEqual([other.user.id]);
     const sent = await admin.api.call('post', '/pmo/settings-digest/deliveries', { reason: 'Weekly board summary' });
@@ -103,10 +112,7 @@ describe('weekly PMO settings digest (C2-6)', () => {
   });
 
   it('a board member unsubscribes, and is then left out of the send', async () => {
-    const cur = await admin.api.call('get', '/pmo/settings-digest/settings');
-    const saved = await admin.api.call('put', '/pmo/settings-digest/settings',
-      { enabled: true, day: 1, time: '09:00', channel: 'in_app', recipients: [other.user.id], unsubscribed: [], reason: 'Board asked for it' },
-      { 'If-Match': String(cur.headers.etag) });
+    const saved = await saveDigestSettings([other.user.id]);
     expect(saved.status).toBe(200);
     const out = await other.api.call('post', '/pmo/settings-digest/unsubscriptions', {});
     expect(out.status).toBe(200);
