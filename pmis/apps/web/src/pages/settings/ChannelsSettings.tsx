@@ -8,6 +8,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { Select } from '@/components/ui/Select';
 
 /**
  * Settings > Connect > Channels (M2 of the 2026-12-02 communication program; migration 2110, contract 0.15.2110). OFF by default: while off, no channel can
@@ -46,10 +47,10 @@ export function ChannelsSettings() {
           <input type="number" min={3} max={500} className="input w-24" data-testid="cset-max-members" value={v.max_members ?? 50}
             onChange={(e) => { const n = Number(e.target.value); if (Number.isFinite(n) && n >= 3) patch({ max_members: Math.min(500, Math.floor(n)) }); }} /></label>
         <label className="flex items-center gap-2 text-sm">{t('cset.member_add')}
-          <select className="input" data-testid="cset-member-add" value={v.member_add ?? 'creator_admin'} onChange={(e) => patch({ member_add: e.target.value as ChannelFeatures['member_add'] })}>
+          <Select className="input" data-testid="cset-member-add" value={v.member_add ?? 'creator_admin'} onChange={(e) => patch({ member_add: e.target.value as ChannelFeatures['member_add'] })}>
             <option value="creator_admin">{t('cset.member_add_creator')}</option>
             <option value="any_member">{t('cset.member_add_any')}</option>
-          </select></label>
+          </Select></label>
       </fieldset>
       <fieldset className="space-y-2 rounded border border-line p-3" disabled={ro || !v.enabled}>
         <legend className="px-1 text-xs font-semibold text-mute">{t('cset.lifecycle')}</legend>

@@ -20,6 +20,8 @@ import { SmsChannelCard } from "./SmsChannelCard";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { OutboundChannelsCard } from "./OutboundChannelsCard";
+import { Select } from '@/components/ui/Select';
+import { SelfHealingPanel } from "@/components/SelfHealingPanel";
 
 const CHANNEL_KINDS = ["whatsapp", "sms", "telegram", "mock"] as const;
 const KINDS: readonly OutboundKind[] = ["webhook", "email", "chat", ...CHANNEL_KINDS];
@@ -262,10 +264,10 @@ export function OutboundSettings() {
           <div className="space-y-2">
             <label className="block text-sm">
               {t("outbound.kind")}
-              <select className="input mt-1 w-48" data-testid="outbound-kind" value={kind} disabled={!!dlg.dest} onChange={(e) => { const k = e.target.value; setKind(k); setEvents((v) => v.filter((x) => CHAT_EVENTS.includes(x) === (k === "chat"))); }}>
+              <Select className="input mt-1 w-48" data-testid="outbound-kind" value={kind} disabled={!!dlg.dest} onChange={(e) => { const k = e.target.value; setKind(k); setEvents((v) => v.filter((x) => CHAT_EVENTS.includes(x) === (k === "chat"))); }}>
                 {KINDS.map((k) => <option key={k} value={k} data-testid={k === "chat" ? "outbound-kind-chat" : undefined}>{t(`outbound.kind_${k}`)}</option>)}
                 {(chq.data?.channels ?? []).filter((c) => c.channel.startsWith("custom_")).map((c) => { const def = (c.definition ?? {}) as { label_en?: string; label_ar?: string }; return <option key={c.channel} value={c.channel}>{def.label_en || c.channel}</option>; })}
-              </select>
+              </Select>
             </label>
             <label className="block text-sm">
               {t("outbound.label")}
@@ -313,6 +315,7 @@ export function OutboundSettings() {
           </div>
         </FormDialog>
       )}
+      <SelfHealingPanel />
     </div>
   );
 }

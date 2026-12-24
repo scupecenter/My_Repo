@@ -9,6 +9,7 @@ import { useToast } from '@/components/Toast';
 import { fieldErrors, fieldErrorId } from '@/lib/fields';
 import { fmtDateTime } from '@/lib/time';
 import { QueryFallback } from '@/components/States';
+import { Select } from '@/components/ui/Select';
 
 /**
  * Settings, Alerts, Automations (admin only): the I-1 automation rules (contract 0.15.4297, migration 4297, spec I-1 #3070). One rule = trigger +
@@ -128,12 +129,14 @@ const parseConditions = (s: string): Record<string, unknown> | null | undefined 
 const toBody = (f: Form): AutomationFlowInput | null => {
   const conditions = parseConditions(f.conditions);
   if (conditions === undefined) return null;
-  const trigger: Record<string, unknown> = f.kind === 'state_changed' ? { kind: f.kind, register_key: f.register_key, to: f.to }
+  const reg = f.register_key !== '' ? { register_key: f.register_key } : {};
+  const trigger: Record<string, unknown> = f.kind === 'state_changed' ? { kind: f.kind, ...reg, to: f.to }
     : f.kind === 'date_reached' ? { kind: f.kind, register_key: f.register_key, date_field: f.date_field, ...(f.days_before.trim() !== '' ? { days_before: Number(f.days_before) } : {}), ...(f.days_after.trim() !== '' ? { days_after: Number(f.days_after) } : {}) }
-    : f.kind === 'record_idle' ? { kind: f.kind, register_key: f.register_key, state: f.state, days: Number(f.days) }
+    : f.kind === 'record_idle' ? { kind: f.kind, ...reg, state: f.state, days: Number(f.days) }
+    : f.kind === 'version_created' ? { kind: f.kind, ...reg }
     : f.kind === 'pmo_event' ? { kind: f.kind, event: f.event }
     : f.kind === 'engine_event' ? { kind: f.kind, source: f.source, event: f.event }
-    : f.kind === 'record_event' ? { kind: f.kind, register_key: f.register_key, event: f.event, ...(f.event === 'field_changed' ? { field: f.field } : {}) }
+    : f.kind === 'record_event' ? { kind: f.kind, ...reg, event: f.event, ...(f.event === 'field_changed' ? { field: f.field } : {}) }
     : f.kind === 'scheduled' ? { kind: f.kind, every_hours: Number(f.every_hours) }
     : f.kind === 'settings_changed' ? { kind: f.kind, ...(f.setting_key.trim() !== '' ? { setting_key: f.setting_key.trim() } : {}), ...(f.key_prefix.trim() !== '' ? { key_prefix: f.key_prefix.trim() } : {}) }
     : { kind: f.kind };
@@ -156,7 +159,7 @@ const toBody = (f: Form): AutomationFlowInput | null => {
   if (f.pmDraft) actions.push({ type: 'pm_draft', schedule_id: f.schedule_id });
   return {
     code: f.code.trim(), name_en: f.name_en.trim(), name_ar: f.name_ar.trim(),
-    trigger, conditions, actions, enabled: f.enabled,
+    trigger, conditions: f.register_key === '' ? null : conditions, actions, enabled: f.enabled,
   };
 };
 
@@ -360,13 +363,14 @@ export function AutomationFlows() {
   const busy = create.isPending || update.isPending;
   const v = f;
   const ar = i18n.language === 'ar';
-  const regName = (key: string) => { const r = catalogue.registers.find((x) => x.register_key === key); return r ? (ar && r.name_ar ? r.name_ar : r.name_en) : key; };
+  const regName = (key: string) => { if (key === '') return t('automationFlows.all_registers'); const r = catalogue.registers.find((x) => x.register_key === key); return r ? (ar && r.name_ar ? r.name_ar : r.name_en) : key; };
   const when = (r: AutomationFlow) => {
     const p = r.trigger as Record<string, unknown>;
     const kind = String(p.kind ?? '');
     if (kind === 'state_changed') return t('automationFlows.when_state', { register: regName(String(p.register_key ?? '')), to: Array.isArray(p.to) ? (p.to as unknown[]).map((x) => t(`automationFlows.state_${String(x)}`)).join(', ') : '' });
     if (kind === 'date_reached') return t('automationFlows.when_date', { register: regName(String(p.register_key ?? '')), field: String(p.date_field ?? ''), before: String(p.days_before ?? ''), after: String(p.days_after ?? '') });
     if (kind === 'record_idle') return t('automationFlows.when_idle', { register: regName(String(p.register_key ?? '')), state: String(p.state ?? ''), days: String(p.days ?? '') });
+    if (kind === 'version_created') return t('automationFlows.when_version', { register: regName(String(p.register_key ?? '')) });
     if (kind === 'weekly_status_missing') return t('automationFlows.when_weekly');
     return `${t(`automationFlows.kind_${kind}`)} ${String(p.source ?? '')} ${String(p.event ?? p.every_hours ?? '')}`.trim();
   };
@@ -378,7 +382,7 @@ export function AutomationFlows() {
   }).join(' · ');
   const condBad = v !== null && parseConditions(v.conditions) === undefined;
   const bad = !v || v.code.trim().length < 2 || v.name_en.trim() === '' || v.name_ar.trim() === '' || condBad
-    || (['state_changed', 'date_reached', 'record_idle', 'record_event'].includes(v.kind) && v.register_key === '')
+    || (v.kind === 'date_reached' && v.register_key === '')
     || (v.kind === 'engine_event' && (v.source.trim() === '' || v.event.trim() === ''))
     || (v.kind === 'record_event' && v.event === 'field_changed' && v.field === '')
     || (v.kind === 'scheduled' && (!/^[0-9]+$/.test(v.every_hours) || Number(v.every_hours) < 1 || Number(v.every_hours) > 720))
@@ -391,7 +395,7 @@ export function AutomationFlows() {
     || (v.fill && (v.fill_field === '' || v.fill_value === '')) || (v.comment && v.comment_text.trim() === '')
     || (v.linkProposal && v.link_trigger_id === '')
     || (v.pmDraft && v.schedule_id === '')
-    || (['weekly_status_missing', 'pmo_event', 'engine_event', 'scheduled', 'settings_changed'].includes(v.kind) && (v.linkProposal || ((v.notify || v.escalate || v.email) && v.audience === 'ball_holder')));
+    || (['weekly_status_missing', 'pmo_event', 'engine_event', 'scheduled', 'settings_changed'].includes(v.kind) && (v.linkProposal || ((v.notify || v.escalate || v.email) && (v.audience === 'ball_holder' || v.audience === 'entry_holders'))));
   const fe = (p: string) => errs[p] ? <p role="alert" id={fieldErrorId(p)} className="text-xs text-lateInk">{t(`fieldError.${errs[p]}`, { defaultValue: errs[p] })}</p> : null;
   const save = (reason: string) => {
     if (!v) return;
@@ -478,12 +482,16 @@ export function AutomationFlows() {
             <li key={r.id} className="rounded-lg border border-line p-3" data-testid={`am-rule-${r.code}`}>
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono text-xs text-mute">{r.code}</span>
-                <span className={`rounded px-1.5 py-0.5 text-xs ${r.enabled ? 'bg-accent/10 text-accent' : 'bg-card2 text-mute'}`}>{r.enabled ? t('automationFlows.on') : t('automationFlows.off')}</span>
+                <span className="flex gap-1">
+                  {r.is_starter && <span className="rounded bg-card2 px-1.5 py-0.5 text-xs text-mute" data-testid={`am-starter-${r.code}`}>{t('automationFlows.starter')}</span>}
+                  <span className={`rounded px-1.5 py-0.5 text-xs ${r.enabled ? 'bg-accent/10 text-accent' : 'bg-card2 text-mute'}`}>{r.enabled ? t('automationFlows.on') : t('automationFlows.off')}</span>
+                </span>
               </div>
               <p className="mt-1 text-sm font-semibold">{ar ? r.name_ar : r.name_en}</p>
               <p className="mt-1 text-sm"><span className="font-semibold">{t('automationFlows.when')}</span> {when(r)}</p>
               <p className="text-sm"><span className="font-semibold">{t('automationFlows.then')}</span> {then(r)}</p>
               {r.conditions && <p className="mt-1 text-xs text-mute">{t('automationFlows.has_conditions')}</p>}
+              {r.enabled && r.armed_at && <p className="mt-1 text-xs text-mute" data-testid={`am-armed-${r.code}`}>{t('automationFlows.armed_at', { at: fmtDateTime(r.armed_at, i18n.language) })}</p>}
               <div className="mt-2 flex gap-2">
                 <button className="btn" data-testid={`am-edit-${r.code}`} onClick={() => setF(toForm(r))}>{t('common.edit')}</button>
               </div>
@@ -524,16 +532,16 @@ export function AutomationFlows() {
             <label className="text-sm font-semibold">{t('automationFlows.name_ar')}
               <input className="input mt-1 font-normal" data-testid="am-name_ar" dir="rtl" value={v.name_ar} onChange={(e) => setF({ ...v, name_ar: e.target.value })} /></label>
             <label className="text-sm font-semibold">{t('automationFlows.kind')}
-              <select className="input mt-1 font-normal" data-testid="am-kind" value={v.kind} disabled={v.id !== null} onChange={(e) => setF({ ...v, kind: e.target.value, to: e.target.value === 'state_changed' ? ['approved'] : v.to })}>
+              <Select className="input mt-1 font-normal" data-testid="am-kind" value={v.kind} disabled={v.id !== null} onChange={(e) => setF({ ...v, kind: e.target.value, to: e.target.value === 'state_changed' ? ['approved'] : v.to })}>
                 {catalogue.triggers.map((k) => <option key={k.kind} value={k.kind}>{t(`automationFlows.kind_${k.kind}`)}</option>)}
-              </select></label>
+              </Select></label>
           </div>
-          {['state_changed', 'date_reached', 'record_idle', 'record_event'].includes(v.kind) && (
+          {['state_changed', 'date_reached', 'record_idle', 'record_event', 'version_created'].includes(v.kind) && (
             <label className="block text-sm font-semibold">{t('automationFlows.register')}
-              <select className="input mt-1 font-normal" data-testid="am-register" value={v.register_key} onChange={(e) => setF({ ...v, register_key: e.target.value, date_field: '' })}>
-                <option value="">{t('registers.choose')}</option>
+              <Select className="input mt-1 font-normal" data-testid="am-register" value={v.register_key} onChange={(e) => setF({ ...v, register_key: e.target.value, date_field: '' })}>
+                <option value="">{v.kind === 'date_reached' ? t('registers.choose') : t('automationFlows.all_registers')}</option>
                 {catalogue.registers.map((r) => <option key={r.register_key} value={r.register_key}>{ar && r.name_ar ? r.name_ar : r.name_en}</option>)}
-              </select></label>
+              </Select></label>
           )}
           {v.kind === 'state_changed' && (
             <fieldset className="space-y-1">
@@ -549,10 +557,10 @@ export function AutomationFlows() {
           {v.kind === 'date_reached' && (
             <div className="flex flex-wrap gap-3">
               <label className="text-sm font-semibold">{t('automationFlows.date_field')}
-                <select className="input mt-1 font-normal" data-testid="am-date-field" value={v.date_field} onChange={(e) => setF({ ...v, date_field: e.target.value })}>
+                <Select className="input mt-1 font-normal" data-testid="am-date-field" value={v.date_field} onChange={(e) => setF({ ...v, date_field: e.target.value })}>
                   <option value="">{t('registers.choose')}</option>
                   {catalogue.date_fields.filter((d) => d.register_key === v.register_key).map((d) => <option key={d.code} value={d.code}>{ar && d.label_ar ? d.label_ar : d.label_en}</option>)}
-                </select></label>
+                </Select></label>
               <label className="text-sm font-semibold">{t('automationFlows.days_before')}
                 <input type="number" min={0} max={365} className="input mt-1 w-28 font-normal" data-testid="am-days-before" value={v.days_before} onChange={(e) => setF({ ...v, days_before: e.target.value })} /></label>
               <label className="text-sm font-semibold">{t('automationFlows.days_after')}
@@ -562,25 +570,25 @@ export function AutomationFlows() {
           {v.kind === 'record_idle' && (
             <div className="flex flex-wrap gap-3">
               <label className="text-sm font-semibold">{t('automationFlows.state')}
-                <select className="input mt-1 font-normal" data-testid="am-state" value={v.state} onChange={(e) => setF({ ...v, state: e.target.value })}>
+                <Select className="input mt-1 font-normal" data-testid="am-state" value={v.state} onChange={(e) => setF({ ...v, state: e.target.value })}>
                   {catalogue.record_states.map((s) => <option key={s} value={s}>{s}</option>)}
-                </select></label>
+                </Select></label>
               <label className="text-sm font-semibold">{t('automationFlows.days')}
                 <input type="number" min={1} max={3650} className="input mt-1 w-28 font-normal" data-testid="am-days" value={v.days} onChange={(e) => setF({ ...v, days: e.target.value })} /></label>
             </div>
           )}
           {v.kind === 'pmo_event' && (
             <label className="block text-sm font-semibold">{t('automationFlows.event')}
-              <select className="input mt-1 font-normal" data-testid="am-event" value={v.event} onChange={(e) => setF({ ...v, event: e.target.value })}>
+              <Select className="input mt-1 font-normal" data-testid="am-event" value={v.event} onChange={(e) => setF({ ...v, event: e.target.value })}>
                 {catalogue.pmo_events.map((x) => <option key={x} value={x}>{t(`automationFlows.pmo_${x}`, { defaultValue: x })}</option>)}
-              </select></label>
+              </Select></label>
           )}
           {v.kind === 'engine_event' && (
             <div className="flex flex-wrap gap-3">
               <label className="text-sm font-semibold">{t('automationFlows.source')}
-                <select className="input mt-1 font-normal" data-testid="am-source" value={v.source} onChange={(e) => setF({ ...v, source: e.target.value })}>
+                <Select className="input mt-1 font-normal" data-testid="am-source" value={v.source} onChange={(e) => setF({ ...v, source: e.target.value })}>
                   {catalogue.engine_sources.map((x) => <option key={x} value={x}>{x}</option>)}
-                </select></label>
+                </Select></label>
               <label className="text-sm font-semibold">{t('automationFlows.event')}
                 <input className="input mt-1 font-normal" data-testid="am-event" dir="ltr" value={v.event} onChange={(e) => setF({ ...v, event: e.target.value })} /></label>
             </div>
@@ -596,23 +604,26 @@ export function AutomationFlows() {
           {v.kind === 'record_event' && (
             <div className="flex flex-wrap gap-3">
               <label className="text-sm font-semibold">{t('automationFlows.event')}
-                <select className="input mt-1 font-normal" data-testid="am-event" value={v.event} onChange={(e) => setF({ ...v, event: e.target.value })}>
+                <Select className="input mt-1 font-normal" data-testid="am-event" value={v.event} onChange={(e) => setF({ ...v, event: e.target.value })}>
                   {catalogue.record_events.map((x) => <option key={x} value={x}>{t(`automationFlows.rec_${x}`, { defaultValue: x })}</option>)}
-                </select></label>
-              {v.event === 'field_changed' && (
+                </Select></label>
+              {v.event === 'field_changed' && (v.register_key === '' ? (
                 <label className="text-sm font-semibold">{t('automationFlows.field')}
-                  <select className="input mt-1 font-normal" data-testid="am-field" value={v.field} onChange={(e) => setF({ ...v, field: e.target.value })}>
+                  <input className="input mt-1 font-normal" data-testid="am-field" dir="ltr" value={v.field} onChange={(e) => setF({ ...v, field: e.target.value })} /></label>
+              ) : (
+                <label className="text-sm font-semibold">{t('automationFlows.field')}
+                  <Select className="input mt-1 font-normal" data-testid="am-field" value={v.field} onChange={(e) => setF({ ...v, field: e.target.value })}>
                     <option value="">{t('registers.choose')}</option>
                     {catalogue.fields.filter((x) => x.register_key === v.register_key).map((x) => <option key={x.code} value={x.code}>{ar && x.label_ar ? x.label_ar : x.label_en}</option>)}
-                  </select></label>
-              )}
+                  </Select></label>
+              ))}
             </div>
           )}
           {v.kind === 'scheduled' && (
             <label className="block text-sm font-semibold">{t('automationFlows.every_hours')}
               <input type="number" min={1} max={720} className="input mt-1 w-28 font-normal" data-testid="am-every-hours" value={v.every_hours} onChange={(e) => setF({ ...v, every_hours: e.target.value })} /></label>
           )}
-          {['state_changed', 'date_reached', 'record_idle', 'record_event'].includes(v.kind) && (
+          {['state_changed', 'date_reached', 'record_idle', 'record_event', 'version_created'].includes(v.kind) && v.register_key !== '' && (
             <label className="block text-sm font-semibold">{t('automationFlows.conditions')}
               <textarea className="input mt-1 font-mono text-xs font-normal" rows={3} data-testid="am-conditions" aria-invalid={condBad || undefined} aria-describedby={condBad ? 'am-conditions-error' : undefined} dir="ltr" placeholder='{"op":"and","items":[{"field":"state","op":"eq","value":"entry"}]}' value={v.conditions} onChange={(e) => setF({ ...v, conditions: e.target.value })} />
               <span className="block text-xs font-normal text-mute">{t('automationFlows.conditions_hint')}</span></label>
@@ -629,29 +640,29 @@ export function AutomationFlows() {
               <div className="space-y-3 ps-6">
                 <div className="flex flex-wrap gap-3">
                   <label className="text-sm font-semibold">{t('automationFlows.audience')}
-                    <select className="input mt-1 font-normal" data-testid="am-audience" value={v.audience} onChange={(e) => setF({ ...v, audience: e.target.value })}>
+                    <Select className="input mt-1 font-normal" data-testid="am-audience" value={v.audience} onChange={(e) => setF({ ...v, audience: e.target.value })}>
                       {catalogue.audiences.map((a) => <option key={a} value={a}>{t(`automationFlows.aud_${a}`)}</option>)}
-                    </select></label>
+                    </Select></label>
                   {v.audience === 'module' && (
                     <label className="text-sm font-semibold">{t('automationFlows.module')}
-                      <select className="input mt-1 font-normal" data-testid="am-module" value={v.module} onChange={(e) => setF({ ...v, module: e.target.value })}>
+                      <Select className="input mt-1 font-normal" data-testid="am-module" value={v.module} onChange={(e) => setF({ ...v, module: e.target.value })}>
                         <option value="">{t('registers.choose')}</option>
                         {catalogue.modules.map((m) => <option key={m.key} value={m.key}>{m.name_en}</option>)}
-                      </select></label>
+                      </Select></label>
                   )}
                   {v.audience === 'group' && (
                     <label className="text-sm font-semibold">{t('automationFlows.group')}
-                      <select className="input mt-1 font-normal" data-testid="am-group" value={v.group_id} onChange={(e) => setF({ ...v, group_id: e.target.value })}>
+                      <Select className="input mt-1 font-normal" data-testid="am-group" value={v.group_id} onChange={(e) => setF({ ...v, group_id: e.target.value })}>
                         <option value="">{t('registers.choose')}</option>
                         {catalogue.groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-                      </select></label>
+                      </Select></label>
                   )}
                   {v.audience === 'role' && (
                     <label className="text-sm font-semibold">{t('automationFlows.role')}
-                      <select className="input mt-1 font-normal" data-testid="am-role" value={v.role} onChange={(e) => setF({ ...v, role: e.target.value })}>
+                      <Select className="input mt-1 font-normal" data-testid="am-role" value={v.role} onChange={(e) => setF({ ...v, role: e.target.value })}>
                         <option value="">{t('registers.choose')}</option>
                         {catalogue.roles.map((r) => <option key={r.code} value={r.code}>{r.name_en}</option>)}
-                      </select></label>
+                      </Select></label>
                   )}
                 </div>
                 <div className="grid gap-3 md:grid-cols-2">
@@ -674,37 +685,37 @@ export function AutomationFlows() {
               <input type="checkbox" data-testid="am-act-assign" checked={v.assign} onChange={(e) => setF({ ...v, assign: e.target.checked })} />{t('automationFlows.act_assign')}</label>
             {v.assign && (
               <label className="block ps-6 text-sm font-semibold">{t('automationFlows.assign_user')}
-                <select className="input mt-1 font-normal" data-testid="am-assign-user" value={v.assign_user_id} onChange={(e) => setF({ ...v, assign_user_id: e.target.value })}>
+                <Select className="input mt-1 font-normal" data-testid="am-assign-user" value={v.assign_user_id} onChange={(e) => setF({ ...v, assign_user_id: e.target.value })}>
                   <option value="">{t('registers.choose')}</option>
                   {catalogue.users.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-                </select></label>
+                </Select></label>
             )}
             <label className="flex items-center gap-2 text-sm font-semibold">
               <input type="checkbox" data-testid="am-act-transition" checked={v.transition} onChange={(e) => setF({ ...v, transition: e.target.checked })} />{t('automationFlows.act_transition')}</label>
             {v.transition && (
               <label className="block ps-6 text-sm font-semibold">{t('automationFlows.to_state')}
-                <select className="input mt-1 font-normal" data-testid="am-to-state" value={v.to_state} onChange={(e) => setF({ ...v, to_state: e.target.value })}>
+                <Select className="input mt-1 font-normal" data-testid="am-to-state" value={v.to_state} onChange={(e) => setF({ ...v, to_state: e.target.value })}>
                   <option value="entry">entry</option><option value="review">review</option>
-                </select></label>
+                </Select></label>
             )}
             <label className="flex items-center gap-2 text-sm font-semibold">
               <input type="checkbox" data-testid="am-act-create" checked={v.create} onChange={(e) => setF({ ...v, create: e.target.checked })} />{t('automationFlows.act_create')}</label>
             {v.create && (
               <label className="block ps-6 text-sm font-semibold">{t('automationFlows.register')}
-                <select className="input mt-1 font-normal" data-testid="am-create-register" value={v.create_register_key} onChange={(e) => setF({ ...v, create_register_key: e.target.value })}>
+                <Select className="input mt-1 font-normal" data-testid="am-create-register" value={v.create_register_key} onChange={(e) => setF({ ...v, create_register_key: e.target.value })}>
                   <option value="">{t('registers.choose')}</option>
                   {catalogue.registers.map((r) => <option key={r.register_key} value={r.register_key}>{ar && r.name_ar ? r.name_ar : r.name_en}</option>)}
-                </select></label>
+                </Select></label>
             )}
             <label className="flex items-center gap-2 text-sm font-semibold">
               <input type="checkbox" data-testid="am-act-fill" checked={v.fill} onChange={(e) => setF({ ...v, fill: e.target.checked })} />{t('automationFlows.act_fill')}</label>
             {v.fill && (
               <div className="flex flex-wrap gap-3 ps-6">
                 <label className="text-sm font-semibold">{t('automationFlows.field')}
-                  <select className="input mt-1 font-normal" data-testid="am-fill-field" value={v.fill_field} onChange={(e) => setF({ ...v, fill_field: e.target.value })}>
+                  <Select className="input mt-1 font-normal" data-testid="am-fill-field" value={v.fill_field} onChange={(e) => setF({ ...v, fill_field: e.target.value })}>
                     <option value="">{t('registers.choose')}</option>
                     {catalogue.fields.filter((x) => x.register_key === v.register_key).map((x) => <option key={x.code} value={x.code}>{ar && x.label_ar ? x.label_ar : x.label_en}</option>)}
-                  </select></label>
+                  </Select></label>
                 <label className="text-sm font-semibold">{t('automationFlows.fill_value')}
                   <input className="input mt-1 font-normal" data-testid="am-fill-value" value={v.fill_value} onChange={(e) => setF({ ...v, fill_value: e.target.value })} /></label>
               </div>
@@ -719,19 +730,19 @@ export function AutomationFlows() {
               <input type="checkbox" data-testid="am-act-propose" checked={v.linkProposal} disabled={['weekly_status_missing', 'pmo_event', 'engine_event', 'scheduled', 'settings_changed'].includes(v.kind)} onChange={(e) => setF({ ...v, linkProposal: e.target.checked })} />{t('automationFlows.act_propose')}</label>
             {v.linkProposal && (
               <label className="block ps-6 text-sm font-semibold">{t('automationFlows.link_trigger')}
-                <select className="input mt-1 font-normal" data-testid="am-link-trigger" value={v.link_trigger_id} onChange={(e) => setF({ ...v, link_trigger_id: e.target.value })}>
+                <Select className="input mt-1 font-normal" data-testid="am-link-trigger" value={v.link_trigger_id} onChange={(e) => setF({ ...v, link_trigger_id: e.target.value })}>
                   <option value="">{t('registers.choose')}</option>
                   {(link_triggers.triggers as { id: string; register_key: string; field_code: string; target_field: string; enabled: boolean }[]).map((x) => <option key={x.id} value={x.id}>{x.register_key}.{x.field_code} → {x.target_field}</option>)}
-                </select></label>
+                </Select></label>
             )}
             <label className="flex items-center gap-2 text-sm font-semibold">
               <input type="checkbox" data-testid="am-act-draft" checked={v.pmDraft} onChange={(e) => setF({ ...v, pmDraft: e.target.checked })} />{t('automationFlows.act_draft')}</label>
             {v.pmDraft && (
               <label className="block ps-6 text-sm font-semibold">{t('automationFlows.schedule')}
-                <select className="input mt-1 font-normal" data-testid="am-schedule" value={v.schedule_id} onChange={(e) => setF({ ...v, schedule_id: e.target.value })}>
+                <Select className="input mt-1 font-normal" data-testid="am-schedule" value={v.schedule_id} onChange={(e) => setF({ ...v, schedule_id: e.target.value })}>
                   <option value="">{t('registers.choose')}</option>
                   {(catalogue.schedules as { id: string; name_en: string; name_ar?: string | null; register_key: string; active?: boolean }[]).map((s) => <option key={s.id} value={s.id}>{ar && s.name_ar ? s.name_ar : s.name_en} ({s.register_key})</option>)}
-                </select></label>
+                </Select></label>
             )}
           </fieldset>
           <label className="flex items-center gap-2 text-sm font-semibold">

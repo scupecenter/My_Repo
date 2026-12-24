@@ -1,9 +1,9 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect, readSelectOptions } from '@/test/utils';
 import { server } from '@/mocks/server';
 import { Warehouse } from './Warehouse';
 import { buildMovementBody } from './WarehouseNewMovement';
@@ -29,12 +29,12 @@ describe('new Warehouse document by hand (AUD-WH-MOVEMENT-SCREEN-STEP9)', () => 
     await screen.findByTestId('wh-movement-table'); await waitFor(() => expect(screen.queryByText('Loading')).toBeNull()); await new Promise((r) => setTimeout(r, 500));
     await u.click(await screen.findByTestId('wh-nm-open'));
     await screen.findByTestId('wh-nm');
-    expect(within(screen.getByTestId('wh-nm-type')).getAllByRole('option').map((o) => o.getAttribute('value'))).toEqual(['te_dn', 'cw_dn', 'te_rn', 'cw_rn', 'pl', 'open', 'adj']);
+    expect((await readSelectOptions(u, screen.getByTestId('wh-nm-type'))).map((o) => o.value)).toEqual(['te_dn', 'cw_dn', 'te_rn', 'cw_rn', 'pl', 'open', 'adj']);
     expect(screen.getByTestId('wh-nm-submit')).toBeDisabled();
-    await u.selectOptions(screen.getByTestId('wh-nm-type'), 'pl');
+    await pickSelect(u, screen.getByTestId('wh-nm-type'), 'pl');
     expect(screen.getByTestId('wh-nm-nosite')).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByTestId('wh-nm-item-0').querySelectorAll('option').length).toBeGreaterThan(1));
-    await u.selectOptions(screen.getByTestId('wh-nm-item-0'), screen.getByTestId('wh-nm-item-0').querySelectorAll('option')[1]!.getAttribute('value')!);
+    await waitFor(async () => expect((await readSelectOptions(u, screen.getByTestId('wh-nm-item-0'))).length).toBeGreaterThan(1));
+    await pickSelect(u, screen.getByTestId('wh-nm-item-0'), 1);
     await u.type(screen.getByTestId('wh-nm-qty-0'), '4');
     await u.click(screen.getByTestId('wh-nm-submit'));
     await waitFor(() => expect(sent).toMatchObject({ record_type: 'pl', lines: [{ qty: 4 }] }));

@@ -638,6 +638,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | saved_view_region_targets | KEEP | Saved view sharing. |
 | document_grid_views | KEEP | Personal column layout of the documents grid. |
 | dashboard_share_links | KEEP | Dashboard share links (0561): kept like saved views - a link grants nothing by itself and the opener always sees their own data. Row-level security since 1120 (read by exact token only); the plan is unchanged. |
+| report_role_depth | KEEP | Report Center role depth (10140, P1-13): which intelligence domains each PMO role level sees, how deep it drills, whether variances and audit show. Access configuration. |
+| report_engine_reconciliation | KEEP | Single-engine reconciliation registry (10140, P1-14): every Center report mapped to one PMO-09 dictionary metric, with its check status. Reconciliation evidence. |
 
 | slack_workspaces | KEEP | Slack workspaces (4268): the connection configuration survives a data reset, like github_repos. |
 | slack_user_links | KEEP | Slack user links (4268): kept with slack_workspaces - a link is identity, not site data. |
@@ -657,6 +659,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | system_log | KEEP | System/Error Log. |
 | security_alerts | KEEP | Security alerts. |
 | security_alert_state | KEEP | Alert state. |
+| automation_silent_alerts | KEEP | Silent-failure alert state and history (migration 99962): one row per kind and subject, open or resolved, like security_alerts; a reset never deletes it. |
 | job_runs | KEEP | Job runs (append-only). |
 | deployments | KEEP | Deployment log. |
 | mail_outbox | KEEP | Outgoing mail log with its own retention purge; see Open. |

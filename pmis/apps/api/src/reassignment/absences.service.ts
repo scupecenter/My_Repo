@@ -47,6 +47,14 @@ export interface AbsenceDto {
   self_recorded: boolean;
   open_task_count: number;
   version: number;
+  /** 9919: the approval delegation this absence created, when the settings made one. */
+  delegation: {
+    id: string | null;
+    state: string;
+    delegate: UserRefDto | null;
+    valid_from: string | null;
+    valid_to: string | null;
+  } | null;
 }
 
 const UNKNOWN: UserRefDto = { id: '00000000-0000-0000-0000-000000000000', display_name: 'Unknown', employee_id: null };
@@ -74,6 +82,15 @@ export class AbsencesService extends DoorService {
     const people = [...new Set(rows.flatMap((r) => [r.user_id, r.recorded_by]))];
     const refs = await this.view.userRefs(people);
     const owners = [...new Set(rows.map((r) => r.user_id))];
+    const links = new Map(
+      (await this.db.tx.$queryRaw<{ absence_id: string; delegation_id: string | null; state: string; delegate_user_id: string | null; valid_from: string | null; valid_to: string | null }[]>(
+        Prisma.sql`SELECT absence_id::text AS absence_id, delegation_id::text AS delegation_id, state,
+                          delegate_user_id::text AS delegate_user_id, valid_from::text AS valid_from, valid_to::text AS valid_to
+                     FROM absence_delegations WHERE absence_id = ANY (${rows.map((r) => r.id)}::uuid[])`,
+      )).map((c) => [c.absence_id, c]),
+    );
+    const delegateIds = [...new Set([...links.values()].map((c) => c.delegate_user_id).filter((x): x is string => x !== null))];
+    const delegateRefs = delegateIds.length ? await this.view.userRefs(delegateIds) : new Map<string, UserRefDto>();
     const counts = new Map(
       (await this.db.tx.$queryRaw<{ user_id: string; n: number }[]>(Prisma.sql`SELECT user_id::text AS user_id, n FROM rsn_open_task_counts(${owners}::uuid[])`))
         .map((c) => [c.user_id, Number(c.n)]),
@@ -89,6 +106,17 @@ export class AbsencesService extends DoorService {
       self_recorded: r.recorded_by === r.user_id,
       open_task_count: counts.get(r.user_id) ?? 0,
       version: r.version,
+      delegation: links.has(r.id)
+        ? {
+            id: links.get(r.id)!.delegation_id,
+            state: links.get(r.id)!.state,
+            delegate: links.get(r.id)!.delegate_user_id
+              ? (delegateRefs.get(links.get(r.id)!.delegate_user_id!) ?? UNKNOWN)
+              : null,
+            valid_from: links.get(r.id)!.valid_from,
+            valid_to: links.get(r.id)!.valid_to,
+          }
+        : null,
     }));
   }
 
@@ -140,6 +168,13 @@ export class AbsencesService extends DoorService {
     if (!this.isUuid(id)) throw this.problems.notFound();
     await this.run<string>(Prisma.sql`SELECT ops_save_absence(${id}::uuid, ${version}::int, ${JSON.stringify(b)}::jsonb)::text AS r`);
     return this.get(auth, id);
+  }
+
+  /** 9919: absence-delegation settings and link counts (the settings themselves save through the registry door). */
+  async delegationStatus(_auth: AuthContext): Promise<Record<string, unknown>> {
+    const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(
+      Prisma.sql`SELECT absence_delegation_status() AS j`);
+    return rows[0]?.j ?? {};
   }
 
   async remove(_auth: AuthContext, id: string, ifMatch: string | undefined): Promise<void> {

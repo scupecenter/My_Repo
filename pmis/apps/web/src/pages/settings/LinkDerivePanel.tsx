@@ -4,6 +4,7 @@ import { useLinkDeriveRules, useSaveLinkDeriveRules, useRegisterLinkCatalogue, t
 import { useRegisterDefs } from '@/api/registers';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
+import { Select } from '@/components/ui/Select';
 
 /**
  * L1: Settings > Registers > Links > Auto-fill. A rule copies one field of the linked record into a field of the record that holds the link, when that field is still empty
@@ -59,15 +60,15 @@ export function LinkDerivePanel() {
         onSubmit={(reason) => { if (dlg?.k !== 'toggle') return; const d = dlg; void run(rules.map((r, i) => (i === d.i ? { ...r, enabled: r.enabled === false } : r)), reason); }} />
       <FormDialog inline open={dlg?.k === 'add'} onClose={close} testid="derive-add-dialog" title={t('links.derive_add')} error={err} busy={save.isPending} disabled={!sel || !add.from_field || !add.to_field}
         onSubmit={(reason) => { if (!sel) return; void run([...rules, { register_key: sel.from_register, field: sel.field, from_field: add.from_field, to_field: add.to_field, enabled: true }], reason); }}>
-        <select className="input" data-testid="derive-add-link" aria-label={t('links.derive_link')} value={add.link} onChange={(e) => setAdd({ link: e.target.value, from_field: '', to_field: '' })}>
+        <Select className="input" data-testid="derive-add-link" aria-label={t('links.derive_link')} value={add.link} onChange={(e) => setAdd({ link: e.target.value, from_field: '', to_field: '' })}>
           <option value="">{t('links.choose')}</option>{links.map((l) => <option key={`${l.from_register}.${l.field}`} value={`${l.from_register}.${l.field}`}>{nameOf(l.from_register)} · {l.field}</option>)}
-        </select>
-        <select className="input" data-testid="derive-add-from" aria-label={t('links.derive_from')} value={add.from_field} onChange={(e) => setAdd({ ...add, from_field: e.target.value, to_field: '' })}>
+        </Select>
+        <Select className="input" data-testid="derive-add-from" aria-label={t('links.derive_from')} value={add.from_field} onChange={(e) => setAdd({ ...add, from_field: e.target.value, to_field: '' })}>
           <option value="">{t('links.choose')}</option>{fromFields.map((f) => <option key={f.code} value={f.code}>{f.label_en} ({f.code})</option>)}
-        </select>
-        <select className="input" data-testid="derive-add-to" aria-label={t('links.derive_to')} value={add.to_field} onChange={(e) => setAdd({ ...add, to_field: e.target.value })}>
+        </Select>
+        <Select className="input" data-testid="derive-add-to" aria-label={t('links.derive_to')} value={add.to_field} onChange={(e) => setAdd({ ...add, to_field: e.target.value })}>
           <option value="">{t('links.choose')}</option>{toFields.map((f) => <option key={f.code} value={f.code}>{f.label_en} ({f.code})</option>)}
-        </select>
+        </Select>
       </FormDialog>
     </div>
   );

@@ -1,0 +1,44 @@
+# Cancel the still-queued or in-progress pull_request runs of a pull request
+# the moment it closes (merged or not): they can no longer change any merge
+# decision, and a merge gets its own push-to-main runs. This only cancels
+# runs of the closed pull request itself, so the 8 required checks on every
+# open pull request are untouched.
+#
+# pull_request_target (not pull_request) so the workflow definition and the
+# script always come from the default branch, never from the closing pull
+# request's head: this job holds actions: write, and no pull-request code is
+# checked out or executed. The checkout below pins the default branch for
+# the same reason.
+name: Cancel closed pull request runs
+
+on:
+  pull_request_target:
+    types: [closed]
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: cancel-closed-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  cancel:
+    name: Cancel runs of the closed pull request
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Cancel queued and in-progress runs of this pull request
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 .github/scripts/cancel-closed-pr-runs.py

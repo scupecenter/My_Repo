@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { api } from '@/api/client';
 import ar from '@/i18n/ar.json';
 import en from '@/i18n/en.json';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { SettingsRoutes } from './settings/Settings';
 
 /** Contract 0.15.62 (migration 0146): Settings > Data > Data reset, two System Admins, the backup precondition, the plan, the result and the restore steps. */
@@ -263,7 +263,7 @@ describe('Settings, data reset', () => {
     const u = userEvent.setup();
     page();
     await u.click(await screen.findByTestId('dr-settings-edit'));
-    await u.selectOptions(screen.getByTestId('dr-cooloff'), '30');
+    await pickSelect(u, screen.getByTestId('dr-cooloff'), '30');
     await u.type(screen.getByTestId('dr-settings-dialog-reason'), 'Thirty minutes of waiting');
     await u.click(screen.getByTestId('dr-settings-dialog-submit'));
     await waitFor(() => expect(screen.getByTestId('dr-settings-cooloff')).toHaveTextContent('30 minutes'));

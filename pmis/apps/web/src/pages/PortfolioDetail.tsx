@@ -10,6 +10,7 @@ import { PeoplePicker } from '@/components/PeoplePicker';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { fmtDate } from '@/lib/time';
+import { Select } from '@/components/ui/Select';
 
 const RAG_CLASS: Record<string, string> = { on_track: 'bg-openBg text-openInk', at_risk: 'bg-waitBg text-waitInk', off_track: 'bg-lateBg text-lateInk' };
 const PRIORITIES = ['low', 'medium', 'high', 'critical'] as const;
@@ -117,10 +118,10 @@ function PrioritySelect({ row, portfolioId }: { row: PortfolioSiteRow; portfolio
   const { t } = useTranslation();
   const set = useSetPortfolioSite(portfolioId);
   return (
-    <select className="input py-1 text-xs" data-testid={`portfolio-priority-${row.site.id}`} value={row.priority} disabled={set.isPending}
+    <Select className="input py-1 text-xs" data-testid={`portfolio-priority-${row.site.id}`} value={row.priority} disabled={set.isPending}
       aria-label={t('portfolios.priority')} onChange={(e) => set.mutate({ siteId: row.site.id, body: { priority: e.target.value as typeof PRIORITIES[number] } })}>
       {PRIORITIES.map((x) => <option key={x} value={x}>{t(`portfolios.priority_${x}`)}</option>)}
-    </select>
+    </Select>
   );
 }
 
@@ -148,15 +149,15 @@ function AddSiteForm({ portfolioId, memberIds }: { portfolioId: string; memberId
           <input className="input mt-1 font-normal" data-testid="portfolio-site-search" value={q} placeholder={t('portfolios.site_search_hint')} onChange={(e) => { setQ(e.target.value); setPicked(''); }} />
         </label>
         <label className="block text-sm font-semibold">{t('portfolios.site')}
-          <select className="input mt-1 font-normal" data-testid="portfolio-site-pick" value={picked} disabled={!options.length} onChange={(e) => setPicked(e.target.value)}>
+          <Select className="input mt-1 font-normal" data-testid="portfolio-site-pick" value={picked} disabled={!options.length} onChange={(e) => setPicked(e.target.value)}>
             <option value="">{t('portfolios.choose_site')}</option>
             {options.map((s) => <option key={s.id} value={s.id}>{s.site_code} — {s.name}</option>)}
-          </select>
+          </Select>
         </label>
         <label className="block text-sm font-semibold">{t('portfolios.priority')}
-          <select className="input mt-1 font-normal" data-testid="portfolio-site-priority" value={priority} onChange={(e) => setPriority(e.target.value as typeof PRIORITIES[number])}>
+          <Select className="input mt-1 font-normal" data-testid="portfolio-site-priority" value={priority} onChange={(e) => setPriority(e.target.value as typeof PRIORITIES[number])}>
             {PRIORITIES.map((x) => <option key={x} value={x}>{t(`portfolios.priority_${x}`)}</option>)}
-          </select>
+          </Select>
         </label>
         <button className="btn" data-testid="portfolio-site-add" disabled={!picked || add.isPending} onClick={() => { add.mutate({ site_id: picked, priority }); setPicked(''); setQ(''); }}>{t('portfolios.add')}</button>
       </div>
@@ -175,9 +176,9 @@ function StatusForm({ portfolioId }: { portfolioId: string }) {
       <h2 className="font-semibold">{t('portfolios.post_status')}</h2>
       <div className="flex flex-wrap items-end gap-2">
         <label className="block text-sm font-semibold">{t('portfolios.health')}
-          <select className="input mt-1 font-normal" data-testid="portfolio-status-health" value={health} onChange={(e) => setHealth(e.target.value as typeof HEALTHS[number])}>
+          <Select className="input mt-1 font-normal" data-testid="portfolio-status-health" value={health} onChange={(e) => setHealth(e.target.value as typeof HEALTHS[number])}>
             {HEALTHS.map((x) => <option key={x} value={x}>{t(`portfolios.health_${x}`)}</option>)}
-          </select>
+          </Select>
         </label>
         <label className="block grow text-sm font-semibold">{t('portfolios.summary')}
           <textarea className="input mt-1 min-h-16 w-full font-normal" data-testid="portfolio-status-summary" maxLength={4000} value={summary} onChange={(e) => setSummary(e.target.value)} />

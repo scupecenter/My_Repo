@@ -6,6 +6,7 @@ import { FormDialog, errText } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
+import { Select } from '@/components/ui/Select';
 
 const who = (u: LegalHold['placed_by']) => u?.display_name ?? u?.name ?? u?.email ?? '';
 
@@ -49,9 +50,9 @@ export function LegalHoldsSettings() {
         <legend className="px-1 font-semibold">{t('lh.place')}</legend>
         <div className="flex flex-wrap items-end gap-3">
           <label className="text-sm font-semibold">{t('lh.scope')}
-            <select className="input mt-1 block" data-testid="lh-scope" value={scope} title={t('lh.scope_hint')} onChange={(e) => { setScope(e.target.value as 'site' | 'file'); setTarget(''); }}>
+            <Select className="input mt-1 block" data-testid="lh-scope" value={scope} title={t('lh.scope_hint')} onChange={(e) => { setScope(e.target.value as 'site' | 'file'); setTarget(''); }}>
               <option value="site">{t('lh.scope_site')}</option><option value="file">{t('lh.scope_file')}</option>
-            </select></label>
+            </Select></label>
           <label className="text-sm font-semibold">{scope === 'site' ? t('lh.site_id') : t('lh.file_id')}
             <input className="input mt-1 block w-72" dir="ltr" data-testid="lh-target" value={target} title={scope === 'site' ? t('lh.site_hint') : t('lh.file_hint')} onChange={(e) => setTarget(e.target.value)} /></label>
           <button type="button" className="btn btn-primary" data-testid="lh-place" disabled={!valid} onClick={() => setPlacing(true)}>{t('lh.place_btn')}</button>
@@ -59,9 +60,9 @@ export function LegalHoldsSettings() {
       </fieldset>
       <div className="flex items-center gap-2 text-sm">
         <label className="font-semibold">{t('lh.show')}
-          <select className="input ms-2" data-testid="lh-status" value={status} onChange={(e) => setStatus(e.target.value as LegalHoldStatus)}>
+          <Select className="input ms-2" data-testid="lh-status" value={status} onChange={(e) => setStatus(e.target.value as LegalHoldStatus)}>
             <option value="active">{t('lh.st_active')}</option><option value="released">{t('lh.st_released')}</option><option value="all">{t('lh.st_all')}</option>
-          </select></label>
+          </Select></label>
       </div>
       {!list.data.length ? <p className="text-sm text-mute" data-testid="lh-empty">{t('lh.none')}</p> : (
         <div className="overflow-x-auto"><table className="w-full text-sm" data-testid="lh-table">
