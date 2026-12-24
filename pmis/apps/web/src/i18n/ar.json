@@ -18389,7 +18389,6 @@
     "import_window_days": "نافذة الاستيراد (أيام)",
     "teams_subscriptions": "تسجيل/تجديد اشتراكات webhook",
     "zoom_webhook_url": "رابط Zoom webhook (انسخه إلى Zoom)",
-    "copy": "نسخ",
     "meet_connect": "ربط حساب الاجتماعات",
     "meet_sync": "استيراد/مزامنة روابط Meet والحضور",
     "meet_imported": "اجتماعات Meet المستوردة",
