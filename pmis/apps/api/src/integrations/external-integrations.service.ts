@@ -19,6 +19,7 @@ import { adaptiveBackoffSeconds } from './self-healing/suppression';
 import { buildGoogleMeetEvent, googleMeetCalendarPath, googleMeetMissing, googleMeetSendUpdates, googleMeetTokenBody, parseGoogleMeetEvent, GOOGLE_MEET_HOSTS } from './google-meet'; // 99989
 import { gated } from '../jobs/job-gate';
 import { connectorTemplate, evaluateSmokeGate, expiryState } from './framework/connector-templates'; // 99979
+import { pmoConnectorSeenKey } from '../automation-tower/engine-adapters';
 
 type Json = Record<string, unknown>;
 const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'google_meet', 'sharepoint', 'onedrive'] as const;
@@ -454,6 +455,13 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
    * transaction of their own with the signed job context ext_verify, which is the only proof ext_setting_for accepts without a signed-in person.
    * Signed-in callers use their request transaction and need the integration write right (checked in the database).
    */
+  /** Refresh pmo_connectors.last_seen_at on a proven-healthy connector. */
+  private async touchConnectorSeen(kind: string): Promise<void> {
+    const seenKey = pmoConnectorSeenKey(kind);
+    if (!seenKey) return;
+    await this.door(Prisma.sql`SELECT pmo_connector_seen(${seenKey}::text) AS j`).catch(() => undefined);
+  }
+
   private async setting(kind: ExtKind, verify = false): Promise<{ enabled: boolean; config: Json; secret: string | null }> {
     const q = (tx: Prisma.TransactionClient) =>
       tx.$queryRaw<{ r: Json }[]>(Prisma.sql`SELECT ext_setting_for(${kind}::text) AS r`);
@@ -1275,6 +1283,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       ok, detail: { checks, missing },
     })}::jsonb, ${b.reason}::text) AS r`);
     const smoke = await this.recordSmoke('teams', checks.filter((c) => c.name !== 'activation_state' && c.name !== 'organizer'), b.reason);
+    if (ok) await this.touchConnectorSeen('teams');
     return { ok, checks, missing, recorded_at: recorded.created_at, smoke };
   }
 
@@ -1759,6 +1768,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     }
     await this.door(Prisma.sql`SELECT slack_message_mark(${created.id as string}::uuid,
       ${error ? 'failed' : 'sent'}::text, ${error ?? 'connection test ok'}::text, ${externalId}::text) AS r`);
+    if (error === null) await this.touchConnectorSeen('slack');
     return {
       ok: error === null, mode, message_id: created.id, team,
       checks: [{ name: mode === 'bot' ? 'auth.test' : 'webhook_post', ok: error === null, detail: error ?? 'ok' }],
@@ -2004,6 +2014,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     }
     const expiry = expiryState(typeof s.config.secret_expires_at === 'string' ? s.config.secret_expires_at : null);
     checks.push({ name: 'expiry', ok: expiry !== 'expired', detail: expiry });
+    if (checks.every((c) => c.ok)) await this.touchConnectorSeen('zoom');
     const smoke = await this.recordSmoke('zoom', checks.filter((c) => c.name !== 'scopes' && c.name !== 'expiry'), b.reason);
     return {
       ok: checks.every((c) => c.ok), enabled: s.enabled, auth_mode: cfg.authMode,
@@ -2504,6 +2515,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       { name: 'calendar', ok, detail: ok ? String(s.config.calendar_id ?? 'primary') : 'calendar not reachable' },
     ];
     const smoke = await this.recordSmoke('google_meet', checks, b.reason);
+    if (ok) await this.touchConnectorSeen('google_meet');
     return { ok, missing, enabled: s.enabled, checks, smoke,
       expiry: expiryState(typeof s.config.secret_expires_at === 'string' ? s.config.secret_expires_at : null) };
   }
