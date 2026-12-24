@@ -21,10 +21,12 @@ inbound is opened and no vendor connection is accepted.
    `reportUrl` + `reportToken` are configured. Only the token's SHA-256 hash
    is stored in the system (`updater.report_token_hash`).
 
-Air-gapped sites import **one bundle file** instead:
-`node updater.mjs import bundle.json` where the bundle is
-`{"manifest": {...signed...}, "package_base64": "..."}`. The same signature,
-SHA-256 and anti-rollback checks apply; `allowAirgappedImport: false` refuses it.
+Air-gapped sites import **one bundle file** instead (off by default;
+`allowAirgappedImport` must be switched on by the customer admin):
+`node updater.mjs import bundle.json` (`{"manifest": {...signed...},
+"package_base64": "..."}`) or one `.shamupd` tar holding `manifest.json`
+plus the artifact it names. The same signature, SHA-256, sequence/channel
+anti-rollback checks apply either way.
 
 A downgrade is refused unless the customer admin explicitly sets
 `allowDowngradeOverride: true` in the host config (never remotely).
@@ -41,3 +43,18 @@ On-prem updater mirror the same values (`updater.mode`, `updater.feed_url`,
 `updater.allow_airgapped_import`); mode is `off` by default.
 
 Tests: `node --test tools/updater/updater.test.mjs`.
+
+## Staged apply (real host engine)
+
+With `staged: true` (or an `installDir` and no `commands.apply`), the host
+service itself does the work — no placeholder commands: verified backup
+(`pg_dump` read back with `pg_restore -l`, plus a files snapshot), stage the
+signed tar artifact into `releases/<version>` (path traversal refused),
+expand/migrate migrations with destructive SQL refused, atomic `current`
+symlink switch, restart, `/health` loop (database/migrations must not be
+down), then contract migrations. Any failure after the backup restores the
+dump and files snapshot and switches back automatically
+(`autoRollback: false` is the explicit opt-out). A manifest `sequence` must
+strictly increase and its `channel` must match the configured channel.
+Nothing inbound is opened: the service only pulls, or imports one file the
+customer admin hands it.

@@ -10,7 +10,7 @@ export interface UpdaterSettingsInput {
   mode: 'off' | 'manual_approve' | 'auto_in_window'; feed_url: string;
   maintenance_window: { days: number[]; start: string; end: string };
   require_backup: boolean; allow_airgapped_import: boolean; signing_public_key: string;
-  report_token_hash?: string; reason: string;
+  report_token_hash?: string; channel?: string; auto_rollback?: boolean; health_url?: string; reason: string;
 }
 const KEY = ['updater-state'] as const;
 export const useUpdaterState = () => useQuery({ queryKey: KEY, retry: false, queryFn: () => api.get<UpdaterState>('/settings/updater') });

@@ -11,6 +11,8 @@ export interface UpdateManifest {
   version: string; released_at: string; package_url?: string;
   package_sha256: string; package_size: number;
   min_node?: string; min_postgres?: string; min_free_bytes?: number;
+  sequence?: number; channel?: string; package_file?: string;
+  migrations?: { phase: 'expand' | 'migrate' | 'contract'; file: string; sha256: string }[];
   signature?: string; [k: string]: unknown;
 }
 
@@ -52,7 +54,13 @@ export function verifyPackage(manifest: UpdateManifest, pkg: Buffer): void {
   if (createHash('sha256').update(pkg).digest('hex') !== manifest.package_sha256) throw new Error('package SHA-256 does not match the signed manifest: refused');
 }
 
-export function assertNotRollback(manifest: UpdateManifest, currentVersion: string, allowDowngradeOverride = false): void {
+export function assertNotRollback(manifest: UpdateManifest, currentVersion: string, allowDowngradeOverride = false, currentSequence = 0, channel: string | null = null): void {
+  if (manifest.channel && channel && manifest.channel !== channel) {
+    throw new Error(`manifest channel ${manifest.channel} does not match the configured channel ${channel}: refused`);
+  }
+  if (manifest.sequence !== undefined && currentSequence > 0 && manifest.sequence <= currentSequence && !allowDowngradeOverride) {
+    throw new Error(`manifest sequence ${manifest.sequence} is not greater than the installed sequence ${currentSequence}: anti-rollback refused`);
+  }
   if (!currentVersion) return;
   const cmp = compareVersions(manifest.version, currentVersion);
   if (cmp > 0 || allowDowngradeOverride) return;
@@ -65,4 +73,18 @@ export function reportTokenMatches(token: string, storedHash: string): boolean {
   const a = Buffer.from(createHash('sha256').update(token).digest('hex'));
   const b = Buffer.from(storedHash);
   return a.length === b.length && timingSafeEqual(a, b);
+}
+
+/** Destructive SQL is refused outside the contract phase (expand/migrate stay backward compatible). */
+export function assertNonDestructive(sql: string, phase: string): void {
+  if (phase === 'contract') return;
+  const destructive = [
+    /\bDROP\s+(TABLE|COLUMN|DATABASE|SCHEMA|INDEX|TYPE|FUNCTION)\b/i,
+    /\bTRUNCATE\b/i,
+    /\bDELETE\s+FROM\b(?![\s\S]*\bWHERE\b)/i,
+    /\bALTER\s+TABLE\b[\s\S]*\bDROP\b/i,
+  ];
+  for (const re of destructive) {
+    if (re.test(sql)) throw new Error(`${phase} migration contains a destructive statement; destructive work belongs in the contract phase after /health`);
+  }
 }

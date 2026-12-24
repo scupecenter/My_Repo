@@ -6,6 +6,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 /**
  * Settings > Data > On-prem updater (items 118-123, migration 9703). The host
@@ -37,10 +38,20 @@ export function UpdaterSettings() {
     require_backup: s['updater.require_backup'] !== false,
     allow_airgapped_import: s['updater.allow_airgapped_import'] !== false,
     signing_public_key: String(s['updater.signing_public_key'] ?? ''),
+    channel: String(s['updater.channel'] ?? 'stable'),
+    health_url: String(s['updater.health_url'] ?? ''),
+    auto_rollback: s['updater.auto_rollback'] !== false,
     ...(draft ?? {}),
   };
   const set = (k: string, val: string | boolean) => setDraft({ ...(draft ?? {}), [k]: val });
   const err = (m: { isError: boolean; error: unknown }) => (m.isError ? errText(m.error as never, t) : null);
+  const payload = (reason: string) => ({
+    mode: v.mode as 'off' | 'manual_approve' | 'auto_in_window', feed_url: String(v.feed_url),
+    maintenance_window: { days: [], start: String(v.start), end: String(v.end) },
+    require_backup: Boolean(v.require_backup), allow_airgapped_import: Boolean(v.allow_airgapped_import),
+    signing_public_key: String(v.signing_public_key), channel: String(v.channel),
+    auto_rollback: Boolean(v.auto_rollback), health_url: String(v.health_url), reason,
+  });
 
   return (
     <section className="card space-y-5 p-4" data-testid="page-updater">
@@ -66,6 +77,13 @@ export function UpdaterSettings() {
         </div>
         <label className="flex items-center gap-2"><input type="checkbox" data-testid="updater-require-backup" checked={Boolean(v.require_backup)} onChange={(e) => set('require_backup', e.target.checked)} />{t('updater.require_backup')}</label>
         <label className="flex items-center gap-2"><input type="checkbox" data-testid="updater-allow-airgapped" checked={Boolean(v.allow_airgapped_import)} onChange={(e) => set('allow_airgapped_import', e.target.checked)} />{t('updater.allow_airgapped')}</label>
+        <label className="flex items-center gap-2"><input type="checkbox" data-testid="updater-auto-rollback" checked={Boolean(v.auto_rollback)} onChange={(e) => set('auto_rollback', e.target.checked)} />{t('updater.auto_rollback')}</label>
+        <label className="block">{t('updater.channel')}
+          <input className="input ms-2 w-48" data-testid="updater-channel" dir="ltr" value={String(v.channel)} onChange={(e) => set('channel', e.target.value)} placeholder="stable" />
+        </label>
+        <label className="block">{t('updater.health_url')}
+          <input className="input ms-2 w-96 max-w-full" data-testid="updater-health-url" dir="ltr" value={String(v.health_url)} onChange={(e) => set('health_url', e.target.value)} placeholder="http://127.0.0.1:3000/api/v1/health" />
+        </label>
         <label className="block">{t('updater.public_key')}
           <textarea className="input mt-1 w-full" rows={4} dir="ltr" data-testid="updater-public-key" value={String(v.signing_public_key)} onChange={(e) => set('signing_public_key', e.target.value)} />
         </label>
@@ -101,14 +119,10 @@ export function UpdaterSettings() {
         </ul>
       </div>
 
+      <UnsavedGuard scope="settings" dirty={draft !== null} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save.mutate(payload(reason), { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />
       {pending === 'save' && (
         <FormDialog open onClose={() => setPending(null)} testid="updater-dialog" title={t('updater.title')} busy={save.isPending} error={err(save)}
-          onSubmit={(reason) => save.mutate({
-            mode: v.mode as 'off' | 'manual_approve' | 'auto_in_window', feed_url: String(v.feed_url),
-            maintenance_window: { days: [], start: String(v.start), end: String(v.end) },
-            require_backup: Boolean(v.require_backup), allow_airgapped_import: Boolean(v.allow_airgapped_import),
-            signing_public_key: String(v.signing_public_key), reason,
-          }, { onSuccess: () => { toast(t('settings.audited')); setPending(null); setDraft(null); } })}>
+          onSubmit={(reason) => save.mutate(payload(reason), { onSuccess: () => { toast(t('settings.audited')); setPending(null); setDraft(null); } })}>
           <p className="text-sm text-mute">{t('updater.confirm_save')}</p>
         </FormDialog>
       )}

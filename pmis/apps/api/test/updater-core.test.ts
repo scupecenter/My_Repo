@@ -1,6 +1,6 @@
 import { generateKeyPairSync, sign, createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { assertNotRollback, canonical, compareVersions, reportTokenMatches, verifyManifest, verifyPackage } from '../src/settings/updater-core';
+import { assertNonDestructive, assertNotRollback, canonical, compareVersions, reportTokenMatches, verifyManifest, verifyPackage } from '../src/settings/updater-core';
 
 const { publicKey, privateKey } = generateKeyPairSync('ed25519');
 const pub = publicKey.export({ type: 'spki', format: 'pem' }) as string;
@@ -27,6 +27,13 @@ describe('on-prem pull updater core (9703)', () => {
   it('verifies package size and SHA-256 against the signed manifest', () => {
     expect(() => verifyPackage(manifest(), pkg)).not.toThrow();
     expect(() => verifyPackage(manifest(), Buffer.from('tampered'))).toThrow(/size|SHA-256/);
+  });
+  it('refuses non-monotonic sequence and channel mismatch; destructive expand SQL refused', () => {
+    expect(() => assertNotRollback(manifest({ sequence: 5 }) as never, '1.0.0', false, 5)).toThrow(/sequence/);
+    expect(() => assertNotRollback(manifest({ sequence: 6 }) as never, '1.0.0', false, 5)).not.toThrow();
+    expect(() => assertNotRollback(manifest({ channel: 'beta' }) as never, '1.0.0', false, 0, 'stable')).toThrow(/channel/);
+    expect(() => assertNonDestructive('DROP TABLE t;', 'expand')).toThrow(/destructive/);
+    expect(() => assertNonDestructive('DROP TABLE t;', 'contract')).not.toThrow();
   });
   it('matches the host report token only against its stored hash', () => {
     const hash = createHash('sha256').update('host-token').digest('hex');
