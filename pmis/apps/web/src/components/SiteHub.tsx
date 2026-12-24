@@ -11,6 +11,7 @@ import { resolveSiteHubLists, resolveSiteHubPersonalScope, siteHubName, siteHubS
 import { SavedViews } from './SavedViews';
 import { StandardTable, type StdCol } from './StandardTable';
 import { UnifiedFilter } from './UnifiedFilter';
+import { Select } from '@/components/ui/Select';
 
 type HubRow = SiteMasterRows['rows'][number];
 type HubCell = HubRow['cells'][string];
@@ -163,16 +164,16 @@ function HubCellEdit({ row, ord, target, value, ar, onSave }: {
   return (
     <span className="block">
       {target.input_type === 'list' && target.options?.length ? (
-        <select aria-label={t('siteHub.edit')} data-testid={testid} onClick={stop} onKeyDown={stop} className={cls} value={shown}
+        <Select aria-label={t('siteHub.edit')} data-testid={testid} onClick={stop} onKeyDown={stop} className={cls} value={shown}
           onChange={(e) => { setDraft(e.target.value); void commit(e.target.value); }}>
           <option value="" />
           {target.options.map((o) => <option key={o.value} value={o.value}>{ar && o.label_ar ? o.label_ar : o.label_en}</option>)}
-        </select>
+        </Select>
       ) : target.input_type === 'boolean' ? (
-        <select aria-label={t('siteHub.edit')} data-testid={testid} onClick={stop} onKeyDown={stop} className={cls} value={shown}
+        <Select aria-label={t('siteHub.edit')} data-testid={testid} onClick={stop} onKeyDown={stop} className={cls} value={shown}
           onChange={(e) => { setDraft(e.target.value); void commit(e.target.value); }}>
           <option value="" /><option value="true">{t('common.yes')}</option><option value="false">{t('common.no')}</option>
-        </select>
+        </Select>
       ) : (
         <input aria-label={t('siteHub.edit')} data-testid={testid} onClick={stop} className={cls}
           type={target.input_type === 'date' ? 'date' : target.input_type === 'number' ? 'number' : 'text'}

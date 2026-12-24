@@ -1,12 +1,13 @@
 import { PlugZap } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useExternalIntegrations, useGoogleMeetTest, useSaveExternalIntegration, useSlackMessages, useSlackNotify, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting } from '@/api/settings';
+import { useExternalIntegrations, useGoogleMeetTest, useSaveExternalIntegration, useSlackMessages, useSlackNotify, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsSubscriptions, useTeamsTestConnection, useGoogleMeetImported, useGoogleMeetOauthStart, useGoogleMeetSync, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
-import { IntegrationFramework } from './IntegrationFramework'; // 9991 (own line)
+import { IntegrationFramework } from './IntegrationFramework';
+import { Select } from '@/components/ui/Select'; // 9991 (own line)
 
 type FieldDef = { key: string; label: string; type: 'text' | 'number' | 'select' | 'multi' | 'bool' | 'boolean'; options?: { value: string; label: string }[] };
 const NOTIFY_EVENTS = ['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published', 'meeting_created', 'meeting_cancelled', 'meeting_decision', 'minutes_ready', 'recording_ready', 'transcript_ready'] as const;
@@ -69,6 +70,9 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'calendar_id', label: 'extint.calendar_id', type: 'text' },
     { key: 'organizer_email', label: 'extint.organizer_email', type: 'text' },
     { key: 'timezone', label: 'extint.timezone', type: 'text' },
+    { key: 'sync_attendance', label: 'extint.sync_attendance', type: 'bool' },
+    { key: 'import_window_days', label: 'extint.import_window_days', type: 'number' },
+    { key: 'secret_expires_at', label: 'extint.secret_expires_at', type: 'text' },
     { key: 'send_updates', label: 'extint.send_updates', type: 'select', options: [
       { value: 'all', label: 'extint.send_all' },
       { value: 'externalOnly', label: 'extint.send_external' },
@@ -96,6 +100,9 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'post_minutes', label: 'extint.post_minutes', type: 'bool' },
     { key: 'record_automatically', label: 'extint.record_automatically', type: 'bool' },
     { key: 'allow_transcription', label: 'extint.allow_transcription', type: 'bool' },
+    { key: 'webhook_notification_url', label: 'extint.webhook_notification_url', type: 'text' },
+    { key: 'secret_expires_at', label: 'extint.secret_expires_at', type: 'text' },
+    { key: 'deployment_mode', label: 'extint.deployment_mode', type: 'select', options: [{ value: 'cloud', label: 'intfw.deployment_cloud' }] },
     { key: 'lobby_bypass', label: 'extint.lobby_bypass', type: 'select', options: ['organizer', 'organization', 'organizationAndFederated', 'everyone', 'invited'].map((v) => ({ value: v, label: `extint.lobby_${v}` })) },
   ],
   slack: [
@@ -121,6 +128,7 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'join_before_host', label: 'extint.zoom_join_before_host', type: 'boolean' },
     { key: 'mute_upon_entry', label: 'extint.zoom_mute_upon_entry', type: 'boolean' },
     { key: 'registration_required', label: 'extint.zoom_registration', type: 'boolean' },
+    { key: 'secret_expires_at', label: 'extint.secret_expires_at', type: 'text' },
   ],
 };
 
@@ -131,6 +139,7 @@ const SECRET_PARTS: Record<string, string[]> = {
   teams: ['webhook_url', 'security_token', 'client_secret'],
   slack: ['webhook_url', 'bot_token', 'signing_secret'],
   zoom: ['client_secret', 'webhook_secret_token'],
+  google_meet: ['client_secret', 'refresh_token'],
 };
 /** Empty fields are omitted, never sent: the server config schema rejects '' for URL/enum/pattern keys. */
 export function pruneConfig(config: Record<string, unknown>): Record<string, unknown> {
@@ -180,10 +189,10 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
               <input className="input w-full" type="number" min={5} max={1440} data-testid={`extint-field-${item.kind}-${f.key}`} value={typeof config[f.key] === 'number' ? (config[f.key] as number) : ''} onChange={(e) => setField(f.key, e.target.value === '' ? '' : Number(e.target.value))} />
             )}
             {f.type === 'select' && (
-              <select className="input w-full" data-testid={`extint-field-${item.kind}-${f.key}`} value={typeof config[f.key] === 'string' ? (config[f.key] as string) : ''} onChange={(e) => setField(f.key, e.target.value)}>
+              <Select className="input w-full" data-testid={`extint-field-${item.kind}-${f.key}`} value={typeof config[f.key] === 'string' ? (config[f.key] as string) : ''} onChange={(e) => setField(f.key, e.target.value)}>
                 <option value="" />
                 {(f.options ?? []).map((o) => <option key={o.value} value={o.value}>{t(o.label)}</option>)}
-              </select>
+              </Select>
             )}
             {f.type === 'bool' && (
               <input type="checkbox" checked={config[f.key] === true} onChange={(e) => setField(f.key, e.target.checked)} aria-label={t(f.label)} />
@@ -302,15 +311,15 @@ function ChannelActivity({ kind, ar, list, notify, testConnection, testReason, e
       <form className="mt-2 grid gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); setReasonOpen(true); }}>
         <label className="block text-sm">
           <span className="mb-1 block font-medium">{t('extint.event')}</span>
-          <select className="input w-full" value={event} onChange={(e) => setEvent(e.target.value)}>
+          <Select className="input w-full" value={event} onChange={(e) => setEvent(e.target.value)}>
             {NOTIFY_EVENTS.map((e) => <option key={e} value={e}>{t(`extint.ev_${e}`)}</option>)}
-          </select>
+          </Select>
         </label>
         <label className="block text-sm">
           <span className="mb-1 block font-medium">{t('extint.entity')}</span>
-          <select className="input w-full" value={entity} onChange={(e) => setEntity(e.target.value)}>
+          <Select className="input w-full" value={entity} onChange={(e) => setEntity(e.target.value)}>
             {ENTITY_TYPES.map((e) => <option key={e} value={e}>{t(`extint.ent_${e}`)}</option>)}
-          </select>
+          </Select>
         </label>
         <label className="block text-sm">
           <span className="mb-1 block font-medium">{t('extint.local_id')}</span>
@@ -364,19 +373,25 @@ function TeamsActivity({ ar }: { ar: boolean }) {
   const { t } = useTranslation();
   const toast = useToast();
   const dispatch = useTeamsDispatch();
+  const subscriptions = useTeamsSubscriptions();
   const list = useTeamsMessages();
   const notify = useTeamsNotify();
   const testConnection = useTeamsTestConnection();
   return (
     <ChannelActivity kind="teams" ar={ar} list={list} notify={notify}
       testConnection={testConnection} testReason="Teams connection test from settings."
-      extraAction={(
+      extraAction={(<>
+        <button type="button" className="btn text-sm" data-testid="extint-teams-subscriptions" disabled={subscriptions.isPending}
+          onClick={() => subscriptions.mutate({ reason: 'Register/renew Teams webhook subscriptions from settings.' }, {
+            onSuccess: (r) => toast(r.subscriptions.map((x) => `${x.event}=${x.ok ? 'ok' : x.detail ?? 'failed'}`).join(' · ')),
+            onError: (e) => toast(errText(e, t)),
+          })}>{t('extint.teams_subscriptions')}</button>
         <button type="button" className="btn text-sm" data-testid="extint-teams-dispatch" disabled={dispatch.isPending}
           onClick={() => dispatch.mutate({ reason: 'Dispatch queued Teams events from settings.' }, {
             onSuccess: (r) => toast(`${t('extint.dispatch')}: ${r.messages_sent}/${r.messages_sent + r.messages_failed} · ${r.meetings_created}`),
             onError: (e) => toast(errText(e, t)),
           })}>{t('extint.dispatch')}</button>
-      )} />
+      </>)} />
   );
 }
 
@@ -414,7 +429,15 @@ function ZoomActivity({ ar }: { ar: boolean }) {
         <button className="btn" onClick={() => setReasonOpen('oauth')} disabled={oauth.isPending}>{t('extint.zoom_connect_oauth')}</button>
         <button className="btn" onClick={() => setReasonOpen('queue')} disabled={queue.isPending}>{t('extint.zoom_process_queue')}</button>
       </div>
-      {test.data && <p className="mt-2 text-sm">{t('extint.zoom_test_ok')}: {test.data.email ?? test.data.account_id ?? ''}</p>}
+      {test.data && <p className="mt-2 text-sm">{t('extint.zoom_test_ok')}: {test.data.email ?? test.data.account_id ?? ''}
+        {test.data.expiry && test.data.expiry !== 'unknown' ? ` · ${t('extint.secret_expires_at')}: ${test.data.expiry}` : ''}
+        {test.data.checks ? ` · ${test.data.checks.map((c) => `${c.name}=${c.ok ? 'ok' : c.detail}`).join(' · ')}` : ''}</p>}
+      <p className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+        <span className="font-medium">{t('extint.zoom_webhook_url')}:</span>
+        <code data-testid="extint-zoom-webhook-url">{`${window.location.origin}/api/integrations/zoom/webhook`}</code>
+        <button type="button" className="btn text-sm" data-testid="extint-zoom-webhook-copy"
+          onClick={() => void navigator.clipboard?.writeText(`${window.location.origin}/api/integrations/zoom/webhook`)}>{t('extint.copy')}</button>
+      </p>
       <form className="mt-3 grid gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); setReasonOpen('create'); }}>
         <label className="block text-sm">
           <span className="mb-1 block font-medium">{t('extint.zoom_topic')}</span>
@@ -484,6 +507,9 @@ function GoogleMeetActivity() {
   const { t } = useTranslation();
   const toast = useToast();
   const test = useGoogleMeetTest();
+  const oauth = useGoogleMeetOauthStart();
+  const sync = useGoogleMeetSync();
+  const imported = useGoogleMeetImported();
   const [reasonOpen, setReasonOpen] = useState(false);
   const [result, setResult] = useState<string>('');
   return (
@@ -492,8 +518,27 @@ function GoogleMeetActivity() {
       <p className="text-sm text-mute">{t('extint.desc_google_meet')}</p>
       <div className="mt-3 flex items-center gap-3">
         <button className="btn" disabled={test.isPending} onClick={() => setReasonOpen(true)}>{t('extint.test_connection')}</button>
+        <button className="btn" data-testid="extint-google-meet-connect" disabled={oauth.isPending}
+          onClick={() => oauth.mutate({ redirect_uri: `${window.location.origin}/api/integrations/google-meet/oauth/callback`, reason: 'Connect Google Meet account from settings.' },
+            { onSuccess: (r) => window.location.assign(r.authorize_url), onError: (e) => setResult(errText(e, t)) })}>{t('extint.meet_connect')}</button>
+        <button className="btn" data-testid="extint-google-meet-sync" disabled={sync.isPending}
+          onClick={() => sync.mutate({ reason: 'Import/sync Google Meet links and attendance from settings.' },
+            { onSuccess: (r) => setResult(`${t('extint.meet_imported')}: ${r.imported}/${r.scanned}`), onError: (e) => setResult(errText(e, t)) })}>{t('extint.meet_sync')}</button>
         {result && <span className="text-sm" role="status">{result}</span>}
       </div>
+      {(imported.data?.items.length ?? 0) > 0 && (
+        <div className="mt-3 text-sm" data-testid="extint-google-meet-imported">
+          <h4 className="font-semibold">{t('extint.meet_imported')}</h4>
+          <ul className="mt-1 space-y-1">
+            {imported.data!.items.slice(0, 20).map((m) => (
+              <li key={m.id}>{m.summary ?? m.google_event_id}
+                {m.join_url && <> · <a className="underline" href={m.join_url} target="_blank" rel="noreferrer">{m.join_url}</a></>}
+                {m.attendance.length > 0 && <span className="text-mute"> · {m.attendance.map((a) => `${a.email ?? ''} (${a.response_status})`).join(', ')}</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {test.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(test.error, t)}</p>}
       <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.test_connection')} testid="extint-google-meet-test" onSubmit={async (reason) => {
         const r = await test.mutateAsync({ reason });

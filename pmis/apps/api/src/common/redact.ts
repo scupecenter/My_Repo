@@ -8,13 +8,16 @@ export const REDACTED = '[redacted]';
 
 /** Keys whose value never belongs in a log line (case-insensitive). */
 const SENSITIVE_KEY = /^(password|old_?password|new_?password|current_?password|passphrase|secret|client_?secret|token|access_?token|refresh_?token|id_?token|api_?key|apikey|authorization|cookie|set_?cookie|otp|totp|mfa_?code|code|recovery_?code|session_?id|csrf|private_?key)$/i;
+/** 99985: any key that merely contains a secret word is sensitive too (smtp_password, bounce_secret, signing_key...). */
+const SENSITIVE_KEY_PART = /(password|passphrase|secret|token|api_?key|apikey|authorization|cookie|private_?key|credential|signing_?key|session_?id)/i;
+export const isSensitiveKey = (key: string): boolean => SENSITIVE_KEY.test(key) || SENSITIVE_KEY_PART.test(key);
 
 /** Deep-copies a value with every sensitive key masked. Objects, arrays and null are handled; anything else is returned as is. */
 export function redact<T>(value: T): T {
   if (Array.isArray(value)) return value.map((v) => redact(v)) as T;
   if (value !== null && typeof value === 'object') {
     const out: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(value as Record<string, unknown>)) out[k] = SENSITIVE_KEY.test(k) ? REDACTED : redact(v);
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) out[k] = isSensitiveKey(k) ? REDACTED : redact(v);
     return out as T;
   }
   return value;
@@ -41,6 +44,12 @@ const KV_BARE = new RegExp(`(\\b${KEY}"?\\s*[:=]\\s*)([^\\s,;&"]+)`, 'gi');
 export function redactString(line: string): string {
   return line
     .replace(CALENDAR_FEED_SECRET, `$1${REDACTED}`)
+    .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, REDACTED)
+    .replace(/\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/gi, `Bearer ${REDACTED}`)
+    .replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g, REDACTED)
+    .replace(/\bAKIA[0-9A-Z]{16}\b/g, REDACTED)
+    .replace(/([a-z][a-z0-9+.-]*:\/\/[^:\s/@]+:)([^@\s/]+)(@)/gi, `$1${REDACTED}$3`)
     .replace(KV_QUOTED, (_m, pre, _v, post) => `${pre}${REDACTED}${post}`)
     .replace(KV_BARE, (_m, pre) => `${pre}${REDACTED}`);
 }
+

@@ -1,4 +1,4 @@
-import { CanActivate, ExecutionContext, Injectable, SetMetadata } from '@nestjs/common';
+import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
 import { Prisma } from '../generated/prisma/client';
@@ -8,10 +8,7 @@ import { ProblemException } from '../common/problem';
 import { DbDoorService } from '../platform/db-door';
 import { licenseModuleForPath } from './license-entitlements.rules';
 
-export const LICENSE_MODULE_KEY = 'license_module';
-/** Mark a feature entry point as belonging to a licensed module, e.g. @LicenseModule('pmo'). */
-export const LicenseModule = (module: string) => SetMetadata(LICENSE_MODULE_KEY, module);
-
+const LICENSE_MODULE_KEY = 'license_module';
 /**
  * The license module gate, wired as a global guard. Every request is judged
  * through the one central route map (licenseModuleForPath): a licensed

@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
+import { PmoWhereUsed } from "./SettingImpact";
 
 /**
  * Settings, PMO, Overview (contract 0.15.9643, item 1y): one landing page that links the seven scattered settings
@@ -48,6 +49,11 @@ export function PmoSettings() {
           </li>
         ))}
       </ul>
+      {/* C2-7: where each PMO setting is used - the projects it affects and the gates it feeds. */}
+      <PmoWhereUsed settingKey="pmo.type" />
+      <PmoWhereUsed settingKey="pmo.evm.warning_threshold" />
+      <PmoWhereUsed settingKey="pmo.evm.critical_threshold" />
+      <PmoWhereUsed settingKey="pmo.gate_policy" />
       <p className="text-sm">
         <Link className="text-accent hover:underline" to="/pmo" data-testid="pmo-settings-link-pmo">
           {t("pmo.link_pmo")}

@@ -51,21 +51,5 @@ export const useSaveReportDesign = (reportKey: string) => {
   });
 };
 
-export const useDeleteReportDesign = (reportKey: string) => {
-  const qc = useQueryClient();
-  return useMutation<ReportDesignsResponse, ApiError, { shared?: boolean }>({
-    mutationFn: ({ shared }) => api.del(`/reports/designer/${encodeURIComponent(reportKey)}${shared ? '?shared=true' : ''}`),
-    onSettled: () => void qc.invalidateQueries({ queryKey: ['reportDesigns', reportKey] }),
-  });
-};
-
 export const useDesignerSettings = () =>
   useQuery({ queryKey: ['designerSettings'], queryFn: () => api.get<DesignerSettings>('/reports/designer/settings') });
-
-export const useSetDesignerSettings = () => {
-  const qc = useQueryClient();
-  return useMutation<DesignerSettings, ApiError, { version: number; enabled: boolean; enabled_roles: string[]; default_template?: string; reason: string }>({
-    mutationFn: ({ version, ...body }) => api.put('/reports/designer/settings', { version, body }),
-    onSettled: () => void qc.invalidateQueries({ queryKey: ['designerSettings'] }),
-  });
-};

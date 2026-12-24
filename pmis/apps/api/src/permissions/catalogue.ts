@@ -113,6 +113,14 @@ export const MODULES: ModuleDef[] = [
       { key: 'admin.security_log', name_en: 'Sign-in and security log' },
       { key: 'admin.online', name_en: 'Online now' },
       { key: 'admin.announcements', name_en: 'Announcements results' },
+      { key: 'admin.secrets', name_en: 'Sealed secrets registry' },
+      { key: 'admin.secret_smtp', name_en: 'Secret: SMTP / email API key' },
+      { key: 'admin.secret_vapid', name_en: 'Secret: web-push VAPID key' },
+      { key: 'admin.secret_mail_bounce', name_en: 'Secret: mail bounce webhook' },
+      { key: 'admin.secret_ai_write', name_en: 'Secret: AI write tokens' },
+      { key: 'admin.secret_mobile_push', name_en: 'Secret: mobile push keys' },
+      { key: 'admin.secret_mobile_build', name_en: 'Secret: mobile build token and signing' },
+      { key: 'admin.secret_integrations', name_en: 'Secret: integration connections' },
     ],
     actions: ['view', 'create', 'edit', 'delete', 'administer', 'manage_users', 'view_security_log'],
   },
@@ -175,6 +183,10 @@ const RIGHT_GRANTS: Record<string, Grant[]> = {
   // the two view rights are the exact audiences the 9781 checks need. Each is one view grant, so a holder
   // reads only its own screen through the existing view doors and writes nothing.
   'integrations.view': [['admin.integrations', 'view']],
+  // 12702 (03 + AUTO-01): delegable operation of the unified suppression list and the
+  // connector self-healing board without full settings admin. Edit on the integrations
+  // screen is exactly what the 12702 doors check beside admin.settings.
+  'integrations.edit': [['admin.integrations', 'view'], ['admin.integrations', 'edit']],
   'settings.view': [['admin.settings', 'view']],
   'documents.edit': edit('document_types'),
   'templates.edit': edit('templates'),

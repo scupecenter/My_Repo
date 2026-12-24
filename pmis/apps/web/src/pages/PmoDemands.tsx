@@ -11,6 +11,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
+import { Select } from '@/components/ui/Select';
 
 const STATUSES = ['submitted', 'scored', 'accepted', 'deferred', 'rejected', 'withdrawn'] as const;
 const num = (s: string) => (s === '' || Number.isNaN(Number(s)) ? 0 : Number(s));
@@ -77,10 +78,10 @@ export function PmoDemands() {
         <p className="text-sm text-mute">{t('pmodem.demands_note')}</p>
         <div className="flex flex-wrap gap-2">
           <label className="text-sm">{t('pmodem.filter_status')}
-            <select className="input" value={status} onChange={(e) => setStatus(e.target.value)} data-testid="pmodemands-status-filter">
+            <Select className="input" value={status} onChange={(e) => setStatus(e.target.value)} data-testid="pmodemands-status-filter">
               <option value="">{t('pmodem.all_statuses')}</option>
               {STATUSES.map((s) => <option key={s} value={s}>{t(`pmodem.status_${s}`)}</option>)}
-            </select>
+            </Select>
           </label>
           <Link className="btn px-2 py-1 text-xs" to="/admin/settings/screens/pmo-demand">{t('pmodem.settings_link')}</Link>
         </div>
@@ -138,10 +139,10 @@ export function PmoDemands() {
           <label className="block text-sm">{t('pmodem.title_label')}<input className="input w-full" maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} data-testid="pmodemands-title" /></label>
           <label className="block text-sm">{t('pmodem.description_label')}<input className="input w-full" maxLength={4000} value={description} onChange={(e) => setDescription(e.target.value)} data-testid="pmodemands-description" /></label>
           <label className="block text-sm">{t('pmodem.site_label')}
-            <select className="input w-full" value={siteId} onChange={(e) => setSiteId(e.target.value)} data-testid="pmodemands-site">
+            <Select className="input w-full" value={siteId} onChange={(e) => setSiteId(e.target.value)} data-testid="pmodemands-site">
               <option value="">{t('pmodem.pick_site')}</option>
               {siteItems.map((s) => <option key={s.id} value={s.id}>{s.site_code} · {s.name}</option>)}
-            </select>
+            </Select>
           </label>
           <label className="block text-sm">{t('pmodem.amount_label')}<input className="input w-full" type="number" min={0} value={amount} onChange={(e) => setAmount(e.target.value)} data-testid="pmodemands-amount" /></label>
         </FormDialog>

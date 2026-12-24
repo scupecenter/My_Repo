@@ -10,15 +10,16 @@ name: Connect Mobile iOS
 on:
   workflow_dispatch:
     inputs:
-      # checkov:skip=CKV_GHA_7: server_url is an intentional, documented build input: it only selects the production server origin baked into the mobile build, is restricted to a bare https origin (host and optional port, no path, query or whitespace) in the resolve step below, and blank falls back to the CONNECT_SERVER_URL repository variable. Removing it would remove a required build function.
+      # checkov:skip=CKV_GHA_7: server_url is an intentional, documented build input: it only selects the production server origin baked into the mobile build, must be an exact member of the CONNECT_SERVER_URL_ALLOWLIST repository variable (bare https origins only, fail closed when unconfigured) in the resolve step below, and blank falls back to the CONNECT_SERVER_URL repository variable. Removing it would remove a required build function.
       server_url:
         description: 'Production server origin, e.g. https://pmis.example.com (blank = CONNECT_SERVER_URL variable)'
         required: false
         type: string
-  # Pull requests that touch the native shell, the Capacitor config or the
-  # Connect Mobile package prove the build before merge (no base-branch
-  # filter, so stacked carriers are covered); ordinary web changes do not
-  # queue a native build. Not a required check: see .github/BRANCH_PROTECTION.md.
+  # Pull requests and pushes that touch the native shell, the Capacitor
+  # config, the Connect Mobile package or shared packages prove the build
+  # (no base-branch filter, so stacked carriers are covered); ordinary web
+  # changes do not queue a native build. Not a required check: see
+  # .github/BRANCH_PROTECTION.md.
   pull_request:
     paths:
       - '.github/workflows/mobile-ios.yml'
@@ -26,12 +27,26 @@ on:
       - 'pmis/apps/web/capacitor.config.ts'
       - 'pmis/apps/web/package.json'
       - 'pmis/apps/web/package-lock.json'
+      - 'pmis/apps/web/vite.config.ts'
+      - 'pmis/apps/web/tsconfig.json'
+      - 'pmis/apps/web/tsconfig.check.json'
       - 'pmis/apps/connectmobile/**'
+      - 'pmis/packages/**'
+      - 'pmis/tools/checks/server-url-allowlist.sh'
   push:
     branches: [main, build/siteconnect-foundation]
     paths:
       - '.github/workflows/mobile-ios.yml'
-      - 'pmis/apps/web/**'
+      - 'pmis/apps/web/ios/**'
+      - 'pmis/apps/web/capacitor.config.ts'
+      - 'pmis/apps/web/package.json'
+      - 'pmis/apps/web/package-lock.json'
+      - 'pmis/apps/web/vite.config.ts'
+      - 'pmis/apps/web/tsconfig.json'
+      - 'pmis/apps/web/tsconfig.check.json'
+      - 'pmis/apps/connectmobile/**'
+      - 'pmis/packages/**'
+      - 'pmis/tools/checks/server-url-allowlist.sh'
 
 permissions:
   contents: read
@@ -60,21 +75,34 @@ jobs:
         working-directory: pmis/apps/web
         run: npm ci
 
-      - name: Resolve production server address (admin setting, never coded)
+      - name: Resolve production server address (allowlisted origin, never coded)
         env:
           INPUT_SERVER_URL: ${{ inputs.server_url }}
           VAR_SERVER_URL: ${{ vars.CONNECT_SERVER_URL }}
+          SERVER_URL_ALLOWLIST: ${{ vars.CONNECT_SERVER_URL_ALLOWLIST }}
         run: |
-          SERVER_URL="${INPUT_SERVER_URL:-$VAR_SERVER_URL}"
+          # Exact-origin allowlist, fail closed (99985): an explicit
+          # server_url must be listed in CONNECT_SERVER_URL_ALLOWLIST.
+          SERVER_URL="$(bash pmis/tools/checks/server-url-allowlist.sh "$INPUT_SERVER_URL" "$VAR_SERVER_URL" "$SERVER_URL_ALLOWLIST")"
           if [ -n "$SERVER_URL" ]; then
-            if ! [[ "$SERVER_URL" =~ ^https://(\[[0-9A-Fa-f:]+\]|[A-Za-z0-9.-]+)(:[0-9]{1,5})?/?$ ]]; then
-              echo "server_url must be a bare https origin, e.g. https://pmis.example.com"; exit 1
-            fi
-            echo "VITE_API_BASE_URL=${SERVER_URL%/}/api/v1" >> "$GITHUB_ENV"
-            echo "production server: ${SERVER_URL%/}"
+            echo "VITE_API_BASE_URL=${SERVER_URL}/api/v1" >> "$GITHUB_ENV"
+            echo "production server: ${SERVER_URL}"
           else
             echo "production server: unset, app uses on-device runtime override / same-origin"
           fi
+
+      # CocoaPods cache: no Podfile.lock is committed (pod install generates
+      # it), so the exact key is the Podfile plus the web lockfile (every pod
+      # is a Capacitor package from node_modules). Restored before cap sync
+      # so both its pod step and the explicit pod install reuse it.
+      - name: Cache CocoaPods
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
+        with:
+          path: |
+            ~/Library/Caches/CocoaPods
+            pmis/apps/web/ios/App/Pods
+          key: pods-${{ runner.os }}-${{ hashFiles('pmis/apps/web/ios/App/Podfile', 'pmis/apps/web/package-lock.json') }}
+          restore-keys: pods-${{ runner.os }}-
 
       # macOS arm64 runners give Node a ~2 GB heap by default and tsc (in
       # `npm run build`) runs out of memory there; the Ubuntu Web/Android jobs

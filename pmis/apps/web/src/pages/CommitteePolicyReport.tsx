@@ -7,6 +7,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { Table, TBody, Td, Th, THead, Tr } from '@/components/ui/Table';
 import { EmptyState, QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { Select } from '@/components/ui/Select';
 
 /** Owner paths that are real routes on main (the rest are shown as text). */
 const ROUTES: Record<string, string> = {
@@ -131,9 +132,9 @@ function PolicyReviewDialog({ item, version, onClose }: { item: CommitteePolicyL
     <FormDialog open onClose={onClose} testid="committee-policy-dialog" title={t('committeepolicy.change_title', { key: item.key })}
       disabled={!note.trim() || !reason.trim() || m.isPending} busy={m.isPending} error={err} onSubmit={submit}>
       <label className="block text-sm font-semibold">{t('committeepolicy.review')}
-        <select className="input mt-1 w-full" value={status} onChange={(e) => setStatus(e.target.value as CommitteePolicyLink['review_status'])} data-testid="committee-policy-status">
+        <Select className="input mt-1 w-full" value={status} onChange={(e) => setStatus(e.target.value as CommitteePolicyLink['review_status'])} data-testid="committee-policy-status">
           <option value="current">{t('committeepolicy.rs_current')}</option><option value="needs_review">{t('committeepolicy.rs_needs_review')}</option><option value="superseded">{t('committeepolicy.rs_superseded')}</option>
-        </select>
+        </Select>
       </label>
       <label className="mt-3 block text-sm font-semibold">{t('committeepolicy.note')}
         <textarea className="input mt-1 w-full" maxLength={500} rows={3} value={note} onChange={(e) => setNote(e.target.value)} data-testid="committee-policy-note" />

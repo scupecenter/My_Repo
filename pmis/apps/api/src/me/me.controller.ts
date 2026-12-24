@@ -206,9 +206,11 @@ export class MeController {
   }
 }
 
-@Controller('email-change-requests')
-export class EmailChangeRequestsController {
-  constructor(private readonly changes: EmailChangesService) {}
+abstract class ChangeRequestsController<S extends {
+  list(query: Record<string, unknown>): unknown;
+  decide(auth: AuthContext, id: string, body: unknown): unknown;
+}> {
+  protected constructor(protected readonly changes: S) {}
 
   @Get()
   list(@Query() query: Record<string, unknown>) {
@@ -222,18 +224,12 @@ export class EmailChangeRequestsController {
   }
 }
 
+@Controller('email-change-requests')
+export class EmailChangeRequestsController extends ChangeRequestsController<EmailChangesService> {
+  constructor(changes: EmailChangesService) { super(changes); }
+}
+
 @Controller('phone-change-requests')
-export class PhoneChangeRequestsController {
-  constructor(private readonly changes: PhoneChangesService) {}
-
-  @Get()
-  list(@Query() query: Record<string, unknown>) {
-    return this.changes.list(query);
-  }
-
-  @Post(':id/decide')
-  @HttpCode(200)
-  decide(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
-    return this.changes.decide(auth, id, body);
-  }
+export class PhoneChangeRequestsController extends ChangeRequestsController<PhoneChangesService> {
+  constructor(changes: PhoneChangesService) { super(changes); }
 }

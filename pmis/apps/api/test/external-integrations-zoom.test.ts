@@ -7,8 +7,8 @@ import { adminApi, API, grantProfile, loggedIn, makeUser, startApp, superDb, Api
 import { ExternalIntegrationsService } from '../src/integrations/external-integrations.service';
 // pinnedFetch seam: the provider stub below replaces global fetch, so the pinned transport is
 // routed to it in tests only. Production keeps resolve-then-pin (SSRF/DNS-rebinding blocked).
-vi.mock('../src/integrations/outbound.service', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../src/integrations/outbound.service')>();
+vi.mock('../src/integrations/pinned-https', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../src/integrations/pinned-https')>();
   return {
     ...actual,
     resolveWebhookUrl: async (raw: string) => {
@@ -42,7 +42,7 @@ beforeAll(async () => {
       status, headers: { 'Content-Type': 'application/json' },
     });
     if (url.includes('zoom.us/oauth/token')) {
-      return json({ access_token: 'test-access-token', token_type: 'bearer', expires_in: 3600, scope: 'meeting:write' });
+      return json({ access_token: 'test-access-token', token_type: 'bearer', expires_in: 3600, scope: 'meeting:write meeting:read user:read' });
     }
     if (url.includes('/v2/users/me')) return json({ id: 'u1', email: 'host@example.com', account_id: 'acc-1' });
     if (url.includes('/past_meetings/') && url.includes('/participants')) {

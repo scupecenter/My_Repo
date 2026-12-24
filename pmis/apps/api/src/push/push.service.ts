@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy, Optional } from '@nestjs/common';
 import { applyContext, jobContext } from '../common/context';
 import { Prisma } from '../generated/prisma/client';
 import webpush from 'web-push';
@@ -12,6 +12,7 @@ import { JobRunsService } from '../jobs/job-runs.service';
 import { gated } from '../jobs/job-gate';
 import { RegistersService } from '../registers/registers.service';
 import { getTransport, runtimeTransport, saveTransport, vapidFromTransport } from '../db/transport-settings';
+import { SelfHealingService } from '../integrations/self-healing/self-healing.service';
 
 const PUSH_EVERY_MS = 30_000;
 const PUSH_BATCH = 50;
@@ -53,6 +54,7 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
     private readonly runs: JobRunsService,
     private readonly registers: RegistersService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    @Optional() private readonly selfHealing?: SelfHealingService,
   ) {
     this.effective = config.webPush;
     this.send = (sub, payload) => webpush.sendNotification(sub, payload, { TTL: 3600, urgency: 'normal', vapidDetails: { subject: this.effective.subject, publicKey: this.effective.publicKey, privateKey: this.effective.privateKey } });
@@ -116,6 +118,26 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
     if (!this.enabled || this.busy) return { sent: 0, failed: 0 };
     this.busy = true;
     try {
+      // Connect admin policies (99979): push_notifications off, or inside the
+      // admin quiet hours, means no browser push this pass (in-app inbox and
+      // e-mail are untouched). Read live from the database: no restart.
+      const policyRows = await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext('web_push'));
+        return tx.$queryRaw<{ r: { push_notifications?: boolean; push_quiet_start?: string | null; push_quiet_end?: string | null } }[]>(
+          Prisma.sql`SELECT connect_policies() AS r`);
+      }).catch(() => []);
+      const policy = policyRows[0]?.r;
+      if (policy && policy.push_notifications === false) return { sent: 0, failed: 0 };
+      const quiet = (v: string | null | undefined): number | null => {
+        const m = typeof v === 'string' ? /^(\d{2}):(\d{2})$/.exec(v) : null;
+        return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+      };
+      const qStart = quiet(policy?.push_quiet_start); const qEnd = quiet(policy?.push_quiet_end);
+      if (qStart !== null && qEnd !== null && qStart !== qEnd) {
+        const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
+        const inQuiet = qStart < qEnd ? (nowMin >= qStart && nowMin < qEnd) : (nowMin >= qStart || nowMin < qEnd);
+        if (inQuiet) return { sent: 0, failed: 0 };
+      }
       // 9998: push_due checks the signed web_push job context, like push_mark below
       const rows = await this.db.client.$transaction(async (tx) => {
         await applyContext(tx, jobContext('web_push'));
@@ -126,11 +148,19 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
       let sent = 0, failed = 0;
       for (const r of rows) {
         let outcome: 'ok' | 'gone' | 'failed' = 'ok';
-        try {
+        // 03: a suppressed endpoint never sends again.
+        if (this.selfHealing && await this.selfHealing.isSuppressed('web_push', 'web_push', r.endpoint)) {
+          outcome = 'gone';
+        } else try {
           await this.send({ endpoint: r.endpoint, keys: { p256dh: r.p256dh, auth: r.auth } }, PUSH_PAYLOAD);
         } catch (e) {
           const code = (e as { statusCode?: number }).statusCode;
           outcome = code === 404 || code === 410 ? 'gone' : 'failed';
+          // 03: a gone subscription feeds the unified suppression list.
+          if (outcome === 'gone' && this.selfHealing) {
+            await this.selfHealing.recordSendFailure('web_push', 'web_push', r.endpoint,
+              'gone', 'web_push', `HTTP ${code}`, r.sub_id);
+          }
         }
         // 9470: push_mark checks the signed web_push job context
         await this.db.client.$transaction(async (tx) => {

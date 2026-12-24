@@ -12,7 +12,7 @@ import { createHash } from 'node:crypto';
 import { request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { isIP, type LookupFunction } from 'node:net';
-import { isBlockedAddress, pinnedLookup, type PinnedAddress } from '../integrations/outbound.service';
+import { isBlockedAddress, pinnedLookup, type PinnedAddress } from '../integrations/pinned-https';
 import { BAD_HOST, PRIVATE_V4, extractUrls, hostOf, normalizeUrl } from './link-url';
 
 export { extractUrls, normalizeUrl };

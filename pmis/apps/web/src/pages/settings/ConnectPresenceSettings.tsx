@@ -8,6 +8,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { Select } from '@/components/ui/Select';
 
 /**
  * Settings > Connect > Presence (migration 8072, contract 0.15.9875; design docs/spec/connect-presence.md). OFF by default: while off, no
@@ -48,11 +49,11 @@ export function ConnectPresenceSettings() {
             onChange={(e) => { const n = Number(e.target.value); if (Number.isFinite(n) && n >= 10) patch({ offline_grace_seconds: Math.min(300, Math.floor(n)) }); }} />
           <span className="text-xs text-mute">{t('pres.grace_note')}</span></label>
         <label className="flex items-center gap-2 text-sm">{t('pres.default_visibility')}
-          <select className="input" data-testid="pres-default-visibility" value={v.default_visibility ?? 'organization'} onChange={(e) => patch({ default_visibility: e.target.value as ConnectPresence['default_visibility'] })}>
+          <Select className="input" data-testid="pres-default-visibility" value={v.default_visibility ?? 'organization'} onChange={(e) => patch({ default_visibility: e.target.value as ConnectPresence['default_visibility'] })}>
             <option value="everyone">{t('pres.vis_everyone')}</option>
             <option value="organization">{t('pres.vis_organization')}</option>
             <option value="nobody">{t('pres.vis_nobody')}</option>
-          </select></label>
+          </Select></label>
         <label aria-label={t('pres.show_last_seen')} className="flex items-start gap-2 text-sm">
           <input type="checkbox" className="mt-1" data-testid="pres-show-last-seen" checked={!!v.show_last_seen} onChange={(e) => patch({ show_last_seen: e.target.checked })} />
           <span><span className="font-semibold">{t('pres.show_last_seen')}</span><span className="block text-xs text-mute">{t('pres.show_last_seen_note')}</span></span>

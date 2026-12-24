@@ -19,6 +19,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { Select } from '@/components/ui/Select';
 
 type FieldKind = 'bool' | 'num' | 'text' | 'sel' | 'locked-bool' | 'locked-text' | 'packages';
 interface FieldDef { path: string; kind: FieldKind; min?: number; max?: number; options?: string[] }
@@ -798,10 +799,10 @@ export function ConnectMobileSettings() {
       return (
         <label key={f.path} className="block text-sm">
           <span className="font-semibold">{label}</span>
-          <select className="input ms-2" data-testid={testidOf(f.path)} disabled={ro} value={String(value ?? '')}
+          <Select className="input ms-2" data-testid={testidOf(f.path)} disabled={ro} value={String(value ?? '')}
             onChange={(e) => setDraft(setPath(v, f.path, e.target.value))}>
             {(f.options ?? []).map((o) => <option key={o} value={o}>{t(`cmset.opt.${o}`, o)}</option>)}
-          </select>
+          </Select>
         </label>
       );
     }

@@ -8,7 +8,7 @@ import { FieldFormsPanel, formProblems } from '@/components/FieldFormsPanel';
 import { SignaturePad } from '@/components/SignaturePad';
 import { enqueue, memoryStore } from '@/lib/fieldOutbox';
 import { apiSender, syncOutbox } from '@/lib/fieldSync';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { SettingsRoutes } from './settings/Settings';
 
 /** Offline field forms with a signature pad (migration 1496, contract 0.15.1496). */
@@ -103,7 +103,7 @@ describe('Field forms panel and the queue', () => {
     const u = userEvent.setup();
     const queued: unknown[] = [];
     renderApp(<FieldFormsPanel siteId={SITE} online={false} onQueue={async (d) => { queued.push(d); return true; }} />);
-    await u.selectOptions(await screen.findByTestId('field-form-kind'), 'handover');
+    await pickSelect(u, await screen.findByTestId('field-form-kind'), 'handover');
     await u.click(screen.getByTestId('field-form-queue'));
     expect(queued).toHaveLength(0);
     expect(await screen.findByTestId('field-form-sig-err')).toBeInTheDocument();

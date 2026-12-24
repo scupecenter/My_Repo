@@ -10,7 +10,7 @@ import {
 } from '@/lib/navLayout';
 import { db, save } from '@/mocks/db';
 import { cleanNavLayout } from '@/mocks/handlers.settings';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 
 /** The editable side menu (owner request 2026-11-09, contract 0.15.1, migration 0081). */
 const app = (locale: 'en' | 'ar' = 'en') =>
@@ -312,7 +312,7 @@ describe('the side menu with a shared layout', () => {
     await u.click(within(dlg).getByTestId('nav-heading-dialog-submit'));
     expect(within(dlg).getByTestId('nav-heading-error')).toHaveTextContent('English and in Arabic');
     await u.type(within(dlg).getByTestId('nav-heading-ar'), 'العمل الميداني');
-    await u.selectOptions(within(dlg).getByTestId('nav-heading-icon'), 'site');
+    await pickSelect(u, within(dlg).getByTestId('nav-heading-icon'), 'site');
     await u.click(within(dlg).getByTestId('nav-heading-dialog-submit'));
     await waitFor(() => expect(screen.queryByTestId('nav-heading-dialog')).not.toBeInTheDocument());
     expect(screen.getByTestId('nav-edit-name-h13')).toHaveTextContent('Field work');
