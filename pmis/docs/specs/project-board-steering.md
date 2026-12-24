@@ -1,10 +1,10 @@
-# Optional Project Board (migration 99965)
+# Optional Project Board (migration 99950)
 
 A Project Board is not a new module, table or route. It is a row of the one
 `steering_committees` table with `scope_kind='project'`, a `project_id` and a
 `parent_committee_id` pointing at its steering committee. `scope_kind`
 carries `global`, `portfolio`, `project` and `party`; scope consistency and
-parent-cycle prevention are enforced by the 99965 guard trigger, with indexes
+parent-cycle prevention are enforced by the 99950 guard trigger, with indexes
 on `project_id`, `parent_committee_id` and `(scope_kind, enabled)`. RLS stays
 forced with the existing steering policies; the SQL doors remain the only way
 in.

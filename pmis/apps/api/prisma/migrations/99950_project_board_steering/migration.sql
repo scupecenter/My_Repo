@@ -1,4 +1,4 @@
--- 99965_project_board_steering: optional Project Board over the one
+-- 99950_project_board_steering: optional Project Board over the one
 -- steering_committees table (12340). No parallel module, table or route:
 -- a board is a steering committee with scope_kind='project', a project_id
 -- and a parent_committee_id pointing at its steering committee. scope_kind
@@ -15,7 +15,7 @@
 -- guard. Sorts after 12340/921/922/4297/9639 and before the 9997 RLS
 -- sweep and the 9998 definer patch, so both stay final. Additive, SAFE
 -- TO REPEAT.
--- Mirror: db/sql/99965_project_board_steering.sql (kept byte-identical).
+-- Mirror: db/sql/99950_project_board_steering.sql (kept byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
 
@@ -44,31 +44,31 @@ END $$;
 -- rollback is admin_delete_setting back to the declared default.
 INSERT INTO public.settings (key, value, description, updated_at) VALUES
   ('governance.project_board_enabled', 'false'::jsonb,
-   'Optional Project Board over steering_committees (99965): off by default; while off no board surface, badge or escalation is shown and nothing changes.', now()),
+   'Optional Project Board over steering_committees (99950): off by default; while off no board surface, badge or escalation is shown and nothing changes.', now()),
   ('governance.project_board_default_escalation_policy', '"parent_steering"'::jsonb,
-   'Project Board default escalation policy (99965): parent_steering | pmo_then_parent | manual.', now()),
+   'Project Board default escalation policy (99950): parent_steering | pmo_then_parent | manual.', now()),
   ('governance.project_board_required_for_high_value', 'false'::jsonb,
-   'Project Board required for high-value decisions (99965): when on, a submission over the authority-matrix tolerance needs an enabled project board before it can be decided.', now())
+   'Project Board required for high-value decisions (99950): when on, a submission over the authority-matrix tolerance needs an enabled project board before it can be decided.', now())
 ON CONFLICT (key) DO NOTHING;
 
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
   ('governance.project_board_enabled', 'pmo', 'bool', 'false'::jsonb, 'admin_save_setting', '/steering-committee',
-   'Optional Project Board (migration 99965) over the one steering_committees table: scope_kind project boards under a parent steering committee. Off by default; hiding is presentation only, history is kept.',
-   'settings registry project board key (99965)', now(), ARRAY['global'], '{}'::jsonb,
+   'Optional Project Board (migration 99950) over the one steering_committees table: scope_kind project boards under a parent steering committee. Off by default; hiding is presentation only, history is kept.',
+   'settings registry project board key (99950)', now(), ARRAY['global'], '{}'::jsonb,
    '{"control":"switch","section":"pmo/governance","label_en":"Project Board","label_ar":"مجلس المشروع","order":104}'::jsonb,
    '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
    '[{"surface":"web","route":"/steering-committee","en":"Steering committee screen","ar":"شاشة اللجنة العليا"},{"surface":"api","route":"steering-committee","en":"Project board screen and escalation","ar":"شاشة مجلس المشروع والتصعيد"}]'::jsonb),
   ('governance.project_board_default_escalation_policy', 'pmo', 'text', '"parent_steering"'::jsonb, 'admin_save_setting', '/steering-committee',
-   'Project Board default escalation policy (migration 99965): parent_steering, pmo_then_parent or manual; the authority matrix tolerance decides when escalation is required.',
-   'settings registry project board key (99965)', now(), ARRAY['global'],
+   'Project Board default escalation policy (migration 99950): parent_steering, pmo_then_parent or manual; the authority matrix tolerance decides when escalation is required.',
+   'settings registry project board key (99950)', now(), ARRAY['global'],
    '{"enum":["parent_steering","pmo_then_parent","manual"]}'::jsonb,
    '{"control":"select","section":"pmo/governance","label_en":"Project Board escalation policy","label_ar":"سياسة تصعيد مجلس المشروع","order":105}'::jsonb,
    '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
    '[{"surface":"api","route":"steering-committee","en":"Board escalation routing","ar":"توجيه تصعيد المجلس"}]'::jsonb),
   ('governance.project_board_required_for_high_value', 'pmo', 'bool', 'false'::jsonb, 'admin_save_setting', '/steering-committee',
-   'Project Board required for high-value decisions (migration 99965): over the governance.authority_matrix tolerance an enabled project board is required.',
-   'settings registry project board key (99965)', now(), ARRAY['global'], '{}'::jsonb,
+   'Project Board required for high-value decisions (migration 99950): over the governance.authority_matrix tolerance an enabled project board is required.',
+   'settings registry project board key (99950)', now(), ARRAY['global'], '{}'::jsonb,
    '{"control":"switch","section":"pmo/governance","label_en":"Project Board required for high value","label_ar":"مجلس المشروع مطلوب للقيم العالية","order":106}'::jsonb,
    '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
    '[{"surface":"api","route":"steering-committee","en":"High-value board gate","ar":"بوابة المجلس للقيم العالية"}]'::jsonb)
@@ -275,6 +275,6 @@ END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 SELECT 'project_board_steering_applied', 'setting', 'governance.project_board_enabled',
-       jsonb_build_object('migration', 99965, 'scope_kinds', jsonb_build_array('global','portfolio','project','party')),
-       'Optional Project Board over steering_committees (migration 99965), off by default.'
+       jsonb_build_object('migration', 99950, 'scope_kinds', jsonb_build_array('global','portfolio','project','party')),
+       'Optional Project Board over steering_committees (migration 99950), off by default.'
 WHERE NOT EXISTS (SELECT 1 FROM audit_log WHERE action = 'project_board_steering_applied');

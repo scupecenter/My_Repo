@@ -1,4 +1,4 @@
-# Optional Project Board (99965)
+# Optional Project Board (99950)
 
 - Project Board over the one `steering_committees` table: `scope_kind`
   global/portfolio/project/party, `project_id` + `parent_committee_id`,

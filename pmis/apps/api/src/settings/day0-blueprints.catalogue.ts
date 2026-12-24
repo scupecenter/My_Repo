@@ -129,7 +129,7 @@ export const SECTOR_BLUEPRINTS: readonly SectorBlueprint[] = [
     'Logistics operations', 'عمليات اللوجستيات',
     'Idle and returned operations records, weekly status loop and report digest.',
     'سجلات عمليات خاملة ومُعادة، وحلقة الحالة الأسبوعية، وملخص التقارير.', true),
-  // Optional Project Board starter (99965): applying it creates only the
+  // Optional Project Board starter (99950): applying it creates only the
   // ordinary steering-prep/report flows; the board itself is a
   // steering_committees row with scope_kind='project' and the three
   // standard seats, enabled from governance.project_board_enabled.

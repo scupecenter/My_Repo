@@ -10,7 +10,7 @@ const board = (over: Record<string, unknown> = {}) => ({
   id: "b1", scope_kind: "project" as const, project_id: "p1", parent_committee_id: "s1", enabled: true, ...over,
 });
 
-describe("optional Project Board over steering_committees (99965)", () => {
+describe("optional Project Board over steering_committees (99950)", () => {
   it("1. off by default: no badge, no escalation, defaults declared", () => {
     expect(PROJECT_BOARD_DEFAULTS).toEqual({
       enabled: false, default_escalation_policy: "parent_steering", required_for_high_value: false,

@@ -1,8 +1,8 @@
 /**
- * Optional Project Board (migration 99965) over the one steering_committees
+ * Optional Project Board (migration 99950) over the one steering_committees
  * table: a board is a committee with scope_kind='project', a project_id and
  * a parent_committee_id. Pure rules shared by the service pre-checks and the
- * acceptance test; the SQL guard/doors in 99965 enforce the same rules in
+ * acceptance test; the SQL guard/doors in 99950 enforce the same rules in
  * the database. Off by default (governance.project_board_enabled).
  */
 export const BOARD_SCOPE_KINDS = ["global", "portfolio", "project", "party"] as const;
@@ -12,7 +12,7 @@ export type BoardScopeKind = (typeof BOARD_SCOPE_KINDS)[number];
 export const STEERING_MEMBER_ROLES = [
   "chair", "vice_chair", "member", "sponsor", "pmo_secretary", "presenter", "observer",
 ] as const;
-/** The three standard PRINCE2 project-board seats (99965). */
+/** The three standard PRINCE2 project-board seats (99950). */
 export const PROJECT_BOARD_SEATS = ["executive", "senior_user", "senior_supplier"] as const;
 export type ProjectBoardSeat = (typeof PROJECT_BOARD_SEATS)[number];
 export const ALL_MEMBER_ROLES = [...STEERING_MEMBER_ROLES, ...PROJECT_BOARD_SEATS] as const;
@@ -41,7 +41,7 @@ export interface BoardCommittee {
 }
 export interface BoardMember { user_id: string; role: string; status?: string }
 
-/** Scope consistency, mirroring the 99965 guard trigger. */
+/** Scope consistency, mirroring the 99950 guard trigger. */
 export function boardScopeErrors(c: BoardCommittee): string[] {
   const errors: string[] = [];
   if (c.scope_kind === "project" && !c.project_id && !c.project_code) errors.push("project_board_needs_project");
@@ -51,7 +51,7 @@ export function boardScopeErrors(c: BoardCommittee): string[] {
   return errors;
 }
 
-/** Cycle prevention over the parent chain, mirroring the 99965 guard. */
+/** Cycle prevention over the parent chain, mirroring the 99950 guard. */
 export function boardParentCycle(committees: BoardCommittee[], id: string, parentId: string | null): boolean {
   const byId = new Map(committees.map((c) => [c.id, c]));
   let cur: string | null = parentId;
