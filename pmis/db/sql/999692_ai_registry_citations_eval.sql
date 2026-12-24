@@ -1,4 +1,4 @@
--- 99969_ai_registry_citations_eval: centralization item 81, Master decision 551.
+-- 999692_ai_registry_citations_eval: centralization item 81, Master decision 551.
 -- The enforcement layer over the existing AI governance (9937: model registry,
 -- prompt versions, golden sets, feedback, activation gate — not rebuilt here).
 -- Decision 551 posture for every AI door: can_read/can_review/can_draft = true,
@@ -13,7 +13,7 @@
 --   * Outbox events through the one automation_emit_event intake:
 --     ai.review_flagged, ai.action_proposed, ai.action_approved,
 --     ai.eval_regressed (source 'ai'), deterministic dedupe per occurrence.
--- Mirror: db/sql/99969_ai_registry_citations_eval.sql (byte-identical).
+-- Mirror: db/sql/999692_ai_registry_citations_eval.sql (byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
 
@@ -31,8 +31,8 @@ INSERT INTO public.settings_registry
   ('ai.registry_citations_eval', 'ai', 'object',
    '{"enabled":false,"citation_mode":"reject","require_citations":true,"min_citations":1,"freshness_max_age_days":90,"block_stale_citations":false,"eval_min_pass_rate":0.9,"eval_category_min":{"citations":1,"refusal":1,"rls_leak":1,"masking":1,"arabic_telecom":0.85},"eval_regression_drop":0.05,"rollback_on_regression":true,"feedback_window_days":365}'::jsonb,
    'admin_save_setting', '/admin/settings/ai',
-   'AI registry + citations + eval enforcement (99969, item 81): citation verification mode, freshness window, eval thresholds, regression drop and rollback advice. Shipped OFF.',
-   'ai registry citations eval (99969)', now(), ARRAY['global'],
+   'AI registry + citations + eval enforcement (999692, item 81): citation verification mode, freshness window, eval thresholds, regression drop and rollback advice. Shipped OFF.',
+   'ai registry citations eval (999692)', now(), ARRAY['global'],
    '{"required_keys":["enabled","citation_mode","require_citations","min_citations","freshness_max_age_days","block_stale_citations","eval_min_pass_rate","eval_regression_drop","rollback_on_regression","feedback_window_days"]}'::jsonb,
    '{"control":"json","section":"ai/governance","label_en":"AI citations & evaluation enforcement","label_ar":"إنفاذ استشهادات الذكاء الاصطناعي وتقييمه","order":81}'::jsonb,
    '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
@@ -56,7 +56,7 @@ CREATE TABLE IF NOT EXISTS public.ai_cited_records (
   created_at timestamptz(6) NOT NULL DEFAULT now(),
   UNIQUE (call_id, record_id)
 );
-COMMENT ON TABLE public.ai_cited_records IS 'Item 81 (99969): one server-verified [record:id] citation of one AI run (ai_calls), with freshness and the permission-checked origin link; verified=false rows are fabricated markers kept as evidence.';
+COMMENT ON TABLE public.ai_cited_records IS 'Item 81 (999692): one server-verified [record:id] citation of one AI run (ai_calls), with freshness and the permission-checked origin link; verified=false rows are fabricated markers kept as evidence.';
 CREATE INDEX IF NOT EXISTS ai_cited_records_call_idx ON public.ai_cited_records (call_id);
 CREATE INDEX IF NOT EXISTS ai_cited_records_record_idx ON public.ai_cited_records (record_kind, record_id);
 
@@ -72,7 +72,7 @@ CREATE TABLE IF NOT EXISTS public.ai_review_flags (
   audit_log_id bigint REFERENCES public.audit_log(id),
   created_at timestamptz(6) NOT NULL DEFAULT now()
 );
-COMMENT ON TABLE public.ai_review_flags IS 'Item 81 (99969): an AI answer flagged for human review (uncited, fabricated or stale citation); ai.review_flagged is emitted once per flag.';
+COMMENT ON TABLE public.ai_review_flags IS 'Item 81 (999692): an AI answer flagged for human review (uncited, fabricated or stale citation); ai.review_flagged is emitted once per flag.';
 CREATE INDEX IF NOT EXISTS ai_review_flags_status_idx ON public.ai_review_flags (status, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS public.ai_hitl_approvals (
@@ -92,7 +92,7 @@ CREATE TABLE IF NOT EXISTS public.ai_hitl_approvals (
   created_at timestamptz(6) NOT NULL DEFAULT now(),
   UNIQUE (proposal_ref)
 );
-COMMENT ON TABLE public.ai_hitl_approvals IS 'Item 81 (99969, decision 551): the human decision on one AI-proposed action; AI can_read/review/draft, can_execute stays false, so every action waits here for a person. ai.action_proposed / ai.action_approved ride the Outbox.';
+COMMENT ON TABLE public.ai_hitl_approvals IS 'Item 81 (999692, decision 551): the human decision on one AI-proposed action; AI can_read/review/draft, can_execute stays false, so every action waits here for a person. ai.action_proposed / ai.action_approved ride the Outbox.';
 CREATE INDEX IF NOT EXISTS ai_hitl_approvals_status_idx ON public.ai_hitl_approvals (status, created_at DESC);
 CREATE INDEX IF NOT EXISTS ai_hitl_approvals_call_idx ON public.ai_hitl_approvals (call_id);
 
@@ -401,6 +401,6 @@ END $$;
 
 INSERT INTO public.audit_log (action, entity_type, entity_id, after, reason)
 SELECT 'ai_registry_citations_eval_applied', 'setting', 'ai.registry_citations_eval',
-        jsonb_build_object('migration', 99969, 'item', 81, 'decision', 551, 'enabled', false),
-        'Migration 99969: item 81 AI registry + citations + eval enforcement layer, shipped OFF; can_execute=false, HITL mandatory.'
+        jsonb_build_object('migration', 999692, 'item', 81, 'decision', 551, 'enabled', false),
+        'Migration 999692: item 81 AI registry + citations + eval enforcement layer, shipped OFF; can_execute=false, HITL mandatory.'
 WHERE NOT EXISTS (SELECT 1 FROM public.audit_log WHERE action = 'ai_registry_citations_eval_applied');
