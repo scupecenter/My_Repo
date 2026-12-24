@@ -1,8 +1,8 @@
--- 99968_support_mail_kind_guard: the support-ticket mail kind joins
+-- 999683_support_mail_kind_guard: the support-ticket mail kind joins
 -- mail_kind_catalogue() (the 99976 in-place pattern), so ticket email
 -- delivery (9704) is a catalogued kind Settings can offer. Late guard:
 -- 9704 replays before later catalogue redefinitions in lexicographic order,
--- so the kind is patched in here. Mirror: db/sql/99968_support_mail_kind_guard.sql
+-- so the kind is patched in here. Mirror: db/sql/999683_support_mail_kind_guard.sql
 -- (kept byte-identical). Additive, SAFE TO REPEAT.
 SELECT set_config('app.region_ids', '*', true);
 
