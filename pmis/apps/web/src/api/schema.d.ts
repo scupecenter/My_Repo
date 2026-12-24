@@ -165812,12 +165812,16 @@ export interface operations {
                     party_key?: string | null;
                     /** Format: uuid */
                     portfolio_id?: string | null;
+                    /** Format: uuid */
+                    project_id?: string | null;
+                    /** Format: uuid */
+                    parent_committee_id?: string | null;
                     enabled?: boolean;
                     members: {
                         /** Format: uuid */
                         user_id: string;
                         /** @enum {string} */
-                        role: "chair" | "vice_chair" | "member" | "sponsor" | "pmo_secretary" | "presenter" | "observer";
+                        role: "chair" | "vice_chair" | "member" | "sponsor" | "pmo_secretary" | "presenter" | "observer" | "executive" | "senior_user" | "senior_supplier";
                         /** @enum {string} */
                         status?: "active" | "suspended" | "ended";
                         /** Format: date */

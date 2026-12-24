@@ -5,9 +5,11 @@ import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
 import { StepUpService } from "../auth/step-up.service";
 import { parse } from "../common/zod";
+import { problems } from "../common/problem";
 import { DbDoorService } from "../platform/db-door";
 import { parseDocumentRef } from "../engines/document-esign";
 import { DECISION_OUTCOMES, EVIDENCE_KINDS, MEMBER_ROLES, RESPONSE_KINDS, SUBMISSION_KINDS, VOTE_CHOICES } from "./steering-committee.rules";
+import { ALL_MEMBER_ROLES, boardSeatErrors } from "./project-board.rules";
 
 const uuid = z.string().uuid();
 const reason = z.string().trim().min(3).max(1000);
@@ -21,7 +23,7 @@ const evidence = z.object({
   title: z.string().trim().max(300).default(""),
 }).strict().refine((e) => e.sha256 || e.content_text, { message: "evidence needs a fingerprint or document text" });
 const member = z.object({
-  user_id: uuid, role: z.enum(MEMBER_ROLES),
+  user_id: uuid, role: z.enum(ALL_MEMBER_ROLES),
   status: z.enum(["active", "suspended", "ended"]).default("active"),
   term_start: z.string().date().optional(), term_end: z.string().date().nullable().optional(),
   alternate_user_id: uuid.nullable().optional(),
@@ -41,6 +43,8 @@ const committeeBody = z.object({
   project_code: z.string().trim().max(64).nullable().optional(),
   party_key: z.string().trim().max(64).nullable().optional(),
   portfolio_id: uuid.nullable().optional(),
+  project_id: uuid.nullable().optional(),
+  parent_committee_id: uuid.nullable().optional(),
   enabled: z.boolean().default(true), members: z.array(member).min(1).max(200),
 }).strict();
 const channelList = z.array(z.enum(["in_app", "email", "sms", "whatsapp", "telegram", "web_push", "webhook", "chat"])).max(8);
@@ -255,13 +259,20 @@ export class SteeringCommitteeService {
   async screen(auth: AuthContext, submissionId?: string) {
     await this.access.requireAnyModuleView(auth, ["dashboard", "reports"]);
     const pid = submissionId ? parse(uuid, submissionId) : null;
-    return this.door(Prisma.sql`SELECT steering_committee_json(${pid}::uuid) AS j`);
+    const screen = await this.door<Record<string, unknown>>(Prisma.sql`SELECT steering_committee_json(${pid}::uuid) AS j`);
+    const projectBoard = await this.door(Prisma.sql`SELECT steering_project_board_json() AS j`);
+    return { ...screen, project_board: projectBoard };
   }
   async saveCommittee(auth: AuthContext, raw: unknown) {
     await this.access.requireAdmin("settings", "edit");
     await this.stepUp.require(auth);
     const { reason: r, ...body } = parse(committeeBody, raw);
-    return this.door(Prisma.sql`SELECT steering_committee_save(${JSON.stringify(body)}::jsonb, ${r}) AS j`);
+    const seatErrors = boardSeatErrors(body.scope_kind, body.enabled, body.members);
+    if (seatErrors.length > 0) throw problems.validation(seatErrors.map((e) => ({ path: "/members", code: "invalid", message: e })));
+    const { project_id, parent_committee_id, ...committee } = body;
+    await this.door(Prisma.sql`SELECT steering_committee_save(${JSON.stringify(committee)}::jsonb, ${r}) AS j`);
+    await this.door(Prisma.sql`SELECT steering_project_board_link(${body.code}, ${project_id ?? null}::uuid, ${parent_committee_id ?? null}::uuid, ${r}) AS j`);
+    return this.screen(auth);
   }
   async saveSettings(auth: AuthContext, raw: unknown) {
     await this.access.requireAdmin("settings", "edit");

@@ -129,6 +129,14 @@ export const SECTOR_BLUEPRINTS: readonly SectorBlueprint[] = [
     'Logistics operations', 'عمليات اللوجستيات',
     'Idle and returned operations records, weekly status loop and report digest.',
     'سجلات عمليات خاملة ومُعادة، وحلقة الحالة الأسبوعية، وملخص التقارير.', true),
+  // Optional Project Board starter (99965): applying it creates only the
+  // ordinary steering-prep/report flows; the board itself is a
+  // steering_committees row with scope_kind='project' and the three
+  // standard seats, enabled from governance.project_board_enabled.
+  pack('project-board-optional', 'pmo', 'PMO governance', 'حوكمة PMO',
+    'Optional Project Board', 'مجلس مشروع اختياري',
+    'Optional Project Board over the steering committee: executive, senior user and senior supplier seats, weekly status loop and report digest. Off until governance.project_board_enabled is switched on.',
+    'مجلس مشروع اختياري فوق اللجنة العليا: مقاعد الرئيس التنفيذي والمستخدم الأعلى والمورّد الأعلى، وحلقة حالة أسبوعية وملخص تقارير. متوقف حتى تفعيل governance.project_board_enabled.', false),
   pack('public-sector-general', 'public', 'Public sector and general', 'القطاع العام وعام',
     'General governance pack', 'حزمة الحوكمة العامة',
     'Sector-neutral pack: idle escalation, returned notice, weekly status loop and report digest.',

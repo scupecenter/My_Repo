@@ -11,6 +11,7 @@ interface SteeringMember {
 interface SteeringCommitteeRow {
   id: string; code: string; name_en: string; name_ar: string | null;
   scope_kind: string; project_code: string | null; party_key: string | null;
+  project_id?: string | null; parent_committee_id?: string | null; portfolio_id?: string | null;
   enabled: boolean; members: SteeringMember[]; settings: Record<string, unknown>;
 }
 interface SteeringEvidence {
@@ -109,7 +110,19 @@ interface SteeringReport {
     submission_id: string; submission_title: string;
     project_code: string | null; link: string }>;
 }
+export interface ProjectBoardSection {
+  enabled: boolean; default_escalation_policy: string; required_for_high_value: boolean;
+  authority_matrix_enabled: boolean; command_center_badge: number;
+  standard_seats: string[]; optional_seats: string[]; escalation_rules: string[]; events: string[];
+  boards: Array<{ id: string; code: string; name_en: string; name_ar: string | null;
+    project_id: string | null; project_code: string | null; parent_committee_id: string | null;
+    enabled: boolean; pending_submissions: number;
+    seats: Array<{ user_id: string; role: string; status: string }> }>;
+  zero_code_template: { id: string; optional: boolean; name_en: string; name_ar: string; seats: string[] };
+  copilot_template: { key: string; mode: string; proposal_only: boolean; prompt_en: string; prompt_ar: string };
+}
 interface SteeringScreen {
+  project_board?: ProjectBoardSection;
   generated_at: string; settings: Record<string, unknown>;
   report?: SteeringReport;
   settings_sources?: Record<string, { layer: string }>;
