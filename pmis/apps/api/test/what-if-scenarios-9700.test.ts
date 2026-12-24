@@ -164,4 +164,44 @@ describe('what-if scenarios (9700)', () => {
     expect(Object.values(value).filter((v) => v === false).length).toBeGreaterThanOrEqual(13);
     expect(value.require_second_approver).toBe(true);
   });
+
+  it('acceptance 6: server CPM float per stage, folded from #4422, no client float', () => {
+    // Current: A 2027-01-01..10, B 2027-01-10..20 (base finish 2027-01-20).
+    // Scenario moves B +5d: B 2027-01-15..25. Against the base-finish
+    // deadline B total float is -5 (critical), A total float is 0, and the
+    // moved-stage float impact is -5, not the +5 finish shift.
+    const card = buildWhatIfInsights({
+      scenario: { id: 's1', site_id: 'site1', status: 'draft', finish_shift_days: 5,
+        base_finish: '2027-01-20', scenario_finish: '2027-01-25' },
+      rows: [
+        { stage_code: 'A', current_start: '2027-01-01', current_finish: '2027-01-10',
+          scenario_start: '2027-01-01', scenario_finish: '2027-01-10',
+          delta_days: 0, moved: false, stale: false },
+        { stage_code: 'B', current_start: '2027-01-10', current_finish: '2027-01-20',
+          scenario_start: '2027-01-15', scenario_finish: '2027-01-25',
+          delta_days: 5, moved: true, stale: false },
+      ],
+    }, { adapters: true });
+    const wbs = card.adapters['pmo-wbs'];
+    expect(wbs.available).toBe(true);
+    if (!wbs.available) throw new Error('pmo-wbs adapter unavailable');
+    expect(wbs.cpm_float.available).toBe(true);
+    if (!wbs.cpm_float.available) throw new Error('cpm float unavailable');
+    const byCode = Object.fromEntries(wbs.cpm_float.stages.map((s) => [s.stage_code, s]));
+    expect(byCode.B!.total_float_days).toBe(-5);
+    expect(byCode.B!.state).toBe('critical');
+    expect(byCode.B!.current_total_float_days).toBe(0);
+    expect(byCode.B!.float_delta_days).toBe(-5);
+    expect(byCode.A!.total_float_days).toBe(0);
+    expect(wbs.cpm_float.critical_stages).toEqual(['A', 'B']);
+    expect(wbs.cpm_float.min_total_float_days).toBe(-5);
+    expect(wbs.float_impact_days).toBe(-5);
+    // No dated scenario stage: float is unavailable, never invented.
+    const empty = buildWhatIfInsights({ scenario: {}, rows: [] }, { adapters: true });
+    const emptyWbs = empty.adapters['pmo-wbs'];
+    expect(emptyWbs.available).toBe(true);
+    if (!emptyWbs.available) throw new Error('pmo-wbs adapter unavailable');
+    expect(emptyWbs.cpm_float.available).toBe(false);
+    expect(emptyWbs.float_impact_days).toBeNull();
+  });
 });

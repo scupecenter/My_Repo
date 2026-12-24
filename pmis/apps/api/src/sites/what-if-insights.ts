@@ -2,6 +2,7 @@ import { classifyProposal } from '../ai/ai-hitl-policy';
 import { evaluatePlan, type ReallocationCandidate } from '../pmo-allocation/reallocation';
 import { evmAnalysis, type EvmInput } from '../pmo-baseline/pmo-evm.rules';
 import { forecastExposure, type ExposurePoint } from '../pmo-predictive/pmo-predictive.rules';
+import { scheduleGraph } from '../engines/graph';
 import { analyseWbs } from '../pmo-wbs/pmo-wbs-graph';
 
 /**
@@ -60,6 +61,86 @@ const unavailable = (engine: string, missing: string) => ({
   engine, available: false as const, can_execute: false as const,
   reason: `Unavailable: no ${missing} reading was supplied for this scenario; no number is invented.`,
 });
+const dayNumber = (d: string | null): number | null => {
+  if (!d) return null;
+  const ms = Date.parse(d);
+  return Number.isFinite(ms) ? Math.floor(ms / 86_400_000) : null;
+};
+/** Near-critical threshold in days, matching the web CPM defaults (near_days). */
+const NEAR_FLOAT_DAYS = 5;
+
+/**
+ * Server CPM float for the scenario (folded from #4422 scenarioFloats; the
+ * client computes no scenario float). The one graph engine (scheduleGraph)
+ * runs the forward/backward pass over the sequential stage chain: a stage's
+ * duration is its scenario finish minus its scenario start, its earliest
+ * start is never before its scenario start, and the deadline is the current
+ * (base) finish, so negative total float means the scenario already misses
+ * the current finish. The same pass over the current dates gives each
+ * stage's float delta. No dated scenario row answers available:false.
+ */
+function cpmFloat(rows: WhatIfCompareRow[], baseFinish: string | null) {
+  const dated = rows.filter((r) => dayNumber(r.scenario_start) !== null
+    && dayNumber(r.scenario_finish) !== null);
+  if (!dated.length) {
+    return { available: false as const,
+      reason: 'Unavailable: no dated scenario stage was supplied; no float is invented.' };
+  }
+  const starts = dated.flatMap((r) => [dayNumber(r.scenario_start), dayNumber(r.current_start)])
+    .filter((x): x is number => x !== null);
+  const origin = Math.min(...starts);
+  const base = dayNumber(baseFinish);
+  const pass = (startOf: (r: WhatIfCompareRow) => string | null,
+    finishOf: (r: WhatIfCompareRow) => string | null) => {
+    const usable = dated.filter((r) => dayNumber(startOf(r)) !== null
+      && dayNumber(finishOf(r)) !== null);
+    if (!usable.length) return null;
+    const nodes = usable.map((r) => ({
+      id: r.stage_code,
+      duration: Math.max(0, dayNumber(finishOf(r))! - dayNumber(startOf(r))!),
+      notBefore: dayNumber(startOf(r))! - origin,
+    }));
+    const edges = usable.slice(1).map((r, i) => ({
+      from: usable[i]!.stage_code, to: r.stage_code, type: 'FS' as const, lag: 0,
+    }));
+    return scheduleGraph(nodes, edges,
+      base !== null ? { deadline: base - origin, criticalAt: 0 } : { criticalAt: 0 });
+  };
+  const scenarioPass = pass((r) => r.scenario_start, (r) => r.scenario_finish);
+  if (!scenarioPass) {
+    return { available: false as const,
+      reason: 'Unavailable: the scenario stage graph could not be scheduled; no float is invented.' };
+  }
+  const currentPass = pass((r) => r.current_start, (r) => r.current_finish);
+  const stages = dated.map((r) => {
+    const s = scenarioPass.rows[r.stage_code]!;
+    const c = currentPass?.rows[r.stage_code];
+    return {
+      stage_code: r.stage_code,
+      total_float_days: s.totalFloat,
+      free_float_days: s.freeFloat,
+      critical: s.critical,
+      state: s.totalFloat <= 0 ? 'critical' as const
+        : s.totalFloat <= NEAR_FLOAT_DAYS ? 'near' as const : 'ok' as const,
+      current_total_float_days: c ? c.totalFloat : null,
+      float_delta_days: c ? s.totalFloat - c.totalFloat : null,
+      moved: r.moved,
+    };
+  });
+  const movedDeltas = stages.filter((s) => s.moved && s.float_delta_days !== null)
+    .map((s) => s.float_delta_days!);
+  return {
+    available: true as const,
+    engine: 'engines/graph scheduleGraph',
+    deadline: baseFinish,
+    near_days: NEAR_FLOAT_DAYS,
+    stages,
+    critical_stages: stages.filter((s) => s.state === 'critical').map((s) => s.stage_code),
+    near_stages: stages.filter((s) => s.state === 'near').map((s) => s.stage_code),
+    min_total_float_days: Math.min(...stages.map((s) => s.total_float_days)),
+    float_impact_days: movedDeltas.length ? Math.min(...movedDeltas) : null,
+  };
+}
 
 export function buildWhatIfInsights(compare: CompareShape, settings: WhatIfInsightSettings = {}) {
   const rows = compare.rows ?? [];
@@ -79,11 +160,13 @@ export function buildWhatIfInsights(compare: CompareShape, settings: WhatIfInsig
   const edges = rows.slice(1).map((r, i) => ({
     from_node_id: rows[i]!.stage_code, to_node_id: r.stage_code, kind: 'FS', lag_days: 0,
   }));
+  const float = cpmFloat(rows, scenario.base_finish ?? null);
   const wbs = settings.adapters === false
     ? unavailable('pmo-wbs', 'enabled what_if adapters setting')
     : { engine: 'pmo-wbs', available: true as const, can_execute: false as const,
         ...analyseWbs(nodes, edges),
-        float_impact_days: scenario.finish_shift_days ?? null,
+        cpm_float: float,
+        float_impact_days: float.available ? float.float_impact_days : null,
         stale_stages: rows.filter((r) => r.stale).map((r) => r.stage_code) };
 
   const allocation = inputs.allocation_candidates?.length
