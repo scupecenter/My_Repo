@@ -9,10 +9,10 @@
 -- The recent-changes list (the other C2-6 item) needs no new row at all: it reads the same audit rows through log_audit_read, served by the
 -- partial index of migration 10360. No permission change. Additive.
 
-INSERT INTO settings (key, value, description)
+INSERT INTO settings (key, value, description, updated_at)
 VALUES ('pmo.settings_digest',
         '{"version": 1, "enabled": false, "day": 1, "time": "09:00", "channel": "in_app", "recipients": [], "unsubscribed": []}'::jsonb,
-        'Weekly summary of PMO settings changes for the portfolio board (C2-6): the day/time, the recipients (board members), the channel (in-app/email through the unified notifications module) and the per-member opt-outs. Off by default.')
+        'Weekly summary of PMO settings changes for the portfolio board (C2-6): the day/time, the recipients (board members), the channel (in-app/email through the unified notifications module) and the per-member opt-outs. Off by default.', now())
 ON CONFLICT (key) DO NOTHING;
 
 -- audit line for the migration itself (the same table the audited writes use)
