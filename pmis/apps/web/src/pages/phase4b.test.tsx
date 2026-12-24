@@ -12,7 +12,7 @@ import { Shell } from '@/components/Shell';
 import { TaskDrawer } from '@/components/TaskDrawer';
 import { uid } from '@/mocks/ids';
 import { server } from '@/mocks/server';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { recId } from '@/mocks/registersData';
 import { Inbox } from './Inbox';
 import { RegisterPage } from './Register';
@@ -70,15 +70,15 @@ describe('X1 inbox', () => {
     const u = userEvent.setup();
     inbox();
     await screen.findByTestId('inbox-list');
-    await u.selectOptions(screen.getByTestId('inbox-show'), 'unread');
+    await pickSelect(u, screen.getByTestId('inbox-show'), 'unread');
     await waitFor(() => expect(ids()).toHaveLength(3));
     expect(screen.queryByTestId(`inbox-item-${N(4)}`)).toBeNull();
     expect(screen.queryByTestId('inbox-kind')).toBeNull(); // P6: the kind select duplicated the tabs
-    await u.selectOptions(screen.getByTestId('inbox-show'), 'all');
-    await u.selectOptions(screen.getByTestId('inbox-show'), 'snoozed');
+    await pickSelect(u, screen.getByTestId('inbox-show'), 'all');
+    await pickSelect(u, screen.getByTestId('inbox-show'), 'snoozed');
     await waitFor(() => expect(ids()).toEqual([N(5)]));
     expect(screen.getByTestId(`inbox-snoozed-chip-${N(5)}`)).toBeInTheDocument();
-    await u.selectOptions(screen.getByTestId('inbox-show'), 'all_incl');
+    await pickSelect(u, screen.getByTestId('inbox-show'), 'all_incl');
     await waitFor(() => expect(ids()).toHaveLength(5));
   });
 
@@ -107,12 +107,12 @@ describe('X1 inbox', () => {
     await u.click(await screen.findByTestId(`inbox-snooze-in_a_week-${N(2)}`));
     await waitFor(() => expect(screen.queryByTestId(`inbox-item-${N(2)}`)).toBeNull());
     expect(screen.getByTestId('inbox-unread')).toHaveTextContent('2 unread'); // a snoozed item does not count
-    await u.selectOptions(screen.getByTestId('inbox-show'), 'snoozed');
+    await pickSelect(u, screen.getByTestId('inbox-show'), 'snoozed');
     await waitFor(() => expect(ids().sort()).toEqual([N(2), N(5)].sort()));
     await u.click(screen.getByTestId(`inbox-snooze-${N(2)}`));
     await u.click(await screen.findByTestId(`inbox-unsnooze-${N(2)}`));
     await waitFor(() => expect(ids()).toEqual([N(5)]));
-    await u.selectOptions(screen.getByTestId('inbox-show'), 'all');
+    await pickSelect(u, screen.getByTestId('inbox-show'), 'all');
     await waitFor(() => expect(screen.getByTestId(`inbox-item-${N(2)}`)).toBeInTheDocument());
   });
 
@@ -150,7 +150,7 @@ describe('X1 inbox', () => {
     inbox('/inbox?unread=1');
     expect(await screen.findByTestId('inbox-empty')).toHaveTextContent('No unread items');
     server.use(http.get(`${API_BASE}/notifications`, () => HttpResponse.json({ type: 'x', title: 'Boom', status: 500, code: 'unknown' }, { status: 500 })));
-    await u.selectOptions(screen.getByTestId('inbox-show'), 'all');
+    await pickSelect(u, screen.getByTestId('inbox-show'), 'all');
     expect(await screen.findByTestId('inbox-error')).toBeInTheDocument();
     server.resetHandlers();
     await u.click(screen.getByTestId('inbox-error-retry'));
@@ -469,7 +469,7 @@ describe('X5 workload and the time report', () => {
     await u.click(within(dlg).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByTestId('cover-dialog')).toBeNull());
     // the region filter narrows it, and the time report sits below
-    await u.selectOptions(screen.getByTestId('workload-region'), '1');
+    await pickSelect(u, screen.getByTestId('workload-region'), '1');
     await waitFor(() => expect(within(screen.getByTestId('workload-table')).getAllByTestId(/^workload-row-/).length).toBeLessThanOrEqual(rows.length));
     expect(await screen.findByTestId('time-table')).toBeInTheDocument();
     await u.click(screen.getByTestId('time-group-team'));
@@ -512,7 +512,7 @@ describe('X7 weekly status updates', () => {
     await u.click(screen.getByTestId('status-new'));
     const dlg = await screen.findByTestId('status-dialog');
     expect(within(dlg).getByTestId('status-dialog-submit')).toBeDisabled();
-    await u.selectOptions(within(dlg).getByTestId('status-region'), '3');
+    await pickSelect(u, within(dlg).getByTestId('status-region'), '3');
     await u.type(within(dlg).getByTestId('status-summary'), 'Zawia is fine.');
     await u.click(within(dlg).getByTestId('status-health-at_risk'));
     await u.click(within(dlg).getByTestId('status-dialog-submit'));

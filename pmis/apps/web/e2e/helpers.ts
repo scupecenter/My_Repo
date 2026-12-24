@@ -62,8 +62,23 @@ export async function withStepUp(page: Page, act: () => Promise<void>, account: 
 export async function answerAnnouncements(page: Page, decision: 'agree' | 'disagree' = 'agree', note = 'Cannot comply with this') {
   let n = 0;
   for (;;) {
+    // Deterministic state, not a fixed grace period: wait on the pop-up's state marker
+    // (AnnouncementPopup) -- 'open' with the pop-up actually showing, or the settled-none
+    // marker proving the pending list loaded successfully with nothing waiting and no
+    // answer/refetch in flight. The old 5s guess expired under CI shard load before the
+    // first pending fetch landed; the pop-up then opened over the caller's next click and
+    // blocked it until the 60s test budget ran out (2026-12-23 #4365 Web: field-capture
+    // en/ar, phase4b en/ar, and this helper returned 0 for the seeded pop-up in
+    // messages.spec.ts; #4371 Web, phase4b en light).
+    const marker = page.getByTestId('ann-popup-state');
     const popup = page.getByTestId('ann-popup');
-    try { await popup.waitFor({ state: 'visible', timeout: n === 0 ? 5_000 : 1_500 }); } catch { return n; }
+    await expect(marker).toBeAttached();
+    await expect.poll(async () =>
+      ((await marker.getAttribute('data-state').catch(() => null)) === 'open' &&
+        (await popup.isVisible().catch(() => false))) ||
+      (await page.getByTestId('ann-popup-none').count().catch(() => 0)) > 0,
+    { timeout: 30_000 }).toBe(true);
+    if (!(await popup.isVisible().catch(() => false))) return n;
     const title = await page.getByTestId('ann-popup-title').textContent();
     if (decision === 'agree') await page.getByTestId('ann-popup-agree').click();
     else { await page.getByTestId('ann-popup-disagree').click(); await page.getByTestId('ann-popup-note').fill(note); await page.getByTestId('ann-popup-submit').click(); }

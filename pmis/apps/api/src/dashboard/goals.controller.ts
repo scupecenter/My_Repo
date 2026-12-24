@@ -1,7 +1,7 @@
 import { Controller, Get } from "@nestjs/common";
 import type { AuthContext } from "../auth/auth.types";
 import { Auth } from "../auth/decorators";
-import { EtagController } from "../settings/versioned-setting.controller";
+import { EtagController } from "../platform/etag.controller";
 import { GoalsService } from "./goals.service";
 
 /** Goals with automatic progress (contract tag `settings`, 0.15.160). */

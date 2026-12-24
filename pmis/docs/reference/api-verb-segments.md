@@ -45,7 +45,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | `retry` | 1 | `POST /admin/mail/outbox/:id/retry` |
 | `refresh` | 2 | `POST /reports/source-index/:sourceKey/refresh` |
 | `purge` | 2 | `POST /admin/voice-notes/purge` |
-| `reset` | 2 | `POST /settings/client-setup/commercial-checklist/reset` |
+| `reset` | 3 | `POST /settings/client-setup/commercial-checklist/reset`, `POST /settings/durable-jobs/circuits/reset` (durable job circuit reset, #4282) |
 | `restore` | 5 | `POST /recycle-bin/:id/restore` |
 | `archive` | 15 | `GET /audit-log/archive` |
 | `start` | 8 | `POST /auth/local/2fa/enrol/start` |
@@ -156,3 +156,14 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | `unmatch` | 1 | `POST /pmo-finance/ledger/matches/:matchId/unmatch` |
 | `unregister` | 1 | `POST /connect-mobile/push/unregister` |
 
+## Unified Document & Template Engine additions (12703, 2026-12-23)
+
+The document-engine facade reuses the classified workflow-transition and
+file-transfer segments of the doors it fronts, on its own resources:
+`submit` 8 -> 9 (`POST /document-engine/imports/:id/submit`), `apply` 7 -> 8
+(`POST /document-engine/master-imports/:id/apply`), `rollback` 25 -> 26
+(`POST /document-engine/imports/:id/rollback`), `download` 14 -> 16
+(`GET /document-engine/templates/:templateId/download`,
+`GET /document-engine/exports/:id/download`) and `run` 26 -> 27
+(`POST /document-engine/schedules/:id/run`). The gate baseline was raised to
+the measured counts in the same change, as the gate prescribes.

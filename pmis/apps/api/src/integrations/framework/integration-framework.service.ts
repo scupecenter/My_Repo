@@ -458,6 +458,15 @@ export class IntegrationFrameworkService {
   /** Refresh an expired/expiring OAuth access token before use; wrong/expired refresh token is a clean failure. */
   async oauthRefresh(rawKey: string, raw: unknown): Promise<Json> {
     const { key, reason, c, cfg } = await this.oauthConnection(rawKey, raw);
+    return this.oauthRefreshWith(key, reason, c, cfg, false);
+  }
+
+  /** The one OAuth refresh engine: manual and automatic refresh record
+   * failures, circuit outcomes and saved tokens the same way; only the
+   * door that carries the success writes differs (request vs job). */
+  private async oauthRefreshWith(
+    key: string, reason: string, c: Json, cfg: OAuthProviderConfig, jobDoor: boolean,
+  ): Promise<Json> {
     const clientSecret = this.decrypt(key, c.secret_enc);
     const refresh = this.decrypt(key, c.oauth_refresh_enc);
     const circuitCfg = circuitSettings(((c.config as Json | null) ?? {}).circuit_breaker);
@@ -481,20 +490,25 @@ export class IntegrationFrameworkService {
       }
       throw e;
     }
-    await this.door(Prisma.sql`SELECT integration_circuit_record(${'intfw:' + key}::text,
-      ${JSON.stringify(circuitCfg)}::jsonb, ${true}::boolean, ${null}::text) AS j`).catch(() => undefined);
+    const record = Prisma.sql`SELECT integration_circuit_record(${'intfw:' + key}::text,
+      ${JSON.stringify(circuitCfg)}::jsonb, ${true}::boolean, ${null}::text) AS j`;
+    await (jobDoor ? this.doorOwn(record) : this.door(record)).catch(() => undefined);
     const vault = this.vault();
-    return this.door(Prisma.sql`SELECT intfw_oauth_tokens_save(${key}::text,
+    const save = Prisma.sql`SELECT intfw_oauth_tokens_save(${key}::text,
       ${vault.encrypt(key, tokens.accessToken)}::text,
       ${tokens.refreshToken ? vault.encrypt(key, tokens.refreshToken) : null}::text,
       ${tokens.expiresAt}::timestamptz, ${tokens.scope}::text, ${reason}::text,
-      ${tokens.refreshExpiresAt}::timestamptz) AS j`);
+      ${tokens.refreshExpiresAt}::timestamptz) AS j`;
+    return jobDoor ? this.doorJob(save) : this.door(save);
   }
 
   /** Generic connection test: probes the configured endpoint with the stored credential and records the outcome. */
   async test(rawKey: string, raw: unknown): Promise<Json> {
     const key = parse(keySchema, rawKey);
     const b = parse(reasonBody, raw);
+    // AUTO-01: an expiring OAuth token is refreshed before use, never sent
+    // stale; a failed refresh is recorded by oauthRefresh itself.
+    await this.refreshIfDue(key, b.reason).catch(() => undefined);
     let c: Json;
     const ext = await this.extSetting(key);
     if (ext && this.extConfigured(ext)) {
@@ -547,4 +561,73 @@ export class IntegrationFrameworkService {
       ${result.detail}::text, ${b.reason}::text) AS j`);
     return { ...result, connection: saved };
   }
+
+  /** Refresh only when the stored access token is expired/expiring (AUTO-01, before use). */
+  private async refreshIfDue(key: string, reasonText: string): Promise<void> {
+    const c = await this.connectionFor(key).catch(() => null);
+    if (!c || c.enabled !== true || c.auth_type !== 'oauth2') return;
+    const expiresAt = typeof c.oauth_expires_at === 'string' ? new Date(c.oauth_expires_at) : null;
+    if (!tokenExpired(expiresAt, new Date(), 30 * 60_000)) return;
+    await this.oauthRefresh(key, { reason: reasonText });
+  }
+
+  /**
+   * Automatic OAuth refresh (AUTO-01 self-healing tick): same engine and
+   * visible-failure recording as the manual refresh, proof is the signed
+   * ext_verify job instead of an admin request.
+   */
+  async oauthRefreshAuto(rawKey: string): Promise<Json> {
+    const key = parse(keySchema, rawKey);
+    const reasonText = 'automatic OAuth refresh (connector self-healing)';
+    const c = await this.connectionFor(key, true);
+    if (c.enabled !== true || c.auth_type !== 'oauth2') {
+      throw problems.validation([{ path: '/auth_type', code: 'invalid', message: 'Enable this OAuth connection in Settings first.' }]);
+    }
+    return this.oauthRefreshWith(key, reasonText, c, this.oauthConfig(c), true);
+  }
+
+  /**
+   * Circuit half-open probe (AUTO-01): for each enabled connection whose
+   * breaker admits a probe, run the one connection test and record the
+   * outcome on the breaker and the connection. Bounded; never throws.
+   */
+  async probeOpenCircuits(limit: number): Promise<number> {
+    let probed = 0;
+    const keys = await this.doorJob(Prisma.sql`
+      SELECT jsonb_build_object('items', coalesce(jsonb_agg(key ORDER BY key), '[]'::jsonb)) AS j
+        FROM (SELECT key FROM intfw_connections WHERE enabled ORDER BY key
+               LIMIT ${Math.min(Math.max(limit, 1), 100)}::int) s`).catch(() => ({ items: [] }) as Json);
+    const items = Array.isArray(keys.items) ? (keys.items as unknown[]) : [];
+    for (const rawKey of items) {
+      const key = String(rawKey);
+      try {
+        const c = await this.connectionFor(key, true);
+        const cfg = (c.config as Json) ?? {};
+        const circuitCfg = circuitSettings(cfg.circuit_breaker);
+        const gate = await this.doorOwn(Prisma.sql`SELECT integration_circuit_allow(${'intfw:' + key}::text,
+          ${JSON.stringify(circuitCfg)}::jsonb) AS j`).catch(() => ({ allowed: false }) as Json);
+        // Only probe a breaker that is not simply closed: closed means
+        // traffic already flows and the send paths record outcomes.
+        if (gate.allowed !== true || gate.state === 'closed' || gate.state === 'disabled') continue;
+        const authType = (typeof c.auth_type === 'string' ? c.auth_type : 'api_key') as 'api_key' | 'oauth2' | 'webhook' | 'none';
+        const credential = authType === 'oauth2' ? this.decrypt(key, c.oauth_access_enc) : this.decrypt(key, c.secret_enc);
+        const result = await runConnectionTest({
+          baseUrl: typeof cfg.base_url === 'string' ? cfg.base_url : '',
+          testPath: typeof cfg.test_path === 'string' ? cfg.test_path : '/',
+          authType, credential,
+          authHeader: typeof cfg.auth_header === 'string' ? cfg.auth_header : undefined,
+        });
+        await this.doorOwn(Prisma.sql`SELECT integration_circuit_record(${'intfw:' + key}::text,
+          ${JSON.stringify(circuitCfg)}::jsonb, ${result.status === 'ok'}::boolean,
+          ${result.status === 'ok' ? null : result.detail}::text) AS j`).catch(() => undefined);
+        await this.doorOwn(Prisma.sql`SELECT intfw_test_record_auto(${key}::text,
+          ${result.status}::text, ${result.detail}::text) AS j`).catch(() => undefined);
+        probed += 1;
+      } catch {
+        // One bad connection never stops the probe pass.
+      }
+    }
+    return probed;
+  }
 }
+

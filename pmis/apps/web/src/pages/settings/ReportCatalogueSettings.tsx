@@ -10,6 +10,7 @@ import {
   useBoardPackSettings, useReportCustomSettings, useSaveBoardPackSettings, useSaveReportCustomSettings,
   type BoardPackSettings, type ReportCustomSettings,
 } from '@/api/reports';
+import { Select } from '@/components/ui/Select';
 
 interface Entry { key: string; register: string; group: string; title_en: string; title_ar: string; group_by: string; default_view: string; enabled: boolean; sort_order: number }
 interface Design { id: string; report_key: string; name: string; options: Record<string, unknown>; shared: boolean; mine: boolean }
@@ -77,21 +78,21 @@ export function ReportCatalogueSettings() {
         <label className="block text-sm font-semibold">{t('reportCatalogueSet.register')}
           <input className="input mt-1 w-full font-normal" data-testid="report-catalogue-register" value={form.register} onChange={(e) => setForm({ ...form, register: e.target.value })} /></label>
         <label className="block text-sm font-semibold">{t('reportCatalogueSet.group')}
-          <select className="input mt-1 w-full font-normal" data-testid="report-catalogue-group" value={form.group} onChange={(e) => setForm({ ...form, group: e.target.value })}>
+          <Select className="input mt-1 w-full font-normal" data-testid="report-catalogue-group" value={form.group} onChange={(e) => setForm({ ...form, group: e.target.value })}>
             {GROUPS.map((g) => <option key={g} value={g}>{t(`reportCatalogueSet.group_${g}`)}</option>)}
-          </select></label>
+          </Select></label>
         <label className="block text-sm font-semibold">{t('reportCatalogueSet.title_en')}
           <input className="input mt-1 w-full font-normal" data-testid="report-catalogue-title-en" value={form.title_en} onChange={(e) => setForm({ ...form, title_en: e.target.value })} /></label>
         <label className="block text-sm font-semibold">{t('reportCatalogueSet.title_ar')}
           <input className="input mt-1 w-full font-normal" data-testid="report-catalogue-title-ar" value={form.title_ar} onChange={(e) => setForm({ ...form, title_ar: e.target.value })} /></label>
         <label className="block text-sm font-semibold">{t('reportCatalogueSet.group_by')}
-          <select className="input mt-1 w-full font-normal" data-testid="report-catalogue-group-by" value={form.group_by} onChange={(e) => setForm({ ...form, group_by: e.target.value })}>
+          <Select className="input mt-1 w-full font-normal" data-testid="report-catalogue-group-by" value={form.group_by} onChange={(e) => setForm({ ...form, group_by: e.target.value })}>
             {['state', 'region', 'record_type', 'site_code'].map((g) => <option key={g} value={g}>{g}</option>)}
-          </select></label>
+          </Select></label>
         <label className="block text-sm font-semibold">{t('reportCatalogueSet.default_view')}
-          <select className="input mt-1 w-full font-normal" data-testid="report-catalogue-view" value={form.default_view} onChange={(e) => setForm({ ...form, default_view: e.target.value })}>
+          <Select className="input mt-1 w-full font-normal" data-testid="report-catalogue-view" value={form.default_view} onChange={(e) => setForm({ ...form, default_view: e.target.value })}>
             {['table', 'grouped', 'chart', 'cards'].map((g) => <option key={g} value={g}>{t(`reportCatalogueSet.view_${g}`)}</option>)}
-          </select></label>
+          </Select></label>
         <label className="flex items-center gap-2 text-sm font-semibold">
           <input type="checkbox" data-testid="report-catalogue-enabled" checked={form.enabled} onChange={(e) => setForm({ ...form, enabled: e.target.checked })} />
           {t('reportCatalogueSet.enabled')}</label>
@@ -254,20 +255,20 @@ function ReportCustomSettingsSection() {
       <p className="text-sm text-mute">{t('reportCatalogueSet.ask_note')}</p>
       <div className="grid gap-2 md:grid-cols-2">
         <label className="block text-sm font-semibold">{t('reportCatalogueSet.ask_position')}
-          <select className="input mt-1 w-full font-normal" data-testid="report-custom-ask_position" value={value.ask_position} disabled={!cur.can_edit}
+          <Select className="input mt-1 w-full font-normal" data-testid="report-custom-ask_position" value={value.ask_position} disabled={!cur.can_edit}
             onChange={(e) => set({ ask_position: e.target.value as CustomForm['ask_position'] })}>
             {(['auto', 'header', 'navigation'] as const).map((o) => <option key={o} value={o}>{t(`reportCatalogueSet.ask_position_${o}`)}</option>)}
-          </select></label>
+          </Select></label>
         <label className="block text-sm font-semibold">{t('reportCatalogueSet.ask_size')}
-          <select className="input mt-1 w-full font-normal" data-testid="report-custom-ask_size" value={value.ask_size} disabled={!cur.can_edit}
+          <Select className="input mt-1 w-full font-normal" data-testid="report-custom-ask_size" value={value.ask_size} disabled={!cur.can_edit}
             onChange={(e) => set({ ask_size: e.target.value as CustomForm['ask_size'] })}>
             {(['compact', 'standard', 'large'] as const).map((o) => <option key={o} value={o}>{t(`reportCatalogueSet.ask_size_${o}`)}</option>)}
-          </select></label>
+          </Select></label>
         <label className="block text-sm font-semibold">{t('reportCatalogueSet.ask_mobile_position')}
-          <select className="input mt-1 w-full font-normal" data-testid="report-custom-ask_mobile_position" value={value.ask_mobile_position} disabled={!cur.can_edit}
+          <Select className="input mt-1 w-full font-normal" data-testid="report-custom-ask_mobile_position" value={value.ask_mobile_position} disabled={!cur.can_edit}
             onChange={(e) => set({ ask_mobile_position: e.target.value as CustomForm['ask_mobile_position'] })}>
             {(['bottom', 'navigation', 'hidden'] as const).map((o) => <option key={o} value={o}>{t(`reportCatalogueSet.ask_mobile_${o}`)}</option>)}
-          </select></label>
+          </Select></label>
         <label className="block text-sm font-semibold">{t('reportCatalogueSet.ask_shortcut')}
           <input className="input mt-1 w-full font-normal" data-testid="report-custom-ask_shortcut" value={value.ask_shortcut} maxLength={20} disabled={!cur.can_edit}
             onChange={(e) => set({ ask_shortcut: e.target.value })} /></label>

@@ -1,3 +1,13 @@
+import { AiSettingsController } from './ai-settings.controller';
+import { AiReaderSettingsController } from './ai-reader-settings.controller';
+import { BiSettingsController } from './bi-settings.controller';
+import { PmoSettingsController } from './pmo-settings.controller';
+import { PmoPathSettingsController } from './pmo-path-settings.controller';
+import { PmoGovernanceSettingsController } from './pmo-governance-settings.controller';
+import { RolloutPlanSettingsController } from './rollout-plan-settings.controller';
+import { PmoFeaturesSettingsController } from './pmo-features-settings.controller';
+import { PmoPredictiveSettingsController } from './pmo-predictive-settings.controller';
+import { PmoExportsSettingsController } from './pmo-exports-settings.controller';
 import { MaskedFieldsController } from './masked-fields.controller';
 import { ConnectMobileSettingsController } from './connect-mobile-settings.controller';
 import { ConnectMobileSettingsRoutesController } from './connect-mobile-settings-routes.controller';
@@ -71,8 +81,8 @@ import { SlackSettingsController } from './slack-settings.controller';
 import { TeamsSettingsController } from './teams-settings.controller';
 import { ZoomSettingsController } from './zoom-settings.controller';
 import { GoogleMeetSettingsController } from './google-meet-settings.controller';
-import { M365FilesController } from './m365-files-settings.controller'; // 99977 sharepoint/onedrive (own line)
 import { IntegrationFrameworkController } from './integration-framework.controller';
+import { SelfHealingController } from './self-healing.controller'; // 12702 (own line)
 import { ForecastMethodController } from './forecast-method.controller';
 import { CurveSourceController } from './curve-source.controller';
 import { DashboardFlowSettingsController } from './dashboard-flow-settings.controller';
@@ -107,10 +117,12 @@ import { PmoFinanceSettingsController } from './pmo-finance-settings.controller'
  * Every settings controller confined under settings/ and wired through
  * app.module, in registration order. Settings routes carry a literal
  * 'settings' first segment and no other controller route can shadow them,
- * so grouping them here preserves matching. Area provider lists keep
- * their own settings controllers (ai, gis, bi, pmo).
+ * so grouping them here preserves matching. The ai, bi and pmo settings
+ * controllers register here too, so no area module imports settings/
+ * (that import closed the 94-module cycle through the settings hub).
  */
 export const SETTINGS_CONTROLLERS = [
+  AiSettingsController, AiReaderSettingsController, BiSettingsController, PmoSettingsController, PmoPathSettingsController, PmoGovernanceSettingsController, RolloutPlanSettingsController, PmoFeaturesSettingsController, PmoPredictiveSettingsController, PmoExportsSettingsController,
   MaskedFieldsController, ConnectMobileSettingsController, ConnectMobileSettingsRoutesController, CustomWidgetsSettingsController,
   WarehouseLotsSettingsController, FileLimitsController, MeetingCarrySettingsController, MessagingSettingsController,
   ConnectAdvancedSettingsController, ChannelsSettingsController, MeetingsSettingsController, KnowledgeBaseSettingsController,
@@ -129,7 +141,7 @@ export const SETTINGS_CONTROLLERS = [
   ProgressRagController, PortfolioSettingsController, ProjectsSettingsController, ChangeLogController,
   OutboundController, GithubAdminController, InboundAdminController, ErpAdminController,
   ExternalSettingsController, SlackSettingsController, TeamsSettingsController, ZoomSettingsController,
-  GoogleMeetSettingsController, M365FilesController, IntegrationFrameworkController, ForecastMethodController, CurveSourceController,
+  GoogleMeetSettingsController, M365FilesController, IntegrationFrameworkController, SelfHealingController, ForecastMethodController, CurveSourceController,
   DashboardFlowSettingsController, ForecastWindowController, WarrantyDefaultMonthsSettingsController, FieldFormsSettingsController,
   PasskeySettingController, SecurityPagesController, ClientErrorsSettingsController, ApiPerfController,
   ScenarioSettingsController, PmoDemandSettingsController, PmoBusinessCaseSettingsController, ContractorsSettingsController,

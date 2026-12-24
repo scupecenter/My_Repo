@@ -109,7 +109,7 @@ export function askAuditContext(
 export interface AskProjectScopedRecord { kind: string; id: string }
 
 /** Record kind -> the one source table that ties it to a site/project. Kinds absent here have no project and never pass a project scope. */
-export const ASK_PROJECT_RECORD_SOURCES: Record<string, string> = {
+const ASK_PROJECT_RECORD_SOURCES: Record<string, string> = {
   sites: 'site',
   registers: 'register', risks: 'register', issues: 'register', invoices: 'register',
   meetings: 'register', linked: 'register', 'register-record': 'register',

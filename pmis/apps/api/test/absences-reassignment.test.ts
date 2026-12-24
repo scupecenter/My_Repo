@@ -136,11 +136,16 @@ describe('absence records (informational, B12b)', () => {
     expect((await lead.api.call('delete', `/absences/${a.id}`, undefined, { 'If-Match': '"2"' })).status).toBe(204);
 
     const audit = await db.query(`SELECT action, before, after, actor_id FROM audit_log WHERE entity_type = 'absence' AND entity_id = $1 ORDER BY id`, [a.id]);
-    expect(audit.rows.map((r) => r.action)).toEqual(['absence.recorded', 'absence.changed', 'absence.removed']);
-    expect(audit.rows[1].before.note).toBeNull();
-    expect(audit.rows[1].after.note).toBe('Called in');
-    expect(audit.rows[2].before).toMatchObject({ kind: 'emergency', user_id: h.user.id });
-    expect(audit.rows[2].after).toBeNull();
+    // 9919: recording the absence also creates its approval delegation and
+    // removing it cancels that delegation, each audited on the absence.
+    expect(audit.rows.map((r) => r.action)).toEqual([
+      'absence_delegation_created', 'absence.recorded', 'absence.changed',
+      'absence_delegation_cancelled', 'absence.removed',
+    ]);
+    expect(audit.rows[2].before.note).toBeNull();
+    expect(audit.rows[2].after.note).toBe('Called in');
+    expect(audit.rows[4].before).toMatchObject({ kind: 'emergency', user_id: h.user.id });
+    expect(audit.rows[4].after).toBeNull();
     expect(audit.rows.every((r) => r.actor_id === lead.user.id)).toBe(true);
   });
 
