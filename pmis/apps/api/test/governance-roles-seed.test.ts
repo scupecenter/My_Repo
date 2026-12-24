@@ -28,8 +28,8 @@ const NEW_FIVE = ['QA_ASSURANCE', 'BENEFIT_OWNER', 'RISK_MANAGER', 'CHANGE_MANAG
 const EXPECTED_PROFILE: Record<string, string> = {
   QA_ASSURANCE: 'assurance_reviewer',
   BENEFIT_OWNER: 'reviewer',
-  RISK_MANAGER: 'approver',
-  CHANGE_MANAGER: 'approver',
+  RISK_MANAGER: 'reviewer',
+  CHANGE_MANAGER: 'reviewer',
   SUPPLIER_VIEWER: 'viewer',
 };
 
