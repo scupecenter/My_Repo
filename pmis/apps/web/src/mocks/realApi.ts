@@ -648,7 +648,7 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/automation-flows/orchestration-settings'],
   ['get', '/settings/automation-flows/event-bus'],
   ['post', '/settings/automation-flows/event-bus/:id/replay'],
-  // OPS-01..OPS-05 (migration 99980): automation reliability.
+  // OPS-01..OPS-05 (migration 99958): automation reliability.
   ['get', '/settings/automation-reliability'],
   ['put', '/settings/automation-reliability/settings'],
   ['post', '/settings/automation-reliability/event-guard/checks'],
@@ -3022,7 +3022,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/client-setup/commercial-checklist/items'],
   ['patch', '/settings/client-setup/commercial-checklist/items/:id'],
   ['post', '/settings/client-setup/commercial-checklist/reset'],
-  // Contract 0.15.99980 (migration 99980): Day-0 onboarding wizard and sector automation blueprints.
+  // Contract 0.15.99958 (migration 99958): Day-0 onboarding wizard and sector automation blueprints.
   ['get', '/settings/client-setup/day0/settings'],
   ['put', '/settings/client-setup/day0/settings'],
   ['get', '/settings/client-setup/day0'],

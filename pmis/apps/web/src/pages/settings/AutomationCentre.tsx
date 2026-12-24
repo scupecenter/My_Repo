@@ -187,7 +187,7 @@ export function AutomationCentre() {
 
 /**
  * Settings > Alerts > Automation reliability (OPS-01..OPS-05, migration
- * 99980): echo/ping-pong journal, field-conflict policies with the manual
+ * 99958): echo/ping-pong journal, field-conflict policies with the manual
  * review queue, saga/compensation ledger, scoped service identities with
  * job ownership, and dry-run before activation. Complete settings from
  * this screen; every write takes a reason and is audited server-side.

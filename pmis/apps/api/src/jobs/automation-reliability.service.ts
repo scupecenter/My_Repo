@@ -7,7 +7,7 @@ import { parse, reasonSchema, uuidSchema } from '../common/zod';
 import { DbCallService } from '../db/db-call.service';
 
 /**
- * OPS-01..OPS-05 automation/integration reliability (migration 99980).
+ * OPS-01..OPS-05 automation/integration reliability (migration 99958).
  * The database owns the state and the decisions (journal, conflict
  * policies + review queue, saga ledger, service identities, ownership,
  * dry-run reports); this service shapes the Settings screen calls and is

@@ -8,7 +8,7 @@ info:
     - 0.15.10140 (2026-12-22): Report visibility (migration 10140, mirror `db/sql/10140_report_visibility.sql`). Additive. Role visibility + PMO-type depth + single-engine reconciliation: `GET /reports/visibility` (memberships with per-portfolio depth, live type profile, role depths), `GET /reports/visibility/depth`, `GET /reports/visibility/reconciliation`, `POST /reports/visibility/reconciliation/runs`, `POST /reports/visibility/reconciliation/register`, `PUT /reports/visibility/roles/{level}`, `POST /reports/visibility/members`, `GET /reports/visibility/metrics/{key}/value` (the one PMO-09 dictionary door). New schemas ReportVisibility, PmoTypeDepth, RoleDepth, ReconciliationItem, ReconcileResult.
     - 0.15.99995 (2026-12-22, migration 99981, mirror `db/sql/99981_durable_job_queue.sql`): the one durable job engine on PostgreSQL, no Redis: `durable_jobs` queue with atomic FOR UPDATE SKIP LOCKED claim across worker processes, transactional enqueue with a unique (queue, idempotency_key), lease + heartbeat + claim-token fencing, restart recovery on lease expiry, exponential-backoff retry, dead letter with audit, admin alert and audited requeue, pg_notify wake-up with polling fallback, job_registry code durable_jobs seeded ON. No new path, operation, permission key or role; the existing loops keep their doors.
     - 0.15.99996 (2026-12-22, migration 99982, mirror `db/sql/99982_durable_job_circuit_settings.sql`): the durable job engine completed: a circuit breaker per (queue, kind) shared in the database (failure threshold opens it, the claim skips that kind without burning an attempt for the open seconds, half-open probes, success threshold closes it, audited and alerted transitions, admin reset), the full engine settings in the settings store under `jobs.durable` declared in the central registry (automation switch, concurrency, poll, lease, retention, default attempts, retry backoff base/cap and the circuit settings; defaults are the 99981 compiled-in values), and the admin monitor on Logs > Job runs. New paths: `GET /settings/durable-jobs` (`getDurableJobs`), `PUT /settings/durable-jobs/settings` (`setDurableJobSettings`, reason, version, audited `durable_job_settings_update`), `POST /settings/durable-jobs/dead/{id}/requeue` (`requeueDurableDeadJob`, reason, audited) and `POST /settings/durable-jobs/circuits/reset` (`resetDurableJobCircuit`, reason, audited). `admin.settings` edit in the database doors; no new permission key or role.
-    - 0.15.99980 (2026-12-23, migration 99980, mirror `db/sql/99980_automation_reliability_ops01_05.sql`): automation/integration reliability OPS-01..OPS-05 over the 4297/4298 event bus and the integration framework. OPS-01 echo/ping-pong guard: every event through automation_emit_event carries origin_actor/correlation_id/hop_depth/max_hop_depth, journalled, cycles and over-hop events suppressed with the decision returned. OPS-02 field-conflict policy per connector/record type/field (pmis_wins/external_wins/manual_review) with a manual review queue and screen. OPS-03 saga/compensation step ledger with retry limits, reverse compensation and admin alerts. OPS-04 scoped expiring service identities for scheduled work and automatic ownership transfer on departure/disable without widening scopes. OPS-05 dry-run before activation showing affected records and would-send notifications without executing. New `/settings/automation-reliability` routes; complete settings on Settings > Alerts > Automation reliability; no new permission key (admin.settings/admin.integrations).
+    - 0.15.99958 (2026-12-23, migration 99958, mirror `db/sql/99958_automation_reliability_ops01_05.sql`): automation/integration reliability OPS-01..OPS-05 over the 4297/4298 event bus and the integration framework. OPS-01 echo/ping-pong guard: every event through automation_emit_event carries origin_actor/correlation_id/hop_depth/max_hop_depth, journalled, cycles and over-hop events suppressed with the decision returned. OPS-02 field-conflict policy per connector/record type/field (pmis_wins/external_wins/manual_review) with a manual review queue and screen. OPS-03 saga/compensation step ledger with retry limits, reverse compensation and admin alerts. OPS-04 scoped expiring service identities for scheduled work and automatic ownership transfer on departure/disable without widening scopes. OPS-05 dry-run before activation showing affected records and would-send notifications without executing. New `/settings/automation-reliability` routes; complete settings on Settings > Alerts > Automation reliability; no new permission key (admin.settings/admin.integrations).
     - 0.15.99977 (2026-12-23, migration 99977, mirror `db/sql/99977_automation_flows_entry_holders_cross_register.sql`): the three proven differences of #4127 inside the existing automation_flows engine (4297/4298), no second engine and #4127 untouched. Audience `entry_holders` beside the six (resolved through `reg_entry_holders(register, region)` of the record); cross-register rules (`register_key` optional for `state_changed`/`record_idle`/`record_event` and the new `version_created`, still required for `date_reached`; a cross-register rule takes no conditions tree) with `armed_at` anti-flood (switching a rule on arms it then, off clears it; state/version triggers only see versions changed/created at or after `armed_at`, already-enabled rules armed at migration time); four seeded OFF starter rules (`starter-late-approval`, `starter-idle-entry`, `starter-returned`, `starter-weekly-status`, `is_starter` true, listed first). Preview now truly simulates a switched-off rule as if armed now and writes nothing. New `GET /register-records/{record_id}/automations` (`getRecordAutomations`): the record Automations tab, fired (any version of the entity) and watching (enabled rules of its register), for any reader of the record; a record the caller cannot read answers 404. No new table, permission, setting or mail kind.
     - 0.15.12702 (2026-12-23, items 03 + AUTO-01, migration 12702, mirror `db/sql/12702_outbound_suppression_self_healing.sql`): unified bounce/suppression for every outbound channel (in_app, email, sms, whatsapp, telegram, web_push, webhook, chat, custom_*) — one list, one policy (hard/complaint/dropped/invalid/blocked/unsubscribed/gone at once, soft after a threshold), signed provider feedback `POST /integrations/feedback/{channel}` (HMAC, off until enabled with a sealed secret), enqueue triggers plus claim-time checks on the outbound/mail/push workers, permanent send failures fed back automatically, and the #4375 mail-suppression list bridged in when present. Connector self-healing: the registered `connector_self_healing` job refreshes expiring OAuth tokens before use, probes open circuits, sweeps dead letters and expired suppressions and records health with audit/alert; 429/503 answers defer by bounded Retry-After/exponential backoff without burning attempts. Admin doors under `/settings/integrations/self-healing` (overview, settings, manual suppress/release, DLQ replay, circuit reset, run now), `admin.integrations` or `admin.settings`, reason, audited; new delegable right `integrations.edit`.
     - 0.15.99985 (2026-12-23, migration 99985, mirror `db/sql/99985_security_completion.sql`): security completion. Additive, off by default where a switch exists. Secret registry: `GET /settings/secrets` (only the secrets the caller may view, never a value) and `POST /settings/secrets/{key}/rotation` (step-up plus the secret's own edit permission, reason, audited `secret_rotated`; rewrap, generate-once for the bounce signing secret, or 409 `invalid_transition` for replace-on-its-own-screen). Mail bounce: `GET`/`PUT /settings/mail-bounce` and `POST /settings/mail-bounce/suppressions` (step-up, reason, audited), plus the public signed `POST /mail/bounce-webhook` (HMAC-SHA256 `x-mail-signature` over `<x-mail-timestamp>.<raw body>`, 5-minute window, rate-limited, one uniform 401 refusal). Build guard: `GET`/`PUT /settings/build-guard` (dispatch/exchange/release ceilings, token TTL, exact `server_url` origin allowlist, the one build repository) and `POST /settings/build-guard/verify-token` (step-up; proves the stored token is a fine-grained Actions-only PAT on that one repository, 422 with findings otherwise, every verdict audited as a build attempt).
@@ -22774,7 +22774,7 @@ paths:
       tags: [settings]
       operationId: getAutomationReliability
       summary: 'Automation reliability board: settings, journal, policies, review queue, sagas, identities, ownership, dry-runs (OPS-01..05)'
-      description: 'Automation reliability board: settings, journal, policies, review queue, sagas, identities, ownership, dry-runs (OPS-01..05) Migration 99980; the database door checks admin.settings/admin.integrations and audits writes.'
+      description: 'Automation reliability board: settings, journal, policies, review queue, sagas, identities, ownership, dry-runs (OPS-01..05) Migration 99958; the database door checks admin.settings/admin.integrations and audits writes.'
       x-db-path: automation_reliability_json
       responses:
         '200': {description: The result., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationReliabilityResult'}}}}
@@ -22786,7 +22786,7 @@ paths:
       tags: [settings]
       operationId: setAutomationReliabilitySettings
       summary: Save complete automation reliability settings with reason, audited (OPS-01..05)
-      description: Save complete automation reliability settings with reason, audited (OPS-01..05) Migration 99980; the database door checks admin.settings/admin.integrations and audits writes.
+      description: Save complete automation reliability settings with reason, audited (OPS-01..05) Migration 99958; the database door checks admin.settings/admin.integrations and audits writes.
       x-db-path: admin_save_automation_reliability_settings
       requestBody:
         required: true
@@ -22804,7 +22804,7 @@ paths:
       tags: [settings]
       operationId: checkAutomationEventGuard
       summary: Decide one event envelope against the echo/ping-pong guard (OPS-01)
-      description: Decide one event envelope against the echo/ping-pong guard (OPS-01) Migration 99980; the database door checks admin.settings/admin.integrations and audits writes.
+      description: Decide one event envelope against the echo/ping-pong guard (OPS-01) Migration 99958; the database door checks admin.settings/admin.integrations and audits writes.
       x-db-path: automation_event_guard
       requestBody:
         required: true
@@ -22822,7 +22822,7 @@ paths:
       tags: [settings]
       operationId: createConflictPolicy
       summary: Create a field-conflict policy per connector/record type/field (OPS-02)
-      description: Create a field-conflict policy per connector/record type/field (OPS-02) Migration 99980; the database door checks admin.settings/admin.integrations and audits writes.
+      description: Create a field-conflict policy per connector/record type/field (OPS-02) Migration 99958; the database door checks admin.settings/admin.integrations and audits writes.
       x-db-path: admin_save_conflict_policy
       requestBody:
         required: true
@@ -22840,7 +22840,7 @@ paths:
       tags: [settings]
       operationId: updateConflictPolicy
       summary: Update a field-conflict policy (OPS-02)
-      description: Update a field-conflict policy (OPS-02) Migration 99980; the database door checks admin.settings/admin.integrations and audits writes.
+      description: Update a field-conflict policy (OPS-02) Migration 99958; the database door checks admin.settings/admin.integrations and audits writes.
       x-db-path: admin_save_conflict_policy
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -22858,7 +22858,7 @@ paths:
       tags: [settings]
       operationId: deleteConflictPolicy
       summary: Delete a field-conflict policy with reason, audited (OPS-02)
-      description: Delete a field-conflict policy with reason, audited (OPS-02) Migration 99980; the database door checks admin.settings/admin.integrations and audits writes.
+      description: Delete a field-conflict policy with reason, audited (OPS-02) Migration 99958; the database door checks admin.settings/admin.integrations and audits writes.
       x-db-path: admin_delete_conflict_policy
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -22878,7 +22878,7 @@ paths:
       tags: [settings]
       operationId: evaluateIntegrationConflict
       summary: Evaluate differing fields against the conflict policy; manual fields queue for review (OPS-02)
-      description: Evaluate differing fields against the conflict policy; manual fields queue for review (OPS-02) Migration 99980; the database door checks admin.settings/admin.integrations and audits writes.
+      description: Evaluate differing fields against the conflict policy; manual fields queue for review (OPS-02) Migration 99958; the database door checks admin.settings/admin.integrations and audits writes.
       x-db-path: integration_conflict_evaluate
       requestBody:
         required: true
@@ -22896,7 +22896,7 @@ paths:
       tags: [settings]
       operationId: decideConflictReview
       summary: Decide one queued field conflict; the caller applies the chosen value (OPS-02)
-      description: Decide one queued field conflict; the caller applies the chosen value (OPS-02) Migration 99980; the database door checks admin.settings/admin.integrations and audits writes.
+      description: Decide one queued field conflict; the caller applies the chosen value (OPS-02) Migration 99958; the database door checks admin.settings/admin.integrations and audits writes.
       x-db-path: admin_conflict_review_decide
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -22916,7 +22916,7 @@ paths:
       tags: [settings]
       operationId: startAutomationSaga
       summary: Start a saga with its ordered steps and compensation keys (OPS-03)
-      description: Start a saga with its ordered steps and compensation keys (OPS-03) Migration 99980; the database door checks admin.settings/admin.integrations and audits writes.
+      description: Start a saga with its ordered steps and compensation keys (OPS-03) Migration 99958; the database door checks admin.settings/admin.integrations and audits writes.
       x-db-path: automation_saga_start
       requestBody:
         required: true
@@ -22934,7 +22934,7 @@ paths:
       tags: [settings]
       operationId: recordSagaStepResult
       summary: Record a saga step outcome; retry, then compensate in reverse past the limit (OPS-03)
-      description: Record a saga step outcome; retry, then compensate in reverse past the limit (OPS-03) Migration 99980; the database door checks admin.settings/admin.integrations and audits writes.
+      description: Record a saga step outcome; retry, then compensate in reverse past the limit (OPS-03) Migration 99958; the database door checks admin.settings/admin.integrations and audits writes.
       x-db-path: automation_saga_step_result
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -22954,7 +22954,7 @@ paths:
       tags: [settings]
       operationId: recordSagaCompensationResult
       summary: Record a saga compensation outcome (OPS-03)
-      description: Record a saga compensation outcome (OPS-03) Migration 99980; the database door checks admin.settings/admin.integrations and audits writes.
+      description: Record a saga compensation outcome (OPS-03) Migration 99958; the database door checks admin.settings/admin.integrations and audits writes.
       x-db-path: automation_saga_compensation_result
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -22974,7 +22974,7 @@ paths:
       tags: [settings]
       operationId: createServiceIdentity
       summary: Create a scoped service identity for scheduled work (OPS-04)
-      description: Create a scoped service identity for scheduled work (OPS-04) Migration 99980; the database door checks admin.settings/admin.integrations and audits writes.
+      description: Create a scoped service identity for scheduled work (OPS-04) Migration 99958; the database door checks admin.settings/admin.integrations and audits writes.
       x-db-path: admin_save_service_identity
       requestBody:
         required: true
@@ -22992,7 +22992,7 @@ paths:
       tags: [settings]
       operationId: updateServiceIdentity
       summary: Update a scoped service identity (OPS-04)
-      description: Update a scoped service identity (OPS-04) Migration 99980; the database door checks admin.settings/admin.integrations and audits writes.
+      description: Update a scoped service identity (OPS-04) Migration 99958; the database door checks admin.settings/admin.integrations and audits writes.
       x-db-path: admin_save_service_identity
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -23012,7 +23012,7 @@ paths:
       tags: [settings]
       operationId: authorizeServiceIdentity
       summary: May this service identity use this scope now, fail closed (OPS-04)
-      description: May this service identity use this scope now, fail closed (OPS-04) Migration 99980; the database door checks admin.settings/admin.integrations and audits writes.
+      description: May this service identity use this scope now, fail closed (OPS-04) Migration 99958; the database door checks admin.settings/admin.integrations and audits writes.
       x-db-path: automation_service_identity_authorize
       parameters:
         - { name: code, in: path, required: true, schema: { type: string } }
@@ -23032,7 +23032,7 @@ paths:
       tags: [settings]
       operationId: saveJobOwnership
       summary: Save scheduled-job ownership, fallback and service identity (OPS-04)
-      description: Save scheduled-job ownership, fallback and service identity (OPS-04) Migration 99980; the database door checks admin.settings/admin.integrations and audits writes.
+      description: Save scheduled-job ownership, fallback and service identity (OPS-04) Migration 99958; the database door checks admin.settings/admin.integrations and audits writes.
       x-db-path: admin_save_job_ownership
       requestBody:
         required: true
@@ -23050,7 +23050,7 @@ paths:
       tags: [settings]
       operationId: transferAutomationOwnership
       summary: Transfer one user's job/identity ownership without widening any scope (OPS-04)
-      description: Transfer one user's job/identity ownership without widening any scope (OPS-04) Migration 99980; the database door checks admin.settings/admin.integrations and audits writes.
+      description: Transfer one user's job/identity ownership without widening any scope (OPS-04) Migration 99958; the database door checks admin.settings/admin.integrations and audits writes.
       x-db-path: automation_ownership_transfer
       requestBody:
         required: true
@@ -23068,7 +23068,7 @@ paths:
       tags: [settings]
       operationId: createAutomationDryRun
       summary: 'Dry-run a saved or draft rule: affected records and would-send notifications, nothing executes (OPS-05)'
-      description: 'Dry-run a saved or draft rule: affected records and would-send notifications, nothing executes (OPS-05) Migration 99980; the database door checks admin.settings/admin.integrations and audits writes.'
+      description: 'Dry-run a saved or draft rule: affected records and would-send notifications, nothing executes (OPS-05) Migration 99958; the database door checks admin.settings/admin.integrations and audits writes.'
       x-db-path: automation_dry_run
       requestBody:
         required: true
@@ -23086,7 +23086,7 @@ paths:
       tags: [settings]
       operationId: getAutomationRuleActivationCheck
       summary: May this rule be activated under the dry-run gate (OPS-05)
-      description: May this rule be activated under the dry-run gate (OPS-05) Migration 99980; the database door checks admin.settings/admin.integrations and audits writes.
+      description: May this rule be activated under the dry-run gate (OPS-05) Migration 99958; the database door checks admin.settings/admin.integrations and audits writes.
       x-db-path: automation_flow_activation_check
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -82501,11 +82501,11 @@ components:
     AutomationReliabilityInput:
       type: object
       additionalProperties: true
-      description: OPS-01..05 request body (migration 99980); fields are validated by the API schema and the database door for the operation.
+      description: OPS-01..05 request body (migration 99958); fields are validated by the API schema and the database door for the operation.
     AutomationReliabilityResult:
       type: object
       additionalProperties: true
-      description: OPS-01..05 result (migration 99980); shape depends on the operation (board, settings, guard decision, conflict evaluation, saga state, identity, dry-run report).
+      description: OPS-01..05 result (migration 99958); shape depends on the operation (board, settings, guard decision, conflict evaluation, saga state, identity, dry-run report).
     AutomationEventBus:
       type: object
       required: [ordering, enabled, outbox, counts, blocked, oldest_pending_at, dead_letters]

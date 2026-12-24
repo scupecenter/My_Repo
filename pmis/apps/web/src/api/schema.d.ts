@@ -16500,7 +16500,7 @@ export interface paths {
         };
         /**
          * Automation reliability board: settings, journal, policies, review queue, sagas, identities, ownership, dry-runs (OPS-01..05)
-         * @description Automation reliability board: settings, journal, policies, review queue, sagas, identities, ownership, dry-runs (OPS-01..05) Migration 99980; the database door checks admin.settings/admin.integrations and audits writes.
+         * @description Automation reliability board: settings, journal, policies, review queue, sagas, identities, ownership, dry-runs (OPS-01..05) Migration 99958; the database door checks admin.settings/admin.integrations and audits writes.
          */
         get: operations["getAutomationReliability"];
         put?: never;
@@ -16521,7 +16521,7 @@ export interface paths {
         get?: never;
         /**
          * Save complete automation reliability settings with reason, audited (OPS-01..05)
-         * @description Save complete automation reliability settings with reason, audited (OPS-01..05) Migration 99980; the database door checks admin.settings/admin.integrations and audits writes.
+         * @description Save complete automation reliability settings with reason, audited (OPS-01..05) Migration 99958; the database door checks admin.settings/admin.integrations and audits writes.
          */
         put: operations["setAutomationReliabilitySettings"];
         post?: never;
@@ -16542,7 +16542,7 @@ export interface paths {
         put?: never;
         /**
          * Decide one event envelope against the echo/ping-pong guard (OPS-01)
-         * @description Decide one event envelope against the echo/ping-pong guard (OPS-01) Migration 99980; the database door checks admin.settings/admin.integrations and audits writes.
+         * @description Decide one event envelope against the echo/ping-pong guard (OPS-01) Migration 99958; the database door checks admin.settings/admin.integrations and audits writes.
          */
         post: operations["checkAutomationEventGuard"];
         delete?: never;
@@ -16562,7 +16562,7 @@ export interface paths {
         put?: never;
         /**
          * Create a field-conflict policy per connector/record type/field (OPS-02)
-         * @description Create a field-conflict policy per connector/record type/field (OPS-02) Migration 99980; the database door checks admin.settings/admin.integrations and audits writes.
+         * @description Create a field-conflict policy per connector/record type/field (OPS-02) Migration 99958; the database door checks admin.settings/admin.integrations and audits writes.
          */
         post: operations["createConflictPolicy"];
         delete?: never;
@@ -16581,13 +16581,13 @@ export interface paths {
         get?: never;
         /**
          * Update a field-conflict policy (OPS-02)
-         * @description Update a field-conflict policy (OPS-02) Migration 99980; the database door checks admin.settings/admin.integrations and audits writes.
+         * @description Update a field-conflict policy (OPS-02) Migration 99958; the database door checks admin.settings/admin.integrations and audits writes.
          */
         put: operations["updateConflictPolicy"];
         post?: never;
         /**
          * Delete a field-conflict policy with reason, audited (OPS-02)
-         * @description Delete a field-conflict policy with reason, audited (OPS-02) Migration 99980; the database door checks admin.settings/admin.integrations and audits writes.
+         * @description Delete a field-conflict policy with reason, audited (OPS-02) Migration 99958; the database door checks admin.settings/admin.integrations and audits writes.
          */
         delete: operations["deleteConflictPolicy"];
         options?: never;
@@ -16606,7 +16606,7 @@ export interface paths {
         put?: never;
         /**
          * Evaluate differing fields against the conflict policy; manual fields queue for review (OPS-02)
-         * @description Evaluate differing fields against the conflict policy; manual fields queue for review (OPS-02) Migration 99980; the database door checks admin.settings/admin.integrations and audits writes.
+         * @description Evaluate differing fields against the conflict policy; manual fields queue for review (OPS-02) Migration 99958; the database door checks admin.settings/admin.integrations and audits writes.
          */
         post: operations["evaluateIntegrationConflict"];
         delete?: never;
@@ -16626,7 +16626,7 @@ export interface paths {
         put?: never;
         /**
          * Decide one queued field conflict; the caller applies the chosen value (OPS-02)
-         * @description Decide one queued field conflict; the caller applies the chosen value (OPS-02) Migration 99980; the database door checks admin.settings/admin.integrations and audits writes.
+         * @description Decide one queued field conflict; the caller applies the chosen value (OPS-02) Migration 99958; the database door checks admin.settings/admin.integrations and audits writes.
          */
         post: operations["decideConflictReview"];
         delete?: never;
@@ -16646,7 +16646,7 @@ export interface paths {
         put?: never;
         /**
          * Start a saga with its ordered steps and compensation keys (OPS-03)
-         * @description Start a saga with its ordered steps and compensation keys (OPS-03) Migration 99980; the database door checks admin.settings/admin.integrations and audits writes.
+         * @description Start a saga with its ordered steps and compensation keys (OPS-03) Migration 99958; the database door checks admin.settings/admin.integrations and audits writes.
          */
         post: operations["startAutomationSaga"];
         delete?: never;
@@ -16666,7 +16666,7 @@ export interface paths {
         put?: never;
         /**
          * Record a saga step outcome; retry, then compensate in reverse past the limit (OPS-03)
-         * @description Record a saga step outcome; retry, then compensate in reverse past the limit (OPS-03) Migration 99980; the database door checks admin.settings/admin.integrations and audits writes.
+         * @description Record a saga step outcome; retry, then compensate in reverse past the limit (OPS-03) Migration 99958; the database door checks admin.settings/admin.integrations and audits writes.
          */
         post: operations["recordSagaStepResult"];
         delete?: never;
@@ -16686,7 +16686,7 @@ export interface paths {
         put?: never;
         /**
          * Record a saga compensation outcome (OPS-03)
-         * @description Record a saga compensation outcome (OPS-03) Migration 99980; the database door checks admin.settings/admin.integrations and audits writes.
+         * @description Record a saga compensation outcome (OPS-03) Migration 99958; the database door checks admin.settings/admin.integrations and audits writes.
          */
         post: operations["recordSagaCompensationResult"];
         delete?: never;
@@ -16706,7 +16706,7 @@ export interface paths {
         put?: never;
         /**
          * Create a scoped service identity for scheduled work (OPS-04)
-         * @description Create a scoped service identity for scheduled work (OPS-04) Migration 99980; the database door checks admin.settings/admin.integrations and audits writes.
+         * @description Create a scoped service identity for scheduled work (OPS-04) Migration 99958; the database door checks admin.settings/admin.integrations and audits writes.
          */
         post: operations["createServiceIdentity"];
         delete?: never;
@@ -16725,7 +16725,7 @@ export interface paths {
         get?: never;
         /**
          * Update a scoped service identity (OPS-04)
-         * @description Update a scoped service identity (OPS-04) Migration 99980; the database door checks admin.settings/admin.integrations and audits writes.
+         * @description Update a scoped service identity (OPS-04) Migration 99958; the database door checks admin.settings/admin.integrations and audits writes.
          */
         put: operations["updateServiceIdentity"];
         post?: never;
@@ -16746,7 +16746,7 @@ export interface paths {
         put?: never;
         /**
          * May this service identity use this scope now, fail closed (OPS-04)
-         * @description May this service identity use this scope now, fail closed (OPS-04) Migration 99980; the database door checks admin.settings/admin.integrations and audits writes.
+         * @description May this service identity use this scope now, fail closed (OPS-04) Migration 99958; the database door checks admin.settings/admin.integrations and audits writes.
          */
         post: operations["authorizeServiceIdentity"];
         delete?: never;
@@ -16765,7 +16765,7 @@ export interface paths {
         get?: never;
         /**
          * Save scheduled-job ownership, fallback and service identity (OPS-04)
-         * @description Save scheduled-job ownership, fallback and service identity (OPS-04) Migration 99980; the database door checks admin.settings/admin.integrations and audits writes.
+         * @description Save scheduled-job ownership, fallback and service identity (OPS-04) Migration 99958; the database door checks admin.settings/admin.integrations and audits writes.
          */
         put: operations["saveJobOwnership"];
         post?: never;
@@ -16786,7 +16786,7 @@ export interface paths {
         put?: never;
         /**
          * Transfer one user's job/identity ownership without widening any scope (OPS-04)
-         * @description Transfer one user's job/identity ownership without widening any scope (OPS-04) Migration 99980; the database door checks admin.settings/admin.integrations and audits writes.
+         * @description Transfer one user's job/identity ownership without widening any scope (OPS-04) Migration 99958; the database door checks admin.settings/admin.integrations and audits writes.
          */
         post: operations["transferAutomationOwnership"];
         delete?: never;
@@ -16806,7 +16806,7 @@ export interface paths {
         put?: never;
         /**
          * Dry-run a saved or draft rule: affected records and would-send notifications, nothing executes (OPS-05)
-         * @description Dry-run a saved or draft rule: affected records and would-send notifications, nothing executes (OPS-05) Migration 99980; the database door checks admin.settings/admin.integrations and audits writes.
+         * @description Dry-run a saved or draft rule: affected records and would-send notifications, nothing executes (OPS-05) Migration 99958; the database door checks admin.settings/admin.integrations and audits writes.
          */
         post: operations["createAutomationDryRun"];
         delete?: never;
@@ -16824,7 +16824,7 @@ export interface paths {
         };
         /**
          * May this rule be activated under the dry-run gate (OPS-05)
-         * @description May this rule be activated under the dry-run gate (OPS-05) Migration 99980; the database door checks admin.settings/admin.integrations and audits writes.
+         * @description May this rule be activated under the dry-run gate (OPS-05) Migration 99958; the database door checks admin.settings/admin.integrations and audits writes.
          */
         get: operations["getAutomationRuleActivationCheck"];
         put?: never;

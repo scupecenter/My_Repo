@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './client';
 
-/** OPS-01..OPS-05 (migration 99980): Settings > Alerts > Automation reliability. */
+/** OPS-01..OPS-05 (migration 99958): Settings > Alerts > Automation reliability. */
 
 export interface ReliabilitySettings {
   enabled: boolean;

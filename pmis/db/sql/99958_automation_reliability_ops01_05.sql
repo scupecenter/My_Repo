@@ -1,4 +1,4 @@
--- 99980_automation_reliability_ops01_05 (OPS-01..OPS-05, 2026-12-23):
+-- 99958_automation_reliability_ops01_05 (OPS-01..OPS-05, 2026-12-23):
 -- the automation/integration reliability layer over the engines that exist
 -- (4297 automation flows + 4298 ordered event bus + 9991 integration
 -- framework + 99994 circuit/dead-letter). Nothing parallel: one settings
@@ -52,12 +52,12 @@
 --     only the report row in automation_dry_runs. No fire, no notice,
 --     no record write. With dry_run_required_before_activation on, a
 --     rule cannot be switched on without a fresh dry-run report.
--- Mirror: db/sql/99980_automation_reliability_ops01_05.sql (byte-identical).
--- Renumbered 99990 -> 12704 -> 99980 (2026-12-23): 99990 is
+-- Mirror: db/sql/99958_automation_reliability_ops01_05.sql (byte-identical).
+-- Renumbered 99990 -> 12704 -> 99958 (2026-12-23): 99990 is
 -- calendar_sync in #4319; 12704 replays lexicographically before
 -- 4297/4298/9639, which would overwrite the emit-door redefinition and
 -- skip the outbox envelope/registry/trigger on a fresh database.
--- 99980 sorts after those dependencies and before the 9997/9998 sweeps.
+-- 99958 sorts after those dependencies and before the 9997/9998 sweeps.
 -- Additive, SAFE TO REPEAT. No new permission key: reads take
 -- admin.settings/admin.integrations view, writes take edit, the same
 -- rights the automation and integration screens already use.
@@ -75,7 +75,7 @@ INSERT INTO public.settings_registry (key, group_name, kind, default_value, owne
    '{"enabled": true, "echo_guard_enabled": true, "default_max_hop_depth": 8, "max_hop_depth_ceiling": 32, "conflict_default_strategy": "manual_review", "conflict_review_sla_hours": 72, "saga_max_attempts_default": 3, "saga_retry_minutes": 15, "saga_compensation_alert": true, "ownership_transfer_enabled": true, "dry_run_max_targets": 500, "dry_run_required_before_activation": false, "dry_run_valid_hours": 24, "version": 0}'::jsonb,
    'admin_save_automation_reliability_settings', '/settings/automation-reliability',
    'Automation reliability OPS-01..05 settings (echo guard, conflict default, saga retries, ownership transfer, dry-run gate).',
-   '99980_automation_reliability_ops01_05', now())
+   '99958_automation_reliability_ops01_05', now())
 ON CONFLICT (key) DO NOTHING;
 
 -- Repeat-safe on a database that already ran the earlier draft of this

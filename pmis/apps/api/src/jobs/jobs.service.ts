@@ -292,7 +292,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     // switches. Ordered, deduped, dead-letter visible (4297 + 4298).
     const bus = await this.automationEventBusTick();
     if (bus > 0) result.automationEventBus = bus;
-    // 99980 (OPS-03/OPS-02): saga due retries, stale compensations and
+    // 99958 (OPS-03/OPS-02): saga due retries, stale compensations and
     // overdue conflict reviews on the hourly step; its own registry row
     // (automation_reliability) is seeded OFF, the activation lock.
     const reliability = await this.automationReliabilityTick();
@@ -479,7 +479,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     return n;
   }
 
-  /** 99980 (OPS-01..05): one hourly reliability tick (due saga retries,
+  /** 99958 (OPS-01..05): one hourly reliability tick (due saga retries,
    * stale compensations, overdue conflict reviews; alerts only, the
    * ledger doors own every state change). Seeded OFF. Never throws. */
   private async automationReliabilityTick(): Promise<number> {
