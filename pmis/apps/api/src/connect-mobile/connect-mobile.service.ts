@@ -19,6 +19,7 @@ import {
 } from './signing-key';
 import { MobilePushService } from './mobile-push.service';
 import { StorageService } from '../documents/storage.service';
+import { classifyBuildToken } from '../security-completion/build-dispatch-policy';
 
 // Connect Mobile (migration 9732, contract 0.15.9732): the full settings contract of the Connect Mobile module,
 // behind mobile.features (off by default), edited from the one Settings > Connect > Mobile screen. Capacitor is
@@ -346,7 +347,7 @@ const buildConfigBody = z.object({
   android_workflow: z.string().trim().max(200),
   ios_workflow: z.string().trim().max(200),
   /** The build-service token, write-only and sealed; null clears it, absent leaves it unchanged. */
-  token: z.string().trim().min(20).max(500).nullable().optional(),
+  token: z.string().trim().min(20).max(500).refine((v) => classifyBuildToken(v) === 'fine_grained_pat', 'fine-grained personal access token only (github_pat_…)').nullable().optional(),
   reason: z.string().trim().min(3).max(500),
 }).strict();
 
@@ -1007,6 +1008,7 @@ export class ConnectMobileService {
     if (cfg.enabled !== true) return out(false, 'The release build is switched off. Turn it on first.');
     if (!cfg.owner || !cfg.repo) return out(false, 'Enter the build repository owner and name first.');
     if (!token) return out(false, 'No build token is entered yet. Enter it first; it is stored sealed.');
+    if (classifyBuildToken(token) !== 'fine_grained_pat') return out(false, 'The stored build token is not a fine-grained personal access token. Replace it with a github_pat_ token scoped to this repository with Actions read/write only.');
     const serverUrl = String(cfg.server_url ?? '').replace(/\/$/, '');
     if (!/^https:\/\/[^/\s]+$/.test(serverUrl)) {
       return out(false, 'Enter the public server address (https) the build runner reaches this system at first.');
@@ -1079,6 +1081,9 @@ export class ConnectMobileService {
     }
     if (!cfg.owner || !cfg.repo || !token) {
       throw new ProblemException(422, 'validation_failed', { detail: 'Enter the build repository and token first; the token is stored sealed.' });
+    }
+    if (classifyBuildToken(token) !== 'fine_grained_pat') {
+      throw new ProblemException(422, 'validation_failed', { detail: 'The stored build token is not a fine-grained personal access token. Replace it with a github_pat_ token scoped to this repository with Actions read/write only.' });
     }
     const serverUrl = String(cfg.server_url ?? '').replace(/\/$/, '');
     if (!/^https:\/\/[^/\s]+$/.test(serverUrl)) {

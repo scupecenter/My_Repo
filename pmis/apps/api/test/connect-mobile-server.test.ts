@@ -444,15 +444,22 @@ describe('connect mobile server (9732)', () => {
     const fcmTest = await admin.api.call('post', '/settings/connect-mobile-test', { provider: 'fcm' });
     expect(fcmTest.body).toMatchObject({ provider: 'fcm', ok: true });
     await resetBuildGuard();
+    // Fine-grained PAT only (99985): a classic token is refused at save, before sealing.
+    const classic = await admin.api.call('put', '/settings/connect-mobile-build', {
+      enabled: true, owner: 'scupecenter', repo: 'My_Repo', ref: 'main',
+      server_url: 'https://pmis.example.com', android_workflow: 'mobile-android.yml',
+      ios_workflow: 'mobile-ios.yml', token: 'ghp_fakeclassictoken1234567890', reason: 'connect mobile build test',
+    });
+    expect(classic.status).toBe(422);
     // Build configuration: token write-only and sealed, never returned.
     const cfg = await admin.api.call('put', '/settings/connect-mobile-build', {
       enabled: true, owner: 'scupecenter', repo: 'My_Repo', ref: 'main',
       server_url: 'https://pmis.example.com', android_workflow: 'mobile-android.yml',
-      ios_workflow: 'mobile-ios.yml', token: 'fake-build-token-1234567890', reason: 'connect mobile build test',
+      ios_workflow: 'mobile-ios.yml', token: 'github_pat_fakebuildtoken1234567890', reason: 'connect mobile build test',
     });
     expect(cfg.status).toBe(200);
     expect(cfg.body).toMatchObject({ enabled: true, token_configured: true });
-    expect(JSON.stringify(cfg.body)).not.toContain('fake-build-token');
+    expect(JSON.stringify(cfg.body)).not.toContain('github_pat_fakebuildtoken');
     // Dispatch mints a one-time token and hands it to the workflow; capture it at the seam.
     let dispatched: { inputs?: { build_token?: string; server_url?: string } } = {};
     svc.fetchImpl = (async (_url: unknown, init?: { body?: string }) => {
@@ -505,7 +512,7 @@ describe('connect mobile server (9732)', () => {
       expect((await admin.api.call('put', '/settings/connect-mobile-build', {
         enabled: true, owner: 'scupecenter', repo: 'My_Repo', ref: 'main',
         server_url: 'https://pmis.example.com', android_workflow: 'mobile-android.yml',
-        ios_workflow: 'mobile-ios.yml', token: 'fake-build-token-1234567890',
+        ios_workflow: 'mobile-ios.yml', token: 'github_pat_fakebuildtoken1234567890',
         reason: 'connect mobile build test',
       })).status).toBe(200);
       const d = await admin.api.call('post', '/settings/connect-mobile-build/dispatch',
@@ -535,7 +542,7 @@ describe('connect mobile server (9732)', () => {
       expect((await admin.api.call('put', '/settings/connect-mobile-build', {
         enabled: true, owner: 'scupecenter', repo: 'My_Repo', ref: 'main',
         server_url: 'https://pmis.example.com', android_workflow: 'mobile-android.yml',
-        ios_workflow: 'mobile-ios.yml', token: 'fake-build-token-1234567890',
+        ios_workflow: 'mobile-ios.yml', token: 'github_pat_fakebuildtoken1234567890',
         reason: 'connect mobile build test',
       })).status).toBe(200);
       const d = await admin.api.call('post', '/settings/connect-mobile-build/dispatch',
@@ -564,7 +571,7 @@ describe('connect mobile server (9732)', () => {
     expect((await admin.api.call('put', '/settings/connect-mobile-build', {
       enabled: false, owner: 'scupecenter', repo: 'My_Repo', ref: 'main',
       server_url: 'https://pmis.example.com', android_workflow: 'mobile-android.yml',
-      ios_workflow: 'mobile-ios.yml', token: 'fake-build-token-1234567890',
+      ios_workflow: 'mobile-ios.yml', token: 'github_pat_fakebuildtoken1234567890',
       reason: 'connect mobile build test off after dispatch',
     })).status).toBe(200);
     expect((await exchangeWith(buildOff, '9985-run-build-off')).status).toBe(403);
@@ -591,7 +598,7 @@ describe('connect mobile server (9732)', () => {
     expect((await admin.api.call('put', '/settings/connect-mobile-build', {
       enabled: true, owner: 'scupecenter', repo: 'My_Repo', ref: 'main',
       server_url: 'https://pmis.example.com', android_workflow: 'mobile-android.yml',
-      ios_workflow: 'mobile-ios.yml', token: 'fake-build-token-1234567890',
+      ios_workflow: 'mobile-ios.yml', token: 'github_pat_fakebuildtoken1234567890',
       reason: 'prev51 build registration test',
     })).status).toBe(200);
     // The build test checks BOTH workflows and names the missing one.
@@ -645,7 +652,7 @@ describe('connect mobile server (9732)', () => {
       expect((await admin.api.call('put', '/settings/connect-mobile-build', {
         enabled: true, owner: 'scupecenter', repo: 'My_Repo', ref: 'main',
         server_url: 'https://pmis.example.com', android_workflow: 'mobile-android.yml',
-        ios_workflow: 'mobile-ios.yml', token: 'fake-build-token-1234567890',
+        ios_workflow: 'mobile-ios.yml', token: 'github_pat_fakebuildtoken1234567890',
         reason: 'prev51 build registration test',
       })).status).toBe(200);
       expect((await admin.api.call('post', '/settings/connect-mobile-build/dispatch',
