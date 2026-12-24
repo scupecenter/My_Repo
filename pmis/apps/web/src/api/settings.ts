@@ -1077,7 +1077,7 @@ export const useZoomProcessQueue = () => {
   });
 };
 
-/** Channel chat (migration 99965): message log, notify, connection test, channels, OAuth, dispatch. */
+/** Channel chat (migration 99959): message log, notify, connection test, channels, OAuth, dispatch. */
 type SlackTestResult = { ok: boolean; mode: string; enabled: boolean; channel: string | null; channel_found?: boolean; workspace_name?: string | null; detail?: string };
 type SlackChannel = { id: string; name: string; is_private: boolean; is_member: boolean; num_members: number | null };
 /** Connector activation (99979): Teams subscriptions, Meet OAuth connect + import/sync. */

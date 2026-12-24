@@ -1,4 +1,4 @@
-# Channel chat integration (migration 99965, contract 0.15.99965)
+# Channel chat integration (migration 99959, contract 0.15.99959)
 
 Slack joins the external integrations as kind `slack`, off by default, activation only after a
 System Admin enters the data in Settings: channel, workspace, notify_on (including

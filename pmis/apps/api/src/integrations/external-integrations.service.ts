@@ -76,7 +76,7 @@ const configSchema = z.object({
   record_automatically: z.boolean().optional(),
   allow_transcription: z.boolean().optional(),
   lobby_bypass: z.enum(['organizer', 'organization', 'organizationAndFederated', 'everyone', 'invited']).optional(),
-  // Channel chat / Slack (99965): workspace identity and OAuth client data; the
+  // Channel chat / Slack (99959): workspace identity and OAuth client data; the
   // webhook/bot/signing/client secrets live in the sealed secret envelope.
   bot_user_id: z.string().trim().min(1).max(60).optional(),
   oauth_client_id: z.string().trim().min(1).max(200).optional(),
@@ -265,7 +265,7 @@ export function integrationEncKeys(totpEncKey: string, integrationEncKey?: strin
  * Team chat (migration 9619): channel messages (MessageCard) and inbound channel events. The
  * stored secret is a JSON envelope {"webhook_url", "security_token?", "bot_token?", "signing_secret?"}; the webhook URL is the
  * credential, so it never sits in config.
- * Channel chat (migrations 9986 + 99965): the full Slack kind, activation only. Config carries channel,
+ * Channel chat (migrations 9986 + 99959): the full Slack kind, activation only. Config carries channel,
  * workspace, the notify_on catalogue (including decision_recorded / decision_approved through this
  * one framework point), message format, API base URL and OAuth client data; the secret envelope is
  * {"webhook_url?", "bot_token?", "signing_secret?", "client_secret?"}, encrypted, never returned.
@@ -2519,7 +2519,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     return this.door(Prisma.sql`SELECT google_meet_meeting_get(${meetingId}::uuid) AS r`);
   }
 
-  // ---- Channel chat (migration 99965) ----
+  // ---- Channel chat (migration 99959) ----
   private slackApiBase(config: Json): string {
     return (typeof config.base_url === 'string' && config.base_url ? config.base_url : 'https://slack.com/api').replace(/\/$/, '');
   }

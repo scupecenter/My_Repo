@@ -1,5 +1,5 @@
--- 99965_external_integrations_slack: Slack as an external integration kind (off by default).
--- Mirror: db/sql/99965_external_integrations_slack.sql (kept identical to prisma/migrations/99965_external_integrations_slack/migration.sql).
+-- 99959_external_integrations_slack: Slack as an external integration kind (off by default).
+-- Mirror: db/sql/99959_external_integrations_slack.sql (kept identical to prisma/migrations/99959_external_integrations_slack/migration.sql).
 --
 -- WHAT THIS CHANGES. Slack joins the external integrations (migration 4296) as kind 'slack', complete
 -- for activation only: a System Admin enters the data in Settings, tests, and flips the toggle.
@@ -31,7 +31,7 @@
 --     invoice, document, decision, meeting). dedup_key UNIQUE; external_id holds the Slack ts.
 --   * The Alerts > Outbound chat destination (N-094, this carrier) is NOT changed: it posts
 --     notification titles only. This kind is the full Slack integration.
--- Renumbered from 9621 to 99971 on 2026-12-22, then to 99965 on 2026-12-23: #4052 merged the narrower Slack kind as 9986, so
+-- Renumbered from 9621 to 99971 on 2026-12-22, then to 99959 on 2026-12-23: #4052 merged the narrower Slack kind as 9986, so
 -- this full kind sorts after 9986 and its function definitions are final (before the 9998 definer
 -- patch in lexicographic order). Additive and safe to repeat over 9986:
 -- the settings-kind CHECK is rebuilt additively from the kinds already present plus 'slack', and
@@ -470,4 +470,4 @@ INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('external_integrations_slack_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'external_integrations_slack',
           'tables', jsonb_build_array('slack_messages')),
-        'External integration kind slack (migration 99965).');
+        'External integration kind slack (migration 99959).');
