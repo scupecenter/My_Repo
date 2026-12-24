@@ -7,8 +7,9 @@ import { z } from 'zod';
  */
 export const settingsChangesQuerySchema = z.object({
   days: z.coerce.number().int().min(1).max(30).default(7),
-  // Query values arrive as strings: z.coerce.boolean() would read 'false' as true.
-  exclude_mine: z.stringbool().default(true),
+  // Query values arrive as strings: z.coerce.boolean() would read 'false' as true, so the
+  // boolean and the string spellings are parsed explicitly.
+  exclude_mine: z.union([z.boolean(), z.stringbool()]).default(true),
   section: z.string().trim().min(1).max(80).optional(),
   limit: z.coerce.number().int().min(1).max(200).default(50),
   cursor: z.string().max(500).optional(),
