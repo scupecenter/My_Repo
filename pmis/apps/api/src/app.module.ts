@@ -222,6 +222,10 @@ import { SettingsLiveValuesController } from './settings/settings-live-values.co
 import { SettingsLiveValuesService } from './settings/settings-live-values.service'; // C2-7 (own line)
 import { SettingsDefaultsController } from './settings/settings-defaults.controller';
 import { SettingsDefaultsService } from './settings/settings-defaults.service';
+import { SettingsChangesController } from './settings/settings-changes.controller';
+import { PmoSettingsDigestController } from './settings/pmo-settings-digest.controller';
+import { SettingsChangesService } from './settings/settings-changes.service';
+import { PmoSettingsDigestService } from './settings/pmo-settings-digest.service';
 import { SettingsSystemController } from './settings/settings-system.controller';
 import { SettingsSystemService } from './settings/settings-system.service';
 import { GIS_AREA_CONTROLLERS, GIS_AREA_PROVIDERS } from './gis/gis-area.providers';
@@ -588,7 +592,8 @@ GuestAccessController,
       PmoTypeController, // PMO-13 (own line)
       SettingsSidebarController, // C2-9 (own line)
       SettingsDefaultsController, // 0.15.10181 (own line)
-      SettingsSystemController, // 0.15.10182 (own line)
+      SettingsSystemController, SettingsChangesController, PmoSettingsDigestController, // C2-6 (own line)
+      // 0.15.10182 (own line)
       SettingsLiveValuesController, // C2-7 (own line; after SETTINGS_CONTROLLERS literal where-used routes)
       ...GIS_AREA_CONTROLLERS, // 2770 + 9635 + 12308 ISDP-08 (gis-area.providers)
       // 0.15.2772 (own line)
@@ -723,7 +728,8 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       SettingsSidebarService, // C2-9 (own line)
       SettingsLiveValuesService, // C2-7 (own line)
       SettingsDefaultsService, // 0.15.10181 (own line)
-      SettingsSystemService, // 0.15.10182 (own line)
+      SettingsSystemService, SettingsChangesService, PmoSettingsDigestService, // C2-6 (own line)
+      // 0.15.10182 (own line)
       ...GIS_AREA_PROVIDERS, // 2770 + 9635 + 12308 (gis-area.providers)
       SchedulesService, // 0.15.2772 (own line)
       FileLimitsService, // 0.15.2771 (own line)

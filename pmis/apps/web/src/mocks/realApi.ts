@@ -2369,6 +2369,13 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/defaults'],
   ['get', '/settings/system'],
   ['put', '/settings/system'],
+  // C2-6 change digests (apps/api: settings; migration 10361)
+  ['get', '/settings/changes'],
+  ['get', '/pmo/settings-digest'],
+  ['post', '/pmo/settings-digest/deliveries'],
+  ['get', '/pmo/settings-digest/settings'],
+  ['put', '/pmo/settings-digest/settings'],
+  ['post', '/pmo/settings-digest/unsubscriptions'],
   ['get', '/mailbox/module'],
   ['put', '/mailbox/module'],
   ['get', '/mailbox/account'],
