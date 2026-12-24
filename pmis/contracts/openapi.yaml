@@ -4189,6 +4189,74 @@ paths:
                       type: string
                       minLength: 1
                       maxLength: 200
+                    template:
+                      type: string
+                      pattern: ^[a-z][a-z0-9-]{1,60}$
+                    hosting_mode:
+                      type: string
+                      enum: [embedded, self_hosted, cloud]
+                    smoke_gate:
+                      type: string
+                      enum: [enforce, off]
+                    smoke_max_age_hours:
+                      type: integer
+                      minimum: 1
+                      maximum: 720
+                    expiry_alert_days:
+                      type: integer
+                      minimum: 0
+                      maximum: 365
+                    secret_expires_at:
+                      type: string
+                      maxLength: 40
+                    subscription_expires_at:
+                      type: string
+                      maxLength: 40
+                    granted_scopes:
+                      type: array
+                      maxItems: 60
+                      items: {type: string, minLength: 1, maxLength: 200}
+                    tenant_id:
+                      type: string
+                      minLength: 1
+                      maxLength: 200
+                    account_id:
+                      type: string
+                      minLength: 1
+                      maxLength: 200
+                    cloud_type:
+                      type: string
+                      enum: [global, us_gov, china]
+                    model:
+                      type: string
+                      minLength: 1
+                      maxLength: 200
+                    from_address:
+                      type: string
+                      minLength: 3
+                      maxLength: 320
+                    webhook:
+                      type: object
+                      additionalProperties: false
+                      properties:
+                        callback_url: *id001
+                        events:
+                          type: array
+                          maxItems: 40
+                          items: {type: string, minLength: 1, maxLength: 120}
+                        subscription_id:
+                          type: string
+                          minLength: 1
+                          maxLength: 300
+                        expires_at:
+                          type: string
+                          maxLength: 40
+                        renew_before_hours:
+                          type: integer
+                          minimum: 1
+                          maximum: 720
+                        auto_renew:
+                          type: boolean
                     channel:
                       type: string
                       minLength: 1
@@ -4218,6 +4286,364 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/connections/templates:
+    get:
+      tags: [settings]
+      operationId: listConnectorTemplates
+      summary: Ready-made connection templates for the fourteen connectors
+      description: |
+        Unified activation framework (points 11-12). System Admin. Each template declares hosting modes (embedded, self-hosted, cloud), the provider Test Connection probe, required scopes and fields, secret fields sealed in the Secret Vault, and the webhook subscription that registers and renews automatically. `Cache-Control: no-store`.
+      responses:
+        '200':
+          description: The templates.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/connections/{key}/health:
+    get:
+      tags: [settings]
+      operationId: getConnectorHealth
+      summary: Connector health, last successful sync, errors, expiry alerts and audit trail
+      description: |
+        Unified activation framework (points 11-12). System Admin. 404 `not_found` for an unknown key. Secrets and tokens are never returned. `Cache-Control: no-store`.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/connections/{key}/smoke-test:
+    post:
+      tags: [settings]
+      operationId: smokeTestIntegrationConnection
+      summary: Run the Smoke Test Gate (real test, scopes, expiry, webhook) without enabling
+      description: |
+        Unified activation framework (points 11-12). System Admin. Runs Test Connection with the provider protocol plus automatic scope/permission, expiry and webhook-subscription checks; a due subscription renews automatically when auto-renew is on. `reason` 3 to 1000 characters.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/connections/{key}/activation:
+    post:
+      tags: [settings]
+      operationId: enableIntegrationConnection
+      summary: Enable immediately when the Smoke Test Gate passes
+      description: |
+        Unified activation framework (points 11-12). System Admin. Runs the Smoke Test Gate and, only on a pass, enables at once from the database: no restart, no .env edit, no code change. A failed gate is 422 naming every failed check. `reason` 3 to 1000 characters.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+              additionalProperties: false
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/connections/{key}/webhook/renew:
+    post:
+      tags: [settings]
+      operationId: renewIntegrationConnectionWebhook
+      summary: Register or renew the webhook subscription with the provider
+      description: |
+        Unified activation framework (points 11-12). System Admin. One pinned https call to the provider subscription endpoint with the vault-sealed credential; the subscription id and expiry are stored in the audited config. `force` renews even when not due. A provider refusal is 422 and saves nothing. `reason` 3 to 1000 characters.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 1000
+                force:
+                  type: boolean
+                  default: false
+              additionalProperties: false
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/connections/subscriptions:
+    get:
+      tags: [settings]
+      operationId: listWebhookSubscriptions
+      summary: All webhook subscriptions with expiry
+      description: |
+        0.15.99999. System Admin. The subscription register across providers.
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/connections/expiry-check:
+    post:
+      tags: [settings]
+      operationId: checkConnectorExpiries
+      summary: Check credential and subscription expiries (reason, audited)
+      description: |
+        0.15.99999. System Admin. Alerts admins about secrets, tokens and subscriptions expiring within 30 days.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/connections/{key}/apply-template:
+    post:
+      tags: [settings]
+      operationId: applyConnectorTemplate
+      summary: Apply a connector template (disabled until the smoke gate passes)
+      description: |
+        0.15.99999. System Admin. Creates the connection with template defaults merged under the entered config.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/connections/{key}/smoke:
+    post:
+      tags: [settings]
+      operationId: runConnectorSmokeGate
+      summary: Run the Smoke Test Gate (reason, audited)
+      description: |
+        0.15.99999. System Admin. Template completeness plus the real connection test; activation requires a pass.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/teams/subscriptions:
+    post:
+      tags: [settings]
+      operationId: registerTeamsSubscriptions
+      summary: Register/renew Teams Graph webhook subscriptions (reason, audited)
+      description: |
+        0.15.99999. System Admin. Channel message and recording/transcript subscriptions against the public notification URL.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/google-meet/oauth/start:
+    post:
+      tags: [settings]
+      operationId: startGoogleMeetOauth
+      summary: Start Google Meet OAuth connect (reason, audited)
+      description: |
+        0.15.99999. System Admin. Returns the Google authorize URL.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/google-meet/sync:
+    post:
+      tags: [settings]
+      operationId: syncGoogleMeet
+      summary: Import/sync Google Meet links and attendance (reason, audited)
+      description: |
+        0.15.99999. System Admin.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/google-meet/imported:
+    get:
+      tags: [settings]
+      operationId: listGoogleMeetImported
+      summary: Imported Google Meet meetings with attendance
+      description: |
+        0.15.99999. System Admin.
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /integrations/google-meet/oauth/callback:
+    get:
+      tags: [settings]
+      operationId: googleMeetOauthCallback
+      summary: Google Meet OAuth callback (signed state)
+      description: |
+        0.15.99999. Public. Seals the refresh token in the vault after the signed-state proof.
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/connect-policies:
+    get:
+      tags: [settings]
+      operationId: getConnectPolicies
+      summary: Connect admin policies (file size, retention, link previews, push)
+      description: |
+        0.15.99999. Signed-in; can_edit states whether the caller may change them.
+      responses:
+        '200':
+          description: The policies.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setConnectPolicies
+      summary: Set Connect admin policies (reason, step-up, If-Match, audited)
+      description: |
+        0.15.99999. System Admin with step-up. File size and link previews drive the existing enforced doors.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: The policies.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/integrations/connections/{key}/events:
     get:
@@ -4977,6 +5403,21 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /integrations/teams/webhook:
+    get:
+      tags: [integrations]
+      operationId: validateTeamsSubscription
+      summary: Graph subscription validation handshake
+      description: |
+        0.15.99999. Public. Echoes the validationToken as plain text.
+      parameters:
+      - {name: validationToken, in: query, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The validation token.
+          content:
+            text/plain:
+              schema: {type: string}
+        '422': {$ref: '#/components/responses/Unprocessable'}
     post:
       tags: [integrations]
       operationId: teamsWebhook
