@@ -898,7 +898,7 @@ describe('hybrid mode list', () => {
       'GET /settings/dlp', 'POST /settings/dlp/versions', 'GET /settings/table-display',
       'PUT /settings/table-display', 'GET /settings/ui-features', 'PUT /settings/ui-features',
       'GET /settings/engine/constants', 'GET /settings/engine/defaults', 'GET /settings/engine/where-used',
-      'GET /settings/engine/search', 'PUT /settings/engine/value', 'DELETE /settings/engine/value', 'GET /settings/defaults', 'GET /settings/system', 'PUT /settings/system',
+      'GET /settings/engine/search', 'PUT /settings/engine/value', 'DELETE /settings/engine/value', 'GET /settings/defaults', 'GET /settings/system', 'PUT /settings/system', 'GET /settings/changes', 'GET /pmo/settings-digest', 'POST /pmo/settings-digest/deliveries', 'GET /pmo/settings-digest/settings', 'PUT /pmo/settings-digest/settings', 'POST /pmo/settings-digest/unsubscriptions',
       'GET /mailbox/module', 'PUT /mailbox/module', 'GET /mailbox/account',
       'PUT /mailbox/account', 'DELETE /mailbox/account', 'POST /mailbox/sync',
       'GET /mailbox/messages', 'GET /mailbox/messages/:id', 'POST /mailbox/messages/:id/read',
