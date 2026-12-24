@@ -787,6 +787,14 @@ export class AiService {
   }> {
     // Item 131 first: external isolation before keys, cost or model.
     const caller = await this.assertInternalCaller();
+    // The model gate as a typed 403 before keys are read: AI mode off, the
+    // feature switch off, or no ai view. ai_call_begin stays the authority
+    // and checks again; this early typed refusal is what lets the one Ask
+    // engine answer deterministically instead of surfacing a raw DB error
+    // while AI is switched off.
+    // (Only for a registered feature switch: an unregistered internal
+    // feature name keeps ai_call_begin as its sole authority.)
+    if ((FEATURES as readonly string[]).includes(feature)) await this.assertFeatureOn(feature);
     const { cfg, keys } = await this.connection();
     const gov = normalizeGovernance((cfg as { governance?: unknown }).governance);
     // AI platform pre-flight (AI-01/SYS-07/SEC): hierarchy, kill switch, classification/egress,

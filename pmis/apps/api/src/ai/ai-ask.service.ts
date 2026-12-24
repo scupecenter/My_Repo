@@ -152,6 +152,7 @@ export class AiAskService {
       },
     ): Promise<{
       id: string; text: string; engine: string; portfolio_id: string | null; can_execute: false;
+      sources: { entity: string; id: string; display: string; href: string }[];
       records_read: { kind: string; id: string; display: string; fields: { code: string; value: string | number | boolean | null }[] }[];
     }>;
     answerConnectThread(auth: AuthContext, body: { thread_id: string; question: string; project_id?: string; portfolio_id?: string }): Promise<{ written: boolean; reason?: string; id?: string }>;
@@ -234,7 +235,7 @@ export class AiAskService {
    * the same ask gate (mode, ask switch, ai view right). Correct options
    * never leave the server; grading is server-side only. */
   async trainingModules() {
-    await this.askGate();
+    await this.askGate(true);
     return {
       items: TRAINING_CATALOG.map((m) => publicTrainingModule(m, "learner")).filter((m) => m !== null),
     };
@@ -245,7 +246,7 @@ export class AiAskService {
    * read or written; progress visibility stays with the learner here. */
   async gradeTraining(auth: AuthContext, body: unknown) {
     const b = parse(trainingGradeBody, body);
-    await this.askGate();
+    await this.askGate(true);
     const module = TRAINING_CATALOG.find((m) => m.moduleId === b.module_id);
     if (!module || !trainingServeGate(module, "learner").servable) {
       throw problems.validation(
@@ -267,23 +268,34 @@ export class AiAskService {
   }
 
   /**
-   * The ask gate, checked before every path, clarification included: AI mode not off, the AI ask
-   * feature switch on, the ai view right, AND the independent Ask module switch (ask.features)
-   * on - turning Ask off in Settings > Ask stops POST /ai/ask too, not only the panel. Returns
-   * the ask.features in force so the daily cap, question cap and audit follow the same settings
-   * as POST /ask.
+   * The ask gate, checked before every path, clarification included. Two
+   * independent switches: the Ask module switch (ask.features) governs the
+   * door itself - turning Ask off in Settings > Ask stops POST /ai/ask too,
+   * not only the panel, with the one 403. The AI model gate (AI mode not
+   * off, the AI ask feature switch on, the ai view right) governs only the
+   * model path: while it is closed an unanchored, unscoped question still
+   * gets the deterministic Ask answer from the one engine (no record
+   * reader, no semantic index, no model call), exactly as POST /ask
+   * answers while AI is off; an anchored/scoped/session question keeps the
+   * one 403, so no record is ever read for a caller the model gate
+   * refused. `strict` (training doors, which have no deterministic form)
+   * keeps the model gate as a hard 403. Returns the ask.features in force
+   * so the daily cap, question cap and audit follow the same settings as
+   * POST /ask.
    */
-  private async askGate(): Promise<AskCaps & { features: Record<string, unknown> }> {
+  private async askGate(strict = false): Promise<AskCaps & { features: Record<string, unknown>; model_allowed: boolean }> {
     const rows = await this.db.tx.$queryRaw<{ access: string; ask: boolean; can: boolean; f: Record<string, unknown> }[]>(
       Prisma.sql`SELECT ai_cfg() ->> 'access' AS access, coalesce((ai_cfg() -> 'features' ->> 'ask')::boolean, false) AS ask,
                         public.app_has_permission(public.app_actor(), 'ai', 'view') AS can,
                         public.ask_features() AS f`,
     );
     const g = rows[0];
-    if (!g || g.access === "off" || !g.ask || !g.can) throw problems.forbidden("action_forbidden", "This AI feature is switched off.");
+    if (!g) throw problems.forbidden("action_forbidden", "This AI feature is switched off.");
     const caps = resolveAskCaps(g.f);
     assertAskEnabled(caps);
-    return { ...caps, features: g.f };
+    const model_allowed = g.access !== "off" && g.ask && g.can;
+    if (strict && !model_allowed) throw problems.forbidden("action_forbidden", "This AI feature is switched off.");
+    return { ...caps, features: g.f, model_allowed };
   }
 
   /** The one Ask daily cap (ask.features.daily_questions_per_user; 0 = unlimited), counted on the
@@ -319,6 +331,48 @@ export class AiAskService {
     const askFeatures = await this.askGate();
     assertQuestionWithinCap(askFeatures, b.question);
     await this.checkDailyCap(askFeatures);
+    if (!askFeatures.model_allowed) {
+      // Deterministic fallback while AI is off / the ask switch is off /
+      // the caller holds no ai view: only an unanchored, unscoped,
+      // session-free question may take it, and it is answered by the one
+      // Ask engine's deterministic branch alone - this door reads no
+      // records, runs no semantic index and calls no model. Anything
+      // anchored, scoped or session-bound keeps the one 403.
+      const anchored = !!b.records?.length || !!b.session_id || !!b.semantic
+        || !!b.context?.project_id || !!b.context?.portfolio_id
+        || !!b.context?.selection?.length;
+      if (anchored) throw problems.forbidden("action_forbidden", "This AI feature is switched off.");
+      const engine = await this.askModule();
+      if (!engine) {
+        const text = "No sourced answer: the Ask engine is not available, and no model was called for this question.";
+        await this.auditAsk(askFeatures, { engine: "none", question: b.question, sources: 0, portfolio_id: null });
+        return {
+          id: null, text, can_execute: false, portfolio_id: null, sources: [],
+          bundle: buildBundle({
+            requestId: null, answer: text, records: [], context: b.context, state: {}, limit: 0, semantic: false,
+            clarification: null, proposalsEnabled: false, hasSession: false,
+          }),
+        };
+      }
+      const answer = await engine.answerQuestion(
+        auth,
+        { question: b.question, context: b.context ? { surface: b.context.surface, selection: [], filters: b.context.filters ?? {} } : null },
+        askFeatures.features,
+        true,
+        { door: "ai-ask" },
+      );
+      return {
+        id: null,
+        text: answer.text,
+        can_execute: false,
+        portfolio_id: answer.portfolio_id,
+        sources: (answer.sources ?? []).map((s) => ({ entity: s.entity, id: s.id, display: s.display, href: s.href })),
+        bundle: buildBundle({
+          requestId: null, answer: answer.text, records: [], context: b.context, state: {}, limit: 0, semantic: false,
+          clarification: null, proposalsEnabled: false, hasSession: false,
+        }),
+      };
+    }
     const tuning = await this.ai.askSettings();
     const mem = await this.memoryCfg();
     let session: AskSession | null = null;

@@ -633,6 +633,15 @@ export class AskService extends DoorService {
       } catch (e) {
         // A cost-cap refusal (429) is the cap speaking, not an engine failure: pass it on.
         if (e instanceof ProblemException && e.getStatus() === 429) throw e;
+        // A model-gate refusal (403: AI off, ask switch off, no ai view, or
+        // local_only with no local provider) answers deterministically:
+        // the honest 'none' result, no model called, can_execute=false.
+        // The external-isolation 403 is never masked.
+        if (e instanceof ProblemException && e.getStatus() === 403
+          && !String(e.opts.detail ?? '').startsWith('AI/Ask is internal only')) {
+          await this.syslog.write('info', 'ask_query', askAuditContext(resolveAskCaps(f), 'ask', 'none', { question, portfolio_id: portfolioId }), auth.user.id);
+          return { engine: 'none', resolved: { engine: 'none' }, confirm_query: f.confirm_query !== false, can_execute: false, portfolio_id: portfolioId, hints: ['model_gate_closed'], text: 'No sourced answer: the model is not available (AI is switched off or restricted to local-only with no local provider), and no model was called for this question.' };
+        }
         throw new ProblemException(503, 'ask_model_unavailable', { detail: 'The AI engine did not answer with a reliable query. Try again, or ask a simpler question.' });
       }
       if (reply.kind === 'none') {
@@ -892,7 +901,30 @@ export class AskService extends DoorService {
     const citedValues = [read.records.length, ...read.records.flatMap((r) => r.fields
       .map((fld) => (typeof fld.value === 'number' ? fld.value : Number(fld.value)))
       .filter((n) => Number.isFinite(n)))];
-    const reply = await ai.runFeature('ask', lines.join('\n'), citedValues, read.records.map((r) => r.kind), { portfolio_id: portfolioId });
+    let reply: { id: string; text: string };
+    try {
+      reply = await ai.runFeature('ask', lines.join('\n'), citedValues, read.records.map((r) => r.kind), { portfolio_id: portfolioId });
+    } catch (e) {
+      // Model-gate refusal is not an engine failure: AI switched off, the
+      // ask feature switch off, no ai view, privacy local_only with no
+      // local provider in the routing order, the platform gate, or the
+      // hard cost cap (429). The deterministic branch above already
+      // answered what it could without a model; a free-form question gets
+      // the sourced 'none' sentence on every door (POST /ask, POST
+      // /ai/ask, Connect Ask) - never a bare 403 and never a model call.
+      // The external-isolation refusal is never masked: it stays the one
+      // 403 (unreachable here, refused at the engine entry, kept explicit).
+      const detail = e instanceof ProblemException ? String(e.opts.detail ?? '') : '';
+      const gateRefusal = e instanceof ProblemException
+        && (e.getStatus() === 403 || e.getStatus() === 429)
+        && !detail.startsWith('AI/Ask is internal only');
+      if (!gateRefusal) throw e;
+      const text = lang === 'ar'
+        ? 'لا توجد إجابة موثقة: النموذج غير متاح حالياً (الذكاء الاصطناعي متوقف أو مقيد محلياً بلا مزود محلي أو بلغ حد التكلفة)، ولم يُستدعَ أي نموذج لهذا السؤال.'
+        : 'No sourced answer: the model is not available (AI is switched off, restricted to local-only with no local provider, or at its cost cap), and no model was called for this question.';
+      await audit('none', 0);
+      return { id: 'ask-none', text, sources: [], citations: [], engine: 'none', caps, portfolio_id: portfolioId, can_execute: false, records_read: [], bundle: this.bundle('none', question, {}, f, input.context ?? null, text) };
+    }
     // Server citation verification is unconditional (8308): a citation naming a record that was
     // not read is stripped whatever require_citations says, and only cited records are returned
     // as sources/citations. require_citations only decides whether the prompt demands citations.

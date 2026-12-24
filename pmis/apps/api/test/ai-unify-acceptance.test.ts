@@ -14,6 +14,9 @@ import {
 } from '../src/ai/ai-platform';
 import { redactSensitive, verifyCitations } from '../src/ask/ai-interface';
 import { ASK_DOORS, askAuditContext, assertAskInternalCaller, filterToAskPortfolioScope, filterToAskProjectScope, resolveAskCaps } from '../src/ask/ask-contract';
+import { AiAskService } from '../src/ai/ai-ask.service';
+import { AskService } from '../src/ask/ask.service';
+import { ProblemException } from '../src/common/problem';
 
 describe('external isolation: contractors/vendors blocked on every door', () => {
   it('refuses every external role before any model call', () => {
@@ -244,5 +247,169 @@ describe('portfolio_id audit on every Ask door (item 131)', () => {
   it('records outside the portfolio never pass the scope filter', () => {
     const records = [{ kind: 'sites', id: 's1' }, { kind: 'sites', id: 's2' }, { kind: 'companies', id: 'c1' }];
     expect(filterToAskPortfolioScope(records, new Set(['site:s1']))).toEqual([{ kind: 'sites', id: 's1' }]);
+  });
+});
+
+/**
+ * Door-level acceptance (items 130-139): the three doors' actual behaviour
+ * while the model gate is closed - AI off, ask switch off, no ai view,
+ * local_only with no local provider, cost cap - plus external isolation
+ * and fail-closed caller verification. Services run against mocked doors;
+ * no model, reader or queue may be reached on a refused path.
+ */
+
+describe('door behaviour: POST /ai/ask deterministic fallback while the model gate is closed', () => {
+  const sqlText = (arg: unknown): string =>
+    Array.isArray(arg) ? arg.join('?') : String((arg as { sql?: string }).sql ?? '');
+  const makeDoor = (gate: { access: string; ask: boolean; can: boolean; enabled?: boolean; roles?: string[] }) => {
+    const engineCalls: unknown[][] = [];
+    const engine = {
+      answerQuestion: async (...args: unknown[]) => {
+        engineCalls.push(args);
+        return {
+          id: 'ask-count', text: 'Deterministic answer.', engine: 'count', portfolio_id: null,
+          can_execute: false as const, sources: [], records_read: [],
+        };
+      },
+    };
+    const db = {
+      tx: {
+        $queryRaw: async (arg: unknown) => {
+          const sql = sqlText(arg);
+          if (sql.includes('user_role_assignments')) return [{ actor: 'u1', roles: gate.roles ?? ['project_manager'] }];
+          if (sql.includes('app_has_permission')) {
+            return [{ access: gate.access, ask: gate.ask, can: gate.can, f: { enabled: gate.enabled !== false, daily_questions_per_user: 0, audit_all: false } }];
+          }
+          throw new Error(`unexpected query: ${sql}`);
+        },
+        $executeRaw: async () => 1,
+      },
+    };
+    const reader = {
+      visibleRecords: async () => { throw new Error('reader reached'); },
+      askRecords: async () => { throw new Error('reader reached'); },
+      openRecords: async () => { throw new Error('reader reached'); },
+    };
+    const svc = new AiAskService(reader as never, {} as never, db as never, { get: () => engine } as never);
+    return { svc, engineCalls };
+  };
+  const auth = { user: { id: 'u1' }, state: {} } as never;
+
+  it.each([
+    ['AI switched off', { access: 'off', ask: true, can: true }],
+    ['ask feature switch off', { access: 'on', ask: false, can: true }],
+    ['no ai view right', { access: 'on', ask: true, can: false }],
+  ])('%s: unanchored question answers deterministically, can_execute=false, no reader/model', async (_name, gate) => {
+    const { svc, engineCalls } = makeDoor(gate);
+    const out = await svc.ask(auth, { question: 'How many sites are there?' });
+    expect(out.text).toBe('Deterministic answer.');
+    expect(out.can_execute).toBe(false);
+    expect(out.id).toBeNull();
+    expect(engineCalls).toHaveLength(1);
+    // No pre-read records ride the fallback: the deterministic branch alone answers.
+    expect((engineCalls[0]![4] as { preReadRecords?: unknown }).preReadRecords).toBeUndefined();
+    expect((engineCalls[0]![4] as { door?: string }).door).toBe('ai-ask');
+  });
+
+  it('AI off: an anchored question keeps the one 403 and never reaches the engine or reader', async () => {
+    const { svc, engineCalls } = makeDoor({ access: 'off', ask: true, can: true });
+    await expect(svc.ask(auth, {
+      question: 'Describe this.', records: [{ kind: 'company', id: 'c1' }],
+    })).rejects.toMatchObject({ code: 'action_forbidden' });
+    expect(engineCalls).toHaveLength(0);
+  });
+
+  it('Ask module switch off stops the door itself with 403, deterministic included', async () => {
+    const { svc, engineCalls } = makeDoor({ access: 'on', ask: true, can: true, enabled: false });
+    await expect(svc.ask(auth, { question: 'How many sites are there?' }))
+      .rejects.toMatchObject({ code: 'action_forbidden' });
+    expect(engineCalls).toHaveLength(0);
+  });
+
+  it('external caller is refused at the door entry, before gate, fallback or engine', async () => {
+    const { svc, engineCalls } = makeDoor({ access: 'off', ask: true, can: true, roles: ['contractor'] });
+    await expect(svc.ask(auth, { question: 'How many sites are there?' }))
+      .rejects.toMatchObject({ code: 'action_forbidden' });
+    expect(engineCalls).toHaveLength(0);
+  });
+});
+
+describe('door behaviour: the one engine converts model-gate refusals to the deterministic none', () => {
+  const sqlText = (arg: unknown): string =>
+    Array.isArray(arg) ? arg.join('?') : String((arg as { sql?: string }).sql ?? '');
+  const makeEngine = (opts: { roles?: string[]; runFeature: () => Promise<{ id: string; text: string }> }) => {
+    const audits: unknown[] = [];
+    const db = {
+      tx: {
+        $queryRaw: async (arg: unknown) => {
+          const sql = sqlText(arg);
+          if (sql.includes('user_role_assignments')) return [{ actor: 'u1', roles: opts.roles ?? ['project_manager'] }];
+          throw new Error(`unexpected query: ${sql}`);
+        },
+      },
+    };
+    const search = {
+      search: async () => ({ groups: [{ type: 'company', items: [{ id: 'c1', title: 'Acme', subtitle: 'vendor', href: '/companies/c1' }] }] }),
+    };
+    const syslog = { write: async (...args: unknown[]) => { audits.push(args); } };
+    const fakeAi = {
+      askSettings: async () => ({ max_records: 20, max_answer_chars: 8000, allow_unanchored: true, scope_kinds: [], temperature: 0.2, system_prompt_extra: '' }),
+      assertCostHeadroom: async () => undefined,
+      runFeature: opts.runFeature,
+    };
+    const svc = new AskService(
+      db as never, {} as never, {} as never, {} as never, {} as never,
+      {} as never, search as never, syslog as never, { get: () => fakeAi } as never,
+    );
+    return { svc, audits };
+  };
+  const auth = { user: { id: 'u1' }, state: {} } as never;
+  const features = { enabled: true, daily_questions_per_user: 0, audit_all: false, require_citations: true, answer_language: 'en' };
+  const anchored = { question: 'Describe this company.', records: [{ kind: 'company', id: 'c1' }] };
+
+  it.each([
+    ['local_only with no local provider', new ProblemException(403, 'action_forbidden', { detail: 'The external provider is not allowed for this feature and no local provider is in the routing order.' })],
+    ['AI switched off', new ProblemException(403, 'action_forbidden', { detail: 'AI is switched off.' })],
+    ['hard cost cap', new ProblemException(429, 'rate_limited', { detail: 'AI daily cost hard cap is reached.' })],
+  ])('%s: sourced none answer, can_execute=false, audited, no bare gate throw', async (_name, refusal) => {
+    const { svc, audits } = makeEngine({ runFeature: async () => { throw refusal; } });
+    const out = await svc.answerQuestion(auth, anchored, features as never, true, { door: 'ask' });
+    expect(out.engine).toBe('none');
+    expect(out.can_execute).toBe(false);
+    expect(out.text).toContain('no model was called');
+    expect(out.sources).toEqual([]);
+    expect(audits.length).toBeGreaterThan(0);
+  });
+
+  it('the external-isolation 403 is never masked as a fallback', async () => {
+    const { svc } = makeEngine({
+      runFeature: async () => {
+        throw new ProblemException(403, 'action_forbidden', { detail: 'AI/Ask is internal only; contractor, vendor and guest access are refused at the gateway' });
+      },
+    });
+    await expect(svc.answerQuestion(auth, anchored, features as never, true, { door: 'ask' }))
+      .rejects.toMatchObject({ code: 'action_forbidden' });
+  });
+
+  it('external caller is refused at the engine entry, before deterministic or model paths', async () => {
+    let modelReached = false;
+    const { svc } = makeEngine({
+      roles: ['vendor'],
+      runFeature: async () => { modelReached = true; return { id: 'x', text: 'ok' }; },
+    });
+    await expect(svc.answerQuestion(auth, { question: 'How many sites are there?' }, features as never, true, { door: 'connect-ask' }))
+      .rejects.toMatchObject({ code: 'action_forbidden' });
+    expect(modelReached).toBe(false);
+  });
+
+  it('fail-closed: an unresolvable caller context refuses, never passes (ai.service canary)', () => {
+    const src = readFileSync(join(srcRoot, 'ai/ai.service.ts'), 'utf8');
+    const gate = src.slice(src.indexOf('private async assertInternalCaller'), src.indexOf('async runEmbeddings'));
+    expect(gate).toContain('if (!caller) throw new ProblemException(403');
+    expect(gate).toContain('externalPartyRefusal({ roles: caller.roles })');
+    // The typed model gate runs inside runFeature before keys are read.
+    const run = src.slice(src.indexOf('async runFeature('));
+    expect(run.indexOf('assertFeatureOn(feature)')).toBeGreaterThan(-1);
+    expect(run.indexOf('assertFeatureOn(feature)')).toBeLessThan(run.indexOf('this.connection()'));
   });
 });
