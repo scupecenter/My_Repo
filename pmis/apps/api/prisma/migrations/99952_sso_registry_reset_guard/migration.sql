@@ -1,5 +1,5 @@
--- 99971_sso_registry_reset_guard (#4058 completion): late binding for the SSO carrier.
--- Mirror: db/sql/99971_sso_registry_reset_guard.sql (kept byte-identical).
+-- 99952_sso_registry_reset_guard (#4058 completion): late binding for the SSO carrier.
+-- Mirror: db/sql/99952_sso_registry_reset_guard.sql (kept byte-identical).
 --   1. Registry declaration for invitations.allowed_domains (seeded by 9632 before the 9639
 --      settings registry in lexicographic order), owner door admin_set_inv_domains.
 --   2. sso_identity_lookup is a definer door: never EXECUTE-able by PUBLIC.
