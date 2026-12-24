@@ -214,3 +214,43 @@ DO $$ BEGIN
     EXECUTE 'GRANT EXECUTE ON FUNCTION public.automation_event_coverage_json() TO sham_app';
   END IF;
 END $$;
+
+-- Intake audit/defaults hygiene (same occurrence, one audit; event audits are
+-- not value audits): automation_settings_changed writes an audit row on
+-- entity_type 'setting' during the settings INSERT, before the value audit,
+-- so settings_defaults_json() must not take it as the shipped-value basis;
+-- and a redelivered occurrence dispatched again (outbox toggled between
+-- deliveries) must not write a second automation_event_emit audit row.
+-- Both functions are patched in place (0361 pattern); anchors are exact and
+-- a missing anchor fails the migration loudly instead of silently skipping.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.settings_defaults_json()'::regprocedure);
+  IF position('automation_settings_changed' IN def) = 0 THEN
+    IF position('a.entity_type = ''setting'' AND a.entity_id = e.key' IN def) = 0 THEN
+      RAISE EXCEPTION 'settings_defaults_json: setting audit anchor was not found';
+    END IF;
+    def := replace(def, 'a.entity_type = ''setting'' AND a.entity_id = e.key',
+      'a.entity_type = ''setting'' AND a.entity_id = e.key AND a.action <> ''automation_settings_changed''');
+    def := replace(def, 'SELECT entity_id FROM public.audit_log WHERE entity_type = ''setting''',
+      'SELECT entity_id FROM public.audit_log WHERE entity_type = ''setting'' AND action <> ''automation_settings_changed''');
+    EXECUTE def;
+  END IF;
+  def := pg_get_functiondef('public.automation_emit_dispatch(text,text,jsonb,text)'::regprocedure);
+  IF position('''occurrence'', v_period_key' IN def) = 0 THEN
+    IF position('jsonb_build_object(''source'', p_source, ''event'', p_event, ''target'', v_target, ''flows'', flows_n' IN def) = 0 THEN
+      RAISE EXCEPTION 'automation_emit_dispatch: emit audit anchor was not found';
+    END IF;
+    def := replace(def,
+      'IF flows_n > 0 THEN' || chr(10) || '    PERFORM public.log_audit_write(''automation_event_emit''',
+      'IF flows_n > 0 AND NOT EXISTS (SELECT 1 FROM public.audit_log al WHERE al.action = ''automation_event_emit'' AND al.after ->> ''occurrence'' = v_period_key AND al.after ->> ''target'' = v_target) THEN' || chr(10) || '    PERFORM public.log_audit_write(''automation_event_emit''');
+    def := replace(def,
+      'jsonb_build_object(''source'', p_source, ''event'', p_event, ''target'', v_target, ''flows'', flows_n',
+      'jsonb_build_object(''source'', p_source, ''event'', p_event, ''target'', v_target, ''occurrence'', v_period_key, ''flows'', flows_n');
+    IF position('NOT EXISTS (SELECT 1 FROM public.audit_log al' IN def) = 0 THEN
+      RAISE EXCEPTION 'automation_emit_dispatch: emit audit guard anchor was not found';
+    END IF;
+    EXECUTE def;
+  END IF;
+END $$;
