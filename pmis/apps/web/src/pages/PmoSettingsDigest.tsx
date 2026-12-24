@@ -5,6 +5,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { diffConfig } from '@/lib/configDiff';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { fmtDateTime } from '@/lib/time';
 
 const SIGN = { added: '+', removed: '-', changed: '~' } as const;
@@ -50,6 +51,12 @@ export function PmoSettingsDigest() {
   };
   return (
     <div className="space-y-4" data-testid="page-pmo-digest">
+      {/* Decision 11: the digest settings draft is asked about before the user leaves (Save asks for the reason) */}
+      <UnsavedGuard scope="settings" dirty={!!form} needsReason label={t('pmoDigest.settings_title')}
+        onSave={(reason) => (!v || badRecipients.length > 0 ? false : new Promise<boolean>((res) => {
+          save.mutate({ input: { enabled: v.enabled, day: v.day, time: v.time, channel: v.channel, recipients: v.recipients, unsubscribed: v.unsubscribed, reason }, version: saved?.version ?? 1 },
+            { onSuccess: () => { setForm(null); res(true); }, onError: () => res(false) });
+        }))} />
       <div>
         <h1 className="text-2xl font-bold">{t('pmoDigest.title')}</h1>
         <p className="text-sm text-mute">{t('pmoDigest.note')}</p>
