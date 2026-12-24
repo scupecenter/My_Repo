@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { requestPinnedHttpsBody, resolveWebhookUrl } from '../outbound.service';
+import { requestPinnedHttpsBody, resolveWebhookUrl } from '../pinned-https';
 
 /**
  * Generic OAuth 2.0 authorization-code + PKCE engine (migration 9991), shared

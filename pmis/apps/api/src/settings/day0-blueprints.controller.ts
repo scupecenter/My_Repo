@@ -1,26 +1,22 @@
 import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Res } from '@nestjs/common';
 import type { Response } from 'express';
-import { etagHeader } from '../common/etag';
+import { EtagController } from '../platform/etag.controller';
 import { Day0BlueprintsService } from './day0-blueprints.service';
 
 /** Settings > Client Setup > Day-0 wizard (contract 0.15.99980, migration 99980). Admin only. */
 @Controller('settings/client-setup/day0')
-export class Day0WizardController {
-  constructor(private readonly svc: Day0BlueprintsService) {}
+export class Day0WizardController extends EtagController<Day0BlueprintsService> {
+  constructor(svc: Day0BlueprintsService) { super(svc); }
 
   @Get('settings')
-  async getSettings(@Res({ passthrough: true }) res: Response) {
-    const r = await this.svc.getDay0Settings();
-    res.setHeader('ETag', etagHeader(r.version));
-    return r;
+  getSettings(@Res({ passthrough: true }) res: Response) {
+    return this.withEtag(res, this.svc.getDay0Settings());
   }
 
   @Put('settings')
-  async putSettings(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown,
+  putSettings(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown,
     @Res({ passthrough: true }) res: Response) {
-    const r = await this.svc.putDay0Settings(ifMatch, body);
-    res.setHeader('ETag', etagHeader(r.version));
-    return r;
+    return this.withEtag(res, this.svc.putDay0Settings(ifMatch, body));
   }
 
   @Get()
@@ -43,22 +39,18 @@ export class Day0WizardController {
 
 /** Settings > Alerts > Sector blueprints (contract 0.15.99980, migration 99980). Admin only, off by default. */
 @Controller('settings/automation-blueprints')
-export class SectorBlueprintsController {
-  constructor(private readonly svc: Day0BlueprintsService) {}
+export class SectorBlueprintsController extends EtagController<Day0BlueprintsService> {
+  constructor(svc: Day0BlueprintsService) { super(svc); }
 
   @Get('settings')
-  async getSettings(@Res({ passthrough: true }) res: Response) {
-    const r = await this.svc.getBlueprintSettings();
-    res.setHeader('ETag', etagHeader(r.version));
-    return r;
+  getSettings(@Res({ passthrough: true }) res: Response) {
+    return this.withEtag(res, this.svc.getBlueprintSettings());
   }
 
   @Put('settings')
-  async putSettings(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown,
+  putSettings(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown,
     @Res({ passthrough: true }) res: Response) {
-    const r = await this.svc.putBlueprintSettings(ifMatch, body);
-    res.setHeader('ETag', etagHeader(r.version));
-    return r;
+    return this.withEtag(res, this.svc.putBlueprintSettings(ifMatch, body));
   }
 
   @Get()

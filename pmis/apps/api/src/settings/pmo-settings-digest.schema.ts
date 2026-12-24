@@ -27,7 +27,3 @@ export const pmoDigestSettingsSchema = z.object({
   unsubscribed: z.array(z.string().uuid()).max(200),
   reason: z.string().trim().min(3).max(1000),
 }).strict();
-
-export type PmoDigestQuery = z.infer<typeof pmoDigestQuerySchema>;
-export type PmoDigestSend = z.infer<typeof pmoDigestSendSchema>;
-export type PmoDigestSettings = z.infer<typeof pmoDigestSettingsSchema>;

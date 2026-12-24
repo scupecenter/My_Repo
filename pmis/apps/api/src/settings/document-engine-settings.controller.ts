@@ -4,7 +4,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { StepUpService } from '../auth/step-up.service';
 import { etagHeader } from '../common/etag';
-import { DocumentEngineService } from '../document-engine/document-engine.service';
+import { DocumentEngineService } from '../document-lifecycle/document-engine.service';
 
 /**
  * Settings > Data > Document engine (item 05, migration 12703): the complete

@@ -16,7 +16,7 @@
 import { request as httpsRequest } from 'node:https';
 import { randomUUID } from 'node:crypto';
 import { isIP, type LookupFunction } from 'node:net';
-import { isBlockedAddress } from '../integrations/outbound.service';
+import { isBlockedAddress } from '../integrations/pinned-https';
 
 export interface MailboxAccountShape {
   id: string;

@@ -49,7 +49,7 @@ flowchart TB
     nmsproject["MS Project and P6 sync<br/>open #3886"]
     nidentity["Single SSO stack: Entra, OIDC, SAML, SCIM<br/>open #4058"]
     nai_providers["AI provider adapters<br/>open #4056"]
-    nask["AI/Ask governance and cost caps<br/>open #4059"]
+    nask["AI/Ask governance and cost caps<br/>merged"]
     nmobile["Mobile signed release via App Marketplace<br/>open #4066"]
     nnotifications["Notifications central unit, retention and archive policy<br/>merged"]
     nsettings["Settings gateway, one owner per setting<br/>merged"]
@@ -111,7 +111,7 @@ flowchart TB
 | Connect, notifications, AI, settings | MS Project and P6 sync | open | #3886 |
 | Connect, notifications, AI, settings | Single SSO stack: Entra, OIDC, SAML, SCIM | open | #4058 |
 | Connect, notifications, AI, settings | AI provider adapters | open | #4056 |
-| Connect, notifications, AI, settings | AI/Ask governance and cost caps | open | #4059 |
+| Connect, notifications, AI, settings | AI/Ask governance and cost caps | merged | - |
 | Connect, notifications, AI, settings | Mobile signed release via App Marketplace | open | #4066 |
 | Connect, notifications, AI, settings | Notifications central unit, retention and archive policy | merged | - |
 | Connect, notifications, AI, settings | Settings gateway, one owner per setting | merged | #3977 |
@@ -139,4 +139,4 @@ flowchart TB
 | Platform and data | Behaviour tests, coverage, dead-code and giant-file gates | open | #3744 |
 | Platform and data | Unified packages, lockfiles and Dependabot coverage | open | #849 |
 
-Components: 53 (25 merged, 28 open).
+Components: 53 (26 merged, 27 open).

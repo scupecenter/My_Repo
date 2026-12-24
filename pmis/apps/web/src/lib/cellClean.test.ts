@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { cleanCell, closest, fold, likeness, parseDay, toLatinDigits, type CleanOpts, type Cleaned, type Fix, type FixKind, type WizCol } from './cellClean';
 import type { PasteEdit } from './tablePaste';
 
-/** E4: the web copy of the one cell-cleaning source (byte-identical to apps/api/src/templates/cell-clean.ts). */
+/** E4: the one cell-cleaning source (lib/cellClean). */
 const WHY: CleanOpts = { whitespace: true, dates: true, lists: true };
 
 describe('cellClean', () => {
@@ -23,5 +23,9 @@ describe('cellClean', () => {
     expect(closest('in progres', ['In progress'])[0]?.option).toBe('In progress');
     const edit: PasteEdit = { input: 'list', initial: '', options: [{ value: 'in_progress', label: 'In progress' }] };
     expect(edit.options).toHaveLength(1);
+  });
+  it('normalises yes/no words', () => {
+    expect(cleanCell({ code: 'c', header: 'c', type: 'yes_no', kind: 'yes_no' }, 'نعم', WHY).value).toBe('Yes');
+    expect(cleanCell({ code: 'c', header: 'c', type: 'yes_no', kind: 'yes_no' }, 'maybe', WHY).unmatched).toBe(true);
   });
 });

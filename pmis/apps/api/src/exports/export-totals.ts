@@ -6,7 +6,7 @@
  * without a view right contributes nothing). A full or partial Master export never carries the
  * block: that file is read back as data.
  */
-export const EXPORT_TOTAL_FNS = ['sum', 'avg', 'count', 'min', 'max'] as const;
+const EXPORT_TOTAL_FNS = ['sum', 'avg', 'count', 'min', 'max'] as const;
 export type ExportTotalFn = (typeof EXPORT_TOTAL_FNS)[number];
 
 export const EXPORT_TOTALS_SCOPE = 'Totals (over the exported filtered rows)';

@@ -53,5 +53,3 @@ export function redactString(line: string): string {
     .replace(KV_BARE, (_m, pre) => `${pre}${REDACTED}`);
 }
 
-/** 99985: the export door scrubs text payloads with the same rules as logs. */
-export const redactForExport = redactString;
