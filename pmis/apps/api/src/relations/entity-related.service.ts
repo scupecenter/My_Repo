@@ -200,14 +200,23 @@ export class EntityRelatedService {
     const docs = (where: Prisma.Sql) => Prisma.sql`SELECT 'document' AS grp, NULL::text AS register_key, x.region_id, false AS is_global, x.site_id::text AS site_id, x.id::text AS id,
         coalesce(dt.name_en, x.id::text) AS title, x.status::text AS state, '/sites/' || x.site_id::text || '?doc=' || x.id::text AS href
       FROM document_slots x JOIN document_types dt ON dt.id = x.doc_type_id WHERE ${where}`;
+    // daily_plan is not a register_records register (own daily_plans/daily_plan_rows
+    // tables), so it never appeared beside car_dispatcher/financial_advances
+    // register rows for the same site. Surface the plans containing the site;
+    // register_key 'daily_plan' routes permission/region checks to its module.
+    const plans = (siteId: string) => Prisma.sql`SELECT 'daily_plan' AS grp, 'daily_plan'::text AS register_key, p.region_id, false AS is_global, r.site_id::text AS site_id, p.id::text AS id,
+        'Daily Plan ' || p.plan_date::text AS title, CASE WHEN p.locked_at IS NULL THEN 'open' ELSE 'locked' END AS state,
+        '/my-work/daily-plan?date=' || p.plan_date::text AS href
+      FROM daily_plans p JOIN daily_plan_rows r ON r.plan_id = p.id AND NOT r.removed WHERE r.site_id = ${siteId}::uuid`;
     switch (kind) {
       case 'site':
-        parts.push(reg(Prisma.sql`r.site_id = ${id}::uuid`), tasks(Prisma.sql`t.site_id = ${id}::uuid`), snags(Prisma.sql`s.site_id = ${id}::uuid`), docs(Prisma.sql`x.site_id = ${id}::uuid`),
+        parts.push(reg(Prisma.sql`r.site_id = ${id}::uuid`), tasks(Prisma.sql`t.site_id = ${id}::uuid`), snags(Prisma.sql`s.site_id = ${id}::uuid`), docs(Prisma.sql`x.site_id = ${id}::uuid`), plans(id),
           Prisma.sql`SELECT 'warehouse_movement' AS grp, NULL::text AS register_key, m.region_id, m.is_global, m.site_id::text AS site_id, m.id::text AS id, m.record_type || ' ' || m.id::text AS title, m.status AS state,
             '/warehouse?movement=' || m.id::text AS href FROM wh_movements m WHERE m.site_id = ${id}::uuid`);
         break;
       case 'task':
         parts.push(reg(Prisma.sql`r.task_id = ${id}::uuid`), snags(Prisma.sql`s.task_id = ${id}::uuid`), docs(Prisma.sql`x.task_id = ${id}::uuid`));
+        if (a.site_id) parts.push(plans(a.site_id));
         break;
       case 'snag':
         if (a.task_id) parts.push(tasks(Prisma.sql`t.id = ${a.task_id}::uuid`));
