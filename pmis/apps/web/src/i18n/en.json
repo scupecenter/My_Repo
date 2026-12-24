@@ -16073,6 +16073,14 @@
     "manual_delete_reason_label": "Reason for deleting a manual link"
   },
   "related": {
+    "impact_title": "Relationship & trigger impact",
+    "impact_depth": "Depth",
+    "impact_field": "Field to trace",
+    "impact_value": "Proposed value",
+    "impact_summary": "{{paths}} paths, {{triggers}} link triggers, {{flows}} automation flows",
+    "impact_truncated": "(capped)",
+    "impact_enabled": "enabled",
+    "impact_disabled": "disabled",
     "new_linked": "New {{register}} linked to this record",
     "open": "Related",
     "empty": "Nothing is linked to this record.",
