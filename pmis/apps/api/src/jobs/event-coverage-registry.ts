@@ -37,3 +37,25 @@ export const EVENT_COVERAGE_REGISTRY: EventCoverageUnit[] = [
 
 /** The engine sources the automation catalogue offers: exactly the registry. */
 export const EVENT_COVERAGE_SOURCES: string[] = EVENT_COVERAGE_REGISTRY.map((u) => u.source);
+
+/** Four responding engines, one deterministic order. Lower runs first; a later engine never overwrites an earlier proposal. */
+export const AUTOMATION_ENGINE_PRIORITY = [
+  { engine: 'link_triggers', priority: 10, writes: 'proposal_only' },
+  { engine: 'derive_rules', priority: 20, writes: 'derived_value' },
+  { engine: 'automation_flows', priority: 30, writes: 'action' },
+  { engine: 'alert_rules', priority: 40, writes: 'notification' },
+] as const;
+export type AutomationEngine = typeof AUTOMATION_ENGINE_PRIORITY[number]['engine'];
+export interface EngineReaction { engine: AutomationEngine; target: string; field?: string | null; value?: unknown; refId: string }
+export function resolveEngineConflicts(reactions: EngineReaction[]): { accepted: EngineReaction[]; suppressed: EngineReaction[] } {
+  const order = new Map(AUTOMATION_ENGINE_PRIORITY.map((e) => [e.engine, e.priority]));
+  const sorted = [...reactions].sort((a, b) => (order.get(a.engine)! - order.get(b.engine)!) || a.refId.localeCompare(b.refId));
+  const claimed = new Set<string>(); const accepted: EngineReaction[] = []; const suppressed: EngineReaction[] = [];
+  for (const r of sorted) {
+    const key = `${r.target}|${r.field ?? ''}`;
+    // Notifications do not claim a data field; every data-writing reaction claims target+field once.
+    if (r.engine !== 'alert_rules' && claimed.has(key)) suppressed.push(r);
+    else { accepted.push(r); if (r.engine !== 'alert_rules') claimed.add(key); }
+  }
+  return { accepted, suppressed };
+}

@@ -2,7 +2,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Client as PgClient } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { EVENT_COVERAGE_REGISTRY, EVENT_COVERAGE_SOURCES } from '../src/jobs/event-coverage-registry';
+import { EVENT_COVERAGE_REGISTRY, EVENT_COVERAGE_SOURCES, AUTOMATION_ENGINE_PRIORITY, resolveEngineConflicts } from '../src/jobs/event-coverage-registry';
 import { beginAs, startApp, superDb } from './helpers';
 import { type Actor, plainAdmin } from './wf-helpers';
 
@@ -121,5 +121,15 @@ describe('event coverage registry (99963)', () => {
     expect(rows.map((r: { source: string; event: string }) => [r.source, r.event]).sort()).toEqual(
       writes.map((w) => [w.source, w.event]).sort());
     expect(rows.every((r: { status: string }) => r.status === 'done')).toBe(true);
+  });
+  it('orders the four engines and suppresses conflicting data reactions', () => {
+    expect(AUTOMATION_ENGINE_PRIORITY.map((e) => e.engine)).toEqual(['link_triggers', 'derive_rules', 'automation_flows', 'alert_rules']);
+    const r = resolveEngineConflicts([
+      { engine: 'automation_flows', target: 'x', field: 'due', refId: 'f1' },
+      { engine: 'link_triggers', target: 'x', field: 'due', refId: 'l1' },
+      { engine: 'alert_rules', target: 'x', field: 'due', refId: 'a1' },
+    ]);
+    expect(r.accepted.map((x) => x.refId)).toEqual(['l1', 'a1']);
+    expect(r.suppressed.map((x) => x.refId)).toEqual(['f1']);
   });
 });
