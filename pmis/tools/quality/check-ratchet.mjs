@@ -27,13 +27,14 @@ const baseline = JSON.parse(readFileSync(join(here, 'ratchet-baseline.json'), 'u
 const problems = [];
 const notes = [];
 
-function check(label, measured, limit) {
+function check(label, measured, limit, details = []) {
   if (limit === undefined || limit === null || Number.isNaN(limit)) {
     problems.push(`${label}: no baseline limit in ratchet-baseline.json (a count with no limit must not pass silently)`);
   } else if (measured === undefined || measured === null || Number.isNaN(measured)) {
     problems.push(`${label}: not measured (missing or unparseable report value)`);
   } else if (measured > limit) {
-    problems.push(`${label}: measured=${measured} baseline=${limit} (new findings; fix them or, if a fix lowered another count, lower that baseline — never raise this one)`);
+    const named = details.length ? ` [${details.join('; ')}]` : '';
+    problems.push(`${label}: measured=${measured} baseline=${limit} (new findings; fix them or, if a fix lowered another count, lower that baseline — never raise this one)${named}`);
   } else {
     notes.push(`${label}: ${measured} <= baseline ${limit}${measured < limit ? ' (improved; lower the baseline in this pull request)' : ''}`);
   }
@@ -215,13 +216,20 @@ if (mode === '--sonar') {
     }
   }
   const knipCount = (key) => (knipIssues ?? []).reduce((n, issue) => n + (Array.isArray(issue[key]) ? issue[key].length : 0), 0);
+  // Name every finding of an over-baseline type (file:name) in the failure
+  // itself, so the check run annotation identifies what to fix without
+  // downloading the report artifact; counts and exit behaviour unchanged.
+  const knipDetails = (key) => (knipIssues ?? []).flatMap((issue) =>
+    (Array.isArray(issue[key]) ? issue[key] : []).map((item) =>
+      `${issue.file ?? 'unknown file'}:${item?.name ?? JSON.stringify(item)}`));
   for (const key of Object.keys(baseline.knip)) {
     if (key === 'suppressed') {
-      check('knip.suppressed', Array.isArray(knip?.suppressed) ? knip.suppressed.length : undefined, baseline.knip.suppressed);
+      check('knip.suppressed', Array.isArray(knip?.suppressed) ? knip.suppressed.length : undefined, baseline.knip.suppressed,
+        Array.isArray(knip?.suppressed) ? knip.suppressed.map((item) => item?.file ?? JSON.stringify(item)) : []);
     } else if (knipIssues && knipIssues.length > 0 && !reportedKeys.has(key)) {
       check(`knip.${key}`, undefined, baseline.knip[key]);
     } else {
-      check(`knip.${key}`, knipIssues ? knipCount(key) : undefined, baseline.knip[key]);
+      check(`knip.${key}`, knipIssues ? knipCount(key) : undefined, baseline.knip[key], knipDetails(key));
     }
   }
 
@@ -255,7 +263,12 @@ if (problems.length) {
     console.error(`- ${problem}`);
     // Surface each measured-vs-baseline problem as a workflow annotation so
     // the exact count is visible on the check run itself, not only in logs.
-    console.error(`::error::Ratchet gate: ${problem}`);
+    // The gate's own tests set RATCHET_ANNOTATIONS=0 for their fixture runs:
+    // fixture failures are expected there and must not pollute the real
+    // check run's annotations (exit code and problem list are unaffected).
+    if (process.env.RATCHET_ANNOTATIONS !== '0') {
+      console.error(`::error::Ratchet gate: ${problem}`);
+    }
   }
   process.exit(1);
 }
