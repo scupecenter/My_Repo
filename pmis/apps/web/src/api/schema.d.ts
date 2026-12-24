@@ -38214,7 +38214,7 @@ export interface paths {
         };
         /**
          * The depth profile of the live PMO type
-         * @description Returns the live PMO type and its depth profile: drill depth, variances, audit and record drill.
+         * @description Returns the live PMO type and its depth profile (drill depth, variances, audit and record drill).
          */
         get: operations["getReportVisibilityDepth"];
         put?: never;
