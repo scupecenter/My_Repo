@@ -67,8 +67,17 @@ permissions:
   id-token: write
 
 concurrency:
-  group: mobile-ios-${{ github.ref }}
-  cancel-in-progress: true
+  # Only a superseded pull-request build cancels. A main push or a
+  # dispatched build (signed, one-time build_token) must never be
+  # cancelled or superseded by a newer same-ref push: the xcode-27
+  # runner is scarce, so an iOS job can queue for minutes before a
+  # runner is acquired, and cancel-in-progress on the shared ref group
+  # killed it while queued (Actions annotation: "Canceling since a
+  # higher priority waiting request for mobile-ios-refs/pull/<n>/merge
+  # exists"). Non-PR runs therefore get a per-run group and always run
+  # to completion; they are paths-filtered and infrequent on main.
+  group: mobile-ios-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   ios:

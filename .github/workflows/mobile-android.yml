@@ -72,8 +72,14 @@ permissions:
   id-token: write
 
 concurrency:
-  group: mobile-android-${{ github.ref }}
-  cancel-in-progress: true
+  # Only a superseded pull-request build cancels. A main push or a
+  # dispatched build (signed, one-time build_token) must never be
+  # cancelled or superseded by a newer same-ref push, so non-PR runs
+  # get a per-run group and always run to completion; they are
+  # paths-filtered and infrequent on main. Same rule as mobile-ios,
+  # where the scarce xcode-27 runner made queued cancellations routine.
+  group: mobile-android-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   android:
