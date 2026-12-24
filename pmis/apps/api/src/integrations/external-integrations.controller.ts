@@ -126,7 +126,7 @@ export class TeamsWebhookController {
 }
 
 /**
- * The one Slack public door (migrations 99971 + 4268): signed Events API, interactions and the
+ * The one Slack public door (migrations 99965 + 4268): signed Events API, interactions and the
  * OAuth callback. A team with an enabled native workspace (FT-18: unfurl as the linked user,
  * create-from-message, assign-to-me) is handled by the native app; every other team goes to
  * the channel-chat kind (notify log, generic unfurl, captured interactions). One endpoint,

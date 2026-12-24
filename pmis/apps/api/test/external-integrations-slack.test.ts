@@ -33,7 +33,7 @@ vi.mock('../src/integrations/outbound.service', async (importOriginal) => {
 
 
 /**
- * Channel chat (migration 99971): activation only after the admin enters the data. Off by default,
+ * Channel chat (migration 99965): activation only after the admin enters the data. Off by default,
  * encrypted secret envelope never returned, OAuth with signed single-use state, connection test,
  * channels, threaded replies, signed inbound with dedup, decision events through the one notify
  * framework, and a queue the scheduler drains. The provider is faked in-process; no real keys.
@@ -120,7 +120,7 @@ function fakeProvider(opts: { authOk?: boolean; oauthOk?: boolean } = {}) {
   return { calls, restore: () => { fakeSlack.handler = null; } };
 }
 
-describe('channel chat integration (99971)', () => {
+describe('channel chat integration (99965)', () => {
   it('off refuses notify/test/channels/oauth; enabling names the missing channel and secret; the secret is never returned', async () => {
     const { api } = await adminApi(app, db);
     expect((await api.call('post', '/settings/integrations/external/slack/notify',

@@ -3,7 +3,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { SlackService } from '../integrations/slack.service';
 
-/** Slack workspaces, admin Settings > Integrations (native app, FT-18, migration 4268). The public events/interactions doors are the unified SlackWebhookController: a team with an enabled native workspace is handled here, every other team by the channel-chat kind (99971). */
+/** Slack workspaces, admin Settings > Integrations (native app, FT-18, migration 4268). The public events/interactions doors are the unified SlackWebhookController: a team with an enabled native workspace is handled here, every other team by the channel-chat kind (99965). */
 @Controller('settings/integrations/slack')
 export class SlackAdminController {
   constructor(private readonly svc: SlackService) {}

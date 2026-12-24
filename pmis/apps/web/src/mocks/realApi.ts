@@ -2000,7 +2000,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/integrations/outbound/deliveries/:id/requeue'],
   ['get', '/integration/circuits'],
   ['post', '/integration/circuits/:key/reset'],
-  // Contract 0.15.4268 (migration 4268; apps/api: integrations): the native Slack app admin doors (the public events/interactions door is listed with 0.15.99971 above).
+  // Contract 0.15.4268 (migration 4268; apps/api: integrations): the native Slack app admin doors (the public events/interactions door is listed with 0.15.99965 above).
   ['get', '/settings/integrations/slack'],
   ['post', '/settings/integrations/slack'],
   ['put', '/settings/integrations/slack/:id'],
@@ -2088,7 +2088,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/integrations/connections/:key/oauth/refresh'],
   ['post', '/integrations/oauth/callback'],
   ['get', '/integrations/oauth/callback'],
-  // Channel chat (migration 99971).
+  // Channel chat (migration 99965).
   ['post', '/settings/integrations/external/slack/notify'],
   ['post', '/settings/integrations/external/slack/test-message'],
   ['post', '/settings/integrations/external/slack/test-connection'],
