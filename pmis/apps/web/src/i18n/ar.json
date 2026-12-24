@@ -15741,8 +15741,6 @@
     "read": "مقروء",
     "matches": "{{count}} مطابقة"
   },
-<<<<<<< branch
-=======
   "settingsLive": {
     "expiry_registers": "{{on}} من {{total}} مصادر انتهاء مفعّلة",
     "retention_days": "سجل الأمان محفوظ {{days}} يومًا",
@@ -15762,7 +15760,6 @@
     "more_projects": "{{count}} مشاريع أخرى",
     "gates": "البوابات"
   },
->>>>>>> main
   "mywork_bulk": {
     "bar": "إجراءات جماعية على المهام المحددة",
     "selected": "تم تحديد {{count}}",

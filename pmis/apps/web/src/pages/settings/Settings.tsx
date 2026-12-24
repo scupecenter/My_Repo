@@ -198,10 +198,7 @@ import { RowWhereUsed } from './RowWhereUsed';
 import { ApprovalEngineSettings } from './ApprovalEngineSettings';
 import { ClientSetupMigrationImport } from './ClientSetupMigrationImport';
 import { ClientSetupChecklist } from './ClientSetupChecklist';
-<<<<<<< branch
-=======
 import { Day0Wizard, SectorBlueprints } from './Day0Blueprints';
->>>>>>> main
 import { CollapsibleGroupCard, MobileNavDrawer, ReadMark, SettingsSidebar } from './SettingsSidebar';
 import { markSectionRead, resolveSettingsHome, sanitizeSettingsSidebar, toggleCollapsed, useSaveSettingsSidebar, useSettingsSidebar } from '@/api/settingsSidebar';
 import type { SettingsSidebarPrefs, SettingsSearchMatchCounts } from '@/api/settingsSidebar';
@@ -287,12 +284,8 @@ function Layout() {
   const me = useMe(true);
   const { pathname } = useLocation();
   const { tabs: changedTabs } = useChangedSections();
-<<<<<<< branch
-  const tabs = (mode === 'basic' ? SETTINGS_TABS.filter((x) => !x.advanced) : SETTINGS_TABS).filter((tab) => tab.key !== 'security' || secVisible);
-=======
   const sysPrefs = useSettingsPrefs();
   const tabs = visibleSettingsTabs(mode, secVisible);
->>>>>>> main
   // C2-9: the sidebar state follows the user across devices; the mobile nav starts as a drawer (default).
   const sidebar = sanitizeSettingsSidebar(prefs.data?.settings_sidebar);
   const mobileCollapsed = sidebar.mobile_collapsed !== false;
@@ -348,11 +341,7 @@ function Layout() {
             </button>
           )}
           <div className={mobileCollapsed ? 'hidden space-y-3 md:block' : 'space-y-3'}>
-<<<<<<< branch
-            <SettingsSidebar tabs={tabs} countOf={countOf} changedTabs={changedTabs} />
-=======
             <SettingsSidebar tabs={tabs} countOf={countOf} changedTabs={sysPrefs.showChangedDots ? changedTabs : new Set<string>()} />
->>>>>>> main
             <button type="button" className="btn px-2 py-1 text-xs" data-testid="settings-mode-toggle" data-mode={mode} disabled={busy} aria-pressed={mode === 'advanced'} onClick={() => set(mode === 'basic' ? 'advanced' : 'basic')}>
               {t(mode === 'basic' ? 'settings.mode_show_advanced' : 'settings.mode_hide_advanced')}
             </button>
@@ -393,12 +382,8 @@ function TabFrame({ tab }: { tab: string }) {
   const sysPrefs = useSettingsPrefs();
   const def = SETTINGS_TABS.find((x) => x.key === tab);
   const sections = (def?.sections ?? []).filter((s) => !s.adminOnly || me.data?.is_system_admin);
-<<<<<<< branch
-  const section = useLocation().pathname.split('/')[4] ?? '';
-=======
   const location = useLocation();
   const section = location.pathname.split('/')[4] ?? '';
->>>>>>> main
   // C2-9: reading-position tracking — the section just opened is marked read and remembered as the last section
   // (best effort: a failed save never blocks the page, and an unchanged value is never sent again).
   const prefs = useSettingsSidebar();
@@ -415,9 +400,6 @@ function TabFrame({ tab }: { tab: string }) {
     save.mutate({ version: prefs.data.version, settings_sidebar: next });
   }, [id, prefs.data, save]);
   const read = sanitizeSettingsSidebar(prefs.data?.settings_sidebar).read ?? [];
-<<<<<<< branch
-  if (tab === 'security' && !secVisible) return <p className="card p-4 text-mute" data-testid="security-blocked">{t('settings.security_blocked')}</p>;
-=======
   useEffect(() => { if (section) writeLastSettingsSection(`${tab}/${section}`); }, [location.pathname, section, tab]);
   const deepKey = parseSettingHash(location.hash);
   if (tab === 'security' && !secVisible) {
@@ -428,7 +410,6 @@ function TabFrame({ tab }: { tab: string }) {
   // A deep link to a setting of a section this role may not open shows the no-access notice and never the setting or its value.
   const sectionDef = def?.sections.find((s) => s.key === section);
   if (deepKey && sectionDef?.adminOnly && me.data && !me.data.is_system_admin) return <SettingNoAccess />;
->>>>>>> main
   return (
     // The Security tab keeps its own controls exactly as they are: the redesign (switch look, banners, countdown) does not touch security settings.
     <div data-sui-skip={tab === 'security' ? '' : undefined} data-testid={`settings-frame-${tab}`} data-settings-section={section ? `${tab}/${section}` : tab} data-setting-key={sectionSettingKey(tab, section || null)}>
@@ -437,18 +418,11 @@ function TabFrame({ tab }: { tab: string }) {
           const sid = `${tab}/${s.key}`;
           return (
             <NavLink key={s.key} to={`/admin/settings/${tab}/${s.key}`} data-testid={`settings-section-${tab}-${s.key}`} className="sui-tab-link">
-<<<<<<< branch
-              {t(`settings.section_${tab}_${s.key}`)}{read.includes(sid) && <ReadMark label={t('settingsSidebar.read')} />}{changedSections.has(sid) && <span aria-label={t('settings.changed')} title={t('settings.changed')} data-testid={`settings-section-changed-${tab}-${s.key}`} className="ms-1 inline-block h-2 w-2 rounded-full bg-accent" />}{tab === 'screens' && s.key === 'interface' && <NewBadge feature="interface-settings" />}
-            </NavLink>
-          );
-        })}
-=======
               {t(`settings.section_${tab}_${s.key}`)}{read.includes(sid) && <ReadMark label={t('settingsSidebar.read')} />}{sysPrefs.showChangedDots && changedSections.has(sid) && <span aria-label={t('settings.changed')} title={t('settings.changed')} data-testid={`settings-section-changed-${tab}-${s.key}`} className="ms-1 inline-block h-2 w-2 rounded-full bg-accent" />}{tab === 'screens' && s.key === 'interface' && <NewBadge feature="interface-settings" />}
             </NavLink>
           );
         })}
         {section && <span className="ms-auto"><CopySettingLinkButton group={tab} section={section} /></span>}
->>>>>>> main
       </nav>
       {section && <span className="mb-3 flex flex-wrap items-start gap-2"><StarSection id={`${tab}/${section}`} /><CopySettingLinkButton group={tab} section={section} /></span>}
       <WhereUsed id={`${tab}/${section}`} />
@@ -467,65 +441,21 @@ function LegacyRedirect({ to }: { to: string }) {
   return <Navigate to={{ pathname: `/admin/settings/${path}`, search: search || (query ? `?${query}` : ''), hash }} replace />;
 }
 
-<<<<<<< branch
-/** The first page of Settings (review item 11): every tab with its sections, so nobody has to guess where a setting lives. System-admin-only sections are hidden from others. */
-=======
 /** All settings: every tab with its sections, grouped under its hub (Core, Experience, Administration, PMO) so the whole catalogue reads by function, not as one flat row. Every visible tab sits in exactly one hub; system-admin-only sections are hidden from others. */
->>>>>>> main
 function SettingsIndex({ matchCounts }: { matchCounts?: SettingsSearchMatchCounts }) {
   const { t } = useTranslation();
   const me = useMe(true);
   const secVisible = useSecurityVisible();
   const { mode } = useSettingsMode();
   const { sections: changedSections } = useChangedSections();
-<<<<<<< branch
-=======
   const values = useGroupValues();
   const sysPrefs = useSettingsPrefs();
->>>>>>> main
   // C2-9: each group folds; the search match counts (C2-2) ride on the folded groups so folding never hides results.
   const prefs = useSettingsSidebar();
   const save = useSaveSettingsSidebar();
   const sidebar = sanitizeSettingsSidebar(prefs.data?.settings_sidebar);
   const collapsed = sidebar.collapsed ?? [];
   const read = sidebar.read ?? [];
-<<<<<<< branch
-  return (
-    <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="settings-index">
-      {(mode === 'basic' ? SETTINGS_TABS.filter((x) => !x.advanced) : SETTINGS_TABS).filter((tab) => tab.key !== 'security' || secVisible).map((tab) => {
-        const sections = tab.sections.filter((s) => !s.adminOnly || me.data?.is_system_admin);
-        const isCollapsed = collapsed.includes(tab.key);
-        return (
-          <CollapsibleGroupCard
-            key={tab.key}
-            id={tab.key}
-            testIdPrefix="settings-index"
-            title={t(`settings.tab_${tab.key}`)}
-            description={t(`settings.index_${tab.key}`)}
-            matchCount={matchCounts?.[tab.key]}
-            collapsed={isCollapsed}
-            onToggle={() => {
-              if (!prefs.data || save.isPending) return;
-              save.mutate({ version: prefs.data.version, settings_sidebar: { ...sidebar, collapsed: toggleCollapsed(collapsed, tab.key) } });
-            }}
-          >
-            <h2 className="font-bold"><NavLink to={`/admin/settings/${tab.key}`} className="hover:underline">{t(`settings.tab_${tab.key}`)}</NavLink></h2>
-            {sections.length > 0 && (
-              <ul className="flex flex-wrap gap-1">
-                {sections.map((s) => {
-                  const sid = `${tab.key}/${s.key}`;
-                  return (
-                    <li key={s.key}>
-                      <NavLink to={`/admin/settings/${tab.key}/${s.key}`} data-testid={`settings-index-${tab.key}-${s.key}`} className="btn px-2 py-1 text-xs">
-                        {t(`settings.section_${tab.key}_${s.key}`)}{read.includes(sid) && <ReadMark label={t('settingsSidebar.read')} />}{changedSections.has(sid) && <span aria-label={t('settings.changed')} title={t('settings.changed')} data-testid={`settings-index-changed-${tab.key}-${s.key}`} className="ms-1 inline-block h-2 w-2 rounded-full bg-accent" />}
-                      </NavLink>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </CollapsibleGroupCard>
-=======
   const visible = visibleSettingsTabs(mode, secVisible);
   const isAdmin = !!me.data?.is_system_admin;
   // All settings, grouped by the functional hubs (Core, Experience, Administration, PMO): every tab card keeps its
@@ -583,7 +513,6 @@ function SettingsIndex({ matchCounts }: { matchCounts?: SettingsSearchMatchCount
               })}
             </div>
           </section>
->>>>>>> main
         );
       })}
     </div>
@@ -604,9 +533,6 @@ function SettingsHomeRedirect() {
     if (tab === 'security' && !secVisible) return false;
     return true;
   });
-<<<<<<< branch
-  return target ? <Navigate to={target} replace /> : <SettingsHome />;
-=======
   return target ? <Navigate to={target} replace /> : <DefaultSettingsRoute />;
 }
 
@@ -617,7 +543,6 @@ function DefaultSettingsRoute() {
   if (sysPrefs.defaultPage === 'last' && last) return <Navigate to={last} replace />;
   if (sysPrefs.defaultPage === 'all') return <Navigate to="all" replace />;
   return <SettingsHome />;
->>>>>>> main
 }
 
 /** Settings > Access: the People screens (Users, Roles, ...) listed with what each one holds. Each opens only for people who may open it. */

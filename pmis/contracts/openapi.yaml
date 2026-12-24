@@ -34631,8 +34631,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-<<<<<<< branch
-=======
   /settings/group-values:
     get:
       tags: [settings]
@@ -34693,7 +34691,6 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
->>>>>>> main
   /settings/ui-prefs:
     get:
       tags: [settings]

@@ -553,12 +553,9 @@ export const REAL_API_AUTH_USERS = [
   // C2-9 settings sidebar state (apps/api: settings; users.ui_prefs, no migration)
   ['get', '/settings/ui-prefs'],
   ['put', '/settings/ui-prefs'],
-<<<<<<< branch
-=======
   // C2-7 live values, impact and where-used (apps/api: settings)
   ['get', '/settings/group-values'],
   ['get', '/settings/where-used/:key'],
->>>>>>> main
   ['get', '/settings/scoped'],
   ['put', '/settings/scoped'],
   ['delete', '/settings/scoped'],

@@ -4,11 +4,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { checkIfMatch } from '../common/etag';
 import { problems } from '../common/problem';
 import { parse } from '../common/zod';
-<<<<<<< branch
-import { DbService } from '../db/db.service';
-=======
 import { DbCallService } from '../db/db-call.service';
->>>>>>> main
 import { putSettingsSidebarSchema } from './settings-sidebar.schema';
 import type { SettingsSidebarPrefs } from './ui-prefs';
 
@@ -46,17 +42,10 @@ export function sanitizeSettingsSidebar(raw: unknown): SettingsSidebarPrefs {
  */
 @Injectable()
 export class SettingsSidebarService {
-<<<<<<< branch
-  constructor(private readonly db: DbService) {}
-
-  private async current(auth: AuthContext): Promise<{ version: number; ui_prefs: Record<string, unknown> }> {
-    const rows = await this.db.tx.$queryRaw<{ version: number; ui_prefs: Record<string, unknown> }[]>(
-=======
   constructor(private readonly db: DbCallService) {}
 
   private async current(auth: AuthContext): Promise<{ version: number; ui_prefs: Record<string, unknown> }> {
     const rows = await this.db.rows<{ version: number; ui_prefs: Record<string, unknown> }>(
->>>>>>> main
       Prisma.sql`SELECT version, ui_prefs FROM users WHERE id = ${auth.user.id}::uuid`,
     );
     const row = rows[0];
@@ -76,11 +65,7 @@ export class SettingsSidebarService {
     const { version, ui_prefs } = await this.current(auth);
     checkIfMatch(ifMatch, version);
     const merged = { ...ui_prefs, settings_sidebar: body.settings_sidebar };
-<<<<<<< branch
-    await this.db.tx.$queryRaw`SELECT idm_update_own_profile(${JSON.stringify({ ui_prefs: merged })}::jsonb) AS n`;
-=======
     await this.db.rows(Prisma.sql`SELECT idm_update_own_profile(${JSON.stringify({ ui_prefs: merged })}::jsonb) AS n`);
->>>>>>> main
     return this.get(auth);
   }
 }

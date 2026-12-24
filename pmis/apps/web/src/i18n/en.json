@@ -15617,8 +15617,6 @@
     "read": "Read",
     "matches": "{{count}} matches"
   },
-<<<<<<< branch
-=======
   "settingsLive": {
     "expiry_registers": "{{on}} of {{total}} expiry sources on",
     "retention_days": "Security log kept {{days}} days",
@@ -15638,7 +15636,6 @@
     "more_projects": "{{count}} more projects",
     "gates": "Gates"
   },
->>>>>>> main
   "mywork_bulk": {
     "bar": "Bulk actions on selected tasks",
     "selected": "{{count}} selected",

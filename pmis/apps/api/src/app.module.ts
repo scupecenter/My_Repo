@@ -218,15 +218,12 @@ import { PmoTypeController } from './settings/pmo-type.controller';
 import { PmoTypeService } from './settings/pmo-type.service';
 import { SettingsSidebarController } from './settings/settings-sidebar.controller'; // C2-9 (own line)
 import { SettingsSidebarService } from './settings/settings-sidebar.service'; // C2-9 (own line)
-<<<<<<< branch
-=======
 import { SettingsLiveValuesController } from './settings/settings-live-values.controller'; // C2-7 (own line)
 import { SettingsLiveValuesService } from './settings/settings-live-values.service'; // C2-7 (own line)
 import { SettingsDefaultsController } from './settings/settings-defaults.controller';
 import { SettingsDefaultsService } from './settings/settings-defaults.service';
 import { SettingsSystemController } from './settings/settings-system.controller';
 import { SettingsSystemService } from './settings/settings-system.service';
->>>>>>> main
 import { GIS_AREA_CONTROLLERS, GIS_AREA_PROVIDERS } from './gis/gis-area.providers';
 import { WarrantyDefaultMonthsController } from './dashboard/warranty-default-months.controller';
 import { WarrantyDefaultMonthsService } from './dashboard/warranty-default-months.service';
@@ -590,12 +587,9 @@ GuestAccessController,
       SettingsEngineController, // 0.15.9640 (own line)
       PmoTypeController, // PMO-13 (own line)
       SettingsSidebarController, // C2-9 (own line)
-<<<<<<< branch
-=======
       SettingsDefaultsController, // 0.15.10181 (own line)
       SettingsSystemController, // 0.15.10182 (own line)
       SettingsLiveValuesController, // C2-7 (own line; after SETTINGS_CONTROLLERS literal where-used routes)
->>>>>>> main
       ...GIS_AREA_CONTROLLERS, // 2770 + 9635 + 12308 ISDP-08 (gis-area.providers)
       // 0.15.2772 (own line)
       PasskeyController, // S4
@@ -727,12 +721,9 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       SettingsEngineService, // 0.15.9640 (own line)
       PmoTypeService, // PMO-13 (own line)
       SettingsSidebarService, // C2-9 (own line)
-<<<<<<< branch
-=======
       SettingsLiveValuesService, // C2-7 (own line)
       SettingsDefaultsService, // 0.15.10181 (own line)
       SettingsSystemService, // 0.15.10182 (own line)
->>>>>>> main
       ...GIS_AREA_PROVIDERS, // 2770 + 9635 + 12308 (gis-area.providers)
       SchedulesService, // 0.15.2772 (own line)
       FileLimitsService, // 0.15.2771 (own line)
