@@ -34,9 +34,6 @@ export class SettingsChangesService {
     if (section !== null) filters.entity_prefix = section;
     if (q.exclude_mine) filters.exclude_actor_id = auth.user.id;
     if (decoded) { const [at, id] = decoded as [string, string]; filters.cursor_at = at; filters.cursor_id = id; }
-    // The section and exclude_mine filters run after the reader, so read a wider
-    // window when either is active or matching rows fall outside the first page.
-    const readerLimit = section !== null || q.exclude_mine ? Math.max(limit + 1, 1000) : limit + 1;
     const rawRows = await this.db.rows<{
       id: bigint; at_text: string; actor_id: string | null; action: string; entity_id: string | null;
       before: unknown; after: unknown; reason: string | null;
