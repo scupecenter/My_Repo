@@ -1,4 +1,4 @@
-export type CopilotMode = 'read' | 'recommend' | 'prepare';
+type CopilotMode = 'read' | 'recommend' | 'prepare';
 export interface CopilotTemplate {
   key: 'steering_meeting' | 'gate_evidence' | 'delay_causes' | 'portfolio_change_impact';
   mode: CopilotMode;
