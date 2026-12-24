@@ -461,3 +461,4 @@ historical exceptions so the gate can run on any tree.
 | 9944 | settings_system_registry_guard | #4009 (rebuilt wave4c on main a169f33523a3) |
 | 10361 | pmo_settings_digest | #3981 (rebuilt wave4c on main 7cbbb3ced98d) |
 | 9912 | pmo_settings_digest_registry_guard | #3981 (rebuilt wave4c on main 7cbbb3ced98d) |
+| 99978 | pmo_settings_digest_door | #4380 (C2-6 repair: audited definer doors pmo_settings_digest_save / pmo_settings_digest_notify for the digest settings row and its notification rows, guarded-keys triplet, registry owner_door; direct application-role writes to settings/notifications stay refused; 99978 verified free on main and in this registry, sorts after 4919/9640/9912/10361 and before the 9997 RLS sweep and 9998 definer patch in lexicographic order) |
