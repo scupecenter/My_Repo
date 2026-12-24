@@ -1,5 +1,5 @@
--- 99964_calls_registry_guard (carrier #4267): late binding for migration 8064.
--- Mirror: db/sql/99964_calls_registry_guard.sql (kept byte-identical).
+-- 99954_calls_registry_guard (carrier #4267): late binding for migration 8064.
+-- Mirror: db/sql/99954_calls_registry_guard.sql (kept byte-identical).
 -- 8064 replays before 9639 (settings registry) in lexicographic migration
 -- order, so on a fresh install its guarded settings_registry insert for
 -- calls.features is skipped and the key is seeded in settings without a

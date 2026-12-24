@@ -6,7 +6,7 @@ describe('External integrations settings fields', () => {
   const keys = (kind: string) => KIND_FIELDS[kind].map((f) => f.key);
 
   it('covers every kind the server knows', () => {
-    expect(Object.keys(KIND_FIELDS).sort()).toEqual(['erp', 'esign', 'google_meet', 'jira', 'release', 'scim', 'slack', 'teams', 'zoom']);
+    expect(Object.keys(KIND_FIELDS).sort()).toEqual(['erp', 'esign', 'google_meet', 'jira', 'onedrive', 'release', 'scim', 'sharepoint', 'slack', 'teams', 'zoom']);
   });
 
   it('exposes the fields the server requires to enable each kind', () => {
@@ -22,6 +22,16 @@ describe('External integrations settings fields', () => {
     expect(keys('google_meet')).toEqual(expect.arrayContaining(['client_id', 'calendar_id', 'organizer_email', 'timezone', 'send_updates']));
     expect(keys('slack')).toContain('channel');
     expect(keys('zoom')).toEqual(expect.arrayContaining(['auth_mode', 'account_id', 'client_id']));
+    // SharePoint / OneDrive (99966): tenant/client/auth/cloud plus the site or drive target.
+    expect(keys('sharepoint')).toEqual(expect.arrayContaining(['tenant_id', 'client_id', 'auth_mode', 'cloud', 'site_hostname', 'site_path']));
+    expect(keys('onedrive')).toEqual(expect.arrayContaining(['tenant_id', 'client_id', 'auth_mode', 'cloud', 'user_principal_name']));
+    // Point 22: library choice, default folder templates and the full two-way sync rules.
+    for (const kind of ['sharepoint', 'onedrive']) {
+      expect(keys(kind)).toEqual(expect.arrayContaining(['drive_id', 'library_name', 'sync_enabled',
+        'direction', 'conflict_policy', 'sync_interval_minutes', 'sync_delete_propagation',
+        'sync_folder', 'sync_max_items', 'project_folder_template', 'record_folder_template',
+        'register_folder_template', 'default_subfolders']));
+    }
   });
 
   it('exposes provider and sync options exactly as the server schema allows', () => {

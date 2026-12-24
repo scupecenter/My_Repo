@@ -84,6 +84,7 @@ const schema = z.object({
   TURN_URL: z.string().optional(),
   TURN_SECRET: z.string().optional(),
   // Base of the links in mails, for example https://pmis.sham.local (no trailing slash). Empty: the links stay relative.
+  APP_PUBLIC_URL: z.string().optional(),
   APP_BASE_URL: z.string().optional(),
   APP_URL: z.string().optional(),
   // The chain heads of the nightly integrity check are appended here (Q171): keep it outside the database and copy it off the server.
@@ -287,7 +288,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     mail: mailFrom(v),
     webPush: webPushFrom(v),
     mobilePush: { apnsPrivateKey: (v.APNS_PRIVATE_KEY ?? '').trim(), fcmServiceAccountJson: (v.FCM_SERVICE_ACCOUNT_JSON ?? '').trim() },
-    appBaseUrl: (() => { const u = (v.APP_BASE_URL ?? '').trim() || (v.APP_URL ?? '').trim(); return u ? u.replace(/([^/])\/+$/, '$1') : undefined; })(),
+    appBaseUrl: (() => { const u = (v.APP_PUBLIC_URL ?? '').trim() || (v.APP_BASE_URL ?? '').trim() || (v.APP_URL ?? '').trim(); return u ? u.replace(/([^/])\/+$/, '$1') : undefined; })(),
     anchorDir: v.LOG_ANCHOR_DIR && v.LOG_ANCHOR_DIR.trim() !== '' ? v.LOG_ANCHOR_DIR.trim() : undefined,
     livekitEmbedded: {
       url: (v.LIVEKIT_EMBEDDED_URL ?? '').trim(),

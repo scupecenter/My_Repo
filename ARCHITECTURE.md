@@ -123,17 +123,16 @@ The checks GitHub requires for `main` are listed in [Contributing](CONTRIBUTING.
 
 ## 8. Numbers and how to recount them
 
-<!-- architecture-snapshot: {"migrations": 1071, "mirrors": 1071, "models": 241, "enums": 35, "paths": 2318, "operations": 2889, "apiDirs": 136, "webPages": 470, "apiTests": 871, "webTests": 730} -->
-| Fact | Value on 2026-12-23 | Recount |
+<!-- architecture-snapshot: {"migrations": 1072, "mirrors": 1072, "models": 241, "enums": 35, "paths": 2357, "operations": 2931, "apiDirs": 135, "webPages": 468, "apiTests": 874, "webTests": 730} -->| Fact | Value on 2026-12-23 | Recount |
 |---|---|---|
-| Prisma migrations | 1068 folders, highest `999945` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
-| SQL mirrors | 1068 files, highest `999945` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
+| Prisma migrations | 1072 folders, highest `999945` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
+| SQL mirrors | 1072 files, highest `999945` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
 | Prisma models and enums | 241 and 35 | `grep -c '^model ' pmis/apps/api/prisma/schema.prisma` |
-| API paths and operations | 2309 and 2877 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
+| API paths and operations | 2357 and 2931 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
 | API module folders | 135 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
 | Web pages | 468 entries in `pmis/apps/web/src/pages` | `ls pmis/apps/web/src/pages \| wc -l` |
-| API test files | 870 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
-| Web test files | 729 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
+| API test files | 874 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
+| Web test files | 730 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
 
 These numbers are recounted by the architecture gate
 (`pmis/tools/quality/architecture/check-architecture.mjs`, C4-20261215-02);
@@ -142,9 +141,9 @@ the same pull request, or the gate fails.
 
 The contract version is the `version:` line (line 4) of `pmis/contracts/openapi.yaml`. Each change adds a line to the Versions list inside it; the highest number in that list is the current contract.
 
-## 9. Latest audit state (2026-12-23)
+## 9. Latest audit state (2026-12-24)
 
-Refreshed from live GitHub state on 2026-12-23 (snapshot `main` `b3c5b6349e3bc55088306d1835cd6f81359a6ec9`, before this descriptive update). Coding is complete and uploaded for **34 of 34** coding items, with 0 remaining by the coding/uploaded criterion. Checking, merging and operational acceptance continue separately in parallel; coding-complete and uploaded is not merged and is not operationally accepted. The former agreed scope 118 is closed (118 executed and 0 remaining, closed by merge with #4060), and the 54-item security and architecture-audit scope is 54 executed and pushed plus 0 remaining. The 68 SonarQube issues that failed the ratchet gate on `main` were fixed and merged in #4083 with the gate green on its exact head, and register two-perspectives #4068 merged. ARCH46-11, the `pmis/` to `sham/` rename (#3497), is coded and pushed and merges absolutely last after every carrier still editing inside `pmis/` (rebuilt over the final `main` if `main` moves first).
+**Current state (2026-12-24 17:32 EET):** `main` is `15df5b43fa2e` after merges #4398 (settings-key matrix and rollback, 15:04 EET), #4302 (SharePoint/OneDrive, 16:25 EET), #4400 (Zero-Code Starters, 16:41 EET) and #4394 (the six automation items, 16:54 EET). Open ready carriers include #4395 (E2E Business Simulation), #4396 (Relationship & Trigger Impact View), #4397 (Event Coverage Registry), #4399 (architecture/diagrams repair), #4401 (Authority & Tolerance Matrix), #4402 (PMO Command Center/Copilot), #4403 (link-trigger proposal loop), #4404 (Project Board, 10 items), #4405 (governance roles and Project Assurance) and #4406 (register centralization items 52-68, 17 of 17 uploaded; exact-head checks and merge still pending). Master is updated through decision 549, with items 52-68 registered and read back 0/0/0. Uploaded is not merged, green-main or operationally accepted; merging continues one carrier at a time on exact-head 8/8 checks and audit, duplicates close only on 100% proof, #3497 merges absolutely last, and `enforce_admins=true` is enabled only after `main` is proven green with a narrow diagram-bot bypass or generation PR/Merge Queue route. The canonical Master record remains the source of truth for item ownership and status.
 
 What the audit changed in the picture: Steering Committee is merged on
 `main` above PMO (#4050), with committee decision links reading it (#3980 merged);

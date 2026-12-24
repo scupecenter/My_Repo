@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import {
-  approveAutomationAlert, getAutomationSuite, listAutoAlerts, listCompliancePacks,
+  activateAllAutomation, approveAutomationAlert, getActivationReadiness, getAutomationSuite, listAutoAlerts, listCompliancePacks,
   listReconciliationRuns, runAutomationSuite, saveAutomationSuite, saveGateWatch,
-  type AutoAlert, type AutomationSuiteConfig, type CompliancePack, type ReconciliationRun,
+  type ActivationReadiness, type AutoAlert, type AutomationSuiteConfig, type CompliancePack, type ReconciliationRun,
 } from '@/api/automationSuite';
 import { downloadFile } from '@/api/client';
 
@@ -26,6 +26,7 @@ export function AutomationSuite() {
   const [packs, setPacks] = useState<CompliancePack[]>([]);
   const [runs, setRuns] = useState<ReconciliationRun[]>([]);
   const [gate, setGate] = useState({ gate_key: '', subject_id: '', title: '', due_at: '' });
+  const [readiness, setReadiness] = useState<ActivationReadiness | null>(null);
 
   const applyLoaded = (s: Awaited<ReturnType<typeof getAutomationSuite>>,
     a: Awaited<ReturnType<typeof listAutoAlerts>>,
@@ -37,11 +38,12 @@ export function AutomationSuite() {
   const load = async () => {
     applyLoaded(await getAutomationSuite(), await listAutoAlerts(),
       await listCompliancePacks(), await listReconciliationRuns());
+    setReadiness(await getActivationReadiness().catch(() => null));
   };
   useEffect(() => {
     let live = true;
-    Promise.all([getAutomationSuite(), listAutoAlerts(), listCompliancePacks(), listReconciliationRuns()])
-      .then(([s, a, pk, rn]) => { if (live) applyLoaded(s, a, pk, rn); })
+    Promise.all([getAutomationSuite(), listAutoAlerts(), listCompliancePacks(), listReconciliationRuns(), getActivationReadiness().catch(() => null)])
+      .then(([s, a, pk, rn, rd]) => { if (live) { applyLoaded(s, a, pk, rn); setReadiness(rd); } })
       .catch(() => { if (live) setMsg('Could not load.'); });
     return () => { live = false; };
   }, []);
@@ -163,6 +165,8 @@ export function AutomationSuite() {
       <div className="card space-y-3 p-4">
         <h3 className="font-semibold">{L('AUTO-04 · Nightly reconciliation (PMIS / ERP / Jira)', 'AUTO-04 · مطابقة ليلية')}</h3>
         {check(L('Enabled', 'مفعّل'), cfg.reconciliation_enabled, (v) => set({ reconciliation_enabled: v }), 'as-recon')}
+        {check(L('Auto-fix differences (separate switch, off by default)', 'إصلاح الفروق تلقائيًا (مفتاح منفصل، مطفأ افتراضيًا)'),
+          cfg.reconciliation_auto_fix_enabled, (v) => set({ reconciliation_auto_fix_enabled: v }), 'as-recon-autofix')}
         {num(L('Nightly hour', 'ساعة التشغيل الليلي'), cfg.reconciliation_hour, (v) => set({ reconciliation_hour: v }), 'as-recon-hour')}
         {text(L('Timezone', 'المنطقة الزمنية'), cfg.reconciliation_timezone,
           (v) => set({ reconciliation_timezone: v }), 'as-recon-tz')}
@@ -191,6 +195,29 @@ export function AutomationSuite() {
             <li key={r.id}>{r.started_at} · {r.status} · {r.diff_count} · {r.notified ? L('reported', 'أُبلغ') : L('silent', 'صامت')}</li>
           ))}
         </ul>
+      </div>
+
+      <div className="card space-y-3 p-4" data-testid="as-readiness">
+        <h3 className="font-semibold">{L('Activation readiness', 'جاهزية التفعيل')}</h3>
+        {readiness ? (
+          <ul className="space-y-1 text-sm">
+            {readiness.checks.map((c) => (
+              <li key={c.key} data-testid={`as-ready-${c.key}`}>
+                {c.ok ? '✓' : '✗'} {c.key} · {c.detail}
+              </li>
+            ))}
+          </ul>
+        ) : <p className="text-sm">{L('Readiness unavailable.', 'الجاهزية غير متاحة.')}</p>}
+        <button className="btn" data-testid="as-activate-all" disabled={!readiness?.ready}
+          onClick={() => void activateAllAutomation(reason || 'Activate all automation')
+            .then(async () => { setMsg(L('Activated.', 'تم التفعيل.')); await load(); })
+            .catch(() => setMsg(L('Activation refused: readiness check failed.', 'رُفض التفعيل: فشل فحص الجاهزية.')))}>
+          {L('Activate all', 'تفعيل الكل')}
+        </button>
+        <p className="text-sm text-mute">
+          {L('Activate all enables predictive alerts and compliance packs only after every check passes. Reconciliation and auto-fix keep their separate switches.',
+            'تفعيل الكل يشغّل التنبيهات التنبؤية وحزم الامتثال فقط بعد نجاح كل الفحوص. المطابقة والإصلاح التلقائي بمفتاحين منفصلين.')}
+        </p>
       </div>
 
       <div className="card flex flex-wrap items-end gap-3 p-4">

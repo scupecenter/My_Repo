@@ -1,4 +1,4 @@
--- 99965_absence_create_perf (#4267): recording an absence answers inside the
+-- 99955_absence_create_perf (#4267): recording an absence answers inside the
 -- 30 s request-transaction budget again, with the same rules, recipients and
 -- counts as 0140/139. POST /absences took 18-23 s on CI under the parallel
 -- suites (the note in test/manual-links-steering-absence-9919.test.ts) and
@@ -40,7 +40,7 @@
 -- refuse to overwrite a newer definition of any of the four functions: if a
 -- later carrier changed one of these bodies, this migration stops loudly
 -- instead of silently restoring the 0140 text.
--- Mirror: apps/api/prisma/migrations/99965_absence_create_perf/migration.sql
+-- Mirror: apps/api/prisma/migrations/99955_absence_create_perf/migration.sql
 -- (kept byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);

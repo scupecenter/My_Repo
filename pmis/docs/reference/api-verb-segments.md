@@ -35,20 +35,20 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | Segment | Routes | Example |
 |---|---|---|
 | `run` | 26 | `POST /ai/design48/ask29/run` |
-| `sync` | 8 | `GET /settings/integrations/external/:kind/sync/links` |
-| `test` | 7 | `POST /admin/mail/test`, `POST /settings/calls-config/test` (99990: live connection test of the configured call server, health recorded) |
+| `sync` | 9 | `GET /settings/integrations/external/:kind/sync/links` |
+| `test` | 8 | `POST /admin/mail/test`, `POST /settings/calls-config/test` (99990: live connection test of the configured call server, health recorded) |
 | `evaluate` | 3 | `POST /approval-quorum/evaluate` |
 | `generate` | 3 | `POST /library/forms/:id/generate` |
 | `scan` | 1 | `POST /media/geo/scan` |
 | `schedule` | 1 | `PUT /reports/custom/:id/schedule` |
-| `dispatch` | 2 | `POST /notifications/pmi-communications/dispatch` |
+| `dispatch` | 3 | `POST /notifications/pmi-communications/dispatch`, `POST /settings/connect-mobile-build/dispatch` (mobile build job) |
 | `retry` | 1 | `POST /admin/mail/outbox/:id/retry` |
 | `refresh` | 2 | `POST /reports/source-index/:sourceKey/refresh` |
 | `purge` | 2 | `POST /admin/voice-notes/purge` |
 | `reset` | 3 | `POST /settings/client-setup/commercial-checklist/reset`, `POST /settings/durable-jobs/circuits/reset` (durable job circuit reset, #4282) |
 | `restore` | 5 | `POST /recycle-bin/:id/restore` |
 | `archive` | 15 | `GET /audit-log/archive` |
-| `start` | 8 | `POST /auth/local/2fa/enrol/start` |
+| `start` | 9 | `POST /auth/local/2fa/enrol/start` |
 | `stop` | 2 | `POST /presence/editing/stop` |
 
 ## File transfer
@@ -57,8 +57,8 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 |---|---|---|
 | `export` | 31 | `GET /ai/design48/ask29/settings/export` |
 | `import` | 11 | `GET /engines/import/profiles` |
-| `download` | 14 | `GET /audit-log/archive/exports/:id/download` |
-| `upload` | 1 | `POST /structure-proposals/upload` |
+| `download` | 18 | `GET /audit-log/archive/exports/:id/download`, `GET /connect-mobile/app-releases/:platform/download` (mobile app file) |
+| `upload` | 2 | `POST /structure-proposals/upload` |
 
 ## Auth, session and switches
 
@@ -82,12 +82,13 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | `unassign` | 1 | `POST /labels/:id/unassign` |
 | `transfer` | 3 | `POST /exports/schedules/:id/transfer` |
 | `share` | 1 | `POST /connect/ask/threads/:id/share` |
+| `invite` | 1 | `POST /settings/integrations/external/:kind/files/items/:itemId/invite` |
 | `subscribe` | 1 | `POST /me/push/subscribe` |
 | `unsubscribe` | 1 | `POST /me/push/unsubscribe` |
 | `pin` | 3 | `POST /messages/actions/:id/pin` |
 | `unpin` | 1 | `POST /saved-views/:id/unpin` |
 | `hide` | 2 | `POST /messages/:id/link-previews/hide` |
-| `copy` | 1 | `POST /assignments/copy` |
+| `copy` | 2 | `POST /assignments/copy` |
 | `move` | 1 | `POST /files/:file_id/move` |
 | `merge` | 3 | `GET /settings/imports/merge` |
 | `remove` | 3 | `POST /engines/search/index/remove` |
@@ -109,7 +110,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | `commit` | 1 | `POST /pmo/allocations/:id/commit` |
 | `compare` | 3 | `POST /document-review/compare` |
 | `deindex` | 1 | `GET /knowledge-base/governance/deindex` |
-| `delete` | 7 | `POST /document-library/:doc_type_id/delete` |
+| `delete` | 8 | `POST /document-library/:doc_type_id/delete`, `POST /settings/connect-mobile-signing-key/delete` (sealed signing key removal with reason) |
 | `discard` | 1 | `POST /workflow/versions/:version/discard` |
 | `dismiss` | 1 | `POST /link-proposals/:id/dismiss` |
 | `dissolve` | 1 | `POST /pmo/plc-creation/initiation/packages/:id/dissolve` |
@@ -161,7 +162,7 @@ The document-engine facade reuses the classified workflow-transition and
 file-transfer segments of the doors it fronts, on its own resources:
 `submit` 8 -> 9 (`POST /document-engine/imports/:id/submit`), `apply` 7 -> 8
 (`POST /document-engine/master-imports/:id/apply`), `rollback` 25 -> 26
-(`POST /document-engine/imports/:id/rollback`), `download` 14 -> 16
+(`POST /document-engine/imports/:id/rollback`), `download` 14 -> 17 with the mobile app download on carrier #4066
 (`GET /document-engine/templates/:templateId/download`,
 `GET /document-engine/exports/:id/download`) and `run` 26 -> 27
 (`POST /document-engine/schedules/:id/run`). The gate baseline was raised to
