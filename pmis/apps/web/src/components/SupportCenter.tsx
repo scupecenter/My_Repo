@@ -9,6 +9,7 @@ import { BreakGlassPanel } from '@/components/BreakGlassPanel';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 const NEXT: Record<string, string[]> = {
   draft: ['sent'], sent: ['acknowledged', 'in_progress'], acknowledged: ['in_progress', 'resolved'],
@@ -229,6 +230,7 @@ export function SupportCenter() {
 
       {cur.can_admin && <BreakGlassPanel />}
 
+      <UnsavedGuard scope="settings" dirty={draft !== null} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ reason, settings: settingsPayload() }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />
       {pending === 'save' && (
         <FormDialog open onClose={() => setPending(null)} testid="support-center-dialog" title={t('supportcenter.title')}
           busy={save.isPending} error={err(save)}

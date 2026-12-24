@@ -700,7 +700,7 @@ describe('hybrid mode list', () => {
       'GET /settings/email-in-settings', 'PUT /settings/email-in-settings', 'GET /settings/email-in-drafts',
       'POST /settings/email-in-drafts/:id/review', 'GET /settings/download-locks', 'PUT /settings/download-locks',
       'GET /settings/api-tokens', 'PUT /settings/api-tokens', 'GET /me/api-tokens',
-      'POST /me/api-tokens', 'POST /me/api-tokens/:id/revoke', 'GET /settings/support-access',
+      'POST /me/api-tokens', 'POST /me/api-tokens/:id/revoke', 'GET /settings/updater', 'PUT /settings/updater/settings', 'POST /settings/updater/commands', 'POST /settings/updater/host-token', 'POST /settings/updater/host/claims', 'POST /settings/updater/host/reports', 'GET /support-center', 'POST /support-center/diagnostics/previews', 'POST /support-tickets', 'GET /support-tickets', 'GET /support-tickets/:id', 'POST /support-tickets/:id/transitions', 'POST /support-tickets/:id/attachments', 'POST /support-tickets/:id/deliveries', 'GET /settings/support-center', 'PUT /settings/support-center/settings', 'POST /settings/support-center/webhook-secret', 'GET /settings/support-center/break-glass', 'POST /settings/support-center/break-glass/sessions', 'DELETE /settings/support-center/break-glass/sessions/:id', 'GET /settings/support-access',
       'PUT /settings/support-access', 'GET /support-access', 'POST /support-access',
       'POST /support-access/revoke-all', 'POST /support-access/:id/revoke', 'GET /settings/guest-access',
       'PUT /settings/guest-access', 'GET /guests', 'POST /guests',
