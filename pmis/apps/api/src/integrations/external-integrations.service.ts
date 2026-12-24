@@ -13,7 +13,8 @@ import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../common/context';
-import { checkWebhookUrl, requestPinnedHttps, requestPinnedHttpsBody, resolveWebhookUrl, type ResolvedWebhookUrl } from './outbound.service';
+import { checkWebhookUrl, requestPinnedHttps, requestPinnedHttpsBody, resolveWebhookUrl, retryAfterOf, type ResolvedWebhookUrl } from './outbound.service';
+import { adaptiveBackoffSeconds } from './self-healing/suppression';
 import { buildGoogleMeetEvent, googleMeetCalendarPath, googleMeetMissing, googleMeetSendUpdates, googleMeetTokenBody, parseGoogleMeetEvent, GOOGLE_MEET_HOSTS } from './google-meet'; // 99989
 import { gated } from '../jobs/job-gate';
 
@@ -254,10 +255,24 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     Promise<{ status: number; ok: boolean; json: () => Promise<Json>; text: () => Promise<string>; arrayBuffer: () => Promise<ArrayBuffer> }> {
     const resolved = await resolveWebhookUrl(url);
     if ('error' in resolved) throw new Error(`provider URL refused: ${resolved.error}`);
-    const res = await requestPinnedHttpsBody(resolved.target, {
+    // AUTO-01: adaptive backoff on a 429/503 provider answer (Retry-After
+    // honoured, bounded; a long window returns the 429 to the caller and
+    // its queue/circuit instead of blocking the request).
+    let res = await requestPinnedHttpsBody(resolved.target, {
       method: init.method ?? 'GET', headers: init.headers ?? {}, body: init.body,
       timeoutMs: 20_000, maxResponseBytes: 25 * 1024 * 1024,
     });
+    for (let attempt = 0; (res.status === 429 || res.status === 503) && attempt < 2; attempt += 1) {
+      const wait = adaptiveBackoffSeconds(
+        { backoff_base_seconds: 1, backoff_max_seconds: 30 }, attempt,
+        retryAfterOf(res.headers) ?? null, url);
+      if (wait > 10) break;
+      await new Promise((r) => { const t = setTimeout(r, wait * 1000); t.unref?.(); });
+      res = await requestPinnedHttpsBody(resolved.target, {
+        method: init.method ?? 'GET', headers: init.headers ?? {}, body: init.body,
+        timeoutMs: 20_000, maxResponseBytes: 25 * 1024 * 1024,
+      });
+    }
     const text = res.body.toString('utf8');
     return {
       status: res.status, ok: res.status >= 200 && res.status < 300,
@@ -1991,9 +2006,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
           const payload = (q.payload as Json) ?? {};
           // Queue payloads carry the database timestamptz text (+00:00 offset); normalize to
           // ISO UTC so the create schema and the provider both receive one canonical form.
-          const startsMs = typeof payload.starts_at === 'string' ? Date.parse(payload.starts_at) : NaN;
+          const startsMs = typeof payload.starts_at === 'string' ? Date.parse(payload.starts_at) : Number.NaN;
           const starts = Number.isFinite(startsMs) ? new Date(startsMs).toISOString() : new Date().toISOString();
-          const ends = typeof payload.ends_at === 'string' ? Date.parse(payload.ends_at) : NaN;
+          const ends = typeof payload.ends_at === 'string' ? Date.parse(payload.ends_at) : Number.NaN;
           const duration = Number.isFinite(ends)
             ? Math.max(1, Math.min(1440, Math.round((ends - Date.parse(starts)) / 60_000))) : 60;
           const made = await this.zoomCreateMeeting({

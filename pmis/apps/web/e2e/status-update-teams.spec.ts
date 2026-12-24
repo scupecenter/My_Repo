@@ -11,9 +11,11 @@ for (const locale of ['en', 'ar'] as const) {
     await page.getByTestId('status-scope-team').click();
     const sel = page.getByTestId('status-team');
     await expect(sel).toBeVisible();
-    await expect(sel.locator('option')).toHaveCount(2);
-    await expect(sel.locator('option', { hasText: locale === 'ar' ? 'أعمال مدنية' : 'CW' })).toHaveCount(1);
-    await expect(sel.locator('option', { hasText: 'TE' })).toHaveCount(1);
+    await sel.click();
+    await expect(page.getByRole('option')).toHaveCount(2);
+    await expect(page.getByRole('option', { name: locale === 'ar' ? 'أعمال مدنية' : 'CW' })).toHaveCount(1);
+    await expect(page.getByRole('option', { name: 'TE' })).toHaveCount(1);
+    await page.keyboard.press('Escape');
     await page.getByTestId('status-dialog').screenshot({ path: `test-results/status-team-${locale}.png` });
   });
 }

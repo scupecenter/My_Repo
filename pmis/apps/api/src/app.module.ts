@@ -1,9 +1,9 @@
+import { SETTINGS_CONTROLLERS } from './settings/settings-controllers.providers';
 import { CLIENT_SETUP_CONTROLLERS, CLIENT_SETUP_PROVIDERS, PERF_UI_CONTROLLERS, PERF_UI_PROVIDERS } from './perf/perf-ui.providers';
 import { Design48ConnectController } from './ai-design48/connect.controller';
 import { Design48ConnectService } from './ai-design48/connect.service';
 import { Design48DomainController } from './ai-design48/domain.controller';
 import { Design48DomainService } from './ai-design48/domain.service';
-import { ConnectMobileSettingsController } from './connect-mobile/connect-mobile-settings.controller';
 import { ConnectMobileController } from './connect-mobile/connect-mobile.controller';
 import { ConnectMobileService } from './connect-mobile/connect-mobile.service';
 import { MobilePushService } from './connect-mobile/mobile-push.service';
@@ -11,27 +11,27 @@ import { Design48FoundationController } from './ai-design48/foundation.controlle
 import { Design48Ask29Controller } from './ai-design48/ask29.controller';
 import { Design48Ask29Service } from './ai-design48/ask29.service';
 import { Design48FoundationService } from './ai-design48/foundation.service';
-import { DashboardFlowController, DashboardFlowSettingsController } from './dashboard/dashboard-flow.controller';
+import { DashboardFlowController } from './dashboard/dashboard-flow.controller';
 import { AI_CONTROLLERS, AI_PROVIDERS } from './ai/ai-area.providers';
-import { MaskedFieldsController } from './auth/masked-fields.controller';
 import { MaskedFieldsService } from './auth/masked-fields.service';
 import { DashboardFlowService } from './dashboard/dashboard-flow.service';
 import { Module } from '@nestjs/common';
 import { BI_CONTROLLERS, BI_PROVIDERS } from './bi/bi.providers';
 import { PMO_REPORTS_CONTROLLERS, PMO_REPORTS_PROVIDERS } from './pmo-reports/pmo-reports.providers';
 import { REPORTS_CONTROLLERS, REPORTS_PROVIDERS } from './reports/reports.providers';
+import { ReportVisibilityController } from './reports/report-visibility.controller';
+import { ReportVisibilityService } from './reports/report-visibility.service';
 import { SteeringCommitteeController } from './steering-committee/steering-committee.controller';
 import { SteeringCommitteeService } from './steering-committee/steering-committee.service';
 import { PMO_BUNDLE_CONTROLLERS, PMO_BUNDLE_PROVIDERS, PMO_EXPORTS_CONTROLLERS, PMO_EXPORTS_PROVIDERS, PMO_FOUNDATION_CONTROLLERS, PMO_FOUNDATION_PROVIDERS, PMO_RISK_CONTROLLERS, PMO_RISK_PROVIDERS } from './pmo/pmo-area.providers';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { AccessService } from './access/access.service';
-import { KnowledgeBaseController, KnowledgeBaseSettingsController } from './knowledge-base/knowledge-base.controller';
+import { KnowledgeBaseController } from './knowledge-base/knowledge-base.controller';
 import { KnowledgeBaseService } from './knowledge-base/knowledge-base.service';
 import { AnnouncementsController, MeAnnouncementsController } from './announcements/announcements.controller';
 import { AnnouncementsService } from './announcements/announcements.service';
 import { AssignmentsController } from './assignments/assignments.controller';
 import { AssignmentsService } from './assignments/assignments.service';
-import { CalendarController } from './calendar/calendar.controller';
 import { CalendarService } from './calendar/calendar.service';
 import { SearchController } from './search/search.controller';
 import { SearchService } from './search/search.service';
@@ -50,20 +50,13 @@ import { ImportBatchesController, TemplatesController } from './templates/templa
 import { TemplatesService } from './templates/templates.service';
 import { UploadInterceptor } from './imports/upload.interceptor';
 import { RegistersController } from './registers/registers.controller';
-import { RegisterColumnsController, RegisterStateController, StructurePolicyController, StructureProposalsController } from './registers/register-columns.controller';
-import { RegisterRulesController } from './registers/register-rules.controller';
-import { LinkFillsController } from './registers/link-fills.controller';
+import { RegisterColumnsController, StructureProposalsController } from './registers/register-columns.controller';
 import { LinkFillsService } from './registers/link-fills.service';
-import { LinkDeriveController } from './registers/link-derive.controller';
 import { LinkDeriveService } from './registers/link-derive.service';
-import { TaskSourceRulesController } from './registers/task-source-rules.controller';
 import { TaskSourceRulesService } from './registers/task-source-rules.service';
-import { RegisterLinksController } from './registers/register-links.controller';
-import { JobRegistryController } from './jobs/job-registry.controller';
 import { PendingDecisionsController } from './approvals/pending-decisions.controller';
 import { PendingDecisionsService } from './approvals/pending-decisions.service';
 import { JobRegistryService } from './jobs/job-registry.service';
-import { SiteMergeController } from './sites/site-merge.controller';
 import { SiteMergeService } from './sites/site-merge.service';
 import { RegisterRulesService } from './registers/register-rules.service';
 import { RegisterLinksService } from './registers/register-links.service';
@@ -84,7 +77,7 @@ import { LabelsController } from './labels/labels.controller';
 import { LabelsService } from './labels/labels.service';
 import { RecordTemplatesController } from './record-templates/record-templates.controller';
 import { RecordTemplatesService } from './record-templates/record-templates.service';
-import { WikiController, WikiSettingsController } from './wiki/wiki.controller';
+import { WikiController } from './wiki/wiki.controller';
 import { WikiService } from './wiki/wiki.service';
 import { SavedViewsController } from './views/saved-views.controller';
 import { AskController } from './ask/ask.controller';
@@ -103,7 +96,7 @@ import { Wbs21Service } from './pmo-wbs21/wbs21.service';
 import { PmoWbsService } from './pmo-wbs/pmo-wbs.service';
 import { KnowledgeController } from './knowledge/knowledge.controller';
 import { KnowledgeService } from './knowledge/knowledge.service';
-import { PmiCommunicationsSettingsController, NotificationIntelligenceController, NotificationsController } from './notifications/notifications.controller';
+import { NotificationsController } from './notifications/notifications.controller';
 import { NotificationPersonalController } from './notifications/notification-personal.controller';
 import { NotificationPersonalService } from './notifications/notification-personal.service';
 import { NotificationsService } from './notifications/notifications.service';
@@ -114,7 +107,6 @@ import { WeeklyDraftService } from './status-updates/weekly-draft.service';
 import { StatusUpdatesService } from './status-updates/status-updates.service';
 import { IssueStoppedController } from './issues/issue-stopped.controller';
 import { IssueStoppedService } from './issues/issue-stopped.service';
-import { SlaController } from './sla/sla.controller';
 import { SlaService } from './sla/sla.service';
 import { AuthController } from './auth/auth.controller';
 import { AuthService } from './auth/auth.service';
@@ -122,7 +114,7 @@ import { LogHmacService } from './auth/log-hmac.service';
 import { PasswordService } from './auth/password.service';
 import { CspReportController } from './security/csp-report.controller';
 import { ClientErrorsController } from './logs/client-errors.controller';
-import { ApiPerfController } from './perf/api-perf.controller';
+import { ClientErrorsService } from './logs/client-errors.service';
 import { Perf57MeasureController } from './perf/perf57/perf57.controller';
 import { Perf57MeasureService } from './perf/perf57/perf57.service';
 import { ApiPerfInterceptor } from './perf/api-perf.interceptor';
@@ -159,13 +151,12 @@ import { LibraryMenuService } from './library/library.service';
 import { DbService } from './db/db.service';
 import { DbCallService } from './db/db-call.service';
 import { APPROVAL_ENGINE_CONTROLLERS, APPROVAL_ENGINE_PROVIDERS, DESIGN48_AUTOMATION_CONTROLLERS, DESIGN48_AUTOMATION_PROVIDERS } from './approvals-engine/approval-engine.providers';
-import { EsignController, ExternalSettingsController, ReleasesController, ScimController, SyncWebhookController, TeamsSettingsController, TeamsWebhookController, ZoomSettingsController, ZoomWebhookController, GoogleMeetSettingsController } from './integrations/external-integrations.controller';
+import { EsignController, ReleasesController, ScimController, SyncWebhookController, TeamsWebhookController, ZoomWebhookController } from './integrations/external-integrations.controller';
 import { ATTENDANCE_AREA_CONTROLLERS, ATTENDANCE_AREA_PROVIDERS } from './attendance/attendance-area.providers';
 import { SnagsController } from './qc/snags.controller';
 import { WarehouseStockCardController } from './dashboard/warehouse-stock-card.controller';
 import { SnagsService } from './qc/snags.service';
 import { JobsService } from './jobs/jobs.service';
-import { SchedulesController } from './schedules/schedules.controller';
 import { SchedulesService } from './schedules/schedules.service';
 import { TxInterceptor } from './auth/tx.interceptor';
 import { PmSchedulesController } from './registers/pm-schedules.controller';
@@ -176,7 +167,6 @@ import { DashboardAlertsStripService } from './dashboard/dashboard-alerts-strip.
 import { DashboardCacheInvalidator, DashboardCacheService } from './dashboard/dashboard-cache.service';
 import { DashboardSharesController } from './dashboard/dashboard-shares.controller';
 import { DashboardSharesService } from './dashboard/dashboard-shares.service';
-import { DashboardSettingsController } from './dashboard/dashboard-settings.controller';
 import { DashboardSettingsService } from './dashboard/dashboard-settings.service';
 import { PortfolioInsightController } from './portfolio-insight/portfolio-insight.controller';
 import { PortfolioInsightService } from './portfolio-insight/portfolio-insight.service';
@@ -184,13 +174,9 @@ import { IssuesTrendController } from './dashboard/issues-trend.controller';
 import { OnAirBoardController } from './dashboard/on-air-board.controller';
 import { DashboardUserWidgetsController } from './dashboard/dashboard-user-widgets.controller';
 import { DashboardUserWidgetsService } from './dashboard/dashboard-user-widgets.service';
-import { SnapshotWeekdayController } from './dashboard/snapshot-weekday.controller';
 import { SnapshotWeekdayService } from './dashboard/snapshot-weekday.service';
-import { DashboardTabActivitiesController } from './dashboard/dashboard-tab-activities.controller';
-import { DashboardSiteComplexityController } from './dashboard/dashboard-site-complexity.controller';
 import { DashboardSiteComplexityService } from './dashboard/dashboard-site-complexity.service';
 import { DashboardTabActivitiesService } from './dashboard/dashboard-tab-activities.service';
-import { ProgressRagController } from './dashboard/progress-rag.controller';
 import { ProgressRagService } from './dashboard/progress-rag.service';
 import { PortfolioController } from './dashboard/portfolio.controller';
 import { PortfolioService } from './dashboard/portfolio.service';
@@ -198,29 +184,26 @@ import { ProjectsController } from './dashboard/projects.controller';
 import { ProjectsService } from './dashboard/projects.service';
 import { RagThresholdsController } from './settings/rag-thresholds.controller';
 import { RagThresholdsService } from './settings/rag-thresholds.service';
-import { ChangeLogController } from './dashboard/change-log.controller';
 import { ChangeLogService } from './dashboard/change-log.service';
-import { OutboundController } from './integrations/outbound.controller';
-import { SlackSettingsController, SlackEventsController } from './integrations/external-integrations.controller';
+import { SlackEventsController } from './integrations/external-integrations.controller';
 import { ExternalIntegrationsService } from './integrations/external-integrations.service';
-import { IntegrationFrameworkController, IntegrationOAuthCallbackController } from './integrations/framework/integration-framework.controller'; // 9991 (own line)
+import { IntegrationOAuthCallbackController } from './integrations/framework/integration-framework.controller'; // 9991 (own line)
 import { IntegrationFrameworkService } from './integrations/framework/integration-framework.service'; // 9991 (own line)
-import { GithubAdminController, GithubController } from './integrations/github.controller'; // FT-14 (4263: GitHub inbound)
+import { GithubController } from './integrations/github.controller'; // FT-14 (4263: GitHub inbound)
 import { OutboundService } from './integrations/outbound.service';
+import { SelfHealingService } from './integrations/self-healing/self-healing.service'; // 12702 (own line)
+import { FeedbackController } from './integrations/self-healing/feedback.controller'; // 12702 (own line)
 import { GithubService } from './integrations/github.service'; // FT-14 (4263: GitHub inbound)
-import { InboundAdminController, InboundReceiveController } from './integrations/inbound.controller';
+import { InboundReceiveController } from './integrations/inbound.controller';
 import { InboundService } from './integrations/inbound.service';
-import { ErpAdminController, ErpFeedController, ErpOpsController } from './integrations/erp.controller'; // 0.15.9569 (own line)
+import { ErpFeedController, ErpOpsController } from './integrations/erp.controller'; // 0.15.9569 (own line)
 import { ErpIntegrationService } from './integrations/erp.service'; // 0.15.9569 (own line)
 import { MarketplaceRequestsController } from './settings/marketplace-requests.controller'; // 0.15.5073 (own line)
 import { MarketplaceRequestsService } from './settings/marketplace-requests.service'; // 0.15.5073 (own line)
-import { CurveSourceController } from './dashboard/curve-source.controller';
 import { CurveSourceService } from './dashboard/curve-source.service';
 import { ProgressCurveController } from './dashboard/progress-curve.controller';
 import { ProgressCurveService } from './dashboard/progress-curve.service';
-import { ForecastMethodController } from './dashboard/forecast-method.controller';
 import { ForecastMethodService } from './dashboard/forecast-method.service';
-import { ForecastWindowController } from './dashboard/forecast-window.controller';
 import { ForecastWindowService } from './dashboard/forecast-window.service';
 import { SystemValuesController } from './settings/system-values.controller';
 import { SystemValuesService } from './settings/system-values.service';
@@ -229,10 +212,21 @@ import { ScopedSettingsController } from './settings/scoped-settings.controller'
 import { SettingsEngineController } from './settings/settings-engine.controller';
 import { SettingsEngineService } from './settings/settings-engine.service';
 import { ScopedSettingsService } from './settings/scoped-settings.service';
+import { StateKindColoursController } from './settings/state-kind-colours.controller'; // 0.15.99996 (own line)
+import { StateKindColoursService } from './settings/state-kind-colours.service'; // 0.15.99996 (own line)
 import { PmoTypeController } from './settings/pmo-type.controller';
 import { PmoTypeService } from './settings/pmo-type.service';
 import { SettingsSidebarController } from './settings/settings-sidebar.controller'; // C2-9 (own line)
 import { SettingsSidebarService } from './settings/settings-sidebar.service'; // C2-9 (own line)
+<<<<<<< branch
+=======
+import { SettingsLiveValuesController } from './settings/settings-live-values.controller'; // C2-7 (own line)
+import { SettingsLiveValuesService } from './settings/settings-live-values.service'; // C2-7 (own line)
+import { SettingsDefaultsController } from './settings/settings-defaults.controller';
+import { SettingsDefaultsService } from './settings/settings-defaults.service';
+import { SettingsSystemController } from './settings/settings-system.controller';
+import { SettingsSystemService } from './settings/settings-system.service';
+>>>>>>> main
 import { GIS_AREA_CONTROLLERS, GIS_AREA_PROVIDERS } from './gis/gis-area.providers';
 import { WarrantyDefaultMonthsController } from './dashboard/warranty-default-months.controller';
 import { WarrantyDefaultMonthsService } from './dashboard/warranty-default-months.service';
@@ -245,10 +239,8 @@ import { DashboardSparklinesService } from './dashboard/dashboard-sparklines.ser
 import { SiteMapService } from './sites/site-map.service';
 import { DashboardExtrasService } from './dashboard/dashboard-extras.service';
 import { DashboardOpsController } from './dashboard/dashboard-ops.controller';
-import { DashboardTargetPolicyController } from './dashboard/dashboard-target-policy.controller';
 import { DashboardTargetPolicyService } from './dashboard/dashboard-target-policy.service';
 import { DashboardOpsService } from './dashboard/dashboard-ops.service';
-import { DashboardFinanceController } from './dashboard/dashboard-finance.controller';
 import { DashboardFinanceService } from './dashboard/dashboard-finance.service';
 import { DelayPeriodsController } from './dashboard/delay-periods.controller';
 import { DelayPeriodsService } from './dashboard/delay-periods.service';
@@ -257,7 +249,6 @@ import { TimeController } from './time/time.controller';
 import { TimeService } from './time/time.service';
 import { TaskChecklistService } from './workflow/task-checklist.service';
 import { ProjectStatusService } from './dashboard/project-status.service';
-import { WeightsController } from './dashboard/weights.controller';
 import { WeightsService } from './dashboard/weights.service';
 import { TeamScopeMatchController } from './settings/team-scope-match.controller';
 import { TeamScopeMatchService } from './settings/team-scope-match.service';
@@ -288,27 +279,20 @@ import { MailKindsService } from './settings/mail-kinds.service';
 import { StructuralFreezeController } from './settings/structural-freeze.controller';
 import { StructuralFreezeService } from './settings/structural-freeze.service';
 import { UiAssetsController, UiIdentityController, UiPublicController } from './settings/ui-identity.controller';
-import { TrainingModeController } from './ops/training-mode.controller';
 import { TrainingModeService } from './ops/training-mode.service';
-import { FileLimitsController } from './file-limits/file-limits.controller';
 import { FileLimitsService } from './file-limits/file-limits.service';
 import { MeetingCarryController } from './meeting-carry/meeting-carry.controller';
 import { MeetingCarryService } from './meeting-carry/meeting-carry.service';
-import { OpsLimitsController } from './ops/ops-limits.controller';
 import { OpsLimitsService } from './ops/ops-limits.service';
 import { EmailInController } from './security/email-in.controller';
 import { EmailInService } from './security/email-in.service';
 import { SigninBlockController } from './settings/signin-block.controller';
 import { SigninBlockService } from './settings/signin-block.service';
 import { CodeIntegrityService } from './security/code-integrity.service'; // code integrity fingerprint (9656, own line)
-import { SecurityLocksController } from './security/security-locks.controller';
-import { SecurityPagesController } from './security/security-pages.controller';
 import { SecurityPagesService } from './security/security-pages.service';
 import { SecurityLocksService } from './security/security-locks.service';
-import { DownloadLocksController } from './security/download-locks.controller';
 import { DownloadLocksService } from './security/download-locks.service';
 import { SupportAccessController } from './security/support-access.controller';
-import { AccessTransparencyController } from './security/access-transparency.controller';
 import { ApiTokensController } from './security/api-tokens.controller';
 import { ApiTokensService } from './security/api-tokens.service';
 import { ApiTokenAuthService } from './auth/api-token-auth.service';
@@ -316,21 +300,19 @@ import { GuestAccessController } from './security/guest-access.controller';
 import { GuestAccessService } from './security/guest-access.service';
 import { SupportAccessService } from './security/support-access.service';
 import { AccessTransparencyService } from './security/access-transparency.service';
-import { NewDeviceController } from './security/new-device.controller';
 import { NewDeviceService } from './auth/new-device.service';
-import { PasskeyController, PasskeySettingController } from './security/passkeys.controller';
+import { PasskeyController } from './security/passkeys.controller';
 import { PasskeyService } from './auth/passkeys.service';
 import { ExportLockInterceptor } from './security/export-lock';
 import { UiIdentityService } from './settings/ui-identity.service';
 import { CapacityController } from './capacity/capacity.controller';
 import { CapacityService } from './capacity/capacity.service';
-import { PmoAllocationController, PmoAllocationSettingsController, PmoAllocationSimulationsController, PmoWorkforceController, PmoWorkforceSettingsController, PmoReprioritizationSettingsController, PmoInitiationResourceDraftsController } from './pmo-allocation/pmo-allocation.controller';
+import { PmoAllocationController, PmoAllocationSimulationsController, PmoWorkforceController, PmoInitiationResourceDraftsController } from './pmo-allocation/pmo-allocation.controller';
 import { PmoAllocationService } from './pmo-allocation/pmo-allocation.service';
 import { LoginPageController } from './settings/login-page.controller';
 import { LoginPageService } from './settings/login-page.service';
 import { DataQualityController } from './data-quality/data-quality.controller';
 import { DataQualityService } from './data-quality/data-quality.service';
-import { HubController } from './engines-hub/hub.controller';
 import { HubService } from './engines-hub/hub.service';
 import { VoiceController } from './voice/voice.controller';
 import { VoiceService } from './voice/voice.service';
@@ -354,7 +336,7 @@ import { AiWriteService } from './ai/ai-write.service';
 import { AlertRulesController } from './settings/alert-rules.controller';
 import { AlertRulesService } from './settings/alert-rules.service';
 import { AutomationFlowsService } from './jobs/automation-flows.service';
-import { AutomationFlowsController } from './settings/automation-flows.controller';
+import { AutomationFlowsController, RegisterRecordAutomationsController } from './settings/automation-flows.controller';
 import { LinkTriggersController } from './settings/link-triggers.controller';
 import { LinkTriggersService } from './settings/link-triggers.service';
 import { HistoricalWaiverController } from './settings/historical-waiver.controller';
@@ -369,14 +351,7 @@ import { CustomFieldsService } from './custom-fields/custom-fields.service';
 import { SiteMasterColumnsController } from './site-master/site-master-columns.controller';
 import { SiteMasterColumnsService } from './site-master/site-master-columns.service';
 import { SiteMasterService } from './site-master/site-master.service';
-import { EntityRelatedController } from './relations/entity-related.controller';
-import { EntityRelatedService } from './relations/entity-related.service';
-import { EntityKindsController } from './relations/entity-kinds.controller';
-import { EntityKindsService } from './relations/entity-kinds.service';
-import { LinkTypesController } from './relations/link-types.controller';
-import { LinkTypesService } from './relations/link-types.service';
-import { FileSourcesController } from './relations/file-sources.controller';
-import { FileSourcesService } from './relations/file-sources.service';
+import { RELATIONS_CONTROLLERS, RELATIONS_PROVIDERS } from './relations/relations.providers';
 import { EnginesCatalogueController } from './engines/engines-catalogue.controller';
 import { EnginesCatalogueService } from './engines/engines-catalogue.service';
 import { P4cController } from './registers/p4c.controller';
@@ -408,14 +383,11 @@ import { RegionsService } from './regions/regions.service';
 import { RolesController } from './roles/roles.controller';
 import { RolesService } from './roles/roles.service';
 import { MessagesController } from './messages/messages.controller';
-import { MessagingSettingsController } from './messages/messaging-settings.controller';
 import { ConnectAskController } from './connect-ask/connect-ask.controller';
 import { ConnectAskService } from './connect-ask/connect-ask.service';
-import { ConnectAdvancedController, ConnectAdvancedSettingsController } from './connect-advanced/connect-advanced.controller';
+import { ConnectAdvancedController } from './connect-advanced/connect-advanced.controller';
 import { ConnectAdvancedService } from './connect-advanced/connect-advanced.service';
-import { ChannelsSettingsController } from './messages/channels-settings.controller';
 import { MeetingsController } from './meetings/meetings.controller';
-import { MeetingsSettingsController } from './meetings/meetings-settings.controller';
 import { MeetingsService } from './meetings/meetings.service';
 import { MessagesService } from './messages/messages.service';
 import { PortfoliosController } from './portfolios/portfolios.controller';
@@ -436,7 +408,7 @@ import { OverridesService } from './workflow/overrides.service';
 import { TaskDetailService } from './workflow/task-detail.service';
 import { TaskViewService } from './documents/task-view.service';
 import { TasksController } from './workflow/tasks.controller';
-import { WorkflowEditorController, TaskDefinitionsController } from './workflow/workflow-editor.controller';
+import { WorkflowEditorController } from './workflow/workflow-editor.controller';
 import { WorkflowEditorService } from './workflow/workflow-editor.service';
 import { WorkflowService } from './workflow/workflow.service';
 import { UsersService } from './users/users.service';
@@ -445,16 +417,20 @@ import { LogsService } from './logs/logs.service';
 import { SecurityLogService } from './auth/security-log.service';
 import { HealthChecks } from './health/health-checks';
 import { JobRunsService } from './jobs/job-runs.service';
-import { ScenarioSettingsController, SiteApplicabilityController } from './scenario/scenario.controller';
+import { DurableJobsService } from './jobs/durable-jobs.service';
+import { SiteApplicabilityController } from './scenario/scenario.controller';
 import { ScenarioService } from './scenario/scenario.service';
-import { PmoDemandSettingsController, PmoDemandsController, PmoFundingScenariosController } from './pmo-demand/pmo-demand.controller';
+import { PmoDemandsController, PmoFundingScenariosController } from './pmo-demand/pmo-demand.controller';
 import { PmoDemandService } from './pmo-demand/pmo-demand.service';
-import { PmoBusinessCaseSettingsController, PmoBusinessCasesController } from './pmo-benefits/business-case.controller';
+import { PmoBusinessCasesController } from './pmo-benefits/business-case.controller';
 import { PmoBusinessCaseService } from './pmo-benefits/business-case.service';
 import { Pmo14BenefitsController } from './pmo14/pmo14-benefits.controller';
 import { Pmo14BenefitsService } from './pmo14/pmo14-benefits.service';
 import { IntegrityService } from './logs/integrity.service';
 import { HealthController, MailController } from './mail/mail.controller';
+import { SecurityCompletionController } from './settings/security-completion.controller';
+import { SecurityCompletionService } from './security-completion/security-completion.service';
+import { BuildGuardInterceptor } from './security-completion/build-guard.interceptor';
 import { MailService } from './mail/mail.service';
 import { MappingService } from './master-import/mapping.service';
 import { MasterImportController, TemplateMappingController } from './master-import/master-import.controller';
@@ -483,9 +459,11 @@ import { BoardPackController } from './board-pack/board-pack.controller';
 import { BoardPackService } from './board-pack/board-pack.service';
 import { ExportKindRegistry } from './exports/kinds'; // 0.15.10900
 import { EnginesController as TemplateEnginesController } from './template-engine/engines.controller'; // 0.15.10900
+import { DocumentEngineController } from './document-engine/document-engine.controller'; // 12703 unified document & template engine
+import { DocumentEngineService } from './document-engine/document-engine.service'; // 12703
+import { DocumentEngineSettingsController } from './settings/document-engine-settings.controller'; // 12703
 import { ReportDesignerController } from './reports/report-designer.controller';
 import { ReportDesignerService } from './reports/report-designer.service';
-import { ReportSettingsInsightsController } from './reports/report-settings-insights.controller';
 import { ReportSettingsInsightsService } from './reports/report-settings-insights.service';
 import { DrillDownService } from './exports/drill-down.service';
 import { ReportLayoutService } from './exports/report-layout.service';
@@ -495,7 +473,7 @@ import { PackVersionsController } from './reports/pmo-pack-versions.controller';
 import { PackVersionsService } from './reports/pmo-pack-versions.service';
 import { AbsencesController, ReassignmentController } from './reassignment/reassignment.controller';
 import { AbsencesService } from './reassignment/absences.service';
-import { DailyPlanController, DailyPlanSettingsController, PmoRequestsController } from './daily-plan/daily-plan.controller';
+import { DailyPlanController, PmoRequestsController } from './daily-plan/daily-plan.controller';
 import { DailyPlanService } from './daily-plan/daily-plan.service';
 import { DataHubController } from './data-hub/data-hub.controller';
 import { FinanceBudgetController } from './finance-hub/finance-budget.controller';
@@ -532,8 +510,8 @@ export function appModuleFor(config: AppConfig) {
       Design48FoundationController, // ai-design48 foundation wiring
       Design48DomainController, // ai-design48 domain wiring
       ...BI_CONTROLLERS,
-      ...AI_CONTROLLERS, MaskedFieldsController, // 1661/1843/9586 (own line)
-      ConnectMobileSettingsController, ConnectMobileController, // 9732 (0.15.9732, Connect Mobile settings, devices, sync): own line
+      ...AI_CONTROLLERS, ...SETTINGS_CONTROLLERS, // 1661/1843/9586 (own line)
+      ConnectMobileController, // 9732 (0.15.9732, Connect Mobile settings, devices, sync): own line
       ...PMO_REPORTS_CONTROLLERS, // 0.15.9649 (own line)
       CustomWidgetsController, // 0.15.594 (own line)
       MailboxController, // 2200 (0.15.75, M5): the Mail section (own line)
@@ -541,28 +519,25 @@ export function appModuleFor(config: AppConfig) {
       IntakeFormsController,
       PublicIntakeController,
       WarehouseLotsController, // 3822 (own line)
-      FileLimitsController, // 0.15.2771 (own line)
+      // 0.15.2771 (own line)
       MeetingCarryController, // 0.15.6021 (own line)
       InvitationsController, PublicInvitationsController, // 0091: before UsersController, so /users/invitations is not read as /users/{user_id}
-      AuthController, MeController, EmailChangeRequestsController, PhoneChangeRequestsController, UsersController, GroupsController, DepartmentsController, MessagesController, MessagingSettingsController, ConnectAskController, ConnectAdvancedController, ConnectAdvancedSettingsController, ChannelsSettingsController, MeetingsController, MeetingsSettingsController, Design48Ask29Controller,
-      KnowledgeBaseController, KnowledgeBaseSettingsController, AnnouncementsController, MeAnnouncementsController, PendingDecisionsController, RegionsController, RolesController, PermissionsController, AssignmentsController,
-      DocumentTextController, PushController, DelegationsController, SitesController, SiteDraftsController, TasksController, WorkflowEditorController, TaskDefinitionsController, CalendarController, SlaController, IssueStoppedController, RegistersController, RecycleBinController, RegisterColumnsController, StructureProposalsController, StructurePolicyController, MatrixController, EntityLocksController, WarehouseController, AsBuiltItemsController, NumberSequencesController, RegisterStateController, RegisterRulesController, TaskSourceRulesController, RegisterLinksController,
-      NotificationIntelligenceController, PmiCommunicationsSettingsController, NotificationsController, NotificationPersonalController, ...ATTENDANCE_AREA_CONTROLLERS, FollowController, StatusUpdatesController, InsightsController, ...PMO_FOUNDATION_CONTROLLERS, TemplatesController, ImportBatchesController, DocumentsController, DocumentsGridController, LibraryController, SnagsController, PmoWbsController, Wbs21Controller, AskController,
-TrainingModeController, DashboardController, SiteHealthController, DashboardSharesController, DashboardSettingsController, PortfolioInsightController, DashboardUserWidgetsController, GoalsController, PmSchedulesController, DashboardOpsController, DashboardTargetPolicyController, SupportAccessController, DownloadLocksController, UiPublicController, UiAssetsController, SecurityLocksController, DelayPeriodsController, WeightsController, TeamScopeMatchController, GecolOrderWarningsController, DeriveRulesController, ReadyNotifyController, MailKindsController, MailPolicyController, ImportsSettingsController, KanbanController, NavLayoutController, HistoricalWaiverController, SiteMasterController, SiteMasterColumnsController, CustomFieldsController, StructuralFreezeController, UiIdentityController, ...CLIENT_SETUP_CONTROLLERS, LoginPageController, SettingsScreensController, CommitteePolicyController, ProjectLinksController, AlertRulesController, AutomationFlowsController, EntityRelatedController, EnginesCatalogueController, P4cController, FleetController, AuditLogController, SecurityLogController, LogsAdminController, NewDeviceController, ApiTokensController, AccessTransparencyController, AiWriteController, Design48PlcExternal9Controller,
+      AuthController, MeController, EmailChangeRequestsController, PhoneChangeRequestsController, UsersController, GroupsController, DepartmentsController, MessagesController, ConnectAskController, ConnectAdvancedController, MeetingsController, Design48Ask29Controller,
+      KnowledgeBaseController, AnnouncementsController, MeAnnouncementsController, PendingDecisionsController, RegionsController, RolesController, PermissionsController, AssignmentsController,
+      DocumentTextController, PushController, DelegationsController, SitesController, SiteDraftsController, TasksController, WorkflowEditorController, IssueStoppedController, RegistersController, RecycleBinController, RegisterColumnsController, StructureProposalsController, MatrixController, EntityLocksController, WarehouseController, AsBuiltItemsController, NumberSequencesController, NotificationsController, NotificationPersonalController, ...ATTENDANCE_AREA_CONTROLLERS, FollowController, StatusUpdatesController, InsightsController, ...PMO_FOUNDATION_CONTROLLERS, TemplatesController, ImportBatchesController, DocumentsController, DocumentsGridController, LibraryController, SnagsController, PmoWbsController, Wbs21Controller, AskController,
+DashboardController, SiteHealthController, DashboardSharesController, PortfolioInsightController, DashboardUserWidgetsController, GoalsController, PmSchedulesController, DashboardOpsController, SupportAccessController, UiPublicController, UiAssetsController, DelayPeriodsController, TeamScopeMatchController, GecolOrderWarningsController, DeriveRulesController, ReadyNotifyController, MailKindsController, MailPolicyController, ImportsSettingsController, KanbanController, NavLayoutController, HistoricalWaiverController, SiteMasterController, SiteMasterColumnsController, CustomFieldsController, StructuralFreezeController, UiIdentityController, ...CLIENT_SETUP_CONTROLLERS, LoginPageController, SettingsScreensController, CommitteePolicyController, ProjectLinksController, AlertRulesController, AutomationFlowsController, RegisterRecordAutomationsController, EnginesCatalogueController, P4cController, FleetController, AuditLogController, SecurityLogController, LogsAdminController, ApiTokensController, AiWriteController, Design48PlcExternal9Controller,
 CapacityController,
-OpsLimitsController, 
 StartChecklistController,
-      JobRegistryController, LinkFillsController, ...APPROVAL_ENGINE_CONTROLLERS, LinkDeriveController,
-      WeeklyDraftController, 
+      ...APPROVAL_ENGINE_CONTROLLERS, WeeklyDraftController, 
 LinkTriggersController, 
 GuestAccessController,
       LegalHoldController,
       ApprovalLimitsController,
-      PmoAllocationController, PmoAllocationSettingsController, PmoAllocationSimulationsController, PmoWorkforceController, PmoWorkforceSettingsController, PmoReprioritizationSettingsController, PmoInitiationResourceDraftsController,
+      PmoAllocationController, PmoAllocationSimulationsController, PmoWorkforceController, PmoInitiationResourceDraftsController,
       PartialCreditController, // 0.15.269 progress standards
       EmailInController, // email-in (own line)
       SigninBlockController, // sign-in block (own line)
-      DashboardFinanceController, // 0.15.206 (own line: the restricted financial summary)
+      // 0.15.206 (own line: the restricted financial summary)
       IssuesTrendController, // 0.15.869 (own line)
       ...PMO_RISK_CONTROLLERS, // PMO risk + predictive (pmo-area.providers)
       TaskChecklistController, // 0.15.887 (own line)
@@ -573,68 +548,76 @@ GuestAccessController,
       VoiceController, // 0.15.2520 (own line)
       MediaAnnotationsController, // 0.15.4266 (FT-13 proofing)
       MediaGeoController, // 0.15.539 (own line)
-      DataQualityController, HubController, // 0.15.538 + engines-hub completion
-      SnapshotWeekdayController, // 0.15.430 (own line)
-      DashboardTabActivitiesController, // 0.15.1220 (own line)
+      DataQualityController, // 0.15.538 + engines-hub completion
+      // 0.15.430 (own line)
+      // 0.15.1220 (own line)
       PortfoliosController, // 0.15.4253 (own line)
-      DashboardSiteComplexityController, // 0.15.4682 (own line)
+      // 0.15.4682 (own line)
       StageTimesController, // 0.15.482 (own line)
       KnowledgeController, // 0.15.8603 (own line)
-      ProgressRagController, // 0.15.432 (own line)
+      // 0.15.432 (own line)
       PortfolioController, // 0.15.2003 (N-133, own line)
       ProjectsController, // 0.15.7226 (Multi Project, own line)
       RagThresholdsController, // 0.15.4918 (own line)
-      ChangeLogController, // 0.15.433 (own line)
-      OutboundController, // 0.15.475 (own line)
+      // 0.15.433 (own line)
+      // 0.15.475 (own line)
       GithubController, // FT-14 (4263: GitHub inbound, own line)
-      GithubAdminController, // FT-14 (4263: GitHub inbound, own line)
-      InboundAdminController, // 0.15.4084 (own line)
-      ErpAdminController, // 0.15.9569 (own line)
+      // FT-14 (4263: GitHub inbound, own line)
+      // 0.15.4084 (own line)
+      // 0.15.9569 (own line)
       ErpOpsController, // 0.15.9569 (own line)
       ErpFeedController, // 0.15.9569 (own line)
       InboundReceiveController, // 0.15.4084 (own line)
       MarketplaceRequestsController, // 0.15.5073 (own line)
-      ExternalSettingsController, ScimController, EsignController, SyncWebhookController, ReleasesController, // 4296 (own line)
-      SlackSettingsController, SlackEventsController, // slack (own line)
-      TeamsSettingsController, TeamsWebhookController, // teams (own line)
-      ZoomSettingsController, ZoomWebhookController, // zoom (own line)
-      GoogleMeetSettingsController, // google_meet 99989 (own line)
-      IntegrationFrameworkController, IntegrationOAuthCallbackController, // 9991 (own line)
-      ForecastMethodController, // 0.15.474 (own line)
-      CurveSourceController, // 0.15.1190 (own line)
-      DashboardFlowController, DashboardFlowSettingsController,
-      ProgressCurveController, // 0.15.1190 (own line)
-      ForecastWindowController, // 0.15.431 (own line)
+      ScimController, EsignController, SyncWebhookController, ReleasesController, // 4296 (own line)
+      SlackEventsController, // slack (own line)
+      TeamsWebhookController, // teams (own line)
+      ZoomWebhookController, // zoom (own line)
+      // google_meet 99989 (own line)
+      IntegrationOAuthCallbackController, // 9991 (own line)
+      FeedbackController, // 12702 (own line)
+      // 0.15.474 (own line)
+      // 0.15.1190 (own line)
+      DashboardFlowController, ProgressCurveController, // 0.15.1190 (own line)
+      // 0.15.431 (own line)
       WarrantyDefaultMonthsController, // 0.15.1366 (own line)
       FieldFormsController, // 0.15.1496
       SystemValuesController, // 0.15.2785 (own line)
       SteeringCommitteeController, // 12340 steering committee (item 11, own line)
       ...PMO_BUNDLE_CONTROLLERS, // PMO bundles J-2/J-3/J-4/J-5, governance, rollout (pmo-area.providers)
       ScopedSettingsController, // 0.15.9152 (own line)
+      StateKindColoursController, // 0.15.99996 (own line)
       SettingsEngineController, // 0.15.9640 (own line)
       PmoTypeController, // PMO-13 (own line)
       SettingsSidebarController, // C2-9 (own line)
+<<<<<<< branch
+=======
+      SettingsDefaultsController, // 0.15.10181 (own line)
+      SettingsSystemController, // 0.15.10182 (own line)
+      SettingsLiveValuesController, // C2-7 (own line; after SETTINGS_CONTROLLERS literal where-used routes)
+>>>>>>> main
       ...GIS_AREA_CONTROLLERS, // 2770 + 9635 + 12308 ISDP-08 (gis-area.providers)
-      SchedulesController, // 0.15.2772 (own line)
-      PasskeySettingController, PasskeyController, // S4
-      SecurityPagesController, // 0.15.893 (own line: N-050 security settings role access)
+      // 0.15.2772 (own line)
+      PasskeyController, // S4
+      // 0.15.893 (own line: N-050 security settings role access)
       TemplateNoticeSettingsController,
       PmoDashboardsController, // C1-8 (10285-10286) + hub tabs (12413)
       CspReportController, // SEC-3
       ClientErrorsController, // 9113 Report2 opportunity 5
-      ApiPerfController, // 9612 server-side API performance measurement
+      // 9612 server-side API performance measurement
       Perf57MeasureController, // PERF-05/PERF-07 measurement at scale + N+1 limits
       SettingsCoverageController, // Report2 F5/F6/F7 coverage UI (SQL doors #3420)
       DuplicateRowsSettingsController,
-      ScenarioSettingsController, SiteApplicabilityController, // P1 (0052)
-      PmoDemandSettingsController, PmoDemandsController, PmoFundingScenariosController, // PMO-02 (9612)
-      PmoBusinessCaseSettingsController, PmoBusinessCasesController, Pmo14BenefitsController, // business case/economics/PIR (11624)
-      MailController, HealthController,
+      SiteApplicabilityController, // P1 (0052)
+      PmoDemandsController, PmoFundingScenariosController, // PMO-02 (9612)
+      PmoBusinessCasesController, Pmo14BenefitsController, // business case/economics/PIR (11624)
+      MailController, HealthController, SecurityCompletionController,
       ListCataloguesController,
       MasterImportController, TemplateMappingController,
       ContractorsController,
       CompanyScoreController,
       ...REPORTS_CONTROLLERS, // Report Center area (reports.providers)
+      ReportVisibilityController, // 10140 report visibility
       AdvancedOpsController, // 9120 GAP2-06..09
       PmoStageGatesController, // 0.15.9795 (PMO-03 stage gates)
       CompanyRecordsController, CompanyOnboardingController,
@@ -643,27 +626,25 @@ GuestAccessController,
       LabelsController, // 0.15.620 (personal labels)
       RecordTemplatesController, // 0.15.621 (personal record templates)
       WikiController, // 0.15.4250 (FT-08 wiki)
-      WikiSettingsController, // 0.15.8066 (FT-08 wiki settings)
-      SearchController, SiteMergeController, // 0.15.17 (F4)
+      // 0.15.8066 (FT-08 wiki settings)
+      SearchController, // 0.15.17 (F4)
       EnginesController, // engine package H (own line)
       ExportsController, // 0.15.34: Master-format export
       ...PMO_EXPORTS_CONTROLLERS, // PMO-10: site PDF package + bulk export
-      ExportDoorController, TemplateEnginesController, // 0.15.10900 engine unification G
+      ExportDoorController, TemplateEnginesController, DocumentEngineController, DocumentEngineSettingsController, // 0.15.10900 engine unification G; 12703 document engine
       BoardPackController, // 0.15.11722 telecom compute + board pack (own line)
       ReportDesignerController, // C1-5 (10280): report layout designer settings panel
-      ReportSettingsInsightsController, // 10301 (C1-10): report settings impact preview, where-used and header preview
+      // 10301 (C1-10): report settings impact preview, where-used and header preview
       PackVersionsController, // 10300 (C1-9): PMO pack versions and archive
       AbsencesController, ReassignmentController, // 0.15.54 (migration 0140): absences and the lead decisions (B12b)
-      DailyPlanController, DailyPlanSettingsController, PmoRequestsController, // 0.15.67 (migration 0149): My Work > Daily Plan (W7); PMO cycle requests (12527)
+      DailyPlanController, PmoRequestsController, // 0.15.67 (migration 0149): My Work > Daily Plan (W7); PMO cycle requests (12527)
       StaffRegistryController, // 0.15.56 (0142): staff registry card, visibility, edit
       DataResetController, // 0.15.62 (0146): project data reset in Settings, two System Admins
       LibraryMenuController, // 0.15.70 (0151, W5): Library > Forms and Archive
       DataHubController, // 0.15.311 (0400): Data hub landing page
       FinanceHubController, // 0.15.361 (0406): Finance hub landing page
       FinanceBudgetController, // 0.15.673 (0673): budget and cost tracking
-      EntityKindsController,
-      LinkTypesController,
-      FileSourcesController,
+      ...RELATIONS_CONTROLLERS,
       ContractLifecycleController, // PMO-12 (9636): contract lifecycle
       PmoFinanceController, // 0.15.9613 (9613): PMO finance (funding, currencies, CapEx/OpEx, ledger reconciliation)
     ],
@@ -690,7 +671,7 @@ GuestAccessController,
 KnowledgeBaseService,       DepartmentsService, PendingDecisionsService, MessagesService, ConnectAskService, ConnectAdvancedService, MeetingsService, ConnectMobileService, MobilePushService, AnnouncementsService, IdempotencyService, RegionsService, RolesService, PermissionsService, Design48Ask29Service,
       AssignmentsService, DelegationsService, SitesService, SiteLocksService, SiteDraftsService, TaskViewService, TaskDetailService, WorkflowEditorService, WorkflowService, ApprovalsService, MyWorkService, MyDayService, OverridesService, CalendarService, SlaService, IssueStoppedService, JobsService, RegistersService, RecycleBinService, RegisterColumnsService, StructureProposalsService, RegisterRulesService, TaskSourceRulesService, RegisterLinksService, SiteMergeService, MatrixService, EntityLocksService, WarehouseService, MaterialsFlowService, WarehouseConfigService, AsBuiltItemsService,
       NotificationsService, NotificationCenterService, NotificationPersonalService, PmoDashboardsService, ...ATTENDANCE_AREA_PROVIDERS, DocumentTextService, FollowService, StatusUpdatesService, InsightsService, ...PMO_FOUNDATION_PROVIDERS, TemplatesService, ImportService, ImportJobsService, UploadInterceptor, StorageService, DocumentsService, DocsGridService, LibraryService, ZipService, StorageJobsService, PushService, SnagsService, PmoWbsService, Wbs21Service,
-TrainingModeService, DashboardService, SiteHealthService, DashboardSharesService, DashboardActivityService, DashboardSparklinesService, DashboardAlertsStripService, DashboardSettingsService, PortfolioInsightService, DashboardUserWidgetsService, GoalsService, PmSchedulesService, SiteMapService, ProjectStatusService, DelayPeriodsService, WeightsService, TeamScopeMatchService, GecolOrderWarningsService, DeriveRulesService, ReadyNotifyService, MailKindsService, MailPolicyService, ImportsSettingsService, KanbanService, NavLayoutService, HistoricalWaiverService, SiteMasterService, SiteMasterColumnsService, CustomFieldsService, StructuralFreezeService, UiIdentityService, ...CLIENT_SETUP_PROVIDERS, LoginPageService, SettingsScreensService, CommitteePolicyService, ProjectLinksService, AlertRulesService, AutomationFlowsService, EntityRelatedService, EnginesCatalogueService, P4cService, FleetService, LogsService, SecurityLogService, JobRunsService, MailService, IntegrityService, DashboardExtrasService, DashboardOpsService, DashboardTargetPolicyService, SecurityLocksService, SupportAccessService, DownloadLocksService, NewDeviceService, ApiTokensService, AccessTransparencyService, SecurityPagesService, AiWriteService, Design48PlcExternal9Service,
+TrainingModeService, DashboardService, SiteHealthService, DashboardSharesService, DashboardActivityService, DashboardSparklinesService, DashboardAlertsStripService, DashboardSettingsService, PortfolioInsightService, DashboardUserWidgetsService, GoalsService, PmSchedulesService, SiteMapService, ProjectStatusService, DelayPeriodsService, WeightsService, TeamScopeMatchService, GecolOrderWarningsService, DeriveRulesService, ReadyNotifyService, MailKindsService, MailPolicyService, ImportsSettingsService, KanbanService, NavLayoutService, HistoricalWaiverService, SiteMasterService, SiteMasterColumnsService, CustomFieldsService, StructuralFreezeService, UiIdentityService, ...CLIENT_SETUP_PROVIDERS, LoginPageService, SettingsScreensService, CommitteePolicyService, ProjectLinksService, AlertRulesService, AutomationFlowsService, EnginesCatalogueService, P4cService, FleetService, ClientErrorsService, LogsService, SecurityLogService, JobRunsService, DurableJobsService, MailService, SecurityCompletionService, IntegrityService, DashboardExtrasService, DashboardOpsService, DashboardTargetPolicyService, SecurityLocksService, SupportAccessService, DownloadLocksService, NewDeviceService, ApiTokensService, AccessTransparencyService, SecurityPagesService, AiWriteService, Design48PlcExternal9Service,
 CapacityService,
 OpsLimitsService, 
 StartChecklistService,
@@ -724,6 +705,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       RagThresholdsService, // 0.15.4918 (own line)
       ChangeLogService, // 0.15.433 (own line)
       OutboundService, // 0.15.475 (own line)
+      SelfHealingService, // 12702 (own line)
       GithubService, // FT-14 (4263: GitHub inbound, own line)
       InboundService, // 0.15.4084 (own line)
       ErpIntegrationService, // 0.15.9569 (own line)
@@ -741,9 +723,16 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       SteeringCommitteeService, // 12340 steering committee (item 11, own line)
       ...PMO_BUNDLE_PROVIDERS, // PMO bundles J-2/J-3/J-4/J-5, governance, rollout (pmo-area.providers)
       ScopedSettingsService, // 0.15.9152 (own line)
+      StateKindColoursService, // 0.15.99996 (own line)
       SettingsEngineService, // 0.15.9640 (own line)
       PmoTypeService, // PMO-13 (own line)
       SettingsSidebarService, // C2-9 (own line)
+<<<<<<< branch
+=======
+      SettingsLiveValuesService, // C2-7 (own line)
+      SettingsDefaultsService, // 0.15.10181 (own line)
+      SettingsSystemService, // 0.15.10182 (own line)
+>>>>>>> main
       ...GIS_AREA_PROVIDERS, // 2770 + 9635 + 12308 (gis-area.providers)
       SchedulesService, // 0.15.2772 (own line)
       FileLimitsService, // 0.15.2771 (own line)
@@ -764,6 +753,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       ContractorPerformanceService,
       CompanyScoreService,
       ...REPORTS_PROVIDERS, // Report Center area (reports.providers)
+      ReportVisibilityService, // 10140 report visibility
       AdvancedOpsService, // 9120 GAP2-06..09
       PmoStageGatesService, // 0.15.9795 (PMO-03 stage gates)
       SavedViewsService, FilterCatalogService, AskService,
@@ -771,7 +761,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       RecordTemplatesService, // 0.15.621
       WikiService, // 0.15.4250
       SearchService, // 0.15.17 (F4)
-      MasterExportService, ExportSchedulesService, WeeklyPackService, DrillDownService, ReportLayoutService, ReportExternalSourceService, PdfService, ExportDoorService, BoardPackService, ExportKindRegistry, ImportProfileRegistry, PackVersionsService, ReportDesignerService, ReportSettingsInsightsService, // 0.15.10900 // dashboard item 7 (0.15.861) // 0.15.34
+      MasterExportService, ExportSchedulesService, WeeklyPackService, DrillDownService, ReportLayoutService, ReportExternalSourceService, PdfService, ExportDoorService, BoardPackService, ExportKindRegistry, ImportProfileRegistry, DocumentEngineService, PackVersionsService, ReportDesignerService, ReportSettingsInsightsService, // 0.15.10900 // dashboard item 7 (0.15.861) // 0.15.34
       EnginesService, // dashboard item 7 (0.15.861) // 0.15.34
       ...PMO_EXPORTS_PROVIDERS, // PMO-10 export kinds (10900)
       AbsencesService, ReassignmentService, // 0.15.54 (migration 0140)
@@ -794,11 +784,10 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       { provide: APP_GUARD, useClass: PmoReadOnlyGuard }, // PMO register unification: ?perspective=pmo on the seven procurement-group domains reads only; every write door refuses before the handler
       { provide: APP_INTERCEPTOR, useClass: DashboardCacheInvalidator }, // before TxInterceptor: clears the dashboard cache after a configuration write has committed
       { provide: APP_INTERCEPTOR, useClass: TxInterceptor },
+      { provide: APP_INTERCEPTOR, useClass: BuildGuardInterceptor }, // 99985: build-door rate limit + attempt audit (refusals audited on their own connection)
       { provide: APP_INTERCEPTOR, useClass: ExportLockInterceptor }, // 0.15.190 (0290): after TxInterceptor, so the lock is read inside the request transaction
       { provide: APP_FILTER, useClass: ProblemFilter },
-      EntityKindsService,
-      LinkTypesService,
-      FileSourcesService,
+      ...RELATIONS_PROVIDERS,
       ApprovalLimitsService,
     ],
   })

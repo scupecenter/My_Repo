@@ -4,7 +4,7 @@ import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { ChangePreviewProvider, PREVIEW_KEY } from '@/components/ChangePreview';
 import { diffLeaves } from '@/lib/changeDiff';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
 describe('Settings change preview (spec settings-change-preview)', () => {
@@ -20,7 +20,7 @@ describe('Settings change preview (spec settings-change-preview)', () => {
     localStorage.setItem(PREVIEW_KEY, 'on');
     const u = userEvent.setup();
     renderApp(<ChangePreviewProvider><Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes></ChangePreviewProvider>, { route: '/admin/settings/dashboard' });
-    await u.selectOptions(await screen.findByTestId('snapshot-schedule-weekday', {}, { timeout: 8000 }), '0');
+    await pickSelect(u, await screen.findByTestId('snapshot-schedule-weekday', {}, { timeout: 8000 }), '0');
     await u.click(screen.getByTestId('snapshot-schedule-save'));
     await u.type(await screen.findByTestId('snapshot-schedule-dialog-reason'), 'Owner moved the snapshot to Sunday');
     await u.click(screen.getByTestId('snapshot-schedule-dialog-submit'));
@@ -39,7 +39,7 @@ describe('Settings change preview (spec settings-change-preview)', () => {
     const u = userEvent.setup();
     renderApp(<ChangePreviewProvider><Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes></ChangePreviewProvider>, { route: '/admin/settings/dashboard' });
     expect(await screen.findByTestId('change-preview-switch', {}, { timeout: 8000 })).not.toBeChecked();
-    await u.selectOptions(await screen.findByTestId('snapshot-schedule-weekday', {}, { timeout: 8000 }), '2');
+    await pickSelect(u, await screen.findByTestId('snapshot-schedule-weekday', {}, { timeout: 8000 }), '2');
     await u.click(screen.getByTestId('snapshot-schedule-save'));
     await u.type(await screen.findByTestId('snapshot-schedule-dialog-reason'), 'Owner moved the snapshot');
     await u.click(screen.getByTestId('snapshot-schedule-dialog-submit'));

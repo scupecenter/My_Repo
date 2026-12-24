@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { api, ApiError } from '@/api/client';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
 /** Gap 12 (contract 0.15.4084): inbound integrations, Settings > Alerts > Inbound. New sources are off and in dry run; a key secret is shown once. */
@@ -18,7 +18,7 @@ describe('inbound integrations', () => {
     await u.click(await screen.findByTestId('inbound-add'));
     await u.type(await screen.findByTestId('inbound-code'), 'erp-po');
     await u.type(screen.getByTestId('inbound-label'), 'ERP purchase orders');
-    await u.selectOptions(screen.getByTestId('inbound-register'), 'issues');
+    await pickSelect(u, screen.getByTestId('inbound-register'), 'issues');
     await u.type(screen.getByTestId('inbound-map'), 'po.number=reference');
     await u.type(await screen.findByTestId('inbound-source-dialog-reason'), 'Connect the ERP');
     await u.click(screen.getByTestId('inbound-source-dialog-submit'));
@@ -40,13 +40,13 @@ describe('inbound integrations', () => {
     await u.click(await screen.findByTestId('inbound-add'));
     await u.type(await screen.findByTestId('inbound-code'), 'erp-upd');
     await u.type(screen.getByTestId('inbound-label'), 'ERP updates');
-    await u.selectOptions(screen.getByTestId('inbound-register'), 'issues');
+    await pickSelect(u, screen.getByTestId('inbound-register'), 'issues');
     await u.type(screen.getByTestId('inbound-map'), 'po.number=reference');
     await u.type(await screen.findByTestId('inbound-source-dialog-reason'), 'Connect the ERP');
     await u.click(screen.getByTestId('inbound-source-dialog-submit'));
     await u.click(await screen.findByTestId('inbound-mode-erp-upd'));
-    await u.selectOptions(await screen.findByTestId('inbound-mode-select'), 'propose_change');
-    await u.selectOptions(screen.getByTestId('inbound-match-field'), 'reference');
+    await pickSelect(u, await screen.findByTestId('inbound-mode-select'), 'propose_change');
+    await pickSelect(u, screen.getByTestId('inbound-match-field'), 'reference');
     await u.type(await screen.findByTestId('inbound-mode-dialog-reason'), 'Update by reference');
     await u.click(screen.getByTestId('inbound-mode-dialog-submit'));
     await waitFor(() => expect(screen.queryByTestId('inbound-mode-dialog')).toBeNull());
@@ -61,7 +61,7 @@ describe('inbound integrations', () => {
     await u.click(await screen.findByTestId('inbound-add'));
     await u.type(await screen.findByTestId('inbound-code'), 'erp-fil');
     await u.type(screen.getByTestId('inbound-label'), 'ERP files');
-    await u.selectOptions(screen.getByTestId('inbound-register'), 'issues');
+    await pickSelect(u, screen.getByTestId('inbound-register'), 'issues');
     await u.type(await screen.findByTestId('inbound-source-dialog-reason'), 'Connect the ERP');
     await u.click(screen.getByTestId('inbound-source-dialog-submit'));
     await u.click(await screen.findByTestId('inbound-files-erp-fil'));

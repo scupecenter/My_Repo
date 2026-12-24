@@ -4,6 +4,7 @@ import { exportPerfSettings, loadPerfSettings, perfPlan, rollbackPerfSettings, s
 import { LoadingSkeleton } from '@/components/States';
 import { ResponsiveImage } from '@/components/ResponsiveImage';
 import { perfSettings, resolvePerfSettings, setPerfSettings, useDebouncedValue, type PerfSettings as PerfSettingsValue } from '@/lib/perf';
+import { Select } from '@/components/ui/Select';
 
 /**
  * Safe-performance settings in their place (PERF-20261213-08/09/10): the admin
@@ -120,9 +121,9 @@ export function PerfSettings() {
       <section className="card space-y-3 p-4" data-testid="perf-save">
         <h2 className="font-semibold">{t('perf.save_title')}</h2>
         <label className="flex items-center gap-2 text-sm">{t('perf.scope')}
-          <select className="input" data-testid="perf-scope" value={scope} onChange={(e) => setScope(e.target.value)}>
+          <Select className="input" data-testid="perf-scope" value={scope} onChange={(e) => setScope(e.target.value)}>
             {(data?.scopes ?? ['global', 'tenant', 'project', 'role', 'user']).map((s) => <option key={s} value={s}>{s}</option>)}
-          </select>
+          </Select>
         </label>
         <label className="flex items-center gap-2 text-sm">{t('perf.scope_id')}
           <input className="input w-56" data-testid="perf-scope-id" value={scopeId} onChange={(e) => setScopeId(e.target.value)} />

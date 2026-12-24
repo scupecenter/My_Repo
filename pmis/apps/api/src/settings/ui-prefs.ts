@@ -20,6 +20,12 @@ export const uiPrefsSchema = z.object({
   settings_mode: z.enum(UI_PREF_OPTIONS.settings_mode).optional(),
   show_confirmations: z.enum(UI_PREF_OPTIONS.show_confirmations).optional(),
   confirm_countdown: z.enum(UI_PREF_OPTIONS.confirm_countdown).optional(),
+  settings_default_page: z.enum(UI_PREF_OPTIONS.settings_default_page).optional(),
+  settings_show_goals: z.enum(UI_PREF_OPTIONS.settings_show_goals).optional(),
+  settings_show_changed_by_others: z.enum(UI_PREF_OPTIONS.settings_show_changed_by_others).optional(),
+  settings_show_changed_dots: z.enum(UI_PREF_OPTIONS.settings_show_changed_dots).optional(),
+  settings_show_defaults: z.enum(UI_PREF_OPTIONS.settings_show_defaults).optional(),
+  settings_search_shortcut: z.enum(UI_PREF_OPTIONS.settings_search_shortcut).optional(),
 }).strict();
 
 /**

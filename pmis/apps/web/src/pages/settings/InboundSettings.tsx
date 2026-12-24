@@ -24,6 +24,7 @@ import { useOutbound } from "@/api/outbound";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
+import { Select } from '@/components/ui/Select';
 
 type Dlg =
   | { t: "source"; src: InboundSource | null }
@@ -202,10 +203,10 @@ export function InboundSettings() {
             <label className="block text-sm">{t("inbound.label")}
               <input className="input mt-1 w-full" data-testid="inbound-label" value={f.label} maxLength={120} onChange={(e) => setF({ ...f, label: e.target.value })} /></label>
             <label className="block text-sm">{t("inbound.register")}
-              <select className="input mt-1 w-full" data-testid="inbound-register" value={f.register_key} onChange={(e) => setF({ ...f, register_key: e.target.value })}>
+              <Select className="input mt-1 w-full" data-testid="inbound-register" value={f.register_key} onChange={(e) => setF({ ...f, register_key: e.target.value })}>
                 <option value="">-</option>
                 {(reg.data?.register_keys ?? []).map((k) => <option key={k} value={k}>{k}</option>)}
-              </select></label>
+              </Select></label>
             <label className="block text-sm">{t("inbound.record_type")}
               <input className="input mt-1 w-full" dir="ltr" value={f.record_type} onChange={(e) => setF({ ...f, record_type: e.target.value })} /></label>
             <label className="block text-sm">{t("inbound.site")}
@@ -270,16 +271,16 @@ export function InboundSettings() {
           onSubmit={(reason) => setMode.mutate({ id: dlg.src.id, mode: mode.mode, match_field: mode.mode === "propose_change" ? mode.match : null, reason }, { onSuccess: done })}>
           <div className="space-y-2">
             <label className="block text-sm">{t("inbound.mode")}
-              <select className="input mt-1 w-full" data-testid="inbound-mode-select" value={mode.mode} onChange={(e) => setModeV({ ...mode, mode: e.target.value === "propose_change" ? "propose_change" : "create_draft" })}>
+              <Select className="input mt-1 w-full" data-testid="inbound-mode-select" value={mode.mode} onChange={(e) => setModeV({ ...mode, mode: e.target.value === "propose_change" ? "propose_change" : "create_draft" })}>
                 <option value="create_draft">{t("inbound.mode_create")}</option>
                 <option value="propose_change">{t("inbound.mode_update")}</option>
-              </select></label>
+              </Select></label>
             {mode.mode === "propose_change" && (
               <label className="block text-sm">{t("inbound.match_field")}
-                <select className="input mt-1 w-full" data-testid="inbound-match-field" value={mode.match} onChange={(e) => setModeV({ ...mode, match: e.target.value })}>
+                <Select className="input mt-1 w-full" data-testid="inbound-match-field" value={mode.match} onChange={(e) => setModeV({ ...mode, match: e.target.value })}>
                   <option value="">-</option>
                   {dlg.src.field_map.map((m) => <option key={m.to} value={m.to}>{m.to}</option>)}
-                </select>
+                </Select>
                 <span className="text-xs text-mute">{t("inbound.match_hint")}</span></label>
             )}
           </div>
@@ -342,10 +343,10 @@ function AttachDialog({ file, slot, setSlot, onClose, onSubmit, busy, error }: {
       <div className="space-y-2">
         <p className="text-sm" dir="ltr">{file.name}</p>
         <label className="block text-sm">{t("inbound.file_slot")}
-          <select className="input mt-1 w-full" data-testid="inbound-file-slot" value={slot} onChange={(e) => setSlot(e.target.value)}>
+          <Select className="input mt-1 w-full" data-testid="inbound-file-slot" value={slot} onChange={(e) => setSlot(e.target.value)}>
             <option value="">-</option>
             {(q.data?.items ?? []).map((x) => <option key={x.id} value={x.id}>{(ar && x.name_ar) || x.name_en}</option>)}
-          </select></label>
+          </Select></label>
         <p className="text-xs text-mute">{t("inbound.file_attach_note")}</p>
       </div>
     </FormDialog>

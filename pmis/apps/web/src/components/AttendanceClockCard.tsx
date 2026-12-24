@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useAttendanceSites, useAttendanceToday, useClockIn, useClockOut, type AttendancePosition } from '@/api/attendance';
 import { useAttendanceFieldOptions, useClockInField } from '@/api/attendanceFieldLink';
 import { errText } from './FormDialog';
+import { Select } from '@/components/ui/Select';
 
 const hhmm = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
@@ -89,32 +90,32 @@ export function AttendanceClockCard({ siteId, compact }: { siteId?: string; comp
         <>
           {!siteId && (
             <label className="block text-start text-sm">{t('att.pick_site')}
-              <select className="input mt-1 block w-full" data-testid="att-site" value={chosen} onChange={(e) => setSite(e.target.value)}>
+              <Select className="input mt-1 block w-full" data-testid="att-site" value={chosen} onChange={(e) => setSite(e.target.value)}>
                 {list.map((s) => <option key={s.site_id} value={s.site_id}>{s.site_code} ({t('att.radius', { m: s.radius_m })})</option>)}
                 {elsewhere && <option value="elsewhere">{t('att.elsewhere')}</option>}
-              </select>
+              </Select>
             </label>
           )}
           {radius !== undefined && <p className="text-sm text-mute" data-testid="att-range">{t('att.range_note', { m: radius })}</p>}
           {fieldCfg && chosen !== 'elsewhere' && (
             <div className="space-y-2 text-start" data-testid="att-field-link">
               <label className="block text-sm">{t('attfl.pick_task')}
-                <select className="input mt-1 block w-full" data-testid="att-task" value={taskId} onChange={(e) => setTaskId(e.target.value)}>
+                <Select className="input mt-1 block w-full" data-testid="att-task" value={taskId} onChange={(e) => setTaskId(e.target.value)}>
                   <option value="">{t('attfl.choose')}</option>
                   {(fieldOpts.data?.tasks ?? []).map((x) => <option key={x.task_id} value={x.task_id}>{x.code} — {x.name_en}</option>)}
-                </select>
+                </Select>
               </label>
               <label className="block text-sm">{t('attfl.pick_ptw')}
-                <select className="input mt-1 block w-full" data-testid="att-ptw" value={ptwId} onChange={(e) => setPtwId(e.target.value)}>
+                <Select className="input mt-1 block w-full" data-testid="att-ptw" value={ptwId} onChange={(e) => setPtwId(e.target.value)}>
                   <option value="">{t('attfl.choose')}</option>
                   {(fieldOpts.data?.permits_to_work ?? []).map((x) => <option key={x.record_id} value={x.record_id}>{x.ptw_no ?? x.record_id} — {x.work_type ?? ''} ({x.status ?? ''})</option>)}
-                </select>
+                </Select>
               </label>
               <label className="block text-sm">{t('attfl.pick_team')}
-                <select className="input mt-1 block w-full" data-testid="att-team" value={teamId} onChange={(e) => setTeamId(e.target.value)}>
+                <Select className="input mt-1 block w-full" data-testid="att-team" value={teamId} onChange={(e) => setTeamId(e.target.value)}>
                   <option value="">{t('attfl.choose')}</option>
                   {(fieldOpts.data?.contractor_teams ?? []).map((x) => <option key={x.record_id} value={x.record_id}>{x.contractor_name ?? ''} — {x.team_name ?? ''}</option>)}
-                </select>
+                </Select>
               </label>
               <label className="block text-sm">{t('attfl.team_count')}
                 <input className="input mt-1 block w-full" data-testid="att-team-count" type="number" min={1} max={fieldCfg.max_team_count} value={teamCount} onChange={(e) => setTeamCount(e.target.value)} />

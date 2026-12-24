@@ -42,6 +42,8 @@ export interface SendResult {
   retry: boolean;
   http?: number;
   error?: string;
+  /** Provider Retry-After on a 429/503, seconds (AUTO-01 adaptive backoff). */
+  retryAfterSeconds?: number;
 }
 
 /** N-063: one provider adapter per messenger channel. `validate` reports settings errors shown on save; `send` never logs the secret. */
@@ -58,7 +60,7 @@ export interface ProviderAdapter {
 export type FetchLike = (
   url: string,
   init: { method: string; headers: Record<string, string>; body: string; redirect: "manual"; signal: AbortSignal },
-) => Promise<{ status: number; json(): Promise<unknown> }>;
+) => Promise<{ status: number; json(): Promise<unknown>; headers?: { get(name: string): string | null } }>;
 
 const ADAPTER_TIMEOUT_MS = 10_000;
 
@@ -74,7 +76,7 @@ export async function postJson(
   url: string,
   headers: Record<string, string>,
   body: string,
-): Promise<{ http: number; json: Record<string, unknown> } | { error: string }> {
+): Promise<{ http: number; json: Record<string, unknown>; retryAfterSeconds?: number } | { error: string }> {
   if (!url.startsWith("https://")) return { error: "https only" };
   try {
     const res = await fetchFn(url, { method: "POST", headers, body, redirect: "manual", signal: AbortSignal.timeout(ADAPTER_TIMEOUT_MS) });
@@ -85,7 +87,10 @@ export async function postJson(
     } catch {
       json = {};
     }
-    return { http: res.status, json };
+    const retryAfter = res.headers?.get("retry-after");
+    const retryAfterSeconds = retryAfter && /^[0-9]{1,7}$/.test(retryAfter.trim())
+      ? Math.min(Number(retryAfter.trim()), 86400) : undefined;
+    return { http: res.status, json, retryAfterSeconds };
   } catch (e) {
     return { error: e instanceof Error && e.name === "TimeoutError" ? "timeout" : "request failed" };
   }

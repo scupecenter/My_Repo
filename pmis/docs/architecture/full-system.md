@@ -43,7 +43,7 @@ flowchart TB
     nslack["Connect: Slack<br/>open #3883"]
     nzoom["Connect: Zoom<br/>merged"]
     ncalendar["Connect: Calendar sync<br/>open #3884"]
-    nsharepoint["Connect: SharePoint and OneDrive<br/>open #4053"]
+    nsharepoint["Connect: SharePoint and OneDrive<br/>open #4302"]
     njira["Jira sync and template import<br/>open #3908"]
     nerp["ERP template packs<br/>open #3790"]
     nmsproject["MS Project and P6 sync<br/>open #3886"]
@@ -74,7 +74,7 @@ flowchart TB
     nperformance_budget["Performance budget, no fixed system limit, settings-raisable caps<br/>open #1488"]
     nexternal_monitoring["External monitoring heartbeat from settings<br/>open #2734"]
     nidentity_rls["Identity RLS without permissive read policies<br/>open #2948"]
-    noffline_install["Offline install package, explicit-failure rollback<br/>open #4030"]
+    noffline_install["Offline install package, explicit-failure rollback<br/>merged"]
     nbackup_restore["Backup on by default, restore drill, time consistency<br/>open #841"]
     nmerge_gates["Exact-head merge gates, generated hot files, migration reservation<br/>merged"]
     ncode_quality_gates["Behaviour tests, coverage, dead-code and giant-file gates<br/>open #3744"]
@@ -105,7 +105,7 @@ flowchart TB
 | Connect, notifications, AI, settings | Connect: Slack | open | #3883 |
 | Connect, notifications, AI, settings | Connect: Zoom | merged | #4052 |
 | Connect, notifications, AI, settings | Connect: Calendar sync | open | #3884 |
-| Connect, notifications, AI, settings | Connect: SharePoint and OneDrive | open | #4053 |
+| Connect, notifications, AI, settings | Connect: SharePoint and OneDrive | open | #4302 |
 | Connect, notifications, AI, settings | Jira sync and template import | open | #3908 |
 | Connect, notifications, AI, settings | ERP template packs | open | #3790 |
 | Connect, notifications, AI, settings | MS Project and P6 sync | open | #3886 |
@@ -133,10 +133,10 @@ flowchart TB
 | Platform and data | Performance budget, no fixed system limit, settings-raisable caps | open | #1488 |
 | Platform and data | External monitoring heartbeat from settings | open | #2734 |
 | Platform and data | Identity RLS without permissive read policies | open | #2948 |
-| Platform and data | Offline install package, explicit-failure rollback | open | #4030 |
+| Platform and data | Offline install package, explicit-failure rollback | merged | #4030 |
 | Platform and data | Backup on by default, restore drill, time consistency | open | #841 |
 | Platform and data | Exact-head merge gates, generated hot files, migration reservation | merged | #3980 |
 | Platform and data | Behaviour tests, coverage, dead-code and giant-file gates | open | #3744 |
 | Platform and data | Unified packages, lockfiles and Dependabot coverage | open | #849 |
 
-Components: 53 (24 merged, 29 open).
+Components: 53 (25 merged, 28 open).

@@ -11,6 +11,7 @@ import type { Session } from '@/api/types';
 import { safeNext } from '@/lib/nextPath';
 import { guestAssignment } from '@/lib/guestAssignment';
 import { Login, USE_MOCKS } from '@/pages/Login';
+import { EntityPage } from '@/pages/EntityPage';
 import { ReportSettingsInsightsPage } from '@/pages/reports/ReportSettingsInsights';
 import { ReportDrillDownPage } from '@/pages/ReportDrillDown';
 import { ReportDesignerPage } from '@/pages/ReportDesigner';
@@ -117,6 +118,7 @@ const PmoDashboardsPage = lazy(() => import('@/pages/PmoDashboards').then((m) =>
 const ContractLifecycle = lazy(() => import('@/pages/ContractLifecycle').then((m) => ({ default: m.ContractLifecycle })));
 const CustomRegistersHub = lazy(() => import('./pages/CustomRegistersHub').then((m) => ({ default: m.CustomRegistersHub })));
 const TemplatesPage = lazy(() => import('@/pages/Templates').then((m) => ({ default: m.TemplatesPage })));
+const DocumentEnginePage = lazy(() => import('@/pages/DocumentEngine').then((m) => ({ default: m.DocumentEnginePage }))); // 12703
 const DataHubMapping = lazy(() => import('@/pages/DataHubMapping').then((m) => ({ default: m.DataHubMapping })));
 const LibraryForms = lazy(() => import('@/pages/library/Forms').then((m) => ({ default: m.LibraryForms })));
 const LibraryTemplates = lazy(() => import('@/pages/library/Templates').then((m) => ({ default: m.LibraryTemplates })));
@@ -339,6 +341,7 @@ function staffRoutes() {
         <Route path="sites" element={<Sites />} />
         <Route path="sites/new" element={<NewSite />} />
         <Route path="sites/:siteId" element={<Site />} />
+        <Route path="entities/:kind/:id" element={<EntityPage />} />
         <Route path="menu/:id" element={<MenuGroup />} />
         <Route path="registers/dismantle" element={<DismantleRedirect />} />
         <Route path="registers/:key" element={<RegisterPage />} />
@@ -362,6 +365,7 @@ function staffRoutes() {
         <Route path="knowledge-base" element={<KnowledgeBase />} />
         <Route path="custom-registers" element={<CustomRegistersHub />} />
         <Route path="data-hub/templates" element={<TemplatesPage />} />
+        <Route path="data-hub/document-engine" element={<DocumentEnginePage />} />
         <Route path="data-hub/master-import" element={<ReconciliationPage />} />
         <Route path="data-hub/mapping" element={<DataHubMapping />} />
         {/* decision 4: the old routes of the three screens now live under the Data hub */}
