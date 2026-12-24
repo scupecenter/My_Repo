@@ -30300,8 +30300,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The settings key matrix, generated from the registry (99990)
-         * @description Migration 99990. Every registered key in every domain (group) with exactly one definition, its owner door,
+         * The settings key matrix, generated from the registry (99960)
+         * @description Migration 99960. Every registered key in every domain (group) with exactly one definition, its owner door,
          *     shipped default (masked when sensitive), screen, declared consumers and declared rollback (clear the layer
          *     through POST /settings/engine/rollback, falling back to the next layer then the registry default), plus
          *     per-domain and summary completeness counts naming every key still missing an owner, a consumer or a screen.
@@ -30326,8 +30326,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Roll back one setting layer to the next layer, then the registry default (99990)
-         * @description Migration 99990. The declared rollback of every registered key: clears the named layer through the one delete
+         * Roll back one setting layer to the next layer, then the registry default (99960)
+         * @description Migration 99960. The declared rollback of every registered key: clears the named layer through the one delete
          *     door (admin_delete_setting) with a required reason, declared-scope validation, step-up when the declared audit
          *     policy says so and one audit row; resolution then falls back to the next layer and finally to the registry
          *     default. Needs `admin.settings` edit.

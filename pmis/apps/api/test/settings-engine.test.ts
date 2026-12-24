@@ -88,9 +88,9 @@ describe('settings engine (9640)', () => {
   });
 
   it('the key matrix declares one definition, owner, default, consumers and rollback per key', async () => {
-    const mig99990 = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '99990_settings_key_matrix', 'migration.sql'), 'utf8');
-    const mirror99990 = readFileSync(join(root, 'db', 'sql', '99990_settings_key_matrix.sql'), 'utf8');
-    expect(mig99990).toBe(mirror99990);
+    const mig99960 = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '99960_settings_key_matrix', 'migration.sql'), 'utf8');
+    const mirror99960 = readFileSync(join(root, 'db', 'sql', '99960_settings_key_matrix.sql'), 'utf8');
+    expect(mig99960).toBe(mirror99960);
     const m = await admin.api.call('get', '/settings/engine/matrix');
     expect(m.status).toBe(200);
     expect(m.body.summary.total).toBe(m.body.items.length);
