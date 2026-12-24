@@ -123,17 +123,17 @@ The checks GitHub requires for `main` are listed in [Contributing](CONTRIBUTING.
 
 ## 8. Numbers and how to recount them
 
-<!-- architecture-snapshot: {"migrations": 1053, "mirrors": 1053, "models": 241, "enums": 35, "paths": 2270, "operations": 2834, "apiDirs": 133, "webPages": 465, "apiTests": 862, "webTests": 720} -->
+<!-- architecture-snapshot: {"migrations": 1058, "mirrors": 1058, "models": 241, "enums": 35, "paths": 2291, "operations": 2857, "apiDirs": 133, "webPages": 465, "apiTests": 867, "webTests": 727} -->
 | Fact | Value on 2026-12-23 | Recount |
 |---|---|---|
-| Prisma migrations | 1053 folders, highest `99999` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
-| SQL mirrors | 1053 files, highest `99999` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
+| Prisma migrations | 1058 folders, highest `999945` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
+| SQL mirrors | 1058 files, highest `999945` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
 | Prisma models and enums | 241 and 35 | `grep -c '^model ' pmis/apps/api/prisma/schema.prisma` |
-| API paths and operations | 2270 and 2834 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
+| API paths and operations | 2291 and 2857 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
 | API module folders | 133 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
 | Web pages | 465 entries in `pmis/apps/web/src/pages` | `ls pmis/apps/web/src/pages \| wc -l` |
-| API test files | 862 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
-| Web test files | 720 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
+| API test files | 867 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
+| Web test files | 727 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
 
 These numbers are recounted by the architecture gate
 (`pmis/tools/quality/architecture/check-architecture.mjs`, C4-20261215-02);
