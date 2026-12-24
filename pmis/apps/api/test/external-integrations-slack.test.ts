@@ -15,8 +15,8 @@ import {
 const fakeSlack = vi.hoisted(() => ({
   handler: null as null | ((url: string, method: string, body: string) => { status: number; body: string }),
 }));
-vi.mock('../src/integrations/outbound.service', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../src/integrations/outbound.service')>();
+vi.mock('../src/integrations/pinned-https', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../src/integrations/pinned-https')>();
   return {
     ...actual,
     checkWebhookUrl: async (raw: string) => (fakeSlack.handler ? null : actual.checkWebhookUrl(raw)),
