@@ -10632,7 +10632,7 @@ paths:
       tags: [settings]
       operationId: approveAutomationAlert
       summary: One-tap approval from the signed Teams/Slack/mobile link (single-use nonce, named approver)
-      description: One-tap decision from the signed approval link: the single-use nonce names the alert and its approver, and the decision is audited. No session is required; an expired or reused link is refused.
+      description: One-tap decision from the signed approval link; the single-use nonce names the alert and its approver, and the decision is audited. No session is required; an expired or reused link is refused.
       requestBody:
         required: true
         content: {application/json: {schema: {type: object, required: [token], properties: {token: {type: string}, action: {type: string, enum: [approve, dismiss], default: approve}}}}}

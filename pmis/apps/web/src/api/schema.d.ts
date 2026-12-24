@@ -8056,7 +8056,7 @@ export interface paths {
         put?: never;
         /**
          * One-tap approval from the signed Teams/Slack/mobile link (single-use nonce, named approver)
-         * @description One-tap decision from the signed approval link: the single-use nonce names the alert and its approver, and the decision is audited. No session is required; an expired or reused link is refused.
+         * @description One-tap decision from the signed approval link; the single-use nonce names the alert and its approver, and the decision is audited. No session is required; an expired or reused link is refused.
          */
         post: operations["approveAutomationAlert"];
         delete?: never;
