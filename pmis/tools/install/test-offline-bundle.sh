@@ -4,7 +4,7 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 b="$tmp/bundle"; mkdir -p "$b/apt" "$b/node" "$b/npm-cache" "$b/bin"
-echo deb > "$b/apt/x.deb"; echo node > "$b/node/node.tar.xz"; echo cache > "$b/npm-cache/c"; echo bin > "$b/bin/minio"
+echo deb > "$b/apt/x.deb"; echo node > "$b/node/node.tar.xz"; echo cache > "$b/npm-cache/c"; echo bin > "$b/bin/minio"; echo livekit > "$b/bin/livekit-server"
 echo '{"node":"v24.0.0","arch":"amd64","ubuntu":"noble"}' > "$b/BUNDLE.json"
 (cd "$b" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
 bash "$here/offline-bundle.sh" verify "$b" >/dev/null && echo "ok: good bundle verifies"
@@ -43,7 +43,7 @@ bash "$here/offline-bundle.sh" verify "$b" >/dev/null && echo "ok: unsigned bund
 # PostgreSQL, npm, MinIO, the sub-installers and the no-network guards.
 inst="$here/install-ubuntu.sh"
 for needle in 'OFFLINE_BUNDLE' 'offline-bundle.sh" verify' '--no-download' 'npm ci --offline' \
-    'node/node.tar.xz' 'bin/minio' "Let's Encrypt needs the network" 'apt_install' 'npm_ci'; do
+    'node/node.tar.xz' 'bin/minio' 'bin/livekit-server' 'coturn' "Let's Encrypt needs the network" 'apt_install' 'npm_ci'; do
   grep -qF -- "$needle" "$inst" || { echo "FAIL: install-ubuntu.sh is missing offline wiring: $needle"; exit 1; }
 done
 if grep -nE '^apt-get (update|install)' "$inst" >/dev/null; then

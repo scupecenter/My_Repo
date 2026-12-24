@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ARCH46-42: truly offline install. A bundle is a directory (or .tar.gz of one) built on a
 # connected machine of the SAME Ubuntu release/arch and carried to the customer server.
-# Layout: apt/*.deb  node/node.tar.xz  npm-cache/  bin/minio  SHA256SUMS  BUNDLE.json [manifest.sig]
+# Layout: apt/*.deb  node/node.tar.xz  npm-cache/  bin/minio  bin/livekit-server  SHA256SUMS  BUNDLE.json [manifest.sig]
 # verify: every file in SHA256SUMS must match, no unlisted file may ride along, no required
 # part may be missing, and BUNDLE.json must name Node >= 24, an arch and an Ubuntu release
 # (fail closed). With BUNDLE_REQUIRE_SIGNATURE=1 a valid gpg signature over SHA256SUMS
@@ -19,7 +19,7 @@ build)
   # apt-get download alone fetches only the named packages, which strands the offline
   # install on the first missing dependency, so resolve the closure first and download
   # each real (non-virtual) package in it.
-  pkgs="curl ca-certificates gnupg lsb-release git python3 nginx openssl postgresql-16 certbot ufw unattended-upgrades fail2ban clamav-daemon clamav-freshclam restic pgbackrest"
+  pkgs="curl ca-certificates gnupg lsb-release git python3 nginx openssl postgresql-16 certbot ufw unattended-upgrades fail2ban clamav-daemon clamav-freshclam restic pgbackrest coturn"
   closure=$(apt-cache depends --recurse --no-recommends --no-suggests --no-conflicts \
     --no-breaks --no-replaces --no-enhances $pkgs 2>/dev/null \
     | sed -n 's/^\([A-Za-z0-9][A-Za-z0-9.+-]*\)$/\1/p; s/^[ |]*\(Pre\)\?Depends: \([A-Za-z0-9][A-Za-z0-9.+-]*\).*/\2/p' \
@@ -46,6 +46,8 @@ build)
     || die "node tarball download failed"
   [ -x "$(command -v minio || true)" ] && cp "$(command -v minio)" "$bundle/bin/minio" || die "minio binary not found on build machine"
   if [ -x "$(command -v mc || true)" ]; then cp "$(command -v mc)" "$bundle/bin/mc"; fi
+  # Embedded Connect calls (99953): the pinned livekit-server program rides in the bundle; coturn is an apt package above.
+  [ -x "$(command -v livekit-server || true)" ] && cp "$(command -v livekit-server)" "$bundle/bin/livekit-server" || die "livekit-server binary not found on build machine (install the pinned 1.9.1 release first)"
   # Warm the npm cache with the exact tarballs the lockfiles resolve to, so
   # `npm ci --offline` needs no registry. `npm cache add <app-dir>` would cache the app
   # itself, not its dependencies, so walk every lockfile's resolved URLs instead and
@@ -86,7 +88,7 @@ PY
 verify)
   [ -f "$bundle/SHA256SUMS" ] || die "SHA256SUMS missing - not a bundle"
   [ -f "$bundle/BUNDLE.json" ] || die "BUNDLE.json missing - not a bundle"
-  for part in apt node/node.tar.xz npm-cache bin/minio; do
+  for part in apt node/node.tar.xz npm-cache bin/minio bin/livekit-server; do
     [ -e "$bundle/$part" ] || die "required part missing: $part"
   done
   ls "$bundle"/apt/*.deb >/dev/null 2>&1 || die "no .deb packages in bundle/apt"
@@ -124,6 +126,6 @@ export npm_config_offline=true
 export npm_config_audit=false
 export npm_config_fund=false
 EOF
-  echo "# apt: install from $abs/apt/*.deb with dpkg/apt-get --no-download; node: unpack $abs/node/node.tar.xz; minio: $abs/bin/minio" >&2;;
+  echo "# apt: install from $abs/apt/*.deb with dpkg/apt-get --no-download; node: unpack $abs/node/node.tar.xz; minio: $abs/bin/minio; livekit-server: $abs/bin/livekit-server" >&2;;
 *) die "usage: offline-bundle.sh build|verify|env <bundle-dir>";;
 esac

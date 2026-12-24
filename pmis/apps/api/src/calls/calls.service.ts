@@ -1,0 +1,312 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { APP_CONFIG } from '../config/config';
+import type { AppConfig } from '../config/config';
+import { createHmac } from 'node:crypto';
+import { Prisma } from '../generated/prisma/client';
+import { z } from 'zod';
+import { StepUpService } from '../auth/step-up.service';
+import type { AuthContext } from '../auth/auth.types';
+import { encryptSecret, decryptSecret, parseEncKey } from '../common/totp';
+import { parseIfMatch } from '../common/etag';
+import { mapDbError } from '../common/db-errors';
+import { problems, ProblemException } from '../common/problem';
+import { parse, uuidSchema } from '../common/zod';
+import { DbDoorService } from '../platform/db-door';
+import { applyContext, jobContext } from '../common/context';
+
+// Calls (migration 8064, contract 0.15.8064): voice, video and group calls in Connect, over LiveKit, behind
+// calls.features (off by default). The database keeps the ledger and the configuration; this service mints the
+// room token: a HMAC-SHA256 JWT (the LiveKit access token format), signed in-process with the configured key pair.
+// No new dependency: node:crypto is enough.
+
+const startBody = z.object({
+  kind: z.enum(['direct', 'channel', 'meeting']),
+  ref_id: z.guid(),
+}).strict();
+const featuresBody = z.object({
+  reason: z.string().trim().min(3).max(500),
+  value: z.record(z.string(), z.unknown()),
+}).strict();
+const configBody = z.object({
+  reason: z.string().trim().min(3).max(500),
+  mode: z.enum(['embedded', 'cloud']).optional(),
+  url: z.url().max(500).optional(),
+  api_key: z.string().trim().min(1).max(200).optional(),
+  secret: z.string().min(1).max(500).optional(),
+  clear_secret: z.boolean().optional(),
+}).strict();
+const reasonBody = z.object({ reason: z.string().trim().min(3).max(500) }).strict();
+
+/** Seconds a room token stays good. */
+const TOKEN_TTL = 900;
+
+const b64url = (b: Buffer | string): string => Buffer.from(b).toString('base64url');
+
+/** The LiveKit access token: a plain HS256 JWT whose `video` claim carries the room grants. */
+export function mintCallToken(apiKey: string, secret: string, room: string, identity: string, name: string, ttlSeconds = TOKEN_TTL): string {
+  const now = Math.floor(Date.now() / 1000);
+  const header = b64url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
+  const payload = b64url(JSON.stringify({
+    iss: apiKey,
+    sub: identity,
+    name,
+    nbf: now - 10,
+    exp: now + ttlSeconds,
+    video: { roomJoin: true, room, canPublish: true, canSubscribe: true },
+  }));
+  const sig = createHmac('sha256', secret).update(`${header}.${payload}`).digest('base64url');
+  return `${header}.${payload}.${sig}`;
+}
+
+/** The LiveKit server-API token (roomList grant) the connection test presents to RoomService/ListRooms. */
+export function mintCallAdminToken(apiKey: string, secret: string, ttlSeconds = 300): string {
+  const now = Math.floor(Date.now() / 1000);
+  const header = b64url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
+  const payload = b64url(JSON.stringify({
+    iss: apiKey, sub: 'calls-connection-test', nbf: now - 10, exp: now + ttlSeconds,
+    video: { roomList: true },
+  }));
+  const sig = createHmac('sha256', secret).update(`${header}.${payload}`).digest('base64url');
+  return `${header}.${payload}.${sig}`;
+}
+
+/** coturn REST-API credential (use-auth-secret): username is the expiry, credential its HMAC-SHA1. */
+export function turnCredential(turnSecret: string, identity: string, ttlSeconds = TOKEN_TTL): { username: string; credential: string } {
+  const username = `${Math.floor(Date.now() / 1000) + ttlSeconds}:${identity}`;
+  const credential = createHmac('sha1', turnSecret).update(username).digest('base64');
+  return { username, credential };
+}
+
+/** The http(s) base of a ws(s) LiveKit address, for the server API. */
+export function livekitHttpBase(url: string): string {
+  return url.replace(/^ws:/i, 'http:').replace(/^wss:/i, 'https:').replace(/\/+$/, '');
+}
+
+@Injectable()
+export class CallsService {
+  constructor(
+    private readonly door: DbDoorService,
+    private readonly stepUp: StepUpService,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
+  ) {}
+
+  private encKey(): Buffer {
+    const k = parseEncKey(this.config.totpEncKey);
+    if (!k) throw new ProblemException(500, 'internal_error', { detail: 'The secret key is not configured.' });
+    return k;
+  }
+
+  async features(): Promise<Record<string, unknown>> {
+    return (await this.door.rawDoorR<Record<string, unknown> | null>(
+      Prisma.sql`SELECT public.calls_features() AS r`)) ?? { enabled: false };
+  }
+
+  async featuresState(): Promise<Record<string, unknown>> {
+    try {
+      return await this.door.rawDoorR<Record<string, unknown>>(Prisma.sql`SELECT calls_features_state() AS r`);
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  async setFeatures(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(featuresBody, raw);
+    const etag = parseIfMatch(ifMatch);
+    await this.stepUp.require(auth);
+    try {
+      // Decision 520 guardrail 2: calls.features is declared in settings_registry (99954) and
+      // written through the one settings engine door; the PUT merges the sent keys into the
+      // shape in force, so the full clean value is what the door stores and audits.
+      const cur = await this.features();
+      const clean: Record<string, boolean> = {
+        enabled: typeof b.value.enabled === 'boolean' ? b.value.enabled : Boolean(cur.enabled),
+        video: typeof b.value.video === 'boolean' ? b.value.video : cur.video !== false,
+        direct: typeof b.value.direct === 'boolean' ? b.value.direct : cur.direct !== false,
+        channels: typeof b.value.channels === 'boolean' ? b.value.channels : cur.channels !== false,
+        meetings: typeof b.value.meetings === 'boolean' ? b.value.meetings : cur.meetings !== false,
+      };
+      await this.door.rawDoorR<Record<string, unknown>>(
+        Prisma.sql`SELECT admin_save_setting('calls.features'::text, 'global'::text, NULL::text, NULL::uuid, NULL::text, ${JSON.stringify(clean)}::jsonb, ${b.reason}::text, ${etag}::int) AS r`);
+      return await this.featuresState();
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  async configState(): Promise<Record<string, unknown>> {
+    try {
+      const state = await this.door.rawDoorR<Record<string, unknown>>(Prisma.sql`SELECT calls_config_json() AS r`);
+      return { ...state, embedded_available: this.embedded() !== null, turn_available: !!this.config.livekitEmbedded?.turnUrl };
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  /** The installer-generated embedded server, or null when this deployment ships none. */
+  private embedded(): { url: string; internalUrl: string; apiKey: string; apiSecret: string } | null {
+    const e = this.config.livekitEmbedded;
+    if (!e || !e.url || !e.apiKey || !e.apiSecret) return null;
+    return { url: e.url, internalUrl: e.internalUrl || livekitHttpBase(e.url), apiKey: e.apiKey, apiSecret: e.apiSecret };
+  }
+
+  async setConfig(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(configBody, raw);
+    const etag = parseIfMatch(ifMatch);
+    await this.stepUp.require(auth);
+    const enc = b.secret ? encryptSecret(this.encKey(), 'calls:server', Buffer.from(b.secret, 'utf8')) : null;
+    try {
+      let state = await this.door.rawDoorR<Record<string, unknown>>(
+        Prisma.sql`SELECT calls_config_save(${b.url ?? null}::text, ${b.api_key ?? null}::text, ${enc}::text, ${b.clear_secret ?? false}::boolean, ${b.reason}::text, ${etag}::int) AS r`);
+      if (b.mode && b.mode !== state.mode) {
+        state = await this.door.rawDoorR<Record<string, unknown>>(
+          Prisma.sql`SELECT calls_mode_save(${b.mode}::text, ${b.reason}::text, ${Number(state.version)}::int) AS r`);
+      }
+      return { ...state, embedded_available: this.embedded() !== null, turn_available: !!this.config.livekitEmbedded?.turnUrl };
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  /** Delete the typed configuration and return to the embedded server (99953). Audited, step-up. */
+  async clearConfig(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(reasonBody, raw);
+    const etag = parseIfMatch(ifMatch);
+    await this.stepUp.require(auth);
+    try {
+      const state = await this.door.rawDoorR<Record<string, unknown>>(
+        Prisma.sql`SELECT admin_clear_calls_config(${b.reason}::text, ${etag}::int) AS r`);
+      return { ...state, embedded_available: this.embedded() !== null, turn_available: !!this.config.livekitEmbedded?.turnUrl };
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  /**
+   * Live connection test against the configured LiveKit server itself (RoomService/ListRooms with an admin
+   * token): a wrong key/secret is refused by LiveKit and reported as such, a right one lists rooms. The
+   * outcome is recorded as connector health and audited (admin_record_calls_test). Embedded mode tests the
+   * internal address; cloud mode tests the typed wss:// address over https.
+   */
+  async testConfig(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
+    parse(reasonBody, raw);
+    await this.stepUp.require(auth);
+    const cfg = await this.door.ownTransactionDoorR<{ mode: string; url: string; api_key: string; secret_enc: string | null } | null>(
+      async (tx) => { await applyContext(tx, jobContext('calls_token')); },
+      Prisma.sql`SELECT calls_config_for_token() AS r`);
+    const started = Date.now();
+    let ok = false;
+    let detail: string;
+    try {
+      const target = this.resolveServer(cfg);
+      const res = await fetch(`${target.httpBase}/twirp/livekit.RoomService/ListRooms`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${mintCallAdminToken(target.apiKey, target.secret)}` },
+        body: '{}',
+        signal: AbortSignal.timeout(8000),
+      });
+      const text = await res.text();
+      if (res.ok) {
+        let rooms = 0;
+        try { rooms = ((JSON.parse(text) as { rooms?: unknown[] }).rooms ?? []).length; } catch { rooms = 0; }
+        ok = true;
+        detail = `LiveKit answered ListRooms in ${Date.now() - started} ms (${rooms} live room${rooms === 1 ? '' : 's'}).`;
+      } else if (res.status === 401 || res.status === 403) {
+        detail = `LiveKit refused the API key/secret (HTTP ${res.status}): check the key pair in Settings > Connect > Calls.`;
+      } else {
+        detail = `LiveKit answered HTTP ${res.status} to ListRooms.`;
+      }
+    } catch (e) {
+      detail = e instanceof ProblemException ? String((e as { detail?: string }).detail ?? e.message)
+        : `The LiveKit server could not be reached: ${e instanceof Error ? e.message : 'network error'}`;
+    }
+    const state = await this.door.rawDoorR<Record<string, unknown>>(
+      Prisma.sql`SELECT admin_record_calls_test(${ok}::boolean, ${detail}::text) AS r`);
+    return { ok, detail, latency_ms: Date.now() - started, config: { ...state, embedded_available: this.embedded() !== null, turn_available: !!this.config.livekitEmbedded?.turnUrl } };
+  }
+
+  /** The effective server for the stored mode: embedded keys from the installer, or the typed cloud pair. */
+  private resolveServer(cfg: { mode: string; url: string; api_key: string; secret_enc: string | null } | null):
+    { url: string; httpBase: string; apiKey: string; secret: string; embedded: boolean } {
+    if (!cfg || cfg.mode === 'embedded') {
+      const e = this.embedded();
+      if (!e) {
+        throw new ProblemException(409, 'invalid_transition', {
+          detail: 'The embedded call server is not part of this deployment; choose cloud mode and enter the LiveKit URL, API key and secret (Settings > Connect > Calls).',
+        });
+      }
+      return { url: e.url, httpBase: livekitHttpBase(e.internalUrl), apiKey: e.apiKey, secret: e.apiSecret, embedded: true };
+    }
+    if (!cfg.url || !cfg.api_key || !cfg.secret_enc) {
+      throw new ProblemException(409, 'invalid_transition', { detail: 'The call server is not configured yet (Settings > Connect > Calls).' });
+    }
+    let secret: string;
+    try {
+      secret = decryptSecret(this.encKey(), 'calls:server', cfg.secret_enc).toString('utf8');
+    } catch {
+      throw new ProblemException(500, 'internal_error', { detail: 'The stored call secret cannot be read.' });
+    }
+    return { url: cfg.url, httpBase: livekitHttpBase(cfg.url), apiKey: cfg.api_key, secret, embedded: false };
+  }
+
+  /** Start or return the live call of a conversation. */
+  async start(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(startBody, raw);
+    try {
+      const id = await this.door.rawDoorR<string>(Prisma.sql`SELECT call_start(${b.kind}::text, ${b.ref_id}::uuid) AS r`);
+      return this.state(id);
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  async state(id: string): Promise<Record<string, unknown>> {
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
+    try {
+      return await this.door.rawDoorR<Record<string, unknown>>(Prisma.sql`SELECT call_state(${id}::uuid) AS r`);
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  async liveFor(kind: string | undefined, ref: string | undefined): Promise<{ id: string | null }> {
+    if (!kind || !['direct', 'channel', 'meeting'].includes(kind) || !ref || !uuidSchema.safeParse(ref).success) {
+      throw problems.validation([{ path: '/ref_id', code: 'required', message: 'kind and ref_id are required.' }]);
+    }
+    const id = await this.door.rawDoorR<string | null>(Prisma.sql`SELECT call_live_for(${kind}::text, ${ref}::uuid) AS r`);
+    return { id: id ?? null };
+  }
+
+  async end(id: string): Promise<void> {
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
+    try {
+      await this.door.rawDoorR<unknown>(Prisma.sql`SELECT call_end(${id}::uuid) AS r`);
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  /**
+   * Mint the room token for one call. The membership proof is the call_join door in the caller's own transaction;
+   * the configuration (with the encrypted secret) is read in a transaction of its own with the signed job context
+   * calls_token, the only proof calls_config_for_token accepts without a signed-in admin.
+   */
+  async token(auth: AuthContext, id: string): Promise<{ token: string; url: string; room: string; ttl_seconds: number; ice_servers: { urls: string; username: string; credential: string }[] }> {
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
+    let room: string;
+    try {
+      room = await this.door.rawDoorR<string>(Prisma.sql`SELECT call_join(${id}::uuid) AS r`);
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+    const cfg = await this.door.ownTransactionDoorR<{ mode: string; url: string; api_key: string; secret_enc: string | null } | null>(
+      async (tx) => { await applyContext(tx, jobContext('calls_token')); },
+      Prisma.sql`SELECT calls_config_for_token() AS r`);
+    const server = this.resolveServer(cfg);
+    const name = auth.user.displayName ?? auth.user.id;
+    const turn = this.config.livekitEmbedded;
+    const ice_servers = server.embedded && turn?.turnUrl && turn.turnSecret
+      ? [{ urls: turn.turnUrl, ...turnCredential(turn.turnSecret, auth.user.id) }]
+      : [];
+    return { token: mintCallToken(server.apiKey, server.secret, room, auth.user.id, name), url: server.url, room, ttl_seconds: TOKEN_TTL, ice_servers };
+  }
+}

@@ -251,6 +251,7 @@ PREV_SERVER_NAME='' PREV_HTTPS_PORT='' PREV_HTTP_PORT='' PREV_CERT_PATH='' PREV_
 PREV_DB_PASSWORD='' PREV_API_PORT='' PREV_LOG_HMAC_KEY='' PREV_TOTP_ENC_KEY='' PREV_FILE_ENC_KEY='' PREV_PMIS_CONTEXT_KEY=''
 PREV_STORAGE_MODE='' PREV_STORAGE_DIR='' PREV_MINIO_PORT='' PREV_MINIO_DIR='' PREV_S3_ACCESS_KEY='' PREV_S3_SECRET_KEY='' PREV_MINIO_ROOT_PASSWORD=''
 PREV_TLS_MODE='' PREV_LE_NAME='' PREV_CSP_MODE='' PREV_HSTS_INCLUDE_SUBDOMAINS=''
+PREV_LIVEKIT_API_KEY='' PREV_LIVEKIT_API_SECRET='' PREV_TURN_SECRET=''
 if [[ -r $CONF_DIR/install.conf ]]; then
   # shellcheck disable=SC1091
   . "$CONF_DIR/install.conf"
@@ -283,6 +284,9 @@ p = u.urlsplit(sys.stdin.read().strip()); print(p.port or 5432, p.path.lstrip("/
   PREV_FILE_ENC_KEY=$(sed -n 's/^FILE_ENC_KEY=//p' "$SYSTEM_ENV_FILE")
   PREV_API_PORT=${PREV_API_PORT:-$(sed -n 's/^PORT=//p' "$SYSTEM_ENV_FILE")}
   PREV_S3_ACCESS_KEY=$(sed -n 's/^S3_ACCESS_KEY=//p' "$SYSTEM_ENV_FILE")
+  PREV_LIVEKIT_API_KEY=$(sed -n 's/^LIVEKIT_EMBEDDED_API_KEY=//p' "$SYSTEM_ENV_FILE")
+  PREV_LIVEKIT_API_SECRET=$(sed -n 's/^LIVEKIT_EMBEDDED_API_SECRET=//p' "$SYSTEM_ENV_FILE")
+  PREV_TURN_SECRET=$(sed -n 's/^TURN_SECRET=//p' "$SYSTEM_ENV_FILE")
   PREV_S3_SECRET_KEY=$(sed -n 's/^S3_SECRET_KEY=//p' "$SYSTEM_ENV_FILE")
   # an installation made before document storage existed has neither STORAGE_DIR nor S3_*: it gets local disk
   if [[ -z $PREV_STORAGE_MODE && -n $PREV_S3_ACCESS_KEY ]]; then PREV_STORAGE_MODE=minio; fi
@@ -452,7 +456,7 @@ fi
 
 say "6/6 Firewall"
 USE_UFW=0
-echo "Answer no if other apps on this server use ports besides SSH, HTTP and HTTPS: ufw would block them."
+echo "Answer no if other apps on this server use ports besides SSH, HTTP, HTTPS and the call ports (7881, 3478, 50000-50100/udp, 49152-49252/udp): ufw would block them."
 if (( AUTO )); then
   # S-4: an unattended run hardens by default: ufw on (SSH port from SSH_PORT, default 22). UFW=off in the environment turns it off.
   if [[ ${UFW:-on} != off ]]; then
@@ -460,7 +464,7 @@ if (( AUTO )); then
     SSH_PORT=${SSH_PORT:-22}
     is_port "$SSH_PORT" || die "Invalid port."
   fi
-elif ask_yes "Enable the ufw firewall (allow only SSH, HTTP and HTTPS)?"; then
+elif ask_yes "Enable the ufw firewall (allow only SSH, HTTP, HTTPS and the embedded call ports)?"; then
   USE_UFW=1
   ask SSH_PORT "Your SSH port (so you do not lock yourself out)" 22
   is_port "$SSH_PORT" || die "Invalid port."
@@ -754,6 +758,107 @@ else
   S3_LINES="STORAGE_DIR=$STORAGE_DIR"
 fi
 
+
+# ---------------------------------------------------------------- embedded Connect calls: LiveKit + coturn (99953)
+# Always installed, so enabling calls in Settings > Connect > Calls is the only step (embedded mode).
+# The installer generates the LiveKit key pair and the TURN shared secret once and keeps them on every
+# update; they are never typed by the admin and never shown in Settings. Signaling reaches browsers
+# through nginx at wss://<server>/livekit; media uses 7881/tcp and 50000-50100/udp, with coturn TURN
+# (3478, relay 49152-49252/udp) for networks that block direct UDP. An external LiveKit Cloud server can
+# still be chosen in Settings instead; the embedded services then simply stay unused.
+say "Setting up the embedded call server (LiveKit and coturn TURN)"
+LIVEKIT_VERSION=1.9.1
+case $(uname -m) in x86_64) LIVEKIT_ARCH=amd64 ;; aarch64) LIVEKIT_ARCH=arm64 ;; *) die "The embedded call server is not set up for $(uname -m): use an external LiveKit server in Settings > Connect > Calls." ;; esac
+if [[ ! -x /usr/local/bin/livekit-server ]] && ! command -v livekit-server >/dev/null; then
+  LIVEKIT_TMP=$(mktemp -d)
+  if [[ -n $OFFLINE_BUNDLE ]]; then
+    [[ -x $OFFLINE_BUNDLE/bin/livekit-server ]] || die "livekit-server is not installed and the offline bundle does not carry bin/livekit-server. Place it at /usr/local/bin/livekit-server yourself (chmod 755) and run the installer again, or rebuild the bundle on a machine that has it. Nothing was downloaded."
+    install -m 750 "$OFFLINE_BUNDLE/bin/livekit-server" /usr/local/bin/livekit-server
+  elif [[ -n ${LIVEKIT_SERVER_URL:-} || -n ${LIVEKIT_SERVER_SHA256:-} ]]; then
+    [[ -n ${LIVEKIT_SERVER_URL:-} && ${LIVEKIT_SERVER_SHA256:-} =~ ^[0-9a-f]{64}$ ]] || die "Give both LIVEKIT_SERVER_URL (the livekit_${LIVEKIT_VERSION}_linux_${LIVEKIT_ARCH}.tar.gz archive address) and LIVEKIT_SERVER_SHA256 (its sha256), or neither for the pinned upstream release."
+    echo "   Downloading livekit-server $LIVEKIT_VERSION (sha256 checked)"
+    curl -fsSL -o "$LIVEKIT_TMP/livekit.tar.gz" "$LIVEKIT_SERVER_URL" || die "Could not download livekit-server."
+    echo "$LIVEKIT_SERVER_SHA256  $LIVEKIT_TMP/livekit.tar.gz" | sha256sum -c --status || die "The livekit-server download does not match the given sha256. Nothing was installed."
+    tar -xzf "$LIVEKIT_TMP/livekit.tar.gz" -C "$LIVEKIT_TMP" livekit-server || die "The livekit-server archive does not contain the livekit-server program."
+    install -m 750 "$LIVEKIT_TMP/livekit-server" /usr/local/bin/livekit-server
+  else
+    # Pinned upstream release (the same version as the docker-compose image), verified against the
+    # release checksums.txt before anything is installed.
+    echo "   Downloading livekit-server $LIVEKIT_VERSION (pinned release, checksum verified)"
+    LIVEKIT_ARCHIVE="livekit_${LIVEKIT_VERSION}_linux_${LIVEKIT_ARCH}.tar.gz"
+    curl -fsSL -o "$LIVEKIT_TMP/$LIVEKIT_ARCHIVE" "https://github.com/livekit/livekit/releases/download/v${LIVEKIT_VERSION}/$LIVEKIT_ARCHIVE" || die "Could not download livekit-server $LIVEKIT_VERSION."
+    curl -fsSL -o "$LIVEKIT_TMP/checksums.txt" "https://github.com/livekit/livekit/releases/download/v${LIVEKIT_VERSION}/checksums.txt" || die "Could not download the livekit-server release checksums."
+    (cd "$LIVEKIT_TMP" && grep " $LIVEKIT_ARCHIVE\$" checksums.txt | sha256sum -c --status) || die "The livekit-server download does not match the release checksum. Nothing was installed."
+    tar -xzf "$LIVEKIT_TMP/$LIVEKIT_ARCHIVE" -C "$LIVEKIT_TMP" livekit-server || die "The livekit-server archive does not contain the livekit-server program."
+    install -m 750 "$LIVEKIT_TMP/livekit-server" /usr/local/bin/livekit-server
+  fi
+  rm -rf "$LIVEKIT_TMP"
+fi
+LIVEKIT_BIN=$(command -v livekit-server || echo /usr/local/bin/livekit-server)
+apt_install coturn
+COTURN_BIN=$(command -v turnserver || echo /usr/bin/turnserver)
+id -u $SYSTEM_LIVEKIT_USER >/dev/null 2>&1 || useradd --system --home-dir "$CONF_DIR" --shell /usr/sbin/nologin $SYSTEM_LIVEKIT_USER
+if [[ -f $LIVEKIT_BIN && ! -L $LIVEKIT_BIN ]]; then chown root:$SYSTEM_LIVEKIT_USER "$LIVEKIT_BIN"; chmod 750 "$LIVEKIT_BIN"; fi
+LIVEKIT_API_KEY=${PREV_LIVEKIT_API_KEY:-$(openssl rand -hex 12)}
+LIVEKIT_API_SECRET=${PREV_LIVEKIT_API_SECRET:-$(openssl rand -hex 32)}
+TURN_SECRET=${PREV_TURN_SECRET:-$(openssl rand -hex 32)}
+umask 077
+cat > "$CONF_DIR/livekit.env" <<EOF
+# Embedded LiveKit keys written by install-ubuntu.sh on $(date -Is). Keep this file private (root and $SYSTEM_LIVEKIT_USER only).
+LIVEKIT_KEYS=$LIVEKIT_API_KEY: $LIVEKIT_API_SECRET
+EOF
+cat > "$CONF_DIR/livekit.yaml" <<'EOF'
+# Embedded LiveKit server for Connect calls (99953), written by install-ubuntu.sh. Keys come from
+# LIVEKIT_KEYS in livekit.env; this file carries no secret. Signaling reaches browsers through nginx
+# at wss://<server>/livekit; media flows over 7881/tcp and 50000-50100/udp and the coturn TURN relay.
+port: 7880
+rtc:
+  tcp_port: 7881
+  port_range_start: 50000
+  port_range_end: 50100
+  use_external_ip: true
+# The TURN relay is the coturn service beside this one; clients receive time-limited TURN credentials
+# from the API with the room token, so LiveKit's own TURN stays off.
+turn:
+  enabled: false
+logging:
+  level: info
+EOF
+cat > "$CONF_DIR/coturn.conf" <<EOF
+# coturn TURN relay for Connect calls (99953), written by install-ubuntu.sh. Clients get time-limited
+# REST-API credentials from the API with the room token; keep this file private (it carries the secret).
+listening-port=3478
+realm=$SERVER_NAME
+use-auth-secret
+static-auth-secret=$TURN_SECRET
+min-port=49152
+max-port=49252
+fingerprint
+pidfile=/tmp/turnserver.pid
+no-tls
+no-dtls
+EOF
+umask 022
+chown root:$SYSTEM_LIVEKIT_USER "$CONF_DIR/livekit.env" "$CONF_DIR/livekit.yaml"; chmod 640 "$CONF_DIR/livekit.env" "$CONF_DIR/livekit.yaml"
+chown root:turnserver "$CONF_DIR/coturn.conf"; chmod 640 "$CONF_DIR/coturn.conf"
+render_template "$TEMPLATES/livekit.service.tpl" /etc/systemd/system/$SYSTEM_LIVEKIT_UNIT.service CONF_DIR="$CONF_DIR" LIVEKIT_BIN="$LIVEKIT_BIN" SYSTEM_DESCRIPTION="$SYSTEM_DESCRIPTION" SYSTEM_LIVEKIT_USER="$SYSTEM_LIVEKIT_USER" || die "Could not write the LiveKit service."
+render_template "$TEMPLATES/coturn.service.tpl" /etc/systemd/system/$SYSTEM_COTURN_UNIT.service CONF_DIR="$CONF_DIR" COTURN_BIN="$COTURN_BIN" SYSTEM_DESCRIPTION="$SYSTEM_DESCRIPTION" || die "Could not write the coturn service."
+systemctl daemon-reload
+systemctl enable -q $SYSTEM_LIVEKIT_UNIT $SYSTEM_COTURN_UNIT
+systemctl restart $SYSTEM_LIVEKIT_UNIT $SYSTEM_COTURN_UNIT
+for i in $(seq 1 30); do curl -fs "http://127.0.0.1:7880/" >/dev/null && break; sleep 1; done
+curl -fs "http://127.0.0.1:7880/" >/dev/null || { journalctl -u $SYSTEM_LIVEKIT_UNIT -n 20 --no-pager; die "The embedded LiveKit server did not start (see the log above)."; }
+systemctl is-active -q $SYSTEM_COTURN_UNIT || { journalctl -u $SYSTEM_COTURN_UNIT -n 20 --no-pager; die "The coturn TURN relay did not start (see the log above)."; }
+if (( HTTPS_PORT == 443 )); then LIVEKIT_WSS="wss://$SERVER_NAME/livekit"; else LIVEKIT_WSS="wss://$SERVER_NAME:$HTTPS_PORT/livekit"; fi
+CALLS_LINES="LIVEKIT_EMBEDDED_URL=$LIVEKIT_WSS
+LIVEKIT_EMBEDDED_INTERNAL_URL=http://127.0.0.1:7880
+LIVEKIT_EMBEDDED_API_KEY=$LIVEKIT_API_KEY
+LIVEKIT_EMBEDDED_API_SECRET=$LIVEKIT_API_SECRET
+TURN_URL=turn:$SERVER_NAME:3478
+TURN_SECRET=$TURN_SECRET"
+API_AFTER="${API_AFTER:-} $SYSTEM_LIVEKIT_UNIT.service $SYSTEM_COTURN_UNIT.service"
+echo "Embedded call server is up (LiveKit on 127.0.0.1:7880, coturn TURN on 3478); enabling calls in Settings is enough."
+
 DB_URL_PW=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.stdin.read().rstrip("\n"), safe=""))' <<<"$DB_APP_PASSWORD")
 LOG_HMAC_KEY=${PREV_LOG_HMAC_KEY:-$(openssl rand -hex 32)}
 # Two-factor secrets are encrypted with this key (32 bytes). An update keeps the existing one and creates it for an installation that lacks it. Never regenerate a key that is in use: every enrolled user would have to enrol again.
@@ -812,6 +917,8 @@ FILE_ENC_KEY=$FILE_ENC_KEY
 PMIS_CONTEXT_KEY=$PMIS_CONTEXT_KEY
 $KEEP_LINES
 $S3_LINES
+# Embedded Connect calls (99953): generated by this installer; enabling calls in Settings is enough.
+$CALLS_LINES
 # Mail: fill SMTP_HOST, SMTP_FROM (and SMTP_USER / SMTP_PASS when the relay needs them), then: sudo systemctl restart $SYSTEM_API_UNIT
 $MAIL_LINES
 LOG_ANCHOR_DIR=$ANCHOR_DIR
@@ -838,6 +945,8 @@ sham_harden_secret_file "$CONF_DIR/install.conf" 600 root root
 sham_harden_secret_file "$CONF_DIR/backup.env" 640 root "$SERVICE_USER"
 sham_harden_secret_file "$CONF_DIR/restic.password" 640 root "$SERVICE_USER"
 sham_harden_secret_file "$CONF_DIR/minio.env" 640 root "$SYSTEM_MINIO_USER"
+sham_harden_secret_file "$CONF_DIR/livekit.env" 640 root "$SYSTEM_LIVEKIT_USER"
+sham_harden_secret_file "$CONF_DIR/coturn.conf" 640 root turnserver
 # Derived names for the scripts installed outside the checkout (backup scripts read this file).
 system_write_identifier_env "$CONF_DIR/system-identifier.env"; chmod 644 "$CONF_DIR/system-identifier.env"
 
@@ -968,9 +1077,21 @@ fi
 # the site as it is now, put back if nginx rejects the new one (nothing is reloaded in that case)
 SITE_BEFORE=$(mktemp)
 if [[ -f $SITE ]]; then cp -f "$SITE" "$SITE_BEFORE"; else rm -f "$SITE_BEFORE"; fi
+# Embedded LiveKit signaling (99953): browsers reach wss://<server>/livekit, proxied to the local server.
+LIVEKIT_LOCATION='  location /livekit/ {
+    proxy_pass http://127.0.0.1:7880/;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_read_timeout 3600s;
+    client_max_body_size 1m;
+  }'
 render_template "$TEMPLATES/nginx-site.conf.tpl" "$SITE" HTTP_PORT="$HTTP_PORT" HTTPS_PORT="$HTTPS_PORT" SERVER_NAME="$SERVER_NAME" ACME_ROOT="$ACME_ROOT" \
   REDIRECT_HOST="$REDIRECT_HOST" CERT_PATH="$CERT_PATH" KEY_PATH="$KEY_PATH" WEB_ROOT="$WEB_ROOT" API_HOST=127.0.0.1 API_PORT="$API_PORT" \
-  CSP_DIRECTIVE="$CSP_DIRECTIVE" HSTS_VALUE="$HSTS_VALUE" STAPLING="$STAPLING" TILES_LOCATION="$TILES_LOCATION" SYSTEM_NGINX_SSL_CACHE="$SYSTEM_NGINX_SSL_CACHE" SYSTEM_NGINX_API_ZONE="$SYSTEM_NGINX_API_ZONE" SYSTEM_NGINX_AUTH_ZONE="$SYSTEM_NGINX_AUTH_ZONE" SYSTEM_NGINX_CONN_ZONE="$SYSTEM_NGINX_CONN_ZONE" || die "Could not write the nginx site."
+  CSP_DIRECTIVE="$CSP_DIRECTIVE" HSTS_VALUE="$HSTS_VALUE" STAPLING="$STAPLING" TILES_LOCATION="$TILES_LOCATION" LIVEKIT_LOCATION="$LIVEKIT_LOCATION" SYSTEM_NGINX_SSL_CACHE="$SYSTEM_NGINX_SSL_CACHE" SYSTEM_NGINX_API_ZONE="$SYSTEM_NGINX_API_ZONE" SYSTEM_NGINX_AUTH_ZONE="$SYSTEM_NGINX_AUTH_ZONE" SYSTEM_NGINX_CONN_ZONE="$SYSTEM_NGINX_CONN_ZONE" || die "Could not write the nginx site."
 # S-3: per-address request and connection limits. The zones live in conf.d (http context); the site below references them.
 # The API's own limiters (progressive sign-in, per-person heavy routes) stay the primary defence; nginx is the outer layer that
 # also covers a flooded address before the API spends work on it.
@@ -1002,6 +1123,12 @@ if (( USE_UFW )); then
   ufw allow "$SSH_PORT/tcp"
   ufw allow "$HTTP_PORT/tcp"
   ufw allow "$HTTPS_PORT/tcp"
+  # Embedded Connect calls (99953): LiveKit media and the coturn TURN relay.
+  ufw allow 7881/tcp
+  ufw allow 50000:50100/udp
+  ufw allow 3478/tcp
+  ufw allow 3478/udp
+  ufw allow 49152:49252/udp
   ufw --force enable
 fi
 
