@@ -33,7 +33,7 @@ Every Settings page that registers the unsaved-changes guard. Enforced by
 `pages/settings/settingsGuardInventory.test.ts`: the test fails if a page registers or
 unregisters without updating this table.
 
-### Registered with onSave (111)
+### Registered with onSave (112)
 
 AlertSettings.tsx, ApiTokens.tsx, ArchiveSettings.tsx, BiFeed.tsx, Calendar.tsx,
 CapacitySettings.tsx, CommentThreadsSettings.tsx, ContractorPerfThresholds.tsx, ContractorRules.tsx,
@@ -50,14 +50,14 @@ SlaRules.tsx, StaffVisibility.tsx, SupportAccess.tsx,
 SystemValues.tsx, TaskSourceRules.tsx, TeamScopeMatch.tsx, TrainingMode.tsx,
 StateKindColours.tsx, ViewLog.tsx, WarrantyDefaultMonths.tsx, WeatherSettings.tsx, WikiPagesSettings.tsx,
 AiSettings.tsx, ApprovalLimits.tsx, CompanyScoreSettings.tsx, ConnectMobileSettings.tsx, DataHubSettings.tsx, DuplicateRows.tsx, FieldPwaSettings.tsx, FinanceHubSettings.tsx, MapSettings.tsx, MaskedFields.tsx, MultiProjectSettings.tsx, PmoAdvancedSettings.tsx, PmoAllocationSettings.tsx, PmoExportSettings.tsx, PmoIntegrationSettings.tsx, PmoMetricsSettings.tsx, PmoReportsSettings.tsx, PmoRiskSettings.tsx, PmoType.tsx, PortfolioSettings.tsx, RegistryKeyCards.tsx, ReportCatalogueSettings.tsx, Retention.tsx, StructurePolicyCard.tsx, ChannelsSettings.tsx, ConnectAdvancedSettings.tsx, ConnectAskSettings.tsx, ConnectChannelThreadsSettings.tsx, ConnectDraftsSettings.tsx, ConnectExternalSettings.tsx, ConnectLinkPreviewsSettings.tsx, ConnectPinsSettings.tsx, ConnectPresenceSettings.tsx, ConnectSearchSettings.tsx, MeetingsSettings.tsx, MessagingSettings.tsx, ReactionsSettings.tsx, StageGatesSettings.tsx, AskSettings.tsx, ReportCalendarPanel.tsx, PmoBenefitsSettings.tsx, ClientSetup.tsx, MilestoneWeightSuggestionSettings.tsx, CompanyCodeList.tsx, DashSwitchSettings.tsx,
-RagSettingsShell.tsx, VersionedSelectSetting.tsx (shared shells registering the guard
+RagSettingsShell.tsx, VersionedSelectSetting.tsx, AutomationCentre.tsx (shared shells registering the guard
 for the pages that use them).
 
-### Registered without onSave — dirty-only (11)
+### Registered without onSave — dirty-only (12)
 
 AiWriteSettings.tsx, AttendanceSettings.tsx, ExpiryRadar.tsx, WarehouseLots.tsx, ApiPerfSettings.tsx,
 ClientErrorSettings.tsx, SystemHealth.tsx, SettingsCoverage.tsx, ClientSetupChecklist.tsx,
-ClientSetupMigrationImport.tsx, Day0Blueprints.tsx — each saves through its own dialog or button,
+ClientSetupMigrationImport.tsx, ApprovalEngineSettings.tsx, Day0Blueprints.tsx — each saves through its own dialog or button,
 never through the guard. The Settings save bar shows them as "cannot be saved from
 here" instead of skipping them silently.
 
