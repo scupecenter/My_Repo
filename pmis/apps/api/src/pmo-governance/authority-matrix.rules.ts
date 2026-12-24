@@ -67,7 +67,8 @@ export function authorityMatrixErrors(m: AuthorityMatrix): string[] {
 
 /** Stored value merged over defaults row by row, so a partial save never drops a kind. */
 export function mergeAuthorityMatrix(stored: Partial<AuthorityMatrix> | null | undefined): AuthorityMatrix {
-  const byKind = new Map((stored?.rows ?? []).map((r) => [r.kind, r]));
+  const byKind = new Map<AuthorityDecisionKind, AuthorityMatrixRow>();
+  for (const r of stored?.rows ?? []) if (!byKind.has(r.kind)) byKind.set(r.kind, r);
   return {
     enabled: stored?.enabled === true,
     rows: DEFAULT_AUTHORITY_MATRIX.rows.map((d) => ({ ...d, ...(byKind.get(d.kind) ?? {}), kind: d.kind })),

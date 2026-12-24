@@ -61,5 +61,12 @@ describe("Authority & Tolerance Matrix (12705)", () => {
     expect(mig).toContain("'governance.authority_matrix'");
     expect(mig).toContain("'admin_save_setting'");
     expect(mig).toContain("'/settings/approval-limits'");
+    const guard = readFileSync(join(__dirname, "..", "prisma", "migrations",
+      "99964_authority_matrix_registry_guard", "migration.sql"), "utf8");
+    const guardMirror = readFileSync(join(__dirname, "..", "..", "..", "db", "sql",
+      "99964_authority_matrix_registry_guard.sql"), "utf8");
+    expect(guardMirror).toBe(guard);
+    expect(guard).toContain("'governance.authority_matrix'");
+    expect(guard).toContain("settings_registry");
   });
 });
