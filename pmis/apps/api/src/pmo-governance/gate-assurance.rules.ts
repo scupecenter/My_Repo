@@ -5,7 +5,10 @@
  * gate criterion with an assurer who is not the submitter (separation of duties),
  * every gate/waiver/reprioritization decision lands in one register shape, and an
  * evidence pack is complete only when every required item is present and hashed.
- * Full settings, off by default, bilingual labels.
+ * Full settings, off by default, bilingual labels. It lives in
+ * pmo-governance/ (the decision-register owner); the pmo/ stage gates
+ * import it from here, so pmo-governance/ does not import pmo/ back
+ * and no module cycle forms between the two.
  */
 
 export const GATE_ASSURANCE_SETTINGS = {

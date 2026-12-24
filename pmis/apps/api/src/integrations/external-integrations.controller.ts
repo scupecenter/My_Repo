@@ -1,4 +1,5 @@
-import { Body, Controller, Delete, Get, Header, HttpCode, Param, Patch, Post, Put, Query, Req, Headers } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, HttpCode, Param, Patch, Post, Put, Query, Req, Headers, Res } from '@nestjs/common';
+import type { Response } from 'express';
 import type { Request } from 'express';
 import { Public, ExternalCall } from '../auth/decorators';
 import { ExternalIntegrationsService } from './external-integrations.service';
@@ -119,8 +120,22 @@ export class TeamsWebhookController {
   @Public()
   @Post('webhook')
   @HttpCode(200)
-  webhook(@Req() req: RawRequest, @Headers('authorization') auth: string | undefined) {
-    return this.svc.teamsWebhook(auth, req.rawBody, (req.body ?? {}) as Record<string, unknown>, req.ip ?? null);
+  webhook(@Req() req: RawRequest, @Headers('authorization') auth: string | undefined,
+    @Query('validationToken') validationToken: string | undefined, @Res() res: Response) {
+    if (validationToken) {
+      res.status(200).type('text/plain').send(this.svc.teamsSubscriptionValidate(validationToken));
+      return undefined;
+    }
+    return this.svc.teamsWebhook(auth, req.rawBody, (req.body ?? {}) as Record<string, unknown>, req.ip ?? null)
+      .then((r) => { res.status(200).json(r); });
+  }
+
+  /** Graph subscription validation handshake (GET ?validationToken=). */
+  @Public()
+  @Get('webhook')
+  @Header('Content-Type', 'text/plain')
+  validate(@Query('validationToken') validationToken: string | undefined) {
+    return this.svc.teamsSubscriptionValidate(validationToken);
   }
 }
 
@@ -159,6 +174,19 @@ export class ZoomWebhookController {
   oauthCallback(@Req() req: Request, @Query('code') code: string | undefined,
     @Query('state') state: string | undefined, @Query('redirect_uri') redirectUri: string | undefined) {
     return this.svc.zoomOauthCallback({ code, state, redirect_uri: redirectUri }, req.ip ?? null);
+  }
+}
+
+/** Google Meet OAuth callback (public, signed-state verified, 99999). */
+@Controller('integrations/google-meet')
+export class GoogleMeetWebhookController {
+  constructor(private readonly svc: ExternalIntegrationsService) {}
+
+  @Public()
+  @Get('oauth/callback')
+  oauthCallback(@Req() req: Request, @Query('code') code: string | undefined,
+    @Query('state') state: string | undefined, @Query('redirect_uri') redirectUri: string | undefined) {
+    return this.svc.googleMeetOauthCallback({ code, state, redirect_uri: redirectUri }, req.ip ?? null);
   }
 }
 

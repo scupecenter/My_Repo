@@ -26,6 +26,12 @@ export class TeamsSettingsController {
     return this.svc.teamsTestConnection(body);
   }
 
+  @Post('subscriptions')
+  @HttpCode(200)
+  subscriptions(@Body() body: unknown) {
+    return this.svc.teamsSubscriptions(body);
+  }
+
   @Post('dispatch')
   @HttpCode(200)
   dispatch(@Body() body: unknown) {
