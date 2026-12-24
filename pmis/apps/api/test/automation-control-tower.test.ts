@@ -23,7 +23,7 @@ describe('unified rules engine (99962)', () => {
     const s = normalizeTowerSettings(null);
     expect(s).toEqual(TOWER_DEFAULTS);
     expect(orderedEngines(s).map((a) => a.key)).toEqual(
-      ['automation_flows', 'alert_rules', 'derive_rules', 'link_triggers']);
+      ['link_triggers', 'derive_rules', 'automation_flows', 'alert_rules']);
   });
 
   it('clamps thresholds and honours per-engine switch and priority', () => {
