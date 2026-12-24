@@ -2615,7 +2615,11 @@ export interface paths {
          */
         get: operations["listJiraSyncRuns"];
         put?: never;
-        post?: never;
+        /**
+         * Run one Jira sync pass now (reason, audited)
+         * @description 0.15.9625. System Admin (403 `action_forbidden` otherwise). Runs one sync pass on the stored direction and conflict policy; a pass already running answers with due false. `reason` 3 to 1000 characters.
+         */
+        post: operations["jiraSyncNow"];
         delete?: never;
         options?: never;
         head?: never;
