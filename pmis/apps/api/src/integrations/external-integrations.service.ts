@@ -312,6 +312,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   private slackTimer: NodeJS.Timeout | undefined;
   private slackDispatchInflight = false;
 
+  private zoomTokenCache: { token: string; expiresAt: number; key: string } | null = null;
+
   constructor(
     private readonly db: DbService,
     private readonly limiter: RateLimiter,
@@ -1456,7 +1458,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         event_type: String(m.event_type ?? 'sla_breach'),
         title: String(m.title ?? ''), text: String(m.text ?? ''),
       };
-      const { error, externalId } = await this.slackPost(s, webhookUrl, botToken, b);
+      const { error, externalId } = await this.slackPost(s.config, { webhook_url: webhookUrl, bot_token: botToken }, { channel: typeof s.config.channel === 'string' ? s.config.channel : '', ...b });
       await this.doorJob(Prisma.sql`SELECT slack_message_mark_job(${String(m.id)}::uuid,
         ${error ? 'failed' : 'sent'}::text, ${error ?? 'dispatched by scheduler'}::text,
         ${externalId}::text) AS r`, 'slack_dispatch').catch(() => undefined);
