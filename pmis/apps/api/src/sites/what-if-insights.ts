@@ -94,8 +94,8 @@ export function buildWhatIfInsights(compare: CompareShape, settings: WhatIfInsig
         read_only: true as const, ...evmAnalysis(inputs.evm) }
     : unavailable('pmo-baseline', 'evm (bac/pv/ev/ac)');
   const predictive = inputs.exposure_points && inputs.exposure_points.length >= 2
-    ? { engine: 'pmo-predictive', available: true as const, can_execute: false as const,
-        ...forecastExposure(inputs.exposure_points, 4) }
+    ? { engine: 'pmo-predictive', can_execute: false as const,
+        ...forecastExposure(inputs.exposure_points, 4), available: true as const }
     : unavailable('pmo-predictive', 'exposure_points (at least two readings)');
   const reservations = inputs.vehicle_reservations;
   const vehicle = reservations
