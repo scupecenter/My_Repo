@@ -147,7 +147,7 @@
   "docsFiles": 2119,
   "prismaMigrations": 1074,
   "dbSqlFiles": 1075,
-  "duplicateMigrationNumberGroups": 4,
+  "duplicateMigrationNumberGroups": 3,
   "openapiPaths": 2363,
   "openapiOperations": 2937,
   "settingsControllersOutsideSettings": [],
