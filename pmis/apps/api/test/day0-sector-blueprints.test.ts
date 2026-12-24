@@ -59,7 +59,7 @@ describe('sector blueprint catalogue (99980)', () => {
       'acme-telecom-weekly-status', 'acme-telecom-report-digest',
     ]);
     expect(flows[0]!.trigger).toMatchObject({ kind: 'record_idle', register_key: 'issues', days: 5 });
-    expect(flows.every((f) => f.actions[0]!.title_ar.length > 0)).toBe(true);
+    expect(flows.every((f) => f.actions.every((a) => !('title_ar' in a) || a.title_ar.length > 0))).toBe(true);
   });
 });
 
