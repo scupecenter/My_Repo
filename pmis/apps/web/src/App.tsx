@@ -10,6 +10,7 @@ import { useMe, useSession } from '@/api/hooks';
 import type { Session } from '@/api/types';
 import { safeNext } from '@/lib/nextPath';
 import { guestAssignment } from '@/lib/guestAssignment';
+import { canViewModule } from '@/lib/perm';
 import { Login, USE_MOCKS } from '@/pages/Login';
 import { EntityPage } from '@/pages/EntityPage';
 import { ReportSettingsInsightsPage } from '@/pages/reports/ReportSettingsInsights';
@@ -210,6 +211,20 @@ export function SpecialistGate({ to, children }: { to: string; children: ReactNo
 }
 const spec = (to: string, el: ReactNode) => <SpecialistGate to={to}>{el}</SpecialistGate>;
 
+/** A functional AI surface linked for ai.view holders (Ask draft): gated by that grant, not System Admin. */
+export function AiViewGate({ to, children }: { to: string; children: ReactNode }) {
+  const me = useMe(true);
+  if (me.isLoading || !me.data) return <ScreenSkeleton />;
+  if (!canViewModule(me.data, 'ai')) return <Navigate to={to} replace />;
+  return <>{children}</>;
+}
+
+/** An old settings door landing on its canonical home, keeping the query string and hash. */
+export function DoorRedirect({ to }: { to: string }) {
+  const { search, hash } = useLocation();
+  return <Navigate to={{ pathname: to, search, hash }} replace />;
+}
+
 export function MappingRedirect() {
   const { search } = useLocation();
   return <Navigate to={{ pathname: '/data-hub/mapping', search }} replace />;
@@ -296,11 +311,11 @@ function staffRoutes() {
         <Route path="guide" element={<Guide />} />
             <Route path="ai/design48/automation" element={spec('/ai', <AiDesign48Automation />)} />
             <Route path="ai/design48/mobile" element={spec('/ai', <AiDesign48Mobile />)} />
-            <Route path="perf/settings" element={<Navigate to="/admin/settings/screens/perf" replace />} />
+            <Route path="perf/settings" element={<DoorRedirect to="/admin/settings/screens/perf" />} />
             <Route path="ai/design48/connect" element={spec('/ai', <AiDesign48Connect />)} />
             <Route path={DESIGN48_FOUNDATION_ROUTE.slice(1)} element={spec('/ai', <AiDesign48Foundation />)} />
             <Route path="ai/design48/domain" element={spec('/ai', <AiDesign48Domain />)} />
-            <Route path="ai/design48/pmo14" element={spec('/ai', <Pmo14Page />)} />
+            <Route path="ai/design48/pmo14" element={<DoorRedirect to="/pmo/benefits/complete" />} />
         <Route path="wiki" element={<Wiki />} />
         <Route path="wiki/:id" element={<Wiki />} />
         <Route path="my-work" element={<MyWork />} />
@@ -333,12 +348,12 @@ function staffRoutes() {
         <Route path="ask" element={<Ask />} />
         <Route path="ai/governance" element={<AiGovernance52 />} />
         <Route path="ai/search-knowledge" element={<AiSearch14 />} />
-        <Route path="ai/plc-draft-ask" element={spec('/ask', <AiPlcDraftAsk />)} />
+        <Route path="ai/plc-draft-ask" element={<AiViewGate to="/ask"><AiPlcDraftAsk /></AiViewGate>} />
         <Route path="ai/design48/report-qal" element={spec('/ai', <AiDesign48ReportQal />)} />
         <Route path="ai/qal" element={spec('/ai', <AiQal22 />)} />
         <Route path="ask/shared/:token" element={<Ask />} />
         <Route path="pmo" element={<Pmo />} />
-        <Route path="settings/engines-hub" element={<Navigate to="/admin/settings/engines-hub" replace />} />
+        <Route path="settings/engines-hub" element={<DoorRedirect to="/admin/settings/data/engines-hub" />} />
         <Route path="pmo/initiation" element={<PmoInitiation />} />
         <Route path="pmo/foundation" element={<PmoDashboard />} />
         <Route path="pmo/command-center" element={<PmoCommandCenter />} />
@@ -355,7 +370,7 @@ function staffRoutes() {
         <Route path="pmo/steering-committee" element={<SteeringCommitteeAlias />} />
         <Route path="pmo/plc-surfaces" element={spec('/pmo', <PlcSurfaces15 />)} />
         <Route path="pmo/plc-automation" element={spec('/pmo', <PmoPlcAutomation />)} />
-        <Route path="pmo/plc-creation" element={spec('/pmo', <PlcCreation22 />)} />
+        <Route path="pmo/plc-creation" element={<PlcCreation22 />} />
         <Route path="pmo/plc-foundation" element={spec('/pmo', <PlcFoundation28 />)} />
         <Route path="dashboard/shared/:token" element={<SharedDashboard />} />
         <Route path="dashboard/manual-items" element={<ManualItems />} />

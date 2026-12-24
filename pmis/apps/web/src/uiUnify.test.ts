@@ -31,22 +31,31 @@ describe('UI/UX unification 140-149', () => {
 
   it('141/142/145: one Settings door and one Connect door, old routes redirect, distinct screens kept', () => {
     const app = read('src/App.tsx');
-    expect(app).toContain('path="perf/settings" element={<Navigate to="/admin/settings/screens/perf" replace />}');
-    expect(app).toContain('path="settings/engines-hub" element={<Navigate to="/admin/settings/engines-hub" replace />}');
+    expect(app).toContain('path="perf/settings" element={<DoorRedirect to="/admin/settings/screens/perf" />}');
+    expect(app).toContain('path="settings/engines-hub" element={<DoorRedirect to="/admin/settings/data/engines-hub" />}');
     expect(app).toContain('path="messages" element={<Navigate to="/connect/chat" replace />}');
     expect(app).toContain('path="portfolio"'); // rollup, distinct from /portfolios groupings
     expect(app).toContain('path="portfolios"');
     const settings = read('src/pages/settings/Settings.tsx');
     expect(settings).toContain('path="engines-hub"');
     expect(settings).toContain('path="perf"');
+    const tabs = read('src/pages/settings/settingsTabs.ts');
+    expect(tabs).toContain("{ key: 'perf', adminOnly: true }"); // discoverable in sidebar/search, admin only
+    expect(tabs).toContain("{ key: 'engines-hub', adminOnly: true }");
   });
 
   it('143: internal surfaces are specialist-gated, never menu entries', () => {
     const app = read('src/App.tsx');
-    for (const route of ['ai/design48/ask29', 'ai/plc-draft-ask', 'ai/qal', 'pmo/plc-surfaces', 'pmo-wbs/complete', 'reports/ai-report22'])
+    for (const route of ['ai/design48/ask29', 'ai/qal', 'pmo/plc-surfaces', 'pmo-wbs/complete', 'reports/ai-report22'])
       expect(app).toContain(`path="${route}" element={spec(`);
     expect(NAV_SIDE.some((n) => /design48|plc-|qal|complete|ai-report22/.test(n.to))).toBe(false);
     expect(NAV_SIDE.find((n) => n.key === 'messages')!.to).toBe('/connect/chat');
+    // Functional doors are not specialist-gated: project creation stays open to its creators,
+    // the Ask draft is gated by ai.view, and the duplicate pmo14 surface redirects to its one home.
+    expect(app).toContain('path="pmo/plc-creation" element={<PlcCreation22 />}');
+    expect(app).toContain('path="ai/plc-draft-ask" element={<AiViewGate to="/ask">');
+    expect(app).toContain('path="ai/design48/pmo14" element={<DoorRedirect to="/pmo/benefits/complete" />}');
+    expect(read('src/components/QalAccessLayer.tsx')).toContain("me.data?.is_system_admin ? <Link");
   });
 
   it('144: the default menu is 7 groups and every screen appears exactly once', () => {

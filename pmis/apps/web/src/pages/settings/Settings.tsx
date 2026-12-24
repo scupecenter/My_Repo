@@ -587,7 +587,6 @@ export function SettingsRoutes() {
       <Route element={<Layout />}>
         <Route index element={<SettingsHomeRedirect />} />
         <Route path="all" element={<SettingsIndex />} />
-        <Route path="engines-hub" element={<Suspense fallback={null}><EnginesHubPage /></Suspense>} />
         <Route path="group/:g" element={<SettingsGroupPage />} />
         <Route path="ai" element={<TabFrame tab="ai" />}>
           <Route index element={<Navigate to="config" replace />} />
@@ -751,6 +750,7 @@ export function SettingsRoutes() {
           <Route index element={<Navigate to="imports" replace />} />
           <Route path="imports" element={<><Imports /><DocumentEngineSettingsCard /><TemplateNoticeCard /><DuplicateRowsCard /><SiteMerge /><ContractorMerge /><HeaderAliases /><MasterOrderStatusCard /></>} />
           <Route path="mapping" element={<TemplateMappingPanel />} />
+          <Route path="engines-hub" element={<Suspense fallback={null}><EnginesHubPage /></Suspense>} />
           <Route path="historical" element={<HistoricalWaiver />} />
           <Route path="counts" element={<GecolHlcCounts />} />
           <Route path="export" element={<ExportSchedulesScreen />} />
