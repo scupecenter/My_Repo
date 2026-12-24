@@ -21,7 +21,11 @@ interface WhatIfCompare {
   insights?: {
     can_execute: false;
     citations: { source: string; id: string }[];
-    adapters: Record<string, { engine: string; available: boolean; can_execute: false; reason?: string }>;
+    summary: { variance_days: number | null; conflicts: string[];
+      conflict_count: number; moved_stages: number; stale_stages: string[] };
+    adapters: Record<string, { engine: string; available: boolean; can_execute: false; reason?: string;
+      cpm_float?: { available: boolean; critical_stages?: string[]; near_stages?: string[];
+        min_total_float_days?: number; float_impact_days?: number | null } }>;
     ai_suggestions: { kind: string; available: boolean; can_execute: false;
       approval_required: true; draft?: string; reason?: string;
       citations: { source: string; id: string }[] }[];
@@ -65,7 +69,8 @@ export const useWhatIfCompare = (id: string | null) => useQuery({
 export const useWhatIfCompareAb = (a: string | null, b: string | null) => useQuery({
   queryKey: ['what-if-compare-ab', a, b], retry: false, enabled: !!a && !!b,
   queryFn: () => api.get<{ can_execute: false;
-    delta: { finish_shift_days: number | null; moved_stages: number; stale_stages: number } }>(
+    delta: { finish_shift_days: number | null; variance_days: number | null;
+      conflict_stages: number; moved_stages: number; stale_stages: number } }>(
     `/sites/what-if/scenarios/${a}/compare-ab/${b}`),
 });
 

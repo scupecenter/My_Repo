@@ -27,8 +27,8 @@ export function SiteGantt({ site, today, cpm, whatif }: { site: SiteDetail; toda
   const scenarios = useWhatIfScenarios(siteId);
   const saveScenario = useSaveWhatIfScenario(siteId);
   const decideScenario = useDecideWhatIfScenario(siteId);
-  const applyScenario = useApplyWhatIfScenario(siteId);
   const simulateScenario = useSimulateWhatIfScenario(siteId);
+  const applyScenario = useApplyWhatIfScenario(siteId);
   const [scenarioName, setScenarioName] = useState('');
   const [scenarioReason, setScenarioReason] = useState('');
   const [compareId, setCompareId] = useState<string | null>(null);
@@ -115,16 +115,35 @@ export function SiteGantt({ site, today, cpm, whatif }: { site: SiteDetail; toda
         <button type="button" className="btn btn-ghost" data-testid="gantt-whatif-save-b" disabled={!compareId} onClick={() => setScenarioB(compareId)}>{t('gantt.whatif_save_b')}</button>
         {compare.data && (
           <span className="basis-full" data-testid="gantt-whatif-result" role="status">
-            {t('gantt.whatif_result', { count: compare.data.rows.filter((r) => r.moved).length,
+            {t('gantt.whatif_result', { count: compare.data.insights?.summary.moved_stages
+                ?? compare.data.rows.filter((r) => r.moved).length,
               shift: String(compare.data.scenario.finish_shift_days ?? 0),
               date: compare.data.scenario.scenario_finish ?? '' })}
+            {compare.data.insights && compare.data.insights.summary.variance_days !== null && (
+              <> {t(compare.data.insights.summary.variance_days > 0
+                ? 'gantt.critical_late' : 'gantt.critical_ontime',
+                { days: Math.abs(compare.data.insights.summary.variance_days) })}</>
+            )}
+            {compare.data.insights && compare.data.insights.summary.conflict_count > 0 && (
+              <span className="ms-1 text-late" data-testid="gantt-whatif-conflicts">
+                {t('gantt.whatif_conflicts', { count: compare.data.insights.summary.conflict_count })}
+              </span>
+            )}
+            {wiCfg.show_float_impact
+              && compare.data.insights?.adapters['pmo-wbs']?.cpm_float?.available && (
+              <span className="ms-1" data-testid="gantt-whatif-float">
+                {t('gantt.whatif_float_impact', {
+                  critical: compare.data.insights.adapters['pmo-wbs'].cpm_float?.critical_stages?.length ?? 0,
+                  near: compare.data.insights.adapters['pmo-wbs'].cpm_float?.near_stages?.length ?? 0 })}
+              </span>
+            )}
             <span className="ms-1 text-mute">{t('gantt.whatif_note')}</span>
           </span>
         )}
         {abCompare.data && (
           <span className="basis-full" data-testid="gantt-whatif-ab-compare" role="status">
             {t('gantt.whatif_ab_compare', { days: abCompare.data.delta.finish_shift_days ?? 0,
-              conflicts: abCompare.data.delta.stale_stages, moved: abCompare.data.delta.moved_stages })}
+              conflicts: abCompare.data.delta.conflict_stages, moved: abCompare.data.delta.moved_stages })}
           </span>
         )}
       </div>
@@ -172,14 +191,14 @@ export function SiteGantt({ site, today, cpm, whatif }: { site: SiteDetail; toda
                 <span className="text-mute">{t('gantt.whatif_shift')}: {sc.finish_shift_days ?? '—'}</span>
                 <button type="button" className="btn btn-ghost" onClick={() => setCompareId(sc.id)}>{t('gantt.whatif_compare')}</button>
                 {(sc.status === 'draft' || sc.status === 'simulated') && (
-                  <button type="button" className="btn btn-ghost" data-testid={`gantt-whatif-simulate-${sc.id}`}
-                    disabled={scenarioReason.trim().length < 3 || simulateScenario.isPending}
-                    onClick={() => simulateScenario.mutate({ id: sc.id, reason: scenarioReason.trim() })}>
-                    {t('gantt.whatif_simulate')}
-                  </button>
-                )}
-                {sc.status === 'draft' && (
                   <>
+                    <button type="button" className="btn btn-ghost" data-testid={`gantt-whatif-simulate-${sc.id}`}
+                      disabled={scenarioReason.trim().length < 3 || simulateScenario.isPending}
+                      onClick={() => simulateScenario.mutate(
+                        { id: sc.id, reason: scenarioReason.trim() },
+                        { onSuccess: () => setCompareId(sc.id) })}>
+                      {t('gantt.whatif_simulate')}
+                    </button>
                     <button type="button" className="btn btn-ghost" disabled={scenarioReason.trim().length < 3}
                       onClick={() => decideScenario.mutate({ id: sc.id, decision: 'approved', reason: scenarioReason.trim() })}>
                       {t('gantt.whatif_approve')}
