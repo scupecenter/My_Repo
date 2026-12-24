@@ -26,6 +26,8 @@ export interface MobilePrincipal {
 
 const ROLE_TO_INTERFACE: Readonly<Record<string, MobileInterfaceId>> = {
   SITE_ENG: 'field_internal',
+  SITE_ENG_CW: 'field_internal',
+  SITE_ENG_TE: 'field_internal',
   FIELD_TEAM_LEADER: 'field_internal',
   CONTRACTOR_TEAM_LEADER: 'contractor_external',
   CW_TL: 'leaders_reviewers',
@@ -36,6 +38,8 @@ const ROLE_TO_INTERFACE: Readonly<Record<string, MobileInterfaceId>> = {
   PMO_MANAGER: 'executive',
   SPONSOR: 'executive',
   STEERING: 'executive',
+  STEERING_MEMBER: 'executive',
+  STEERING_CHAIR: 'executive',
 };
 
 /**

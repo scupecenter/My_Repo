@@ -44,6 +44,14 @@ test('routing: CW/TE/QC leaders, executive, contractor (items 105, 114)', () => 
     interfaceForPrincipal(principal({ roles: ['PMO_MANAGER'] })),
     'executive',
   );
+  assert.equal(
+    interfaceForPrincipal(principal({ roles: ['SITE_ENG_CW'] })),
+    'field_internal',
+  );
+  assert.equal(
+    interfaceForPrincipal(principal({ roles: ['STEERING_CHAIR'] })),
+    'executive',
+  );
   // An external identity is never widened by an internal role.
   assert.equal(
     interfaceForPrincipal(

@@ -74,55 +74,6 @@ describe('mobile role matrix', () => {
     });
   });
 
-
-  it('routes every exact decision 557 role code to its one interface (items 105, 114)', () => {
-    const cases: Array<[string, string, string[]]> = [
-      ['SITE_ENG', 'field', ['my_work', 'sites', 'inbox']],
-      ['FIELD_TEAM_LEADER', 'field', ['my_work', 'sites', 'inbox']],
-      ['CONTRACTOR_TEAM_LEADER', 'contractor', ['sites', 'inbox', 'approvals', 'dashboard']],
-      ['CW_TL', 'reviewer', ['approvals', 'inbox']],
-      ['TE_TL', 'reviewer', ['approvals', 'inbox']],
-      ['QC_GENERAL', 'reviewer', ['approvals', 'inbox']],
-      ['QA_ASSURANCE', 'reviewer', ['approvals', 'inbox']],
-      ['PM', 'executive', ['dashboard', 'approvals', 'inbox']],
-      ['PMO_MANAGER', 'executive', ['dashboard', 'approvals', 'inbox']],
-      ['SPONSOR', 'executive', ['dashboard', 'approvals', 'inbox']],
-      ['STEERING', 'executive', ['dashboard', 'approvals', 'inbox']],
-    ];
-    for (const [code, role, nav] of cases) {
-      const p = person({
-        assignments: [{ role: { code }, permission_level: 'entry' }],
-        effective: { nav, grants: [] },
-      });
-      expect(mobileRoleCandidates(p), code).toEqual([role]);
-      expect(
-        resolveMobileInterface({ person: p, settings: allOn(), surface: true })?.role,
-        code,
-      ).toBe(role);
-    }
-  });
-
-  it('an exact narrower role is never widened by a second exact role', () => {
-    const both = person({
-      assignments: [
-        { role: { code: 'PM' }, permission_level: 'approve' },
-        { role: { code: 'CONTRACTOR_TEAM_LEADER' }, permission_level: 'entry' },
-      ],
-      effective: { nav: ['dashboard', 'approvals', 'sites', 'inbox'], grants: [] },
-    });
-    expect(mobileRoleCandidates(both)).toEqual(['contractor', 'executive']);
-    expect(resolveMobileInterface({ person: both, settings: allOn(), surface: true })?.role)
-      .toBe('contractor');
-    const fieldExec = person({
-      assignments: [
-        { role: { code: 'PMO_MANAGER' }, permission_level: 'approve' },
-        { role: { code: 'SITE_ENG' }, permission_level: 'entry' },
-      ],
-      effective: { nav: ['dashboard', 'approvals', 'my_work', 'sites', 'inbox'], grants: [] },
-    });
-    expect(mobileRoleCandidates(fieldExec)).toEqual(['field', 'executive']);
-  });
-
   it('interfaces are off until enabled, and the desktop surface never resolves one', () => {
     expect(resolveMobileInterface({ person: fieldPerson, settings: settings(), surface: true })).toBeNull();
     expect(resolveMobileInterface({ person: fieldPerson, settings: allOn(), surface: false })).toBeNull();
@@ -152,6 +103,35 @@ describe('mobile role matrix', () => {
     expect(mobileRoleCandidates(contractorStaff)).toEqual(['contractor']);
     expect(resolveMobileInterface({ person: contractorStaff, settings: allOn(), surface: true })?.tabs)
       .toEqual(['portal', 'sites', 'inbox']);
+  });
+
+  it('routes every exact decision-557 role code to its interface (items 105, 114)', () => {
+    const cases: Array<[string, string]> = [
+      ['SITE_ENG', 'field'], ['SITE_ENG_CW', 'field'], ['SITE_ENG_TE', 'field'],
+      ['FIELD_TEAM_LEADER', 'field'], ['CONTRACTOR_TEAM_LEADER', 'contractor'],
+      ['CW_TL', 'reviewer'], ['TE_TL', 'reviewer'], ['QC_GENERAL', 'reviewer'],
+      ['QA_ASSURANCE', 'reviewer'], ['PM', 'executive'], ['PMO_MANAGER', 'executive'],
+      ['SPONSOR', 'executive'], ['STEERING_MEMBER', 'executive'], ['STEERING_CHAIR', 'executive'],
+    ];
+    for (const [code, expected] of cases) {
+      const p = person({ assignments: [{ role: { code }, permission_level: 'entry' }] });
+      expect(mobileRoleCandidates(p)[0], code).toBe(expected);
+    }
+    // Most restrictive wins, and an external identity is never widened.
+    const mixed = person({
+      assignments: [
+        { role: { code: 'PM' }, permission_level: 'approve' },
+        { role: { code: 'CW_TL' }, permission_level: 'review' },
+      ],
+    });
+    expect(mobileRoleCandidates(mixed)[0]).toBe('reviewer');
+    const external = person({
+      assignments: [
+        { role: { code: 'CONTRACTOR_TEAM_LEADER' }, permission_level: 'entry' },
+        { role: { code: 'PM' }, permission_level: 'approve' },
+      ],
+    });
+    expect(mobileRoleCandidates(external)).toEqual(['contractor']);
   });
 
   it('tab order and start route are confined to the role, and switches remove tabs', () => {

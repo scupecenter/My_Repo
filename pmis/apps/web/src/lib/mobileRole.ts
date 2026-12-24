@@ -77,41 +77,46 @@ const canViewDashboard = (person: MobileRolePerson): boolean =>
  * through to a staff interface.
  */
 /**
- * The exact Master decision 557 role codes and their one interface. These
- * are matched before any heuristic below, so SITE_ENG, CW_TL, PM and the
- * rest route by their agreed code even when their nav/grants alone would
- * not reveal the interface. Order is most restrictive first: a person who
- * also holds a narrower interface never resolves to a wider one first.
+ * The exact role codes decision 557 names (items 105, 114), mapped before any
+ * pattern fallback: SITE_ENG and its seeded CW/TE variants plus
+ * FIELD_TEAM_LEADER are field; CONTRACTOR_TEAM_LEADER is the isolated
+ * contractor; CW_TL, TE_TL, QC_GENERAL and QA_ASSURANCE are the
+ * leaders/reviewers; PM, PMO_MANAGER, SPONSOR and the steering codes are
+ * executive. The server rules use the same map, most restrictive first, so
+ * the phone and the server can never route one person to two interfaces.
  */
-const EXACT_ROLE_INTERFACE: ReadonlyArray<readonly [string, MobileRoleKey]> = [
-  ['CONTRACTOR_TEAM_LEADER', 'contractor'],
-  ['SITE_ENG', 'field'],
-  ['FIELD_TEAM_LEADER', 'field'],
-  ['CW_TL', 'reviewer'],
-  ['TE_TL', 'reviewer'],
-  ['QC_GENERAL', 'reviewer'],
-  ['QA_ASSURANCE', 'reviewer'],
-  ['PM', 'executive'],
-  ['PMO_MANAGER', 'executive'],
-  ['SPONSOR', 'executive'],
-  ['STEERING', 'executive'],
-];
+const EXACT_ROLE_INTERFACE: Readonly<Record<string, MobileRoleKey>> = {
+  SITE_ENG: 'field',
+  SITE_ENG_CW: 'field',
+  SITE_ENG_TE: 'field',
+  FIELD_TEAM_LEADER: 'field',
+  CONTRACTOR_TEAM_LEADER: 'contractor',
+  CW_TL: 'reviewer',
+  TE_TL: 'reviewer',
+  QC_GENERAL: 'reviewer',
+  QA_ASSURANCE: 'reviewer',
+  PM: 'executive',
+  PMO_MANAGER: 'executive',
+  SPONSOR: 'executive',
+  STEERING: 'executive',
+  STEERING_MEMBER: 'executive',
+  STEERING_CHAIR: 'executive',
+};
 
 export function mobileRoleCandidates(person: MobileRolePerson | undefined): MobileRoleKey[] {
   if (!person) return [];
   if (isGuestPerson(person)) return ['contractor'];
   const codes = roleCodes(person);
-  const exact: MobileRoleKey[] = [];
-  for (const [code, role] of EXACT_ROLE_INTERFACE) {
-    if (codes.includes(code) && !exact.includes(role)) exact.push(role);
-  }
-  // An agreed code decides alone: heuristics never add another interface
-  // a person could fall through into when theirs is disabled.
-  if (exact.length) return exact;
   const has = (...needles: string[]) => codes.some((c) => needles.some((n) => c.includes(n)));
   // A contractor/vendor role is isolated to the read-only portal interface,
-  // exactly like a guest, even when the account is not a guest account.
+  // exactly like a guest, even when the account is not a guest account. An
+  // external identity is never widened by an internal role beside it.
   if (has('CONTRACTOR', 'VENDOR', 'SUBCONTRACTOR')) return ['contractor'];
+  const exact = new Set<MobileRoleKey>();
+  for (const code of codes) {
+    const mapped = EXACT_ROLE_INTERFACE[code];
+    if (mapped) exact.add(mapped);
+  }
   const nav = navOf(person);
   const lv = levels(person);
   const grants = person.effective?.grants ?? [];
@@ -119,6 +124,12 @@ export function mobileRoleCandidates(person: MobileRolePerson | undefined): Mobi
     grants.some((g) => g.action === 'review' || g.action === 'approve');
   const out: MobileRoleKey[] = [];
   const push = (r: MobileRoleKey) => { if (!out.includes(r)) out.push(r); };
+  // Exact decision-557 codes first, most restrictive interface first (the
+  // server order); the pattern and permission fallbacks below only append
+  // candidates for roles the exact map does not name.
+  for (const role of ['field', 'reviewer', 'executive'] as const) {
+    if (exact.has(role)) push(role);
+  }
   if (
     has('EXECUTIVE', 'STEERING', 'DIRECTOR', 'CEO', 'COO', 'PMO_HEAD', 'HEAD_OF_PMO') ||
     person.is_system_admin ||

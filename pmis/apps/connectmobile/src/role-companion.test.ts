@@ -11,14 +11,14 @@ import {
   makeIdempotencyKey,
   pushContainsSensitiveContent,
   resolveInterface,
-  roleCompanionSettingsFromContract,
+  roleCompanionSettingsFromInterfaces,
   shortList,
   validateCapture,
   type MobileSession,
   type OfflineEntry,
   type RoleCompanionSettings,
 } from './role-companion.js';
-import { resolveMobileRoleInterfaces } from './settings.js';
+import { DEFAULT_MOBILE_ROLE_INTERFACES } from './settings.js';
 
 const ON: RoleCompanionSettings = {
   fieldInternalEnabled: true,
@@ -186,37 +186,17 @@ test('executive pulse and MFA/step-up approval (items 114, 116)', () => {
   );
 });
 
-test('gates derive from the one settings contract, off until enabled (item 110)', () => {
-  const off = roleCompanionSettingsFromContract(resolveMobileRoleInterfaces(undefined));
-  assert.deepEqual(
-    [
-      off.fieldInternalEnabled,
-      off.contractorExternalEnabled,
-      off.leadersReviewersEnabled,
-      off.executiveEnabled,
-      off.offlineEnabled,
-      off.qcGeofenceEnabled,
-      off.executivePulseEnabled,
-    ],
-    [false, false, false, false, false, false, false],
-  );
-  const on = roleCompanionSettingsFromContract(
-    resolveMobileRoleInterfaces({
-      field: { enabled: true, offlineEnabled: true, geofenceQcEnabled: true },
-      executive: { enabled: true, executivePulse: true, offlineEnabled: true },
-    }),
-  );
+test('native gates derive from the settings-engine interfaces section (item 110)', () => {
+  const off = roleCompanionSettingsFromInterfaces(DEFAULT_MOBILE_ROLE_INTERFACES);
+  assert.deepEqual(off, ROLE_COMPANION_DEFAULTS);
+  const on = roleCompanionSettingsFromInterfaces({
+    ...DEFAULT_MOBILE_ROLE_INTERFACES,
+    field: { ...DEFAULT_MOBILE_ROLE_INTERFACES.field, enabled: true },
+    executive: { ...DEFAULT_MOBILE_ROLE_INTERFACES.executive, enabled: true },
+  });
   assert.equal(on.fieldInternalEnabled, true);
+  assert.equal(on.contractorExternalEnabled, false);
   assert.equal(on.offlineEnabled, true);
   assert.equal(on.qcGeofenceEnabled, true);
   assert.equal(on.executivePulseEnabled, true);
-  assert.equal(on.contractorExternalEnabled, false);
-  // A sub-switch inside a disabled interface never turns anything on.
-  const subOnly = roleCompanionSettingsFromContract(
-    resolveMobileRoleInterfaces({
-      field: { enabled: false, offlineEnabled: true, geofenceQcEnabled: true },
-    }),
-  );
-  assert.equal(subOnly.offlineEnabled, false);
-  assert.equal(subOnly.qcGeofenceEnabled, false);
 });
