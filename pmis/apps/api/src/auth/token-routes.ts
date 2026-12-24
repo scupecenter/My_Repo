@@ -21,6 +21,7 @@ const READ_DENY = /\/(download|downloads|export|exports|zip|files|documents\/[^/
 /** The complete write allowlist of the Connect Mobile bearer scope (9732): briefcase sync and push registration only. */
 const CONNECT_MOBILE_WRITE_PATHS: readonly string[] = [
   '/connect-mobile/sync/actions',
+  '/connect-mobile/offline/replay', // 999655 item 85: offline-first replay, same bearer gate
   '/connect-mobile/push/register',
   '/connect-mobile/push/unregister',
 ];

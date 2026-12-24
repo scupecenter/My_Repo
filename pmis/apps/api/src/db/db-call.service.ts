@@ -50,6 +50,24 @@ export class DbCallService {
   }
 
   /**
+   * One unit of work inside a savepoint (item 85 offline replay: each queued op
+   * applies through its existing door, and a refusal rolls back only that op so
+   * the rest of the batch and the ledger finalize stay usable).
+   */
+  async guarded<T>(fn: () => Promise<T>): Promise<T> {
+    await this.db.tx.$executeRaw`SAVEPOINT db_guarded_unit`;
+    try {
+      const out = await fn();
+      await this.db.tx.$executeRaw`RELEASE SAVEPOINT db_guarded_unit`;
+      return out;
+    } catch (e) {
+      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT db_guarded_unit`;
+      await this.db.tx.$executeRaw`RELEASE SAVEPOINT db_guarded_unit`;
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  /**
    * A caller-owned plain-client transaction through the door (a job pass
    * that must not join a request transaction): the transaction owner stays
    * in db/, so a new job service adds no DbService file to the ratchet.
