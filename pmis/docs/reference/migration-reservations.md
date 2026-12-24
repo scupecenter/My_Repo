@@ -456,3 +456,5 @@ historical exceptions so the gate can run on any tree.
 | 999945 | outbound_suppression_self_healing_guard | items 03 + AUTO-01 late binding for 12702 (#4378; sorts after 99993 and before 99994 in lexicographic order, so outbound_deliveries + channel, settings_registry and the final data_reset_plan all exist; installs z_outbound_suppression_guard, declares outbound.suppression + integrations.self_healing, classifies the four tables for data reset, grants reset owners; defines no function or table and no policy applies to PUBLIC, so the 9997 policy sweep and 9998 definer patch stay final; number verified free on the #4378 tree and in this registry 2026-12-23) |
 | 10182 | settings_system | #4009 (rebuilt wave4c on main a169f33523a3) |
 | 9944 | settings_system_registry_guard | #4009 (rebuilt wave4c on main a169f33523a3) |
+| 10361 | pmo_settings_digest | #3981 (rebuilt wave4c on main 7cbbb3ced98d) |
+| 9912 | pmo_settings_digest_registry_guard | #3981 (rebuilt wave4c on main 7cbbb3ced98d) |
