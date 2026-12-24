@@ -16943,7 +16943,6 @@
     "unit_hours": "hours",
     "unit_switch": "1 = on, 0 = off",
     "group_security": "Password, lockout and invitations",
-    "group_rates": "Rate limits",
     "unit_characters": "characters",
     "unit_minutes": "minutes",
     "unit_days": "days",
