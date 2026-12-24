@@ -193,6 +193,16 @@ test('QC geofence, push sanitization and Outbox dedupe (items 109, 110, 115)', (
     sanitizePushPayload({ kind: 'approval', recordId: 'r1', amount: 5000 }),
     { kind: 'approval', recordId: 'r1' },
   );
+  // Item 109: content smuggled in the kind or the identifier collapses
+  // to the neutral code / empty identifier, never leaves the server.
+  assert.deepEqual(
+    sanitizePushPayload({
+      kind: 'Invoice 5000 for Acme',
+      recordId: 'r1 title=secret',
+      title: 'secret',
+    }),
+    { kind: 'sync', recordId: '' },
+  );
   assert.equal(
     outboxDedupeKey('mobile.offline.applied', 'task-1', 'key-1'),
     'mobile.offline.applied:task-1:key-1',

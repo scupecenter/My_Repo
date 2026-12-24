@@ -194,14 +194,30 @@ export function outboxDedupeKey(
   return `${event}:${recordId}:${idempotencyKey}`;
 }
 
-/** Push payloads leaving the server carry identifiers only. */
+/**
+ * Push payloads leaving the server carry identifiers only (item 109):
+ * the kind must be a bare code and the record a bare identifier, so no
+ * title, amount, name or other record content can ride in either field
+ * even if a caller (or a stored notification kind) carries one. Anything
+ * else collapses to the neutral sync kind / empty identifier, and the
+ * details are read after opening the app, authenticated and authorized.
+ */
+const PUSH_KIND = /^[a-z][a-z0-9_.-]{0,63}$/;
+const PUSH_RECORD_ID = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/;
 export function sanitizePushPayload(payload: Record<string, unknown>): {
   kind: string;
   recordId: string;
 } {
   return {
-    kind: typeof payload.kind === 'string' ? payload.kind : 'sync',
-    recordId: typeof payload.recordId === 'string' ? payload.recordId : '',
+    kind:
+      typeof payload.kind === 'string' && PUSH_KIND.test(payload.kind)
+        ? payload.kind
+        : 'sync',
+    recordId:
+      typeof payload.recordId === 'string' &&
+      PUSH_RECORD_ID.test(payload.recordId)
+        ? payload.recordId
+        : '',
   };
 }
 

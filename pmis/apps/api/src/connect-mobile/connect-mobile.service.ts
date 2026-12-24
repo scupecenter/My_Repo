@@ -21,8 +21,10 @@ import { MobilePushService } from './mobile-push.service';
 import { StorageService } from '../documents/storage.service';
 import { classifyBuildToken } from '../security-completion/build-dispatch-policy';
 import {
+  interfaceForPrincipal,
   narrowInterfacesForExternal,
   type MobileCompanionEvent,
+  type MobilePrincipal,
 } from './mobile-role-companion.rules';
 import {
   emitMobileOutbox,
@@ -465,9 +467,19 @@ export class ConnectMobileService {
       const v = settings[name];
       return v !== null && typeof v === 'object' ? (v as Record<string, unknown>) : {};
     };
+    const principal = this.mobilePrincipal(auth);
     const result: Record<string, unknown> = {
       enabled: settings.enabled === true || state.enabled === true,
       kill_switch: settings.killSwitch === true,
+      // Server-resolved interface for the identities the session itself
+      // proves (items 105, 113): a guest/external principal resolves to
+      // the isolated contractor interface and nothing wider, a revoked
+      // principal to none. Staff role codes live in assignments, so for
+      // staff this stays null and the shell resolves from them; every
+      // tab is still re-checked against permissions there.
+      interface: interfaceForPrincipal(principal),
+      locked:
+        settings.killSwitch === true || principal.revoked,
       // External isolation: a guest/external principal only ever learns
       // the contractor interface; staff keep the full narrow projection.
       interfaces: narrowInterfacesForExternal(
@@ -484,7 +496,7 @@ export class ConnectMobileService {
     // is on, one locked event per session under the kill switch; the
     // outbox dedupe key makes repeat reads create nothing. While the
     // module or the automation switches are off nothing is queued.
-    if (result.kill_switch === true) {
+    if (result.locked === true) {
       await this.emitMobile('mobile.session.locked', auth.user.id, auth.session.id, {
         user_id: auth.user.id, session_id: auth.session.id,
       });
@@ -494,6 +506,28 @@ export class ConnectMobileService {
       });
     }
     return result;
+  }
+
+  /**
+   * The mobile principal the authenticated session itself proves: guest
+   * and external-channel accounts are the isolated contractor identity,
+   * an ended guest or a suspended/disabled account is revoked. Staff
+   * role codes, company and assignments are assignment data the shell
+   * and the database doors resolve; they are never guessed here.
+   */
+  private mobilePrincipal(auth: AuthContext): MobilePrincipal {
+    const external = !!auth.state.guest || auth.state.externalGuest;
+    return {
+      userId: auth.user.id,
+      roles: external ? ['CONTRACTOR_TEAM_LEADER'] : [],
+      companyId: null,
+      assignedRecordIds: [],
+      revoked:
+        auth.state.guest?.ended === true ||
+        auth.user.status === 'suspended' ||
+        auth.user.status === 'disabled',
+      companySuspended: false,
+    };
   }
 
   /**
@@ -622,6 +656,17 @@ export class ConnectMobileService {
   /** The queued offline actions, in the order sent. Each answer is the ledger row: done, or attention with a reason. */
   async syncActions(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
     await this.bearerGate(auth);
+    // Item 108 lock: a revoked principal (ended guest, suspended or
+    // disabled account) applies nothing from the offline queue; the
+    // queued work stays on the device, locked, never sent or approved.
+    if (this.mobilePrincipal(auth).revoked) {
+      await this.emitMobile('mobile.session.locked', auth.user.id, auth.session.id, {
+        user_id: auth.user.id, session_id: auth.session.id,
+      });
+      throw new ProblemException(403, 'action_forbidden', {
+        detail: 'This account is locked for Connect Mobile sync.',
+      });
+    }
     const b = parse(syncBody, raw);
     const items: Record<string, unknown>[] = [];
     for (const a of b.actions) {

@@ -10,6 +10,7 @@ import {
   type FcmServiceAccount, type MobilePushData,
 } from './push-crypto';
 import { emitMobileOutbox } from './mobile-outbox';
+import { sanitizePushPayload } from './mobile-role-companion.rules';
 
 const MOBILE_PUSH_EVERY_MS = 30_000;
 const MOBILE_PUSH_BATCH = 50;
@@ -203,7 +204,11 @@ export class MobilePushService implements OnApplicationBootstrap, OnModuleDestro
       let sent = 0;
       let failed = 0;
       for (const r of due) {
-        const data: MobilePushData = { type: r.kind, entityId: r.notification_id, routeId: 'notifications' };
+        // Item 109: the alert leaving the server is sanitized to a bare
+        // kind code plus the notification identifier; no title or record
+        // content ever rides in the APNs/FCM payload.
+        const clean = sanitizePushPayload({ kind: r.kind, recordId: r.notification_id });
+        const data: MobilePushData = { type: clean.kind, entityId: clean.recordId, routeId: 'notifications' };
         let outcome: MobilePushOutcome = 'failed';
         try {
           outcome = r.platform === 'ios'
@@ -269,7 +274,8 @@ export class MobilePushService implements OnApplicationBootstrap, OnModuleDestro
     fcm: { devices: number; sent: number; failed: number; detail: string };
   }> {
     const { cfg, apnsKey, fcmAccount } = await this.load();
-    const data: MobilePushData = { type: 'test', entityId: 'test', routeId: 'notifications' };
+    const clean = sanitizePushPayload({ kind: 'test', recordId: 'test' });
+    const data: MobilePushData = { type: clean.kind, entityId: clean.recordId, routeId: 'notifications' };
     const off = !cfg.enabled || cfg.kill_switch || !cfg.push_enabled;
     const run = async (platform: 'ios' | 'android', ready: boolean, missing: string,
       send: (token: string) => Promise<MobilePushOutcome>) => {

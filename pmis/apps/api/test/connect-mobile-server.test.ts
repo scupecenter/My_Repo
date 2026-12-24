@@ -286,6 +286,10 @@ describe('connect mobile server (9732)', () => {
     expect(read.body.interfaces.field.enabled).toBe(true);
     expect(read.body.interfaces.executive.startRoute).toBe('/dashboard');
     expect(read.body.interfaces.contractor.enabled).toBe(false);
+    // Staff assignments resolve in the shell; the server projection
+    // itself is unlocked and widens nobody (items 105, 113).
+    expect(read.body.interface).toBeNull();
+    expect(read.body.locked).toBe(false);
     // The narrow projection never carries release/signing/push-key metadata.
     expect(JSON.stringify(read.body)).not.toContain('signing');
     expect(JSON.stringify(read.body)).not.toContain('keystore');
