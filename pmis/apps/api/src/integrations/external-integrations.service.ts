@@ -2777,14 +2777,6 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     return result;
   }
 
-  /** True when the channel-chat kind is enabled with a signing secret (unified public-door dispatch). */
-  async slackKindConfigured(): Promise<boolean> {
-    const s = await this.setting('slack', true);
-    if (!s.enabled || !s.secret) return false;
-    const env = this.secretEnvelope(s.secret);
-    return typeof env.signing_secret === 'string' && env.signing_secret.length > 0;
-  }
-
   /**
    * Connection test with a real provider proof (3883): bot token -> auth.test; webhook only ->
    * a real test post through the incoming webhook. Runs before activation (configured but off:

@@ -154,6 +154,14 @@ export class SlackEventsController {
     private readonly native: SlackService,
   ) {}
 
+  /** Form fields from the exact signed bytes when a body parser left req.body empty:
+   *  dispatch and the native handler must see the same team_id Slack signed. */
+  private formBody(req: RawRequest): Record<string, unknown> {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    if (typeof body.team_id === 'string' || typeof body.payload === 'string' || !req.rawBody) return body;
+    return Object.fromEntries(new URLSearchParams(req.rawBody.toString('utf8')));
+  }
+
   @Public()
   @Post('events')
   @HttpCode(200)
@@ -164,12 +172,6 @@ export class SlackEventsController {
     if (teamId && await this.native.hasEnabledWorkspace(teamId)) {
       return this.native.handleEvent(req.rawBody ?? Buffer.from(JSON.stringify(body)), signature, timestamp, body);
     }
-    if (body.type === 'url_verification' && teamId && typeof body.challenge === 'string'
-      && !(await this.svc.slackKindConfigured())) {
-      // Setup challenge for a team that is not registered yet (native app semantics):
-      // echoing the challenge proves the endpoint only; nothing is read or written.
-      return { challenge: body.challenge };
-    }
     return this.svc.slackEvents(req.rawBody, signature, timestamp, body, req.ip ?? null);
   }
 
@@ -178,7 +180,7 @@ export class SlackEventsController {
   @HttpCode(200)
   async interactions(@Req() req: RawRequest, @Headers('x-slack-signature') signature: string | undefined,
     @Headers('x-slack-request-timestamp') timestamp: string | undefined) {
-    const body = (req.body ?? {}) as Record<string, unknown>;
+    const body = this.formBody(req);
     let teamId = '';
     if (typeof body.payload === 'string') {
       try {
@@ -197,7 +199,7 @@ export class SlackEventsController {
   @HttpCode(200)
   async commands(@Req() req: RawRequest, @Headers('x-slack-signature') signature: string | undefined,
     @Headers('x-slack-request-timestamp') timestamp: string | undefined) {
-    const body = (req.body ?? {}) as Record<string, unknown>;
+    const body = this.formBody(req);
     const teamId = typeof body.team_id === 'string' ? body.team_id : '';
     if (teamId && await this.native.hasEnabledWorkspace(teamId)) {
       return this.native.handleCommand(req.rawBody ?? Buffer.from(JSON.stringify(body)), signature, timestamp, body);
