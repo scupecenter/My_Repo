@@ -118,6 +118,8 @@ export class WarehouseController {
   @HttpCode(201)
   finalizeMaterialReconciliation(@Body() body: unknown) {
     return this.spare.finalizeReconciliation(body);
+  }
+
   /** 999812: spare parts only: contract allocation, reorder state and issued - installed - returned = remaining, derived and read only. */
   @Get("spare-parts/reconciliation")
   sparePartsReconciliation() {
