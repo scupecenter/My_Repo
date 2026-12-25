@@ -63,7 +63,9 @@ export interface ExternalGatewaySettingDto {
  * off by default). The company is the existing contractors register record
  * (external_parties.id = register entity_id); invitations reuse the invitation engine with
  * require_two_factor and a short HMAC-signed link; external_assignments is the only isolation
- * source and the session guard (auth/external-routes.ts) is default-deny. Every admin door
+ * source, an assignment opens only after work actually started (a live PO/WO alone never
+ * opens access; external_assignment_work_started in migration 12708), and the session guard
+ * (auth/external-routes.ts) is default-deny. Every admin door
  * needs a System Admin (checked again in the database), a reason and a fresh step-up.
  */
 @Injectable()
