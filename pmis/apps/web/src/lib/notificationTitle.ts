@@ -93,6 +93,7 @@ const EXACT: Record<string, string> = {
   "A company document has expired": "t_a_company_document_has_expired",
   "Field assignment expired": "t_field_assignment_expired",
   "Field assignment expiring soon": "t_field_assignment_expiring_soon",
+  "Public share link expiring soon": "t_public_share_link_expiring_soon",
   "A company document expires soon": "t_a_company_document_expires_soon",
   "New photo on a followed site": "t_new_photo_on_a_followed_site",
   "Your photo export is ready": "t_your_photo_export_is_ready",
