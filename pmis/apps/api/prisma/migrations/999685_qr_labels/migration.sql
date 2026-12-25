@@ -154,13 +154,29 @@ BEGIN
 END $$;
 -- qr_labels is site-bound (uuid site_id): the restrictive project_isolation policy every
 -- such RLS table carries (9432 pattern), guarded for carriers applying before 9432.
-DO $$ BEGIN
+-- Named roles only, never PUBLIC (9997): the list is built from pg_roles because at this
+-- point of lexicographic migration order the sham_* spellings may not exist yet on a fresh
+-- database (the 8853 rename keeps the OID, so a policy naming pmis_* follows it). Every
+-- role that legitimately reaches the table is bound by the restriction; any other role
+-- has no grant on it and no permissive policy, so it stays closed.
+DO $$
+DECLARE
+  roles text;
+BEGIN
   IF to_regprocedure('public.app_project_isolation_on()') IS NOT NULL
      AND to_regprocedure('public.app_site_project_visible(uuid)') IS NOT NULL
      AND to_regprocedure('public.app_is_seeding()') IS NOT NULL
      AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
                       AND tablename = 'qr_labels' AND policyname = 'project_isolation') THEN
-    EXECUTE 'CREATE POLICY project_isolation ON public.qr_labels AS RESTRICTIVE FOR ALL USING (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() OR public.app_site_project_visible(site_id)) WITH CHECK (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() OR public.app_site_project_visible(site_id))';
+    SELECT string_agg(quote_ident(rolname), ', ' ORDER BY ord) INTO roles
+      FROM unnest(ARRAY['sham_app', 'pmis_app', 'sham_migrator', 'pmis_migrator',
+                        'sham_reset_owner', 'pmis_reset_owner', 'sham_definer', 'pmis_definer',
+                        'sham_identity_owner', 'pmis_identity_owner']) WITH ORDINALITY AS want(rolname, ord)
+     WHERE EXISTS (SELECT 1 FROM pg_roles WHERE pg_roles.rolname = want.rolname);
+    IF roles IS NULL THEN
+      RAISE EXCEPTION '999685: no application/owner role exists; refusing to create the qr_labels isolation policy';
+    END IF;
+    EXECUTE format('CREATE POLICY project_isolation ON public.qr_labels AS RESTRICTIVE FOR ALL TO %s USING (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() OR public.app_site_project_visible(site_id)) WITH CHECK (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() OR public.app_site_project_visible(site_id))', roles);
   END IF;
 END $$;
 GRANT SELECT, INSERT, UPDATE ON public.qr_labels TO pmis_definer;
