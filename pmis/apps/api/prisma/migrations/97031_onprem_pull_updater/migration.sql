@@ -132,13 +132,15 @@ END $$;
 
 -- Record one run. A signed-in System Admin (approval/import in the API) or the
 -- host report door (the API verified the report token hash first and calls
--- under the updater_report job context) — nobody else.
+-- under the updater_report job context, read through the signed-context
+-- accessor app_ctx_get('job_name') — app_begin stores the job in app.ctx,
+-- never in an app.job_name GUC) — nobody else.
 CREATE OR REPLACE FUNCTION public.updater_record(p_kind text, p_state text, p_from text, p_to text, p_source text, p_detail text, p_reason text)
 RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v_id uuid; v_event text;
 BEGIN
-  IF NOT (coalesce(public.app_actor_is_system_admin(), false) OR (public.app_actor() IS NULL AND coalesce(current_setting('app.job_name', true), '') = 'updater_report')) THEN -- no-actor only under the updater_report job context, set by the API after verifying the report token hash; a bare no-actor call is refused
+  IF NOT (coalesce(public.app_actor_is_system_admin(), false) OR (public.app_actor() IS NULL AND coalesce(public.app_ctx_get('job_name'), '') = 'updater_report')) THEN -- no-actor only under the updater_report job context, set by the API after verifying the report token hash; a bare no-actor call is refused
     PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only a System Admin or the host updater records update runs.'));
   END IF;
   IF p_kind NOT IN ('check','approve','import','apply','rollback') OR p_state NOT IN ('available','awaiting_approval','approved','started','succeeded','failed','rolled_back','refused') THEN
