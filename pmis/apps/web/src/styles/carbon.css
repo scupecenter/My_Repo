@@ -162,7 +162,6 @@
 /* Advanced collective filter: nested AND/OR groups read as Carbon inset boxes, so the grouping
    is visible at a glance in both directions (logical inset only). */
 [data-testid='filter-tree'] [data-testid^='filter-group-']{
-  border-color:var(--cds-border-subtle);
   border-radius:var(--cds-radius);
   background-color:color-mix(in oklab,var(--cds-layer-02) 55%,transparent);
   border:1px solid var(--cds-border-subtle);

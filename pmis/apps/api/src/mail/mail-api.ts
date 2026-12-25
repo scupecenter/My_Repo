@@ -1,4 +1,5 @@
 import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/pinned-https';
+const stripTrailingSlashes = (s: string): string => { let e = s.length; while (e > 0 && s[e - 1] === '/') e -= 1; return s.slice(0, e); };
 
 /**
  * Mail API providers (item 24): Resend, SendGrid and Mailgun beside SMTP, in
@@ -45,7 +46,7 @@ export interface MailApiCall { base: string; path: string; headers: Record<strin
 /** The provider's send call for one message (pure; proven in tests). */
 export function mailApiSendCall(cfg: MailApiConfig,
   m: { to: string; subject: string; text: string; attachments?: MailApiAttachment[] }): MailApiCall {
-  const base = (cfg.apiBase || MAIL_API_DEFAULT_BASE[cfg.provider]).replace(/\/+$/, '');
+  const base = stripTrailingSlashes((cfg.apiBase || MAIL_API_DEFAULT_BASE[cfg.provider]));
   const from = cfg.fromName ? `${cfg.fromName} <${cfg.fromAddress}>` : cfg.fromAddress;
   const attachments = m.attachments ?? [];
   for (const a of attachments) {
@@ -94,7 +95,7 @@ export function mailApiSendCall(cfg: MailApiConfig,
 
 /** The provider's own key-check door for the connection test. */
 export function mailApiProbeCall(cfg: MailApiConfig): MailApiCall {
-  const base = (cfg.apiBase || MAIL_API_DEFAULT_BASE[cfg.provider]).replace(/\/+$/, '');
+  const base = stripTrailingSlashes((cfg.apiBase || MAIL_API_DEFAULT_BASE[cfg.provider]));
   if (cfg.provider === 'resend') {
     return { base, path: '/domains', headers: { authorization: `Bearer ${cfg.apiKey}` }, body: '' };
   }

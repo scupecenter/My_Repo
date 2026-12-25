@@ -10,6 +10,63 @@ import { guard, problem } from './handlers';
  */
 const KINDS = ['register-record', 'task', 'document', 'company', 'warehouse-item'] as const;
 
+
+/**
+ * Governed AI actions mock: proposals with the unified card fields, confirm /
+ * edit / reject / undo echoing the decided proposal, the admin/reviewer log,
+ * and the governance settings (off by default, TTL 24h, undo 60m). Stateless:
+ * the card keeps the returned proposal, so no reset hook is needed. The real
+ * server enforces ai.actions.enabled, the per-capability mode, the
+ * low+reversible auto-allowlist, caps, expiry, idempotency and the undo
+ * window; the mock only shapes the contract for the web consumer.
+ */
+const aiActionProposal = (over: Record<string, unknown> = {}) => ({
+  id: '00000000-0000-4000-8000-0000000000a1',
+  title: 'Classify ticket category',
+  capability: 'ticket.classify',
+  risk: 'low',
+  status: 'proposed',
+  mode: 'confirm',
+  project_id: '00000000-0000-4000-8000-0000000000b1',
+  source_record: { entity: 'issues', id: 'task-1', display: 'Task T-1', href: '/tasks/task-1' },
+  citations: [{ entity: 'issues', id: 'task-1', display: 'Task T-1', href: '/tasks/task-1' }],
+  changes: [{ field: 'category', label: 'Category', before: 'general', after: 'rf' }],
+  created_at: new Date().toISOString(),
+  expires_at: new Date(Date.now() + 24 * 3600_000).toISOString(),
+  reversible: true,
+  undo_window_minutes: 60,
+  ...over,
+});
+const aiActionsSettings = (over: Record<string, unknown> = {}) => ({
+  enabled: false,
+  modes: {
+    'ticket.classify': 'confirm', 'record.add_tag': 'propose',
+    'draft.save_internal': 'propose', 'reminder.create_self': 'propose',
+    'task.create_draft': 'propose', 'change_control.create_draft': 'propose',
+    'change_control.impact_evaluation': 'propose', 'change_control.risk_review': 'propose',
+    'change_control.governance_memo': 'propose',
+    'meeting.extract_action_items': 'propose', 'notification.send_internal_draft': 'propose',
+  },
+  auto_allowlist: [],
+  caps: { per_user_daily: 20, global_daily: 50, per_project_daily: 100 },
+  proposal_ttl_hours: 24,
+  undo_window_minutes: 60,
+  capabilities: [
+    { key: 'ticket.classify', label: 'ticket.classify', risk: 'low', reversible: true },
+    { key: 'record.add_tag', label: 'record.add_tag', risk: 'low', reversible: true },
+    { key: 'draft.save_internal', label: 'draft.save_internal', risk: 'low', reversible: true },
+    { key: 'reminder.create_self', label: 'reminder.create_self', risk: 'low', reversible: true },
+    { key: 'task.create_draft', label: 'task.create_draft', risk: 'medium', reversible: true },
+    { key: 'change_control.create_draft', label: 'change_control.create_draft', risk: 'medium', reversible: true },
+    { key: 'change_control.impact_evaluation', label: 'Impact Evaluation', risk: 'medium', reversible: false, can_execute: false, proposal_only: true },
+    { key: 'change_control.risk_review', label: 'Risk Review', risk: 'medium', reversible: false, can_execute: false, proposal_only: true },
+    { key: 'change_control.governance_memo', label: 'Governance Memo', risk: 'medium', reversible: false, can_execute: false, proposal_only: true },
+    { key: 'meeting.extract_action_items', label: 'meeting.extract_action_items', risk: 'medium', reversible: true },
+    { key: 'notification.send_internal_draft', label: 'notification.send_internal_draft', risk: 'medium', reversible: true },
+  ],
+  ...over,
+});
+
 export const aiHandlers = [
   http.get(`${B}/ai/records/:kind/:id`, ({ params }) => {
     const denied = guard();
@@ -97,5 +154,88 @@ export const aiHandlers = [
     const denied = guard();
     if (denied) return denied;
     return HttpResponse.json({ gate: { allowed: true }, plan: null, drift: null, incident: null });
+  }),
+  http.get(`${B}/ai/actions/proposals`, () => {
+    const denied = guard();
+    if (denied) return denied;
+    return HttpResponse.json({ items: [aiActionProposal(), aiActionProposal({
+      // Items 170-172: hard proposal-only, no Approve & Execute on the card.
+      id: '00000000-0000-4000-8000-0000000000a2',
+      title: 'Impact Evaluation: schedule and cost',
+      capability: 'change_control.impact_evaluation',
+      risk: 'medium', mode: 'propose', reversible: false,
+      can_execute: false, proposal_only: true,
+      source_record: { entity: 'change_control', id: 'cc-1', display: 'Change CC-1' },
+      citations: [{ entity: 'change_control', id: 'cc-1', display: 'Change CC-1' }],
+      changes: [{ field: 'summary', label: 'Summary', before: null, after: 'Schedule +5d per CPM.' }],
+    })], enabled: true, can_view_log: true });
+  }),
+  http.post(`${B}/ai/actions/proposals/:id/confirm`, async ({ params, request }) => {
+    const denied = guard();
+    if (denied) return denied;
+    const b = (await request.json()) as { idempotency_key?: string };
+    if (!b.idempotency_key) return problem(422, 'validation_failed', 'Validation failed');
+    const now = new Date();
+    return HttpResponse.json(aiActionProposal({
+      id: String(params.id), status: 'applied',
+      executed_at: now.toISOString(),
+      undo_deadline: new Date(now.getTime() + 60 * 60_000).toISOString(),
+      undo_status: 'available', approved_by: 'mock-user', acting_user_id: 'mock-user',
+    }));
+  }),
+  http.post(`${B}/ai/actions/proposals/:id/edit`, async ({ params, request }) => {
+    const denied = guard();
+    if (denied) return denied;
+    const b = (await request.json()) as { changes?: unknown[]; after?: unknown };
+    return HttpResponse.json(aiActionProposal({
+      id: String(params.id),
+      ...(b.changes ? { changes: b.changes } : {}),
+      ...(b.after !== undefined ? { after: b.after } : {}),
+    }));
+  }),
+  http.post(`${B}/ai/actions/proposals/:id/reject`, async ({ params }) => {
+    const denied = guard();
+    if (denied) return denied;
+    return HttpResponse.json(aiActionProposal({ id: String(params.id), status: 'rejected' }));
+  }),
+  http.post(`${B}/ai/actions/proposals/:id/undo`, async ({ params, request }) => {
+    const denied = guard();
+    if (denied) return denied;
+    const b = (await request.json()) as { idempotency_key?: string };
+    if (!b.idempotency_key) return problem(422, 'validation_failed', 'Validation failed');
+    return HttpResponse.json(aiActionProposal({
+      id: String(params.id), status: 'undone', undo_status: 'undone',
+      executed_at: new Date().toISOString(),
+    }));
+  }),
+  http.get(`${B}/ai/actions/log`, () => {
+    const denied = guard();
+    if (denied) return denied;
+    return HttpResponse.json({
+      items: [{
+        id: '00000000-0000-4000-8000-0000000000c1',
+        proposal_id: '00000000-0000-4000-8000-0000000000a1',
+        created_at: new Date().toISOString(), executed_at: new Date().toISOString(),
+        acting_user_id: 'mock-user', approved_by: 'mock-user', mode: 'confirm',
+        capability: 'ticket.classify',
+        project_id: '00000000-0000-4000-8000-0000000000b1',
+        title: 'Classify ticket category',
+        changes: [{ field: 'category', label: 'Category', before: 'general', after: 'rf' }],
+        status: 'applied', undo_status: 'available', error: null,
+      }],
+    });
+  }),
+  http.get(`${B}/ai/actions/settings`, () => {
+    const denied = guard();
+    if (denied) return denied;
+    return HttpResponse.json({ settings: aiActionsSettings(), version: 1, can_edit: true });
+  }),
+  http.put(`${B}/ai/actions/settings`, async ({ request }) => {
+    const denied = guard();
+    if (denied) return denied;
+    const b = (await request.json()) as Record<string, unknown>;
+    const settings = { ...b };
+    delete settings.reason;
+    return HttpResponse.json({ settings: aiActionsSettings(settings), version: 2, can_edit: true });
   }),
 ];

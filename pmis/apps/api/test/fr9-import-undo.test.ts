@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, makeAdmin, makeUser, superDb } from './helpers';
+import { regCell } from './reg-helpers';
 import { makeSite } from './wf-helpers';
 
 /**
@@ -39,20 +40,6 @@ const row = (batchId: string, rowNo: number, action: string, recordId: string | 
    VALUES ($1, $2, 'Data', 'risks', $3, $4, '{}'::jsonb, $5::jsonb, '[]'::jsonb, 'approved', $3)`,
   [batchId, rowNo, recordId, action, JSON.stringify(diff)]);
 
-/**
- * The correction re-saves through reg_save_record, whose entry door admits the level's holders, or a System Admin only
- * when nobody holds the level (B10). Suites share one database, so whether some earlier suite left an eligible
- * PROJ_SUPPORT holder for the global risks entry cell is not this case's to assume: it names the admin as the entry
- * holder of a region-specific risks cell (region cell beats global), inside the case transaction that rolls back.
- */
-const holdEntry = async (): Promise<void> => {
-  await db.query(`DELETE FROM matrix_cells WHERE register_key = 'risks' AND level = 1 AND region_id = $1`, [REGION]);
-  const c = await db.query(
-    `INSERT INTO matrix_cells (register_key, level, rule, region_id, is_global, updated_at)
-     VALUES ('risks', 1, 'any_one'::"MatrixRule", $1, false, now()) RETURNING id`, [REGION]);
-  await db.query(`INSERT INTO matrix_cell_assignees (cell_id, kind, ref_id) VALUES ($1, 'user'::"AssigneeKind", $2)`, [c.rows[0].id, adminId]);
-};
-
 /** A statement that must be refused aborts the open transaction: a savepoint keeps the rest of the case running. */
 const refuse = async (text: string, params?: unknown[]): Promise<void> => {
   await db.query('SAVEPOINT refuse');
@@ -63,8 +50,13 @@ const refuse = async (text: string, params?: unknown[]): Promise<void> => {
 describe('import batch undo (1098)', () => {
   it('voids a created record still in the flow and re-saves the old values of an update; the batch closes undone', async () => {
     await db.query('BEGIN');
+    // The re-save goes through reg_save_record with the caller's own rights:
+    // a System Admin is only the fallback holder when the risks entry cell
+    // names nobody, and earlier suites in the shared database name a holder
+    // there. Name the admin the entry holder for this region inside the
+    // rolled-back transaction, so the case does not depend on suite order.
+    await regCell(db, 'risks', REGION, 'entry', { user: [adminId] });
     await beginAs(db, adminId);
-    await holdEntry();
     const site = await makeSite(db, REGION, { prefix: PREFIX.toUpperCase() });
     const created = await record(site.id, 'entry', { risk_id: `${PREFIX}-C`, risk_statement: `${PREFIX} created` });
     const updated = await record(site.id, 'entry', { risk_id: `${PREFIX}-U`, risk_statement: `${PREFIX} new title` });

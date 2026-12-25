@@ -2415,6 +2415,16 @@ export const REAL_API_AUTH_USERS = [
   ['delete', '/intake-forms/:id'],
   ['post', '/registers/car_dispatcher/records/:id/extend'],
   ['post', '/registers/financial_advances/records/:id/top-up'],
+  // QR labels (migration 999685, item 178): setting, ensure/print/resolve/rotate/revoke/scans pass through.
+  ['get', '/qr-labels'],
+  ['get', '/settings/qr-labels'],
+  ['put', '/settings/qr-labels'],
+  ['post', '/qr-labels/ensure'],
+  ['post', '/qr-labels/print-batch'],
+  ['post', '/qr-labels/resolve'],
+  ['post', '/qr-labels/:id/rotate'],
+  ['post', '/qr-labels/:id/revoke'],
+  ['get', '/qr-labels/:id/scans'],
   ['get', '/fleet/availability'],
   // Contract 0.15.803 (migration 0824; apps/api: fleet.controller): field trip requests - open items, status dot, open and escalate.
   ['post', '/field-trips'],
