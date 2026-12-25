@@ -11,12 +11,15 @@ import { jobHour, onJobHoursChange } from '../common/job-hours';
 import { gated, jobEnabled } from './job-gate';
 import { AiService } from '../ai/ai.service';
 import { redactText } from '../ai/ai.client';
+import { ExternalIntegrationsService } from '../integrations/external-integrations.service';
 
 const JOB_HOUR = 2;
 export const JOB_TIME_ZONE = 'Africa/Tripoli';
 /** 0530 (B1): what one hourly policy step wrote (counts by name) and the digests it ran. */
 export type PolicyTickResult = Record<string, number>;
 const POLICY_TICK_MS = 3_600_000;
+/** FT-42 (migration 9625): the Jira sync tick, every 5 minutes; the stored sync_interval_minutes decides whether a pass is due. */
+const JIRA_SYNC_TICK_MS = 300_000;
 
 export interface DailyJobResult {
   /** open tasks whose SLA terms changed because a future-dated SLA version took effect */
@@ -44,6 +47,7 @@ export interface DailyJobResult {
   noGrantNotices?: number;
   /** 0360 (A3): expiry radar notices (in-app only) written by this run */
   expiryNotices?: number;
+  assignmentLifecycleNotices?: number;
   /** 0362 (A9): approval digest notices written by this run */
   approvalDigests?: number;
   templateNotices?: number;
@@ -102,6 +106,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
   private timer: NodeJS.Timeout | undefined;
   private policyTimer: NodeJS.Timeout | undefined;
   private policyInflight: Promise<PolicyTickResult | null> | undefined;
+  private jiraSyncTimer: NodeJS.Timeout | undefined;
+  private jiraSyncInflight: Promise<Record<string, unknown> | null> | undefined;
   private inflight: Promise<DailyJobResult | null> | undefined;
   private stopped = false;
   private offHours: (() => void) | undefined;
@@ -117,6 +123,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     private readonly dash: DashboardExtrasService,
     private readonly ai: AiService,
     private readonly automation: AutomationFlowsService,
+    private readonly ext: ExternalIntegrationsService,
   ) {}
 
   // (8078) external-channel digest + expiry state is held in the database; the doors decide everything.
@@ -133,6 +140,9 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     this.policyTimer = setInterval(() => void this.runPolicyTick(), POLICY_TICK_MS);   // 0530 (B1): the notification policy, every hour
     this.policyTimer.unref();
     void this.runPolicyTick();
+    this.jiraSyncTimer = setInterval(() => void this.runJiraSyncTick(), JIRA_SYNC_TICK_MS);   // FT-42 (9625): the Jira sync, every 5 minutes
+    this.jiraSyncTimer.unref();
+    void this.runJiraSyncTick();
   }
 
   async onModuleDestroy(): Promise<void> {
@@ -141,6 +151,9 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     if (this.policyTimer) clearInterval(this.policyTimer);
     this.policyTimer = undefined;
     if (this.policyInflight) await this.policyInflight.catch(() => undefined);
+    if (this.jiraSyncTimer) clearInterval(this.jiraSyncTimer);
+    this.jiraSyncTimer = undefined;
+    if (this.jiraSyncInflight) await this.jiraSyncInflight.catch(() => undefined);
     if (this.timer) clearTimeout(this.timer);
     this.timer = undefined;
     if (this.inflight) await this.inflight.catch(() => undefined);
@@ -194,6 +207,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (noGrants > 0) result.noGrantNotices = noGrants;
         const expiring = await this.expiryRadar();
         if (expiring > 0) result.expiryNotices = expiring;
+        const assignmentLifecycle = await this.fieldAssignmentLifecycle();
+        if (assignmentLifecycle > 0) result.assignmentLifecycleNotices = assignmentLifecycle;
         const changed = await this.templateChanges();
         if (changed > 0) result.templateNotices = changed;
         const overdue = await this.checklistOverdue();
@@ -249,6 +264,40 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   /** FR-8 (1097) + Report2 A2 (8040): the scheduler registry; seeded-ON loops fail open on a missing row/read error, seeded-OFF loops (sales_readiness) fail closed. */
+  /**
+   * FT-42 (migration 9625): the Jira sync tick, every 5 minutes (registry code jira_sync). The stored
+   * sync_interval_minutes decides whether a pass is due; the pass itself honours direction and
+   * conflict_policy. A switched-off registry row or a not-yet-due interval writes a `skipped` run row
+   * and does no work. Never throws; null when gated off or failed.
+   */
+  runJiraSyncTick(): Promise<Record<string, unknown> | null> {
+    if (this.jiraSyncInflight) return this.jiraSyncInflight;
+    const p = this.jiraSyncStep().finally(() => {
+      this.jiraSyncInflight = undefined;
+    });
+    this.jiraSyncInflight = p;
+    return p;
+  }
+
+  private async jiraSyncStep(): Promise<Record<string, unknown> | null> {
+    if (!(await this.jobEnabled('jira_sync'))) return null;
+    const run = await this.runs.start('jira_sync');
+    try {
+      const r = (await this.ext.jiraSyncTick()) as unknown as Record<string, unknown>;
+      const due = r.due === true;
+      const counts = r.counts as Record<string, number> | undefined;
+      const n = counts ? Object.values(counts).reduce((x, y) => x + Number(y), 0) : null;
+      await this.runs.finish(run, due ? 'ok' : 'skipped', n, null,
+        due ? null : { reason: typeof r.reason === 'string' ? r.reason : 'not due' });
+      return r;
+    } catch (e) {
+      const message = e instanceof Error ? (e.message.split('\n')[0] ?? 'jira sync tick failed') : 'jira sync tick failed';
+      await this.runs.finish(run, 'failed', null, message);
+      this.log.warn(`jira sync tick failed: ${message}`);
+      return null;
+    }
+  }
+
   private jobEnabled(code: Parameters<typeof jobEnabled>[1]): Promise<boolean> {
     // Migration 9506: job_enabled has a door (signed-in person or signed job), so the loop asks inside a signed job context.
     return this.db.client.$transaction(async (tx) => {
@@ -739,6 +788,18 @@ Open the app or reply to this email to answer.
     if (n === null) {
       this.log.warn('expiry radar failed');
       await this.syslog.write('error', 'expiry radar failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 999641: field assignment renewal/closure automation (warn period in Settings > field_assignments.lifecycle). */
+  private async fieldAssignmentLifecycle(): Promise<number> {
+    if (!(await this.jobEnabled('field_assignment_lifecycle'))) return 0;
+    const n = await this.runs.run('field_assignment_lifecycle', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT field_assignment_lifecycle_tick() AS n`)[0]?.n ?? 0));
+    if (n === null) {
+      this.log.warn('field assignment lifecycle failed');
+      await this.syslog.write('error', 'field assignment lifecycle failed', {});
       return 0;
     }
     return n;

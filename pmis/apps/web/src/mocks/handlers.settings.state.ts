@@ -550,6 +550,17 @@ export const locks: { block_public_sharing: boolean; disable_export: boolean; ve
 /** 0.15.312: the operational limits (catalogue and defaults as ops_limits_catalogue() in migration 0402); a limit that was never saved reads as its default. */
 export const OPS_CATALOGUE: { key: string; group: string; unit: string; default: number; min: number; max: number }[] = [
   { key: 'users.return_claims_on_deactivation', group: 'sessions', unit: 'switch', default: 1, min: 0, max: 1 },
+  { key: 'session.max_concurrent', group: 'security', unit: 'sessions', default: 0, min: 0, max: 50 },
+  { key: 'session.trusted_device_days', group: 'security', unit: 'days', default: 0, min: 0, max: 365 },
+  { key: 'password.min_length', group: 'security', unit: 'characters', default: 12, min: 8, max: 64 },
+  { key: 'password.max_length', group: 'security', unit: 'characters', default: 128, min: 32, max: 128 },
+  { key: 'password.require_upper', group: 'security', unit: 'switch', default: 0, min: 0, max: 1 },
+  { key: 'password.require_lower', group: 'security', unit: 'switch', default: 0, min: 0, max: 1 },
+  { key: 'password.require_digit', group: 'security', unit: 'switch', default: 0, min: 0, max: 1 },
+  { key: 'password.require_symbol', group: 'security', unit: 'switch', default: 0, min: 0, max: 1 },
+  { key: 'login.lock_attempts', group: 'security', unit: 'attempts', default: 5, min: 0, max: 20 },
+  { key: 'login.lock_minutes', group: 'security', unit: 'minutes', default: 15, min: 1, max: 1440 },
+  { key: 'invitations.enabled', group: 'security', unit: 'switch', default: 1, min: 0, max: 1 },
   { key: 'session.idle_hours', group: 'sessions', unit: 'hours', default: 8, min: 1, max: 24 },
   { key: 'session.absolute_hours', group: 'sessions', unit: 'hours', default: 12, min: 1, max: 72 },
   { key: 'stepup.seconds', group: 'sessions', unit: 'seconds', default: 300, min: 30, max: 3600 },
@@ -1020,9 +1031,9 @@ export const bandsView = () => ({ ...bandsState });
 let shwState = { version: 0, tasks: 40, docs: 20, snags: 25, delay: 15, updated_at: null as string | null, updated_by: null as null };
 /** Outbound notifications (contract 0.15.475): the switch is OFF by default, no destination, version 0 until the first save. */
 type InSrc = import('@/api/inbound').InboundSource;
-let inState = { sources: [] as InSrc[] };
+let inState = { sources: [{ id: 'src-1', code: 'incoming-invoices', label: 'Incoming invoices', register_key: 'issues', record_type: null, site_id: null, field_map: [], enabled: false, dry_run: true, daily_cap: 200, rate_per_min: 60, ip_allowlist: [], pull_url: null, pull_interval_min: 60, pull_last_at: null, pull_token: false, archived: false, mode: 'create_draft', match_field: null, pending_proposals: 0, link_id: null, match_mode: 'create', match_key: null, ops_enabled: false, rev: 1, keys: [], today: { accepted: 0, dry_run: 0, rejected: 0, retry: 0 } }] as InSrc[] };
 export const inView = () => ({ sources: inState.sources });
-export type ObDest = { id: string; kind: string; label: string; target: string; has_secret: boolean; events: string[]; registers: string[]; active: boolean; archived_at: string | null; updated_at: string; queued: number; dead: number };
+export type ObDest = { id: string; kind: string; format: 'signed' | 'slack' | 'teams'; label: string; target: string; has_secret: boolean; events: string[]; registers: string[]; active: boolean; archived_at: string | null; updated_at: string; queued: number; dead: number };
 let obState = { version: 0, enabled: false, destinations: [] as ObDest[] };
 export const obView = () => ({ enabled: obState.enabled, locked: false, version: obState.version, event_kinds: ['task_assigned', 'task_rejected', 'reassigned', 'assignment_request', 'followed_change', 'site_draft_assigned', 'site_draft_approved', 'site_draft_returned', 'absence_alert', 'import_batch', 'record_created', 'record_status_changed', 'record_approved', 'record_deleted', 'bi_dataset_changed', 'approval_due', 'sla_escalation', 'record_rejected', 'gate_passed', 'record_cancelled', 'sla_not_started', 'sla_missing_attachment', 'sla_near_max', 'sla_exceeded', 'sla_record_breach', 'sla_record_warning', 'sla_record_overdue', 'sla_task_warning', 'sla_task_overdue', 'due_date', 'due_date_overdue', 'due_date_escalation', 'expiry_radar', 'team_safety_cert', 'alert_rule', 'snag_raised', 'snag_closed', 'risk_raised', 'risk_changed', 'attendance_punched'], register_keys: ['issues', 'risks', 'permits'], destinations: obState.destinations });
 type ObChannel = { channel: string; enabled: boolean; provider: 'default' | 'custom'; definition?: Record<string, unknown>; sender: string; has_key: boolean; to_recipient: boolean; templates: Record<string, string>; max_attempts: number; backoff_minutes: number[]; version: number; updated_at: string; queued: number; held: number; sent_24h: number; dead_24h: number; last_error: string | null };
@@ -1117,6 +1128,9 @@ const MASK_SEED: MaskedField[] = [
 export const MASK = (): MaskCfg => { const c = C() as ReturnType<typeof C> & { maskedFields?: MaskCfg }; return (c.maskedFields ??= { fields: MASK_SEED.map((f) => ({ ...f })), version: 1, updated_at: null, updated_by: null }); };
 export const maskView = () => ({ ...MASK(), can_edit: isAdmin() });
 
+interface BiOdataCfg { datasets: string[]; version: number; updated_at: string | null; updated_by: { id: string; display_name: string } | null }
+export const BIO = (): BiOdataCfg => { const c = C() as ReturnType<typeof C> & { biOdata?: BiOdataCfg }; return (c.biOdata ??= { datasets: [], version: 1, updated_at: null, updated_by: null }); };
+export const biOdataView = () => ({ ...BIO(), can_edit: isAdmin() });
 export const biView = () => ({ ...BI(), owners: BI().owner_ids.map((id) => { const s = STAFF.find((x) => uid(x.employee_id) === id); return s ? staffRef(s) : { id, display_name: id, employee_id: null }; }), can_edit: isAdmin() });
 
 // N-062 (0833): the switch of comment replies and field comments (on by default); handlers.sites.ts and handlers.x.ts read it through commentThreadsOn()

@@ -311,12 +311,13 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 | esign_envelopes | KEEP | E-signature envelopes (migration 4296): provider, signers, status, certificate and signed-copy references. Signing evidence. |
 | sync_links | KEEP | External-system sync links (migration 4296): local and external ids and versions. Integration history. |
 | sync_events | KEEP | External-system sync events (migration 4296): the deduplicated inbound/outbound event log. Integration audit history. |
+| jira_sync_runs | KEEP | External tracker sync runs (migration 9625): scheduled and manual sync passes with counts. Integration audit history. |
 | releases | KEEP | Releases (migration 4296): version labels, status and target dates. Organisation records. |
 | release_items | KEEP | Release items (migration 4296): the work grouped into each release. Organisation records. |
-| slack_messages | KEEP | Channel chat messages (migration 9986): inbound and outbound channel messages, delivery state and dedup keys. Integration history. |
 | teams_messages | KEEP | Team chat messages (migration 9619): inbound and outbound channel messages, delivery state and dedup keys. Integration history. |
 | teams_meeting_links | KEEP | Teams Graph link per Connect meeting (migration 99986): status, Graph event/meeting ids, join link, recording/transcript/attendance, error. Organisation record, never deleted by a reset. |
 | teams_connection_tests | KEEP | Recorded Teams connection tests (migration 99986): ok flag and per-check detail. Evidence, never deleted by a reset. |
+| slack_messages | KEEP | Channel chat messages (migrations 9986 + 99959): inbound and outbound channel messages, connection tests, OAuth state rows, delivery state and dedup keys. Integration history. |
 | guest_accounts | KEEP | The guest accounts of Settings > Security > Guest access (migration 0872): who may see what and until when. Access control and evidence, never deleted by a reset; the end of a guest is a flag, not a delete. |
 | local_credentials | KEEP | Passwords: users sign in as before. |
 | user_totp | KEEP | Two-factor secrets and the enforced flag. |
@@ -644,6 +645,10 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | report_role_depth | KEEP | Report Center role depth (10140, P1-13): which intelligence domains each PMO role level sees, how deep it drills, whether variances and audit show. Access configuration. |
 | report_engine_reconciliation | KEEP | Single-engine reconciliation registry (10140, P1-14): every Center report mapped to one PMO-09 dictionary metric, with its check status. Reconciliation evidence. |
 
+| slack_workspaces | KEEP | Slack workspaces (4268): the connection configuration survives a data reset, like github_repos. |
+| slack_user_links | KEEP | Slack user links (4268): kept with slack_workspaces - a link is identity, not site data. |
+| slack_created_records | KEEP | Records created from Slack messages (4268): the audit trail of what a Slack message made. |
+
 ### Logs (KEEP, append-only)
 
 | Table | Decision | Reason |
@@ -731,7 +736,18 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | site_scope_exceptions | Scope exceptions per site. |
 | site_snapshots | Weekly site snapshots (KPI). |
 | site_workflow_migrations | Site moves between workflow versions. |
+| jira_issues | The issue-tracker sync mirror (migration 7230): a copy of external issue data, deleted with the sites part like the site_weather cache (5067). |
+| erp_items | The ERP sync item mirror (migration 99983): a copy of external ERP data, deleted with the sites part like the site_weather cache (5067). |
 | site_weather | The weather forecast cache per site (migrations 2770, 5067): a copy of public forecast data, deleted with the sites part. |
+| saml_idps | SSO identity configuration / sign-in state (migrations 9632-9634, decision 99982): deleted with the sites part. |
+| sso_auth_states | SSO identity configuration / sign-in state (migrations 9632-9634, decision 99982): deleted with the sites part. |
+| sso_identities | SSO identity configuration / sign-in state (migrations 9632-9634, decision 99982): deleted with the sites part. |
+| sso_ldap_group_links | SSO identity configuration / sign-in state (migrations 9632-9634, decision 99982): deleted with the sites part. |
+| sso_oidc_group_links | SSO identity configuration / sign-in state (migrations 9632-9634, decision 99982): deleted with the sites part. |
+| sso_saml_group_links | SSO identity configuration / sign-in state (migrations 9632-9634, decision 99982): deleted with the sites part. |
+| sso_scim_group_links | SSO identity configuration / sign-in state (migrations 9632-9634, decision 99982): deleted with the sites part. |
+| sso_signin_proofs | SSO identity configuration / sign-in state (migrations 9632-9634, decision 99982): deleted with the sites part. |
+| sso_used_assertions | SSO identity configuration / sign-in state (migrations 9632-9634, decision 99982): deleted with the sites part. |
 | gis_networks | GIS networks of a project (migration 12308): project data, deleted with the sites part. |
 | gis_site_assignments | Sites assigned to a GIS network (migration 12308); they go with their network and their site (ON DELETE CASCADE). |
 | gis_field_collections | Field collection points captured on a site (migration 12308); they go with their site. |
@@ -842,6 +858,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | rollout_plan_events | Rollout transactional outbox (9799); deleted with the sites part, before the plans. |
 | rollout_setting_overrides | Scoped rollout settings layers (9799); configuration, kept. |
 | pmo_schedule_runs | WBS schedule simulation runs (journal only). |
+| what_if_scenario_events | What-If scenario lifecycle events (migration 9700); deleted with the sites part, before the scenarios. |
+| what_if_adjustments | What-If scenario stage moves (migration 9700); deleted with the sites part, before the scenarios. |
+| what_if_scenarios | Saved What-If scenarios of the site Gantt (migration 9700); deleted with the sites part. |
 | pmo_allocations | Dated allocations (migration 9669); they follow their site. |
 | pmo_allocation_simulations | Saved allocation simulations (migration 9669); they follow their region. |
 | pmo_allocation_simulation_items | The proposals of a saved allocation simulation (migration 9669); they follow their simulation. |

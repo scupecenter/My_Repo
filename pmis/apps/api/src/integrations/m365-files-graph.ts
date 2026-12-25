@@ -13,7 +13,7 @@
 export type M365Kind = 'sharepoint' | 'onedrive';
 export const M365_KINDS: readonly M365Kind[] = ['sharepoint', 'onedrive'];
 
-export type M365Cloud = 'global' | 'gcc' | 'gcc_high' | 'dod' | 'china';
+type M365Cloud = 'global' | 'gcc' | 'gcc_high' | 'dod' | 'china';
 
 export interface M365Endpoints {
   /** OAuth authority host, e.g. login.microsoftonline.com */
@@ -56,7 +56,7 @@ export function m365Endpoints(cloud: unknown): M365Endpoints {
   return CLOUDS[(typeof cloud === 'string' && cloud in CLOUDS ? cloud : 'global') as M365Cloud];
 }
 
-export type M365AuthMode = 'client_credentials' | 'delegated_refresh';
+type M365AuthMode = 'client_credentials' | 'delegated_refresh';
 
 /** Delegated scopes requested with the refresh token (Files + Sites, read/write). */
 export function m365DelegatedScope(endpoints: M365Endpoints): string {
@@ -413,7 +413,7 @@ export function mapM365Library(raw: Record<string, unknown>, selectedDriveId: st
 }
 
 /** One path segment made safe for SharePoint: no reserved characters, no traversal, bounded. */
-export function m365SafeSegment(value: string): string {
+function m365SafeSegment(value: string): string {
   const clean = value.replace(/[\\/:*?"<>|#%]/g, '-').replace(/\s+/g, ' ').trim()
     .replace(/^\.+/, '').replace(/\.+$/, '').slice(0, 120).trim();
   return clean || 'unnamed';
@@ -504,7 +504,7 @@ export interface M365SyncLinkRow {
   updated_at: string | null;
 }
 
-export type M365SyncActionKind =
+type M365SyncActionKind =
   | 'link_remote' | 'update_link' | 'rename_remote' | 'unlink_deleted'
   | 'report_missing' | 'report_conflict' | 'reupload_decision' | 'noop';
 

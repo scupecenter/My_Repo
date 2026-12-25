@@ -2,7 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { randomBytes } from 'node:crypto';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { beginAs, loggedIn, makeAdmin, makeUser, startApp, superDb } from './helpers';
+import { beginAs, loggedIn, makeAdmin, makeUser, notificationSettingsLock, releaseNotificationSettingsLock, startApp, superDb } from './helpers';
 import { actor, addAssignment } from './wf-helpers';
 
 /**
@@ -19,6 +19,7 @@ const PREFIX = `m9919${randomBytes(3).toString('hex')}`;
 type J = Record<string, any>;
 let app: NestExpressApplication;
 let db: PgClient;
+let settingsLock: PgClient;
 let adminId: string;
 let api: Awaited<ReturnType<typeof loggedIn>>;
 type AbsencePerson = { user: { id: string } };
@@ -85,18 +86,28 @@ async function absencePerson(level: 'entry' | 'approve'): Promise<AbsencePerson>
  * 210 s inside the 120 s hook (run 51619009880 timed the hook out at this
  * beforeAll). Concurrently the same bounded retries need up to 93 s, which
  * leaves the rest of the hook for the people and the stand-in map above.
+ * Three attempts stopped being enough under the current parallel load (the
+ * 4303 union runs: both recordings 500 through every attempt, file 110 s),
+ * and this hook budget is 600 s for the lock wait, so the bound is eight
+ * attempts: concurrently up to ~270 s, still inside the hook, and a 500
+ * that survives all eight is stored and asserted exactly as before.
  */
 async function recordAbsence(body: Record<string, unknown>): Promise<CreatedAbsence> {
   let last: CreatedAbsence | undefined;
-  for (let attempt = 1; attempt <= 3; attempt++) {
+  for (let attempt = 1; attempt <= 8; attempt++) {
     last = await api.call('post', '/absences', body);
     if (last.status !== 500) return last;
-    if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, 1000 * attempt));
+    if (attempt < 8) await new Promise((resolve) => setTimeout(resolve, 1000 * attempt));
   }
   return last as CreatedAbsence;
 }
 
 beforeAll(async () => {
+  // Recording an absence emits its absence_alert notices through the central
+  // notifications unit, which reads the shared notification settings other
+  // suites switch under this lock (see helpers): join the same serialisation
+  // so a parallel suite's switched settings cannot land inside the recording.
+  settingsLock = await notificationSettingsLock();
   app = await startApp();
   db = await superDb();
   const admin = await makeAdmin(db);
@@ -141,7 +152,7 @@ beforeAll(async () => {
       user_id: expiryPair.absent.user.id, kind: 'annual', from_date: '2020-01-06', to_date: '2020-01-07',
     }),
   ]);
-});
+}, 600_000);   // waiting for the notification-settings lock can outlast the 120 s hook timeout
 afterAll(async () => {
   // leave the shared settings exactly as seeded (9919)
   await db.query(
@@ -152,6 +163,7 @@ afterAll(async () => {
      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`);
   await db.end();
   await app.close();
+  await releaseNotificationSettingsLock(settingsLock);
 });
 
 async function registerRecord(title: string): Promise<string> {
