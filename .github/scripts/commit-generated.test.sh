@@ -50,9 +50,11 @@ export PATH="$tmp/bin:$PATH"
 cat > "$tmp/bin/gh" <<'GH'
 #!/bin/sh
 echo "$@" >> "$GH_LOG"
-# pr view fails (no PR yet); create and merge succeed.
+# A closed pull request already exists for the branch (the
+# automation/architecture-diagrams #4424 shape): pr view reports
+# CLOSED, and a fresh fallback pull request must still be created.
 case "$1 $2" in
-  "pr view") exit 1 ;;
+  "pr view") echo "CLOSED" ;;
   *) exit 0 ;;
 esac
 GH

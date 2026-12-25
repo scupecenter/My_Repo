@@ -123,10 +123,17 @@ BEGIN
   END IF;
   RETURN NEW;
 END $$;
-DROP TRIGGER IF EXISTS ai_action_immutable_guard ON public.ai_write_requests;
-CREATE TRIGGER ai_action_immutable_guard
-  BEFORE UPDATE OR DELETE ON public.ai_write_requests
-  FOR EACH ROW EXECUTE FUNCTION public.ai_action_immutable_guard();
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger
+                 WHERE tgname = 'ai_action_immutable_guard'
+                   AND tgrelid = 'public.ai_write_requests'::regclass
+                   AND NOT tgisinternal) THEN
+    CREATE TRIGGER ai_action_immutable_guard
+      BEFORE UPDATE OR DELETE ON public.ai_write_requests
+      FOR EACH ROW EXECUTE FUNCTION public.ai_action_immutable_guard();
+  END IF;
+END $$;
 
 -- ---------------------------------------------------------------------------
 -- 2. Settings Key Matrix rows for ai.actions.* (defaults: off/suggest_only).

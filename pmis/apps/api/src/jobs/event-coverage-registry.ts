@@ -50,7 +50,7 @@ export const AUTOMATION_ENGINE_PRIORITY = [
   { engine: 'automation_flows', priority: 30, writes: 'action' },
   { engine: 'alert_rules', priority: 40, writes: 'notification' },
 ] as const;
-export type AutomationEngine = typeof AUTOMATION_ENGINE_PRIORITY[number]['engine'];
+type AutomationEngine = typeof AUTOMATION_ENGINE_PRIORITY[number]['engine'];
 export interface EngineReaction { engine: AutomationEngine; target: string; field?: string | null; value?: unknown; refId: string }
 export interface EngineConflictSettings { masterEnabled?: boolean; enabled?: Partial<Record<AutomationEngine, boolean>>; priority?: Partial<Record<AutomationEngine, number>> }
 export interface EngineConflictAudit { refId: string; engine: AutomationEngine; target: string; field: string | null; decision: 'accepted' | 'suppressed'; reason: 'priority' | 'conflict' | 'duplicate' | 'disabled'; winnerRefId: string | null }
