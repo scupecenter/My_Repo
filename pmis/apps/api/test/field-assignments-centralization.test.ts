@@ -167,7 +167,7 @@ describe('field assignments centralization (999641)', () => {
     const b1 = (await children('car_dispatcher', 'booking', a1.entity_id))[0]!;
     const b2 = (await children('car_dispatcher', 'booking', a2.entity_id))[0]!;
     const row = async (entityId: string) =>
-      (await db.query(`SELECT id, version_no FROM register_records WHERE entity_id = $1 AND is_current`, [entityId])).rows[0];
+      (await db.query(`SELECT id, version_no FROM register_records WHERE entity_id = $1 AND state <> 'voided' ORDER BY version_no DESC LIMIT 1`, [entityId])).rows[0];
     const r1 = await row(b1.entity_id);
     const p1 = await patch(c.car.entry.api, 'car_dispatcher', r1.id, r1.version_no, { data: { vehicle_id: vehDone.entity_id } });
     expect(p1.status).toBe(200);
