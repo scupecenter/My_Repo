@@ -115,8 +115,11 @@ export function mobileRoleCandidates(person: MobileRolePerson | undefined): Mobi
     // ever offered a wider interface. The one fall-through is downwards:
     // an executive who also holds review/approve authority over approvals
     // may use the narrower reviewer interface while the executive one is
-    // disabled, instead of being forced into an unrelated interface.
-    if (exact.includes('executive') && !exact.includes('contractor')) {
+    // disabled, instead of being forced into an unrelated interface. The
+    // fall-through applies only when executive is the sole exact role: a
+    // narrower exact role (field, reviewer, contractor) already decides,
+    // and reviewer must never widen it.
+    if (exact.length === 1 && exact[0] === 'executive') {
       const lv = levels(person);
       const decides = lv.has('review') || lv.has('approve') ||
         (person.effective?.grants ?? []).some(
