@@ -2,7 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { createHash } from 'node:crypto';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { startApp, superDb } from './helpers';
+import { beginAs, startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 
@@ -26,6 +26,25 @@ async function resetSwitches(): Promise<void> {
   await db.query(`UPDATE settings SET value = 'false'::jsonb WHERE key = 'updater.allow_airgapped_import'`);
   await db.query(`UPDATE settings SET value = '""'::jsonb WHERE key = 'updater.report_token_hash'`);
   await db.query(`UPDATE settings SET value = 'false'::jsonb WHERE key IN ('support.ticketing_enabled', 'support.break_glass_enabled')`);
+}
+
+/**
+ * The Automation intake refuses a bare no-actor emit (99958: a signed-in
+ * actor or a signed job is required), exactly as in production where the
+ * config/state reads carry the actor. Drive consume/emit under the signed
+ * admin context instead of the bare superuser connection.
+ */
+async function signed<T>(sql: string): Promise<T> {
+  await db.query('BEGIN');
+  try {
+    await beginAs(db, admin.user.id);
+    const r = await db.query(sql);
+    await db.query('COMMIT');
+    return r as T;
+  } catch (e) {
+    await db.query('ROLLBACK').catch(() => undefined);
+    throw e;
+  }
 }
 
 beforeAll(async () => {
@@ -141,16 +160,16 @@ describe('carrier #4417 closure proofs: dedup, outbox consumer, scan fail-closed
     await db.query(`DELETE FROM updater_events WHERE dedupe_key = 'probe-4417-updater'`);
     await db.query(`INSERT INTO support_events (event, ticket_id, payload, dedupe_key) VALUES ('support.ticket_created', NULL, '{"probe":"4417"}'::jsonb, 'probe-4417-support')`);
     await db.query(`INSERT INTO updater_events (event, payload, dedupe_key) VALUES ('updater.available', '{"probe":"4417"}'::jsonb, 'probe-4417-updater')`);
-    await db.query(`SELECT support_events_consume(100)`);
-    await db.query(`SELECT updater_events_consume(100)`);
+    await signed(`SELECT support_events_consume(500)`);
+    await signed(`SELECT updater_events_consume(500)`);
     const s1 = (await db.query(`SELECT processed_at, attempts FROM support_events WHERE dedupe_key = 'probe-4417-support'`)).rows[0];
     const u1 = (await db.query(`SELECT processed_at, attempts FROM updater_events WHERE dedupe_key = 'probe-4417-updater'`)).rows[0];
     expect(s1.processed_at).not.toBeNull();
     expect(u1.processed_at).not.toBeNull();
     expect(s1.attempts).toBe(1);
     expect(u1.attempts).toBe(1);
-    await db.query(`SELECT support_events_consume(100)`);
-    await db.query(`SELECT updater_events_consume(100)`);
+    await signed(`SELECT support_events_consume(500)`);
+    await signed(`SELECT updater_events_consume(500)`);
     const s2 = (await db.query(`SELECT processed_at, attempts FROM support_events WHERE dedupe_key = 'probe-4417-support'`)).rows[0];
     const u2 = (await db.query(`SELECT processed_at, attempts FROM updater_events WHERE dedupe_key = 'probe-4417-updater'`)).rows[0];
     expect(s2.attempts).toBe(1);
@@ -164,10 +183,10 @@ describe('carrier #4417 closure proofs: dedup, outbox consumer, scan fail-closed
   it('emit dedup is deterministic without a timestamp: the same event twice is one row', async () => {
     await db.query(`DELETE FROM support_events WHERE payload ->> 'probe' = '4417-dedup'`);
     await db.query(`DELETE FROM updater_events WHERE payload ->> 'probe' = '4417-dedup'`);
-    await db.query(`SELECT support_emit('support.ticket_created', NULL, '{"probe":"4417-dedup"}'::jsonb)`);
-    await db.query(`SELECT support_emit('support.ticket_created', NULL, '{"probe":"4417-dedup"}'::jsonb)`);
-    await db.query(`SELECT updater_emit('updater.available', NULL, '{"probe":"4417-dedup"}'::jsonb)`);
-    await db.query(`SELECT updater_emit('updater.available', NULL, '{"probe":"4417-dedup"}'::jsonb)`);
+    await signed(`SELECT support_emit('support.ticket_created', NULL, '{"probe":"4417-dedup"}'::jsonb)`);
+    await signed(`SELECT support_emit('support.ticket_created', NULL, '{"probe":"4417-dedup"}'::jsonb)`);
+    await signed(`SELECT updater_emit('updater.available', NULL, '{"probe":"4417-dedup"}'::jsonb)`);
+    await signed(`SELECT updater_emit('updater.available', NULL, '{"probe":"4417-dedup"}'::jsonb)`);
     const s = (await db.query(`SELECT dedupe_key, processed_at FROM support_events WHERE payload ->> 'probe' = '4417-dedup'`)).rows;
     const u = (await db.query(`SELECT dedupe_key, processed_at FROM updater_events WHERE payload ->> 'probe' = '4417-dedup'`)).rows;
     expect(s).toHaveLength(1);
@@ -181,6 +200,7 @@ describe('carrier #4417 closure proofs: dedup, outbox consumer, scan fail-closed
   });
 
   it('the attachment table stores clean rows only: unscanned and infected cannot exist', async () => {
+    await db.query(`DELETE FROM support_events WHERE ticket_id IN (SELECT id FROM support_tickets WHERE ref = 'TKT-2026-4417')`);
     await db.query(`DELETE FROM support_tickets WHERE ref = 'TKT-2026-4417'`);
     const t = (await db.query(
       `INSERT INTO support_tickets (ref, title, body, category, priority, reporter_id)
@@ -266,6 +286,7 @@ describe('carrier #4417 closure proof: ticket email carries its attachments, ded
         `SELECT count(*)::int AS n FROM mail_outbox WHERE kind = 'support_ticket' AND dedup_key LIKE $1`,
         [`support-ticket:${ticket.ref}:%`])).rows[0].n;
       expect(recount).toBe(1);
+      await db.query(`DELETE FROM support_events WHERE ticket_id = $1`, [ticket.id]);
       await db.query(`DELETE FROM support_tickets WHERE id = $1`, [ticket.id]);
     } finally {
       await resetSwitches();
