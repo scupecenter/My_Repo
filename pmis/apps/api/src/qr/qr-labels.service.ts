@@ -7,7 +7,7 @@ import { StepUpService } from '../auth/step-up.service';
 import { parseIfMatch } from '../common/etag';
 import { ProblemException } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
-import { DbService } from '../db/db.service';
+import { DbCallService } from '../db/db-call.service';
 import { QR_ENTITY_TYPES, QR_LABEL_SIZES, QR_PRINT_FORMATS, printableLabel } from './qr-labels.rules';
 
 const entityType = z.enum(QR_ENTITY_TYPES);
@@ -48,14 +48,13 @@ interface SettingJson {
 @Injectable()
 export class QrLabelsService {
   constructor(
-    private readonly db: DbService,
+    private readonly db: DbCallService,
     private readonly access: AccessService,
     private readonly stepUp: StepUpService,
   ) {}
 
   private async door<T>(sql: Prisma.Sql): Promise<T> {
-    const rows = await this.db.tx.$queryRaw<{ r: T }[]>(sql);
-    return rows[0]!.r;
+    return this.db.result<T>(sql);
   }
 
   private async setting(): Promise<SettingJson> {
@@ -74,7 +73,7 @@ export class QrLabelsService {
   private async dto(j: SettingJson) {
     let updated_by: { id: string; display_name: string } | null = null;
     if (j.updated_by) {
-      const u = await this.db.tx.$queryRaw<{ display_name: string }[]>(
+      const u = await this.db.rows<{ display_name: string }>(
         Prisma.sql`SELECT display_name FROM users WHERE id = ${j.updated_by}::uuid`);
       updated_by = { id: j.updated_by, display_name: u[0]?.display_name ?? '' };
     }

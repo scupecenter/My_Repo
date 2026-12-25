@@ -113,7 +113,6 @@ import { SecurityPages } from './SecurityPages';
 import { PmoCycleSettings } from './PmoCycleSettings';
 import { EmailInSettingsPage } from './EmailIn';
 import { WarehouseLots } from './WarehouseLots';
-import { QrLabelsSettings } from './QrLabelsSettings';
 import { FileLimitsSettings } from './FileLimitsSettings';
 import { ScopedSettings } from './ScopedSettings';
 import { PmoType } from './PmoType';
@@ -225,7 +224,7 @@ import { createRecorder } from '@/lib/controlChanges';
 import { useDirtyKey } from '@/lib/unsavedGuard';
 import { useSettingsStars } from '@/lib/settingsStars';
 import { useProductNameText } from '@/lib/useProductName';
-import { DocumentEngineSettingsCard, MasterOrderStatusCard, NotifyAdminsCooldownCard, RequireMfaCard } from './RegistryKeyCards';
+import { DocumentEngineSettingsCard, MasterOrderStatusCard, NotifyAdminsCooldownCard, QrLabelsSettingsCard, RequireMfaCard } from './RegistryKeyCards';
 import { SettingsRegistryScreen } from './SettingsRegistry';
 import { ExternalServicesSettings } from './ExternalServicesSettings';
 import { SettingsHealth } from './SettingsHealth';
@@ -737,7 +736,7 @@ export function SettingsRoutes() {
           <Route path="lists" element={<Lists />} />
           <Route path="state-colours" element={<StateKindColours />} />
           <Route path="warehouse-lots" element={<WarehouseLots />} />
-          <Route path="qr-labels" element={<QrLabelsSettings />} />
+          <Route path="qr-labels" element={<QrLabelsSettingsCard />} />
           <Route path="link-health" element={<LinkHealthPanel />} />
           <Route path="final-check" element={<FinalCheckPanel />} />
           <Route path="recycle" element={<RecycleBinScreen />} />
