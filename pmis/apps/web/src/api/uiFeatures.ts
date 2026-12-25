@@ -46,7 +46,8 @@ export const UI_FEATURES_SEED: UiFeatures = {
   records: { recent_max: 6 },
   site_hub: { pinned: 2, scopes: [], default_scopes: [], hidden_cols: [], names: SITE_HUB_NAMES },
   charts: { tones: ['#0f766e', '#b45309', '#1d4ed8', '#9333ea', '#be123c', '#4d7c0f', '#0e7490', '#a16207'] },
-  cpm: { enabled: true, show_float: true, near_days: 5, deadline: 'baseline', deadline_offset_days: 0, min_duration_days: 0 },   notify_bundle: { enabled: false, min_count: 3, window_hours: 24, mark_all_on_open: true },
+  cpm: { enabled: true, show_float: true, near_days: 5, deadline: 'baseline', deadline_offset_days: 0, min_duration_days: 0 },
+  whatif: { enabled: false, max_delta_days: 365, max_moves: 5, show_float_impact: false },   notify_bundle: { enabled: false, min_count: 3, window_hours: 24, mark_all_on_open: true },
   contractor_watch: { enabled: true, include_expiring: true, include_missing: true, min_score: 60, min_late_tasks: 3, show_ok: false },
   // 0.15.9636 (PMO-12): the contract lifecycle thresholds (PMO type owned by #3865).
   contract_lifecycle: { enabled: true, expiry_warn_days: 30, renewal_warn_days: 45, critical_days: 14, default_currency: 'LYD', amendment_approval_levels: 1, require_reason: true },

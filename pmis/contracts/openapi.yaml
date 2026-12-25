@@ -72112,6 +72112,89 @@ paths:
         '403':
           description: Forbidden by permission or an engine switch.
 
+  /sites/{id}/what-if/scenarios:
+    get:
+      summary: Saved What-If scenarios of a site
+      operationId: saved_what_if_scenarios_of_a_site
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: Scenario list with adjustments and events. }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      summary: Save a What-If scenario (stage moves with delta days)
+      operationId: save_a_what_if_scenario
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: Saved scenario with base/scenario finish and shift. }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /sites/what-if/scenarios/{id}/compare:
+    get:
+      summary: Compare a scenario against the current plan, stage by stage
+      operationId: compare_a_scenario_against_the_current_plan_stage_by_stage
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: 'Current vs scenario dates with stale flags, insight adapters fed server-side by what_if_insight_inputs (raw inputs never returned) and four proposal-only AI drafts.' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /sites/what-if/scenarios/{a}/compare-ab/{b}:
+    get:
+      summary: One A/B comparison card for two saved scenarios (server deltas)
+      operationId: compare_two_what_if_scenarios_ab_card
+      parameters:
+        - { name: a, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: b, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: 'A/B card with finish-shift, moved and stale deltas and six adapters.' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /sites/what-if/scenarios/{id}/simulations:
+    post:
+      summary: Simulate a scenario (compare card, simulated lifecycle event)
+      operationId: simulate_a_scenario_compare_card_simulated_event
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: 'Simulated compare card with insights (adapters and AI drafts as on compare).' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /sites/what-if/scenarios/{id}/decide:
+    post:
+      summary: Approve or reject a draft scenario (second person)
+      operationId: approve_or_reject_a_draft_scenario_second_person
+      description: 'Body: decision, reason, and optional change_request_id / steering_decision_id governance links (approval needs an approved change_control request; a strategic 30+ day shift also an approved steering decision).'
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: Decided scenario. }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /sites/what-if/scenarios/{id}/apply:
+    post:
+      summary: Apply an approved scenario (planned dates only, stale plan refuses whole)
+      operationId: apply_an_approved_scenario_planned_dates_only_stale_plan_ref
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: Applied scenario with stages moved. }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /sites/what-if/scenarios/{id}/hide:
+    post:
+      summary: Hide a scenario (audited, reversible in data)
+      operationId: hide_a_scenario_audited_reversible_in_data
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: Hidden acknowledgement. }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /sites/what-if/completion:
+    get:
+      summary: What-If completion settings
+      operationId: what_if_completion_settings
+      responses:
+        '200': { description: 'Completion settings, off by default.' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      summary: Save What-If completion settings with a reason
+      operationId: save_what_if_completion_settings
+      responses:
+        '200': { description: Saved completion settings read back. }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
 components:
   securitySchemes:
     cookieAuth:
@@ -76955,6 +77038,14 @@ components:
         deadline: { type: string, enum: [baseline, none], description: 'Float is measured against the finish the baselines give (baseline) or against the site own finish (none, default baseline).' }
         deadline_offset_days: { type: integer, minimum: -365, maximum: 365, description: 'Days added to the baseline finish (default 0).' }
         min_duration_days: { type: integer, minimum: 0, maximum: 30, description: 'No stage counts as shorter than this many days (default 0).' }
+    UiWhatIf:
+      type: object
+      description: 'Items 80+137 (migration 9700, folded from #4422): what-if scenarios of the site timeline (Settings > Screens > Interface). A picture only until saved through the What-If doors; AI proposals are proposal-only (can_execute false).'
+      properties:
+        enabled: { type: boolean, description: 'Show the what-if scenario controls on the site timeline (default false).' }
+        max_delta_days: { type: integer, minimum: 1, maximum: 3650, description: 'A single move is clamped to this many days either way (default 365).' }
+        max_moves: { type: integer, minimum: 1, maximum: 50, description: 'At most this many moves in one scenario (default 5).' }
+        show_float_impact: { type: boolean, description: 'Show the CPM float under the scenario next to the result (default false).' }
     UiPmoWbs:
       type: object
       description: '0.15.9648 (PMO-06): the WBS with what-if and resource-levelled scheduling (Settings > Screens > Interface); while off every /pmo-wbs/* route answers 404.'
@@ -84805,6 +84896,7 @@ components:
         contract_lifecycle: { $ref: '#/components/schemas/UiContractLifecycle' }
         quality_capa: { $ref: '#/components/schemas/UiQualityCapa' }
         cpm: { $ref: '#/components/schemas/UiCpm' }
+        whatif: { $ref: '#/components/schemas/UiWhatIf' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
         pmo_wbs: { $ref: '#/components/schemas/UiPmoWbs' }
     UiFeaturesPatch:
@@ -84845,6 +84937,7 @@ components:
         contract_lifecycle: { $ref: '#/components/schemas/UiContractLifecycle' }
         quality_capa: { $ref: '#/components/schemas/UiQualityCapa' }
         cpm: { $ref: '#/components/schemas/UiCpm' }
+        whatif: { $ref: '#/components/schemas/UiWhatIf' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
         pmo_wbs: { $ref: '#/components/schemas/UiPmoWbs' }
     UiFeaturesSetting:
