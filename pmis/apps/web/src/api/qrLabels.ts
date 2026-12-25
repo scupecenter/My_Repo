@@ -34,7 +34,7 @@ export interface QrLabel {
   target_path: string;
   created?: boolean;
 }
-export interface QrResolveResult extends QrLabel {
+interface QrResolveResult extends QrLabel {
   allow_offline_scan_cache: boolean;
   scan_count: number;
 }
