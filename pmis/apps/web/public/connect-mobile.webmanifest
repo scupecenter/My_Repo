@@ -1,8 +1,8 @@
 {
   "id": "/connect/",
-  "name": "Sham EPM Connect",
+  "name": "Sham ALM Connect",
   "short_name": "Connect",
-  "description": "Sham EPM Connect: chat, channels, meetings and calls, installable on the phone.",
+  "description": "Sham ALM Connect: chat, channels, meetings and calls, installable on the phone.",
   "lang": "en",
   "dir": "auto",
   "start_url": "/connect/chat",

@@ -2,7 +2,7 @@
   "name": "@sham/sham-api",
   "private": true,
   "version": "0.1.0",
-  "description": "EPM API combining PMO governance and PMIS project execution for telecom delivery (NestJS, Prisma, PostgreSQL 16)",
+  "description": "ALM API combining PMO governance, PMIS delivery, Site Hub, and operations and maintenance across the full telecom asset lifecycle (NestJS, Prisma, PostgreSQL 16)",
   "engines": {
     "node": ">=24",
     "npm": ">=11"

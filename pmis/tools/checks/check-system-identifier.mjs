@@ -2,7 +2,7 @@
 /**
  * System-identity gate. One code identifier (Sham), defined once in the
  * registry and its byte-identical contracts twin; the default display name
- * (Sham EPM) and every prefix are derived from it. The visible UI design
+ * (Sham ALM) and every prefix are derived from it. The visible UI design
  * (sapphire) is a design profile, never the identifier or the display name.
  * Historical migrations, their db/sql mirrors, archives and dated changelog
  * fragments keep their original wording and are out of scope.
@@ -22,7 +22,7 @@ if (apiRegistry !== twin) problems.push('system-identifier registry and contract
 if ((apiRegistry.match(/= 'Sham' as const/g) ?? []).length !== 1) {
   problems.push("the code identifier literal must be defined exactly once in the registry");
 }
-for (const derived of ['DEFAULT_DISPLAY_NAME = `${SYSTEM_IDENTIFIER} EPM`', 'SYSTEM_ENV_PREFIX = `${SYSTEM_IDENTIFIER.toUpperCase()}_`']) {
+for (const derived of ['DEFAULT_DISPLAY_NAME = `${SYSTEM_IDENTIFIER} ALM`', 'SYSTEM_ENV_PREFIX = `${SYSTEM_IDENTIFIER.toUpperCase()}_`']) {
   if (!apiRegistry.includes(derived)) problems.push(`registry must derive: ${derived}`);
 }
 
@@ -45,18 +45,20 @@ for (const file of walk(repo)) {
   if (rel === 'pmis/contracts/openapi.yaml') {
     text = text.split('\n').filter((l) => !l.startsWith('    - 0.')).join('\n');
   }
-  if (text.includes('Sham PMIS')) problems.push(`${rel}: visible name must be Sham EPM, not Sham PMIS`);
-  // Visible display names carry Sham EPM, never the bare code identifier.
+  if (text.includes('Sham PMIS')) problems.push(`${rel}: visible name must be Sham ALM, not Sham PMIS`);
+  if (text.includes('Sham EPM')) problems.push(`${rel}: visible name must be Sham ALM, not Sham EPM`);
+  if (text.includes('Enterprise Project Management')) problems.push(`${rel}: product expansion must be Asset Lifecycle Management (ALM)`);
+  // Visible display names carry Sham ALM, never the bare code identifier.
   // Calendar clients show X-WR-CALNAME/X-WR-CALDESC and PRODID to the user,
   // so a bare Sham there (e.g. a calendar called "Sham My Work") is a
   // visible-name leak even though the identifier itself stays Sham in code.
   const bareVisibleName = [
-    /X-WR-CAL(?:NAME|DESC):Sham(?! EPM\b)/,
-    /PRODID:-\/\/Sham(?! EPM\/\/)/,
+    /X-WR-CAL(?:NAME|DESC):Sham(?! ALM\b)/,
+    /PRODID:-\/\/Sham(?! ALM\/\/)/,
     /\bSham My (?:Work|dates)\b/,
   ];
   if (bareVisibleName.some((re) => re.test(text))) {
-    problems.push(`${rel}: visible name must be Sham EPM, not the bare identifier Sham`);
+    problems.push(`${rel}: visible name must be Sham ALM, not the bare identifier Sham`);
   }
   if (/'current', 'sham', 'executive'/.test(text) || /data-brand=.?sham/.test(text)) {
     problems.push(`${rel}: the UI design list carries sapphire, not sham`);
@@ -65,7 +67,7 @@ for (const file of walk(repo)) {
 
 const readme = read(join(repo, 'README.md'));
 if (!readme.startsWith('# Telecom Site Delivery Workspace')) problems.push('README title must stay Telecom Site Delivery Workspace');
-if (!readme.includes('Enterprise Project Management (EPM)')) problems.push('README must spell out Enterprise Project Management (EPM) at first mention');
+if (!readme.includes('Asset Lifecycle Management (ALM)')) problems.push('README must spell out Asset Lifecycle Management (ALM) at first mention');
 if (readme.includes('Sham')) problems.push('README (repository description) must not carry Sham');
 
 if (problems.length) {
@@ -73,4 +75,4 @@ if (problems.length) {
   for (const p of problems) console.error(`- ${p}`);
   process.exit(1);
 }
-console.log('system identity gate: ok (one identifier definition, Sham EPM default, sapphire design, repository description without Sham)');
+console.log('system identity gate: ok (one identifier definition, Sham ALM default, sapphire design, repository description without Sham)');
