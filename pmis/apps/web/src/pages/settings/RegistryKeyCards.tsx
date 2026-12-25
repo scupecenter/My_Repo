@@ -386,3 +386,103 @@ export function QrLabelsSettingsCard() {
     </section>
   );
 }
+
+type OmWorkspaceValue = {
+  enabled: boolean;
+  hypercare_days: number;
+  dlp_months: number;
+  retention_percent: number;
+  require_spare_at_pac: boolean;
+  require_customer_site_for_fault: boolean;
+  customer_links_enabled: boolean;
+  ask_can_execute: boolean;
+};
+const OM_DEFAULTS: OmWorkspaceValue = {
+  enabled: false, hypercare_days: 30, dlp_months: 12, retention_percent: 5,
+  require_spare_at_pac: true, require_customer_site_for_fault: true,
+  customer_links_enabled: true, ask_can_execute: false,
+};
+
+/**
+ * dashboard.om_workspace (999746): the O&M workspace settings, visible by
+ * admin.settings view permission and saved through the one settings
+ * engine door with a reason and If-Match. Ask can_execute is shown
+ * read-only false: it is hard in the database and cannot be switched on.
+ */
+export function OmWorkspaceSettingsCard() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const { q, item } = useRegistryKey('dashboard.om_workspace');
+  const save = useSaveSettingValue();
+  const [draft, setDraft] = useState<OmWorkspaceValue | null>(null);
+  const [open, setOpen] = useState(false);
+  return (
+    <CardShell testid="om-workspace-settings" title={t('registryCards.om_title')} note={t('registryCards.om_note')} q={q} item={item}>
+      {(it) => {
+        const cur: OmWorkspaceValue = {
+          ...OM_DEFAULTS,
+          ...((it.default ?? {}) as Partial<OmWorkspaceValue>),
+          ...((it.current_value ?? {}) as Partial<OmWorkspaceValue>),
+          ask_can_execute: false,
+        };
+        const v: OmWorkspaceValue = { ...(draft ?? cur), ask_can_execute: false };
+        const bad =
+          !Number.isInteger(v.hypercare_days) || v.hypercare_days < 0 || v.hypercare_days > 365 ||
+          !Number.isInteger(v.dlp_months) || v.dlp_months < 0 || v.dlp_months > 120 ||
+          !(v.retention_percent > 0) || v.retention_percent > 100;
+        const set = (patch: Partial<OmWorkspaceValue>) => setDraft({ ...v, ...patch, ask_can_execute: false });
+        const submit = (reason: string, done: (ok: boolean) => void) =>
+          save.mutate({ key: it.key, scope: 'global', value: v, reason, version: it.value_version },
+            { onSuccess: () => { toast(t('settings.audited')); setDraft(null); done(true); }, onError: () => done(false) });
+        const boolField = (key: 'enabled' | 'require_spare_at_pac' | 'require_customer_site_for_fault' | 'customer_links_enabled') => (
+          <label key={key} className="flex items-center gap-2 text-sm">
+            <input type="checkbox" data-testid={`om-workspace-set-${key}`} checked={v[key]}
+              onChange={(e) => set({ [key]: e.target.checked } as Partial<OmWorkspaceValue>)} />
+            {t(`registryCards.om_${key}`)}
+          </label>
+        );
+        const numField = (key: 'hypercare_days' | 'dlp_months' | 'retention_percent', min: number, max: number, step: number) => (
+          <label key={key} className="block text-sm">
+            <span className="font-semibold">{t(`registryCards.om_${key}`)}</span>
+            <input type="number" dir="ltr" className="input mt-1 block w-32" min={min} max={max} step={step}
+              data-testid={`om-workspace-set-${key}`}
+              value={Number.isFinite(v[key]) ? v[key] : ''}
+              onChange={(e) => set({ [key]: e.target.value === '' ? Number.NaN : Number(e.target.value) } as Partial<OmWorkspaceValue>)} />
+          </label>
+        );
+        return (
+          <>
+            <div className="flex flex-wrap gap-4">
+              {boolField('enabled')}
+              {boolField('require_spare_at_pac')}
+              {boolField('require_customer_site_for_fault')}
+              {boolField('customer_links_enabled')}
+            </div>
+            <div className="flex flex-wrap gap-4">
+              {numField('hypercare_days', 0, 365, 1)}
+              {numField('dlp_months', 0, 120, 1)}
+              {numField('retention_percent', 0, 100, 0.01)}
+            </div>
+            <label className="flex items-center gap-2 text-sm text-mute">
+              <input type="checkbox" data-testid="om-workspace-set-ask_can_execute" checked={false} disabled readOnly />
+              {t('registryCards.om_ask_can_execute')}
+            </label>
+            {bad && <p role="alert" className="text-xs text-lateInk" data-testid="om-workspace-settings-invalid">{t('registryCards.om_invalid')}</p>}
+            <div className="flex gap-2">
+              <button type="button" className="btn btn-accent" data-testid="om-workspace-settings-save"
+                disabled={!draft || bad} onClick={() => setOpen(true)}>{t('common.save')}</button>
+              <button type="button" className="btn" data-testid="om-workspace-settings-discard"
+                disabled={!draft} onClick={() => setDraft(null)}>{t('common.cancel')}</button>
+            </div>
+            <UnsavedGuard scope="settings" dirty={!!draft && !bad} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => submit(reason, res))} />
+            <SaveDialog testid="om-workspace-settings" title={t('registryCards.om_title')} open={open} onClose={() => setOpen(false)}
+              busy={save.isPending} error={save.isError ? save.error : null}
+              onSubmit={(reason) => submit(reason, (ok) => { if (ok) setOpen(false); })}>
+              <p className="text-sm text-mute">{t('registryCards.om_confirm')}</p>
+            </SaveDialog>
+          </>
+        );
+      }}
+    </CardShell>
+  );
+}

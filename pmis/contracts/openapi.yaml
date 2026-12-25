@@ -52884,6 +52884,312 @@ paths:
               schema: {$ref: '#/components/schemas/FinalClosureKpi'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /dashboard/om-workspace:
+    get:
+      tags: [dashboard]
+      operationId: getDashboardOmWorkspace
+      summary: '0.15.999746. The O&M workspace inside the Dashboard engine: Portfolio/Delivery/O&M options by role and permission, live lifecycle stage and register counts in the caller dashboard regions, sites with lifecycle state, customer links, Ask can_execute=false external-blocked, settings visibility by permission.'
+      description: '0.15.999746. The O&M workspace inside the Dashboard engine: Portfolio/Delivery/O&M options by role and permission, live lifecycle stage and register counts in the caller dashboard regions, sites with lifecycle state, customer links, Ask can_execute=false external-blocked, settings visibility by permission. No parallel surface: Site Hub scope=om, the existing registers, dashboard share links and the customer portal carry the rest.'
+      responses:
+        '200':
+          description: The O&M workspace.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OmWorkspace' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /dashboard/om-workspace/sites/{site_id}/lifecycle:
+    post:
+      tags: [dashboard]
+      operationId: createDashboardOmLifecycleTransition
+      summary: '0.15.999746. One O&M lifecycle step for a site: IN_EXECUTION, READINESS, PAC (+spare), HYPERCARE_DLP, FAULT, CUSTOMER_SITE (+SubWO), FAC, RETENTION. Sequential only; the owning register module in the site region decides; external accounts are refused; FAULT opens one entry draft in corrective_work_orders and approves nothing.'
+      description: '0.15.999746. One O&M lifecycle step for a site: IN_EXECUTION, READINESS, PAC (+spare), HYPERCARE_DLP, FAULT, CUSTOMER_SITE (+SubWO), FAC, RETENTION. Sequential only; the owning register module in the site region decides; external accounts are refused; FAULT opens one entry draft in corrective_work_orders and approves nothing. Reason required; audited as om_lifecycle_transition.'
+      parameters:
+        - { name: site_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OmLifecycleTransitionInput' }
+      responses:
+        '201':
+          description: The updated lifecycle state.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OmLifecycleTransition' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: 'The step is not the next lifecycle stage (invalid_transition).' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /dashboard/om-workspace/transition:
+    post:
+      tags: [dashboard]
+      operationId: postOmWorkspaceTransition
+      summary: One O&M lifecycle step with stage gates (PAC spare, FAULT fault_ref, CUSTOMER_SITE Sub-WO, FAC evidence)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: The updated lifecycle row.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /dashboard/om-workspace/escalate:
+    post:
+      tags: [dashboard]
+      operationId: postOmWorkspaceEscalate
+      summary: Steering/authority escalation out and the authority answer back in (bidirectional, one Outbox)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: The recorded escalation/control event.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /dashboard/om-workspace/checkin:
+    post:
+      tags: [dashboard]
+      operationId: postOmWorkspaceCheckin
+      summary: QR/mobile field check-in against the existing site identity (token reference never returned)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: The recorded check-in.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/om-workspace:
+    get:
+      tags: [om-workspace]
+      operationId: getOmWorkspaceSettings
+      summary: O&M workspace settings (signed-in user)
+      responses:
+        '200':
+          description: The setting with version.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmWorkspaceSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [om-workspace]
+      operationId: putOmWorkspaceSettings
+      summary: Save O&M workspace settings (System Admin, reason, step-up, If-Match, audited)
+      parameters:
+      - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OmWorkspaceSettingsInput'}
+      responses:
+        '200':
+          description: The saved setting.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmWorkspaceSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/workspaces:
+    get:
+      tags: [om-workspace]
+      operationId: listOmWorkspaces
+      summary: The member's project workspaces with open fault counts
+      responses:
+        '200':
+          description: The workspaces.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmWorkspaceList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [om-workspace]
+      operationId: switchOmWorkspace
+      summary: Switch the default workspace (members only; never widens scope)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OmWorkspaceSwitchInput'}
+      responses:
+        '200':
+          description: The workspaces after switching.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmWorkspaceList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/site-hub:
+    get:
+      tags: [om-workspace]
+      operationId: getOmSiteHub
+      summary: Site Hub aggregate with faults, FAC, custody, readiness, QR presence and metrics
+      parameters:
+      - {name: project_id, in: query, required: true, schema: {type: string, format: uuid}}
+      - {name: site_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The Site Hub aggregate.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmSiteHub'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/mobile-delta:
+    get:
+      tags: [om-workspace]
+      operationId: getOmMobileDelta
+      summary: Mobile fault-event delta since the device acknowledgement
+      parameters:
+      - {name: project_id, in: query, required: true, schema: {type: string, format: uuid}}
+      - {name: device_ref, in: query, required: true, schema: {type: string}}
+      - {name: since, in: query, required: false, schema: {type: string, format: date-time}}
+      responses:
+        '200':
+          description: The delta events.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmMobileDelta'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/mobile-acks:
+    post:
+      tags: [om-workspace]
+      operationId: ackOmMobileDelta
+      summary: Acknowledge mobile delta sync for one device
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OmMobileAckInput'}
+      responses:
+        '200':
+          description: The acknowledgement.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmMobileAck'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/shares:
+    get:
+      tags: [om-workspace]
+      operationId: listOmShares
+      summary: Active internal shares of one project visible to the caller
+      parameters:
+      - {name: project_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The shares.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmShareList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [om-workspace]
+      operationId: createOmShare
+      summary: Share a resource view-only with a named member of the same project
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OmShareInput'}
+      responses:
+        '200':
+          description: The share.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmShare'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/readiness-gates:
+    post:
+      tags: [om-workspace]
+      operationId: createOmReadinessGate
+      summary: Create an Operational Readiness gate with its checklist
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OmReadinessInput'}
+      responses:
+        '200':
+          description: The draft gate.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmReadinessGate'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/readiness-gates/{id}:
+    patch:
+      tags: [om-workspace]
+      operationId: decideOmReadinessGate
+      summary: GO, NO-GO, start or exit Hypercare (a person decides)
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OmReadinessDecisionInput'}
+      responses:
+        '200':
+          description: The gate after the decision.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmReadinessGate'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /dashboard/share-links:
     get:
       tags: [dashboard]
@@ -94652,6 +94958,306 @@ components:
               contractor: { type: [string, 'null'], format: uuid }
               scope: { type: [string, 'null'], minLength: 1, maxLength: 41 }
               months: { type: integer, minimum: 1, maximum: 240 }
+    OmWorkspace:
+      description: '0.15.999746. The O&M workspace read model inside the Dashboard engine.'
+      type: object
+      required: [enabled, settings, settings_list, cfg, external, workspaces, default_workspace, role_default_workspace, dashboard, customer_links, ask, settings_visibility]
+      properties:
+        enabled: { type: boolean }
+        settings: { type: object, description: 'dashboard.om_workspace, normalised; ask_can_execute is always false.' }
+        settings_list: { type: array, description: 'om.* settings visible by permission (999749): admin all with values, sites viewer keys and enabled flag, external none.', items: { type: object } }
+        cfg: { type: object, description: 'The normalised om.workspace config (999744/999746/999749); ask_can_execute is always false.' }
+        role_default_workspace: { type: string, enum: [portfolio, delivery, om], description: 'Role routing default (999749): external/customer om, steering/PMO portfolio, else delivery.' }
+        external: { type: boolean, description: 'True for guest/external accounts; Ask is blocked and lifecycle writes are refused.' }
+        workspaces:
+          type: array
+          items:
+            type: object
+            required: [key, allowed, path]
+            properties:
+              key: { type: string, enum: [portfolio, delivery, om] }
+              allowed: { type: boolean }
+              path: { type: string }
+        default_workspace: { type: string, enum: [portfolio, delivery, om] }
+        dashboard:
+          type: object
+          required: [stages, stage_counts, registers, sites, hypercare_days, dlp_months, site_hub_route, mobile_route, qr_route, share_via_existing_share_links, customer_links_enabled]
+          properties:
+            stages: { type: object, description: 'Live counts by lifecycle stage in the caller regions.', additionalProperties: { type: integer } }
+            registers: { type: object, description: 'Live approved counts of the existing O&M registers.', additionalProperties: { type: integer } }
+            sites: { type: array, items: { $ref: '#/components/schemas/OmLifecycleSite' } }
+            hypercare_days: { type: integer }
+            dlp_months: { type: integer }
+            stage_counts: { type: object, description: 'Live counts by lifecycle stage (999749 door).', additionalProperties: { type: integer } }
+            site_hub_route: { type: string }
+            mobile_route: { type: string }
+            qr_route: { type: string }
+            share_via_existing_share_links: { type: boolean }
+            customer_links_enabled: { type: boolean }
+        customer_links:
+          type: array
+          items:
+            type: object
+            required: [kind, path]
+            properties:
+              kind: { type: string, enum: [portal, dashboard_share, site_hub] }
+              path: { type: string }
+        ask:
+          type: object
+          required: [can_execute, external_blocked, visible]
+          properties:
+            can_execute: { type: boolean, enum: [false], description: 'Hard false; Ask never executes.' }
+            external_blocked: { type: boolean, enum: [true] }
+            visible: { type: boolean }
+        settings_visibility:
+          type: object
+          required: [visible, path]
+          properties:
+            visible: { type: boolean, description: 'Visible by admin.settings view permission or System Admin.' }
+            path: { type: string }
+    OmLifecycleSite:
+      description: '0.15.999746. One site with its O&M lifecycle state.'
+      type: object
+      required: [site_id, site_code, region_id, stage, version, site_path, hub_path]
+      properties:
+        site_id: { type: string, format: uuid }
+        site_code: { type: string }
+        name: { type: [string, 'null'] }
+        name_ar: { type: [string, 'null'] }
+        region_id: { type: integer }
+        project_id: { type: [string, 'null'], format: uuid }
+        stage: { type: string, enum: [IN_EXECUTION, READINESS, PAC, HYPERCARE_DLP, FAULT, CUSTOMER_SITE, FAC, RETENTION] }
+        spare_status: { type: [string, 'null'], enum: [available, reserved, missing, null] }
+        spare_ref: { type: [string, 'null'] }
+        fault_ref: { type: [string, 'null'] }
+        customer_site_ref: { type: [string, 'null'] }
+        sub_wo_ref: { type: [string, 'null'] }
+        evidence_ref: { type: [string, 'null'] }
+        retention_percent: { type: [number, 'null'] }
+        version: { type: integer, minimum: 0 }
+        updated_at: { type: [string, 'null'], format: date-time }
+        site_path: { type: string }
+        hub_path: { type: string }
+    OmLifecycleTransitionInput:
+      description: '0.15.999746. One lifecycle step; the database checks the same gates again.'
+      type: object
+      required: [to_stage, reason]
+      additionalProperties: false
+      properties:
+        to_stage: { type: string, enum: [IN_EXECUTION, READINESS, PAC, HYPERCARE_DLP, FAULT, CUSTOMER_SITE, FAC, RETENTION] }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+        spare_status: { type: string, enum: [available, reserved, missing] }
+        spare_ref: { type: string, minLength: 1, maxLength: 200 }
+        fault_ref: { type: string, minLength: 1, maxLength: 200 }
+        customer_site_ref: { type: string, minLength: 1, maxLength: 200 }
+        sub_wo_ref: { type: string, minLength: 1, maxLength: 200 }
+        evidence_ref: { type: string, minLength: 1, maxLength: 500 }
+        retention_percent: { type: number, exclusiveMinimum: 0, maximum: 100 }
+    OmLifecycleTransition:
+      description: '0.15.999746. The lifecycle state after one step.'
+      type: object
+      required: [site_id, site_code, stage, version, ask]
+      properties:
+        site_id: { type: string, format: uuid }
+        site_code: { type: string }
+        from_stage: { type: [string, 'null'] }
+        stage: { type: string, enum: [IN_EXECUTION, READINESS, PAC, HYPERCARE_DLP, FAULT, CUSTOMER_SITE, FAC, RETENTION] }
+        version: { type: integer, minimum: 1 }
+        spare_status: { type: [string, 'null'] }
+        spare_ref: { type: [string, 'null'] }
+        fault_ref: { type: [string, 'null'] }
+        customer_site_ref: { type: [string, 'null'] }
+        sub_wo_ref: { type: [string, 'null'] }
+        evidence_ref: { type: [string, 'null'] }
+        retention_percent: { type: [number, 'null'] }
+        work_order_record_id: { type: [string, 'null'], format: uuid, description: 'The corrective_work_orders entry draft a FAULT opened, when newly created.' }
+        ask:
+          type: object
+          required: [can_execute, external_blocked]
+          properties:
+            can_execute: { type: boolean, enum: [false] }
+            external_blocked: { type: boolean, enum: [true] }
+    OmWorkspaceSettings:
+      type: object
+      required: [version, enabled, hypercare_days, share_max_days, mobile_delta_max, ai]
+      properties:
+        version: {type: integer}
+        enabled: {type: boolean}
+        hypercare_days: {type: integer}
+        share_max_days: {type: integer}
+        mobile_delta_max: {type: integer}
+        ai:
+          type: object
+          required: [can_execute]
+          properties:
+            can_execute: {type: boolean, enum: [false]}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {type: [string, 'null'], format: uuid}
+    OmWorkspaceSettingsInput:
+      type: object
+      required: [reason, enabled, hypercare_days, share_max_days, mobile_delta_max, ai]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        enabled: {type: boolean}
+        hypercare_days: {type: integer, minimum: 1, maximum: 365}
+        share_max_days: {type: integer, minimum: 1, maximum: 365}
+        mobile_delta_max: {type: integer, minimum: 1, maximum: 5000}
+        ai:
+          type: object
+          required: [can_execute]
+          additionalProperties: false
+          properties:
+            can_execute: {type: boolean, enum: [false]}
+    OmWorkspaceSwitchInput:
+      type: object
+      required: [project_id]
+      additionalProperties: false
+      properties:
+        project_id: {type: string, format: uuid}
+    OmWorkspaceList:
+      type: object
+      required: [items, ai_can_execute]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [project_id, code, name_en, is_default, open_faults]
+            properties:
+              project_id: {type: string, format: uuid}
+              code: {type: string}
+              name_en: {type: string}
+              name_ar: {type: [string, 'null']}
+              is_default: {type: boolean}
+              open_faults: {type: integer}
+        ai_can_execute: {type: boolean, enum: [false]}
+    OmSiteHub:
+      type: object
+      required: [project_id, site_id, site_code, open_faults, custody, ai_can_execute]
+      properties:
+        project_id: {type: string, format: uuid}
+        site_id: {type: string, format: uuid}
+        site_code: {type: string}
+        open_faults:
+          type: array
+          items: {$ref: '#/components/schemas/OmFault'}
+        fac: {type: [object, 'null']}
+        custody:
+          type: array
+          items: {type: object}
+        readiness: {type: [object, 'null']}
+        qr_label: {type: [object, 'null']}
+        latest_metrics: {type: [object, 'null']}
+        ai_can_execute: {type: boolean, enum: [false]}
+    OmMobileDelta:
+      type: object
+      required: [project_id, events, ai_can_execute]
+      properties:
+        project_id: {type: string, format: uuid}
+        since: {type: [string, 'null'], format: date-time}
+        events:
+          type: array
+          items: {type: object}
+        ai_can_execute: {type: boolean, enum: [false]}
+    OmMobileAckInput:
+      type: object
+      required: [project_id, device_ref, acked_until]
+      additionalProperties: false
+      properties:
+        project_id: {type: string, format: uuid}
+        device_ref: {type: string, minLength: 1, maxLength: 200}
+        acked_until: {type: string, format: date-time}
+    OmMobileAck:
+      type: object
+      required: [project_id, device_ref, acked_until, ai_can_execute]
+      properties:
+        project_id: {type: string, format: uuid}
+        device_ref: {type: string}
+        acked_until: {type: string, format: date-time}
+        ai_can_execute: {type: boolean, enum: [false]}
+    OmShareInput:
+      type: object
+      required: [project_id, resource_kind, resource_id, shared_with]
+      additionalProperties: false
+      properties:
+        project_id: {type: string, format: uuid}
+        resource_kind: {type: string, enum: [fault, metrics_snapshot, fac, readiness_gate, site_hub]}
+        resource_id: {type: string, format: uuid}
+        shared_with: {type: string, format: uuid}
+        days: {type: integer, minimum: 1, maximum: 365}
+    OmShare:
+      type: object
+      required: [id, project_id, resource_kind, resource_id, shared_with, permission, expires_at, created_by, ai_can_execute]
+      properties:
+        id: {type: string, format: uuid}
+        project_id: {type: string, format: uuid}
+        resource_kind: {type: string}
+        resource_id: {type: string, format: uuid}
+        shared_with: {type: string, format: uuid}
+        permission: {type: string, enum: [view]}
+        expires_at: {type: string, format: date-time}
+        revoked_at: {type: [string, 'null'], format: date-time}
+        created_by: {type: string, format: uuid}
+        created_at: {type: string, format: date-time}
+        ai_can_execute: {type: boolean, enum: [false]}
+    OmShareList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/OmShare'}
+    OmReadinessInput:
+      type: object
+      required: [project_id]
+      additionalProperties: false
+      properties:
+        project_id: {type: string, format: uuid}
+        site_id: {type: [string, 'null'], format: uuid}
+        contractor_record_id: {type: [string, 'null'], format: uuid}
+        custody_holder_id: {type: [string, 'null'], format: uuid}
+        gate_kind: {type: string, enum: [operational_readiness, go_no_go, hypercare]}
+        checklist:
+          type: array
+          items:
+            type: object
+            required: [key, label, passed]
+            additionalProperties: false
+            properties:
+              key: {type: string, minLength: 1, maxLength: 100}
+              label: {type: string, minLength: 1, maxLength: 300}
+              passed: {type: boolean}
+    OmReadinessDecisionInput:
+      type: object
+      required: [action]
+      additionalProperties: false
+      properties:
+        action: {type: string, enum: [go, no_go, start_hypercare, exit_hypercare]}
+        reason: {type: [string, 'null'], minLength: 3, maxLength: 1000}
+    OmReadinessGate:
+      type: object
+      required: [id, project_id, gate_kind, status, checklist, ai_can_execute, version]
+      properties:
+        id: {type: string, format: uuid}
+        project_id: {type: string, format: uuid}
+        site_id: {type: [string, 'null'], format: uuid}
+        contractor_record_id: {type: [string, 'null'], format: uuid}
+        custody_holder_id: {type: [string, 'null'], format: uuid}
+        gate_kind: {type: string, enum: [operational_readiness, go_no_go, hypercare]}
+        status: {type: string, enum: [draft, go, no_go, in_hypercare, exited]}
+        checklist:
+          type: array
+          items: {type: object}
+        decision_by: {type: [string, 'null'], format: uuid}
+        decision_at: {type: [string, 'null'], format: date-time}
+        decision_reason: {type: [string, 'null']}
+        hypercare_until: {type: [string, 'null'], format: date-time}
+        ai_can_execute: {type: boolean, enum: [false]}
+        version: {type: integer}
+        created_by: {type: [string, 'null'], format: uuid}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
     WarrantyDefaultMonths:
       description: '0.15.1366. The setting warranty.default_months (empty by default).'
       allOf:

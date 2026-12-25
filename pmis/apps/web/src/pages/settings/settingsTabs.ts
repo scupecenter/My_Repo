@@ -1,6 +1,36 @@
 /** The settings tab catalogue, in its own module: SettingsHome, SettingsGroupPage, SettingsSearch and SettingsSidebar read it, and Settings.tsx renders them, so defining it in Settings.tsx closed four circular chains. Settings.tsx re-exports it for existing importers. */
 
-interface SettingsSection { key: string; adminOnly?: boolean }
+export interface SettingsSection {
+  key: string;
+  adminOnly?: boolean;
+  /** 999746: visible by permission (module + action), not only to System Admins. */
+  permission?: { module: string; action: string };
+}
+
+/** The slice of Me the settings visibility rules read. */
+export interface SettingsViewer {
+  is_system_admin?: boolean;
+  effective?: { grants?: { module_key: string; action: string }[] };
+}
+
+/**
+ * May this person see a settings section? System Admins see all;
+ * adminOnly sections stay System-Admin-only; a permission section is
+ * visible by its grant (the O&M workspace settings, 999746); sections
+ * with neither keep their existing visibility. The API still decides.
+ */
+export function settingsSectionVisible(section: SettingsSection, me: SettingsViewer | boolean | null | undefined): boolean {
+  const viewer: SettingsViewer | null | undefined = typeof me === 'boolean' ? { is_system_admin: me } : me;
+  if (viewer?.is_system_admin) return true;
+  if (section.adminOnly) return false;
+  if (section.permission) {
+    const want = section.permission;
+    return (viewer?.effective?.grants ?? []).some(
+      (g) => g.module_key === want.module && (g.action === want.action || g.action === '*'),
+    );
+  }
+  return true;
+}
 /** `advanced`: a rarely used tab; Basic mode (the personal settings_mode) hides it behind "Show advanced". The URL and the rights are unchanged, and the search still finds it. */
 export interface SettingsTab { key: string; sections: SettingsSection[]; advanced?: boolean }
 
@@ -27,7 +57,7 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
   { key: 'security', advanced: true, sections: [{ key: 'staff' }, { key: 'retention' }, { key: 'dlp' }, { key: 'locks' }, { key: 'limits' }, { key: 'alerts' }, { key: 'support' }, { key: 'guests' }, { key: 'newdevice' }, { key: 'passkeys' }, { key: 'pages' }, { key: 'tokens' }, { key: 'integrations', adminOnly: true }, { key: 'explain' }, { key: 'project-authority' }, { key: 'review', adminOnly: true }, { key: 'viewlog', adminOnly: true }, { key: 'emailin', adminOnly: true }, { key: 'signinblock', adminOnly: true }, { key: 'sso', adminOnly: true }] },  // Screens: what users see by default (Dashboard, Display menu of the tables, My Work Daily Plan). Records (V5) is personal: each user sets their own
   // Connect Mobile (9732): the one settings screen of the Connect Mobile module (full contract). The other Connect sections (messaging, channels, meetings, calls) join with their modules.
   { key: 'connect', sections: [{ key: 'messaging' }, { key: 'channels' }, { key: 'reactions' }, { key: 'search' }, { key: 'pins' }, { key: 'channel-threads' }, { key: 'presence' }, { key: 'link-previews' }, { key: 'drafts' }, { key: 'ask' }, { key: 'external' }, { key: 'advanced' }, { key: 'meetings' }, { key: 'mobile' }] },
-  { key: 'screens', sections: [{ key: 'dashboard' }, { key: 'tables' }, { key: 'records' }, { key: 'daily-plan' }, { key: 'goals' }, { key: 'pm-schedules' }, { key: 'motion' }, { key: 'perf', adminOnly: true }, { key: 'login' }, { key: 'capacity' }, { key: 'wbs', adminOnly: true }, { key: 'pmo-allocation', adminOnly: true }, { key: 'contract-lifecycle' }, { key: 'pmo-demand', adminOnly: true }, { key: 'interface' }, { key: 'time-tracking' }, { key: 'data-hub' }, { key: 'finance-hub' }, { key: 'pmo-integration' }, { key: 'knowledge-base' }, { key: 'field-mode' }, { key: 'attendance' }, { key: 'field-forms' }, { key: 'map' }, { key: 'weather' }, { key: 'marketplace-approvals', adminOnly: true }, { key: 'rag' }, { key: 'projects' }, { key: 'pmo-benefits', adminOnly: true }, { key: 'voice' }, { key: 'pmo-risk', adminOnly: true }] },
+  { key: 'screens', sections: [{ key: 'dashboard' }, { key: 'tables' }, { key: 'records' }, { key: 'daily-plan' }, { key: 'goals' }, { key: 'pm-schedules' }, { key: 'motion' }, { key: 'perf', adminOnly: true }, { key: 'login' }, { key: 'capacity' }, { key: 'wbs', adminOnly: true }, { key: 'pmo-allocation', adminOnly: true }, { key: 'contract-lifecycle' }, { key: 'pmo-demand', adminOnly: true }, { key: 'interface' }, { key: 'time-tracking' }, { key: 'data-hub' }, { key: 'finance-hub' }, { key: 'pmo-integration' }, { key: 'knowledge-base' }, { key: 'field-mode' }, { key: 'attendance' }, { key: 'field-forms' }, { key: 'map' }, { key: 'weather' }, { key: 'marketplace-approvals', adminOnly: true }, { key: 'rag' }, { key: 'projects' }, { key: 'pmo-benefits', adminOnly: true }, { key: 'voice' }, { key: 'pmo-risk', adminOnly: true }, { key: 'om-workspace', permission: { module: 'admin.settings', action: 'view' } }] },
   // Integration (spec erp-linkage, PR-B): the configuration of every ERP link; all sections System Admin or a delegate of admin.integrations
   { key: 'integration', sections: [{ key: 'global', adminOnly: true }, { key: 'links', adminOnly: true }, { key: 'templates', adminOnly: true }, { key: 'identities', adminOnly: true }, { key: 'ownership', adminOnly: true }, { key: 'mapping', adminOnly: true }] },
   // People and access: Users, Assignments, Roles, Permission profiles, Groups, Delegation and the Responsibility Matrix stay their own screens; Settings lists them so there is one place to start

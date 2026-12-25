@@ -12,7 +12,7 @@ import { Tip } from '@/components/Tip';
  * the existing QrCode, and printed as a sheet, a PDF sheet or a thermal 58/80 label.
  * Rotate and revoke take effect immediately; the old code then opens nothing.
  */
-export function QrLabelButton({ entityType, entityId, code }: { entityType: QrEntityType; entityId: string; code?: string }) {
+export function QrLabelButton({ entityType, entityId, code, testIdSuffix }: { entityType: QrEntityType; entityId: string; code?: string; testIdSuffix?: string }) {
   const { t } = useTranslation();
   const view = useQrLabelsView();
   const [open, setOpen] = useState(false);
@@ -43,7 +43,7 @@ export function QrLabelButton({ entityType, entityId, code }: { entityType: QrEn
     <Dialog.Root open={open} onOpenChange={onOpen}>
       <Tip text={t('qr.button_hint')}>
         <Dialog.Trigger asChild>
-          <button type="button" className="btn px-2" data-testid="qr-label-open" aria-label={t('qr.button_hint')}><QrIcon size={16} /></button>
+          <button type="button" className="btn px-2" data-testid={testIdSuffix ? `qr-label-open-${testIdSuffix}` : "qr-label-open"} aria-label={t('qr.button_hint')}><QrIcon size={16} /></button>
         </Dialog.Trigger>
       </Tip>
       <Dialog.Portal>

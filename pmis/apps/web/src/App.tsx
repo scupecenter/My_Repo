@@ -90,6 +90,7 @@ const Workload = lazy(() => import('@/pages/Workload').then((m) => ({ default: m
 const PmoWbsPage = lazy(() => import('@/pages/PmoWbs').then((m) => ({ default: m.PmoWbsPage })));
 const PmoWbsComplete = lazy(() => import('@/pages/PmoWbsComplete').then((m) => ({ default: m.PmoWbsComplete })));
 const Capacity = lazy(() => import('@/pages/Capacity').then((m) => ({ default: m.Capacity })));
+const OmWorkspace = lazy(() => import('@/pages/OmWorkspace').then((m) => ({ default: m.OmWorkspace }))); // 999744 O&M PR8
 const PmoDemands = lazy(() => import('@/pages/PmoDemands').then((m) => ({ default: m.PmoDemands })));
 const Dashboard = lazy(() => import('@/pages/Dashboard').then((m) => ({ default: m.Dashboard })));
 const Ask = lazy(() => import('@/pages/Ask').then((m) => ({ default: m.Ask })));
@@ -312,6 +313,7 @@ function staffRoutes(me: Me) {
         <Route path="ai/design48/ask29" element={spec('/ask', <AiDesign48Ask29 />)} />
         {changePasswordRoute}
         <Route path="profile" element={<Profile />} />
+        <Route path="om" element={<OmWorkspace />} />
         <Route path="whats-new" element={<WhatsNew />} />
           <Route path="ai" element={<AiPage />} />
         <Route path="ai/plc-external" element={spec('/ai', <AiPlcExternal />)} />

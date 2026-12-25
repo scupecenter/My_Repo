@@ -17,7 +17,7 @@ import { scrubShareSnapshotObject } from './share-snapshot';
 type Json = Record<string, unknown>;
 
 const reason = z.string().trim().min(3).max(500);
-const PARAM_KEYS = ['ref_date', 'region_id', 'cluster_code', 'scenario', 'stream', 'view', 'exclude_overrides'] as const;
+const PARAM_KEYS = ['ref_date', 'region_id', 'cluster_code', 'scenario', 'stream', 'view', 'exclude_overrides', 'workspace'] as const; // 999746: customer links carry the workspace perspective
 const targetKind = z.enum(['dashboard', 'report', 'report_pack', 'board_pack']);
 const createBody = z
   .object({

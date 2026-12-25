@@ -44,7 +44,7 @@ import { NotificationBell } from './NotificationPanel';
 import { AskButton, AskContextBar, AskNavEntry, useAskGate } from './AskPanel';
 import { QalAccessLayer } from './QalAccessLayer';
 import { loadShortcutPrefs, matchesModShortcut } from '@/lib/shortcuts';
-import { ProjectSwitcher } from './ProjectSwitcher';
+import { ProjectSwitcher, WorkspaceSwitcher } from './ProjectSwitcher';
 import { useProjectPickerRedirect } from '@/api/projects';
 import { ShortcutsHelp } from './ShortcutsHelp';
 import { Avatar } from './Avatar';
@@ -394,6 +394,7 @@ function ShellFrame() {
           <button className="btn" data-testid="topbar-export" onClick={() => setExp(true)}><Download size={16} />{t('export.centre')}</button>
           <button className="btn" data-testid="topbar-lang" aria-label={`${t('top.language')}: ${lang === 'en' ? 'العربية' : 'English'}`} onClick={switchLang}>{lang === 'en' ? 'العربية' : 'English'}</button>
           <button className="btn" data-testid="topbar-theme" aria-label={t('top.theme')} onClick={switchTheme}>{theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}</button>
+          <WorkspaceSwitcher />
           <ProjectSwitcher />
           <ScreenHelp />
           <QuickCreate me={me.data} allowed={allowed} />
