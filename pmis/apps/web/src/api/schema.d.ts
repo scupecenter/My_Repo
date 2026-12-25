@@ -36470,6 +36470,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/warehouse/spare-parts/reconciliation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Spare-parts material reconciliation (999812)
+         * @description Spare items only (is_spare), derived and read only from the existing posted movements, installed quantities, contract allocation on the item and the existing reorder limits. Remaining = issued - installed - returned, null while installed is unknown. Null when the caller cannot view the Warehouse register.
+         */
+        get: operations["getSparePartsReconciliation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/warehouse/dispatch-status": {
         parameters: {
             query?: never;
@@ -59424,23 +59444,49 @@ export interface components {
             items: number;
             flagged: number;
             truncated: boolean;
-            rows: {
-                item_id: string;
-                item_code: string;
-                name: string;
-                name_ar: string | null;
-                unit: string | null;
-                boq: number | null;
-                /** @description BOQ quantity of the lines that name a Procurement order; null without the Contract Quantities view. */
-                ordered: number | null;
-                received: number;
-                issued: number;
-                returned: number;
-                installed: number | null;
-                /** @description Issued minus returned. */
-                on_hand_site: number;
-                flags: ("received_over_boq" | "received_over_ordered" | "received_short" | "issued_over_received" | "installed_over_issued" | "not_installed")[];
-            }[];
+            rows: components["schemas"]["MaterialsFlowRow"][];
+        };
+        MaterialsFlowRow: {
+            item_id: string;
+            item_code: string;
+            name: string;
+            name_ar: string | null;
+            unit: string | null;
+            boq: number | null;
+            /** @description BOQ quantity of the lines that name a Procurement order; null without the Contract Quantities view. */
+            ordered: number | null;
+            received: number;
+            issued: number;
+            returned: number;
+            installed: number | null;
+            /** @description Issued minus returned. */
+            on_hand_site: number;
+            /** @description 999812: spare part. */
+            is_spare: boolean;
+            /** @description 999812: allocated quantity under contract_ref. */
+            contract_allocation_qty: number | null;
+            contract_ref: string | null;
+            /** @description 999812: the existing reorder limit of the item, null when none is set. */
+            reorder_level: number | null;
+            reorder_qty: number | null;
+            /** @description 999812: available stock at or under the reorder level. */
+            below_reorder: boolean;
+            /** @description 999812: issued - installed - returned; null while the installed quantity is unknown. */
+            remaining: number | null;
+            /** @enum {string} */
+            reconciliation_status: "balanced" | "remaining_on_site" | "over_installed" | "installed_unknown";
+            flags: ("received_over_boq" | "received_over_ordered" | "received_short" | "issued_over_received" | "installed_over_issued" | "not_installed")[];
+        };
+        /** @description 999812. Spare parts only (is_spare), derived from the materials flow: contract allocation, reorder state and issued - installed - returned = remaining per spare part. */
+        SparePartsReconciliation: {
+            installed_included: boolean;
+            items: number;
+            /** @description Spare rows remaining_on_site or over_installed. */
+            unaccounted: number;
+            /** @description Spare rows at or under their reorder level. */
+            below_reorder: number;
+            truncated: boolean;
+            rows: components["schemas"]["MaterialsFlowRow"][];
         };
         Me: {
             user: components["schemas"]["User"];
@@ -75960,6 +76006,12 @@ export interface components {
              */
             code_source?: "master" | "internal_provisional";
             is_active?: boolean;
+            /** @description 999812: the item is a spare part; only spares carry a contract allocation and appear in the spare-parts reconciliation. */
+            is_spare?: boolean;
+            /** @description 999812: quantity of this spare allocated under contract_ref; null = no allocation. Refused on a non-spare item. */
+            contract_allocation_qty?: number | null;
+            /** @description 999812: contract of the spare allocation; required when contract_allocation_qty is set. */
+            contract_ref?: string | null;
             /** @description Values of the extra columns of the item master, by column code (P6). Send only the codes that change; null clears one. */
             custom?: {
                 [key: string]: string | number | boolean | null;
@@ -147740,6 +147792,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": null | components["schemas"]["MaterialsFlow"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getSparePartsReconciliation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The reconciliation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": null | components["schemas"]["SparePartsReconciliation"];
                 };
             };
             401: components["responses"]["Unauthorized"];

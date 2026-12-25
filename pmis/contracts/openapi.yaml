@@ -1,10 +1,11 @@
 openapi: 3.1.0
 info:
   title: Telecom Site Delivery Workspace EPM API
-  version: 0.15.999997
+  version: 0.15.999812
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.999726 (2026-12-26, migration 999726, mirror `db/sql/999726_om_fac_retention_final_account.sql`): O&M 7/8 over the existing tables/registers, no parallel table, register, engine or permission; info.version stays 0.15.999997. pmo_contracts gains contract_role (delivery/om/supply/other), cost_class (CAPEX/OPEX; delivery/supply default CAPEX, om default OPEX), retention_pct, fac_ref/fac_date, bond fields, final-account fields and om_contract_id. A retention release / final account is an Invoices record (invoice_kind RetentionRelease/FinalAccount) carrying contract_id + fac_ref/fac_date/cost_class, emitted deduped as finance/fac_retention_release / finance/fac_final_account through automation_emit_event; a DLP fault (warranty_dlp claim + contract_id, corrective work order + dlp_contract_id) routes to the executing contractor; warehouse_serials gains lifecycle_state, replaced_by_serial_id and capitalization fields. Optional from Settings: finance_hub.om_fac_retention (default OFF, fields inert); when ON, an O&M contract releasing alone, a delivery contract closing without an O&M contract, a release before FAC or above the retention held, a DLP fault routed away from the executing contractor, a final account before FAC/bond settlement and a broken serial lifecycle are refused 422 and roll back. New GET /finance-hub/om-fac-retention (derived, read only, Invoices visibility; summary null when not viewable). can_execute hard false.
+    - 0.15.999812 (2026-12-26, migration 999812, mirror `db/sql/999812_warehouse_spare_parts.sql`): spare parts and material reconciliation inside the existing Warehouse, no parallel table. WarehouseItem gains `is_spare`, `contract_allocation_qty` and `contract_ref` (a contract allocation belongs to a spare only and names its contract; refused 422 otherwise, CHECK in the database too); `GET /warehouse/items?is_spare=true` filters spares. MaterialsFlow rows gain the spare fields, the existing reorder limit (`reorder_level`, `reorder_qty`, `below_reorder` from warehouse_reorder_limits) and the reconciliation `remaining` (= issued - installed - returned, null while installed is unknown) with `reconciliation_status`. New `GET /warehouse/spare-parts/reconciliation` (spare items only, derived, read only, null without the Warehouse view). Handover: readiness_handover gains the SPARE_PART fields (`spare_part_handover` SPARE_PART/SPARE_PART_PENDING/SPARE_PART_NA, date, receiver) in the HOTO package section. Additive.
     - 0.15.999997 (2026-12-25, migration 999997, mirror `db/sql/999997_payment_milestone_po_ipc.sql`): Payment Milestone linked to contract/PO/IPC over the existing Invoices register and the one Outbox, no new table, register, engine or permission. A tranche carries `milestone_code`, the existing order `procurement_record_id`, optional `contract_id` (pmo_contracts) and `payment_milestone_pct`; an IPC is the same record with `invoice_kind` IPC and `ipc_no`, emitted deduped as `finance/payment_milestone_ipc` through `automation_emit_event`. Optional from Settings: `finance_hub.payment_milestones` (default OFF, fields inert); when ON, saving a tranche with an unknown milestone (published workflow version), unknown order/contract, percent outside (0,100] or cumulative tranches over 100% for the milestone on the order is refused 422 and rolls back. New `GET /finance-hub/payment-milestones` (derived, read only, Invoices visibility; rows null when not viewable). The milestone weight counts computationally (`earned_weight_pct`) only while `finance_hub.payment_milestone_weight_computational` is ON; OFF it stays display only (10030) and task-weight progress math is unchanged. Folded from duplicate #4451: WBS-milestone payment leg (payment columns + CHECK, validate/transition doors requiring valid PO + approved IPC covering amount + independent approval, weighted progress null while unconfigured, CPM/predecessor/task auto-date), can_execute hard false.
     - 0.15.999685 (2026-12-25, migration 999685, mirror `db/sql/999685_qr_labels.sql`, Master item 178, decision 601): QR labels over sites, warehouse lots/serials, tools_equipment, vehicles (car_dispatcher) and the as_built/deliverables registers, off by default (`qr.labels`, enabled=false, entities, label_size, include_name, allow_offline_scan_cache; Settings > Registers > QR labels, System Admin, reason, step-up, If-Match, audited). One active label per entity with an opaque non-sequential token, auto-generated, rotate/revoke immediate, scan log + audit + Outbox (source qr_labels, identifiers only, never the token). New paths: `GET /qr-labels`, `GET`/`PUT /settings/qr-labels`, `POST /qr-labels/ensure`, `POST /qr-labels/print-batch` (sheet/PDF/thermal_58/thermal_80), `POST /qr-labels/resolve`, `POST /qr-labels/{id}/rotate`, `POST /qr-labels/{id}/revoke`, `GET /qr-labels/{id}/scans`. Resolve grants nothing by itself: signed-in actor, matching project_id, project membership and the entity module right decide in the database (FORCE RLS, definer doors only); denied/revoked/unknown answer one uniform 403 with no name. Price and sensitive fields are never printed. New permission screen `qr.labels`; info.version stays 0.15.999711. Additive.
     - 0.15.99950 (2026-12-24, migration 99950, mirror `db/sql/99950_project_board_steering.sql`): optional Project Board over the one steering_committees table, no parallel module/table/route. scope_kind global/portfolio/project/party with project_id and parent_committee_id, indexes, scope consistency and cycle prevention; member roles widened with executive/senior_user/senior_supplier beside the seven original roles, members chosen by user_id only, at least one active executive before a board is enabled. Settings governance.project_board_enabled=false, governance.project_board_default_escalation_policy and governance.project_board_required_for_high_value=false through the one settings engine (where-used, audit, step-up, rollback to default), linked to governance.authority_matrix tolerance. Relations through entity_kinds/link_types/record_links for EntityRelatedService and Impact; six project_board_* events through the one automation_emit_event Outbox with echo guard; four escalation rules; optional Zero-Code template, PMO Command Center badge and proposal-only Copilot template; board hidden while off. PUT /steering-committee gains project_id and parent_committee_id; GET /steering-committee gains the project_board section. Additive.
@@ -48878,6 +48879,130 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/spare-parts/settings:
+    get:
+      tags: [warehouse]
+      operationId: getSparePartsSettings
+      summary: Contractual spare parts settings (999730, off by default)
+      responses:
+        '200': {description: Settings., content: {application/json: {schema: {$ref: '#/components/schemas/SparePartsSettings'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [warehouse]
+      operationId: saveSparePartsSettings
+      summary: Save spare parts settings (System Admin, reason, step-up, If-Match)
+      parameters: [{$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/SparePartsSettingsInput'}}}}
+      responses:
+        '200': {description: Saved settings., content: {application/json: {schema: {$ref: '#/components/schemas/SparePartsSettings'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /warehouse/spare-parts/allocations:
+    get:
+      tags: [warehouse]
+      operationId: listSpareAllocations
+      summary: Spare allocations by contract, site, discipline and owning unit
+      parameters:
+      - {name: site_id, in: query, schema: {type: string, format: uuid}}
+      - {name: contract_id, in: query, schema: {type: string, format: uuid}}
+      - {name: project_id, in: query, schema: {type: string, format: uuid}}
+      - {name: discipline, in: query, schema: {type: string, enum: [CW, TE, POWER, FIBER, FULL_SITE]}}
+      - {name: owning_unit, in: query, schema: {type: string, enum: [DELIVERY, OM]}}
+      responses:
+        '200': {description: Allocations., content: {application/json: {schema: {$ref: '#/components/schemas/SpareAllocations'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [warehouse]
+      operationId: createSpareAllocation
+      summary: Create a contractual spare allocation in the one Warehouse
+      parameters: [{$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/SpareAllocationInput'}}}}
+      responses:
+        '201': {description: Created allocation., content: {application/json: {schema: {$ref: '#/components/schemas/SpareAllocation'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /warehouse/spare-parts/allocations/{id}:
+    patch:
+      tags: [warehouse]
+      operationId: updateSpareAllocation
+      summary: Update a spare allocation with If-Match
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/SpareAllocationInput'}}}}
+      responses:
+        '200': {description: Updated allocation., content: {application/json: {schema: {$ref: '#/components/schemas/SpareAllocation'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /warehouse/spare-parts/allocations/{id}/consume:
+    post:
+      tags: [warehouse]
+      operationId: consumeSpareAllocation
+      summary: Consume spare quantity against a work order reference
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/SpareConsumeInput'}}}}
+      responses:
+        '200': {description: Updated allocation., content: {application/json: {schema: {$ref: '#/components/schemas/SpareAllocation'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /warehouse/spare-parts/allocations/{id}/transfer-custody:
+    post:
+      tags: [warehouse]
+      operationId: transferSpareCustody
+      summary: Transfer accepted spare quantity between Delivery and O&M custody
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/SpareTransferInput'}}}}
+      responses:
+        '200': {description: Source, moved allocation and transfer id., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /warehouse/material-reconciliation:
+    get:
+      tags: [warehouse]
+      operationId: getMaterialReconciliation
+      summary: Live material reconciliation derived from BOQ and posted movements
+      parameters:
+      - {name: site_id, in: query, schema: {type: string, format: uuid}}
+      - {name: contract_id, in: query, schema: {type: string, format: uuid}}
+      - {name: project_id, in: query, schema: {type: string, format: uuid}}
+      - {name: discipline, in: query, schema: {type: string, enum: [CW, TE, POWER, FIBER, FULL_SITE]}}
+      - {name: owning_unit, in: query, schema: {type: string, enum: [DELIVERY, OM]}}
+      - {name: spare_only, in: query, schema: {type: boolean}}
+      responses:
+        '200': {description: Reconciliation., content: {application/json: {schema: {$ref: '#/components/schemas/MaterialReconciliation'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /warehouse/material-reconciliation/finalize:
+    post:
+      tags: [warehouse]
+      operationId: finalizeMaterialReconciliation
+      summary: Freeze an immutable material reconciliation snapshot
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/MaterialReconciliationFinalizeInput'}}}}
+      responses:
+        '201': {description: Final snapshot., content: {application/json: {schema: {$ref: '#/components/schemas/MaterialReconciliation'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /warehouse/materials-flow:
     get:
       tags: [warehouse]
@@ -48893,6 +49018,23 @@ paths:
                 oneOf:
                 - type: 'null'
                 - {$ref: '#/components/schemas/MaterialsFlow'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /warehouse/spare-parts/reconciliation:
+    get:
+      tags: [warehouse]
+      operationId: getSparePartsReconciliation
+      summary: Spare-parts material reconciliation (999812)
+      description: Spare items only (is_spare), derived and read only from the existing posted movements, installed quantities, contract allocation on the item and the existing reorder limits. Remaining = issued - installed - returned, null while installed is unknown. Null when the caller cannot view the Warehouse register.
+      responses:
+        '200':
+          description: The reconciliation.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - type: 'null'
+                - {$ref: '#/components/schemas/SparePartsReconciliation'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
   /warehouse/dispatch-status:
@@ -73264,6 +73406,204 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/om-fac:
+    get:
+      tags: [om-fac]
+      operationId: getOmFacSettings
+      summary: O&M FAC and costs settings (signed-in user)
+      responses:
+        '200':
+          description: The setting with version.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmFacSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [om-fac]
+      operationId: putOmFacSettings
+      summary: Save O&M FAC settings (System Admin, reason, step-up, If-Match, audited)
+      parameters:
+      - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OmFacSettingsInput'}
+      responses:
+        '200':
+          description: The saved setting.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmFacSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/fac:
+    post:
+      tags: [om-fac]
+      operationId: createOmFac
+      summary: Create a draft Final Acceptance certificate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OmFacInput'}
+      responses:
+        '200':
+          description: The draft FAC.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmFac'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/fac/{id}:
+    patch:
+      tags: [om-fac]
+      operationId: issueOmFac
+      summary: Issue FAC; ends contract custody and unlocks retention release
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OmFacIssueInput'}
+      responses:
+        '200':
+          description: The issued FAC.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmFac'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/retention-releases:
+    post:
+      tags: [om-fac]
+      operationId: requestOmRetentionRelease
+      summary: Request a retention release against an issued FAC (PO/IPC references)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OmRetentionInput'}
+      responses:
+        '200':
+          description: The requested release.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmRetentionRelease'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/retention-releases/{id}:
+    patch:
+      tags: [om-fac]
+      operationId: decideOmRetentionRelease
+      summary: Approve, release or reject a retention release (requester never approves)
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OmRetentionDecisionInput'}
+      responses:
+        '200':
+          description: The release after the decision.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmRetentionRelease'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/faults/{id}/routing:
+    post:
+      tags: [om-fac]
+      operationId: routeOmFaultWarranty
+      summary: Route a fault to warranty contractor or O&M operations
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The routing decision.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmWarrantyRouting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/cost-lines:
+    post:
+      tags: [om-fac]
+      operationId: createOmCostLine
+      summary: Create a CAPEX or OPEX cost line with material quantities
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OmCostLineInput'}
+      responses:
+        '200':
+          description: The cost line with generated variance.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmCostLine'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/cost-lines/{id}:
+    patch:
+      tags: [om-fac]
+      operationId: closeOmCostLine
+      summary: Close a cost line; material variance needs reason and second-person approval
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OmCostLineCloseInput'}
+      responses:
+        '200':
+          description: The closed cost line.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmCostLine'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/cost-summary:
+    get:
+      tags: [om-fac]
+      operationId: getOmCostSummary
+      summary: CAPEX/OPEX totals, open material variance value and released retention
+      parameters:
+      - {name: project_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The cost summary.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmCostSummary'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
 components:
   securitySchemes:
     cookieAuth:
@@ -79146,24 +79486,47 @@ components:
         rows:
           type: array
           items:
-            type: object
-            required: [item_id, item_code, name, name_ar, unit, boq, ordered, received, issued, returned, installed, on_hand_site, flags]
-            properties:
-              item_id: { type: string }
-              item_code: { type: string }
-              name: { type: string }
-              name_ar: { type: [string, 'null'] }
-              unit: { type: [string, 'null'] }
-              boq: { type: [number, 'null'] }
-              ordered: { type: [number, 'null'], description: BOQ quantity of the lines that name a Procurement order; null without the Contract Quantities view. }
-              received: { type: number }
-              issued: { type: number }
-              returned: { type: number }
-              installed: { type: [number, 'null'] }
-              on_hand_site: { type: number, description: Issued minus returned. }
-              flags:
-                type: array
-                items: { type: string, enum: [received_over_boq, received_over_ordered, received_short, issued_over_received, installed_over_issued, not_installed] }
+            {$ref: '#/components/schemas/MaterialsFlowRow'}
+    MaterialsFlowRow:
+      type: object
+      required: [item_id, item_code, name, name_ar, unit, boq, ordered, received, issued, returned, installed, on_hand_site, is_spare, contract_allocation_qty, contract_ref, reorder_level, reorder_qty, below_reorder, remaining, reconciliation_status, flags]
+      properties:
+        item_id: { type: string }
+        item_code: { type: string }
+        name: { type: string }
+        name_ar: { type: [string, 'null'] }
+        unit: { type: [string, 'null'] }
+        boq: { type: [number, 'null'] }
+        ordered: { type: [number, 'null'], description: BOQ quantity of the lines that name a Procurement order; null without the Contract Quantities view. }
+        received: { type: number }
+        issued: { type: number }
+        returned: { type: number }
+        installed: { type: [number, 'null'] }
+        on_hand_site: { type: number, description: Issued minus returned. }
+        is_spare: { type: boolean, description: '999812: spare part.' }
+        contract_allocation_qty: { type: [number, 'null'], description: '999812: allocated quantity under contract_ref.' }
+        contract_ref: { type: [string, 'null'] }
+        reorder_level: { type: [number, 'null'], description: '999812: the existing reorder limit of the item, null when none is set.' }
+        reorder_qty: { type: [number, 'null'] }
+        below_reorder: { type: boolean, description: '999812: available stock at or under the reorder level.' }
+        remaining: { type: [number, 'null'], description: '999812: issued - installed - returned; null while the installed quantity is unknown.' }
+        reconciliation_status: { type: string, enum: [balanced, remaining_on_site, over_installed, installed_unknown] }
+        flags:
+          type: array
+          items: { type: string, enum: [received_over_boq, received_over_ordered, received_short, issued_over_received, installed_over_issued, not_installed] }
+    SparePartsReconciliation:
+      type: object
+      description: '999812. Spare parts only (is_spare), derived from the materials flow: contract allocation, reorder state and issued - installed - returned = remaining per spare part.'
+      required: [installed_included, items, unaccounted, below_reorder, rows, truncated]
+      properties:
+        installed_included: { type: boolean }
+        items: { type: integer }
+        unaccounted: { type: integer, description: Spare rows remaining_on_site or over_installed. }
+        below_reorder: { type: integer, description: Spare rows at or under their reorder level. }
+        truncated: { type: boolean }
+        rows:
+          type: array
+          items: { $ref: '#/components/schemas/MaterialsFlowRow' }
     Me:
       type: object
       required: [user, assignments, effective]
@@ -95712,6 +96075,9 @@ components:
         need_rules: { type: array, items: { $ref: '#/components/schemas/NeedRule' } }
         code_source: { type: string, enum: [master, internal_provisional], description: 'Q107: master = the code of the Master WH sheet; internal_provisional = an internal code (CW-01..28, generated TE codes), not a confirmed manufacturer code.' }
         is_active: { type: boolean }
+        is_spare: { type: boolean, description: '999812: the item is a spare part; only spares carry a contract allocation and appear in the spare-parts reconciliation.' }
+        contract_allocation_qty: { type: [number, 'null'], minimum: 0, description: '999812: quantity of this spare allocated under contract_ref; null = no allocation. Refused on a non-spare item.' }
+        contract_ref: { type: [string, 'null'], maxLength: 120, description: '999812: contract of the spare allocation; required when contract_allocation_qty is set.' }
         custom: { type: object, additionalProperties: { type: [string, number, boolean, 'null'] }, description: 'Values of the extra columns of the item master, by column code (P6). Send only the codes that change; null clears one.' }
     WarehouseItemColumn:
       type: object
@@ -108349,3 +108715,409 @@ components:
         recipe:
           type: array
           items: {type: string}
+    OmSlaHours:
+      type: object
+      required: [response, restore]
+      additionalProperties: false
+      properties:
+        response: {type: number, exclusiveMinimum: 0}
+        restore: {type: number, exclusiveMinimum: 0}
+    OmOperationsSettings:
+      type: object
+      required: [version, enabled, sla_hours, dispatch, ai, platform_scope]
+      properties:
+        version: {type: integer}
+        enabled: {type: boolean}
+        sla_hours:
+          type: object
+          required: [PM, CM, EM]
+          properties:
+            PM: {$ref: '#/components/schemas/OmSlaHours'}
+            CM: {$ref: '#/components/schemas/OmSlaHours'}
+            EM: {$ref: '#/components/schemas/OmSlaHours'}
+        dispatch:
+          type: object
+          required: [auto_assign, require_custody_scope]
+          properties:
+            auto_assign: {type: boolean}
+            require_custody_scope: {type: boolean}
+        ai:
+          type: object
+          required: [can_execute]
+          properties:
+            can_execute: {type: boolean, enum: [false]}
+        platform_scope:
+          type: array
+          items: {type: string}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {type: [string, 'null'], format: uuid}
+    OmOperationsSettingsInput:
+      type: object
+      required: [reason, enabled, sla_hours, dispatch, ai]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        enabled: {type: boolean}
+        sla_hours:
+          type: object
+          required: [PM, CM, EM]
+          additionalProperties: false
+          properties:
+            PM: {$ref: '#/components/schemas/OmSlaHours'}
+            CM: {$ref: '#/components/schemas/OmSlaHours'}
+            EM: {$ref: '#/components/schemas/OmSlaHours'}
+        dispatch:
+          type: object
+          required: [auto_assign, require_custody_scope]
+          additionalProperties: false
+          properties:
+            auto_assign: {type: boolean}
+            require_custody_scope: {type: boolean}
+        ai:
+          type: object
+          required: [can_execute]
+          additionalProperties: false
+          properties:
+            can_execute: {type: boolean, enum: [false]}
+    OmFault:
+      type: object
+      required: [id, project_id, kind, domain, severity, status, title, reported_at, sla_response_due, sla_restore_due, sla_response_breached, sla_restore_breached, ai_can_execute, version]
+      properties:
+        id: {type: string, format: uuid}
+        project_id: {type: string, format: uuid}
+        site_id: {type: [string, 'null'], format: uuid}
+        contractor_record_id: {type: [string, 'null'], format: uuid}
+        custody_holder_id: {type: [string, 'null'], format: uuid}
+        kind: {type: string, enum: [PM, CM, EM]}
+        domain: {type: string, enum: [site_hub, grid_power, optical_fiber, other]}
+        severity: {type: string, enum: [critical, major, minor]}
+        status: {type: string, enum: [reported, assigned, dispatched, in_progress, restored, closed, cancelled]}
+        title: {type: string}
+        description: {type: [string, 'null']}
+        asset_ref: {type: [string, 'null']}
+        reported_at: {type: string, format: date-time}
+        assigned_to: {type: [string, 'null'], format: uuid}
+        assigned_at: {type: [string, 'null'], format: date-time}
+        dispatched_at: {type: [string, 'null'], format: date-time}
+        restored_at: {type: [string, 'null'], format: date-time}
+        closed_at: {type: [string, 'null'], format: date-time}
+        sla_response_due: {type: string, format: date-time}
+        sla_restore_due: {type: string, format: date-time}
+        sla_response_breached: {type: boolean}
+        sla_restore_breached: {type: boolean}
+        ai_can_execute: {type: boolean, enum: [false]}
+        version: {type: integer}
+        created_by: {type: [string, 'null'], format: uuid}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    OmFaultList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/OmFault'}
+    OmFaultInput:
+      type: object
+      required: [project_id, kind, domain, title]
+      additionalProperties: false
+      properties:
+        project_id: {type: string, format: uuid}
+        site_id: {type: [string, 'null'], format: uuid}
+        contractor_record_id: {type: [string, 'null'], format: uuid}
+        custody_holder_id: {type: [string, 'null'], format: uuid}
+        kind: {type: string, enum: [PM, CM, EM]}
+        domain: {type: string, enum: [site_hub, grid_power, optical_fiber, other]}
+        severity: {type: string, enum: [critical, major, minor]}
+        title: {type: string, minLength: 1, maxLength: 200}
+        description: {type: [string, 'null'], maxLength: 4000}
+        asset_ref: {type: [string, 'null'], maxLength: 200}
+    OmFaultTransitionInput:
+      type: object
+      required: [action]
+      additionalProperties: false
+      properties:
+        action: {type: string, enum: [assign, dispatch, start, restore, close, cancel]}
+        contractor_record_id: {type: [string, 'null'], format: uuid}
+        custody_holder_id: {type: [string, 'null'], format: uuid}
+        assigned_to: {type: [string, 'null'], format: uuid}
+        note: {type: [string, 'null'], maxLength: 1000}
+    OmFaultEventList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, event, created_at]
+            properties:
+              id: {type: string, format: uuid}
+              event: {type: string}
+              actor_id: {type: [string, 'null'], format: uuid}
+              payload: {type: object}
+              created_at: {type: string, format: date-time}
+    OmMetricsSettings:
+      type: object
+      required: [version, enabled, uptime_target_pct, dlp_aging_days, ai]
+      properties:
+        version: {type: integer}
+        enabled: {type: boolean}
+        uptime_target_pct: {type: number, minimum: 0, maximum: 100}
+        dlp_aging_days:
+          type: array
+          items: {type: integer}
+        ai:
+          type: object
+          required: [can_execute]
+          properties:
+            can_execute: {type: boolean, enum: [false]}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {type: [string, 'null'], format: uuid}
+    OmMetricsSettingsInput:
+      type: object
+      required: [reason, enabled, uptime_target_pct, dlp_aging_days, ai]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        enabled: {type: boolean}
+        uptime_target_pct: {type: number, minimum: 0, maximum: 100}
+        dlp_aging_days:
+          type: array
+          minItems: 3
+          maxItems: 3
+          items: {type: integer, minimum: 1}
+        ai:
+          type: object
+          required: [can_execute]
+          additionalProperties: false
+          properties:
+            can_execute: {type: boolean, enum: [false]}
+    OmMetricsPeriodInput:
+      type: object
+      required: [project_id, period_from, period_to]
+      additionalProperties: false
+      properties:
+        project_id: {type: string, format: uuid}
+        period_from: {type: string, format: date-time}
+        period_to: {type: string, format: date-time}
+    OmMetricsReport:
+      type: object
+      required: [project_id, period_from, period_to, formula_version, period_hours, downtime_hours, failures, restored_total, restored_on_time, dlp_aging, ai_can_execute]
+      properties:
+        project_id: {type: string, format: uuid}
+        period_from: {type: string, format: date-time}
+        period_to: {type: string, format: date-time}
+        formula_version: {type: integer}
+        period_hours: {type: number}
+        downtime_hours: {type: number}
+        uptime_pct: {type: [number, 'null']}
+        uptime_target_pct: {type: number}
+        failures: {type: integer}
+        mttr_hours: {type: [number, 'null']}
+        mtbf_hours: {type: [number, 'null']}
+        restored_total: {type: integer}
+        restored_on_time: {type: integer}
+        sla_compliance_pct: {type: [number, 'null']}
+        dlp_aging:
+          type: object
+          required: [bucket_0_30, bucket_31_60, bucket_61_90, bucket_91_plus, open_total]
+          properties:
+            bucket_0_30: {type: integer}
+            bucket_31_60: {type: integer}
+            bucket_61_90: {type: integer}
+            bucket_91_plus: {type: integer}
+            open_total: {type: integer}
+        ai_can_execute: {type: boolean, enum: [false]}
+        snapshot_id: {type: string, format: uuid}
+        computed_at: {type: string, format: date-time}
+    OmMetricsSnapshotList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, period_from, period_to, metrics, computed_at]
+            properties:
+              id: {type: string, format: uuid}
+              period_from: {type: string, format: date-time}
+              period_to: {type: string, format: date-time}
+              metrics: {$ref: '#/components/schemas/OmMetricsReport'}
+              computed_at: {type: string, format: date-time}
+    OmFacSettings:
+      type: object
+      required: [version, enabled, retention_release_pct, require_dlp_end, material_variance_tolerance_qty, ai]
+      properties:
+        version: {type: integer}
+        enabled: {type: boolean}
+        retention_release_pct: {type: number, minimum: 0, maximum: 100}
+        require_dlp_end: {type: boolean}
+        material_variance_tolerance_qty: {type: number, minimum: 0}
+        ai:
+          type: object
+          required: [can_execute]
+          properties:
+            can_execute: {type: boolean, enum: [false]}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {type: [string, 'null'], format: uuid}
+    OmFacSettingsInput:
+      type: object
+      required: [reason, enabled, retention_release_pct, require_dlp_end, material_variance_tolerance_qty, ai]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        enabled: {type: boolean}
+        retention_release_pct: {type: number, minimum: 0, maximum: 100}
+        require_dlp_end: {type: boolean}
+        material_variance_tolerance_qty: {type: number, minimum: 0}
+        ai:
+          type: object
+          required: [can_execute]
+          additionalProperties: false
+          properties:
+            can_execute: {type: boolean, enum: [false]}
+    OmFacInput:
+      type: object
+      required: [project_id, contractor_record_id, custody_holder_id]
+      additionalProperties: false
+      properties:
+        project_id: {type: string, format: uuid}
+        site_id: {type: [string, 'null'], format: uuid}
+        contractor_record_id: {type: string, format: uuid}
+        custody_holder_id: {type: string, format: uuid}
+        dlp_end: {type: [string, 'null'], format: date}
+        retention_total: {type: number, minimum: 0}
+        currency: {type: string, pattern: '^[A-Z]{3}$'}
+    OmFacIssueInput:
+      type: object
+      additionalProperties: false
+      properties:
+        waiver_reason: {type: [string, 'null'], minLength: 3, maxLength: 1000}
+    OmFac:
+      type: object
+      required: [id, project_id, contractor_record_id, custody_holder_id, status, retention_total, currency, ai_can_execute, version]
+      properties:
+        id: {type: string, format: uuid}
+        project_id: {type: string, format: uuid}
+        site_id: {type: [string, 'null'], format: uuid}
+        contractor_record_id: {type: string, format: uuid}
+        custody_holder_id: {type: string, format: uuid}
+        status: {type: string, enum: [draft, issued, rejected]}
+        dlp_end: {type: [string, 'null'], format: date}
+        waiver_reason: {type: [string, 'null']}
+        retention_total: {type: number}
+        currency: {type: string}
+        issued_by: {type: [string, 'null'], format: uuid}
+        issued_at: {type: [string, 'null'], format: date-time}
+        ai_can_execute: {type: boolean, enum: [false]}
+        version: {type: integer}
+        created_by: {type: [string, 'null'], format: uuid}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    OmRetentionInput:
+      type: object
+      required: [fac_id, amount]
+      additionalProperties: false
+      properties:
+        fac_id: {type: string, format: uuid}
+        amount: {type: number, exclusiveMinimum: 0}
+        po_ref: {type: [string, 'null'], maxLength: 200}
+        ipc_no: {type: [string, 'null'], maxLength: 200}
+    OmRetentionDecisionInput:
+      type: object
+      required: [action]
+      additionalProperties: false
+      properties:
+        action: {type: string, enum: [approve, release, reject]}
+    OmRetentionRelease:
+      type: object
+      required: [id, fac_id, project_id, contractor_record_id, custody_holder_id, amount, currency, status, requested_by, ai_can_execute, version]
+      properties:
+        id: {type: string, format: uuid}
+        fac_id: {type: string, format: uuid}
+        project_id: {type: string, format: uuid}
+        contractor_record_id: {type: string, format: uuid}
+        custody_holder_id: {type: string, format: uuid}
+        amount: {type: number}
+        currency: {type: string}
+        po_ref: {type: [string, 'null']}
+        ipc_no: {type: [string, 'null']}
+        status: {type: string, enum: [requested, approved, released, rejected]}
+        requested_by: {type: string, format: uuid}
+        approved_by: {type: [string, 'null'], format: uuid}
+        released_at: {type: [string, 'null'], format: date-time}
+        ai_can_execute: {type: boolean, enum: [false]}
+        version: {type: integer}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    OmWarrantyRouting:
+      type: object
+      required: [route, fault_id, ai_can_execute]
+      properties:
+        route: {type: string, enum: [warranty_contractor, om_operations]}
+        fault_id: {type: string, format: uuid}
+        corrective_work_order_id: {type: string, format: uuid}
+        ai_can_execute: {type: boolean, enum: [false]}
+    OmCostLineInput:
+      type: object
+      required: [project_id, custody_holder_id, cost_class, description]
+      additionalProperties: false
+      properties:
+        project_id: {type: string, format: uuid}
+        fault_id: {type: [string, 'null'], format: uuid}
+        contractor_record_id: {type: [string, 'null'], format: uuid}
+        custody_holder_id: {type: string, format: uuid}
+        cost_class: {type: string, enum: [CAPEX, OPEX]}
+        description: {type: string, minLength: 1, maxLength: 400}
+        amount: {type: number, minimum: 0}
+        currency: {type: string, pattern: '^[A-Z]{3}$'}
+        material_ref: {type: [string, 'null'], maxLength: 200}
+        qty_issued: {type: number, minimum: 0}
+        qty_returned: {type: number, minimum: 0}
+        qty_consumed: {type: number, minimum: 0}
+        unit_cost: {type: number, minimum: 0}
+    OmCostLineCloseInput:
+      type: object
+      additionalProperties: false
+      properties:
+        variance_reason: {type: [string, 'null'], minLength: 3, maxLength: 1000}
+    OmCostLine:
+      type: object
+      required: [id, project_id, custody_holder_id, cost_class, description, amount, currency, qty_issued, qty_returned, qty_consumed, unit_cost, variance_qty, variance_value, status, ai_can_execute, version]
+      properties:
+        id: {type: string, format: uuid}
+        project_id: {type: string, format: uuid}
+        fault_id: {type: [string, 'null'], format: uuid}
+        contractor_record_id: {type: [string, 'null'], format: uuid}
+        custody_holder_id: {type: string, format: uuid}
+        cost_class: {type: string, enum: [CAPEX, OPEX]}
+        description: {type: string}
+        amount: {type: number}
+        currency: {type: string}
+        material_ref: {type: [string, 'null']}
+        qty_issued: {type: number}
+        qty_returned: {type: number}
+        qty_consumed: {type: number}
+        unit_cost: {type: number}
+        variance_qty: {type: number}
+        variance_value: {type: number}
+        status: {type: string, enum: [open, reconciled, closed]}
+        variance_reason: {type: [string, 'null']}
+        variance_approved_by: {type: [string, 'null'], format: uuid}
+        ai_can_execute: {type: boolean, enum: [false]}
+        version: {type: integer}
+        created_by: {type: [string, 'null'], format: uuid}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    OmCostSummary:
+      type: object
+      required: [project_id, capex_total, opex_total, open_variance_value, retention_released, ai_can_execute]
+      properties:
+        project_id: {type: string, format: uuid}
+        capex_total: {type: number}
+        opex_total: {type: number}
+        open_variance_value: {type: number}
+        retention_released: {type: number}
+        ai_can_execute: {type: boolean, enum: [false]}

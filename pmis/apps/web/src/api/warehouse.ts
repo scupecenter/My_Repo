@@ -28,6 +28,9 @@ export const useMovements = (status: string, filter?: string) =>
 import type { components } from './schema';
 export type MaterialsFlow = components['schemas']['MaterialsFlow'];
 export const useMaterialsFlow = () => useQuery({ queryKey: ['wh-materials-flow'], staleTime: 15_000, queryFn: () => api.get<MaterialsFlow | null>('/warehouse/materials-flow') });
+/** GET /warehouse/spare-parts/reconciliation (999812): spare items only, contract allocation + reorder + issued - installed - returned. */
+export type SparePartsReconciliation = components['schemas']['SparePartsReconciliation'];
+export const useSparePartsReconciliation = () => useQuery({ queryKey: ['wh-spare-reconciliation'], staleTime: 15_000, queryFn: () => api.get<SparePartsReconciliation | null>('/warehouse/spare-parts/reconciliation') });
 // Migration 0053 (P7): the TE dispatch of the sites (D6) and the owner data still missing (Q107).
 export const useDispatchList = (need_status: string) =>
   useQuery({ queryKey: ['wh-dispatch', need_status], queryFn: () => api.get<Page<SiteDispatch>>('/warehouse/dispatch-status', { query: { ...(need_status ? { need_status } : {}), limit: 200 } }) });

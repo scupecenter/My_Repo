@@ -5,7 +5,7 @@ import { siteMeta } from './siteMeta';
  * status, numbering lock, TE dispatch, missing configuration) and 0.13.1 (Q270: quarantine exits, pending quarantine; synthetic data). */
 const id = (p: string, n: number) => `${p}0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const item = (n: number, code: string, name_en: string, name_ar: string, uom: string, category: string | null, serial_tracked: boolean): WarehouseItem =>
-  ({ id: id('b', n), code, name_en, name_ar, uom, category, serial_tracked, is_active: true, version: 1, as_built_item_code: null, code_source: 'master', need_rules: [] });
+  ({ id: id('b', n), code, name_en, name_ar, uom, category, serial_tracked, is_active: true, version: 1, as_built_item_code: null, code_source: 'master', is_spare: false, contract_allocation_qty: null, contract_ref: null, need_rules: [] });
 const asb = (n: number, code: string, section: 'cw' | 'te', name_en: string, name_ar: string, unit: string, warehouse_item_code: string | null): AsBuiltItem =>
   ({ id: id('d', n), code, section, name_en, name_ar, unit, warehouse_item_code, sort_order: n, field_code: `q_${code.toLowerCase()}`, is_active: true, version: 1 });
 const mv = (n: number, doc_no: string, record_type: StockMovement['record_type'], kind: StockMovement['kind'], status: StockMovement['status'], site_code: string, itemN: number, code: string, qty: number): StockMovement => ({
@@ -23,6 +23,7 @@ export function initWarehouse() {
   items[0]!.need_rules = [{ need_unit: 'Cambium Sector', quantity: 1, status: 'pending_configuration', quantity_rule: { per: 'rf_sector', wl_vendor: 'Cambium' }, applies_when: { scope: ['te_full'] } }];
   items[2]!.need_rules = [{ need_unit: 'Router', quantity: 1, status: 'confirmed', quantity_rule: { per: 'te_site', group: 'ROUTER' }, applies_when: { scope: ['te_full', 'router_only'] } }];
   items[1]!.code_source = 'internal_provisional';
+  items[2]!.is_spare = true; items[2]!.contract_allocation_qty = 12; items[2]!.contract_ref = 'CT-DEMO-1';
   const stock: StockLevel[] = [
     { item_id: items[0]!.id, item_code: 'ANT-900', item_name: items[0]!.name_en, uom: 'pcs', site_id: null, on_hand: 40, reserved: 6, pending_issue: 6, pending_return: 0, available: 34, quarantine: 2, quarantine_pending: 0 },
     { item_id: items[1]!.id, item_code: 'CBL-FEED', item_name: items[1]!.name_en, uom: 'm', site_id: null, on_hand: 1200, reserved: 0, pending_issue: 0, pending_return: 100, available: 1200, quarantine: 0, quarantine_pending: 0 },

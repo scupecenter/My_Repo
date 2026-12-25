@@ -27,7 +27,7 @@ export function MaterialsFlowTab() {
             <caption className="sr-only">{t('wh.title')}</caption>
             <thead><tr className="text-start text-xs text-mute">
               <th className="py-1 text-start">{t('wh.flow_item')}</th><th className="text-end">{t('wh.flow_boq')}</th><th className="text-end">{t('wh.flow_ordered')}</th><th className="text-end">{t('wh.flow_received')}</th>
-              <th className="text-end">{t('wh.flow_issued')}</th><th className="text-end">{t('wh.flow_returned')}</th><th className="text-end">{t('wh.flow_on_site')}</th><th className="text-end">{t('wh.flow_installed')}</th>
+              <th className="text-end">{t('wh.flow_issued')}</th><th className="text-end">{t('wh.flow_returned')}</th><th className="text-end">{t('wh.flow_on_site')}</th><th className="text-end">{t('wh.flow_installed')}</th><th className="text-end">{t('wh.flow_remaining')}</th><th className="text-end">{t('wh.contract_allocation_qty')}</th><th className="text-end">{t('wh.flow_reorder')}</th>
             </tr></thead>
             <tbody>
               {f.rows.map((r) => {
@@ -35,10 +35,13 @@ export function MaterialsFlowTab() {
                 const bad = (k: string) => r.flags.includes(k as never) ? 'font-semibold text-lateInk' : '';
                 return (
                   <tr key={r.item_id} className="border-t border-line" data-testid={`wh-flow-${r.item_code}`} title={hint || undefined}>
-                    <td className="py-1"><span className="mono">{r.item_code}</span> {(i18n.language === 'ar' && r.name_ar) || r.name}</td>
+                    <td className="py-1"><span className="mono">{r.item_code}</span> {(i18n.language === 'ar' && r.name_ar) || r.name}{r.is_spare && <span className="ms-1 text-xs font-semibold" data-testid={`wh-flow-spare-${r.item_code}`}>{t('wh.is_spare')}</span>}</td>
                     <td className="text-end">{n(r.boq)}</td><td className="text-end">{n(r.ordered)}</td><td className={`text-end ${bad('received_over_boq') || bad('received_over_ordered') || bad('received_short')}`}>{n(r.received)}</td>
                     <td className={`text-end ${bad('issued_over_received')}`}>{n(r.issued)}</td><td className="text-end">{n(r.returned)}</td>
                     <td className="text-end">{n(r.on_hand_site)}</td><td className={`text-end ${bad('installed_over_issued') || bad('not_installed')}`}>{n(r.installed)}</td>
+                    <td className={`text-end ${r.reconciliation_status === 'over_installed' || r.reconciliation_status === 'remaining_on_site' ? 'font-semibold text-lateInk' : ''}`} data-testid={`wh-flow-remaining-${r.item_code}`}>{r.is_spare ? n(r.remaining) : '—'}</td>
+                    <td className="text-end">{r.is_spare ? n(r.contract_allocation_qty) : '—'}{r.contract_ref ? <span className="block text-xs text-mute">{r.contract_ref}</span> : null}</td>
+                    <td className={`text-end ${r.below_reorder ? 'font-semibold text-lateInk' : ''}`}>{n(r.reorder_level)}</td>
                   </tr>
                 );
               })}

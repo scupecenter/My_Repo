@@ -194,8 +194,15 @@ export const warehouseHandlers = [
   http.get(`${B}/warehouse/materials-flow`, () => HttpResponse.json({
     orders_included: true, installed_included: true, items: 2, flagged: 1, truncated: false,
     rows: [
-      { item_id: 'i-1', item_code: 'CBL-01', name: 'Fiber cable 24F', name_ar: null, unit: 'm', boq: 1000, ordered: 1000, received: 1200, issued: 1100, returned: 50, installed: 900, on_hand_site: 1050, flags: ['received_over_boq', 'not_installed'] },
-      { item_id: 'i-2', item_code: 'ODF-02', name: 'ODF 24 port', name_ar: null, unit: 'pc', boq: 10, ordered: 10, received: 10, issued: 8, returned: 0, installed: 8, on_hand_site: 8, flags: [] },
+      { item_id: 'i-1', item_code: 'CBL-01', name: 'Fiber cable 24F', name_ar: null, unit: 'm', boq: 1000, ordered: 1000, received: 1200, issued: 1100, returned: 50, installed: 900, on_hand_site: 1050, is_spare: false, contract_allocation_qty: null, contract_ref: null, reorder_level: null, reorder_qty: null, below_reorder: false, remaining: 150, reconciliation_status: 'remaining_on_site', flags: ['received_over_boq', 'not_installed'] },
+      { item_id: 'i-2', item_code: 'ODF-02', name: 'ODF 24 port', name_ar: null, unit: 'pc', boq: 10, ordered: 10, received: 10, issued: 8, returned: 0, installed: 8, on_hand_site: 8, is_spare: true, contract_allocation_qty: 10, contract_ref: 'CT-DEMO-1', reorder_level: 2, reorder_qty: 5, below_reorder: false, remaining: 0, reconciliation_status: 'balanced', flags: [] },
+    ],
+  })),
+  // 999812: spare-parts reconciliation (spare rows of the flow above).
+  http.get(`${B}/warehouse/spare-parts/reconciliation`, () => HttpResponse.json({
+    installed_included: true, items: 1, unaccounted: 0, below_reorder: 0, truncated: false,
+    rows: [
+      { item_id: 'i-2', item_code: 'ODF-02', name: 'ODF 24 port', name_ar: null, unit: 'pc', boq: 10, ordered: 10, received: 10, issued: 8, returned: 0, installed: 8, on_hand_site: 8, is_spare: true, contract_allocation_qty: 10, contract_ref: 'CT-DEMO-1', reorder_level: 2, reorder_qty: 5, below_reorder: false, remaining: 0, reconciliation_status: 'balanced', flags: [] },
     ],
   })),
   http.get(`${B}/warehouse/spare-parts/allocations`, () => HttpResponse.json({
