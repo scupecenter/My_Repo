@@ -965,6 +965,7 @@
       "offline": "Offline briefcase",
       "connect": "Communication",
       "employee": "Employee services",
+      "interfaces": "Role interfaces (field / contractor / reviewer / executive, off until enabled)",
       "notifications": "Push and notifications",
       "capture": "Capture",
       "location": "Location",
@@ -1001,7 +1002,17 @@
       "manual": "Manual",
       "default": "Default",
       "light": "Light icons",
-      "dark": "Dark icons"
+      "dark": "Dark icons",
+      "/field": "Field (/field)",
+      "/my-work": "My Work (/my-work)",
+      "/sites": "Sites (/sites)",
+      "/inbox": "Inbox (/inbox)",
+      "/connect/chat": "Connect (/connect/chat)",
+      "/attendance": "Attendance (/attendance)",
+      "/portal": "Portal (/portal)",
+      "/approvals": "Approvals (/approvals)",
+      "/dashboard": "Dashboard (/dashboard)",
+      "/steering-committee": "Steering Committee (/steering-committee)"
     },
     "f": {
       "server": {
@@ -1101,6 +1112,40 @@
         "registersEnabled": "Registers",
         "knowledgeEnabled": "Knowledge",
         "weatherEnabled": "Weather"
+      },
+      "interfaces": {
+        "field": {
+          "enabled": "Field: interface enabled",
+          "tabOrder": "Field: tab order (comma-separated tab keys)",
+          "startRoute": "Field: start route",
+          "executivePulse": "Field: executive pulse",
+          "geofenceQcEnabled": "Field: geofence QC",
+          "offlineEnabled": "Field: offline queue"
+        },
+        "contractor": {
+          "enabled": "Contractor: interface enabled",
+          "tabOrder": "Contractor: tab order (comma-separated tab keys)",
+          "startRoute": "Contractor: start route",
+          "executivePulse": "Contractor: executive pulse",
+          "geofenceQcEnabled": "Contractor: geofence QC",
+          "offlineEnabled": "Contractor: offline queue"
+        },
+        "reviewer": {
+          "enabled": "Reviewer: interface enabled",
+          "tabOrder": "Reviewer: tab order (comma-separated tab keys)",
+          "startRoute": "Reviewer: start route",
+          "executivePulse": "Reviewer: executive pulse",
+          "geofenceQcEnabled": "Reviewer: geofence QC",
+          "offlineEnabled": "Reviewer: offline queue"
+        },
+        "executive": {
+          "enabled": "Executive: interface enabled",
+          "tabOrder": "Executive: tab order (comma-separated tab keys)",
+          "startRoute": "Executive: start route",
+          "executivePulse": "Executive: executive pulse",
+          "geofenceQcEnabled": "Executive: geofence QC",
+          "offlineEnabled": "Executive: offline queue"
+        }
       },
       "notifications": {
         "pushEnabled": "Push notifications",
@@ -14927,6 +14972,34 @@
     "right_click": "Right-click",
     "row_menu": "Row menu (Shift + right-click keeps the browser menu)",
     "ask": "Open Ask"
+  },
+  "mobileRole": {
+    "role": {
+      "field": "Field interface",
+      "contractor": "Contractor interface",
+      "reviewer": "Reviewer interface",
+      "executive": "Executive interface"
+    },
+    "tab": {
+      "portal": "Portal",
+      "attendance": "Attendance"
+    },
+    "chip": {
+      "offline": "Offline queue on",
+      "geofence_qc": "Geofence QC on",
+      "readonly": "Read-only",
+      "online_only": "Deciding online-only",
+      "executive_pulse": "Executive pulse (live)"
+    },
+    "heavy": {
+      "title": "Open this on the web",
+      "body": "This screen is a heavy desktop surface and does not open inside the mobile app. Your work and permissions are unchanged on the web.",
+      "back": "Back to my start screen"
+    },
+    "killed": {
+      "title": "Mobile is switched off",
+      "body": "Connect Mobile is disabled or its kill switch is on. Sign-in, push and sync are stopped; pending offline work on this device is kept."
+    }
   },
   "tabbar": {
     "label": "Main screens",
