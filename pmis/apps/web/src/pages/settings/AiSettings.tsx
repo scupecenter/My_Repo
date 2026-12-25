@@ -8,7 +8,7 @@ import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { AiWriteSettings } from './AiWriteSettings';
-import { AiActionsGovernanceSettings } from './AiActionsGovernanceSettings';
+import { AiActionsGovernanceSettings } from '../ai/AiActionsGovernanceSettings';
 import { Select } from '@/components/ui/Select';
 
 const FEATURES = ['draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading', 'doc_pdf', 'ask', 'ask_memory', 'semantic_index', 'visual_inspection', 'report_summary', 'report_anomaly', 'report_variance', 'report_nl_query'] as const;
