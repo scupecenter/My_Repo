@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, makeAdmin, makeUser, superDb } from './helpers';
+import { regCell } from './reg-helpers';
 import { makeSite } from './wf-helpers';
 
 /**
@@ -49,6 +50,12 @@ const refuse = async (text: string, params?: unknown[]): Promise<void> => {
 describe('import batch undo (1098)', () => {
   it('voids a created record still in the flow and re-saves the old values of an update; the batch closes undone', async () => {
     await db.query('BEGIN');
+    // The re-save goes through reg_save_record with the caller's own rights:
+    // a System Admin is only the fallback holder when the risks entry cell
+    // names nobody, and earlier suites in the shared database name a holder
+    // there. Name the admin the entry holder for this region inside the
+    // rolled-back transaction, so the case does not depend on suite order.
+    await regCell(db, 'risks', REGION, 'entry', { user: [adminId] });
     await beginAs(db, adminId);
     const site = await makeSite(db, REGION, { prefix: PREFIX.toUpperCase() });
     const created = await record(site.id, 'entry', { risk_id: `${PREFIX}-C`, risk_statement: `${PREFIX} created` });
