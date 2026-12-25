@@ -107,13 +107,13 @@ describe('register perspectives (procurement group)', () => {
       expect(c.class_name_ar.length).toBeGreaterThan(0);
     }
     // classification is descriptive only: names come from the one definition,
-    // project filtering follows site scope / PMO centrality, nothing is shared-owned
+    // project filtering follows site scope only, never PMO centrality alone, nothing is shared-owned
     const named = classifyRegister({ register_key: 'issues', module_key: 'issues', site_scoped: true, name_en: 'Issues', name_ar: 'المشكلات' });
     expect(named).toMatchObject({ name_en: 'Issues', name_ar: 'المشكلات', class: 'project-site', project_filtered: true });
     expect(classifyRegister({ register_key: 'contractors', module_key: 'contractors', site_scoped: false }))
       .toMatchObject({ name_en: null, name_ar: null, class: 'global-master', project_filtered: false });
     expect(classifyRegister({ register_key: 'benefits_realization', module_key: 'pmo.benefits', site_scoped: false }))
-      .toMatchObject({ class: 'pmo-central', project_filtered: true });
+      .toMatchObject({ class: 'pmo-central', project_filtered: false });
     expect(isPmoDomainRegister('procurement')).toBe(true);
     expect(isPmoDomainRegister('issues')).toBe(false);
   });

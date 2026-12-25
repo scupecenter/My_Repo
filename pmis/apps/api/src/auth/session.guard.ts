@@ -89,6 +89,12 @@ export class SessionGuard implements CanActivate {
       await this.sessions.touch(session.id, screen && SCREEN_RE.test(screen) ? screen : null);
     }
 
+    // Enforce SSO (9633, slice 2): a local session opened before enforcement was switched on
+    // stops working at once (sign-out stays reachable so the cookie can be cleared cleanly).
+    if (session.authMethod === 'local' && !(req.method === 'POST' && apiPath(req.originalUrl) === '/auth/logout')
+      && (await this.sessions.localBlocked(user.id, true))) {
+      throw problems.unauthenticated('The session has ended. Sign in again.');
+    }
     const state = await this.states.get(user.id, user.email, user.status);
     req.auth = { session, user, state, ip: req.ip ?? null, live };
     await this.globalRate(user.id, req.ip ?? null);

@@ -18,7 +18,7 @@ export interface Layout { headings: NavHead[] }
 const LEGACY_SITE_NAME = /^\s*(site\s?360|سايت\s?360|الموقع\s?360|ماستر المواقع)\s*$/i;
 const DEFAULT_GROUPS = ['home', 'steering', 'registers', 'site_register', 'connect', 'notifications', 'ai', 'work', 'data', 'library', 'logs', 'admin'] as const;
 /** Groups that are only a label over their screens (no /menu/:id page of their own): Site Master, Registers & Logs, Logs & monitoring. */
-export const NO_PAGE_GROUPS: readonly string[] = ['steering', 'registers', 'site_register', 'connect', 'notifications', 'ai', 'logs'];
+export const NO_PAGE_GROUPS: readonly string[] = ['steering', 'registers', 'site_register', 'connect', 'notifications', 'ai', 'work', 'logs', 'library', 'data', 'reg_quality', 'reg_procurement', 'reg_engineering', 'reg_risk'];
 export const OTHER_ID = 'other';
 export const NAME_MAX = 60;
 export const MAX_MAIN = 30;
@@ -29,22 +29,12 @@ export const NAV_SIDE: readonly NavItem[] = NAV.filter((n) => n.key === 'admin.u
 
 const groupName = (g: string, dict: { nav: Record<string, string> }) => dict.nav[`group_${g}`] ?? g;
 
-/** The Data hub heading: its screens, then the two admin screens (Data reset, Recycle bin) under their own sub-heading, so a non-admin never sees an empty one. */
-const DATA_ADMIN_KEYS = ['data_reset', 'recycle_bin'];
-function dataChildren(nav: readonly NavItem[]): (string | NavSub)[] {
-  const keys = nav.filter((n) => n.group === 'data').map((n) => n.key);
-  const admin = keys.filter((k) => DATA_ADMIN_KEYS.includes(k));
-  const main: (string | NavSub)[] = keys.filter((k) => !DATA_ADMIN_KEYS.includes(k));
-  return admin.length ? [...main, { id: 'data_admin', name_en: 'For admins', name_ar: 'للمسؤولين', icon: null, children: admin }] : main;
-}
-
-
 /**
  * Screens pinned to a heading whatever group their own carrier declared, so the hierarchy holds in any merge
  * order: the Steering Committee sits above PMO (its entry arrives with its carrier), the Assignment Hub is a PMO
  * operational unit (not a Dashboard tab), and Dismantle belongs to the project Site Hub, never to PMO.
  */
-const PINNED_GROUP: Record<string, string> = { steering_committee: 'steering', assignment_hub: 'registers', dismantle: 'site_register' };
+const PINNED_GROUP: Record<string, string> = { steering_committee: 'home', assignment_hub: 'registers', dismantle: 'site_register' }; // 144: steering sits prominent in Dashboard, above PMO; pinning it to 'steering' would recreate that heading in every saved 7-group layout
 
 /** Moves a screen key from wherever it sits in the headings to the end of the target heading (created in default order when missing). */
 function moveKeyTo(out: NavHead[], key: string, group: string) {
@@ -69,13 +59,47 @@ function moveKeyTo(out: NavHead[], key: string, group: string) {
   if (!target.children.includes(key)) target.children.push(key);
 }
 
-/** The layout of the code: the headings of the menu hierarchy with their screens in NAV order. */
+/**
+ * 144: the unified menu — 7 main groups (was 12): Dashboard (Steering Committee prominent,
+ * above PMO), Projects, Operational registers (45 folded into category sub-headings), My Work,
+ * Communication (Connect and the central Notifications unit as separate sub-headings), AI/Ask,
+ * and Library/Data/Settings/Logs (admin screens folded in). Every NAV screen appears exactly
+ * once; a future registers key lands at the top level of its group until categorised.
+ * Saved layouts are untouched by this default (resolveLayout keeps their headings).
+ */
+const REGISTER_CATEGORIES: { id: string; name_en: string; name_ar: string; keys: string[] }[] = [
+  { id: 'reg_quality', name_en: 'Quality & Safety', name_ar: 'الجودة والسلامة', keys: ['quality', 'permits_hse', 'incidents', 'permit_to_work', 'ehs_certificates', 'ppe_issues', 'hse_indicators', 'acceptance_tests', 'warranty_dlp', 'lessons_learned'] },
+  { id: 'reg_procurement', name_en: 'Procurement, Finance & Contracts', name_ar: 'المشتريات والمالية والعقود', keys: ['procurement', 'tenders', 'contract_boq', 'contract_lifecycle', 'invoices', 'finance_hub', 'financial_advances', 'warehouse', 'contractors', 'car_dispatcher'] },
+  { id: 'reg_engineering', name_en: 'Engineering & Delivery', name_ar: 'الهندسة والتسليم', keys: ['gecol', 'hlc', 'deliverables', 'tools_equipment', 'site_daily_reports', 'readiness', 'as_built', 'rf_design', 'acquisition', 'sms_connectors', 'calendar_connectors'] },
+  { id: 'reg_risk', name_en: 'Risks, Change & Benefits', name_ar: 'المخاطر والتغيير والمنافع', keys: ['issues', 'risks', 'change_control', 'meetings', 'benefits_realization', 'benefit_reviews', 'corrective_work_orders', 'capacity', 'pmo_allocation', 'registers.custom'] },
+];
+const sub = (id: string, name_en: string, name_ar: string, children: string[]): NavSub => ({ id, name_en, name_ar, icon: null, children });
+
+/** The layout of the code: the 7 unified headings with their screens. */
 export function defaultLayout(nav: readonly NavItem[] = NAV_SIDE): Layout {
-  const headings = DEFAULT_GROUPS.map((g) => ({
-    id: g, name_en: groupName(g, en), name_ar: groupName(g, ar), icon: null,
-    children: (g === 'data' ? dataChildren(nav) : nav.filter((n) => n.group === g).map((n) => n.key)) as (string | NavSub)[],
-  }));
-  for (const [key, group] of Object.entries(PINNED_GROUP)) if (nav.some((n) => n.key === key)) moveKeyTo(headings, key, group);
+  const has = (k: string) => nav.some((n) => n.key === k);
+  const pick = (keys: string[]) => keys.filter(has);
+  const group = (g: string) => nav.filter((n) => n.group === g).map((n) => n.key);
+  const categorised = new Set(REGISTER_CATEGORIES.flatMap((c) => c.keys));
+  const registerRest = group('registers').filter((k) => !categorised.has(k) && !['inbox', 'approvals', 'pmo_command_center'].includes(k));
+  const head = (id: string, children: (string | NavSub)[]): NavHead => ({ id, name_en: groupName(id, en), name_ar: groupName(id, ar), icon: null, children });
+  const headings: NavHead[] = [
+    head('home', pick(['dashboard', 'pmo_dashboards', 'steering_committee', 'pmo_command_center'])),
+    head('site_register', group('site_register').filter((k) => k !== 'daily_plan')),
+    head('registers', [...registerRest, ...REGISTER_CATEGORIES.map((c) => sub(c.id, c.name_en, c.name_ar, pick(c.keys))).filter((c) => c.children.length)]),
+    head('work', pick(['my_work', 'daily_plan', 'inbox', 'approvals', 'field', 'status_updates', 'absence', 'timesheet'])),
+    head('connect', [sub('connect_chat', groupName('connect', en), groupName('connect', ar), pick(['messages', 'mail'])),
+      sub('notifications', groupName('notifications', en), groupName('notifications', ar), pick(['announcements']))].filter((c) => c.children.length)),
+    head('ai', pick(['ask', 'ai'])),
+    head('admin', [sub('library', groupName('library', en), groupName('library', ar), group('library')),
+      sub('data', groupName('data', en), groupName('data', ar), group('data')),
+      ...group('admin'),
+      sub('logs', groupName('logs', en), groupName('logs', ar), group('logs'))].filter((c) => typeof c === 'string' || c.children.length)),
+  ];
+  // Any screen the lists above did not place (a future carrier) joins its declared group, never dropped.
+  const placed = new Set(headings.flatMap((h) => h.children.flatMap((c) => (typeof c === 'string' ? [c] : c.children))));
+  const homeOf: Record<string, string> = { steering: 'home', notifications: 'connect', data: 'admin', library: 'admin', logs: 'admin' };
+  for (const n of nav) if (!placed.has(n.key)) (headings.find((h) => h.id === (homeOf[n.group] ?? n.group)) ?? headings[headings.length - 1]!).children.push(n.key);
   return { headings };
 }
 

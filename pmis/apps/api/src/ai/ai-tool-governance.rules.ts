@@ -1,12 +1,13 @@
 /**
  * AI/Ask group A (2026-12-14): AI-01.05 prompt-injection defence, SYS-03 tool
  * registry contracts, INT-05 one action path, SEC-06 backup/restore rules.
- * Pure deterministic rules, every capability OFF by default. Retrieved
+ * Pure deterministic rules; the prompt-injection guard is ON by default (decision 551),
+ * every other capability OFF by default. Retrieved
  * content (documents, mail, tool output) is untrusted data, never an
  * instruction: no tool call may originate from it.
  */
 export const AI_TOOL_GOVERNANCE_DEFAULTS = {
-  prompt_injection_guard: { enabled: false },
+  prompt_injection_guard: { enabled: true },
   tool_registry: { enabled: false },
   single_action_path: { enabled: false },
   backup_restore: { enabled: false },

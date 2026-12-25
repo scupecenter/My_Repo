@@ -8,8 +8,7 @@ import type { NotificationsModule, NotificationIntelligenceState, LoginPageInput
   EmailInSettings, EmailInDrafts,
 } from './types';
 
-import type { DuplicateRowsSettings, SecurityPagesAccess, SecurityRoleAccess, SigninBlock } from './types';
-
+import type { DuplicateRowsSettings, SecurityPagesAccess, SecurityRoleAccess, SigninBlock, SsoPublic, SsoSettings, SsoSettingsInput, SsoTestResult } from './types';
 // The public signed-out reads live in ./publicSettings (entry-chunk weight, SKILLS-FIX-20261218-18); re-exported so signed-in imports are unchanged.
 export { useLoginPagePublic, useUiProductName, type UiProductName } from './publicSettings';
 import type { UiProductName } from './publicSettings';
@@ -151,6 +150,27 @@ export const useSetSigninBlock = () => {
   const qc = useQueryClient();
   return useMutation<SigninBlock, ApiError, { version: number; enabled: boolean; text_en: string; text_ar: string; reason: string }>({
     mutationFn: ({ version, ...body }) => api.put('/settings/signin-block', { version, body }), onSettled: () => refresh(qc, 'signin-block', 'signin-block-public'),
+  });
+};
+/** SSO (migration 9632): Settings > Security > SSO (Microsoft 365 / Entra ID), off by default; secrets write-only. */
+export const useSsoSettings = () => useQuery({ queryKey: ['sso-settings'], queryFn: () => api.get<SsoSettings>('/settings/sso') });
+export const useSsoPublic = () => useQuery({ queryKey: ['sso-public'], queryFn: () => api.get<SsoPublic>('/settings/sso/public'), staleTime: 30_000, retry: 1 });
+export const useSetSsoSettings = () => {
+  const qc = useQueryClient();
+  return useMutation<SsoSettings, ApiError, { version: number } & SsoSettingsInput>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/sso', { version, body }), onSettled: () => refresh(qc, 'sso-settings', 'sso-public'),
+  });
+};
+export const useDeleteSsoSettings = () => {
+  const qc = useQueryClient();
+  return useMutation<SsoSettings, ApiError, { version: number; reason: string }>({
+    mutationFn: ({ version, reason }) => api.del<SsoSettings>('/settings/sso', { version, body: { reason } }),
+    onSettled: () => refresh(qc, 'sso-settings', 'sso-public'),
+  });
+};
+export const useTestSsoConnection = () => {
+  return useMutation<SsoTestResult, ApiError, { provider: 'oidc' | 'saml' | 'scim' | 'ldap' }>({
+    mutationFn: (body) => api.post<SsoTestResult>('/settings/sso/test-connection', { body }),
   });
 };
 export const useSetLoginPage = () => {
@@ -1052,6 +1072,29 @@ export const useTeamsMeetingAction = (meetingId: string) => {
     onSettled: () => { void refresh(qc, 'teams-meeting-link'); void refresh(qc, 'meeting'); void refresh(qc, 'meetings'); },
   });
 };
+/** ERP item mirror (migration 12316): status with the applied direction/conflict/push, connection test, manual run. */
+type ErpFieldMapping = { items_path: string | null; item_code: string | null; name: string | null; unit: string | null; quantity_on_hand: string | null; erp_updated_at: string | null };
+type ErpSyncStatus = { provider: string; provider_pack: string; company_field: string; enabled: boolean; direction: string; conflict_policy: string; push_path: string; read_path: string; read_method: string; read_limit_param: string; auth_type: string; auth_header: string; field_mapping: ErpFieldMapping; connected: boolean; protocol?: string; sync_mode?: string; native?: Record<string, string | null>; health?: { state: string; last_sync_at: string | null; last_success_at: string | null; last_error: string | null; consecutive_failures: number }; last_sync_at?: string | null; last_success_at?: string | null; last_error?: string | null; mirror: { count: number; last_synced_at: string | null } };
+type ErpSyncTest = { ok: boolean; protocol?: string; sync_mode?: string; probe?: { ok: boolean; status: string; http_status: number | null; detail: string; protocol: string } | null; checks?: { name: string; ok: boolean; detail: string }[]; provider: string; provider_pack: string; company_field: string; company_mismatch: boolean; preview: { previewed: number; duplicates: number; conflicts: number; items: { item_code: string; status: string }[] } | null; items: number; sample: { item_code: string; name: string; unit: string | null; quantity_on_hand: number | null; erp_updated_at: string } | null; direction: string; conflict_policy: string; push_path: string; read_path: string; read_method: string; auth_type: string; field_mapping: ErpFieldMapping | null };
+type ErpSyncRun = { provider: string; protocol?: string; push_errors?: string[]; direction: string; fetched: number; stored: number; skipped: number; conflicts: number; pushed: number; push_status: string };
+export const useErpSyncStatus = () => useQuery({ queryKey: ['erp-sync-status'], retry: false, queryFn: () => api.get<ErpSyncStatus>('/integrations/erp/status') });
+export const useErpSyncTest = () => useMutation<ErpSyncTest, ApiError, void>({
+  mutationFn: () => api.post('/integrations/erp/test', { body: {} }),
+});
+export const useErpSyncRun = () => {
+  const qc = useQueryClient();
+  return useMutation<ErpSyncRun, ApiError, { reason: string; confirm: true }>({
+    mutationFn: (body) => api.post('/integrations/erp/run', { body }),
+    onSettled: () => refresh(qc, 'erp-sync-status'),
+  });
+};
+export const useDeleteErpConnection = () => {
+  const qc = useQueryClient();
+  return useMutation<{ kind: string; deleted: boolean }, ApiError, { reason: string }>({
+    mutationFn: (body) => api.del('/integrations/erp/connection', { body }),
+    onSettled: () => { refresh(qc, 'erp-sync-status'); refresh(qc, 'external-integrations'); },
+  });
+};
 
 /** Team chat (migration 9619): message log + post a notification now. */
 export const useGoogleMeetTest = () => {
@@ -1199,6 +1242,9 @@ export const useZoomProcessQueue = () => {
   });
 };
 
+/** Channel chat (migration 99959): message log, notify, connection test, channels, OAuth, dispatch. */
+type SlackTestResult = { ok: boolean; mode: string; enabled: boolean; channel: string | null; channel_found?: boolean; workspace_name?: string | null; detail?: string };
+type SlackChannel = { id: string; name: string; is_private: boolean; is_member: boolean; num_members: number | null };
 /** Connector activation (99979): Teams subscriptions, Meet OAuth connect + import/sync. */
 export const useTeamsSubscriptions = () => useMutation<{ ok: boolean; subscriptions: { event: string; ok: boolean; detail?: string }[] }, ApiError, { reason: string }>({
   mutationFn: (body) => api.post('/settings/integrations/external/teams/subscriptions', { body }),
@@ -1219,21 +1265,94 @@ export const useGoogleMeetImported = () => useQuery({ queryKey: ['google-meet-im
 
 /** Channel chat (migration 9986): message log + post a notification now. */
 export const useSlackMessages = () => useQuery({ queryKey: ['slack-messages'], queryFn: () => api.get<{ items: ExtIntegrationMessage[] }>('/settings/integrations/external/slack/messages') });
-interface SlackConnectionTest { ok: boolean; mode: string; message_id: string; team: string | null; checks: { name: string; ok: boolean; detail: string }[] }
-export const useSlackTestConnection = () => {
-  const qc = useQueryClient();
-  return useMutation<SlackConnectionTest, ApiError, { reason: string }>({
-    mutationFn: (body) => api.post('/settings/integrations/external/slack/test-connection', { body }),
-    onSettled: () => { void qc.invalidateQueries({ queryKey: ['slack-messages'] }); },
-  });
-};
 export const useSlackNotify = () => {
   const qc = useQueryClient();
-  return useMutation<ExtIntegrationMessage, ApiError, { event_type: string; entity_type?: string; local_id?: string; title: string; text?: string; reason: string }>({
+  return useMutation<ExtIntegrationMessage, ApiError, { event_type: string; entity_type?: string; local_id?: string; title: string; text?: string; channel?: string; thread_ts?: string; reason: string }>({
     mutationFn: (body) => api.post('/settings/integrations/external/slack/notify', { body }),
     onSettled: () => refresh(qc, 'slack-messages'),
   });
 };
+export const useSlackTest = () => {
+  const qc = useQueryClient();
+  return useMutation<SlackTestResult, ApiError, { reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/slack/test-message', { body }),
+    onSettled: () => refresh(qc, 'slack-messages'),
+  });
+};
+interface SlackConnectionTest { ok: boolean; mode: string; enabled: boolean; message_id: string | null; team: string | null; checks: { name: string; ok: boolean; detail: string }[] }
+export const useSlackTestConnection = () => {
+  const qc = useQueryClient();
+  return useMutation<SlackConnectionTest, ApiError, { reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/slack/test-connection', { body }),
+    onSettled: () => refresh(qc, 'slack-messages'),
+  });
+};
+export const useSlackChannels = () => {
+  const qc = useQueryClient();
+  return useMutation<{ items: SlackChannel[] }, ApiError, void>({
+    mutationFn: () => api.get('/settings/integrations/external/slack/channels'),
+    onSettled: () => refresh(qc, 'slack-messages'),
+  });
+};
+export const useSlackOauthStart = () => useMutation<{ authorize_url: string; expires_at: string }, ApiError, { reason: string }>({
+  mutationFn: (body) => api.post('/settings/integrations/external/slack/oauth/authorization', { body }),
+});
+export const useSlackDispatch = () => {
+  const qc = useQueryClient();
+  return useMutation<{ messages_sent: number; messages_failed: number; queued: number }, ApiError, { reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/slack/deliveries', { body }),
+    onSettled: () => refresh(qc, 'slack-messages'),
+  });
+};
+
+/** Native Slack app workspaces (FT-18): sealed tokens entered from the screen, never returned. */
+export interface SlackWorkspace {
+  id: string; team_id: string; team_name: string; default_register_key: string;
+  title_column: string | null; body_column: string | null; enabled: boolean;
+  has_bot_token: boolean; has_signing_secret: boolean; token_verified_at: string | null; token_hint: string;
+}
+interface SlackWorkspaceInput {
+  team_id: string; team_name?: string; bot_token?: string; signing_secret?: string;
+  default_register_key?: string; title_column?: string | null; body_column?: string | null;
+  enabled?: boolean; reason: string;
+}
+export const useSlackWorkspaces = () => useQuery({
+  queryKey: ['slack-workspaces'],
+  queryFn: () => api.get<{ items: SlackWorkspace[] }>('/settings/integrations/slack'),
+});
+export const useSaveSlackWorkspace = () => {
+  const qc = useQueryClient();
+  return useMutation<unknown, ApiError, { id?: string; body: SlackWorkspaceInput }>({
+    mutationFn: ({ id, body }) => (id
+      ? api.put(`/settings/integrations/slack/${id}`, { body })
+      : api.post('/settings/integrations/slack', { body })),
+    onSettled: () => refresh(qc, 'slack-workspaces'),
+  });
+};
+export const useSlackWorkspaceAction = () => {
+  const qc = useQueryClient();
+  return useMutation<unknown, ApiError, { id: string; action: 'verification' | 'removal' | 'revocation'; reason?: string }>({
+    mutationFn: ({ id, action, reason }) => api.post(`/settings/integrations/slack/${id}/${action}`, { body: reason ? { reason } : {} }),
+    onSettled: () => refresh(qc, 'slack-workspaces'),
+  });
+};
+export const useSlackWorkspaceRotate = () => {
+  const qc = useQueryClient();
+  return useMutation<unknown, ApiError, { id: string; bot_token?: string; signing_secret?: string; reason: string }>({
+    mutationFn: ({ id, ...body }) => api.post(`/settings/integrations/slack/${id}/rotation`, { body }),
+    onSettled: () => refresh(qc, 'slack-workspaces'),
+  });
+};
+export const useSlackWorkspaceLinkUser = () => {
+  const qc = useQueryClient();
+  return useMutation<unknown, ApiError, { id: string; slack_user_id: string; user_id: string }>({
+    mutationFn: ({ id, ...body }) => api.post(`/settings/integrations/slack/${id}/link-user`, { body }),
+    onSettled: () => refresh(qc, 'slack-workspaces'),
+  });
+};
+export const useSlackWorkspacePost = () => useMutation<unknown, ApiError, { teamId: string; channel: string; text: string }>({
+  mutationFn: ({ teamId, ...body }) => api.post(`/settings/integrations/slack/${teamId}/post`, { body }),
+});
 
 /** 0.15.901 (N-064; migration 0901): inbound mail staged as review drafts (setting mail.email_in). */
 export const useEmailInSettings = () => useQuery({ queryKey: ['email-in-settings'], queryFn: () => api.get<EmailInSettings>('/settings/email-in-settings') });
@@ -1263,6 +1382,15 @@ export const useSetBiFeedSetting = () => {
   const qc = useQueryClient();
   return useMutation<BiFeedSettingView, ApiError, { version: number; enabled: boolean; row_cap: number; daily_calls: number; owner_ids: string[]; reason: string }>({
     mutationFn: ({ version, ...body }) => api.put('/settings/bi-feed', { version, body }), onSettled: () => { void refresh(qc, 'bi-feed-setting'); void refresh(qc, 'bi-datasets'); },
+  });
+};
+/** ERP-SET-Odata-001 (migration 9789): the per-dataset OData allowlist of the feed (empty = every dataset off). System Admin only, a reason and a fresh step-up to change. */
+interface BiOdataSettingView { datasets: string[]; updated_at: string | null; updated_by: { id: string; display_name: string } | null; version: number; can_edit: boolean }
+export const useBiOdataSetting = () => useQuery({ queryKey: ['bi-odata-setting'], retry: false, queryFn: () => api.get<BiOdataSettingView>('/settings/bi-odata') });
+export const useSetBiOdataSetting = () => {
+  const qc = useQueryClient();
+  return useMutation<BiOdataSettingView, ApiError, { version: number; datasets: string[]; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/bi-odata', { version, body }), onSettled: () => { void refresh(qc, 'bi-odata-setting'); },
   });
 };
 /** The datasets the feed exposes. The database gate refuses anyone but a named owner while the feed is on, so the page treats an error as information. */
