@@ -8,7 +8,7 @@ import {
 } from '../src/pmo-baseline/payment-milestone.rules';
 
 /**
- * Items 165-166 (migration 999695): orchestration chain negatives and
+ * Items 165-166 (migration 999697): orchestration chain negatives and
  * payment milestone negatives. No PLC package, plans, WBS or gates means
  * no activation; a repeated event writes nothing twice; a payment
  * milestone without a valid PO/IPC or independent approval cannot be

@@ -1,4 +1,4 @@
-// Project orchestration + payment milestone rules (migration 999695,
+// Project orchestration + payment milestone rules (migration 999697,
 // Master decision 585 items 165-166). Pure mirror of the SQL doors:
 // project_orchestration_readiness, payment_milestone_validate and
 // milestone_weighted_progress. The database enforces; these rules name the

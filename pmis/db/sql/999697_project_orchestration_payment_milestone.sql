@@ -1,8 +1,8 @@
--- 999695_project_orchestration_payment_milestone (Master decision 585, items 165-166):
+-- 999697_project_orchestration_payment_milestone (Master decision 585, items 165-166):
 -- gaps (2) project-establishment orchestration and (3) payment milestones,
 -- wired over the existing engines only. No parallel table or engine.
--- Mirror: db/sql/999695_project_orchestration_payment_milestone.sql
--- (byte-identical to prisma/migrations/999695_project_orchestration_payment_milestone/migration.sql).
+-- Mirror: db/sql/999697_project_orchestration_payment_milestone.sql
+-- (byte-identical to prisma/migrations/999697_project_orchestration_payment_milestone/migration.sql).
 --
 -- (2) Orchestration chain, settings-driven (pmo.project_orchestration, off by
 -- default like every PMO feature switch; every require_* defaults true inside):
@@ -37,9 +37,11 @@
 -- written here. can_execute is hard false on every emitted payload: AI/Ask
 -- proposes, a human approves and executes (HITL).
 --
--- Number 999695 verified free on main, in the reservation registry and in
--- the tree 2026-12-25; sorts after 999694 and before the 9997 policy sweep
--- and the 9998 definer patch in lexicographic order. Additive, SAFE TO REPEAT.
+-- Number 999697 verified free on main, in the reservation registry and
+-- among open carriers checked 2026-12-25 (renumbered from the contested
+-- number held by the change-control carrier); sorts after 999696 and
+-- before 999711, the 9997 policy sweep and the 9998 definer patch in
+-- lexicographic order. Additive, SAFE TO REPEAT.
 
 SELECT set_config('app.region_ids', '*', true);
 
@@ -47,7 +49,7 @@ SELECT set_config('app.region_ids', '*', true);
 INSERT INTO public.settings (key, value, description, updated_at) VALUES
   ('pmo.project_orchestration',
    '{"enabled": false, "require_plc_package": true, "require_initiation_plans": true, "initiation_plan_domains": ["risk", "resource", "quality", "communications"], "require_wbs": true, "require_wbs_dictionary": true, "require_stage_gates": true, "stage_gate_keys": ["idea", "business_case", "plan"], "require_steering": true, "payment_milestone": {"enabled": true, "require_po": true, "require_ipc": true, "require_approval": true, "weight_group": null}, "can_execute": false}'::jsonb,
-   'Project establishment orchestration (PLC -> initiation plans -> WBS -> stage gates -> steering) and payment milestones (migration 999695). Off by default; every require_* defaults true. Edited only through admin_save_setting.', now())
+   'Project establishment orchestration (PLC -> initiation plans -> WBS -> stage gates -> steering) and payment milestones (migration 999697). Off by default; every require_* defaults true. Edited only through admin_save_setting.', now())
 ON CONFLICT (key) DO NOTHING;
 
 INSERT INTO public.settings_registry
@@ -55,8 +57,8 @@ INSERT INTO public.settings_registry
   ('pmo.project_orchestration', 'pmo', 'object',
    '{"enabled": false, "require_plc_package": true, "require_initiation_plans": true, "initiation_plan_domains": ["risk", "resource", "quality", "communications"], "require_wbs": true, "require_wbs_dictionary": true, "require_stage_gates": true, "stage_gate_keys": ["idea", "business_case", "plan"], "require_steering": true, "payment_milestone": {"enabled": true, "require_po": true, "require_ipc": true, "require_approval": true, "weight_group": null}, "can_execute": false}'::jsonb,
    'admin_save_setting', '/settings/approval-limits',
-   'Project establishment orchestration and payment milestones (migration 999695): the PLC -> initiation plans -> WBS -> stage gates -> steering chain enforced at activation, and PO/IPC-linked payment milestones with optional computational weight. Off by default.',
-   'settings registry project orchestration key (999695)', now(), ARRAY['global'],
+   'Project establishment orchestration and payment milestones (migration 999697): the PLC -> initiation plans -> WBS -> stage gates -> steering chain enforced at activation, and PO/IPC-linked payment milestones with optional computational weight. Off by default.',
+   'settings registry project orchestration key (999697)', now(), ARRAY['global'],
    '{"required_keys":["enabled","require_plc_package","require_initiation_plans","require_wbs","require_stage_gates","require_steering","payment_milestone","can_execute"]}'::jsonb,
    '{"control":"json","section":"pmo/governance","label_en":"Project orchestration & payment milestones","label_ar":"تنسيق تأسيس المشروع ومراحل الدفع","order":104}'::jsonb,
    '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb,
@@ -206,7 +208,7 @@ BEGIN
          coalesce(p_payload, '{}'::jsonb) || jsonb_build_object(
            'dedupe_key', p_dedupe, 'can_execute', false,
            'readiness', public.project_orchestration_readiness(p_project)),
-         'Project orchestration event ' || p_event || ' (migration 999695).'
+         'Project orchestration event ' || p_event || ' (migration 999697).'
    WHERE NOT EXISTS (SELECT 1 FROM public.audit_log
                       WHERE action = 'project_orchestration_' || p_event
                         AND entity_id = p_project::text
@@ -673,8 +675,8 @@ END $$;
 INSERT INTO public.audit_log (action, entity_type, entity_id, after, reason)
 SELECT 'project_orchestration_payment_milestone_applied', 'setting',
        'pmo.project_orchestration',
-       jsonb_build_object('migration', 999695, 'items', jsonb_build_array(165, 166),
+       jsonb_build_object('migration', 999697, 'items', jsonb_build_array(165, 166),
          'can_execute', false),
-       'Migration 999695: project orchestration chain and PO/IPC payment milestones over the existing engines; can_execute hard false.'
+       'Migration 999697: project orchestration chain and PO/IPC payment milestones over the existing engines; can_execute hard false.'
 WHERE NOT EXISTS (SELECT 1 FROM public.audit_log
                    WHERE action = 'project_orchestration_payment_milestone_applied');
