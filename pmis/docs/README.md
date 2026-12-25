@@ -7,7 +7,7 @@ The product is an Enterprise Project Management (EPM) platform combining PMO gov
 | [`../../README.md`](../../README.md) | What the product is, features, how to run it. |
 | [`../../ARCHITECTURE.md`](../../ARCHITECTURE.md) | The system map: components, layers, data model, diagrams, counts. |
 | [`../HANDOVER.md`](../HANDOVER.md) | Current state and the reading order for implementers. |
-| [`../CHANGELOG.md`](../CHANGELOG.md) | Every change, newest first (Arabic). The record of what exists. |
+| [`../CHANGELOG.md`](../CHANGELOG.md) | Every change, newest first. The record of what exists. |
 | [`STATUS.md`](STATUS.md) | One row per tracked item: status (Done, In progress, Missing) and the pull requests carrying it. |
 
 ## Folders

@@ -43,14 +43,14 @@ flowchart TB
     nslack["Connect: Slack<br/>open #3883"]
     nzoom["Connect: Zoom<br/>merged"]
     ncalendar["Connect: Calendar sync<br/>open #3884"]
-    nsharepoint["Connect: SharePoint and OneDrive<br/>open #4302"]
+    nsharepoint["Connect: SharePoint and OneDrive<br/>merged"]
     njira["Jira sync and template import<br/>open #3908"]
     nerp["ERP template packs<br/>open #3790"]
     nmsproject["MS Project and P6 sync<br/>open #3886"]
-    nidentity["Single SSO stack: Entra, OIDC, SAML, SCIM<br/>open #4058"]
+    nidentity["Single SSO stack: Entra, OIDC, SAML, SCIM<br/>merged"]
     nai_providers["AI provider adapters<br/>open #4056"]
     nask["AI/Ask governance and cost caps<br/>merged"]
-    nmobile["Mobile signed release via App Marketplace<br/>open #4066"]
+    nmobile["Mobile signed release via App Marketplace<br/>merged"]
     nnotifications["Notifications central unit, retention and archive policy<br/>merged"]
     nsettings["Settings gateway, one owner per setting<br/>merged"]
     nsecure_payment["Secure payment, sealed keys, 3D Secure<br/>open #4067"]
@@ -105,14 +105,14 @@ flowchart TB
 | Connect, notifications, AI, settings | Connect: Slack | open | #3883 |
 | Connect, notifications, AI, settings | Connect: Zoom | merged | #4052 |
 | Connect, notifications, AI, settings | Connect: Calendar sync | open | #3884 |
-| Connect, notifications, AI, settings | Connect: SharePoint and OneDrive | open | #4302 |
+| Connect, notifications, AI, settings | Connect: SharePoint and OneDrive | merged | #4302 |
 | Connect, notifications, AI, settings | Jira sync and template import | open | #3908 |
 | Connect, notifications, AI, settings | ERP template packs | open | #3790 |
 | Connect, notifications, AI, settings | MS Project and P6 sync | open | #3886 |
-| Connect, notifications, AI, settings | Single SSO stack: Entra, OIDC, SAML, SCIM | open | #4058 |
+| Connect, notifications, AI, settings | Single SSO stack: Entra, OIDC, SAML, SCIM | merged | #4058 |
 | Connect, notifications, AI, settings | AI provider adapters | open | #4056 |
 | Connect, notifications, AI, settings | AI/Ask governance and cost caps | merged | - |
-| Connect, notifications, AI, settings | Mobile signed release via App Marketplace | open | #4066 |
+| Connect, notifications, AI, settings | Mobile signed release via App Marketplace | merged | #4066 |
 | Connect, notifications, AI, settings | Notifications central unit, retention and archive policy | merged | - |
 | Connect, notifications, AI, settings | Settings gateway, one owner per setting | merged | #3977 |
 | Connect, notifications, AI, settings | Secure payment, sealed keys, 3D Secure | open | #4067 |
@@ -139,4 +139,4 @@ flowchart TB
 | Platform and data | Behaviour tests, coverage, dead-code and giant-file gates | open | #3744 |
 | Platform and data | Unified packages, lockfiles and Dependabot coverage | open | #849 |
 
-Components: 53 (26 merged, 27 open).
+Components: 53 (29 merged, 24 open).

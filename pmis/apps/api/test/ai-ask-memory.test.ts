@@ -21,6 +21,8 @@ let aiUser: Actor;
 let otherAi: Actor;
 let admin: Actor;
 let server: Server;
+let askPresent = false;
+const ASK_ON = '{"enabled":true,"tier":"deterministic","audit_all":true,"confirm_query":true,"max_question_chars":2000,"daily_questions_per_user":0,"require_citations":true,"answer_language":"auto"}';
 
 const OFF_CFG = { access: 'off', provider: 'local', providers: { local: { endpoint_url: '', models: [], default_model: '', timeout_ms: 30000 }, external: { endpoint_url: '', models: [], default_model: '', timeout_ms: 30000 } }, external_allowed: false, fallback: true, features: { draft_text: false, summarize: false, nl_search: false, data_quality: false, doc_reading: false, ask: false, ask_memory: false, semantic_index: false }, per_user_daily: 30, global_daily: 2000, keep_text: false, redact: [], retention_days: 365 };
 
@@ -44,8 +46,10 @@ beforeAll(async () => {
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`;
   const cfg = { ...OFF_CFG, access: 'read', features: { ...OFF_CFG.features, ask: true, ask_memory: true }, providers: { ...OFF_CFG.providers, local: { endpoint_url: url, models: ['test-model'], default_model: 'test-model', timeout_ms: 30000 } } };
   await db.query(`UPDATE settings SET value = $1::jsonb WHERE key = 'ai.config'`, [JSON.stringify(cfg)]);
-  // POST /ai/ask follows the one Ask switch too (ask.features): on for this suite, restored after.
-  await db.query(`UPDATE settings SET value = '{"enabled":true,"tier":"deterministic","audit_all":true,"confirm_query":true,"max_question_chars":2000,"daily_questions_per_user":0,"require_citations":true,"answer_language":"auto"}'::jsonb WHERE key = 'ask.features'`).catch(() => undefined);
+  // POST /ai/ask also follows ask.features (99987): on for this suite, restored after.
+  const rows = await db.query(`SELECT value FROM settings WHERE key = 'ask.features'`).catch(() => ({ rows: [] as unknown[] }));
+  askPresent = rows.rows.length > 0;
+  if (askPresent) await db.query(`UPDATE settings SET value = $1::jsonb WHERE key = 'ask.features'`, [ASK_ON]).catch(() => undefined);
 });
 
 afterAll(async () => {
@@ -53,7 +57,7 @@ afterAll(async () => {
   await db.query(`DELETE FROM ai_ask_sessions`).catch(() => undefined);
   await db.query(`DELETE FROM ai_calls`).catch(() => undefined);
   await db.query(`UPDATE settings SET value = $1::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'ai.config'`, [JSON.stringify(OFF_CFG)]);
-  await db.query(`UPDATE settings SET value = '{"enabled":false}'::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'ask.features'`).catch(() => undefined);
+  if (askPresent) await db.query(`UPDATE settings SET value = '{"enabled":false}'::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'ask.features'`).catch(() => undefined);
   await new Promise((r) => server.close(r));
   await db.query(`SELECT pg_advisory_unlock(9734001)`).catch(() => undefined);
   await db.end();

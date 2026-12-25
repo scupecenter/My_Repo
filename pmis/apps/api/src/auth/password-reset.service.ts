@@ -96,6 +96,11 @@ export class PasswordResetService {
     const queued = await this.db.client.$transaction(async (tx) => {
       await applyContext(tx, ctx);
       return this.db.runIn(tx, async () => {
+        // Enforce SSO (9633, slice 2): a linked, enforced account gets no reset token and no
+        // mail; the answer stays the same accepted response as every other request.
+        const who = await this.db.tx.$queryRaw<{ user_id: string; b: boolean }[]>(Prisma.sql`
+          SELECT l.user_id::text AS user_id, sso_local_blocked(l.user_id) AS b FROM auth_local_lookup(${identifier}) l`);
+        if (who[0]?.b === true) return false;
         const rows = await this.db.tx.$queryRaw<{ user_id: string; email: string }[]>(Prisma.sql`
           SELECT user_id::text AS user_id, email FROM auth_pwreset_request(${identifier}::text, ${sha256Hex(token)}::text, ${ip && isIP(ip) ? ip : null}::inet)`);
         const row = rows[0];
@@ -149,6 +154,13 @@ export class PasswordResetService {
     const who = found[0];
     if (!who) {
       await this.syslog.write('warn', 'password_reset_failed', { reason: 'bad_link', ip }, undefined, requestId);
+      throw this.badLink();
+    }
+    // Enforce SSO: a link issued before enforcement was switched on dies with the same generic
+    // 422 as a wrong, used or expired link; the local password is not changed.
+    const blocked = await this.db.client.$queryRaw<{ b: boolean }[]>(Prisma.sql`SELECT sso_local_blocked(${who.user_id}::uuid) AS b`);
+    if (blocked[0]?.b === true) {
+      await this.syslog.write('warn', 'password_reset_failed', { reason: 'sso_enforced', ip }, who.user_id, requestId);
       throw this.badLink();
     }
     const errors = passwordPolicyErrors(body.data.new_password, { email: who.email, employeeId: who.employee_id?.trim() || null, phone: who.phone }, '/new_password');

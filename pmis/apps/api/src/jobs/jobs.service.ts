@@ -44,6 +44,7 @@ export interface DailyJobResult {
   noGrantNotices?: number;
   /** 0360 (A3): expiry radar notices (in-app only) written by this run */
   expiryNotices?: number;
+  assignmentLifecycleNotices?: number;
   /** 0362 (A9): approval digest notices written by this run */
   approvalDigests?: number;
   templateNotices?: number;
@@ -194,6 +195,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (noGrants > 0) result.noGrantNotices = noGrants;
         const expiring = await this.expiryRadar();
         if (expiring > 0) result.expiryNotices = expiring;
+        const assignmentLifecycle = await this.fieldAssignmentLifecycle();
+        if (assignmentLifecycle > 0) result.assignmentLifecycleNotices = assignmentLifecycle;
         const changed = await this.templateChanges();
         if (changed > 0) result.templateNotices = changed;
         const overdue = await this.checklistOverdue();
@@ -292,6 +295,11 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     // switches. Ordered, deduped, dead-letter visible (4297 + 4298).
     const bus = await this.automationEventBusTick();
     if (bus > 0) result.automationEventBus = bus;
+    // 99958 (OPS-03/OPS-02): saga due retries, stale compensations and
+    // overdue conflict reviews on the hourly step; its own registry row
+    // (automation_reliability) is seeded OFF, the activation lock.
+    const reliability = await this.automationReliabilityTick();
+    if (reliability > 0) result.automationReliability = reliability;
     return result;
   }
 
@@ -469,6 +477,27 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     if (n === null) {
       this.log.warn('automation event bus tick failed');
       await this.syslog.write('error', 'automation event bus tick failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 99958 (OPS-01..05): one hourly reliability tick (due saga retries,
+   * stale compensations, overdue conflict reviews; alerts only, the
+   * ledger doors own every state change). Seeded OFF. Never throws. */
+  private async automationReliabilityTick(): Promise<number> {
+    let n: number | null = 0;
+    const ran = await gated(this.db, 'automation_reliability', async () => {
+      n = await this.runs.run('automation_reliability', async (tx) => {
+        const r = await tx.$queryRaw<{ j: { due_retries?: number; stale_compensations?: number; overdue_reviews?: number } }[]>`SELECT automation_reliability_tick() AS j`;
+        const j = r[0]?.j ?? {};
+        return Number(j.due_retries ?? 0) + Number(j.stale_compensations ?? 0) + Number(j.overdue_reviews ?? 0);
+      });
+    }, (code) => this.jobEnabled(code));
+    if (!ran) return 0;
+    if (n === null) {
+      this.log.warn('automation reliability tick failed');
+      await this.syslog.write('error', 'automation reliability tick failed', {});
       return 0;
     }
     return n;
@@ -713,6 +742,18 @@ Open the app or reply to this email to answer.
     if (n === null) {
       this.log.warn('expiry radar failed');
       await this.syslog.write('error', 'expiry radar failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 999641: field assignment renewal/closure automation (warn period in Settings > field_assignments.lifecycle). */
+  private async fieldAssignmentLifecycle(): Promise<number> {
+    if (!(await this.jobEnabled('field_assignment_lifecycle'))) return 0;
+    const n = await this.runs.run('field_assignment_lifecycle', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT field_assignment_lifecycle_tick() AS n`)[0]?.n ?? 0));
+    if (n === null) {
+      this.log.warn('field assignment lifecycle failed');
+      await this.syslog.write('error', 'field assignment lifecycle failed', {});
       return 0;
     }
     return n;

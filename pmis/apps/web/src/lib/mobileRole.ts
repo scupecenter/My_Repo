@@ -109,9 +109,24 @@ export function mobileRoleCandidates(person: MobileRolePerson | undefined): Mobi
   for (const [code, role] of EXACT_ROLE_INTERFACE) {
     if (codes.includes(code) && !exact.includes(role)) exact.push(role);
   }
-  // An agreed code decides alone: heuristics never add another interface
-  // a person could fall through into when theirs is disabled.
-  if (exact.length) return exact;
+  if (exact.length) {
+    // An agreed code decides the interface, and heuristics never widen it:
+    // a contractor identity stays isolated, and no narrower exact role is
+    // ever offered a wider interface. The one fall-through is downwards:
+    // an executive who also holds review/approve authority over approvals
+    // may use the narrower reviewer interface while the executive one is
+    // disabled, instead of being forced into an unrelated interface.
+    if (exact.includes('executive') && !exact.includes('contractor')) {
+      const lv = levels(person);
+      const decides = lv.has('review') || lv.has('approve') ||
+        (person.effective?.grants ?? []).some(
+          (g) => g.action === 'review' || g.action === 'approve');
+      if (decides && navOf(person).has('approvals') && !exact.includes('reviewer')) {
+        exact.push('reviewer');
+      }
+    }
+    return exact;
+  }
   const has = (...needles: string[]) => codes.some((c) => needles.some((n) => c.includes(n)));
   // A contractor/vendor role is isolated to the read-only portal interface,
   // exactly like a guest, even when the account is not a guest account.

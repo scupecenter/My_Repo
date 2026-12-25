@@ -520,9 +520,18 @@ describe('connect mobile server (9732)', () => {
       ]);
       for (const r of rows.rows as { subject: Record<string, unknown> }[]) {
         // IDs only: no payload, title or token ever reaches the Outbox.
+        // The one intake (automation_emit_event) stamps its envelope
+        // (origin_actor/actor/correlation_id/hop_depth/max_hop_depth) on
+        // every event subject; those five keys are the intake's, and every
+        // other key the mobile emission itself carries is event_name or
+        // an *_id identifier.
         expect(JSON.stringify(r.subject)).not.toContain('SECRET');
-        expect(Object.keys(r.subject).every(
-          (k) => k === 'event_name' || k.endsWith('_id'))).toBe(true);
+        const envelope = new Set([
+          'origin_actor', 'actor', 'correlation_id', 'hop_depth', 'max_hop_depth',
+        ]);
+        expect(Object.keys(r.subject).filter(
+          (k) => !envelope.has(k) && k !== 'event_name' && !k.endsWith('_id'),
+        )).toEqual([]);
       }
       // The kill switch locks the session: one locked row per session.
       await setMobile({ settings: { killSwitch: true } });

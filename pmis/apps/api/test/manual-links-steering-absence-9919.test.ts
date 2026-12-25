@@ -2,7 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { randomBytes } from 'node:crypto';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { beginAs, loggedIn, makeAdmin, makeUser, startApp, superDb } from './helpers';
+import { beginAs, loggedIn, makeAdmin, makeUser, notificationSettingsLock, releaseNotificationSettingsLock, startApp, superDb } from './helpers';
 import { actor, addAssignment } from './wf-helpers';
 
 /**
@@ -19,6 +19,7 @@ const PREFIX = `m9919${randomBytes(3).toString('hex')}`;
 type J = Record<string, any>;
 let app: NestExpressApplication;
 let db: PgClient;
+let settingsLock: PgClient;
 let adminId: string;
 let api: Awaited<ReturnType<typeof loggedIn>>;
 type AbsencePerson = { user: { id: string } };
@@ -77,18 +78,31 @@ async function absencePerson(level: 'entry' | 'approve'): Promise<AbsencePerson>
  * load to move on; any other status, and a 500 that survives every attempt,
  * is stored and asserted exactly as before. No timeout is raised and no
  * assertion is dropped or softened.
+ *
+ * The two recordings below are independent -- different absent people,
+ * delegates and windows -- so they run concurrently. Retrying them one
+ * after the other cannot fit the hook budget it is meant to survive: two
+ * recordings of three 30 s transaction timeouts plus the pauses need up to
+ * 210 s inside the 120 s hook (run 51619009880 timed the hook out at this
+ * beforeAll). Concurrently the same bounded retries need up to 93 s, which
+ * leaves the rest of the hook for the people and the stand-in map above.
  */
 async function recordAbsence(body: Record<string, unknown>): Promise<CreatedAbsence> {
   let last: CreatedAbsence | undefined;
   for (let attempt = 1; attempt <= 3; attempt++) {
     last = await api.call('post', '/absences', body);
     if (last.status !== 500) return last;
-    if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, 5000 * attempt));
+    if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, 1000 * attempt));
   }
   return last as CreatedAbsence;
 }
 
 beforeAll(async () => {
+  // Recording an absence emits its absence_alert notices through the central
+  // notifications unit, which reads the shared notification settings other
+  // suites switch under this lock (see helpers): join the same serialisation
+  // so a parallel suite's switched settings cannot land inside the recording.
+  settingsLock = await notificationSettingsLock();
   app = await startApp();
   db = await superDb();
   const admin = await makeAdmin(db);
@@ -96,9 +110,28 @@ beforeAll(async () => {
   api = await loggedIn(app, admin);
   absencePair = { absent: await absencePerson('entry'), delegate: await absencePerson('approve') };
   expiryPair = { absent: await absencePerson('entry'), delegate: await absencePerson('approve') };
+  // Pin the whole absence.delegation value, not only the stand-in map:
+  // parallel suites share this settings row and save other fields of the
+  // key through the settings doors (scope, module_codes, region_mode,
+  // region_codes), and a value left behind by one of them decides the
+  // grants and regions of the delegation created here -- a module or
+  // region code that does not exist makes the delegation insert fail
+  // inside the absence trigger, so POST /absences answers 500 (runs
+  // 51591607811, 51591812136, 51612371676). The seeded shape with only
+  // this file's stand-ins added is what the assertions below prove;
+  // afterAll restores the seeded value exactly.
   await db.query(
-    `UPDATE settings SET value = jsonb_set(value, '{standins}', jsonb_build_object($1::text, $2::text, $3::text, $4::text))
-      WHERE key = 'absence.delegation'`,
+    `INSERT INTO settings (key, value, description, updated_at)
+     VALUES ('absence.delegation',
+       jsonb_build_object('enabled', true, 'delegate_source', 'lead',
+         'fixed_delegate_user_id', NULL,
+         'standins', jsonb_build_object($1::text, $2::text, $3::text, $4::text),
+         'scope', 'approvals', 'module_codes', '[]'::jsonb, 'grants', '[]'::jsonb,
+         'region_mode', 'user_regions', 'region_codes', '[]'::jsonb,
+         'allow_redelegate', false, 'notify_created', true,
+         'notify_cancelled', true, 'notify_expired', true, 'version', 0),
+       'Absence approval delegation (migration 9919).', now())
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`,
     [absencePair.absent.user.id, absencePair.delegate.user.id, expiryPair.absent.user.id, expiryPair.delegate.user.id]);
   const today = (await db.query('SELECT cal_today()::text AS d')).rows[0].d as string;
   const addDays = (n: number): string => {
@@ -106,19 +139,26 @@ beforeAll(async () => {
     d.setUTCDate(d.getUTCDate() + n);
     return d.toISOString().slice(0, 10);
   };
-  absenceCreated = await recordAbsence({
-    user_id: absencePair.absent.user.id, kind: 'annual', from_date: addDays(10), to_date: addDays(12),
-  });
-  expiryCreated = await recordAbsence({
-    user_id: expiryPair.absent.user.id, kind: 'annual', from_date: '2020-01-06', to_date: '2020-01-07',
-  });
-});
+  [absenceCreated, expiryCreated] = await Promise.all([
+    recordAbsence({
+      user_id: absencePair.absent.user.id, kind: 'annual', from_date: addDays(10), to_date: addDays(12),
+    }),
+    recordAbsence({
+      user_id: expiryPair.absent.user.id, kind: 'annual', from_date: '2020-01-06', to_date: '2020-01-07',
+    }),
+  ]);
+}, 600_000);   // waiting for the notification-settings lock can outlast the 120 s hook timeout
 afterAll(async () => {
-  // leave the shared settings exactly as seeded
+  // leave the shared settings exactly as seeded (9919)
   await db.query(
-    `UPDATE settings SET value = value || '{"standins":{}}'::jsonb WHERE key = 'absence.delegation'`);
+    `INSERT INTO settings (key, value, description, updated_at)
+     VALUES ('absence.delegation',
+       '{"enabled":true,"delegate_source":"lead","fixed_delegate_user_id":null,"standins":{},"scope":"approvals","module_codes":[],"grants":[],"region_mode":"user_regions","region_codes":[],"allow_redelegate":false,"notify_created":true,"notify_cancelled":true,"notify_expired":true,"version":0}'::jsonb,
+       'Absence approval delegation (migration 9919).', now())
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`);
   await db.end();
   await app.close();
+  await releaseNotificationSettingsLock(settingsLock);
 });
 
 async function registerRecord(title: string): Promise<string> {

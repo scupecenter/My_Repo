@@ -42,3 +42,25 @@ export const useAcceptInvitation = (token: string) =>
     gcTime: 0,
     mutationFn: (body) => api.post<InvitationAccepted>(`/invitations/${encodeURIComponent(token)}/accept`, { body }),
   });
+
+export type InvitationDomains = S['InvitationDomains'];
+
+/** Card 17: allowed invitation domains + activation state (`GET /users/invitations/domains`). */
+export const useInvitationDomains = () =>
+  useQuery({ queryKey: ['invitation-domains'], queryFn: () => api.get<InvitationDomains>('/users/invitations/domains') });
+
+export function useSetInvitationDomains() {
+  const qc = useQueryClient();
+  return useMutation<InvitationDomains, ApiError, { domains: string[]; reason: string; version: number }>({
+    mutationFn: ({ domains, reason, version }) =>
+      api.put<InvitationDomains>('/users/invitations/domains', { version, body: { domains, reason } }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['invitation-domains'] }); },
+  });
+}
+
+/** The activation test: would this address be invited under the saved domain list? */
+export function useTestInvitationDomain() {
+  return useMutation<{ email: string; allowed: boolean; enabled: boolean; domains: string[] }, ApiError, { email: string }>({
+    mutationFn: (body) => api.post('/users/invitations/domains/test', { body }),
+  });
+}

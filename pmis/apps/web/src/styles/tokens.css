@@ -998,3 +998,18 @@
   --surface-cell-pad-block:14px; --surface-cell-pad-inline:16px;
   --surface-font-size:var(--text-base);
 }
+
+/* 147: the last solid colours that lived outside this file, as semantic tokens with
+   their exact former values (no visual change). Print palette: paper output is
+   black-on-white in both themes, so these never flip with the theme or a design.
+   The v3 shadow names are distinct from the design shadow scale above, whose
+   extra-large step is a different, theme-aware value. */
+:root{
+  --print-paper:#fff; --print-ink:#111; --print-ink-2:#333; --print-ink-3:#444;
+  --print-ink-4:#555; --print-line:#999; --print-line-2:#888; --print-line-3:#666; --print-black:#000;
+  --shadow-v3-xl:0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+  --shadow-v3-2xl:0 25px 50px -12px rgb(0 0 0 / 0.25);
+  --drop-shadow-v3-sm:0 1px 2px rgb(0 0 0 / 0.05);
+  --auth-brand-art:rgba(255,255,255,.28);
+  --sui-switch-thumb-shadow:0 1px 2px rgb(0 0 0 / 0.25);
+}

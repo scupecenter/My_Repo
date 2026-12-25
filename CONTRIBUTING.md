@@ -28,9 +28,9 @@ Updating a server and recovering from a failed migration are in [`pmis/docs/ops/
 
 ## CI
 
-GitHub branch protection on `main` requires nine status checks: OpenAPI contract lint, Installer scripts, API, Web, SAST, Dependencies, IaC (report only), Secrets, and RLS coverage.
+GitHub branch protection on `main` requires exactly eight status checks (measured live on 2026-12-25): `OpenAPI contract lint`, `Installer scripts (syntax and shellcheck)`, `API (typecheck, lint, build, tests on PostgreSQL 16)`, `Web (typecheck, lint, unit tests, build, Playwright e2e)`, `SAST (semgrep)`, `Dependencies (grype)`, `Secrets (gitleaks)` and `RLS coverage`. IaC (checkov) is report only and is not a required check; the other quality and security gates run on pushes to `main` and nightly, as recorded in [`.github/BRANCH_PROTECTION.md`](.github/BRANCH_PROTECTION.md).
 
-The [CI workflow](.github/workflows/ci.yml) also runs a Changed areas job. Changed areas decides whether the API and Web jobs are needed for a pull request; GitHub counts a skipped job as passing for its required check. RLS coverage is one of the nine required status checks in branch protection. See [`pmis/infra/README.md`](pmis/infra/README.md) for local commands.
+The [CI workflow](.github/workflows/ci.yml) also runs a Changed areas job. Changed areas decides whether the API and Web jobs are needed for a pull request; GitHub counts a skipped job as passing for its required check. RLS coverage is one of the eight required status checks in branch protection. See [`pmis/infra/README.md`](pmis/infra/README.md) for local commands.
 
 ## Reporting a problem
 
