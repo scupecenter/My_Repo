@@ -103,3 +103,25 @@ describe('4224 grid_power pr parity behaviour', () => {
     for (const x of q.rows) expect(x).toEqual({ lf: 'procurement_record_id', sf: 'true' });
   });
 });
+
+/** G-B13/G-B14 remainder of #3103 (migration 999995): execution gate, pick adoption, ready-notify. */
+const sql995 = readFileSync(join(__dirname, '../../../db/sql/999995_grid_power_pr_execution_pick_notify.sql'), 'utf8');
+const mirror995 = readFileSync(join(__dirname, '../prisma/migrations/999995_grid_power_pr_execution_pick_notify/migration.sql'), 'utf8');
+describe('999995 grid power execution gate, pick adoption and ready-notify', () => {
+  it('is mirrored, adds no row trigger and checks every patch anchor', () => {
+    expect(mirror995).toBe(sql995);
+    expect(sql995).not.toMatch(/CREATE TRIGGER/);
+    expect((sql995.match(/expected one anchor/g) ?? []).length).toBeGreaterThanOrEqual(5);
+  });
+  it('gates execution on the named requests only, at submit and at final approval', () => {
+    expect(sql995).toContain('no_approved_grid_power_pr');
+    expect(sql995).toContain("IF r.register_key = 'grid_power' THEN RETURN public.grid_power_pr_gate(r.id, r.data, r.site_id); END IF;");
+    expect(sql995).toContain('cardinality(links) = 0');
+  });
+  it('adopts a valid pick for both registers and notifies the naming row holders', () => {
+    expect(sql995).toContain("p2.data ->> ''scope'' = ''OPTICAL_FIBER''");
+    expect(sql995).toContain("p2.data ->> 'scope' = 'GRID_POWER'");
+    expect(sql995).toContain('proc_grid_power_ready_notify');
+    expect(sql995).toContain("reg_entry_holders('grid_power', p_new.region_id)");
+  });
+});
