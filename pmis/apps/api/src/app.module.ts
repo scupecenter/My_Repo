@@ -42,7 +42,7 @@ import { AsBuiltItemsService } from './warehouse/as-built-items.service';
 import { AsBuiltItemsController, NumberSequencesController, WarehouseController } from './warehouse/warehouse.controller';
 import { WarehouseService } from './warehouse/warehouse.service';
 import { WarehouseLotsController } from './warehouse/warehouse-lots.controller';
-import { QrLabelsController } from './qr/qr-labels.controller'; // 99968 QR labels (item 178)
+import { QrLabelsController } from './settings/qr-labels.controller'; // 99968 QR labels (item 178)
 import { WarehouseLotsService } from './warehouse/warehouse-lots.service';
 import { QrLabelsService } from './qr/qr-labels.service'; // 99968
 import { MaterialsFlowService } from './warehouse/materials-flow.service';

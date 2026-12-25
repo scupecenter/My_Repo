@@ -5,7 +5,7 @@ import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { problems } from '../common/problem';
 import { uuidSchema } from '../common/zod';
-import { QrLabelsService } from './qr-labels.service';
+import { QrLabelsService } from '../qr/qr-labels.service';
 
 /** QR labels (Master item 178, migration 99968): off by default, token never grants access. */
 @Controller()
