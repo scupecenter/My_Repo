@@ -4,6 +4,7 @@ info:
   version: 0.15.999711
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.999693 (2026-12-25, migration 999693, mirror `db/sql/999693_ai_registry_citations_eval.sql`): AI registry + citations + eval enforcement (item 81, decision 551) folded into the #4268 Single AI Gateway carrier, can_execute=false hard with no auto-execution (items 130-131), external parties refused on every Ask door, and portfolio scope on all three Ask doors (`context.portfolio_id` on POST /ask and POST /ai/ask, `portfolio_id` on POST /connect/ask/questions and POST /ai/ask/connect-thread): portfolio membership checked server-side before anything runs (403 for a non-member), only that portfolio projects records are read or cited, global kinds excluded, deterministic engines never run under the scope, and the ask_query audit row plus the ai_calls stamp carry portfolio_id. New paths: `GET /settings/ai/registry81`, `GET /settings/ai/runs/{id}/links`, `GET /settings/ai/review-flags`, `POST /settings/ai/review-flags/{id}/resolve`. Flag OFF by default, admin only, additive.
     - 0.15.999711 (2026-12-24, migration 999711): centralization items 66-68 de-mix, Field mode server validation, acceptance isolation. New `GET /registers/field_assignments/records/{record_id}/readiness` (the 999641 register's readiness; the Procurement route stays for legacy assignments).
     - 0.15.999641 (2026-12-24, migration 999641, mirror `db/sql/999641_field_assignments_centralization.sql`): field assignments separated from Procurement into site-scoped `field_assignments` register, bookings site/project-scoped vehicles global, custody by project, unified Outbox + lifecycle.
     - 0.15.12701 (2026-12-23, migration 12701, mirror `db/sql/12701_auto02_04_automation_suite.sql`): AUTO-02 predictive SLA alerts (configurable lead hours, default 48/24, PTW/HSE/DLP/PMO-gate sources, existing Teams/Slack/in-app channels, signed single-use one-tap approval), AUTO-03 zero-touch signed compliance PDF packs on committee/stage-gate/project-closure decisions (minutes, attendance, decision, approval chain, audit), AUTO-04 nightly PMIS/ERP/Jira reconciliation reported only on difference. All off by default, settings in Settings > Alerts > Automation suite, Jira token sealed write-only. Additive.
@@ -9818,6 +9819,7 @@ paths:
                     period: { type: [string, 'null'], maxLength: 60 }
                     locale: { type: string, maxLength: 10 }
                     project_id: { type: string, format: uuid, description: 'PMO39 project scope: the caller must be a member of this project (or a System Admin) and only that project records are read or cited; global records are excluded and the deterministic portfolio engines never run under a scope. 403 for a non-member.' }
+                    portfolio_id: { type: string, format: uuid, description: 'Portfolio scope: the caller must be a member of this portfolio (or a System Admin) and only that portfolio projects records are read or cited; global records are excluded, the deterministic engines never run under a scope, and the audit row carries portfolio_id. 403 for a non-member.' }
                 history:
                   type: array
                   maxItems: 40
@@ -12420,6 +12422,7 @@ paths:
                 thread_id: { type: [string, 'null'], format: uuid }
                 question: { type: string, minLength: 1, maxLength: 4000 }
                 project_id: { type: string, format: uuid, description: 'PMO39 project scope, as on POST /ask: membership checked before queueing (403 for a non-member) and the answer reads only that project records.' }
+                portfolio_id: { type: string, format: uuid, description: 'Portfolio scope, as on POST /ask: membership checked before queueing (403 for a non-member), the answer reads only that portfolio projects records, and the audit rows carry portfolio_id.' }
       responses:
         '200':
           description: The queued question.
@@ -30266,6 +30269,53 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/ai/registry81:
+    get:
+      operationId: getAiRegistry81State
+      summary: AI registry/citations/eval posture and settings (admin, flag OFF by default)
+      description: Decision 551 posture (can_read, can_review and can_draft true; can_execute false and HITL mandatory, never a setting) plus the live ai.registry_citations_eval settings and their validation. Admin of `ai` view.
+      tags: [Settings]
+      responses:
+        '200': { description: The posture and settings., content: { application/json: { schema: { type: object, required: [posture, settings, validation], properties: { posture: { type: object, required: [can_read, can_review, can_draft, can_execute, hitl_required], properties: { can_read: { type: boolean, const: true }, can_review: { type: boolean, const: true }, can_draft: { type: boolean, const: true }, can_execute: { type: boolean, const: false }, hitl_required: { type: boolean, const: true } } }, settings: { type: object, required: [enabled, citation_mode, require_citations, min_citations, freshness_max_age_days, block_stale_citations, eval_min_pass_rate, eval_category_min, eval_regression_drop, rollback_on_regression, feedback_window_days, posture], properties: { enabled: { type: boolean }, citation_mode: { type: string, enum: [reject, flag] }, require_citations: { type: boolean }, min_citations: { type: integer }, freshness_max_age_days: { type: integer }, block_stale_citations: { type: boolean }, eval_min_pass_rate: { type: number }, eval_category_min: { type: object, additionalProperties: { type: number } }, eval_regression_drop: { type: number }, rollback_on_regression: { type: boolean }, feedback_window_days: { type: integer }, posture: { type: object } } }, validation: { type: array, items: { type: string } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /settings/ai/runs/{id}/links:
+    get:
+      operationId: getAiRunLinks
+      summary: One AI run with cited records, HITL approvals, review flags and audit (admin)
+      description: The run owner or an admin of `ai` edit only, enforced inside ai81_run_links; anyone else answers 404. Cited records carry the origin link confirmed as the caller.
+      tags: [Settings]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: The run and everything linked to it., content: { application/json: { schema: { type: object, required: [run, cited_records, hitl_approvals, review_flags, audit_log], properties: { run: { type: object }, cited_records: { type: array, items: { type: object } }, hitl_approvals: { type: array, items: { type: object } }, review_flags: { type: array, items: { type: object } }, audit_log: { type: array, items: { type: object } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /settings/ai/review-flags:
+    get:
+      operationId: getAiReviewFlags
+      summary: Open AI citation review queue (admin)
+      description: Uncited, fabricated or stale answers flagged for human review while citation_mode is flag. Admin of `ai` edit.
+      tags: [Settings]
+      responses:
+        '200': { description: The open queue., content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { type: object } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /settings/ai/review-flags/{id}/resolve:
+    post:
+      operationId: resolveAiReviewFlag
+      summary: Resolve one AI citation review flag (admin)
+      description: Records the human resolution of a flagged answer; executes nothing (can_execute=false). Admin of `ai` edit.
+      tags: [Settings]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: false, content: { application/json: { schema: { type: object, properties: { resolution: { type: string, maxLength: 1000 } } } } } }
+      responses:
+        '200': { description: Resolved., content: { application/json: { schema: { type: object } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /settings/ai/knowledge:
     get:
       operationId: getAiKnowledgeStatus
@@ -30454,7 +30504,7 @@ paths:
       summary: Ask a free-form question over records of the AI record reader (0.15.9588, citations spec)
       description: 'The free-form ask on the reader layer. With records (up to the record cap) the answer is about exactly those anchor records - the Ask about this record button sends them; without records the question''s significant words (4+ letters, at most 5) are the text filter across the five kinds (a per-kind share of the cap). Every record is read as the caller through the reader: row security is the gate, masked field codes are omitted, a hidden or missing record is silently dropped, never revealed. The answer cites the records it read; an answer built on no records says so plainly. Audited as an ai_calls row (feature ask, its own switch in ai.config, default off). Needs the ai view right and a mode that is not off.'
       tags: [AI]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [question], properties: { question: { type: string, minLength: 1, maxLength: 2000 }, session_id: { type: string, format: uuid, description: '0.15.9734: continue this ask session (needs the ask_memory switch); without it the ask is stateless. The last 10 turns (6000 characters at most, oldest dropped first) are prepended to the prompt; the turn is stored on success.' }, context: { type: object, description: 'AI-02/ASK/QAL-03 structured context envelope {surface, selection[{kind,id}], filters, period{from,to}, language, project_id}; PMO39: project_id scopes the question to one project the caller is a member of (403 otherwise) and only that project records are read or cited, global kinds excluded; the server validates it, caps the selection by ai.config memory.context_max_selection and re-reads every selected record as the caller - forged or hidden ids never enter the state, plan or prompt. Filters and period narrow the records read and stay visible in the bundle state.', additionalProperties: true }, clarification_answer: { type: string, maxLength: 64, description: 'ASK-03: the chosen clarification option id; recorded in the visible state.' }, records: { type: array, minItems: 1, maxItems: 10000, description: 'Anchor records; more than the record cap in force is 422 naming the cap.', items: { type: object, required: [kind, id], properties: { kind: { type: string, enum: [register-record, task, document, company, warehouse-item] }, id: { type: string, maxLength: 64 } } } } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [question], properties: { question: { type: string, minLength: 1, maxLength: 2000 }, session_id: { type: string, format: uuid, description: '0.15.9734: continue this ask session (needs the ask_memory switch); without it the ask is stateless. The last 10 turns (6000 characters at most, oldest dropped first) are prepended to the prompt; the turn is stored on success.' }, context: { type: object, description: 'AI-02/ASK/QAL-03 structured context envelope {surface, selection[{kind,id}], filters, period{from,to}, language, project_id, portfolio_id}; PMO39: project_id scopes the question to one project the caller is a member of (403 otherwise) and only that project records are read or cited, global kinds excluded; portfolio_id scopes it to one portfolio the caller is a member of (403 otherwise) and only that portfolio projects records are read or cited, global kinds excluded, the audit row and ai_calls stamp carry portfolio_id; the server validates it, caps the selection by ai.config memory.context_max_selection and re-reads every selected record as the caller - forged or hidden ids never enter the state, plan or prompt. Filters and period narrow the records read and stay visible in the bundle state.', additionalProperties: true }, clarification_answer: { type: string, maxLength: 64, description: 'ASK-03: the chosen clarification option id; recorded in the visible state.' }, records: { type: array, minItems: 1, maxItems: 10000, description: 'Anchor records; more than the record cap in force is 422 naming the cap.', items: { type: object, required: [kind, id], properties: { kind: { type: string, enum: [register-record, task, document, company, warehouse-item] }, id: { type: string, maxLength: 64 } } } } } } } } }
       responses:
         '200': { description: 'The answer, the records it read and the unified INT-02 bundle (table, chart, openable citations, query plan, QC warnings, clarification, proposed actions, execution status, visible state). An ambiguous question answers needs_clarification with options and no model call (id null).', content: { application/json: { schema: { $ref: '#/components/schemas/AiAskAnswer' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -30673,7 +30723,7 @@ paths:
       summary: Answer a queued Connect Ask thread through the one AI engine (0.15.9937)
       description: 'The Connect Ask surface is a consumer of the one Ask answer path: the question is answered exactly as POST /ask (read as the caller, citations verified, audited, ask switch and settings enforced) and the answer is written through the surface answer door (ask_answer_write) with labelled citations. Guarded: while the Connect Ask surface has not merged the answer is 200 written false reason connect_ask_surface_not_merged, and an answer built on no record read is never written (written false reason no_citations, the door refuses citation-less answers by design); the queued question itself is never failed by this bridge. Needs the ai view right and a mode that is not off.'
       tags: [AI]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [thread_id, question], properties: { thread_id: { type: string, format: uuid }, question: { type: string, minLength: 1, maxLength: 2000 } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [thread_id, question], properties: { thread_id: { type: string, format: uuid }, question: { type: string, minLength: 1, maxLength: 2000 }, project_id: { type: string, format: uuid, description: 'PMO39 project scope: membership checked before the bridge (403 for a non-member).' }, portfolio_id: { type: string, format: uuid, description: 'Portfolio scope: membership checked before the bridge (403 for a non-member); audit rows carry portfolio_id.' } } } } } }
       responses:
         '200': { description: 'Whether the answer was written into the Connect Ask thread; written false carries the reason (no_citations or connect_ask_surface_not_merged) and written true carries the answer message id.', content: { application/json: { schema: { type: object, required: [written], properties: { written: { type: boolean }, reason: { type: string, enum: [no_citations, connect_ask_surface_not_merged] }, id: { type: string, format: uuid } } } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }

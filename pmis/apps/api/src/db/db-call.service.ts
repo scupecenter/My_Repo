@@ -6,7 +6,7 @@ import { ProblemException } from '../common/problem';
 import { applyContext, jobContext } from '../common/context';
 import { DbService } from './db.service';
 import type { Tx } from './tx';
-import { assertAskProjectMember, type AskProjectScopedRecord } from '../ask/ask-contract';
+import { assertAskInternalCaller, assertAskProjectMember, type AskProjectScopedRecord } from '../ask/ask-contract';
 
 /**
  * The one SQL door: a definer-function call inside a savepoint, so a database
@@ -279,4 +279,59 @@ export async function askProjectRecordKeys(
   if (!records.length) return new Set();
   const rows = await tx.$queryRaw<{ k: string }[]>(askProjectScopeQuery(projectId, records.map((r) => r.id)));
   return new Set(rows.map((r) => r.k));
+}
+
+/**
+ * Item 131 external isolation, resolved server-side on the request
+ * transaction: the caller's active role assignments plus the guest flags
+ * the session already proved. Every Ask door runs this FIRST -- before
+ * queueing, clarification, deterministic engines, record reads or model
+ * calls -- so a contractor/vendor/guest never reaches any of them.
+ * Fail-closed: a caller with no resolvable actor is refused.
+ */
+export async function assertAskCallerInternal(
+  tx: AskProjectQueryTx,
+  auth: AuthContext,
+): Promise<void> {
+  if (auth.state?.guest || auth.state?.externalGuest) assertAskInternalCaller(['guest_access']);
+  const rows = await tx.$queryRaw<{ roles: string[] | null; actor: string | null }[]>(Prisma.sql`
+    SELECT public.app_actor()::text AS actor,
+      ARRAY(SELECT DISTINCT r.code FROM public.user_role_assignments a
+        JOIN public.roles r ON r.id = a.role_id
+        WHERE a.user_id = public.app_actor() AND a.valid_from <= now()
+          AND (a.valid_to IS NULL OR a.valid_to > now()) ORDER BY 1) AS roles`);
+  if (!rows[0]?.actor) assertAskInternalCaller(['external']);
+  assertAskInternalCaller(rows[0]?.roles ?? []);
+}
+
+/**
+ * Item 131 portfolio scope for one Ask request, resolved and isolated by
+ * the ask_portfolio_scope definer door (999694): a named portfolio needs
+ * portfolio membership (or System Admin); a named project needs project
+ * membership and yields its one portfolio (null while unassigned); both
+ * named must agree. Unscoped questions resolve to null without a call.
+ * The result rides every audit row of the request.
+ */
+export async function resolveAskPortfolioId(
+  tx: AskProjectQueryTx,
+  scope: { project_id?: string; portfolio_id?: string },
+): Promise<string | null> {
+  if (!scope.project_id && !scope.portfolio_id) return null;
+  const rows = await tx.$queryRaw<{ portfolio_id: string | null }[]>(Prisma.sql`
+    SELECT public.ask_portfolio_scope(${scope.project_id ?? null}::uuid, ${scope.portfolio_id ?? null}::uuid)::text AS portfolio_id`);
+  return rows[0]?.portfolio_id ?? null;
+}
+
+/** Item 131: the `source:id` keys of these records that belong to the
+ * portfolio, from the ask_portfolio_record_keys definer door (999694),
+ * which re-proves portfolio membership for the signed-in actor. */
+export async function askPortfolioRecordKeys(
+  tx: AskProjectQueryTx,
+  portfolioId: string,
+  records: readonly AskProjectScopedRecord[],
+): Promise<Set<string>> {
+  if (!records.length) return new Set();
+  const rows = await tx.$queryRaw<{ k: string[] | null }[]>(Prisma.sql`
+    SELECT public.ask_portfolio_record_keys(${portfolioId}::uuid, ${records.map((r) => r.id)}::text[]) AS k`);
+  return new Set(rows[0]?.k ?? []);
 }

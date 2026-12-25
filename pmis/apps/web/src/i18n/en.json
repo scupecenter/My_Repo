@@ -18976,6 +18976,7 @@
     "platform_classification": "Classification / residency / no-training",
     "platform_no_training": "No training on customer data",
     "platform_class_default": "Default classification",
+    "platform_privacy_mode": "Privacy mode (cloud_allowed / local_only / disabled)",
     "platform_class_max_external": "Highest classification allowed externally",
     "platform_citations": "Citations and query plan",
     "platform_cite_every_number": "Cite every number",
