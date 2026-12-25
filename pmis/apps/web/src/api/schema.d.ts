@@ -26797,6 +26797,134 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/qr-labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getQrLabels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/qr-labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getQrLabelsSettings"];
+        put: operations["putQrLabelsSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/qr-labels/ensure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ensureQrLabel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/qr-labels/print-batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["printQrLabels"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/qr-labels/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["resolveQrLabel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/qr-labels/{id}/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["rotateQrLabel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/qr-labels/{id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["revokeQrLabel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/qr-labels/{id}/scans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listQrLabelScans"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/fleet/availability": {
         parameters: {
             query?: never;
@@ -53516,6 +53644,93 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        QrEntityType: "site" | "warehouse_lot" | "warehouse_serial" | "tools_equipment" | "vehicle" | "as_built" | "deliverables";
+        QrLabelSize: "small" | "medium" | "large" | "thermal_58" | "thermal_80";
+        QrLabelsView: {
+            enabled: boolean;
+            entities: components["schemas"]["QrEntityType"][];
+            label_size: components["schemas"]["QrLabelSize"];
+            include_name: boolean;
+            allow_offline_scan_cache: boolean;
+        };
+        QrLabelsSettings: components["schemas"]["QrLabelsView"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at: string | null;
+            updated_by: {
+                /** Format: uuid */
+                id: string;
+                display_name: string;
+            } | null;
+        };
+        QrLabelsSettingsInput: components["schemas"]["QrLabelsView"] & {
+            reason: string;
+        };
+        QrLabelEnsureInput: {
+            entity_type: components["schemas"]["QrEntityType"];
+            /** Format: uuid */
+            entity_id: string;
+        };
+        QrLabel: {
+            /** Format: uuid */
+            id: string;
+            entity_type: components["schemas"]["QrEntityType"];
+            entity_id: string;
+            code: string;
+            name: string | null;
+            name_ar: string | null;
+            /** Format: uuid */
+            project_id: string | null;
+            /** @enum {string} */
+            status: "active" | "revoked";
+            generation: number;
+            label_size: components["schemas"]["QrLabelSize"];
+            include_name: boolean;
+            /** @description Only for the authorised ensure/print doors; never on resolve. */
+            scan_path: string | null;
+            target_path: string;
+            created?: boolean;
+        };
+        QrLabelPrintInput: {
+            items: components["schemas"]["QrLabelEnsureInput"][];
+            /** @default sheet */
+            format?: "sheet" | "pdf" | "thermal_58" | "thermal_80";
+        };
+        QrLabelPrintResult: {
+            /** @enum {string} */
+            format: "sheet" | "pdf" | "thermal_58" | "thermal_80";
+            label_size: components["schemas"]["QrLabelSize"];
+            include_name: boolean;
+            items: components["schemas"]["QrLabel"][];
+        };
+        QrLabelResolveInput: {
+            token: string;
+            /** Format: uuid */
+            project_id?: string | null;
+            /** @default web */
+            source?: "web" | "mobile" | "offline";
+        };
+        QrLabelResolveResult: components["schemas"]["QrLabel"] & {
+            allow_offline_scan_cache: boolean;
+            scan_count: number;
+        };
+        QrLabelReasonInput: {
+            reason: string;
+        };
+        QrLabelScans: {
+            items: {
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                result: "allowed" | "denied" | "revoked" | "unknown";
+                /** @enum {string} */
+                source: "web" | "mobile" | "offline";
+                /** Format: uuid */
+                actor_id: string | null;
+                /** Format: date-time */
+                created_at: string;
+            }[];
+        };
         /** @description SSO settings (migration 9632): OIDC, SAML 2.0, LDAP (off by default) and SCIM status. Secrets are write-only and never returned; only *_set flags say whether one is stored. */
         SsoSettings: {
             enabled: boolean;
@@ -130771,6 +130986,215 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getQrLabels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QrLabelsView"];
+                };
+            };
+        };
+    };
+    getQrLabelsSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QrLabelsSettings"];
+                };
+            };
+        };
+    };
+    putQrLabelsSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QrLabelsSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QrLabelsSettings"];
+                };
+            };
+        };
+    };
+    ensureQrLabel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QrLabelEnsureInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QrLabel"];
+                };
+            };
+        };
+    };
+    printQrLabels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QrLabelPrintInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QrLabelPrintResult"];
+                };
+            };
+        };
+    };
+    resolveQrLabel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QrLabelResolveInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QrLabelResolveResult"];
+                };
+            };
+        };
+    };
+    rotateQrLabel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QrLabelReasonInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QrLabel"];
+                };
+            };
+        };
+    };
+    revokeQrLabel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QrLabelReasonInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QrLabel"];
+                };
+            };
+        };
+    };
+    listQrLabelScans: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QrLabelScans"];
+                };
+            };
         };
     };
     listFleetAvailability: {

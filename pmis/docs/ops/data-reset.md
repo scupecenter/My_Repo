@@ -886,6 +886,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | wh_movements | Warehouse movements (DN, RN, PL, adjustments). |
 | wh_movement_lines | Movement lines. |
 | wh_movement_lots | Movement lots (lot number, expiry and quantity per line; FEFO option, off by default). |
+| qr_labels | QR labels (migration 99968): one active label per entity with its opaque token; project data, deleted by a data reset. |
+| qr_scan_log | QR scan attempts (migration 99968); deleted with qr_labels by a data reset. |
 | vehicle_reservations | Car Dispatcher bookings (the vehicles stay). |
 | assignment_readiness | Ready to mobilize per assignment. |
 | snags | QC snags. |

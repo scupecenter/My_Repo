@@ -139,6 +139,7 @@ const AsBuiltItems = lazy(() => import('@/pages/AsBuiltItems').then((m) => ({ de
 const MenuGroup = lazy(() => import('./pages/MenuGroup').then((m) => ({ default: m.MenuGroup })));
 const Warehouse = lazy(() => import('@/pages/Warehouse').then((m) => ({ default: m.Warehouse })));
 const Site = lazy(() => import('@/pages/Site').then((m) => ({ default: m.Site })));
+const QrResolve = lazy(() => import('./pages/QrResolve').then((m) => ({ default: m.QrResolve })));
 const Sites = lazy(() => import('@/pages/Sites').then((m) => ({ default: m.Sites })));
 const NewSite = lazy(() => import('@/pages/NewSite').then((m) => ({ default: m.NewSite })));
 const Absence = lazy(() => import('@/pages/Absence').then((m) => ({ default: m.Absence })));
@@ -384,6 +385,7 @@ function staffRoutes(me: Me) {
         <Route path="sites" element={<Sites />} />
         <Route path="sites/new" element={<NewSite />} />
         <Route path="sites/:siteId" element={<Site />} />
+        <Route path="qr/:token" element={<QrResolve />} />
         <Route path="entities/:kind/:id" element={<EntityPage />} />
         <Route path="menu/:id" element={<MenuGroup />} />
         <Route path="registers/dismantle" element={<DismantleRedirect />} />

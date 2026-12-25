@@ -58,6 +58,8 @@ export const MODULES: ModuleDef[] = [
   { key: 'invoices', name_en: 'Invoices', actions: OPERATIONAL },
   { key: 'deliverables', name_en: 'Deliverables', actions: OPERATIONAL },
   { key: 'tools_equipment', name_en: 'Tools & Equipment', actions: OPERATIONAL },
+  // 99968 (item 178): QR labels over sites, warehouse lots/serials, tools, vehicles, as-built and deliverables; the entity module right still decides each label.
+  { key: 'qr', name_en: 'QR labels', screens: [{ key: 'qr.labels', name_en: 'QR labels' }], actions: ['view', 'create', 'edit', 'export', 'view_audit'] },
   { key: 'sms_connectors', name_en: 'SMS Connectors', actions: OPERATIONAL },
   { key: 'calendar_connectors', name_en: 'Calendar Connectors', actions: OPERATIONAL },
   { key: 'permit_to_work', name_en: 'Permit to Work', actions: OPERATIONAL },

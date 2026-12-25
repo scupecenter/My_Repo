@@ -113,6 +113,7 @@ import { SecurityPages } from './SecurityPages';
 import { PmoCycleSettings } from './PmoCycleSettings';
 import { EmailInSettingsPage } from './EmailIn';
 import { WarehouseLots } from './WarehouseLots';
+import { QrLabelsSettings } from './QrLabelsSettings';
 import { FileLimitsSettings } from './FileLimitsSettings';
 import { ScopedSettings } from './ScopedSettings';
 import { PmoType } from './PmoType';
@@ -736,6 +737,7 @@ export function SettingsRoutes() {
           <Route path="lists" element={<Lists />} />
           <Route path="state-colours" element={<StateKindColours />} />
           <Route path="warehouse-lots" element={<WarehouseLots />} />
+          <Route path="qr-labels" element={<QrLabelsSettings />} />
           <Route path="link-health" element={<LinkHealthPanel />} />
           <Route path="final-check" element={<FinalCheckPanel />} />
           <Route path="recycle" element={<RecycleBinScreen />} />

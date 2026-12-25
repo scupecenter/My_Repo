@@ -3,6 +3,8 @@ import { Copy, Check, Printer, QrCode as QrIcon, X } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { QrCode } from '@/components/TwoFactor';
+import { QrLabelButton } from '@/components/QrLabelButton';
+import { useQrLabelsView } from '@/api/qrLabels';
 import { Tip } from '@/components/Tip';
 
 export interface SiteQrSite { id: string; site_code: string; name: string; name_ar?: string | null }
@@ -17,6 +19,12 @@ const siteLink = (siteId: string, origin = window.location.origin) => `${origin}
  */
 export function SiteQrButton({ site }: { site: SiteQrSite }) {
   const { t } = useTranslation();
+  const qr = useQrLabelsView();
+  // 99968: with QR labels on, the site label is the opaque-token label (rotate/revoke,
+  // scan log); off, the legacy sheet below is unchanged.
+  if (qr.data?.enabled && qr.data.entities.includes('site')) {
+    return <QrLabelButton entityType="site" entityId={site.id} code={site.site_code} />;
+  }
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [failed, setFailed] = useState(false);
