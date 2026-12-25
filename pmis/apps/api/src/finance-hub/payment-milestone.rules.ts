@@ -215,4 +215,3 @@ export function milestoneAutoDate(dates: {
   return { date, source };
 }
 
-export const CAN_EXECUTE = false as const;
