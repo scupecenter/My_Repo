@@ -5,21 +5,26 @@ itself is a GitHub owner setting: no file in this repository can apply it, so th
 exactly this list in GitHub (Settings → Branches → `main`) and this document is the evidence of
 what was asked for and what is already applied.
 
-Measured live on 2026-12-25 (GitHub API, `branches/main/protection`, `main` head `79504871c8c3`):
-exactly the 8 required checks listed below (owner decision 2026-12-22: pull requests run
-only the 8 required checks; every other check runs on push to `main` and nightly, never on
-a pull request), `strict=false`, required approving reviews 0, code-owner reviews not
-required, dismiss stale approvals on (preparatory while the count is 0),
-`enforce_admins=false` as measured live on 2026-12-25. Activation
-(items 15/28, carrier #4428) happens only after `main` is proven green (0 failure, 0 pending),
-followed by protection read-back and direct-push refusal proof; the head measured here
-(`79504871c8c3`, descriptive-files refresh `b2f253419f38` on top of `69ec9ff328cd` after merges #4441, #4405 and #4303, followed by neutral issue-tracker wording in `pmis/HANDOVER.md`) has 19 check runs reported so far = 2 success,
-2 failure (Knip + jscpd + Spectral (shrink-only ratchet gate) and Structurizr/C4 model and drift check),
-2 skipped and 13 pending (measured 2026-12-25 15:13 EET), so `main` is red, the activation condition is not
-met yet, and repair carrier #4453 is open with no baseline raised and no gate weakened. This document records the measurement, it does not
-change the setting. Required
-signatures off, conversation resolution required, force-push and branch deletion
-forbidden, no rulesets. Ledger total is 173 with 0 dropped (Master decisions 588-591); #4449 renumbered to migration 999996 (head `4cf1adb1cdc7`, open and unmerged) and #4452 renumbered to migration 999997 (head `92585241fb3f`, open and unmerged); open heads #4440 `196de9f50fe1`, #4439 `ad396c6c5394` and #4417 `0f7e6038d0f7`; #3103 is closed and not merged. The last complete Drive code copy is `My_Repo-2026-12-25-14-14.tar.gz`, uploaded on 2026-12-25 at 14:14 EET, 368408507 bytes, 9534 refs, `main` snapshot `65ffa1652afa`, https://drive.google.com/file/d/1faDyATU02TWaocWS5kjk7PagwqRzRfvI/view?usp=drivesdk.
+Measured live on 2026-12-25 15:22 EET (GitHub API, `branches/main/protection`, `main` head
+`8e8657803abfc5ce8228f61c63793c787353c52a`): exactly the 8 required checks listed below
+(owner decision 2026-12-22: pull requests run only the 8 required checks; every other
+check runs on push to `main` and nightly, never on a pull request), `strict=false`,
+required approving reviews 0, code-owner reviews not required, dismiss stale approvals
+on (preparatory while the count is 0), `enforce_admins=false` as measured live on
+2026-12-25. Activation (items 15/28, carrier #4428) happens only after `main` is proven
+green (0 failure, 0 pending), followed by protection read-back and direct-push refusal
+proof; the head measured here has 19 check runs reported so far = 8 success, 3 failure
+(Structurizr/C4 model and drift check; Knip + jscpd + Spectral (shrink-only ratchet
+gate); Merge gate (exact-head, ancestors, migrations, hot files)), 2 skipped and
+6 pending (2 in progress, 4 queued), so `main` is red, the activation condition is not
+met yet, and the setting was deliberately not flipped. This document records the
+measurement, it does not change the setting. Required signatures off, conversation
+resolution required, force-push and branch deletion forbidden, no rulesets. Ledger
+total is 173 with 0 dropped (Master decisions 588-591); #4449 renumbered to migration
+999996 and #4452 renumbered to migration 999997; #3103 is closed and not merged. The
+last complete Drive code copy is `My_Repo-2026-12-25-14-14.tar.gz`, uploaded on
+2026-12-25, 368408507 bytes, 9534 refs, `main` snapshot `65ffa1652afa`,
+https://drive.google.com/file/d/1faDyATU02TWaocWS5kjk7PagwqRzRfvI/view?usp=drivesdk.
 
 ## Required status checks (exact names)
 
@@ -73,15 +78,16 @@ reports blocks forever):
   second identity exists the count stays 0 by necessity, not by preference. When it exists:
   1 approval, code-owner review required, dismiss stale approvals on, approval of the most
   recent push on.
-- `enforce_admins`: **intended on, measured live `false` on 2026-12-25**
-  (GitHub API, `branches/main/protection`). Activation (items 15/28) is a one-time narrow
-  step taken only after `main` is proven green (0 failure, 0 pending), never before; the open carrier #4428
-  documents that activation. The recorded intent: binding admins does not hang the merging
-  flow that already merges only on full green, and it removes the admin bypass for direct
-  pushes and for merging past a red or missing required context or an unresolved
-  conversation. Until it is activated on a proven-green `main`, that bypass exists; this
-  document only records the measurement. If a required context breaks
-  on `main` for an external reason and blocks a repair merge, the owner can lift it for
+- `enforce_admins`: **intended on since 2026-12-18 (TEST2-52), but measured live
+  `false` on 2026-12-23 and again on 2026-12-25** (GitHub API,
+  `branches/main/protection`). Activation (items 15/28) is a one-time narrow step taken
+  only after `main` is proven green (0 failure, 0 pending), never before; the open
+  carrier #4428 documents that activation. The recorded intent: binding admins does not
+  hang the merging flow that already merges only on full green, and it removes the admin
+  bypass for direct pushes and for merging past a red or missing required context or an
+  unresolved conversation. Until it is activated on a proven-green `main`, that bypass
+  exists; this document only records the measurement. If a required context breaks on
+  `main` for an external reason and blocks a repair merge, the owner can lift it for
   that merge and re-apply it immediately after; that exception is recorded here so it is
   explicit.
 - Required signed commits: owner decision (needs signing keys on every machine that pushes);
@@ -113,10 +119,14 @@ reports blocks forever):
   exactly why these contexts must not be made required (a path-skipped required check
   never reports).
 - `Regenerate diagrams and fail on drift` (architecture-diagrams) is likewise not a
-  required check: it does not run on pull requests at all. It runs on push to `main`
-  only when `pmis/docs/architecture/**`, `pmis/apps/api/prisma/migrations/**`,
-  `pmis/tools/quality/architecture/**` or its own workflow changes, plus nightly and on
-  manual dispatch, so diagram drift is caught on that main push or the nightly run.
+  required check: it does not run on pull requests at all. It runs on every push to
+  `main` (no paths filter), nightly and on manual dispatch. On a `main` push it
+  regenerates the diagrams and lands them through an auto-merge pull request on
+  `automation/architecture-diagrams` — never a direct push to `main`, so
+  `enforce_admins=true` cannot break it (`.github/scripts/commit-generated.sh`). Because
+  a pull request created with the workflow `GITHUB_TOKEN` triggers no `pull_request`
+  workflows, the script dispatches `ci.yml` and `security.yml` on the automation branch
+  so the 8 required checks report on the bot head and auto-merge can complete.
 
 
 ## Merge batches and superseded runs (2026-12-22)
@@ -133,3 +143,51 @@ merges.
 Closing a pull request (merged or not) also cancels its still-queued or
 in-progress `pull_request` runs (`cancel-closed-pr.yml`, 2026-12-23); a merge
 gets its own push-to-main runs, and no open pull request is affected.
+
+## Activating `enforce_admins` (one-time, ready to run)
+
+Run this exactly once, and only when every precondition holds. The diagram bot no
+longer depends on a direct push (see above), so activation needs no bypass and must
+not be paired with any change to the 8 required checks or to `strict`.
+
+Preconditions, verified live in this order:
+
+1. `main` is green on its exact head: every check run on that commit is completed
+   with 0 failures and 0 queued/in-progress (skipped/neutral are not failures).
+   A red or still-running `main` means stop — repair first, activate after.
+2. The diagram-bot pull-request path is on `main`
+   (`.github/scripts/commit-generated.sh` pushes only
+   `automation/architecture-diagrams` and dispatches `ci.yml` + `security.yml`),
+   so the first post-activation merge still lands its regenerated diagrams.
+3. Current protection read back first: `enforce_admins=false`, `strict=false`,
+   exactly the 8 required contexts above. Anything else means stop and reconcile
+   before touching the setting.
+
+Activation is the ready-made narrow command
+`.github/scripts/enforce-admins.py` (mocked unit tests in
+`.github/scripts/enforce-admins.test.py`, run on every pull request by the
+installer job). It re-verifies every precondition above live and refuses to
+write anything while `main` is red, still running, moved, or protected
+differently from the recorded state. Dry-run first (precondition reads only,
+writes nothing), then activate exactly once with the direct-push rejection
+proof:
+
+```
+GH_TOKEN=<admin token> python3 .github/scripts/enforce-admins.py --dry-run
+GH_TOKEN=<admin token> python3 .github/scripts/enforce-admins.py \
+    --prove-direct-push-rejected
+```
+
+Its single write is the narrow endpoint
+`POST /repos/scupecenter/My_Repo/branches/main/protection/enforce_admins`,
+which changes that setting alone. It then reads protection back
+(`GET /repos/scupecenter/My_Repo/branches/main/protection`) and requires
+`enforce_admins.enabled=true` with `strict=false`, the same 8 required
+contexts, and every other captured setting unchanged. The proof then attempts
+one direct ref update of a throwaway empty commit to `main` as the admin
+account and requires GitHub to reject it (HTTP 422) with the `main` head SHA
+unchanged afterwards. If the push is not rejected, or any write answers
+403/429, the command stops loudly: alert the owner at once — do not retry, do
+not force anything, and do not merge past the finding. Record the activation
+date, the green `main` SHA it was activated on, and the rejection proof in
+this file in the same change that updates the measurement paragraph at the top.

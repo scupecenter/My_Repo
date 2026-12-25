@@ -5,13 +5,22 @@
 #
 # The generated files must already be regenerated and verified by the
 # caller (drift check after regeneration). This script only commits the
-# named paths. It first tries a direct commit on main (Gemini
-# recommendation: automatic commit on main instead of breaking main after
-# every merge). Branch protection may reject a direct push from
-# github-actions[bot]; in that case the same commit is pushed to the
-# named automation branch and a pull request with auto-merge is opened,
-# so the regeneration still lands without a human and without weakening
-# any gate: the pull request must pass the 8 required checks.
+# named paths, and it NEVER pushes directly to main: with
+# enforce_admins=true on main's branch protection (see
+# .github/BRANCH_PROTECTION.md) a direct push is rejected for admins
+# and bots alike, so the only landing path is the named automation
+# branch plus a pull request with auto-merge. The pull request must
+# pass the same 8 required checks as every other carrier; no gate is
+# weakened and there is no bypass.
+#
+# A pull request created or updated with the workflow GITHUB_TOKEN
+# does not trigger pull_request workflows (GitHub's anti-recursion
+# rule), so the 8 required checks would never report on the bot head
+# and auto-merge would wait forever. workflow_dispatch is the
+# documented exception, so after opening/updating the pull request
+# this script dispatches ci.yml (5 required checks) and security.yml
+# (3 required checks) on the automation branch; those runs report the
+# exact required contexts on the pull request head commit.
 set -euo pipefail
 
 branch="${1:?automation branch required}"
@@ -29,23 +38,10 @@ git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 git add -- "$@"
 git commit -m "$message"
 
-# Direct commit on main, rebasing onto the newest main if another merge
-# (or the sibling regeneration workflow) landed meanwhile.
-for attempt in 1 2 3; do
-  if git push origin "HEAD:main"; then
-    echo "Regenerated files committed directly on main."
-    exit 0
-  fi
-  echo "Direct push to main rejected (attempt $attempt); rebasing onto origin/main."
-  git fetch origin main
-  if ! git rebase origin/main; then
-    git rebase --abort || true
-    break
-  fi
-done
-
-# Fallback: automation branch + pull request with auto-merge.
-echo "Falling back to automation branch $branch with an auto-merge pull request."
+# Automation branch + pull request with auto-merge. The branch is
+# force-pushed because it carries generated files only and each run
+# regenerates them from the newest main.
+echo "Pushing automation branch $branch and opening/updating its auto-merge pull request."
 git push --force origin "HEAD:refs/heads/$branch"
 gh_bin="${GH_BIN:-gh}"
 if ! "$gh_bin" pr view "$branch" --json number >/dev/null 2>&1; then
@@ -54,4 +50,8 @@ if ! "$gh_bin" pr view "$branch" --json number >/dev/null 2>&1; then
     --body "Automatic regeneration after a push to main. Generated files only; the 8 required checks still gate this pull request."
 fi
 "$gh_bin" pr merge "$branch" --auto --merge
-echo "Auto-merge pull request ready for $branch."
+# Report the 8 required checks on this head (see header): dispatch the
+# two workflows that own them on the automation branch.
+"$gh_bin" workflow run ci.yml --ref "$branch"
+"$gh_bin" workflow run security.yml --ref "$branch"
+echo "Auto-merge pull request ready for $branch; required checks dispatched."

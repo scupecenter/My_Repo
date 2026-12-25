@@ -4,10 +4,12 @@
 # plus the relations-map foreign-key appendix, generated from the current
 # migrations. On EVERY push to main (every merge, no path filter) the
 # diagrams are regenerated, verified, and committed back automatically
-# (directly on main, or through an auto-merge pull request when branch
-# protection rejects the bot push), so a merge never leaves main red on
-# diagram drift. On schedule and manual dispatch the same regeneration is
-# a gate: drift fails the job and nothing is committed.
+# through an auto-merge pull request on automation/architecture-diagrams
+# (never a direct push to main: enforce_admins=true rejects direct
+# pushes for admins and bots alike — see .github/BRANCH_PROTECTION.md),
+# so a merge never leaves main red on diagram drift. On schedule and
+# manual dispatch the same regeneration is a gate: drift fails the job
+# and nothing is committed.
 name: Architecture diagrams
 
 on:
@@ -20,6 +22,11 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  # commit-generated.sh dispatches ci.yml + security.yml on the
+  # automation branch so the 8 required checks report on the bot pull
+  # request head (a GITHUB_TOKEN pull request triggers no
+  # pull_request workflows by itself).
+  actions: write
 
 concurrency:
   group: architecture-diagrams-${{ github.event_name }}-${{ github.ref }}
