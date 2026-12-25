@@ -24,7 +24,7 @@ import {
   researchPlan, type AskExtensions,
 } from './ask-extensions';
 import { createHash, randomBytes } from 'node:crypto';
-import { citationsOf, loadAiInterface, redactSensitive, sourcesOf, verifyCitations, type AiInterface, type AiRecordLike, type AskSource } from './ai-interface';
+import { askCapabilityGateRefusal, citationsOf, loadAiInterface, redactSensitive, sourcesOf, verifyCitations, type AiInterface, type AiRecordLike, type AskSource } from './ai-interface';
 import {
   clarificationFor, isFollowUp, queryPlan, quickActions, stateOf, tableAndChart,
   type AskContext, type AskState, type AskTurn,
@@ -38,7 +38,6 @@ import {
   INITIATION_TOPICS, INITIATION_TOPIC_DEFS, initiationAskSettings,
   initiationReviewDecision, type InitiationProposal,
 } from './plc-draft-ask.rules';
-import { askCapabilityGateRefusal, normalizeGovernance } from '../ai/ai-governance';
 
 type Json = Record<string, unknown>;
 type Query = Record<string, unknown>;
@@ -166,10 +165,10 @@ export class AskService extends DoorService {
     context: { surface?: string | null; filters?: { register_key?: unknown } | null } | null | undefined,
     roles: readonly string[],
   ): Promise<void> {
-    const pre = askCapabilityGateRefusal(null, door, context, roles);
+    const pre = await askCapabilityGateRefusal(door, context, roles, null);
     if (pre) throw new ProblemException(403, 'action_forbidden', { detail: pre });
     const cfg = await this.run<{ governance?: unknown }>(Prisma.sql`SELECT ai_cfg() AS r`);
-    const refusal = askCapabilityGateRefusal(normalizeGovernance(cfg?.governance), door, context, roles);
+    const refusal = await askCapabilityGateRefusal(door, context, roles, { raw: cfg?.governance });
     if (refusal) throw new ProblemException(403, 'action_forbidden', { detail: refusal });
   }
 
