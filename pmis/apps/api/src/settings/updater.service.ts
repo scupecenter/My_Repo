@@ -62,13 +62,13 @@ export class UpdaterService {
   }
 
   private async setting(key: string): Promise<unknown> {
-    const rows = await this.door.rows<{ value: unknown }[]>(Prisma.sql`SELECT value FROM settings WHERE key = ${key}`);
+    const rows = await this.door.rows<{ value: unknown }>(Prisma.sql`SELECT value FROM settings WHERE key = ${key}`);
     return rows[0]?.value ?? null;
   }
 
   async state(): Promise<Json> {
     await this.requireAdmin();
-    const rows = await this.door.rows<{ r: Json }[]>(Prisma.sql`SELECT updater_state() AS r`);
+    const rows = await this.door.rows<{ r: Json }>(Prisma.sql`SELECT updater_state() AS r`);
     return rows[0]!.r;
   }
 
@@ -94,7 +94,7 @@ export class UpdaterService {
   }
 
   private async record(kind: string, state: string, from: string | null, to: string, source: string, detail: string | null, why: string): Promise<Json> {
-    const rows = await this.door.rows<{ r: Json }[]>(Prisma.sql`SELECT updater_record(${kind}::text, ${state}::text, ${from}::text, ${to}::text, ${source}::text, ${detail}::text, ${why}::text) AS r`);
+    const rows = await this.door.rows<{ r: Json }>(Prisma.sql`SELECT updater_record(${kind}::text, ${state}::text, ${from}::text, ${to}::text, ${source}::text, ${detail}::text, ${why}::text) AS r`);
     return rows[0]!.r;
   }
 
