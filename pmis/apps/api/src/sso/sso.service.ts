@@ -22,6 +22,7 @@ import { X509Certificate } from 'node:crypto';
 import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/pinned-https';
 import { makeVault } from '../integrations/framework/secret-vault';
 import { loginLimits } from '../common/ops-limits';
+const isEmailLike = (s: string): boolean => { const at = s.indexOf('@'); const dot = s.lastIndexOf('.'); return at > 0 && at === s.lastIndexOf('@') && dot > at + 1 && dot < s.length - 1 && !/\s/.test(s); };
 
 type Json = Record<string, unknown>;
 
@@ -694,7 +695,7 @@ export class SsoService {
       codeChallenge: challenge,
     });
     return {
-      url: hint && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(hint)
+      url: hint && isEmailLike(hint)
         ? `${url}${url.includes('?') ? '&' : '?'}login_hint=${encodeURIComponent(hint)}` : url,
       state,
     };
