@@ -4,6 +4,7 @@ info:
   version: 0.15.999997
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.999750 (2026-12-26, migration 999750, mirror `db/sql/999750_programs_core.sql`, Master item 189, decision 605): Programs core, the optional grouping/oversight layer over projects, completed on the existing pmo_programmes (9690) beside portfolios, portfolio-insight and pmo-benefits, no parallel table. A project works under its Portfolio with no program; detach is projects.program_id = NULL only and deletes no project, Site Hub, custody or register row. Status DRAFT|ACTIVE|ON_HOLD|COMPLETED|CLOSED, target_benefits linked to the pmo-benefits register, PROGRAM_MANAGER/PROGRAM_DIRECTOR (sponsor)/PROGRAM_COORDINATOR positions scoped per program under FORCE RLS, portfolio totals counting projects once (double_count 0, never programs+projects), steering escalation (12340) under the authority_matrix ceiling (12705), shared services scoping by program_id with AI/Ask can_execute=false. Joining a program grants no FORCE RLS bypass, hold release, FAC close or contract_owner change. New paths: `GET`/`POST /programs`, `GET`/`PUT /programs/{id}`, `POST /programs/{id}/projects`, `POST /programs/{id}/projects/remove`, `GET /programs/{id}/scope`, `GET /programs/portfolio/{portfolioId}/rollup`, `POST /programs/assignment-scope`, `POST /programs/{id}/escalate`. info.version stays 0.15.999997. Additive.
     - 0.15.999997 (2026-12-25, migration 999997, mirror `db/sql/999997_payment_milestone_po_ipc.sql`): Payment Milestone linked to contract/PO/IPC over the existing Invoices register and the one Outbox, no new table, register, engine or permission. A tranche carries `milestone_code`, the existing order `procurement_record_id`, optional `contract_id` (pmo_contracts) and `payment_milestone_pct`; an IPC is the same record with `invoice_kind` IPC and `ipc_no`, emitted deduped as `finance/payment_milestone_ipc` through `automation_emit_event`. Optional from Settings: `finance_hub.payment_milestones` (default OFF, fields inert); when ON, saving a tranche with an unknown milestone (published workflow version), unknown order/contract, percent outside (0,100] or cumulative tranches over 100% for the milestone on the order is refused 422 and rolls back. New `GET /finance-hub/payment-milestones` (derived, read only, Invoices visibility; rows null when not viewable). The milestone weight counts computationally (`earned_weight_pct`) only while `finance_hub.payment_milestone_weight_computational` is ON; OFF it stays display only (10030) and task-weight progress math is unchanged. Folded from duplicate #4451: WBS-milestone payment leg (payment columns + CHECK, validate/transition doors requiring valid PO + approved IPC covering amount + independent approval, weighted progress null while unconfigured, CPM/predecessor/task auto-date), can_execute hard false.
     - 0.15.999686 (2026-12-25, migration 999686, mirror `db/sql/999686_public_share_links.sql`): public share links on the one dashboard_share_links engine (Master item 179). Public is OFF by default (share_links.public_enabled=false, allowed_targets=[dashboard], kill switch); target_kind dashboard/report/report_pack/board_pack, stored scrubbed read-only snapshot, 256-bit token stored as SHA-256 hash only, mandatory expiry (max_ttl_days default 30), passcode for sensitive targets, max_views, per-IP/token rate limit, FORCE RLS, revoke on project close/report deletion/creator withdrawal, expiry warning + stop on the hourly tick, immutable audit + Outbox. New paths: GET/PUT /dashboard/share-links/settings, POST /dashboard/share-links/kill-switch, GET/POST /public/share/{token} (noindex/nofollow, strict CSP/X-Frame-Options; 410 expired/revoked, 403 kill switch, 404 guessed/swapped target, 429 rate limit). Contacts/prices are dropped from snapshots unless an admin and the link both allow them. Additive.
     - 0.15.999685 (2026-12-25, migration 999685, mirror `db/sql/999685_qr_labels.sql`, Master item 178, decision 601): QR labels over sites, warehouse lots/serials, tools_equipment, vehicles (car_dispatcher) and the as_built/deliverables registers, off by default (`qr.labels`, enabled=false, entities, label_size, include_name, allow_offline_scan_cache; Settings > Registers > QR labels, System Admin, reason, step-up, If-Match, audited). One active label per entity with an opaque non-sequential token, auto-generated, rotate/revoke immediate, scan log + audit + Outbox (source qr_labels, identifiers only, never the token). New paths: `GET /qr-labels`, `GET`/`PUT /settings/qr-labels`, `POST /qr-labels/ensure`, `POST /qr-labels/print-batch` (sheet/PDF/thermal_58/thermal_80), `POST /qr-labels/resolve`, `POST /qr-labels/{id}/rotate`, `POST /qr-labels/{id}/revoke`, `GET /qr-labels/{id}/scans`. Resolve grants nothing by itself: signed-in actor, matching project_id, project membership and the entity module right decide in the database (FORCE RLS, definer doors only); denied/revoked/unknown answer one uniform 403 with no name. Price and sensitive fields are never printed. New permission screen `qr.labels`; info.version stays 0.15.999711. Additive.
@@ -36722,6 +36723,115 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
         '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /programs:
+    get:
+      tags: [programs]
+      operationId: listPrograms
+      summary: Programs in the caller's scope (optional layer over projects)
+      responses:
+        '200': {description: The programs., content: {application/json: {schema: {$ref: '#/components/schemas/ProgramList'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [programs]
+      operationId: createProgram
+      summary: Create a program in a portfolio (admin.settings edit, reason, audited)
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ProgramInput'}}}}
+      responses:
+        '201': {description: The program., content: {application/json: {schema: {$ref: '#/components/schemas/Program'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /programs/assignment-scope:
+    post:
+      tags: [programs]
+      operationId: setProgramAssignmentScope
+      summary: Name the programs one PROGRAM_* assignment covers (admin, reason, audited)
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ProgramAssignmentScopeInput'}}}}
+      responses:
+        '200': {description: The scope., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /programs/portfolio/{portfolioId}/rollup:
+    get:
+      tags: [programs]
+      operationId: getPortfolioProgramRollup
+      summary: Portfolio totals counting each project once (double_count 0)
+      parameters: [{name: portfolioId, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        '200': {description: The rollup., content: {application/json: {schema: {$ref: '#/components/schemas/PortfolioProgramRollup'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /programs/{id}:
+    get:
+      tags: [programs]
+      operationId: getProgram
+      summary: One program in the caller's scope
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        '200': {description: The program., content: {application/json: {schema: {$ref: '#/components/schemas/Program'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [programs]
+      operationId: updateProgram
+      summary: Update a program (admin or its manager/director, reason, If-Match, audited)
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ProgramInput'}}}}
+      responses:
+        '200': {description: The program., content: {application/json: {schema: {$ref: '#/components/schemas/Program'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /programs/{id}/projects:
+    post:
+      tags: [programs]
+      operationId: attachProgramProject
+      summary: Attach a project of the same portfolio (program manager or admin)
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ProgramProjectInput'}}}}
+      responses:
+        '200': {description: The program., content: {application/json: {schema: {$ref: '#/components/schemas/Program'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /programs/{id}/projects/remove:
+    post:
+      tags: [programs]
+      operationId: detachProgramProject
+      summary: Detach a project (program_id = NULL only, nothing is deleted)
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ProgramProjectInput'}}}}
+      responses:
+        '200': {description: The program., content: {application/json: {schema: {$ref: '#/components/schemas/Program'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /programs/{id}/scope:
+    get:
+      tags: [programs]
+      operationId: getProgramScope
+      summary: The one program_id scope descriptor shared services filter by (AI can_execute false)
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        '200': {description: The scope., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /programs/{id}/escalate:
+    post:
+      tags: [programs]
+      operationId: escalateProgram
+      summary: Escalate to the steering committee under the authority_matrix ceiling
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ProgramEscalateInput'}}}}
+      responses:
+        '200': {description: The escalation with its authority check., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /qr-labels:
     get:
@@ -73598,6 +73708,86 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
+    Program:
+      type: object
+      additionalProperties: true
+      properties:
+        id: {type: string, format: uuid}
+        portfolio_id: {type: string, format: uuid}
+        code: {type: string}
+        name_ar: {type: [string, 'null']}
+        name_en: {type: string}
+        description: {type: [string, 'null']}
+        program_manager_id: {type: [string, 'null'], format: uuid}
+        sponsor_id: {type: [string, 'null'], format: uuid}
+        status: {type: string, enum: [DRAFT, ACTIVE, ON_HOLD, COMPLETED, CLOSED]}
+        start_date: {type: [string, 'null'], format: date}
+        end_date: {type: [string, 'null'], format: date}
+        target_benefits: {type: array, items: {type: string, format: uuid}}
+        project_count: {type: integer}
+        my_roles: {type: array, items: {type: string, enum: [PROGRAM_MANAGER, PROGRAM_DIRECTOR, PROGRAM_COORDINATOR]}}
+        row_version: {type: integer}
+    ProgramList:
+      type: object
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Program'}}
+        total: {type: integer}
+        optional_layer: {type: boolean}
+    ProgramInput:
+      type: object
+      additionalProperties: false
+      required: [reason, portfolio_id, code, name_en]
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        portfolio_id: {type: string, format: uuid}
+        code: {type: string, minLength: 1, maxLength: 40}
+        name_ar: {type: [string, 'null'], maxLength: 200}
+        name_en: {type: string, minLength: 1, maxLength: 200}
+        description_ar: {type: [string, 'null'], maxLength: 4000}
+        description_en: {type: [string, 'null'], maxLength: 4000}
+        program_manager_id: {type: [string, 'null'], format: uuid}
+        sponsor_id: {type: [string, 'null'], format: uuid}
+        status: {type: string, enum: [DRAFT, ACTIVE, ON_HOLD, COMPLETED, CLOSED]}
+        start_date: {type: [string, 'null'], format: date}
+        end_date: {type: [string, 'null'], format: date}
+        target_benefits: {type: array, maxItems: 200, items: {type: string, format: uuid}}
+    ProgramProjectInput:
+      type: object
+      additionalProperties: false
+      required: [reason, project_id]
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        project_id: {type: string, format: uuid}
+    ProgramAssignmentScopeInput:
+      type: object
+      additionalProperties: false
+      required: [reason, assignment_id, program_ids]
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        assignment_id: {type: string, format: uuid}
+        program_ids: {type: array, maxItems: 500, items: {type: string, format: uuid}}
+    ProgramEscalateInput:
+      type: object
+      additionalProperties: false
+      required: [reason, committee_id, title]
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        committee_id: {type: string, format: uuid}
+        kind: {type: string, enum: [business_case, charter, plan, report, risk, change, gate_pmbok, gate_prince2, document, other]}
+        title: {type: string, minLength: 1, maxLength: 300}
+        summary: {type: string, maxLength: 8000}
+        amount: {type: [number, 'null'], minimum: 0}
+        currency: {type: [string, 'null'], pattern: '^[A-Z]{3}$'}
+    PortfolioProgramRollup:
+      type: object
+      properties:
+        portfolio_id: {type: string, format: uuid}
+        program_count: {type: integer}
+        project_count: {type: integer}
+        projects_in_programs: {type: integer}
+        projects_standalone: {type: integer}
+        double_count: {type: integer}
+        counting_rule: {type: string}
     QrEntityType:
       type: string
       enum: [site, warehouse_lot, warehouse_serial, tools_equipment, vehicle, as_built, deliverables]

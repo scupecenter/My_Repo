@@ -62,6 +62,7 @@ const PlcFoundation28 = lazy(() => import('@/pages/PlcFoundation28').then((m) =>
 const AiDesign48Connect = lazy(() => import('@/pages/AiDesign48Connect').then((m) => ({ default: m.AiDesign48Connect })));
 const PortfolioDetail = lazy(() => import('@/pages/PortfolioDetail').then((m) => ({ default: m.PortfolioDetail })));
 const Portfolios = lazy(() => import('@/pages/Portfolios').then((m) => ({ default: m.Portfolios })));
+const Programs = lazy(() => import('@/pages/Programs').then((m) => ({ default: m.Programs })));
 const AiGovernance52 = lazy(() => import('@/pages/AiGovernance52').then((m) => ({ default: m.AiGovernance52 })));
 const AiSearch14 = lazy(() => import('@/pages/AiSearch14').then((m) => ({ default: m.AiSearch14 })));
 const AiPlcDraftAsk = lazy(() => import('@/pages/AiPlcDraftAsk').then((m) => ({ default: m.AiPlcDraftAsk })));
@@ -343,6 +344,7 @@ function staffRoutes(me: Me) {
         <Route path="pmo/allocation" element={<PmoAllocation />} />
         <Route path="pmo-demands" element={<PmoDemands />} />
         <Route path="portfolios" element={<Portfolios />} />
+        <Route path="programs" element={<Programs />} />
         <Route path="portfolios/:id" element={<PortfolioDetail />} />
         <Route path="companies" element={<Companies />} />
         <Route path="companies/:id" element={<CompanyPage />} />

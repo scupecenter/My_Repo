@@ -496,3 +496,4 @@ BEGIN
 END $reader_retighten$;
 REVOKE ALL ON sso_identities, sso_auth_states, sso_signin_proofs, sso_scim_group_links, sso_oidc_group_links, sso_saml_group_links, sso_ldap_group_links, sso_used_assertions, saml_idps FROM sham_app, pmis_app;  -- 9632/9633: SSO identities, login states, sign-in proofs, SCIM group links and SAML IdPs only through the sso_* / scim_group_* / saml_idp_* definer doors
 REVOKE ALL ON erp_items FROM sham_app, pmis_app;  -- 99983: the ERP mirror is read and written only through its SECURITY DEFINER functions
+REVOKE ALL ON program_target_benefits, user_role_assignment_programs FROM sham_app, pmis_app;  -- 999750: Programs target benefits and program assignment scope only through the program_* definer doors (FORCE RLS on program_id)
