@@ -842,6 +842,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | rollout_plan_events | Rollout transactional outbox (9799); deleted with the sites part, before the plans. |
 | rollout_setting_overrides | Scoped rollout settings layers (9799); configuration, kept. |
 | pmo_schedule_runs | WBS schedule simulation runs (journal only). |
+| what_if_scenario_events | What-If scenario lifecycle events (migration 9700); deleted with the sites part, before the scenarios. |
+| what_if_adjustments | What-If scenario stage moves (migration 9700); deleted with the sites part, before the scenarios. |
+| what_if_scenarios | Saved What-If scenarios of the site Gantt (migration 9700); deleted with the sites part. |
 | pmo_allocations | Dated allocations (migration 9669); they follow their site. |
 | pmo_allocation_simulations | Saved allocation simulations (migration 9669); they follow their region. |
 | pmo_allocation_simulation_items | The proposals of a saved allocation simulation (migration 9669); they follow their simulation. |

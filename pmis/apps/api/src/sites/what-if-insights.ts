@@ -78,11 +78,8 @@ const NEAR_FLOAT_DAYS = 5;
  * must be a lifecycle word and a date must be ISO, so a crafted scenario
  * cannot smuggle an instruction into a proposal draft (prompt injection).
  */
-const safeLabel = (value: unknown): string => {
-  const cleaned = typeof value === 'string'
-    ? value.replace(/[^A-Za-z0-9_./-]/g, '').slice(0, 40) : '';
-  return cleaned || 'stage';
-};
+const safeLabel = (value: unknown): string =>
+  typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9_./-]{0,39}$/.test(value) ? value : 'stage';
 const safeStatus = (value: unknown): string =>
   ['draft', 'simulated', 'approved', 'rejected', 'applied', 'archived']
     .includes(value as string) ? (value as string) : 'draft';

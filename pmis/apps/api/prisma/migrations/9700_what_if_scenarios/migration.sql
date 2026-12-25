@@ -942,3 +942,43 @@ BEGIN
     EXECUTE replace(def, block_marker, wi_block || block_marker);
   END IF;
 END $$;
+
+-- Data reset coverage: the three what-if tables go with the sites part
+-- (events and adjustments before the scenarios they hang off), classified
+-- in data_reset_plan and docs/ops/data-reset.md like the pmo_wbs tables.
+DO $$
+DECLARE def text; anchor text := '(''plan_freeze_rows'', ''delete'', ''sites'', ''ARRAY[''''sites'''']'')';
+BEGIN
+  IF to_regprocedure('public.data_reset_plan()') IS NULL THEN RETURN; END IF;
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''what_if_scenarios''' IN def) = 0 THEN
+    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the plan_freeze_rows anchor was not found'; END IF;
+    def := replace(def, anchor, anchor || ', (''what_if_scenario_events'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''what_if_adjustments'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''what_if_scenarios'', ''delete'', ''sites'', ''ARRAY[''''sites'''']'')');
+    EXECUTE def;
+  END IF;
+END $$;
+DO $$
+DECLARE r record; def text; marker text := '''plan_freeze_rows'', ''plan_freezes'''; hit int := 0;
+BEGIN
+  FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
+    def := pg_get_functiondef(r.oid);
+    IF position(marker IN def) > 0 THEN
+      hit := hit + 1;
+      IF position('what_if_scenarios' IN def) = 0 THEN
+        EXECUTE regexp_replace(def, marker, '''what_if_scenario_events'', ''what_if_adjustments'', ''what_if_scenarios'', ' || marker);
+      END IF;
+    END IF;
+  END LOOP;
+  IF hit = 0 AND to_regprocedure('public.data_reset_plan()') IS NOT NULL THEN
+    RAISE EXCEPTION 'data_reset_core: the plan_freeze_rows entry was not found';
+  END IF;
+END $$;
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
+    GRANT SELECT, INSERT, UPDATE, DELETE ON public.what_if_scenarios, public.what_if_adjustments, public.what_if_scenario_events TO pmis_definer;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
+    GRANT SELECT, DELETE ON public.what_if_scenarios, public.what_if_adjustments, public.what_if_scenario_events TO pmis_reset_owner;
+  END IF;
+END $$;
