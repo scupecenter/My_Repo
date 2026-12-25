@@ -21,8 +21,8 @@ on:
   # are retargeted to main; that is the accepted cost of not wasting runners
   # on every stacked branch. No paths-ignore here: a skipped required check
   # would hang branch protection, so docs-only changes are detected by the
-  # `changes` job below and the API/Web aggregators succeed without running
-  # the heavy shards (the fast required checks still run).
+  # `changes` job below and the API/Web/OpenAPI/RLS aggregators succeed
+  # without running the heavy jobs, so every required check always reports.
   pull_request:
     branches: [main]
   merge_group:
@@ -548,7 +548,7 @@ jobs:
           exit 1
 
   contract:
-    name: OpenAPI contract lint
+    name: OpenAPI contract lint (heavy)
     needs: changes
     if: needs.changes.outputs.docs_only != 'true'
     runs-on: ubuntu-24.04
@@ -585,8 +585,31 @@ jobs:
           node tools/checks/check-openapi-schema-parity.mjs
           node --test tools/checks/check-openapi-schema-parity.test.mjs
 
+  contract-gate:
+    name: OpenAPI contract lint
+    needs: [changes, contract]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require the OpenAPI job (or a docs-only skip)
+        env:
+          DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
+          CONTRACT_RESULT: ${{ needs.contract.result }}
+        run: |
+          if [ "$DOCS_ONLY" = "true" ] && [ "$CONTRACT_RESULT" = "skipped" ]; then
+            echo "Docs-only change: OpenAPI job skipped by the changes gate."
+            exit 0
+          fi
+          if [ "$CONTRACT_RESULT" = "success" ]; then
+            echo "OpenAPI job succeeded."
+            exit 0
+          fi
+          echo "::error::OpenAPI job did not succeed (docs_only=$DOCS_ONLY)."
+          exit 1
+
   rls-coverage:
-    name: RLS coverage
+    name: RLS coverage (heavy)
     needs: changes
     if: needs.changes.outputs.docs_only != 'true'
     runs-on: ubuntu-24.04
@@ -676,6 +699,29 @@ jobs:
         run: |
           node pmis/tools/checks/check-unification-guards.mjs
           node --test pmis/tools/checks/check-unification-guards.test.mjs
+
+  rls-gate:
+    name: RLS coverage
+    needs: [changes, rls-coverage]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require the RLS job (or a docs-only skip)
+        env:
+          DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
+          RLS_RESULT: ${{ needs.rls-coverage.result }}
+        run: |
+          if [ "$DOCS_ONLY" = "true" ] && [ "$RLS_RESULT" = "skipped" ]; then
+            echo "Docs-only change: RLS job skipped by the changes gate."
+            exit 0
+          fi
+          if [ "$RLS_RESULT" = "success" ]; then
+            echo "RLS job succeeded."
+            exit 0
+          fi
+          echo "::error::RLS job did not succeed (docs_only=$DOCS_ONLY)."
+          exit 1
 
   installer:
     name: Installer scripts (syntax and shellcheck)
