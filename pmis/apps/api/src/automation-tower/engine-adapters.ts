@@ -38,7 +38,7 @@ export const RULE_ENGINE_ADAPTERS: readonly RuleEngineAdapter[] = [
   { key: 'link_triggers', label_en: 'Link triggers', label_ar: 'محفزات الربط', list_sql: 'link_triggers_json()', save_door: 'link_trigger_save', job_code: 'link_triggers', default_priority: 10 },
 ] as const;
 
-export interface EngineSetting { enabled: boolean; priority: number }
+interface EngineSetting { enabled: boolean; priority: number }
 export interface TowerSettings {
   enabled: boolean;
   silent_enabled: boolean;
