@@ -709,7 +709,13 @@ export function askDoorCapability(
  * AI > governance. A registered capability an admin switched off -- or whose
  * can_draft flag was withdrawn -- is refused here, at the door, before
  * scope, queueing, deterministic answers or any model call; no door answers
- * or queues past it. gov=null is the registry-only pre-check a door runs
+ * or queues past it. The refusal is unconditional on the two section flags:
+ * capabilityRefusal alone is inert unless capabilities.enabled AND
+ * capabilities.enforced are both on, so delegating to it alone would let a
+ * switched-off Ask capability through whenever either flag is off. This
+ * gate therefore refuses unless both flags are on as well -- fail-closed
+ * for every flag combination except enabled && enforced with the writing
+ * switch on and can_draft granted. gov=null is the registry-only pre-check a door runs
  * before loading governance, so an external/unregistered caller is refused
  * without a settings read. The gate grants no execution: every registry
  * entry and every switch stays can_execute=false (HITL). */
@@ -722,7 +728,10 @@ export function askCapabilityGateRefusal(
   const gate = askDoorCapability(door, context);
   const registry = capabilityRegistryRefusal(gate.layer, gate.capability, roles);
   if (registry) return registry;
-  return gov ? capabilityRefusal(gov, "ask") : null;
+  if (!gov) return null;
+  if (!gov.capabilities.enabled || !gov.capabilities.enforced)
+    return "AI capability writing is off (Settings > AI > governance): capability enforcement is not switched on";
+  return capabilityRefusal(gov, "ask");
 }
 
 /** Upload sniff (SEC-05): the decoded bytes must really be the declared image type. */

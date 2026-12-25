@@ -410,6 +410,39 @@ describe('negative: refused capability is 403 at every Ask door', () => {
     }
   });
 
+  it('a switched-off Ask capability is refused for every enabled/enforced flag combination', () => {
+    // Negative flag-matrix proof: capabilityRefusal alone is inert unless
+    // capabilities.enabled && capabilities.enforced, so the Ask gate must
+    // not let a switched-off writing capability through when either flag
+    // is off. Only enabled && enforced with the switch on passes.
+    for (const enabled of [true, false]) {
+      for (const enforced of [true, false]) {
+        const label = `enabled=${enabled} enforced=${enforced}`;
+        const switchedOff = normalizeGovernance({
+          capabilities: {
+            enabled, enforced,
+            switches: { writing: { enabled: false, approval: 'human', can_read: true, can_review: true, can_draft: true, can_execute: false } },
+          },
+        });
+        for (const door of ['ask', 'ai-ask', 'connect-ask'] as const)
+          expect(askCapabilityGateRefusal(switchedOff, door, null, INTERNAL), `${label} ${door}`)
+            .toContain('AI capability writing is off');
+        // Switch on but a section flag off is refused too: the gate is
+        // fail-closed unless enforcement itself is switched on.
+        const switchedOn = normalizeGovernance({
+          capabilities: {
+            enabled, enforced,
+            switches: { writing: { enabled: true, approval: 'human', can_read: true, can_review: true, can_draft: true, can_execute: false } },
+          },
+        });
+        const refusal = askCapabilityGateRefusal(switchedOn, 'ask', null, INTERNAL);
+        if (enabled && enforced) expect(refusal, label).toBeNull();
+        else expect(refusal, label).toContain('AI capability writing is off');
+        expect(switchedOn.capabilities.switches.writing.can_execute, label).toBe(false);
+      }
+    }
+  });
+
   it('runFeature (any feature) and runWrite refuse a caller with no internal role', async () => {
     // Only the caller-context queries may run; keys/config/model are downstream.
     const callerOnlyDb = (seen: string[]) => ({
