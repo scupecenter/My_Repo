@@ -41,7 +41,7 @@ export function MeetingHandoverChainSettings() {
     const { version: _v, health: _h, ...cfg } = draft;
     save.mutate({ ...cfg, reason: reason.trim() }, {
       onSuccess: (next) => { setDraft(next); setReason(''); toast(t('automation.chain_saved')); },
-      onError: (e) => toast(errText(e)),
+      onError: (e) => toast(errText(e, t), 'err'),
     });
   };
   return (
@@ -123,7 +123,7 @@ export function MeetingHandoverChainSettings() {
           disabled={drain.isPending}
           onClick={() => drain.mutate(undefined, {
             onSuccess: () => toast(t('automation.chain_drained')),
-            onError: (e) => toast(errText(e)),
+            onError: (e) => toast(errText(e, t), 'err'),
           })}>
           {t('automation.chain_drain')}
         </button>
