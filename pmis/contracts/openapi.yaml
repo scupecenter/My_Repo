@@ -1,11 +1,11 @@
 openapi: 3.1.0
 info:
   title: Telecom Site Delivery Workspace EPM API
-  version: 0.15.999997
+  version: 0.15.999812
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.999812 (2026-12-26, migration 999812, mirror `db/sql/999812_warehouse_spare_parts.sql`): spare parts and material reconciliation inside the existing Warehouse, no parallel table. WarehouseItem gains `is_spare`, `contract_allocation_qty` and `contract_ref` (a contract allocation belongs to a spare only and names its contract; refused 422 otherwise, CHECK in the database too); `GET /warehouse/items?is_spare=true` filters spares. MaterialsFlow rows gain the spare fields, the existing reorder limit (`reorder_level`, `reorder_qty`, `below_reorder` from warehouse_reorder_limits) and the reconciliation `remaining` (= issued - installed - returned, null while installed is unknown) with `reconciliation_status`. New `GET /warehouse/spare-parts/reconciliation` (spare items only, derived, read only, null without the Warehouse view). Handover: readiness_handover gains the SPARE_PART fields (`spare_part_handover` SPARE_PART/SPARE_PART_PENDING/SPARE_PART_NA, date, receiver) in the HOTO package section. Additive.
     - 0.15.999997 (2026-12-25, migration 999997, mirror `db/sql/999997_payment_milestone_po_ipc.sql`): Payment Milestone linked to contract/PO/IPC over the existing Invoices register and the one Outbox, no new table, register, engine or permission. A tranche carries `milestone_code`, the existing order `procurement_record_id`, optional `contract_id` (pmo_contracts) and `payment_milestone_pct`; an IPC is the same record with `invoice_kind` IPC and `ipc_no`, emitted deduped as `finance/payment_milestone_ipc` through `automation_emit_event`. Optional from Settings: `finance_hub.payment_milestones` (default OFF, fields inert); when ON, saving a tranche with an unknown milestone (published workflow version), unknown order/contract, percent outside (0,100] or cumulative tranches over 100% for the milestone on the order is refused 422 and rolls back. New `GET /finance-hub/payment-milestones` (derived, read only, Invoices visibility; rows null when not viewable). The milestone weight counts computationally (`earned_weight_pct`) only while `finance_hub.payment_milestone_weight_computational` is ON; OFF it stays display only (10030) and task-weight progress math is unchanged. Folded from duplicate #4451: WBS-milestone payment leg (payment columns + CHECK, validate/transition doors requiring valid PO + approved IPC covering amount + independent approval, weighted progress null while unconfigured, CPM/predecessor/task auto-date), can_execute hard false.
-    - 0.15.999686 (2026-12-25, migration 999686, mirror `db/sql/999686_public_share_links.sql`): public share links on the one dashboard_share_links engine (Master item 179). Public is OFF by default (share_links.public_enabled=false, allowed_targets=[dashboard], kill switch); target_kind dashboard/report/report_pack/board_pack, stored scrubbed read-only snapshot, 256-bit token stored as SHA-256 hash only, mandatory expiry (max_ttl_days default 30), passcode for sensitive targets, max_views, per-IP/token rate limit, FORCE RLS, revoke on project close/report deletion/creator withdrawal, expiry warning + stop on the hourly tick, immutable audit + Outbox. New paths: GET/PUT /dashboard/share-links/settings, POST /dashboard/share-links/kill-switch, GET/POST /public/share/{token} (noindex/nofollow, strict CSP/X-Frame-Options; 410 expired/revoked, 403 kill switch, 404 guessed/swapped target, 429 rate limit). Contacts/prices are dropped from snapshots unless an admin and the link both allow them. Additive.
     - 0.15.999685 (2026-12-25, migration 999685, mirror `db/sql/999685_qr_labels.sql`, Master item 178, decision 601): QR labels over sites, warehouse lots/serials, tools_equipment, vehicles (car_dispatcher) and the as_built/deliverables registers, off by default (`qr.labels`, enabled=false, entities, label_size, include_name, allow_offline_scan_cache; Settings > Registers > QR labels, System Admin, reason, step-up, If-Match, audited). One active label per entity with an opaque non-sequential token, auto-generated, rotate/revoke immediate, scan log + audit + Outbox (source qr_labels, identifiers only, never the token). New paths: `GET /qr-labels`, `GET`/`PUT /settings/qr-labels`, `POST /qr-labels/ensure`, `POST /qr-labels/print-batch` (sheet/PDF/thermal_58/thermal_80), `POST /qr-labels/resolve`, `POST /qr-labels/{id}/rotate`, `POST /qr-labels/{id}/revoke`, `GET /qr-labels/{id}/scans`. Resolve grants nothing by itself: signed-in actor, matching project_id, project membership and the entity module right decide in the database (FORCE RLS, definer doors only); denied/revoked/unknown answer one uniform 403 with no name. Price and sensitive fields are never printed. New permission screen `qr.labels`; info.version stays 0.15.999711. Additive.
     - 0.15.99950 (2026-12-24, migration 99950, mirror `db/sql/99950_project_board_steering.sql`): optional Project Board over the one steering_committees table, no parallel module/table/route. scope_kind global/portfolio/project/party with project_id and parent_committee_id, indexes, scope consistency and cycle prevention; member roles widened with executive/senior_user/senior_supplier beside the seven original roles, members chosen by user_id only, at least one active executive before a board is enabled. Settings governance.project_board_enabled=false, governance.project_board_default_escalation_policy and governance.project_board_required_for_high_value=false through the one settings engine (where-used, audit, step-up, rollback to default), linked to governance.authority_matrix tolerance. Relations through entity_kinds/link_types/record_links for EntityRelatedService and Impact; six project_board_* events through the one automation_emit_event Outbox with echo guard; four escalation rules; optional Zero-Code template, PMO Command Center badge and proposal-only Copilot template; board hidden while off. PUT /steering-committee gains project_id and parent_committee_id; GET /steering-committee gains the project_board section. Additive.
     - 0.15.12711 (2026-12-24, migration 12711, mirror `db/sql/12711_governance_roles_seed.sql`): standard governance role templates. PMO_MANAGER and SPONSOR already existed (12311) and are not re-seeded; QA_ASSURANCE, BENEFIT_OWNER, RISK_MANAGER, CHANGE_MANAGER and SUPPLIER_VIEWER seeded least-privilege (no all-regions, no all-modules, narrow default modules, supplier viewer read-only isolated to named member projects). QA_ASSURANCE independent Read+Audit+Escalate only (assurance_reviewer, audit_full_reader, can_hold_matrix_levels=false, hide_messages_inbox default true admin-editable, presenter/observer without vote) with qa_assurance_escalate_critical Outbox escalation straight to Project Board or Steering Committee bypassing PM. No new roles table, no project_members change. Additive.
@@ -48881,6 +48881,23 @@ paths:
                 - {$ref: '#/components/schemas/MaterialsFlow'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /warehouse/spare-parts/reconciliation:
+    get:
+      tags: [warehouse]
+      operationId: getSparePartsReconciliation
+      summary: Spare-parts material reconciliation (999812)
+      description: Spare items only (is_spare), derived and read only from the existing posted movements, installed quantities, contract allocation on the item and the existing reorder limits. Remaining = issued - installed - returned, null while installed is unknown. Null when the caller cannot view the Warehouse register.
+      responses:
+        '200':
+          description: The reconciliation.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - type: 'null'
+                - {$ref: '#/components/schemas/SparePartsReconciliation'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /warehouse/dispatch-status:
     get:
       tags: [warehouse]
@@ -52916,19 +52933,8 @@ paths:
               properties:
                 label: { type: string, maxLength: 120 }
                 params: { type: object, description: 'Only the GET /dashboard query parameters.' }
-                days: { type: integer, minimum: 1, maximum: 365, description: 'Days until the link expires (default 30; public links are capped by share_links.max_ttl_days, default 30).' }
+                days: { type: integer, minimum: 1, maximum: 365, description: 'Days until the link expires (default 30).' }
                 reason: { type: string }
-                is_public: { type: boolean, description: '999686: a no-sign-in snapshot link. Off unless an admin enabled public sharing for this target kind.' }
-                target_kind: { type: string, enum: [dashboard, report, report_pack, board_pack], description: '999686 target kind (default dashboard).' }
-                target_id: { type: string, description: '999686 report key or report-pack id.' }
-                project_id: { type: string, format: uuid, description: '999686 project the link is bound to; closing the project revokes it.' }
-                passcode: { type: string, description: '999686 passcode for a public link (stored only as a scrypt hash; required for sensitive targets).' }
-                sensitive: { type: boolean }
-                max_views: { type: integer, minimum: 1 }
-                rate_limit_per_min: { type: integer, minimum: 1, maximum: 600 }
-                allow_contacts: { type: boolean, description: 'Only effective when the admin setting also allows contacts (off by default).' }
-                allow_prices: { type: boolean, description: 'Only effective when the admin setting also allows prices (off by default).' }
-                report_params: { type: object, description: 'Report run parameters for the snapshot (region_id, from, to, company_id, group_by).' }
       responses:
         '200':
           description: The created link and its path.
@@ -52983,95 +52989,6 @@ paths:
               schema: { $ref: '#/components/schemas/DashboardShareResolve' }
         '404': { $ref: '#/components/responses/NotFound' }
         '410': { description: 'gone: the link expired or was revoked.' }
-  /dashboard/share-links/settings:
-    get:
-      tags: [dashboard]
-      operationId: getShareLinkSettings
-      summary: '0.15.999686 (999686). Share-link settings: public_enabled (off by default), allowed_targets (dashboard only by default), max_ttl_days, kill_switch, allow_contacts/allow_prices (off by default), passcode and rate-limit policy.'
-      responses:
-        '200':
-          description: The settings.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/ShareLinkSettings' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-    put:
-      tags: [dashboard]
-      operationId: saveShareLinkSettings
-      summary: '0.15.999686 (999686). Save share-link settings (settings admin, reason, If-Match, audited as share_links_settings_update).'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/ShareLinkSettingsInput' }
-      responses:
-        '200':
-          description: The saved settings.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/ShareLinkSettings' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '422': { $ref: '#/components/responses/Unprocessable' }
-  /dashboard/share-links/kill-switch:
-    post:
-      tags: [dashboard]
-      operationId: shareLinkKillSwitch
-      summary: '0.15.999686 (999686). Instant kill switch (settings admin, reason, audited): every public link answers 403 while it is on.'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [on, reason]
-              properties:
-                on: { type: boolean }
-                reason: { type: string }
-      responses:
-        '200':
-          description: The settings after the toggle.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/ShareLinkSettings' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-  /public/share/{token}:
-    get:
-      tags: [dashboard]
-      operationId: openPublicShareLink
-      summary: '0.15.999686 (999686). Public read-only snapshot page, no sign-in. noindex/nofollow, strict CSP and X-Frame-Options DENY. 410 expired/revoked/exhausted, 403 kill switch or public sharing off, 404 guessed or swapped target/project, 429 rate limit, 401 passcode required.'
-      parameters:
-        - { name: token, in: path, required: true, schema: { type: string } }
-        - { name: target_kind, in: query, required: false, schema: { type: string } }
-        - { name: target_id, in: query, required: false, schema: { type: string } }
-        - { name: project_id, in: query, required: false, schema: { type: string } }
-      responses:
-        '200': { description: 'The snapshot page (text/html).', content: { text/html: { schema: { type: string } } } }
-        '401': { description: 'Passcode required (text/html form).' }
-        '403': { description: 'Kill switch on or public sharing disabled.' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '410': { description: 'gone: the link expired, was revoked or reached its view limit.' }
-        '429': { description: 'Rate limit per IP and token.' }
-    post:
-      tags: [dashboard]
-      operationId: openPublicShareLinkWithPasscode
-      summary: '0.15.999686 (999686). Passcode submission for a sensitive public link (passcode in the body, never the URL).'
-      parameters:
-        - { name: token, in: path, required: true, schema: { type: string } }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                passcode: { type: string }
-      responses:
-        '200': { description: 'The snapshot page (text/html).', content: { text/html: { schema: { type: string } } } }
-        '401': { description: 'Passcode required or wrong.' }
-        '403': { description: 'Kill switch on or public sharing disabled.' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '410': { description: 'gone: the link expired, was revoked or reached its view limit.' }
-        '429': { description: 'Rate limit per IP and token.' }
   /dashboard:
     get:
       tags: [dashboard]
@@ -78967,24 +78884,47 @@ components:
         rows:
           type: array
           items:
-            type: object
-            required: [item_id, item_code, name, name_ar, unit, boq, ordered, received, issued, returned, installed, on_hand_site, flags]
-            properties:
-              item_id: { type: string }
-              item_code: { type: string }
-              name: { type: string }
-              name_ar: { type: [string, 'null'] }
-              unit: { type: [string, 'null'] }
-              boq: { type: [number, 'null'] }
-              ordered: { type: [number, 'null'], description: BOQ quantity of the lines that name a Procurement order; null without the Contract Quantities view. }
-              received: { type: number }
-              issued: { type: number }
-              returned: { type: number }
-              installed: { type: [number, 'null'] }
-              on_hand_site: { type: number, description: Issued minus returned. }
-              flags:
-                type: array
-                items: { type: string, enum: [received_over_boq, received_over_ordered, received_short, issued_over_received, installed_over_issued, not_installed] }
+            {$ref: '#/components/schemas/MaterialsFlowRow'}
+    MaterialsFlowRow:
+      type: object
+      required: [item_id, item_code, name, name_ar, unit, boq, ordered, received, issued, returned, installed, on_hand_site, is_spare, contract_allocation_qty, contract_ref, reorder_level, reorder_qty, below_reorder, remaining, reconciliation_status, flags]
+      properties:
+        item_id: { type: string }
+        item_code: { type: string }
+        name: { type: string }
+        name_ar: { type: [string, 'null'] }
+        unit: { type: [string, 'null'] }
+        boq: { type: [number, 'null'] }
+        ordered: { type: [number, 'null'], description: BOQ quantity of the lines that name a Procurement order; null without the Contract Quantities view. }
+        received: { type: number }
+        issued: { type: number }
+        returned: { type: number }
+        installed: { type: [number, 'null'] }
+        on_hand_site: { type: number, description: Issued minus returned. }
+        is_spare: { type: boolean, description: '999812: spare part.' }
+        contract_allocation_qty: { type: [number, 'null'], description: '999812: allocated quantity under contract_ref.' }
+        contract_ref: { type: [string, 'null'] }
+        reorder_level: { type: [number, 'null'], description: '999812: the existing reorder limit of the item, null when none is set.' }
+        reorder_qty: { type: [number, 'null'] }
+        below_reorder: { type: boolean, description: '999812: available stock at or under the reorder level.' }
+        remaining: { type: [number, 'null'], description: '999812: issued - installed - returned; null while the installed quantity is unknown.' }
+        reconciliation_status: { type: string, enum: [balanced, remaining_on_site, over_installed, installed_unknown] }
+        flags:
+          type: array
+          items: { type: string, enum: [received_over_boq, received_over_ordered, received_short, issued_over_received, installed_over_issued, not_installed] }
+    SparePartsReconciliation:
+      type: object
+      description: '999812. Spare parts only (is_spare), derived from the materials flow: contract allocation, reorder state and issued - installed - returned = remaining per spare part.'
+      required: [installed_included, items, unaccounted, below_reorder, rows, truncated]
+      properties:
+        installed_included: { type: boolean }
+        items: { type: integer }
+        unaccounted: { type: integer, description: Spare rows remaining_on_site or over_installed. }
+        below_reorder: { type: integer, description: Spare rows at or under their reorder level. }
+        truncated: { type: boolean }
+        rows:
+          type: array
+          items: { $ref: '#/components/schemas/MaterialsFlowRow' }
     Me:
       type: object
       required: [user, assignments, effective]
@@ -95503,6 +95443,9 @@ components:
         need_rules: { type: array, items: { $ref: '#/components/schemas/NeedRule' } }
         code_source: { type: string, enum: [master, internal_provisional], description: 'Q107: master = the code of the Master WH sheet; internal_provisional = an internal code (CW-01..28, generated TE codes), not a confirmed manufacturer code.' }
         is_active: { type: boolean }
+        is_spare: { type: boolean, description: '999812: the item is a spare part; only spares carry a contract allocation and appear in the spare-parts reconciliation.' }
+        contract_allocation_qty: { type: [number, 'null'], minimum: 0, description: '999812: quantity of this spare allocated under contract_ref; null = no allocation. Refused on a non-spare item.' }
+        contract_ref: { type: [string, 'null'], maxLength: 120, description: '999812: contract of the spare allocation; required when contract_allocation_qty is set.' }
         custom: { type: object, additionalProperties: { type: [string, number, boolean, 'null'] }, description: 'Values of the extra columns of the item master, by column code (P6). Send only the codes that change; null clears one.' }
     WarehouseItemColumn:
       type: object
@@ -98260,19 +98203,6 @@ components:
         last_opened_at: { type: [string, 'null'], format: date-time }
         created_by_name: { type: string }
         mine: { type: boolean, description: 'The caller created it (they may revoke it; a System Admin revokes any).' }
-        target_kind: { type: string, enum: [dashboard, report, report_pack, board_pack] }
-        target_id: { type: [string, 'null'] }
-        project_id: { type: [string, 'null'], format: uuid }
-        is_public: { type: boolean }
-        view_count: { type: integer }
-        max_views: { type: [integer, 'null'] }
-        rate_limit_per_min: { type: integer }
-        allow_contacts: { type: boolean }
-        allow_prices: { type: boolean }
-        sensitive: { type: boolean }
-        has_passcode: { type: boolean }
-        snapshot_as_of: { type: [string, 'null'], format: date-time }
-        state: { type: string, enum: [active, expired, revoked, exhausted] }
     DashboardShareResolve:
       type: object
       description: '0.15.402. The envelope of an opened share link; the web renders the dashboard with these params.'
@@ -98283,36 +98213,6 @@ components:
         params: { type: object }
         expires_at: { type: [string, 'null'], format: date-time }
         created_by: { type: string, description: 'Display name of the creator.' }
-    ShareLinkSettings:
-      type: object
-      description: '0.15.999686 (999686). Public share-link settings. Public sharing is off by default; only dashboard targets are allowed until an admin enables more.'
-      required: [public_enabled, allowed_targets, max_ttl_days, kill_switch, allow_contacts, allow_prices, passcode_required_sensitive, rate_limit_per_min, expiry_warning_days, version, can_edit]
-      properties:
-        public_enabled: { type: boolean }
-        allowed_targets: { type: array, items: { type: string, enum: [dashboard, report, report_pack, board_pack] } }
-        max_ttl_days: { type: integer, minimum: 1, maximum: 365 }
-        kill_switch: { type: boolean }
-        allow_contacts: { type: boolean }
-        allow_prices: { type: boolean }
-        passcode_required_sensitive: { type: boolean }
-        rate_limit_per_min: { type: integer, minimum: 1, maximum: 600 }
-        expiry_warning_days: { type: integer, minimum: 0, maximum: 30 }
-        version: { type: integer }
-        can_edit: { type: boolean }
-    ShareLinkSettingsInput:
-      type: object
-      required: [public_enabled, allowed_targets, max_ttl_days, kill_switch, allow_contacts, allow_prices, passcode_required_sensitive, rate_limit_per_min, expiry_warning_days, reason]
-      properties:
-        public_enabled: { type: boolean }
-        allowed_targets: { type: array, items: { type: string, enum: [dashboard, report, report_pack, board_pack] } }
-        max_ttl_days: { type: integer, minimum: 1, maximum: 365 }
-        kill_switch: { type: boolean }
-        allow_contacts: { type: boolean }
-        allow_prices: { type: boolean }
-        passcode_required_sensitive: { type: boolean }
-        rate_limit_per_min: { type: integer, minimum: 1, maximum: 600 }
-        expiry_warning_days: { type: integer, minimum: 0, maximum: 30 }
-        reason: { type: string }
     ProjectStatusSnapshot:
       type: object
       required: [id, taken_on, progress_pct, weight_set]

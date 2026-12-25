@@ -38,6 +38,12 @@ export class WarehouseController {
     return this.flow.flow();
   }
 
+  /** 999812: spare parts only: contract allocation, reorder state and issued - installed - returned = remaining, derived and read only. */
+  @Get("spare-parts/reconciliation")
+  sparePartsReconciliation() {
+    return this.flow.spareParts();
+  }
+
   // Migration 0053 (P7): the TE dispatch of each site (D6), the region WL vendors (D58) and the owner data still missing (Q107).
   @Get("dispatch-status")
   dispatch(@Query() q: Record<string, unknown>) {

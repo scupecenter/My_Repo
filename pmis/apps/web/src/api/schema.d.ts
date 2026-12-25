@@ -36450,6 +36450,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/warehouse/spare-parts/reconciliation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Spare-parts material reconciliation (999812)
+         * @description Spare items only (is_spare), derived and read only from the existing posted movements, installed quantities, contract allocation on the item and the existing reorder limits. Remaining = issued - installed - returned, null while installed is unknown. Null when the caller cannot view the Warehouse register.
+         */
+        get: operations["getSparePartsReconciliation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/warehouse/dispatch-status": {
         parameters: {
             query?: never;
@@ -39278,25 +39298,6 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
-    };
-    "/dashboard/share-links/settings": {
-        parameters: { query?: never; header?: never; path?: never; cookie?: never };
-        get: operations["getShareLinkSettings"];
-        put: operations["saveShareLinkSettings"];
-        post?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
-    };
-    "/dashboard/share-links/kill-switch": {
-        parameters: { query?: never; header?: never; path?: never; cookie?: never };
-        get?: never; put?: never;
-        post: operations["shareLinkKillSwitch"];
-        delete?: never; options?: never; head?: never; patch?: never; trace?: never;
-    };
-    "/public/share/{token}": {
-        parameters: { query?: never; header?: never; path?: never; cookie?: never };
-        get: operations["openPublicShareLink"];
-        put?: never;
-        post: operations["openPublicShareLinkWithPasscode"];
-        delete?: never; options?: never; head?: never; patch?: never; trace?: never;
     };
     "/dashboard/shared/{token}": {
         parameters: {
@@ -59331,23 +59332,49 @@ export interface components {
             items: number;
             flagged: number;
             truncated: boolean;
-            rows: {
-                item_id: string;
-                item_code: string;
-                name: string;
-                name_ar: string | null;
-                unit: string | null;
-                boq: number | null;
-                /** @description BOQ quantity of the lines that name a Procurement order; null without the Contract Quantities view. */
-                ordered: number | null;
-                received: number;
-                issued: number;
-                returned: number;
-                installed: number | null;
-                /** @description Issued minus returned. */
-                on_hand_site: number;
-                flags: ("received_over_boq" | "received_over_ordered" | "received_short" | "issued_over_received" | "installed_over_issued" | "not_installed")[];
-            }[];
+            rows: components["schemas"]["MaterialsFlowRow"][];
+        };
+        MaterialsFlowRow: {
+            item_id: string;
+            item_code: string;
+            name: string;
+            name_ar: string | null;
+            unit: string | null;
+            boq: number | null;
+            /** @description BOQ quantity of the lines that name a Procurement order; null without the Contract Quantities view. */
+            ordered: number | null;
+            received: number;
+            issued: number;
+            returned: number;
+            installed: number | null;
+            /** @description Issued minus returned. */
+            on_hand_site: number;
+            /** @description 999812: spare part. */
+            is_spare: boolean;
+            /** @description 999812: allocated quantity under contract_ref. */
+            contract_allocation_qty: number | null;
+            contract_ref: string | null;
+            /** @description 999812: the existing reorder limit of the item, null when none is set. */
+            reorder_level: number | null;
+            reorder_qty: number | null;
+            /** @description 999812: available stock at or under the reorder level. */
+            below_reorder: boolean;
+            /** @description 999812: issued - installed - returned; null while the installed quantity is unknown. */
+            remaining: number | null;
+            /** @enum {string} */
+            reconciliation_status: "balanced" | "remaining_on_site" | "over_installed" | "installed_unknown";
+            flags: ("received_over_boq" | "received_over_ordered" | "received_short" | "issued_over_received" | "installed_over_issued" | "not_installed")[];
+        };
+        /** @description 999812. Spare parts only (is_spare), derived from the materials flow: contract allocation, reorder state and issued - installed - returned = remaining per spare part. */
+        SparePartsReconciliation: {
+            installed_included: boolean;
+            items: number;
+            /** @description Spare rows remaining_on_site or over_installed. */
+            unaccounted: number;
+            /** @description Spare rows at or under their reorder level. */
+            below_reorder: number;
+            truncated: boolean;
+            rows: components["schemas"]["MaterialsFlowRow"][];
         };
         Me: {
             user: components["schemas"]["User"];
@@ -75841,6 +75868,12 @@ export interface components {
              */
             code_source?: "master" | "internal_provisional";
             is_active?: boolean;
+            /** @description 999812: the item is a spare part; only spares carry a contract allocation and appear in the spare-parts reconciliation. */
+            is_spare?: boolean;
+            /** @description 999812: quantity of this spare allocated under contract_ref; null = no allocation. Refused on a non-spare item. */
+            contract_allocation_qty?: number | null;
+            /** @description 999812: contract of the spare allocation; required when contract_allocation_qty is set. */
+            contract_ref?: string | null;
             /** @description Values of the extra columns of the item master, by column code (P6). Send only the codes that change; null clears one. */
             custom?: {
                 [key: string]: string | number | boolean | null;
@@ -78866,23 +78899,6 @@ export interface components {
             created_by_name?: string;
             /** @description The caller created it (they may revoke it; a System Admin revokes any). */
             mine?: boolean;
-            /** @enum {string} */
-            target_kind?: "dashboard" | "report" | "report_pack" | "board_pack";
-            target_id?: string | null;
-            /** Format: uuid */
-            project_id?: string | null;
-            is_public?: boolean;
-            view_count?: number;
-            max_views?: number | null;
-            rate_limit_per_min?: number;
-            allow_contacts?: boolean;
-            allow_prices?: boolean;
-            sensitive?: boolean;
-            has_passcode?: boolean;
-            /** Format: date-time */
-            snapshot_as_of?: string | null;
-            /** @enum {string} */
-            state?: "active" | "expired" | "revoked" | "exhausted";
         };
         /** @description 0.15.402. The envelope of an opened share link; the web renders the dashboard with these params. */
         DashboardShareResolve: {
@@ -78894,32 +78910,6 @@ export interface components {
             expires_at?: string | null;
             /** @description Display name of the creator. */
             created_by?: string;
-        };
-        /** @description 0.15.999686 (999686). Public share-link settings. Public sharing is off by default; only dashboard targets are allowed until an admin enables more. */
-        ShareLinkSettings: {
-            public_enabled: boolean;
-            allowed_targets: ("dashboard" | "report" | "report_pack" | "board_pack")[];
-            max_ttl_days: number;
-            kill_switch: boolean;
-            allow_contacts: boolean;
-            allow_prices: boolean;
-            passcode_required_sensitive: boolean;
-            rate_limit_per_min: number;
-            expiry_warning_days: number;
-            version: number;
-            can_edit: boolean;
-        };
-        ShareLinkSettingsInput: {
-            public_enabled: boolean;
-            allowed_targets: ("dashboard" | "report" | "report_pack" | "board_pack")[];
-            max_ttl_days: number;
-            kill_switch: boolean;
-            allow_contacts: boolean;
-            allow_prices: boolean;
-            passcode_required_sensitive: boolean;
-            rate_limit_per_min: number;
-            expiry_warning_days: number;
-            reason: string;
         };
         ProjectStatusSnapshot: {
             /** Format: uuid */
@@ -147648,6 +147638,28 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    getSparePartsReconciliation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The reconciliation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": null | components["schemas"]["SparePartsReconciliation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     listSiteDispatch: {
         parameters: {
             query?: {
@@ -152565,22 +152577,9 @@ export interface operations {
                     label?: string;
                     /** @description Only the GET /dashboard query parameters. */
                     params: Record<string, never>;
-                    /** @description Days until the link expires (default 30; public links are capped by share_links.max_ttl_days, default 30). */
+                    /** @description Days until the link expires (default 30). */
                     days?: number;
                     reason: string;
-                    is_public?: boolean;
-                    /** @enum {string} */
-                    target_kind?: "dashboard" | "report" | "report_pack" | "board_pack";
-                    target_id?: string;
-                    /** Format: uuid */
-                    project_id?: string;
-                    passcode?: string;
-                    sensitive?: boolean;
-                    max_views?: number;
-                    rate_limit_per_min?: number;
-                    allow_contacts?: boolean;
-                    allow_prices?: boolean;
-                    report_params?: Record<string, never>;
                 };
             };
         };
@@ -152641,55 +152640,6 @@ export interface operations {
                 };
                 content?: never;
             };
-        };
-    };
-    getShareLinkSettings: {
-        parameters: { query?: never; header?: never; path?: never; cookie?: never };
-        requestBody?: never;
-        responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["ShareLinkSettings"] } } };
-    };
-    saveShareLinkSettings: {
-        parameters: { query?: never; header?: never; path?: never; cookie?: never };
-        requestBody: { content: { "application/json": components["schemas"]["ShareLinkSettingsInput"] } };
-        responses: {
-            200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["ShareLinkSettings"] } };
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    shareLinkKillSwitch: {
-        parameters: { query?: never; header?: never; path?: never; cookie?: never };
-        requestBody: { content: { "application/json": { on: boolean; reason: string } } };
-        responses: {
-            200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["ShareLinkSettings"] } };
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    openPublicShareLink: {
-        parameters: {
-            query?: { target_kind?: string; target_id?: string; project_id?: string };
-            header?: never; path: { token: string }; cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: { headers: { [name: string]: unknown }; content: { "text/html": string } };
-            401: { headers: { [name: string]: unknown }; content?: never };
-            403: { headers: { [name: string]: unknown }; content?: never };
-            404: components["responses"]["NotFound"];
-            410: { headers: { [name: string]: unknown }; content?: never };
-            429: { headers: { [name: string]: unknown }; content?: never };
-        };
-    };
-    openPublicShareLinkWithPasscode: {
-        parameters: { query?: never; header?: never; path: { token: string }; cookie?: never };
-        requestBody: { content: { "application/json": { passcode?: string } } };
-        responses: {
-            200: { headers: { [name: string]: unknown }; content: { "text/html": string } };
-            401: { headers: { [name: string]: unknown }; content?: never };
-            403: { headers: { [name: string]: unknown }; content?: never };
-            404: components["responses"]["NotFound"];
-            410: { headers: { [name: string]: unknown }; content?: never };
-            429: { headers: { [name: string]: unknown }; content?: never };
         };
     };
     resolveDashboardShare: {

@@ -3,14 +3,22 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
+import { spareBelowReorder, spareReconciliation, type SpareReconciliationStatus } from './spare-parts.rules';
 
 interface MaterialFlowRow {
   item_id: string; item_code: string; name: string; name_ar: string | null; unit: string | null;
   boq: number | null; ordered: number | null; received: number; issued: number; returned: number; installed: number | null;
   on_hand_site: number; // issued - returned: what is on the sites
+  // 999812: spare parts inside Warehouse (is_spare + contract allocation on the
+  // item, reorder from the existing warehouse_reorder_limits, reconciliation
+  // remaining = issued - installed - returned; null while installed is unknown).
+  is_spare: boolean; contract_allocation_qty: number | null; contract_ref: string | null;
+  reorder_level: number | null; reorder_qty: number | null; below_reorder: boolean;
+  remaining: number | null; reconciliation_status: SpareReconciliationStatus;
   flags: ('received_over_boq' | 'issued_over_received' | 'installed_over_issued' | 'not_installed' | 'received_over_ordered' | 'received_short')[];
 }
 export interface MaterialFlow { orders_included: boolean; installed_included: boolean; items: number; flagged: number; rows: MaterialFlowRow[]; truncated: boolean }
+export interface SparePartsReconciliation { installed_included: boolean; items: number; unaccounted: number; below_reorder: number; rows: MaterialFlowRow[]; truncated: boolean }
 const MAX_ROWS = 300;
 const NUM = (col: string) => Prisma.sql`CASE WHEN r.data ->> ${col} ~ '^-?[0-9]+(\\.[0-9]+)?$' THEN (r.data ->> ${col})::numeric ELSE 0 END`;
 
@@ -75,10 +83,21 @@ export class MaterialsFlowService {
       for (const r of rows) asBuilt.set(r.item_id, Number(r.qty));
     }
     const installedKnown = installedIncluded || asBuilt.size > 0;
-    const ids = [...new Set([...mov.map((x) => x.item_id), ...boq.keys()])];
+    // 999812: a spare part is reconciled even before its first movement, so its
+    // contract allocation and reorder state are visible from day one.
+    const spareIds = (await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
+      SELECT id::text AS id FROM public.warehouse_items WHERE is_spare AND is_active`)).map((x) => x.id);
+    const ids = [...new Set([...mov.map((x) => x.item_id), ...boq.keys(), ...spareIds])];
     if (ids.length === 0) return { orders_included: bv !== null, installed_included: installedKnown, items: 0, flagged: 0, rows: [], truncated: false };
-    const items = await this.db.tx.$queryRaw<{ id: string; code: string; name: string; name_ar: string | null; unit: string | null }[]>(Prisma.sql`
-      SELECT id::text, item_code AS code, name, name_ar, unit FROM public.warehouse_items WHERE id::text = ANY(${ids}::text[]) ORDER BY item_code`);
+    const items = await this.db.tx.$queryRaw<{ id: string; code: string; name: string; name_ar: string | null; unit: string | null; is_spare: boolean; contract_allocation_qty: number | null; contract_ref: string | null; reorder_level: number | null; reorder_qty: number | null; available: number }[]>(Prisma.sql`
+      SELECT i.id::text, i.item_code AS code, i.name, i.name_ar, i.unit, i.is_spare,
+        i.contract_allocation_qty::float8 AS contract_allocation_qty, i.contract_ref,
+        l.reorder_level::float8 AS reorder_level, l.reorder_qty::float8 AS reorder_qty,
+        coalesce(s.available, 0)::float8 AS available
+      FROM public.warehouse_items i
+      LEFT JOIN public.warehouse_reorder_limits l ON l.item_id = i.id
+      LEFT JOIN public.wh_stock_levels(NULL::uuid, NULL::uuid) s ON s.item_id = i.id
+      WHERE i.id::text = ANY(${ids}::text[]) ORDER BY i.item_code`);
     const sum = (id: string, kind: string) => Number(mov.find((x) => x.item_id === id && x.kind === kind)?.qty ?? 0);
     const rows: MaterialFlowRow[] = items.map((it) => {
       const received = sum(it.id, 'receipt'), issued = sum(it.id, 'issue'), returned = sum(it.id, 'return');
@@ -93,9 +112,33 @@ export class MaterialsFlowService {
       if (issued > received * k && issued > 0) flags.push('issued_over_received');
       if (installed !== null && installed > onSite * k && installed > 0) flags.push('installed_over_issued');
       if (installed !== null && onSite > 0 && installed < onSite / k) flags.push('not_installed');
-      return { item_id: it.id, item_code: it.code, name: it.name, name_ar: it.name_ar, unit: it.unit, boq: b, ordered: o, received, issued, returned, installed, on_hand_site: onSite, flags };
+      const recon = spareReconciliation(issued, installed, returned);
+      return { item_id: it.id, item_code: it.code, name: it.name, name_ar: it.name_ar, unit: it.unit, boq: b, ordered: o, received, issued, returned, installed, on_hand_site: onSite,
+        is_spare: it.is_spare, contract_allocation_qty: it.contract_allocation_qty, contract_ref: it.contract_ref,
+        reorder_level: it.reorder_level, reorder_qty: it.reorder_qty, below_reorder: spareBelowReorder(it.available, it.reorder_level),
+        remaining: recon.remaining, reconciliation_status: recon.status, flags };
     });
     rows.sort((a, b) => b.flags.length - a.flags.length || a.item_code.localeCompare(b.item_code));
     return { orders_included: bv !== null, installed_included: installedKnown, items: rows.length, flagged: rows.filter((r) => r.flags.length > 0).length, rows: rows.slice(0, MAX_ROWS), truncated: rows.length > MAX_ROWS };
+  }
+
+  /**
+   * 999812: the spare-parts reconciliation alone (is_spare items only), derived
+   * from the same flow: contract allocation, reorder state and
+   * issued - installed - returned = remaining per spare part. Read only; null
+   * without the Warehouse view, exactly like the materials flow.
+   */
+  async spareParts(): Promise<SparePartsReconciliation | null> {
+    const f = await this.flow();
+    if (f === null) return null;
+    const rows = f.rows.filter((r) => r.is_spare);
+    return {
+      installed_included: f.installed_included,
+      items: rows.length,
+      unaccounted: rows.filter((r) => r.reconciliation_status === 'remaining_on_site' || r.reconciliation_status === 'over_installed').length,
+      below_reorder: rows.filter((r) => r.below_reorder).length,
+      rows,
+      truncated: f.truncated,
+    };
   }
 }

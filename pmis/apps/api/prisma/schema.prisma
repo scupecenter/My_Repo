@@ -2775,6 +2775,9 @@ model WarehouseItem {
   unit       String?
   serialised Boolean           @default(false)
   expiry_date DateTime?        @db.Date // 1367: optional; feeds the expiry radar (setting expiry.radar, entry warehouse)
+  is_spare   Boolean           @default(false) // 999812: spare part; only spares carry a contract allocation
+  contract_allocation_qty Decimal? @db.Decimal(14, 3) // 999812: allocated quantity under contract_ref
+  contract_ref String? // 999812: contract of the spare allocation
   serials    WarehouseSerial[]
 
   custom Json @default("{}") @db.JsonB // admin-defined fields, validated by trigger
