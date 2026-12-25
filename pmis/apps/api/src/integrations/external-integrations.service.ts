@@ -2123,7 +2123,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
           changeType: r.changeType, notificationUrl, resource: r.resource,
           expirationDateTime: expires, clientState,
         });
-        const saved = await (job ? this.doorJob(Prisma.sql`SELECT intfw_subscription_upsert(${JSON.stringify({
+        const upsert = Prisma.sql`SELECT intfw_subscription_upsert(${JSON.stringify({
           connection_key: 'teams', provider: 'microsoft_teams', resource: r.resource,
           external_id: typeof created.id === 'string' ? created.id : null,
           notification_url: notificationUrl,
@@ -2131,29 +2131,18 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
           status: 'active',
           expires_at: typeof created.expirationDateTime === 'string' ? created.expirationDateTime : expires,
           payload: { event: r.event },
-        })}::jsonb, ${reasonText}::text) AS r`, 'connector_maintenance')
-        : this.door(Prisma.sql`SELECT intfw_subscription_upsert(${JSON.stringify({
-          connection_key: 'teams', provider: 'microsoft_teams', resource: r.resource,
-          external_id: typeof created.id === 'string' ? created.id : null,
-          notification_url: notificationUrl,
-          client_state_hash: createHash('sha256').update(clientState).digest('hex'),
-          status: 'active',
-          expires_at: typeof created.expirationDateTime === 'string' ? created.expirationDateTime : expires,
-          payload: { event: r.event },
-        })}::jsonb, ${reasonText}::text) AS r`));
+        })}::jsonb, ${reasonText}::text) AS r`;
+        const saved = await (job ? this.doorJob(upsert, 'connector_maintenance') : this.door(upsert));
         out.push({ event: r.event, ok: true, subscription: saved });
       } catch (e) {
         const detail = e instanceof Error ? e.message : 'subscription registration failed';
-        await (job ? this.doorJob(Prisma.sql`SELECT intfw_subscription_upsert(${JSON.stringify({
+        const failedUpsert = Prisma.sql`SELECT intfw_subscription_upsert(${JSON.stringify({
           connection_key: 'teams', provider: 'microsoft_teams', resource: r.resource,
           notification_url: notificationUrl, status: 'failed', last_error: detail,
           payload: { event: r.event },
-        })}::jsonb, ${reasonText}::text) AS r`, 'connector_maintenance')
-        : this.door(Prisma.sql`SELECT intfw_subscription_upsert(${JSON.stringify({
-          connection_key: 'teams', provider: 'microsoft_teams', resource: r.resource,
-          notification_url: notificationUrl, status: 'failed', last_error: detail,
-          payload: { event: r.event },
-        })}::jsonb, ${reasonText}::text) AS r`)).catch(() => undefined);
+        })}::jsonb, ${reasonText}::text) AS r`;
+        await (job ? this.doorJob(failedUpsert, 'connector_maintenance') : this.door(failedUpsert))
+          .catch(() => undefined);
         out.push({ event: r.event, ok: false, detail });
       }
     }
@@ -2514,24 +2503,6 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       if (error) failed += 1; else sent += 1;
     }
     return { sent, failed };
-  }
-  private async requireSlackEvents(signature: string | undefined, timestamp: string | undefined, rawBody: Buffer | undefined, ip: string | null): Promise<void> {
-    const wait = await this.limiter.hit(`ext-webhook:slack:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT);
-    if (wait) throw problems.rateLimited(wait);
-    const s = await this.setting('slack', true);
-    const env = s.secret ? this.secretEnvelope(s.secret) : {};
-    const signingSecret = typeof env.signing_secret === 'string' ? env.signing_secret : '';
-    if (!s.enabled || !signingSecret) throw problems.unauthenticated('This integration is off.');
-    const ts = Number(timestamp ?? '');
-    if (!Number.isFinite(ts) || Math.abs(Date.now() / 1000 - ts) > 300) {
-      throw problems.unauthenticated('The webhook signature does not match.');
-    }
-    const base = `v0:${ts}:${(rawBody ?? Buffer.alloc(0)).toString('utf8')}`;
-    const expected = `v0=${createHmac('sha256', signingSecret).update(base).digest('hex')}`;
-    const given = (signature ?? '').trim().toLowerCase();
-    const ok = given.length === expected.length
-      && timingSafeEqual(Buffer.from(given), Buffer.from(expected));
-    if (!ok) throw problems.unauthenticated('The webhook signature does not match.');
   }
   private zoomConfig(s: { config: Json }): {
     authMode: string; accountId: string; clientId: string; hostEmail: string;

@@ -14,7 +14,7 @@
  * 520 single-owner: extend the one Event -> Condition -> Action engine for
  * new rule behaviour, never add another engine beside these adapters.
  */
-export const RULE_ENGINE_KEYS = ['automation_flows', 'alert_rules', 'derive_rules', 'link_triggers'] as const;
+const RULE_ENGINE_KEYS = ['automation_flows', 'alert_rules', 'derive_rules', 'link_triggers'] as const;
 export type RuleEngineKey = (typeof RULE_ENGINE_KEYS)[number];
 
 export interface RuleEngineAdapter {
@@ -37,7 +37,7 @@ export const RULE_ENGINE_ADAPTERS: readonly RuleEngineAdapter[] = [
   { key: 'link_triggers', label_en: 'Link triggers', label_ar: 'محفزات الربط', list_sql: 'link_triggers_json()', save_door: 'link_trigger_save', job_code: 'link_triggers', default_priority: 40 },
 ] as const;
 
-export interface EngineSetting { enabled: boolean; priority: number }
+interface EngineSetting { enabled: boolean; priority: number }
 export interface TowerSettings {
   enabled: boolean;
   silent_enabled: boolean;

@@ -6,7 +6,7 @@ import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/pinne
  * own host (Mailgun: its API host, or the admin-entered https base for a
  * regional domain), through the pinned-address door; redirects are refused.
  */
-export type MailApiProvider = 'resend' | 'sendgrid' | 'mailgun';
+type MailApiProvider = 'resend' | 'sendgrid' | 'mailgun';
 export interface MailApiConfig {
   provider: MailApiProvider;
   apiKey: string;
@@ -18,7 +18,7 @@ export interface MailApiConfig {
   apiBase: string;
   timeoutMs: number;
 }
-export const MAIL_API_DEFAULT_BASE: Record<MailApiProvider, string> = {
+const MAIL_API_DEFAULT_BASE: Record<MailApiProvider, string> = {
   resend: 'https://api.resend.com',
   sendgrid: 'https://api.sendgrid.com',
   mailgun: 'https://api.mailgun.net',
