@@ -6,6 +6,7 @@ import { UI_BRANDS, normalizeUiBrand, uiBrandInput } from '../src/platform/ui-id
 import {
   DEFAULT_DISPLAY_NAME,
   ALM_EXPANSION,
+  EPM_EXPANSION,
   SYSTEM_COOKIE_PREFIX,
   SYSTEM_ENV_PREFIX,
   SYSTEM_HEADER_PREFIX,
@@ -31,6 +32,8 @@ describe('identifier family upgrade compatibility', () => {
     expect(SYSTEM_COOKIE_PREFIX).toBe('sham_');
     expect(DEFAULT_DISPLAY_NAME).toBe('Sham ALM');
     expect(ALM_EXPANSION).toBe('Asset Lifecycle Management (ALM)');
+    // Deprecated alias: existing imports keep compiling, ALM wording only.
+    expect(EPM_EXPANSION).toBe(ALM_EXPANSION);
     expect(read('packages/contracts/src/shared/system-identifier.ts'))
       .toBe(read('apps/api/src/common/system-identifier.ts'));
   });
@@ -86,6 +89,15 @@ describe('identifier family upgrade compatibility', () => {
     expect(alm).toContain("'Sham EPM', 'Sham PMIS', 'Telecom Site Delivery Workspace'");
     expect(alm).not.toContain('DROP TRIGGER');
     expect(registry).toContain('| 999730 | product_name_alm_default |');
+    // 999688 (folded from #4469) moves the ui.product_name default to Sham
+    // ALM without touching 9730: former defaults read as the new default, a
+    // custom name is kept, and no guard trigger is dropped.
+    const alm688 = read('db/sql/999688_product_name_alm_default.sql');
+    expect(read('apps/api/prisma/migrations/999688_product_name_alm_default/migration.sql')).toBe(alm688);
+    expect(alm688).toContain("d constant text := 'Sham ALM'");
+    expect(alm688).toContain("n IN ('Sham EPM', 'Sham PMIS', 'Telecom Site Delivery Workspace')");
+    expect(alm688).not.toContain('DROP TRIGGER');
+    expect(registry).toContain('| 999688 | product_name_alm_default |');
     expect(registry).toContain('| 9731 | ui_brand_sapphire |');
     const carbon = read('db/sql/9982_ui_brand_carbon.sql');
     expect(read('apps/api/prisma/migrations/9982_ui_brand_carbon/migration.sql')).toBe(carbon);

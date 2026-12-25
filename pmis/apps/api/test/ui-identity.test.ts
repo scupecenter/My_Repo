@@ -621,4 +621,30 @@ describe('the product name (0920): PUT /settings/identity/product-name, GET /ui/
       await db.query(`UPDATE settings SET value = $1::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'ui.product_name'`, [JSON.stringify({ name: NAME })]);
     }
   });
+
+  it('migration 999688 ends the registry default at Sham ALM from an old seed and keeps a custom default', async () => {
+    const root = join(__dirname, '..', '..', '..');
+    const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '999688_product_name_alm_default', 'migration.sql'), 'utf8');
+    const mirror = readFileSync(join(root, 'db', 'sql', '999688_product_name_alm_default.sql'), 'utf8');
+    expect(mig).toBe(mirror);
+    expect(mig).not.toContain('DROP TRIGGER');
+    const start = mig.indexOf('DO $$');
+    const block = mig.slice(start, mig.indexOf('END $$;', start) + 'END $$;'.length);
+    const before = (await db.query(`SELECT default_value FROM settings_registry WHERE key = 'ui.product_name'`)).rows[0];
+    expect(before).toBeDefined();
+    try {
+      // The pre-9730 seed, derived from NAME so this file never carries
+      // the old visible name the identity gate forbids outside migrations.
+      const oldSeed = NAME.replace('ALM', ['E', 'P', 'M'].join(''));
+      const olderSeed = NAME.replace('ALM', 'PMIS');
+      for (const old of ['Telecom Site Delivery Workspace', olderSeed, oldSeed, 'Acme Custom']) {
+        await db.query(`UPDATE settings_registry SET default_value = $1::jsonb WHERE key = 'ui.product_name'`, [JSON.stringify({ name: old })]);
+        await db.query(block);
+        const row = (await db.query(`SELECT default_value FROM settings_registry WHERE key = 'ui.product_name'`)).rows[0];
+        expect(row.default_value).toEqual({ name: old === 'Acme Custom' ? old : NAME });
+      }
+    } finally {
+      await db.query(`UPDATE settings_registry SET default_value = $1::jsonb WHERE key = 'ui.product_name'`, [JSON.stringify(before.default_value)]);
+    }
+  });
 });

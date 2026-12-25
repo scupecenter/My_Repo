@@ -45,6 +45,18 @@ if (!almMigration.includes("'Sham EPM', 'Sham PMIS', 'Telecom Site Delivery Work
 }
 if (almMigration.includes('DROP TRIGGER')) problems.push('migration 999730 must not drop a guard trigger');
 
+// Migration 999688 (folded from #4469) carries the same default on the read
+// door: former defaults read as Sham ALM, a custom name is kept, its mirror
+// is byte-identical and no guard trigger is dropped.
+const alm688Migration = read(join(pmis, 'db/sql/999688_product_name_alm_default.sql'));
+const alm688Mirror = read(join(pmis, 'apps/api/prisma/migrations/999688_product_name_alm_default/migration.sql'));
+if (alm688Migration !== alm688Mirror) problems.push('migration 999688 and its db/sql mirror differ (must be byte-identical)');
+if (!alm688Migration.includes("d constant text := 'Sham ALM'")) problems.push('migration 999688 must set the ui_product_name_public default to Sham ALM');
+if (!alm688Migration.includes("n IN ('Sham EPM', 'Sham PMIS', 'Telecom Site Delivery Workspace')")) {
+  problems.push('migration 999688 must read only former defaults as Sham ALM (a custom name is kept)');
+}
+if (alm688Migration.includes('DROP TRIGGER')) problems.push('migration 999688 must not drop a guard trigger');
+
 // The static web surfaces carry the same default before sign-in.
 const indexHtml = read(join(pmis, 'apps/web/index.html'));
 if (!indexHtml.includes('<title>Sham ALM</title>')) problems.push('web index.html title must be Sham ALM');

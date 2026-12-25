@@ -25,6 +25,12 @@ export const DEFAULT_DISPLAY_NAME = `${SYSTEM_IDENTIFIER} ALM` as const;
 export const ALM_EXPANSION = 'Asset Lifecycle Management (ALM)' as const;
 
 /**
+ * Deprecated alias kept only so existing imports keep compiling while callers
+ * move to ALM_EXPANSION. It carries the ALM wording, never the old product name.
+ */
+export const EPM_EXPANSION = ALM_EXPANSION;
+
+/**
  * The one prefix family of the system, derived from the identifier above:
  * environment variables read `SHAM_…`, request headers read `x-sham-…`,
  * browser storage keys read `sham.…` and cookies read `sham_…`. New writes
