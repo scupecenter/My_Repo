@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { login } from './helpers';
 
 // Tab title per screen: "<page or record> | <product>", EN and AR, updated on navigation and on a record deep link.
-for (const c of [{ locale: 'en', product: 'Sham EPM' }, { locale: 'ar', product: 'Sham EPM' }] as const) {
+for (const c of [{ locale: 'en', product: 'Sham ALM' }, { locale: 'ar', product: 'Sham ALM' }] as const) {
   test(`tab title follows the screen (${c.locale})`, async ({ page }) => {
     await page.addInitScript((l) => { localStorage.setItem('sham.locale', l); }, c.locale);
     await login(page, 'pm');
