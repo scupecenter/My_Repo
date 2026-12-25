@@ -1,4 +1,4 @@
-import { Controller, Get } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post } from '@nestjs/common';
 import { FinanceControlsService } from './finance-controls.service';
 import { FinanceHubService } from './finance-hub.service';
 
@@ -17,6 +17,35 @@ export class FinanceHubController {
   @Get('payment-milestones')
   paymentMilestones() {
     return this.controls.paymentMilestones();
+  }
+
+  /** O&M pack 7/8 (999737): FAC recommendation, Delivery approval, retention release and warranty routing over existing contracts/registers. */
+  @Get('fac-retention/:contractId')
+  facRetention(@Param('contractId') contractId: string) {
+    return this.controls.facRetentionStatus(contractId);
+  }
+
+  @Post('fac-retention/:contractId/recommend')
+  facRecommend(
+    @Param('contractId') contractId: string,
+    @Body() body: { reason?: string; exception_ref?: string | null },
+  ) {
+    return this.controls.facRecommend(contractId, body?.reason, body?.exception_ref);
+  }
+
+  @Post('fac-retention/:contractId/approve')
+  facApprove(@Param('contractId') contractId: string, @Body() body: { reason?: string }) {
+    return this.controls.facApprove(contractId, body?.reason);
+  }
+
+  @Post('fac-retention/:contractId/release')
+  retentionRelease(@Param('contractId') contractId: string, @Body() body: { reason?: string }) {
+    return this.controls.retentionRelease(contractId, body?.reason);
+  }
+
+  @Post('warranty-fault-route')
+  warrantyFaultRoute(@Body() body: { warranty_entity_id?: string; fault_date?: string }) {
+    return this.controls.warrantyFaultRoute(body?.warranty_entity_id, body?.fault_date);
   }
 
   @Get('summary')
