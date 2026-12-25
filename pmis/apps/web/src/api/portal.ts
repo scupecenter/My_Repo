@@ -3,7 +3,7 @@ import { api } from './client';
 /** Contractors/vendors portal workspace (carrier 2, migration 12730). One
  * workspace in this app; the account's company binding routes to it. */
 
-export interface PortalMe {
+interface PortalMe {
   party_id: string;
   party_name: string;
   party_type: string;
@@ -16,7 +16,7 @@ export interface PortalMe {
   portal_enabled: boolean;
 }
 
-export interface PortalSettings {
+interface PortalSettings {
   enabled: boolean;
   tasks_enabled: boolean;
   date_proposals_enabled: boolean;
@@ -53,7 +53,7 @@ export interface PortalTask {
   version: number;
 }
 
-export interface PortalProposal {
+interface PortalProposal {
   id: string;
   task_id: string;
   actual_start: string | null;
@@ -67,7 +67,7 @@ export interface PortalProposal {
   created_at: string;
 }
 
-export interface PortalRelatedItem {
+interface PortalRelatedItem {
   group: string;
   register_key: string | null;
   record_type: string | null;
@@ -78,7 +78,7 @@ export interface PortalRelatedItem {
   match_flags?: string[];
 }
 
-export interface PortalDocumentFile {
+interface PortalDocumentFile {
   id: string;
   file_group_id: string;
   version: number;
@@ -94,7 +94,7 @@ export interface PortalDocumentFile {
   gps: { lat: number; lon: number; alt_m: number | null; taken_at: string | null; source: string } | null;
 }
 
-export interface PortalDocumentSlot {
+interface PortalDocumentSlot {
   id: string;
   doc_code: string;
   name_en: string;
