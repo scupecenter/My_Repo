@@ -6,7 +6,7 @@ import { ProblemException } from '../common/problem';
 import { applyContext, jobContext } from '../common/context';
 import { DbService } from './db.service';
 import type { Tx } from './tx';
-import { assertAskInternalCaller, assertAskProjectMember, type AskProjectScopedRecord } from '../ask/ask-contract';
+import { assertAskInternalCaller, assertAskProjectMember, type AskProjectScopedRecord } from '../common/ask-contract';
 
 /**
  * The one SQL door: a definer-function call inside a savepoint, so a database
@@ -198,7 +198,7 @@ export async function readSessionlessDoorJson<T>(db: RawDoorDb, sql: Prisma.Sql)
 
 /**
  * PMO39 Ask project-scope probes: the raw SQL behind the one Ask contract
- * lives here in db/ (the SQL door), not in ask/ask-contract.ts, which keeps
+ * lives here in db/ (the SQL door), not in common/ask-contract.ts, which keeps
  * only the pure rules. The queries (Prisma.sql tagged templates, ADR 0003),
  * their bound values and the one membership
  * refusal are unchanged; every Ask door runs these on its request
