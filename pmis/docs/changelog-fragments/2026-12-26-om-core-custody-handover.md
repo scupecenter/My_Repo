@@ -1,0 +1,1 @@
+- O&M core (999742): dual custody (contract_owner / operational_custody) as append-only history per site and discipline, Batch Handover with independent accept/reject per item, frozen dossiers, PAC/DLP/FAC triggers and legacy-safe defaults. Off by default in Settings (om.core); sites.project_id never changes.
