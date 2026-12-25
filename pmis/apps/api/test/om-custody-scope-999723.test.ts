@@ -202,7 +202,8 @@ describe('O&M 4/8 shared dimensions and custody scope (999723)', () => {
     for (const s of CUSTODY_SURFACES) expect(sql).toContain(`'${s.table}'`);
     const surfaces = new Set(CUSTODY_SURFACES.map((s) => s.surface));
     for (const name of ['registers', 'notifications', 'reports', 'report_center', 'export', 'automation',
-      'rules', 'rules', 'search', 'audit', 'documents', 'integrations', 'connect', 'ai_ask']) {
+      'rules', 'dashboard', 'qr', 'warehouse', 'projects', 'om', 'search', 'audit', 'documents', 'integrations',
+      'connect', 'ai_ask']) {
       expect(surfaces.has(name as never)).toBe(true);
     }
     expect(dimensionCode(' OMA1 ')).toBe('oma1');
