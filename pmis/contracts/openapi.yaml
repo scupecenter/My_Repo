@@ -73232,6 +73232,90 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /settings/om-metrics:
+    get:
+      tags: [om-metrics]
+      operationId: getOmMetricsSettings
+      summary: O&M metrics settings (signed-in user)
+      responses:
+        '200':
+          description: The setting with version.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmMetricsSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [om-metrics]
+      operationId: putOmMetricsSettings
+      summary: Save O&M metrics settings (System Admin, reason, step-up, If-Match, audited)
+      parameters:
+      - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OmMetricsSettingsInput'}
+      responses:
+        '200':
+          description: The saved setting.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmMetricsSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/metrics:
+    get:
+      tags: [om-metrics]
+      operationId: getOmMetricsReport
+      summary: Uptime, MTTR, MTBF, SLA compliance and DLP aging for one project and period (Report Center scope)
+      parameters:
+      - {name: project_id, in: query, required: true, schema: {type: string, format: uuid}}
+      - {name: period_from, in: query, required: true, schema: {type: string, format: date-time}}
+      - {name: period_to, in: query, required: true, schema: {type: string, format: date-time}}
+      responses:
+        '200':
+          description: The metrics report with the approved formulas.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmMetricsReport'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/metrics/snapshots:
+    get:
+      tags: [om-metrics]
+      operationId: listOmMetricsSnapshots
+      summary: Stored metrics snapshots of one project (reports scope)
+      parameters:
+      - {name: project_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The snapshots, newest period first.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmMetricsSnapshotList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [om-metrics]
+      operationId: createOmMetricsSnapshot
+      summary: Compute and store a metrics snapshot (exports scope, audited)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OmMetricsPeriodInput'}
+      responses:
+        '200':
+          description: The stored snapshot metrics.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmMetricsReport'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
 components:
   securitySchemes:
     cookieAuth:
@@ -108288,3 +108372,92 @@ components:
               actor_id: {type: [string, 'null'], format: uuid}
               payload: {type: object}
               created_at: {type: string, format: date-time}
+    OmMetricsSettings:
+      type: object
+      required: [version, enabled, uptime_target_pct, dlp_aging_days, ai]
+      properties:
+        version: {type: integer}
+        enabled: {type: boolean}
+        uptime_target_pct: {type: number, minimum: 0, maximum: 100}
+        dlp_aging_days:
+          type: array
+          items: {type: integer}
+        ai:
+          type: object
+          required: [can_execute]
+          properties:
+            can_execute: {type: boolean, enum: [false]}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {type: [string, 'null'], format: uuid}
+    OmMetricsSettingsInput:
+      type: object
+      required: [reason, enabled, uptime_target_pct, dlp_aging_days, ai]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        enabled: {type: boolean}
+        uptime_target_pct: {type: number, minimum: 0, maximum: 100}
+        dlp_aging_days:
+          type: array
+          minItems: 3
+          maxItems: 3
+          items: {type: integer, minimum: 1}
+        ai:
+          type: object
+          required: [can_execute]
+          additionalProperties: false
+          properties:
+            can_execute: {type: boolean, enum: [false]}
+    OmMetricsPeriodInput:
+      type: object
+      required: [project_id, period_from, period_to]
+      additionalProperties: false
+      properties:
+        project_id: {type: string, format: uuid}
+        period_from: {type: string, format: date-time}
+        period_to: {type: string, format: date-time}
+    OmMetricsReport:
+      type: object
+      required: [project_id, period_from, period_to, formula_version, period_hours, downtime_hours, failures, restored_total, restored_on_time, dlp_aging, ai_can_execute]
+      properties:
+        project_id: {type: string, format: uuid}
+        period_from: {type: string, format: date-time}
+        period_to: {type: string, format: date-time}
+        formula_version: {type: integer}
+        period_hours: {type: number}
+        downtime_hours: {type: number}
+        uptime_pct: {type: [number, 'null']}
+        uptime_target_pct: {type: number}
+        failures: {type: integer}
+        mttr_hours: {type: [number, 'null']}
+        mtbf_hours: {type: [number, 'null']}
+        restored_total: {type: integer}
+        restored_on_time: {type: integer}
+        sla_compliance_pct: {type: [number, 'null']}
+        dlp_aging:
+          type: object
+          required: [bucket_0_30, bucket_31_60, bucket_61_90, bucket_91_plus, open_total]
+          properties:
+            bucket_0_30: {type: integer}
+            bucket_31_60: {type: integer}
+            bucket_61_90: {type: integer}
+            bucket_91_plus: {type: integer}
+            open_total: {type: integer}
+        ai_can_execute: {type: boolean, enum: [false]}
+        snapshot_id: {type: string, format: uuid}
+        computed_at: {type: string, format: date-time}
+    OmMetricsSnapshotList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, period_from, period_to, metrics, computed_at]
+            properties:
+              id: {type: string, format: uuid}
+              period_from: {type: string, format: date-time}
+              period_to: {type: string, format: date-time}
+              metrics: {$ref: '#/components/schemas/OmMetricsReport'}
+              computed_at: {type: string, format: date-time}

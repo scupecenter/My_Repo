@@ -1,0 +1,58 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { dlpBucket, omMetrics } from '../src/om/om-metrics.rules';
+
+const sql = readFileSync(
+  resolve(__dirname, '../prisma/migrations/999742_om_metrics_reports/migration.sql'), 'utf8');
+const mirror = readFileSync(
+  resolve(__dirname, '../../../db/sql/999742_om_metrics_reports.sql'), 'utf8');
+
+describe('O&M metrics (999742, PR6): approved formulas', () => {
+  it('uptime, MTTR, MTBF and SLA compliance from one worked example', () => {
+    const m = omMetrics({
+      periodHours: 720, downtimeHours: 7.2, failures: 4,
+      restoredTotal: 4, restoredOnTime: 3, restoreHoursTotal: 7.2,
+    });
+    expect(m.uptimePct).toBe(99);
+    expect(m.mttrHours).toBe(1.8);
+    expect(m.mtbfHours).toBe(178.2);
+    expect(m.slaCompliancePct).toBe(75);
+  });
+
+  it('empty period yields nulls, never invented numbers', () => {
+    const m = omMetrics({
+      periodHours: 0, downtimeHours: 0, failures: 0,
+      restoredTotal: 0, restoredOnTime: 0, restoreHoursTotal: 0,
+    });
+    expect(m).toEqual({
+      uptimePct: null, mttrHours: null, mtbfHours: null, slaCompliancePct: null,
+    });
+  });
+
+  it('uptime clamps at 0 when downtime exceeds the period', () => {
+    expect(omMetrics({
+      periodHours: 10, downtimeHours: 25, failures: 1,
+      restoredTotal: 1, restoredOnTime: 0, restoreHoursTotal: 25,
+    }).uptimePct).toBe(0);
+  });
+
+  it('DLP aging buckets at the approved edges', () => {
+    expect(dlpBucket(0)).toBe('bucket_0_30');
+    expect(dlpBucket(30)).toBe('bucket_0_30');
+    expect(dlpBucket(31)).toBe('bucket_31_60');
+    expect(dlpBucket(60)).toBe('bucket_31_60');
+    expect(dlpBucket(61)).toBe('bucket_61_90');
+    expect(dlpBucket(90)).toBe('bucket_61_90');
+    expect(dlpBucket(91)).toBe('bucket_91_plus');
+  });
+
+  it('migration mirror is byte-identical and keeps every invariant', () => {
+    expect(mirror).toBe(sql);
+    expect(sql).toContain('FORCE ROW LEVEL SECURITY');
+    expect(sql).toContain('project_id      uuid NOT NULL');
+    expect(sql).toContain("om_scope_check('report_center'");
+    expect(sql).toContain("om_scope_check('exports'");
+    expect(sql).not.toMatch(/tenant_id|DROP TRIGGER|DROP POLICY/);
+  });
+});
