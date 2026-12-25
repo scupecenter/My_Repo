@@ -1031,7 +1031,7 @@ export const bandsView = () => ({ ...bandsState });
 let shwState = { version: 0, tasks: 40, docs: 20, snags: 25, delay: 15, updated_at: null as string | null, updated_by: null as null };
 /** Outbound notifications (contract 0.15.475): the switch is OFF by default, no destination, version 0 until the first save. */
 type InSrc = import('@/api/inbound').InboundSource;
-let inState = { sources: [] as InSrc[] };
+let inState = { sources: [{ id: 'src-1', code: 'incoming-invoices', label: 'Incoming invoices', register_key: 'issues', record_type: null, site_id: null, field_map: [], enabled: false, dry_run: true, daily_cap: 200, rate_per_min: 60, ip_allowlist: [], pull_url: null, pull_interval_min: 60, pull_last_at: null, pull_token: false, archived: false, mode: 'create_draft', match_field: null, pending_proposals: 0, link_id: null, match_mode: 'create', match_key: null, ops_enabled: false, rev: 1, keys: [], today: { accepted: 0, dry_run: 0, rejected: 0, retry: 0 } }] as InSrc[] };
 export const inView = () => ({ sources: inState.sources });
 export type ObDest = { id: string; kind: string; format: 'signed' | 'slack' | 'teams'; label: string; target: string; has_secret: boolean; events: string[]; registers: string[]; active: boolean; archived_at: string | null; updated_at: string; queued: number; dead: number };
 let obState = { version: 0, enabled: false, destinations: [] as ObDest[] };
@@ -1128,6 +1128,9 @@ const MASK_SEED: MaskedField[] = [
 export const MASK = (): MaskCfg => { const c = C() as ReturnType<typeof C> & { maskedFields?: MaskCfg }; return (c.maskedFields ??= { fields: MASK_SEED.map((f) => ({ ...f })), version: 1, updated_at: null, updated_by: null }); };
 export const maskView = () => ({ ...MASK(), can_edit: isAdmin() });
 
+interface BiOdataCfg { datasets: string[]; version: number; updated_at: string | null; updated_by: { id: string; display_name: string } | null }
+export const BIO = (): BiOdataCfg => { const c = C() as ReturnType<typeof C> & { biOdata?: BiOdataCfg }; return (c.biOdata ??= { datasets: [], version: 1, updated_at: null, updated_by: null }); };
+export const biOdataView = () => ({ ...BIO(), can_edit: isAdmin() });
 export const biView = () => ({ ...BI(), owners: BI().owner_ids.map((id) => { const s = STAFF.find((x) => uid(x.employee_id) === id); return s ? staffRef(s) : { id, display_name: id, employee_id: null }; }), can_edit: isAdmin() });
 
 // N-062 (0833): the switch of comment replies and field comments (on by default); handlers.sites.ts and handlers.x.ts read it through commentThreadsOn()

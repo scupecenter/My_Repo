@@ -4,6 +4,107 @@
  */
 
 export interface paths {
+    "/integrations/erp/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The ERP sync status
+         * @description 0.15.12316. FT-34. Needs the Settings screen (`admin.settings` view, 403 `action_forbidden` otherwise). Answers the applied direction, conflict policy, push/read path and method, auth type and field mapping; never the secret.
+         */
+        get: operations["getErpSyncStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/erp/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The synced ERP items
+         * @description 0.15.12316. FT-34. Needs the Settings screen (`admin.settings` view, 403 `action_forbidden` otherwise).
+         */
+        get: operations["getErpSyncItems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/erp/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test the configured ERP connection (one read through the saved mapping, nothing stored)
+         * @description 0.15.12316. FT-34. Needs the Settings screen (`admin.settings` view, 403 `action_forbidden` otherwise). One read through the saved read path, method, auth and field mapping, before or after enabling; answers `ok`, the mapped item count and the first mapped item as `sample`.
+         */
+        post: operations["testErpSync"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/erp/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run the ERP sync now (reason, audited)
+         * @description 0.15.12316. FT-34. Needs the Settings screen edit (`admin.settings` edit, 403 `action_forbidden` otherwise). `reason` 3 to 1000 characters, like
+         *     every admin write, plus `confirm: true`: the one explicit confirmation after the preview (test door).
+         */
+        post: operations["runErpSync"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/erp/connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete the ERP connection (config and secret, reason, audited)
+         * @description 0.15.12316. FT-34. Needs the Settings screen edit (`admin.settings` edit, 403 `action_forbidden` otherwise). Removes the stored ERP config and sealed secret in one audited write; the item mirror stays. `reason` 3 to 1000 characters.
+         */
+        delete: operations["deleteErpConnection"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pmo-integration/connectors": {
         parameters: {
             query?: never;
@@ -436,6 +537,29 @@ export interface paths {
          * @description One accountable per scope (PLC-063); quorum, majority, veto, abstention, absence and separation of creator, approver, executor, verifier and exception requester/granter (PLC-064); conflict bars the vote and delegation needs scope, type, dates and ceiling with no sub-delegation unless stored (PLC-065); alternate activation manual or automatic as stored, decision-only visibility (PLC-066); revocation blocks despite the submitted snapshot and reassigns by audited decision (PLC-067); graded escalation where a timeout escalates and never approves (PLC-068). Matrix and policy come from the stored settings only, never from the request body.
          */
         post: operations["pmoPlcGovernanceAssess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/{kind}/sync-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Push every due sync link of one integration now (reason, audited)
+         * @description 0.15.96311. System Admin (403 `action_forbidden` otherwise). `kind` is `erp` or `jira`. Pushes every due
+         *     link now, ignoring `sync_interval_minutes`, through the same provider-call path as the scheduled tick;
+         *     each attempt is recorded in `sync_events`. A system that is off or not fully configured is skipped.
+         *     `reason` 3 to 1000 characters.
+         */
+        post: operations["runExternalSyncNow"];
         delete?: never;
         options?: never;
         head?: never;
@@ -19638,6 +19762,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/bi-odata": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The OData dataset allowlist of the BI feed (0.15.9789)
+         * @description 0.15.9789. ERP-SET-Odata-001. System Admin only. Returns the per-dataset OData allowlist (logical `odata.datasets`; empty exposes nothing) and the version (ETag). The read gate itself is unchanged (migration 1701).
+         */
+        get: operations["getBiOdataSetting"];
+        /**
+         * Change the OData dataset allowlist (0.15.9789)
+         * @description 0.15.9789. ERP-SET-Odata-001. System Admin only; a reason, If-Match and a fresh step-up are required; one audit row (`bi_odata_update`, datasets and version). Dataset keys are free-form strings; which datasets exist and may be exposed is decided by the feed's own source work, not here.
+         */
+        put: operations["putBiOdataSetting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reports/contractor-performance": {
         parameters: {
             query?: never;
@@ -20381,6 +20529,26 @@ export interface paths {
          *     Field errors: `required`, `invalid`, `too_long`, `unknown_key`.
          */
         post: operations["createCompanyContact"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/inbound/sources/{id}/retry-policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the retry policy of a source (off by default, legacy retry preserved)
+         * @description 0.15.9901. `admin.settings` edit. Audited `inbound_retry_policy_save`. Body: retry_policy_enabled (default false; while off the legacy 5 tries, 60s x 3^attempt capped at 1620s, then dead, no alert), retry_max_attempts (1-20, default 5), retry_backoff_base_seconds (5-86400, default 60), retry_backoff_multiplier (1-10, default 3), retry_backoff_max_seconds (5-604800, at least the base, default 1620), retry_jitter_percent (0-50, default 0), retry_dead_letter_enabled (default true; off rejects an exhausted request and drops its body), retry_alert_enabled (default false), retry_alert_on (dead, retry or both, default dead), reason. Alerts go to System Admins through the central notification engine (kind `system`).
+         */
+        put: operations["saveInboundRetryPolicy"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -43285,7 +43453,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * The value maps of a link (whole set and version)
+         * @description 0.15.12318. `admin.integrations` view. Answers rows in sort order plus version, the link row_version the whole-set save takes as If-Match.
+         */
+        get: operations["getIntegrationValueMaps"];
         /**
          * Replace the value maps of a link (whole set)
          * @description 0.15.9570. `admin.integrations` edit, reason, If-Match on the link row_version, audited `integration_value_maps_saved`.
@@ -43436,7 +43608,7 @@ export interface paths {
         get?: never;
         /**
          * Bind an inbound source to a link (match mode, match key, ops)
-         * @description 0.15.9573. `admin.integrations` edit, reason, audited `inbound_source_link_saved`. match and upsert need a link and a match key.
+         * @description 0.15.9573, If-Match revision 0.15.12318. `admin.integrations` edit, reason, If-Match on the source rev, audited `inbound_source_link_saved`. match and upsert need a link and a match key.
          */
         put: operations["putInboundSourceLink"];
         post?: never;
@@ -43620,6 +43792,26 @@ export interface paths {
          * @description 0.15.9922. `admin.integrations` edit, reason, audited `integration_delivery_discarded`. The row is closed (status `discarded`) without another attempt.
          */
         post: operations["integrationDiscard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integration/outbox/{id}/requeue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Requeue a dead outbox row (0.15.9902)
+         * @description 0.15.9902. `admin.integrations` edit, reason, audited `integration_outbox_requeued`. The parked decision is retried; there is no discard for an outbox row.
+         */
+        post: operations["integrationOutboxRequeue"];
         delete?: never;
         options?: never;
         head?: never;
@@ -65287,6 +65479,15 @@ export interface components {
             /** Format: date-time */
             finished_at: string | null;
         };
+        BiOdataSetting: {
+            datasets: string[];
+            updated_at: string | null;
+            updated_by: {
+                [key: string]: unknown;
+            } | null;
+            version: number;
+            can_edit: boolean;
+        };
         ContractorPerformanceRow: {
             /** Format: uuid */
             party_id: string;
@@ -84560,6 +84761,142 @@ export interface operations {
     deleteJiraWebhookRegistration: { parameters: { query?: never; header?: never; path?: never; cookie?: never }; requestBody?: { content: { "application/json": Record<string, unknown> } }; responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": Record<string, unknown> } } } };
     createJiraWebhookRegistration: { parameters: { query?: never; header?: never; path?: never; cookie?: never }; requestBody?: { content: { "application/json": Record<string, unknown> } }; responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": Record<string, unknown> } } } };
     listJiraWebhookRegistrations: { parameters: { query?: never; header?: never; path?: never; cookie?: never }; requestBody?: { content: { "application/json": Record<string, unknown> } }; responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": Record<string, unknown> } } } };
+    getErpSyncStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getErpSyncItems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The items. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    testErpSync: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The test result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    runErpSync: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    /** @enum {boolean} */
+                    confirm: true;
+                };
+            };
+        };
+        responses: {
+            /** @description The run result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteErpConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Deleted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     listPmoConnectors: {
         parameters: {
             query?: never;
@@ -85240,6 +85577,40 @@ export interface operations {
         };
         responses: {
             /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    runExternalSyncNow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "erp" | "jira";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The run result. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -117899,6 +118270,62 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
+    getBiOdataSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BiOdataSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putBiOdataSetting: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    datasets: string[];
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The setting now in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BiOdataSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getContractorPerformance: {
         parameters: {
             query?: never;
@@ -119206,6 +119633,36 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CompanyContact"];
                 };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveInboundRetryPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. The overview shows the retry policy of each source. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
@@ -158556,6 +159013,28 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    getIntegrationValueMaps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     putIntegrationValueMaps: {
         parameters: {
             query?: never;
@@ -159057,6 +159536,41 @@ export interface operations {
         };
     };
     integrationDiscard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Not dead. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    integrationOutboxRequeue: {
         parameters: {
             query?: never;
             header?: never;

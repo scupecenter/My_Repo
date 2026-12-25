@@ -71,6 +71,7 @@ migrations are documented exceptions below, not renames.
 | 9612 | pmo_demand_intake_scoring | #3863 |
 | 9613 | pmo07_finance | #3872 |
 | 9614 | pmo_integration_wiring | #3875 |
+| 9616 | erp_template_packs | #3790 |
 | 9619 | external_integrations_teams | main |
 | 9620 | task_due_reminder | #3885 (keeper) |
 | 9623 | notification_matrix_all_channels | #3889 |
@@ -81,6 +82,7 @@ migrations are documented exceptions below, not renames.
 | 9628 | benefits_realization | #3864 (keeper) |
 | 9629 | pmo_type_settings | #3865 |
 | 9630 | pmo_export_settings | #3866 (keeper) |
+| 96311 | erp_scheduled_sync | #4272 (renumbered 9631 -> 9632 -> 96311 on 2026-12-25, item 33 migration collisions: 9631 keeper is connect_e2e in #4264 and 9632 keeper is sso_oidc_saml_scim in #4058, one number one owner; 96311 verified free on main, in this registry and in open-carrier search; sorts after 9630 and before 9631_connect_e2e/9632_sso_oidc_saml_scim/9639 in lexicographic order, so the ext-door patches still land after the 957x doors; contract 0.15.96311, mirror db/sql/96311_erp_scheduled_sync.sql byte-identical) |
 | 9635 | google_maps_settings | #3900 |
 | 9636 | pmo_contract_lifecycle | #3867 |
 | 9639 | settings_registry | #3907 |
@@ -147,6 +149,7 @@ migrations are documented exceptions below, not renames.
 | 9780 | integration_field_ownership | #3862 |
 | 9787 | deliverables_acceptance_document | main |
 | 9788 | integration_health_lag | main |
+| 9789 | bi_odata_datasets | #4272 union of #3849 (per-dataset OData allowlist of the BI feed; admin lists dataset keys in Settings, empty means every dataset off) |
 | 9792 | integration_value_maps_definer_delete | main |
 | 9793 | integration_silence_enforcement | #3862 |
 | 9794 | pmo_cross_project_risk | #3869 |
@@ -190,6 +193,7 @@ migrations are documented exceptions below, not renames.
 | 9898 | notification_matrix_registry_guard | #3889 |
 | 9899 | pmo_allocation_registry_guard | #3868 |
 | 9900 | pmo_stage_gates_registry_guard | #3871 |
+| 9901 | inbound_retry_policy | #3896 |
 | 9940 | data_quality_registry_guard | main |
 | 9941 | ai_config_union | main |
 | 9942 | data_quality_trends_registry | main |
@@ -422,6 +426,7 @@ historical exceptions so the gate can run on any tree.
 | 99991 | steering_connect_bridge_guard | #4050 (Connect-bridge FK/triggers for 12340; 12340 replays before 2120_meetings in lexicographic order so connect_meetings does not exist yet; guard also declares steering.committee in the settings registry, registers the steering_committee job and grants the reset role on the steering tables; it defines no function or table and no policy applies to PUBLIC, so the 9997 policy sweep and 9998 definer patch stay final) |
 | 99993 | committee_policy_links_guard | #3980 (late binding for 10602: project_register_links projects FK and settings-registry declarations for committee.policy_links and projects.register_links; 10602 replays before 9643 projects and 9639 settings registry in lexicographic order; defines no function or table and no policy applies to PUBLIC, so the 9997 policy sweep and 9998 definer patch stay final) |
 | 99994 | integration_circuit_deadletter | #4068 (architecture audit item 45: circuit breaker per integration with threshold/open/half-open settings, automated dead-letter requeue with audit + alert on the event bus, ERP and outbound queues, visible OAuth refresh-token expiry; sorts after 9991/9576/4298 so every table it touches exists) |
+| 999991 | erp_circuit_job_allowlist | #4272 (late-binding delta over main 99994: admits signed erp_sync and external_monitor jobs at integration_circuit_allow/record; sorts after 99994/99998, before 99999 in lexicographic order; replaces the carrier's duplicate 99969 copy of 99994, removed 2026-12-24) |
 | 99979 | connector_activation_framework | points 11-16 (2026-12-22): unified activation templates, Smoke Test Gate, connector health, webhook subscription register/renewal, expiry alerts, Teams scope proof + Graph subscriptions, Zoom deauthorization, Google Meet OAuth connect + import/sync, Connect admin policies; sorts after 99994 so intfw_connections, ext settings, zoom/meet tables and integration_resilience_alert exist |
 | 99995 | state_kind_column | #3923 (renumbered from 10021 on rebase: 1382 already added list_values.kind with a seven-kind CHECK; this late migration widens it to the closed eight incl. lock) |
 | 99996 | state_kind_colours | #3923 (renumbered from 10022 on rebase; sorts after the 9639 settings registry so the state_kinds.colours declaration lands in the same carrier) |
@@ -447,6 +452,9 @@ historical exceptions so the gate can run on any tree.
 | 9994 | site_hub_automation_late_binding | #1156 (Site Hub slice 3, decision 450, item 9662: late binding for 12415, renumbered from 9995 on the union with main 2d88e29cdd28 because 9995 is deviation_alerts in #3990 on main; which replays in lexicographic order before 9643 projects, 9799 rollout_plans and register_records exist and before 4297 defines automation_settings_changed_trg; installs the guarded generation/line/identity/source-event triggers, the definer grant and the narrowed settings trigger function once the tables exist; guarded and idempotent, no new table, role or default) |
 | 12622 | identity_rls_real | #4079 (ARCH46-22: fail-closed party-scoped read policies on the eleven identity/delegation tables, replacing the nominal USING (true) SELECT policy from 12315; group_members.ends_on ensured idempotently because 4731 sorts after 12622 in lexicographic order) |
 | 4298 | automation_event_bus_order | #4068 (architecture audit item 17: ordered event bus over the 4297 outbox — seq + subject_key head-of-line drain, dead-letter visibility/replay, seeded-OFF hourly automation_event_bus tick; sorts after 4297, number free on main and in this registry 2026-12-21) |
+| 999501 | erp_item_mirror | #4272 union of #3336 (ERP item-master mirror, off by default; admin enters base URL and secret in Settings > External integrations and enables it; renumbered from 12316 because 12316 replays before 5067/9569 in lexicographic order and its data-reset anchors and ext_integration_settings rowtype do not exist yet) Renumbered from 99983 to 99970 on 2026-12-23. Renumbered 99950->999501 on 2026-12-24: 99950 keeper is project_board_steering in #4404 (claimed first, one number one owner); 999501 verified free on main, in this registry, in open-PR search and among active carriers, sorts immediately after 99950 and before the 9997 policy sweep and the 9998 definer patch; its sync_event_outbound restatement carries the 96311 ext_sync_tick guard so the scheduled tick keeps its push door, and its sync_event_mark restatement carries the 9633 definition plus the same guard (9633 sorts after 96311 and would otherwise wipe the tick mark door). |
+| 99971 | integration_value_maps_read | #4272 union of #3784 (ERP linkage Mapping reads; renumbered from 12318 because it patches 9573/9433 doors that replay after 12318 in lexicographic order; 99987 is ai_cost_ledger on main) Renumbered from 99982 to 99971 on 2026-12-23. |
+| 9902 | integration_outbox_reliability | #3784 (plan 14 / decision 430: dedupe_key, attempts, last_error, dead-letter and audited requeue for the 9572 outbox; sorts after 9572-9581/9780 and before the 9998 definer-door patch; renumbered from 9995 (deviation_alerts in #3990 on main) via 9986 (external_integrations_slack keeper) to 9902 on the union with main d10611b8f3) |
 | 99981 | durable_job_queue | #4282 (durable job engine carrier (PostgreSQL SKIP LOCKED queue: transactional idempotent enqueue, lease/heartbeat/fencing, restart recovery, backoff retry, dead letter; renumbered from 99995 on 2026-12-23 because main took 99995/99996 for state_kind; sorts after 99901 and before the 9998 definer patch) |
 | 99982 | durable_job_circuit_settings | #4282 (circuit breaker per queue/kind, full jobs.durable settings in the registry, admin monitor for the 99981 durable job engine; renumbered from 99996 on 2026-12-23; sorts after 99981 and before the 9998 definer patch) |
 | 99984 | loop_activation_guard | #4283 (safe activation for the four fail-closed loops sales_readiness/ext_sync/jira_sync/approval_escalation: prerequisites, recorded activation test, step-up, audit, safe refusal, generic panel cannot switch them on; sorts after 9920/9968 and before the 9998 definer patch; renumbered from 99995 then 99990 on 2026-12-23 because 99995 is state_kind_column on main and 99990 is calendar_sync_google_outlook in #4319; 99984 verified free on main 857ece01d963) |
@@ -457,7 +465,7 @@ historical exceptions so the gate can run on any tree.
 | 10140 | report_visibility | #3957 (report visibility by role, Report Center panel and API) |
 | 99987 | ai_cost_ledger | #4059 (renumbered from 9986 on 2026-12-19: 9986 keeper is external_integrations_slack in #3883; 99987 verified free on main and reserved here before the renumber) |
 | 99997 | ai_governance_default_on | #4059 (ARCH46-32: ai_cfg governance defaults on in the database too, stored exact-old-default sections move on, customised sections untouched; renumbered from 99993 on 2026-12-22, 99993 is committee_policy_links_guard on main; sorts after 9984/99987 so the default-on patch is final) |
-| 99998 | arch46_global_rate_ai_month_cap | #4059 (ARCH46-25: rate.global_per_minute + rate.global_ip_per_minute join the ops.limits catalogue and ai_cost_month() sums the 99987 est_cost ledger for limits.max_cost_per_month; renumbered from 99994 on 2026-12-22, 99994 is integration_circuit_deadletter on main; sorts after 99987 whose column it reads) |
+| 99998 | arch46_global_rate_ai_month_cap | #4059 (ARCH46-25: rate.global_per_minute + rate.global_ip_per_minute join the ops.limits catalogue and ai_cost_month() sums the 99987 est_cost ledger for limits.max_cost_per_month; renumbered from 99994 on 2026-12-22, 99994 is integration_circuit_deadletter; sorts after 99987 whose column it reads) |
 | 99999 | arch46_upload_ai_memory | #4059 (ARCH46-24: upload.* parser ceilings + heavy-payload memory budget join the ops.limits catalogue; renumbered from 99996 on 2026-12-22 to keep the 99997/99998/99999 order after main took 99993/99994; sorts after 99998 whose catalogue patch it extends) |
 | 99958 | automation_reliability_ops01_05 | OPS-01..OPS-05 (echo/ping-pong guard on the 4297/4298 intake, field-conflict policy + manual review queue, saga/compensation ledger, scoped service identities + ownership transfer, dry-run before activation; renumbered 99990 -> 99958 -> 99958 on 2026-12-23: 99990 is calendar_sync in #4319, and 99958 replays lexicographically before 4297/4298/9639 so the emit-door redefinition, outbox envelope columns, registry row and dry-run trigger would be overwritten/skipped on a fresh database; 99958 verified free on main and in the #4282/#4270/#4272/#4303/#1812/#4319/#4378/#4379 file lists, sorts after 4297/4298/9639/9991 and before the 9997/9998 sweeps, doors self-guard) Renumbered from 99980 to 99958 on 2026-12-24 per Gemini sequence: 99958 verified free on main 5bc547f, in this registry, and among active carriers checked (#4380/#1812/#4302/#4394-#4403/#4330/#4319/#4303/#4272/#4268/#4267/#4058); distinct from 99959 (#1812) and 99966 (#4302); same lexicographic window after 4297/4298/9639/9991 and before the 9997/9998 sweeps. |
 | 12701 | auto02_04_automation_suite | #4377 (AUTO-02 predictive SLA alerts, AUTO-03 zero-touch compliance packs, AUTO-04 nightly PMIS/ERP/Jira reconciliation; settings in automation_suite_settings guarded by admin.settings, no new permission or settings-registry key) |

@@ -1416,6 +1416,8 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.5070 (migrations 1701/1821; apps/api: bi): the BI feed settings, dictionary, datasets and OData.
   ['get', '/settings/bi-feed'],
   ['put', '/settings/bi-feed'],
+  ['get', '/settings/bi-odata'],
+  ['put', '/settings/bi-odata'],
   // PMO-15 (migration 9614): the connector registry, the wiring checklist and the error states.
   ['get', '/pmo-integration/connectors'],
   ['patch', '/pmo-integration/connectors/:key'],
@@ -1424,6 +1426,12 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/pmo-integration/wiring/checks'],
   ['get', '/pmo-integration/error-states'],
   ['get', '/bi/dictionary'],
+  // ERP item mirror (apps/api: erp-sync): status, items, connection test and the manual run.
+  ['get', '/integrations/erp/status'],
+  ['get', '/integrations/erp/items'],
+  ['post', '/integrations/erp/test'],
+  ['post', '/integrations/erp/run'],
+  ['delete', '/integrations/erp/connection'],
   ['get', '/bi/datasets'],
   ['get', '/bi/datasets/:key'],
   ['get', '/bi/odata'],
@@ -2082,6 +2090,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/integrations/inbound/sources'],
   ['post', '/settings/integrations/inbound/sources/:id/archive'],
   ['put', '/settings/integrations/inbound/sources/:id/pull'],
+  ['put', '/settings/integrations/inbound/sources/:id/retry-policy'],
   ['post', '/settings/integrations/inbound/sources/:id/keys'],
   ['post', '/settings/integrations/inbound/sources/:id/preview'],
   ['put', '/settings/integrations/inbound/sources/:id/framework'],
@@ -2114,6 +2123,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/integrations/external/:kind/sync/links'],
   ['get', '/settings/integrations/external/:kind/sync/links'],
   ['post', '/settings/integrations/external/:kind/sync/links/:id/push'],
+  ['post', '/settings/integrations/external/:kind/sync-runs'],
   // Team chat (migration 9619).
   ['post', '/settings/integrations/external/teams/notify'],
   ['get', '/settings/integrations/external/teams/messages'],
@@ -2748,7 +2758,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/pmo/settings/perf57/settings/rollback'],
   ['post', '/pmo/settings/perf57/tick'],
   ['put', '/pmo/settings/perf57/settings'],
-  // PMO-08 (migration 9793; apps/api: integrations): ERP linkage routes.
+  // ERP linkage (migrations 9569-9579, docs/spec/erp-linkage.md; apps/api: integrations): the integration settings and ops doors.
   ['get', '/settings/integration/global'],
   ['put', '/settings/integration/global'],
   ['get', '/settings/integration/connectors'],
@@ -2760,6 +2770,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/integration/identities'],
   ['post', '/settings/integration/identities'],
   ['post', '/settings/integration/identities/:id/revoke'],
+  ['get', '/settings/integration/links/:id/value-maps'],
   ['put', '/settings/integration/links/:id/value-maps'],
   ['get', '/settings/integration/subscriptions'],
   ['post', '/settings/integration/subscriptions'],
@@ -2777,6 +2788,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/integration/dead-letter'],
   ['post', '/integration/deliveries/:id/requeue'],
   ['post', '/integration/deliveries/:id/discard'],
+  ['post', '/integration/outbox/:id/requeue'],
   ['post', '/integration/links/:id/pause'],
   ['post', '/integration/links/:id/silence'],
   ['get', '/integration/links/:id/policies'],

@@ -123,16 +123,16 @@ The checks GitHub requires for `main` are listed in [Contributing](CONTRIBUTING.
 
 ## 8. Numbers and how to recount them
 
-<!-- architecture-snapshot: {"migrations": 1103, "mirrors": 1103, "models": 241, "enums": 35, "paths": 2453, "operations": 3042, "apiDirs": 137, "webPages": 469, "apiTests": 898, "webTests": 736} -->
+<!-- architecture-snapshot: {"migrations": 1111, "mirrors": 1111, "models": 241, "enums": 35, "paths": 2462, "operations": 3053, "apiDirs": 138, "webPages": 470, "apiTests": 903, "webTests": 738} -->
 | Fact | Value on 2026-12-25 | Recount |
 |---|---|---|
-| Prisma migrations | 1103 folders, highest `999945` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
-| SQL mirrors | 1103 files, highest `999945` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
+| Prisma migrations | 1111 folders, highest `999945` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
+| SQL mirrors | 1111 files, highest `999945` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
 | Prisma models and enums | 241 and 35 | `grep -c '^model ' pmis/apps/api/prisma/schema.prisma` |
-| API paths and operations | 2453 and 3042 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
-| API module folders | 137 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
-| Web pages | 469 entries in `pmis/apps/web/src/pages` | `ls pmis/apps/web/src/pages \| wc -l` |
-| API test files | 898 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
+| API paths and operations | 2462 and 3053 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
+| API module folders | 138 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
+| Web pages | 470 entries in `pmis/apps/web/src/pages` | `ls pmis/apps/web/src/pages \| wc -l` |
+| API test files | 903 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
 | Web test files | 736 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
 
 These numbers are recounted by the architecture gate
