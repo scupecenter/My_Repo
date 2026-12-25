@@ -15,3 +15,6 @@ RETENTION. Each step is gated by the owning register module in the site
 region, writes an append-only event and an audit row, and a FAULT opens
 one entry draft in the existing corrective_work_orders register. No
 parallel surface, register, dashboard or permission is created.
+
+Folded into #4476 with #4478/#4479 closed as duplicates; migrations
+999744/999745/999746, off by default from either Settings door.

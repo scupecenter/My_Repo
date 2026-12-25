@@ -398,13 +398,13 @@ type OmWorkspaceValue = {
   ask_can_execute: boolean;
 };
 const OM_DEFAULTS: OmWorkspaceValue = {
-  enabled: true, hypercare_days: 30, dlp_months: 12, retention_percent: 5,
+  enabled: false, hypercare_days: 30, dlp_months: 12, retention_percent: 5,
   require_spare_at_pac: true, require_customer_site_for_fault: true,
   customer_links_enabled: true, ask_can_execute: false,
 };
 
 /**
- * dashboard.om_workspace (999990): the O&M workspace settings, visible by
+ * dashboard.om_workspace (999746): the O&M workspace settings, visible by
  * admin.settings view permission and saved through the one settings
  * engine door with a reason and If-Match. Ask can_execute is shown
  * read-only false: it is hard in the database and cannot be switched on.

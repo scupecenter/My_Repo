@@ -1,4 +1,4 @@
--- 999727_om_workspace_mobile_qr (O&M carrier 8/8, owner order 2026-12-26):
+-- 999745_om_workspace_mobile_qr (O&M carrier 8/8, owner order 2026-12-26):
 -- Workspace Switcher [Portfolio | Delivery | O&M] with role routing, the O&M
 -- dashboard inside the existing Dashboard engine, Site Hub (scope=om) /
 -- mobile / QR field check-in / customer share links, bidirectional control
@@ -6,7 +6,7 @@
 -- visible by permission, and the site lifecycle
 -- IN_EXECUTION -> READINESS -> PAC (+spare) -> HYPERCARE_DLP -> FAULT ->
 -- CUSTOMER_SITE (+Sub-WO) -> FAC -> RETENTION.
--- Mirror: db/sql/999727_om_workspace_mobile_qr.sql (kept byte-identical).
+-- Mirror: db/sql/999745_om_workspace_mobile_qr.sql (kept byte-identical).
 --
 -- No parallel surface: Portfolio/Delivery/O&M are perspectives over the
 -- existing engines only (Dashboard, Site Hub, registers, QR labels 999685,
@@ -21,9 +21,10 @@
 -- and Optical Fiber only.
 -- Setting om.workspace ships OFF; activation only from Settings. While OFF
 -- every write door refuses (fail closed) and the switcher is not shown.
--- 999727 verified free on main ab8e521fad8e, in
--- docs/reference/migration-reservations.md and in open-PR search
--- (999720 is #4461/#4462, one number one owner); it sorts after the settings
+-- Renumbered 999727 -> 999745 on folding #4478/#4479 into #4476
+-- (999727 is #4475, one number one owner; 999745 verified free in
+-- docs/reference/migration-reservations.md, on main and in open-PR
+-- titles/branches 2026-12-26); it sorts after the settings
 -- registry (9639), QR labels (999685) and the Outbox intake (99958), and
 -- before the 9997 policy sweep and the 9998 definer patch, so both stay
 -- final. Additive and safe to repeat; no trigger is dropped.
@@ -33,19 +34,19 @@ SELECT set_config('app.region_ids', '*', true);
 -- ---------------------------------------------------------------- setting
 INSERT INTO public.settings (key, value, description, updated_at)
 VALUES ('om.workspace',
-        '{"enabled": false, "qr_checkin_required": true, "share_via_existing_share_links": true, "hypercare_days": 30, "dlp_months": 12, "retention_percent": 5, "require_spare_at_pac": true, "require_customer_site_for_fault": true, "customer_links_enabled": true, "ask_can_execute": false}'::jsonb,
-        'O&M workspace (999727): Portfolio/Delivery/O&M switcher and role routing, O&M dashboard inside the Dashboard engine, Site Hub mobile QR check-in, customer share links, lifecycle gates. Off by default; activation only from Settings. Ask can_execute is hard false and external accounts are blocked whatever is stored.',
+        '{"version": 0, "enabled": false, "qr_checkin_required": true, "share_via_existing_share_links": true, "hypercare_days": 30, "dlp_months": 12, "retention_percent": 5, "require_spare_at_pac": true, "require_customer_site_for_fault": true, "customer_links_enabled": true, "share_max_days": 90, "mobile_delta_max": 500, "ask_can_execute": false, "ai": {"can_execute": false}}'::jsonb,
+        'O&M workspace (999745): Portfolio/Delivery/O&M switcher and role routing, O&M dashboard inside the Dashboard engine, Site Hub mobile QR check-in, customer share links, lifecycle gates. Off by default; activation only from Settings. Ask can_execute is hard false and external accounts are blocked whatever is stored.',
         now())
 ON CONFLICT (key) DO NOTHING;
 
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
   ('om.workspace', 'om', 'object',
-   '{"enabled": false, "qr_checkin_required": true, "share_via_existing_share_links": true, "hypercare_days": 30, "dlp_months": 12, "retention_percent": 5, "require_spare_at_pac": true, "require_customer_site_for_fault": true, "customer_links_enabled": true, "ask_can_execute": false}'::jsonb,
+   '{"version": 0, "enabled": false, "qr_checkin_required": true, "share_via_existing_share_links": true, "hypercare_days": 30, "dlp_months": 12, "retention_percent": 5, "require_spare_at_pac": true, "require_customer_site_for_fault": true, "customer_links_enabled": true, "share_max_days": 90, "mobile_delta_max": 500, "ask_can_execute": false, "ai": {"can_execute": false}}'::jsonb,
    'admin_save_setting', '/settings/om-workspace',
-   'O&M workspace (999727): switcher and role routing, O&M dashboard, Site Hub mobile QR, customer links, hypercare/DLP/retention defaults and lifecycle gates. Ask can_execute stays hard false and external accounts stay blocked; neither is configurable.',
-   'om workspace (999727): key seeded and declared in the same carrier', now(), ARRAY['global'],
-   '{"required_keys":["enabled","qr_checkin_required","share_via_existing_share_links","hypercare_days","dlp_months","retention_percent","require_spare_at_pac","require_customer_site_for_fault","customer_links_enabled","ask_can_execute"]}'::jsonb,
+   'O&M workspace (999745): switcher and role routing, O&M dashboard, Site Hub mobile QR, customer links, hypercare/DLP/retention defaults and lifecycle gates. Ask can_execute stays hard false and external accounts stay blocked; neither is configurable.',
+   'om workspace (999745): key seeded and declared in the same carrier', now(), ARRAY['global'],
+   '{"required_keys":["version","enabled","qr_checkin_required","share_via_existing_share_links","hypercare_days","dlp_months","retention_percent","require_spare_at_pac","require_customer_site_for_fault","customer_links_enabled","share_max_days","mobile_delta_max","ask_can_execute","ai"]}'::jsonb,
    '{"control":"json","section":"om","label_en":"O&M workspace","label_ar":"مساحة التشغيل والصيانة","order":127}'::jsonb,
    '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb,
    '[{"surface":"web","route":"/dashboard?workspace=om","en":"O&M dashboard inside the Dashboard engine","ar":"داشبورد التشغيل والصيانة داخل محرك الداشبورد"},{"surface":"web","route":"/sites?layout=hub&scope=om","en":"Site Hub O&M scope","ar":"نطاق التشغيل والصيانة في مركز المواقع"},{"surface":"api","route":"dashboard/om-workspace","en":"O&M workspace, lifecycle, check-in and escalation doors","ar":"أبواب مساحة ودورة حياة وتسجيل حضور وتصعيد التشغيل والصيانة"}]'::jsonb)
@@ -78,7 +79,7 @@ CREATE INDEX IF NOT EXISTS om_workspace_lifecycle_stage_idx
 CREATE INDEX IF NOT EXISTS om_workspace_lifecycle_project_idx
   ON public.om_workspace_lifecycle (project_id) WHERE project_id IS NOT NULL;
 COMMENT ON TABLE public.om_workspace_lifecycle IS
-  '999727: one O&M lifecycle state per site, inside the Dashboard/Site Hub engines; definer doors only.';
+  '999745: one O&M lifecycle state per site, inside the Dashboard/Site Hub engines; definer doors only.';
 
 CREATE TABLE IF NOT EXISTS public.om_workspace_events (
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -95,7 +96,7 @@ CREATE TABLE IF NOT EXISTS public.om_workspace_events (
 CREATE INDEX IF NOT EXISTS om_workspace_events_site_idx
   ON public.om_workspace_events (site_id, created_at DESC);
 COMMENT ON TABLE public.om_workspace_events IS
-  '999727: append-only O&M lifecycle/control/escalation events; definer doors only.';
+  '999745: append-only O&M lifecycle/control/escalation events; definer doors only.';
 
 CREATE TABLE IF NOT EXISTS public.om_field_checkins (
   id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -114,7 +115,7 @@ CREATE TABLE IF NOT EXISTS public.om_field_checkins (
 CREATE INDEX IF NOT EXISTS om_field_checkins_site_idx
   ON public.om_field_checkins (site_id, captured_at DESC);
 COMMENT ON TABLE public.om_field_checkins IS
-  '999727: QR/mobile field check-in against the existing site identity; definer doors only. The QR token itself is never stored, only its reference.';
+  '999745: QR/mobile field check-in against the existing site identity; definer doors only. The QR token itself is never stored, only its reference.';
 
 DO $$
 DECLARE t text;
@@ -149,12 +150,27 @@ END $$;
 -- whatever an admin stores, Ask never executes and never opens externally.
 CREATE OR REPLACE FUNCTION public.om_workspace_cfg() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE v jsonb;
-  d jsonb := '{"enabled": false, "qr_checkin_required": true, "share_via_existing_share_links": true, "hypercare_days": 30, "dlp_months": 12, "retention_percent": 5, "require_spare_at_pac": true, "require_customer_site_for_fault": true, "customer_links_enabled": true, "ask_can_execute": false}'::jsonb;
+DECLARE
+  om jsonb; dash jsonb; om_at timestamptz; dash_at timestamptz; en boolean;
+  d jsonb := '{"version": 0, "enabled": false, "qr_checkin_required": true, "share_via_existing_share_links": true, "hypercare_days": 30, "dlp_months": 12, "retention_percent": 5, "require_spare_at_pac": true, "require_customer_site_for_fault": true, "customer_links_enabled": true, "share_max_days": 90, "mobile_delta_max": 500, "ask_can_execute": false, "ai": {"can_execute": false}}'::jsonb;
 BEGIN
-  SELECT s.value INTO v FROM public.settings s WHERE s.key = 'om.workspace';
-  IF v IS NULL OR jsonb_typeof(v) <> 'object' THEN v := '{}'::jsonb; END IF;
-  RETURN (d || v) || jsonb_build_object('ask_can_execute', false, 'ask_external_blocked', true);
+  -- One normalised config for the folded workspace (999744-999746):
+  -- om.workspace and dashboard.om_workspace are two doors on the same
+  -- switch; the most recently saved row decides `enabled`, so enabling or
+  -- disabling from either Settings screen takes effect. Ask can_execute
+  -- and the external block are hard, whatever is stored.
+  SELECT s.value, s.updated_at INTO om, om_at FROM public.settings s WHERE s.key = 'om.workspace';
+  SELECT s.value, s.updated_at INTO dash, dash_at FROM public.settings s WHERE s.key = 'dashboard.om_workspace';
+  IF om IS NULL OR jsonb_typeof(om) <> 'object' THEN om := '{}'::jsonb; END IF;
+  IF dash IS NULL OR jsonb_typeof(dash) <> 'object' THEN dash := '{}'::jsonb; END IF;
+  en := CASE
+    WHEN dash_at IS NOT NULL AND (om_at IS NULL OR dash_at > om_at)
+      THEN coalesce((dash ->> 'enabled')::boolean, false)
+    ELSE coalesce((om ->> 'enabled')::boolean, false) END;
+  RETURN (d || dash || om) || jsonb_build_object(
+    'enabled', en,
+    'ask_can_execute', false, 'ask_external_blocked', true,
+    'ai', jsonb_build_object('can_execute', false));
 END $$;
 
 -- An external account: an active GUEST role assignment (872). External
@@ -309,7 +325,7 @@ BEGIN
          AND NOT EXISTS (SELECT 1 FROM public.project_members pm WHERE pm.user_id = a)
       THEN 'om'
     ELSE 'delivery' END;
-  RETURN jsonb_build_object(
+  RETURN cfg || jsonb_build_object(
     'enabled', coalesce((cfg ->> 'enabled')::boolean, false),
     'workspaces', jsonb_build_array(
       jsonb_build_object('key', 'portfolio', 'label_en', 'Portfolio', 'label_ar', 'المحفظة',
@@ -331,7 +347,9 @@ BEGIN
       'customer_links_enabled',
         coalesce((cfg ->> 'customer_links_enabled')::boolean, true)),
     'settings', settings_list,
-    'cfg', cfg - 'ask_can_execute' || jsonb_build_object('ask_can_execute', false));
+    'cfg', cfg - 'ask_can_execute' || jsonb_build_object('ask_can_execute', false),
+    'updated_at', (SELECT updated_at FROM public.settings WHERE key = 'om.workspace'),
+    'updated_by', (SELECT updated_by FROM public.settings WHERE key = 'om.workspace'));
 END $$;
 
 -- ---------------------------------------------------------------- write doors
@@ -418,6 +436,25 @@ BEGIN
       jsonb_build_object('fault_ref', cur.fault_ref, 'project_id', cur.project_id,
                          'register_key', 'corrective_work_orders',
                          'occurrence_key', cur.fault_ref));
+  END IF;
+  -- Folded union (#4478 into #4476): mirror the same state into the
+  -- 999746 lifecycle table so both doors read one stage, never two.
+  IF to_regclass('public.om_site_lifecycle') IS NOT NULL THEN
+    INSERT INTO public.om_site_lifecycle AS l
+      (site_id, region_id, project_id, stage, spare_status, spare_ref, fault_ref,
+       customer_site_ref, sub_wo_ref, evidence_ref, retention_percent, version, updated_by)
+    VALUES (cur.site_id, cur.region_id, cur.project_id, cur.stage, cur.spare_status,
+            cur.spare_ref, cur.fault_ref, cur.customer_site_ref, cur.sub_wo_ref,
+            cur.evidence_ref, cur.retention_percent, cur.version, public.app_actor())
+    ON CONFLICT (site_id) DO UPDATE SET
+      region_id = EXCLUDED.region_id, project_id = EXCLUDED.project_id,
+      stage = EXCLUDED.stage, spare_status = EXCLUDED.spare_status,
+      spare_ref = EXCLUDED.spare_ref, fault_ref = EXCLUDED.fault_ref,
+      customer_site_ref = EXCLUDED.customer_site_ref, sub_wo_ref = EXCLUDED.sub_wo_ref,
+      evidence_ref = EXCLUDED.evidence_ref, retention_percent = EXCLUDED.retention_percent,
+      version = EXCLUDED.version, updated_by = EXCLUDED.updated_by, updated_at = now();
+    INSERT INTO public.om_site_lifecycle_events (site_id, from_stage, to_stage, payload, actor_id, reason)
+    VALUES (p_site, prev_stage, p_to, payload - 'qr_token', public.app_actor(), btrim(p_reason));
   END IF;
   RETURN to_jsonb(cur);
 END $$;

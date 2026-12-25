@@ -1,4 +1,4 @@
-// MSW handlers for the O&M workspace (999727): switcher/role routing, the
+// MSW handlers for the O&M workspace (999745): switcher/role routing, the
 // O&M dashboard counts, lifecycle transitions with the same gates as the
 // database doors, steering escalation and QR check-in. The mock enables
 // om.workspace so the surfaces can be exercised; the database ships it OFF.
@@ -10,34 +10,8 @@ const B = API_BASE;
 const STAGES = ["IN_EXECUTION", "READINESS", "PAC", "HYPERCARE_DLP", "FAULT", "CUSTOMER_SITE", "FAC", "RETENTION"];
 const sites = new Map<string, Record<string, unknown>>();
 
-const view = () => ({
-  enabled: true,
-  workspaces: [
-    { key: "portfolio", label_en: "Portfolio", label_ar: "المحفظة", route: "/portfolio" },
-    { key: "delivery", label_en: "Delivery", label_ar: "التنفيذ", route: "/dashboard" },
-    { key: "om", label_en: "O&M", label_ar: "التشغيل والصيانة", route: "/dashboard?workspace=om" },
-  ],
-  default_workspace: "delivery",
-  external: false,
-  ask: { visible: true, can_execute: false },
-  dashboard: {
-    stage_counts: Object.fromEntries(STAGES.map((s) => [
-      s, [...sites.values()].filter((r) => r.stage === s).length,
-    ])),
-    site_hub_route: "/sites?layout=hub&scope=om",
-    mobile_route: "/field",
-    qr_route: "/qr",
-    share_via_existing_share_links: true,
-    customer_links_enabled: true,
-  },
-  settings: [{ key: "om.workspace", screen: "/settings/om-workspace", enabled: true }],
-});
-
 export const omHandlers = [
-  http.get(`${B}/dashboard/om-workspace`, () => {
-    const g = guard(); if (g) return g;
-    return HttpResponse.json(view());
-  }),
+  // GET /dashboard/om-workspace is served by handlers.dashboard (union body).
   http.post(`${B}/dashboard/om-workspace/transition`, async ({ request }) => {
     const g = guard(); if (g) return g;
     const b = await request.json() as {

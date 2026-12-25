@@ -39243,8 +39243,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * 0.15.999990. The O&M workspace inside the Dashboard engine: Portfolio/Delivery/O&M options by role and permission, live lifecycle stage and register counts in the caller dashboard regions, sites with lifecycle state, customer links, Ask can_execute=false external-blocked, settings visibility by permission.
-         * @description 0.15.999990. The O&M workspace inside the Dashboard engine: Portfolio/Delivery/O&M options by role and permission, live lifecycle stage and register counts in the caller dashboard regions, sites with lifecycle state, customer links, Ask can_execute=false external-blocked, settings visibility by permission. No parallel surface: Site Hub scope=om, the existing registers, dashboard share links and the customer portal carry the rest.
+         * 0.15.999746. The O&M workspace inside the Dashboard engine: Portfolio/Delivery/O&M options by role and permission, live lifecycle stage and register counts in the caller dashboard regions, sites with lifecycle state, customer links, Ask can_execute=false external-blocked, settings visibility by permission.
+         * @description 0.15.999746. The O&M workspace inside the Dashboard engine: Portfolio/Delivery/O&M options by role and permission, live lifecycle stage and register counts in the caller dashboard regions, sites with lifecycle state, customer links, Ask can_execute=false external-blocked, settings visibility by permission. No parallel surface: Site Hub scope=om, the existing registers, dashboard share links and the customer portal carry the rest.
          */
         get: operations["getDashboardOmWorkspace"];
         put?: never;
@@ -39265,8 +39265,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * 0.15.999990. One O&M lifecycle step for a site: IN_EXECUTION, READINESS, PAC (+spare), HYPERCARE_DLP, FAULT, CUSTOMER_SITE (+SubWO), FAC, RETENTION. Sequential only; the owning register module in the site region decides; external accounts are refused; FAULT opens one entry draft in corrective_work_orders and approves nothing.
-         * @description 0.15.999990. One O&M lifecycle step for a site: IN_EXECUTION, READINESS, PAC (+spare), HYPERCARE_DLP, FAULT, CUSTOMER_SITE (+SubWO), FAC, RETENTION. Sequential only; the owning register module in the site region decides; external accounts are refused; FAULT opens one entry draft in corrective_work_orders and approves nothing. Reason required; audited as om_lifecycle_transition.
+         * 0.15.999746. One O&M lifecycle step for a site: IN_EXECUTION, READINESS, PAC (+spare), HYPERCARE_DLP, FAULT, CUSTOMER_SITE (+SubWO), FAC, RETENTION. Sequential only; the owning register module in the site region decides; external accounts are refused; FAULT opens one entry draft in corrective_work_orders and approves nothing.
+         * @description 0.15.999746. One O&M lifecycle step for a site: IN_EXECUTION, READINESS, PAC (+spare), HYPERCARE_DLP, FAULT, CUSTOMER_SITE (+SubWO), FAC, RETENTION. Sequential only; the owning register module in the site region decides; external accounts are refused; FAULT opens one entry draft in corrective_work_orders and approves nothing. Reason required; audited as om_lifecycle_transition.
          */
         post: operations["createDashboardOmLifecycleTransition"];
         delete?: never;
@@ -75095,11 +75095,17 @@ export interface components {
                 months: number;
             }[];
         };
-        /** @description 0.15.999990. The O&M workspace read model inside the Dashboard engine. */
+        /** @description 0.15.999746. The O&M workspace read model inside the Dashboard engine. */
         OmWorkspace: {
             enabled: boolean;
             /** @description dashboard.om_workspace, normalised; ask_can_execute is always false. */
             settings: Record<string, never>;
+            settings_list: {
+                [key: string]: unknown;
+            }[];
+            cfg: Record<string, never>;
+            /** @enum {string} */
+            role_default_workspace: "portfolio" | "delivery" | "om";
             /** @description True for guest/external accounts; Ask is blocked and lifecycle writes are refused. */
             external: boolean;
             workspaces: {
@@ -75122,6 +75128,14 @@ export interface components {
                 sites: components["schemas"]["OmLifecycleSite"][];
                 hypercare_days: number;
                 dlp_months: number;
+                stage_counts: {
+                    [key: string]: number;
+                };
+                site_hub_route: string;
+                mobile_route: string;
+                qr_route: string;
+                share_via_existing_share_links: boolean;
+                customer_links_enabled: boolean;
             };
             customer_links: {
                 /** @enum {string} */
@@ -75140,7 +75154,7 @@ export interface components {
                 path: string;
             };
         };
-        /** @description 0.15.999990. One site with its O&M lifecycle state. */
+        /** @description 0.15.999746. One site with its O&M lifecycle state. */
         OmLifecycleSite: {
             /** Format: uuid */
             site_id: string;
@@ -75166,7 +75180,7 @@ export interface components {
             site_path: string;
             hub_path: string;
         };
-        /** @description 0.15.999990. One lifecycle step; the database checks the same gates again. */
+        /** @description 0.15.999746. One lifecycle step; the database checks the same gates again. */
         OmLifecycleTransitionInput: {
             /** @enum {string} */
             to_stage: "IN_EXECUTION" | "READINESS" | "PAC" | "HYPERCARE_DLP" | "FAULT" | "CUSTOMER_SITE" | "FAC" | "RETENTION";
@@ -75180,7 +75194,7 @@ export interface components {
             evidence_ref?: string;
             retention_percent?: number;
         };
-        /** @description 0.15.999990. The lifecycle state after one step. */
+        /** @description 0.15.999746. The lifecycle state after one step. */
         OmLifecycleTransition: {
             /** Format: uuid */
             site_id: string;

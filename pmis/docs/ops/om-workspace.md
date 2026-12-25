@@ -1,4 +1,4 @@
-# O&M workspace (migration 999727, carrier 8/8)
+# O&M workspace (migration 999745, carrier 8/8)
 
 Workspace Switcher **[Portfolio | Delivery | O&M]** with role routing, the
 O&M dashboard inside the existing Dashboard engine
@@ -58,3 +58,24 @@ append-only events with audit rows.
 - `POST /dashboard/om-workspace/escalate`
 - `POST /dashboard/om-workspace/checkin` — QR/mobile check-in; the QR
   token reference is never returned or stored in events/audit/Outbox.
+
+## Folded union (999744-999746, #4478/#4479 into #4476)
+
+One carrier now holds all three workspace implementations, with no
+functional loss and no duplicate table or migration number:
+
+- 999744 readiness: switcher over `project_members.is_default`, Site Hub
+  aggregate, mobile delta + acknowledgement ledger, internal named-user
+  sharing, Operational Readiness/Go-No-Go/Hypercare gates, `/om` page.
+  Stacked on PR5-PR7 (999741-999743) for `om_faults`/`om_scope_check`.
+- 999745 (renumbered from 999727, which is #4475): switcher/role routing,
+  dashboard counts, QR/mobile check-in, escalation, `om.*` visibility.
+- 999746 (renumbered from 999990, which is #4464): permission-shaped
+  workspaces, register counts, site rows, customer links, Settings >
+  Screens card, register-module-gated lifecycle door.
+
+`om_workspace_cfg()` is one normalised config over `om.workspace` and
+`dashboard.om_workspace`; the most recently saved row decides `enabled`,
+so either Settings screen switches the whole workspace, and it ships OFF.
+`GET /dashboard/om-workspace` is one union read. Both lifecycle doors
+mirror into both lifecycle tables, so the stage is never split.

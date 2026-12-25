@@ -7,11 +7,11 @@ import { WorkspaceSwitcher } from './ProjectSwitcher';
 import { SiteHub } from './SiteHub';
 import { settingsSectionVisible } from '@/pages/settings/settingsTabs';
 
-describe('O&M workspace web (999990)', () => {
+describe('O&M workspace web (999744-999746)', () => {
   it('shows the Portfolio / Delivery / O&M switcher to a System Admin', async () => {
     await signIn('pm');
     renderApp(<WorkspaceSwitcher />, { route: '/dashboard?workspace=om' });
-    const switcher = await screen.findByTestId('workspace-switcher');
+    const switcher = await screen.findByTestId('workspace-select');
     expect(switcher).toBeInTheDocument();
   });
 

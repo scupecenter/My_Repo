@@ -3,7 +3,7 @@
 export interface SettingsSection {
   key: string;
   adminOnly?: boolean;
-  /** 999990: visible by permission (module + action), not only to System Admins. */
+  /** 999746: visible by permission (module + action), not only to System Admins. */
   permission?: { module: string; action: string };
 }
 
@@ -16,7 +16,7 @@ export interface SettingsViewer {
 /**
  * May this person see a settings section? System Admins see all;
  * adminOnly sections stay System-Admin-only; a permission section is
- * visible by its grant (the O&M workspace settings, 999990); sections
+ * visible by its grant (the O&M workspace settings, 999746); sections
  * with neither keep their existing visibility. The API still decides.
  */
 export function settingsSectionVisible(section: SettingsSection, me: SettingsViewer | boolean | null | undefined): boolean {

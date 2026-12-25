@@ -33,7 +33,7 @@ export function ProjectSwitcher() {
 }
 
 /**
- * Portfolio / Delivery / O&M workspace switcher (999990): three
+ * Portfolio / Delivery / O&M workspace switcher (999746): three
  * perspectives over the existing engines (Portfolio, Site Hub, Dashboard
  * ?workspace=om). Options come from role, team, dashboard tabs and module
  * grants; guest/external accounts and single-workspace users see no
@@ -53,7 +53,7 @@ export function WorkspaceSwitcher() {
       <span className="sr-only">{t("workspace.switcher")}</span>
       <Select
         className="input"
-        data-testid="workspace-switcher"
+        data-testid="workspace-select"
         aria-label={t("workspace.switcher")}
         value={value}
         onChange={(e) => nav(workspaceRoute(e.target.value as WorkspaceKey))}

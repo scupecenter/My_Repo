@@ -29,7 +29,7 @@ import { p4cHandlers } from './handlers.p4c';
 import { warehouseHandlers } from './handlers.warehouse';
 import { fleetHandlers } from './handlers.fleet';
 import { qrHandlers } from './handlers.qr';
-import { omHandlers } from './handlers.om'; // 999727 O&M workspace
+import { omHandlers } from './handlers.om'; // 999745 O&M workspace
 import { xHandlers } from './handlers.x';
 import { logsHandlers } from './handlers.logs';
 import { logsWebHandlers } from './handlers.logsWeb';

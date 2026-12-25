@@ -13,9 +13,10 @@
 -- opens one entry draft in the existing corrective_work_orders register
 -- (deduped by site + fault reference); it never approves anything.
 -- Mirror: db/sql/999746_om_workspace_lifecycle.sql (kept byte-identical).
--- 999746 is six-digit and free on main ea7bfb3e611b and in the reservation
--- registry (999993/999994/999995 are #2836, 999996 is #4449, 999997-999999
--- are on main); it sorts after the settings registry (9639) and QR labels
+-- Renumbered 999990 -> 999746 on folding into #4476 (999990 is #4464,
+-- one number one owner; 999746 verified free in the reservation registry,
+-- on main and in open-PR titles/branches 2026-12-26). Off by default in
+-- the union, like 999744/999745; activation only from Settings. It sorts after the settings registry (9639) and QR labels
 -- (999685), so every object it reads already exists on a fresh database.
 
 SELECT set_config('app.region_ids', '*', true);
@@ -23,7 +24,7 @@ SELECT set_config('app.region_ids', '*', true);
 -- ---------------------------------------------------------------- setting
 INSERT INTO public.settings (key, value, description, updated_at)
 VALUES ('dashboard.om_workspace',
-        '{"enabled": true, "hypercare_days": 30, "dlp_months": 12, "retention_percent": 5, "require_spare_at_pac": true, "require_customer_site_for_fault": true, "customer_links_enabled": true, "ask_can_execute": false}'::jsonb,
+        '{"enabled": false, "hypercare_days": 30, "dlp_months": 12, "retention_percent": 5, "require_spare_at_pac": true, "require_customer_site_for_fault": true, "customer_links_enabled": true, "ask_can_execute": false}'::jsonb,
         'O&M workspace (999746): Portfolio/Delivery/O&M switcher, O&M dashboard inside the Dashboard engine, Site Hub QR, customer links, lifecycle gates. Ask can_execute is hard false and external accounts are blocked whatever is stored. Changed only through the one settings engine door.',
         now())
 ON CONFLICT (key) DO NOTHING;
@@ -31,7 +32,7 @@ ON CONFLICT (key) DO NOTHING;
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
   ('dashboard.om_workspace', 'screens', 'object',
-   '{"enabled": true, "hypercare_days": 30, "dlp_months": 12, "retention_percent": 5, "require_spare_at_pac": true, "require_customer_site_for_fault": true, "customer_links_enabled": true, "ask_can_execute": false}'::jsonb,
+   '{"enabled": false, "hypercare_days": 30, "dlp_months": 12, "retention_percent": 5, "require_spare_at_pac": true, "require_customer_site_for_fault": true, "customer_links_enabled": true, "ask_can_execute": false}'::jsonb,
    'admin_save_setting', '/admin/settings/screens/om-workspace',
    'O&M workspace (999746): switcher and role routing, O&M dashboard, Site Hub mobile QR, customer links, hypercare/DLP/retention defaults and lifecycle gates. Ask can_execute stays hard false and external accounts stay blocked; neither is configurable.',
    'om workspace (999746): key seeded and declared in the same carrier', now(), ARRAY['global'],
@@ -109,12 +110,27 @@ END $$;
 -- whatever an admin stores, Ask never executes and never opens externally.
 CREATE OR REPLACE FUNCTION public.om_workspace_cfg() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE v jsonb;
-  d jsonb := '{"enabled": true, "hypercare_days": 30, "dlp_months": 12, "retention_percent": 5, "require_spare_at_pac": true, "require_customer_site_for_fault": true, "customer_links_enabled": true, "ask_can_execute": false}'::jsonb;
+DECLARE
+  om jsonb; dash jsonb; om_at timestamptz; dash_at timestamptz; en boolean;
+  d jsonb := '{"version": 0, "enabled": false, "qr_checkin_required": true, "share_via_existing_share_links": true, "hypercare_days": 30, "dlp_months": 12, "retention_percent": 5, "require_spare_at_pac": true, "require_customer_site_for_fault": true, "customer_links_enabled": true, "share_max_days": 90, "mobile_delta_max": 500, "ask_can_execute": false, "ai": {"can_execute": false}}'::jsonb;
 BEGIN
-  SELECT s.value INTO v FROM public.settings s WHERE s.key = 'dashboard.om_workspace';
-  IF v IS NULL OR jsonb_typeof(v) <> 'object' THEN v := '{}'::jsonb; END IF;
-  RETURN (d || v) || jsonb_build_object('ask_can_execute', false, 'ask_external_blocked', true);
+  -- One normalised config for the folded workspace (999744-999746):
+  -- om.workspace and dashboard.om_workspace are two doors on the same
+  -- switch; the most recently saved row decides `enabled`, so enabling or
+  -- disabling from either Settings screen takes effect. Ask can_execute
+  -- and the external block are hard, whatever is stored.
+  SELECT s.value, s.updated_at INTO om, om_at FROM public.settings s WHERE s.key = 'om.workspace';
+  SELECT s.value, s.updated_at INTO dash, dash_at FROM public.settings s WHERE s.key = 'dashboard.om_workspace';
+  IF om IS NULL OR jsonb_typeof(om) <> 'object' THEN om := '{}'::jsonb; END IF;
+  IF dash IS NULL OR jsonb_typeof(dash) <> 'object' THEN dash := '{}'::jsonb; END IF;
+  en := CASE
+    WHEN dash_at IS NOT NULL AND (om_at IS NULL OR dash_at > om_at)
+      THEN coalesce((dash ->> 'enabled')::boolean, false)
+    ELSE coalesce((om ->> 'enabled')::boolean, false) END;
+  RETURN (d || dash || om) || jsonb_build_object(
+    'enabled', en,
+    'ask_can_execute', false, 'ask_external_blocked', true,
+    'ai', jsonb_build_object('can_execute', false));
 END $$;
 
 -- An external account: the GUEST role, or an active external guest channel.
@@ -425,6 +441,24 @@ BEGIN
             'automation')
     RETURNING id INTO wo_id;
   END IF;
+
+  -- Folded union (#4478 into #4476): mirror the same state into the
+  -- 999745 lifecycle table so both doors read one stage, never two.
+  INSERT INTO public.om_workspace_lifecycle AS l
+    (site_id, region_id, project_id, stage, spare_status, spare_ref, fault_ref,
+     customer_site_ref, sub_wo_ref, evidence_ref, retention_percent, version, updated_by)
+  VALUES (cur.site_id, cur.region_id, cur.project_id, cur.stage, cur.spare_status,
+          cur.spare_ref, cur.fault_ref, cur.customer_site_ref, cur.sub_wo_ref,
+          cur.evidence_ref, cur.retention_percent, cur.version, public.app_actor())
+  ON CONFLICT (site_id) DO UPDATE SET
+    region_id = EXCLUDED.region_id, project_id = EXCLUDED.project_id,
+    stage = EXCLUDED.stage, spare_status = EXCLUDED.spare_status,
+    spare_ref = EXCLUDED.spare_ref, fault_ref = EXCLUDED.fault_ref,
+    customer_site_ref = EXCLUDED.customer_site_ref, sub_wo_ref = EXCLUDED.sub_wo_ref,
+    evidence_ref = EXCLUDED.evidence_ref, retention_percent = EXCLUDED.retention_percent,
+    version = EXCLUDED.version, updated_by = EXCLUDED.updated_by, updated_at = now();
+  INSERT INTO public.om_workspace_events (site_id, kind, from_stage, to_stage, payload, actor_id, reason)
+  VALUES (site.id, 'transition', from_stage, p_to, payload, public.app_actor(), btrim(p_reason));
 
   PERFORM public.log_audit_write('om_lifecycle_transition', 'site', site.id::text,
     jsonb_build_object('stage', from_stage),

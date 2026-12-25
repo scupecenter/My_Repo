@@ -196,10 +196,16 @@ const omWorkspaceBody = () => {
       { key: 'om', allowed: true, path: '/dashboard?workspace=om' },
     ],
     default_workspace: 'om',
+    settings_list: [{ key: 'om.workspace', screen: '/settings/om-workspace', enabled: true }],
+    cfg: { enabled: true, hypercare_days: 30, dlp_months: 12, ask_can_execute: false },
+    role_default_workspace: 'delivery',
     dashboard: {
       stages,
+      stage_counts: stages,
       registers: { readiness_handover: 2, acceptance_tests: 3, warranty_dlp: 4, issues: 1, corrective_work_orders: 2 },
       sites, hypercare_days: 30, dlp_months: 12,
+      site_hub_route: '/sites?layout=hub&scope=om', mobile_route: '/field', qr_route: '/qr',
+      share_via_existing_share_links: true, customer_links_enabled: true,
     },
     customer_links: [
       { kind: 'portal', path: '/portal' },
@@ -212,7 +218,7 @@ const omWorkspaceBody = () => {
 };
 
 export const dashboardHandlers = [
-  // 0.15.999990: O&M workspace inside the Dashboard engine.
+  // 0.15.999746: O&M workspace inside the Dashboard engine.
   http.get(`${B}/dashboard/om-workspace`, () => { const g = guard(); if (g) return g; if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard'); return HttpResponse.json(omWorkspaceBody()); }),
   http.post(`${B}/dashboard/om-workspace/sites/:site_id/lifecycle`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
