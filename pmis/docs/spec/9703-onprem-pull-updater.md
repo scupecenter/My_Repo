@@ -40,3 +40,26 @@ claims, decides and applies; activation is the host-side step in
 `tools/updater/README.md`. `updater_events` rows are delivered to the
 Automation intake with the correct jsonb-subject signature and stamped
 `processed_at` on success; `updater_events_consume` retries the rest.
+
+Gap-4 loser-diff fold (this carrier #4417 is the sole Support+Updater
+carrier; #4409/#4411/#4418 stay open, nothing closed here). Short diff:
+#4411 is this updater already carried here (97031), nothing unique left.
+From #4409, already folded earlier: host-token rotation (shown once,
+SHA-256 stored), `POST /updater/claim` screen-settings claim, channel /
+auto_rollback / health_url, sequence anti-rollback, destructive-SQL guard.
+Folded now: `check_only` mode end to end (screen option, API enum,
+OpenAPI, host `decideMode`/`pollOnce`, mock) — the host pulls, verifies
+and reports availability but never applies, even for an approved version,
+and approving in `off`/`check_only` is refused 409; negative host test
+proves zero host commands run. Not folded, superseded: #4409's database
+command queue (check/apply/import rows) — the claim+approve door is the
+same link with the screen as source of truth and no second queue to
+reconcile; its nested settings shape and `manual`/`auto` mode names are
+the same keys under this carrier's names. Host activation (On-Prem step,
+also shown on the updater screen): rotate the host token in
+Administration > Settings > Data > On-prem updater, put only `apiUrl` +
+`reportToken` (+ host-local paths/commands) in `updater.config.json` on
+the host, run `updater.mjs poll` under systemd (`sham-updater.timer`) or
+Docker (`docker-compose.updater.yml`); every poll claims the screen
+settings + approved version, a wrong/rotated token refuses the poll, and
+mode `off` (default) pulls and applies nothing.

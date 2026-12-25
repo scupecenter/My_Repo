@@ -90633,7 +90633,7 @@ components:
         - type: object
           required: [mode, feed_url, maintenance_window, require_backup, allow_airgapped_import, signing_public_key]
           properties:
-            mode: { type: string, enum: [off, manual_approve, auto_in_window] }
+            mode: { type: string, enum: [off, check_only, manual_approve, auto_in_window] }
             feed_url: { type: string, description: 'HTTPS manifest URL, empty by default.' }
             maintenance_window:
               type: object

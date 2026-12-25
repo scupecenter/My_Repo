@@ -7,7 +7,7 @@ interface UpdaterState {
   settings: Record<string, unknown>; report_token_set: boolean; runs: UpdaterRun[]; pending_events: number;
 }
 interface UpdaterSettingsInput {
-  mode: 'off' | 'manual_approve' | 'auto_in_window'; feed_url: string;
+  mode: 'off' | 'check_only' | 'manual_approve' | 'auto_in_window'; feed_url: string;
   maintenance_window: { days: number[]; start: string; end: string };
   require_backup: boolean; allow_airgapped_import: boolean; signing_public_key: string;
   report_token_hash?: string; channel?: string; auto_rollback?: boolean; health_url?: string; reason: string;

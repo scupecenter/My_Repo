@@ -38,3 +38,13 @@ bytes (`content_base64`, clean-scan only); email carries the manifest and the
 file fallback carries the bytes. `support_events` rows are delivered to the
 Automation intake with the correct jsonb-subject signature and stamped
 `processed_at` on success; `support_events_consume` retries the rest.
+
+Gap-4 loser-diff fold (continued): from #4418, folded now — the top-level
+`AppErrorBoundary` (render crash lands on an error screen with the same
+report-to-support button, no stack/message/secret shown) and diagnostics
+redaction of phone numbers and long-hex key/hash blobs (dates and
+versions stay readable), with a negative unit test. Not folded,
+superseded: #4418's separate support-center module/settings shape and
+BreakGlassPanel/ReportProblem components — the same doors live here as
+settings/support-centre + SupportCentre/SupportReportButton over the
+existing SupportAccess delegation, so no parallel system is created.

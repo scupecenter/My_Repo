@@ -12,7 +12,7 @@ import { assertNotRollback, hostClaimSettings, reportTokenMatches, verifyManifes
 
 const reason = z.string().trim().min(3).max(1000);
 const putBody = z.object({
-  mode: z.enum(['off', 'manual_approve', 'auto_in_window']),
+  mode: z.enum(['off', 'check_only', 'manual_approve', 'auto_in_window']),
   feed_url: z.string().trim().max(500),
   maintenance_window: z.object({ days: z.array(z.number().int().min(0).max(6)).max(7), start: z.string().regex(/^\d{2}:\d{2}$/), end: z.string().regex(/^\d{2}:\d{2}$/) }).strict(),
   require_backup: z.boolean(),
@@ -118,7 +118,7 @@ export class UpdaterService {
     const b = parse(approveBody, raw);
     await this.stepUp.require(auth);
     const mode = String((await this.setting('updater.mode')) ?? 'off');
-    if (mode === 'off') throw new ProblemException(409, 'invalid_transition', { detail: 'updater.mode is off; switch it to manual_approve or auto_in_window first.' });
+    if (mode === 'off' || mode === 'check_only') throw new ProblemException(409, 'invalid_transition', { detail: `updater.mode is ${mode}; switch it to manual_approve or auto_in_window before approving a version.` });
     if (b.manifest) {
       const manifest = await this.verified(b.manifest, b.allow_downgrade_override === true);
       if (manifest.version !== b.version) throw problems.validation([{ path: '/version', code: 'invalid', message: 'The approved version must equal the signed manifest version.' }]);

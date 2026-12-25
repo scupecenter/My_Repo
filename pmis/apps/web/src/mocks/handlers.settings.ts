@@ -3105,7 +3105,7 @@ export const settingsHandlers = [
     const b = await body<{ version?: string; reason?: string } & Record<string, unknown>>(request);
     if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
     if (!stepUpValid()) return stepUp();
-    if (updaterMock.settings.mode === 'off') return problem(409, 'invalid_transition', 'updater.mode is off');
+    if (updaterMock.settings.mode === 'off' || updaterMock.settings.mode === 'check_only') return problem(409, 'invalid_transition', `updater.mode is ${String(updaterMock.settings.mode)}`);
     const run = { id: `ur-${updaterMock.runs.length + 1}`, kind: 'approve', state: 'approved', from_version: null,
       to_version: b.version ?? '', source: 'pull', detail: null, created_at: new Date().toISOString(), finished_at: null };
     updaterMock.runs.unshift(run);
@@ -3122,6 +3122,7 @@ export const settingsHandlers = [
     updaterMock.runs.unshift(run);
     return HttpResponse.json(run, { status: 201 });
   }),
+  http.post(`${B}/updater/claim`, () => HttpResponse.json({ settings: updaterMock.settings, claimed_at: new Date().toISOString() })),
   http.post(`${B}/updater/report`, () => HttpResponse.json({ ok: true })),
   http.get(`${B}/support-centre/config`, () => HttpResponse.json({ ...supportCentreMock, can_open_ticket: supportCentreMock.ticketing_enabled, is_system_admin: true })),
   http.get(`${B}/settings/support-centre`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ settings: supportCentreMock, webhook_secret_set: false }); }),

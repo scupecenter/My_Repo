@@ -50,7 +50,7 @@ export function UpdaterSettings() {
   const set = (k: string, val: string | boolean) => setDraft({ ...(draft ?? {}), [k]: val });
   const err = (m: { isError: boolean; error: unknown }) => (m.isError ? errText(m.error as never, t) : null);
   const payload = (reason: string) => ({
-    mode: v.mode as 'off' | 'manual_approve' | 'auto_in_window', feed_url: String(v.feed_url),
+    mode: v.mode as 'off' | 'check_only' | 'manual_approve' | 'auto_in_window', feed_url: String(v.feed_url),
     maintenance_window: { days: [], start: String(v.start), end: String(v.end) },
     require_backup: Boolean(v.require_backup), allow_airgapped_import: Boolean(v.allow_airgapped_import),
     signing_public_key: String(v.signing_public_key), channel: String(v.channel),
@@ -68,6 +68,7 @@ export function UpdaterSettings() {
         <label className="block">{t('updater.mode')}
           <select className="input ms-2" data-testid="updater-mode" value={String(v.mode)} onChange={(e) => set('mode', e.target.value)}>
             <option value="off">{t('updater.mode_off')}</option>
+            <option value="check_only">{t('updater.mode_check_only')}</option>
             <option value="manual_approve">{t('updater.mode_manual')}</option>
             <option value="auto_in_window">{t('updater.mode_auto')}</option>
           </select>
@@ -92,6 +93,7 @@ export function UpdaterSettings() {
           <textarea className="input mt-1 w-full" rows={4} dir="ltr" data-testid="updater-public-key" value={String(v.signing_public_key)} onChange={(e) => set('signing_public_key', e.target.value)} />
         </label>
         <p className="text-xs text-mute">{t(q.data.report_token_set ? 'updater.report_token_set' : 'updater.report_token_unset')}</p>
+        <p className="text-xs text-mute" data-testid="updater-host-activation">{t('updater.host_activation')}</p>
         <button type="button" className="btn" data-testid="updater-rotate-token" onClick={() => setPending('rotate')}>{t('updater.rotate_token')}</button>
         {hostToken && <p className="text-xs" data-testid="updater-host-token"><span className="text-mute">{t('updater.rotate_token_note')}</span> <code dir="ltr" className="break-all">{hostToken}</code></p>}
         <button type="button" className="btn btn-accent" data-testid="updater-save" disabled={!draft} onClick={() => setPending('save')}>{t('updater.save')}</button>

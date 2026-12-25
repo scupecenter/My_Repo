@@ -25,7 +25,7 @@ import { basename, dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const UPDATER_EVENTS = ['updater.available', 'updater.started', 'updater.succeeded', 'updater.failed', 'updater.rolled_back'];
-export const UPDATER_MODES = ['off', 'manual_approve', 'auto_in_window'];
+export const UPDATER_MODES = ['off', 'check_only', 'manual_approve', 'auto_in_window'];
 
 /** Deterministic JSON (sorted keys) — the exact bytes the vendor signs. */
 export function canonical(value) {
@@ -136,6 +136,9 @@ export function decideMode(config, manifest, now = new Date()) {
   const mode = config.mode ?? 'off';
   if (!UPDATER_MODES.includes(mode)) throw new Error(`updater.mode must be one of ${UPDATER_MODES.join('|')}`);
   if (mode === 'off') return { action: 'none', reason: 'updater.mode is off' };
+  // check_only (folded from #4409): pull + verify + report availability, never apply,
+  // even when the version was approved; approval only takes effect in manual_approve.
+  if (mode === 'check_only') return { action: 'check_only', reason: `version ${manifest.version} is available; check_only mode never applies` };
   if (mode === 'manual_approve') return config.approvedVersion === manifest.version
     ? { action: 'apply', reason: 'approved by the customer admin' }
     : { action: 'await_approval', reason: `version ${manifest.version} awaits customer-admin approval` };

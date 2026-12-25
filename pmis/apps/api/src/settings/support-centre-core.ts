@@ -14,6 +14,10 @@ const SECRET_PATTERNS: [RegExp, string][] = [
   [/\b(?:postgres(?:ql)?|mysql|mongodb|redis|amqp):\/\/[^\s"']+/gi, '[redacted connection string]'],
   [/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, '[redacted email]'],
   [/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, '[redacted ip]'],
+  // Folded from #4418 diagnostics: long hex blobs (key/hash shaped) and phone
+  // numbers never leave in a bundle; dates and versions stay readable.
+  [/\b[0-9a-f]{40,}\b/gi, '[redacted hex]'],
+  [/(?<![\w.])(?:\+\d{1,3}[\s()-]?)?(?:\(?\d{2,4}\)?[\s-]){2,}\d{3,4}(?![\w.])/g, '[redacted phone]'],
 ];
 
 export function redactText(text: string, extraPatterns: string[] = []): string {

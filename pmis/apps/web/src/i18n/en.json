@@ -12655,6 +12655,7 @@
     "mode_off": "Off",
     "mode_manual": "Manual approval",
     "mode_auto": "Automatic in the maintenance window",
+    "mode_check_only": "Check only (report availability, never apply)",
     "feed_url": "Update feed URL (HTTPS)",
     "window_start": "Window start",
     "window_end": "Window end",
@@ -12687,7 +12688,8 @@
     "state_refused": "Refused",
     "rotate_token": "Rotate host token",
     "confirm_rotate": "Generate a new host token? The old token stops working immediately. The new token is shown once.",
-    "rotate_token_note": "Shown once — put it in the host updater config as reportToken:"
+    "rotate_token_note": "Shown once — put it in the host updater config as reportToken:",
+    "host_activation": "On-prem host activation: rotate the host token here, put apiUrl + reportToken in updater.config.json on the host, then run the host service (systemd sham-updater.timer or Docker) — every poll claims these screen settings, so approvals here reach the host with no config edit."
   },
   "supportcentre": {
     "title": "Support Centre",
@@ -12766,7 +12768,10 @@
     "set_break_glass_enabled": "Break-glass enabled",
     "set_break_glass_ttl": "Break-glass max TTL (hours)",
     "set_break_glass_ref": "Break-glass requires a ticket reference",
-    "set_break_glass_rights": "Break-glass allowed rights (comma-separated; empty refuses every grant)"
+    "set_break_glass_rights": "Break-glass allowed rights (comma-separated; empty refuses every grant)",
+    "error_title": "Something went wrong",
+    "error_note": "The screen could not be shown. Report the problem and support receives the page path only; diagnostics are secret-redacted before sending.",
+    "error_reload": "Reload"
   },
   "supportaccess": {
     "title": "Support access",

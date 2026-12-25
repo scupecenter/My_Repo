@@ -152,6 +152,21 @@ test('negative: host claim refused (wrong token) and unconfigured host stop the 
   await assert.rejects(() => claimSettings(config({ apiUrl: 'https://pmis.example.test' }), { fetch: refused }), /reportToken is not configured/);
 });
 
+test('negative: check_only mode (folded from #4409) reports availability and never applies, even when approved', async () => {
+  const m = manifest();
+  assert.equal(decideMode(config({ mode: 'check_only', approvedVersion: '2.0.0' }), m).action, 'check_only');
+  const claim = async (url) => {
+    const u = String(url);
+    if (u.endsWith('/updater/claim')) return { ok: true, json: async () => ({ settings: { mode: 'check_only', feed_url: 'https://updates.example.test/manifest.json', approved_version: '2.0.0', signing_public_key: pub, require_backup: true } }) };
+    if (u.endsWith('manifest.json')) return { ok: true, json: async () => m };
+    return { ok: true, arrayBuffer: async () => pkg.buffer.slice(pkg.byteOffset, pkg.byteOffset + pkg.length) };
+  };
+  const d = deps();
+  const out = await pollOnce(config({ apiUrl: 'https://pmis.example.test', reportToken: 'host-token', mode: 'off', approvedVersion: '' }), { ...d, fetch: claim });
+  assert.equal(out.status, 'available');
+  assert.deepEqual(d.calls, []); // nothing on the host changed
+});
+
 test('host poll: screen settings + approval claimed from the API drive the apply; mode off applies nothing', async () => {
   const m = manifest();
   const claim = (mode) => async (url) => {

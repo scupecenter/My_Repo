@@ -16,6 +16,15 @@ describe('support centre core (9704)', () => {
     expect(out.path).toBe('/sites');
     expect(redactText('token=abc123 secret: xyz')).not.toContain('abc123');
   });
+  it('negative: diagnostics redact phone numbers and long hex, keeping dates/versions', () => {
+    const out = redactText('call +218 91 234 5678 or 091 234 5678, key ' + 'a'.repeat(64) + ', on 2026-12-25 version 1.2.3');
+    expect(out).not.toContain('234 5678');
+    expect(out).not.toContain('a'.repeat(64));
+    expect(out).toContain('[redacted phone]');
+    expect(out).toContain('[redacted hex]');
+    expect(out).toContain('2026-12-25');
+    expect(out).toContain('1.2.3');
+  });
   it('attachments are type/extension/size checked', () => {
     expect(() => validateAttachment('shot.png', 'image/png', 1024, 10)).not.toThrow();
     expect(() => validateAttachment('evil.exe', 'application/x-msdownload', 1024, 10)).toThrow(/not allowed/);

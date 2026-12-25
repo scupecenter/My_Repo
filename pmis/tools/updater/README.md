@@ -46,7 +46,9 @@ under systemd (`sham-updater.service` + timer) or Docker
 approved version from the API (`POST /updater/claim`, host-token proof), so
 mode/feed/window/key/approval changes in the screen reach the host with no
 manual config edit; a wrong or rotated token refuses the poll. Mode is `off`
-by default and nothing is pulled or applied while off.
+by default and nothing is pulled or applied while off; `check_only`
+pulls, verifies and reports availability but never applies, even for an
+approved version.
 
 Tests: `node --test tools/updater/updater.test.mjs`.
 
