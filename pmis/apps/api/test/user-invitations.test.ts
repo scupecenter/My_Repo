@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { MailService } from '../src/mail/mail.service';
 import type { MailMessage } from '../src/mail/mail.service';
 import { Api, adminApi, delegate, ensureRole, loggedIn, makeAdmin, makeUser, startApp, superDb } from './helpers';
+import { plainAdmin } from './wf-helpers';
 
 // Decision 5 (migration 0091): invite a new user by email with role and properties chosen at invite time.
 let app: NestExpressApplication;
@@ -238,5 +239,38 @@ describe('the public routes', () => {
     let last = 404;
     for (let i = 0; i < 15 && last === 404; i++) last = (await p.call('post', `/invitations/${'B'.repeat(43)}/accept`, { password: STRONG })).status;
     expect(last).toBe(429);
+  });
+});
+
+describe('allowed invitation domains (9632, card 17)', () => {
+  it('empty allows every domain; a saved list refuses others, tests, audits, and clearing restores', async () => {
+    const sys = await plainAdmin(app, db);
+    const read = () => sys.api.call('get', '/users/invitations/domains');
+    const put = (domains: string[], version: number) =>
+      sys.api.call('put', '/users/invitations/domains', { domains, reason: 'card 17 domains' }, { 'If-Match': `"${version}"` });
+    const before = await read();
+    expect(before.status).toBe(200);
+    expect(before.body.enabled).toBe(true);
+    const saved = await put(['Example.TEST'], before.body.version);
+    expect(saved.status).toBe(200);
+    expect(saved.body.domains).toEqual(['example.test']);
+    try {
+      const probe = await sys.api.call('post', '/users/invitations/domains/test', { email: 'a@sub.example.test' });
+      expect(probe.body).toMatchObject({ allowed: true, enabled: true });
+      const refusedProbe = await sys.api.call('post', '/users/invitations/domains/test', { email: 'a@other.test' });
+      expect(refusedProbe.body.allowed).toBe(false);
+      const refused = await invite(admin, `inv.${Date.now().toString(36)}@other.test`);
+      expect(refused.status).toBe(422);
+      expect(JSON.stringify(refused.body)).toContain('domain_not_allowed');
+      expect((await invite(admin, fresh())).status).toBe(201);
+      expect((await audits('invitation_domains_update', 'invitations.allowed_domains')).length).toBeGreaterThan(0);
+      expect((await put(['not a domain'], saved.body.version)).status).toBe(422);
+      expect((await put(['example.test'], saved.body.version)).status).toBe(409);
+    } finally {
+      const now = await read();
+      const cleared = await put([], now.body.version);
+      expect(cleared.status).toBe(200);
+      expect(cleared.body.domains).toEqual([]);
+    }
   });
 });

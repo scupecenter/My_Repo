@@ -56,6 +56,16 @@ export async function superDbFor(suffix: string): Promise<PgClient> {
   return c;
 }
 
+/** The SSO suites' own database (see global-setup): Enforce SSO there refuses nobody else. */
+export async function superDbSso(): Promise<PgClient> {
+  const c = new PgClient({ connectionString: process.env.TEST_SUPER_URL_SSO });
+  await c.connect();
+  return c;
+}
+export async function startSsoApp(): Promise<NestExpressApplication> {
+  return startApp({ databaseUrl: process.env.TEST_DATABASE_URL_SSO as string, appBaseUrl: 'https://sp.example.invalid' });
+}
+
 export async function superDb(solo = false): Promise<PgClient> {
   const c = new PgClient({ connectionString: solo ? process.env.TEST_SUPER_URL_SOLO : process.env.TEST_SUPER_URL });
   await c.connect();
@@ -98,6 +108,21 @@ export async function uiFeaturesLock(): Promise<PgClient> {
   await c.query(`SELECT pg_advisory_lock(hashtext('ui.features.suites'))`);
   return c;
 }
+/** The SSO suites switch the one shared security.m365_sso row (and the SCIM ext setting) that
+ * each of them asserts as seeded-off; they serialise on this lock for their whole file. */
+export async function ssoSettingsLock(): Promise<PgClient> {
+  const c = await superDb();
+  await c.query(`SELECT pg_advisory_lock(hashtext('sso.settings.suites'))`);
+  return c;
+}
+export async function releaseSsoSettingsLock(c: PgClient): Promise<void> {
+  try {
+    await c.query(`SELECT pg_advisory_unlock(hashtext('sso.settings.suites'))`);
+  } finally {
+    await c.end();
+  }
+}
+
 export async function releaseUiFeaturesLock(c: PgClient): Promise<void> {
   try {
     await c.query(`SELECT pg_advisory_unlock(hashtext('ui.features.suites'))`);
@@ -131,6 +156,40 @@ export async function restoreAutomationOrchestrationOff(db: PgClient): Promise<v
        "webhook": false, "event_intake": false, "outbox": false, "outbox_max_attempts": 5,
        "outbox_retry_minutes": 15, "outbox_batch": 100}'::jsonb, updated_at = now()
       WHERE key = 'automation.orchestration'`);
+}
+/**
+ * The external-integrations suites (external-integrations, -teams, -slack, slack and
+ * scim-patch) switch the shared ext_integration_settings rows
+ * (scim/esign/erp/jira/release/teams/slack/google_meet) and the native Slack workspaces on
+ * the one test database: each asserts off-by-default at entry, then enables its kind
+ * mid-file, so a reset alone still races — a sibling can enable a kind between another
+ * suite's reset and its assertion, or be switched off mid-journey by that reset. Those
+ * suites serialise on this one advisory lock for their whole file, like the
+ * notification-settings suites above, and reset every kind to the shipped default on
+ * entry and on exit while holding it. The lock is session-level on its own connection,
+ * so a crashed suite releases it when its process ends.
+ */
+export async function externalIntegrationsLock(): Promise<PgClient> {
+  const c = await superDb();
+  await c.query(`SELECT pg_advisory_lock(hashtext('external.integrations.suites'))`);
+  return c;
+}
+export async function releaseExternalIntegrationsLock(c: PgClient): Promise<void> {
+  try {
+    await c.query(`SELECT pg_advisory_unlock(hashtext('external.integrations.suites'))`);
+  } finally {
+    await c.end();
+  }
+}
+
+/** Every external-integration kind back to the shipped default: release on, the rest off, empty config, no secret. */
+export async function resetExternalIntegrations(api: Api, reason: string): Promise<void> {
+  for (const kind of ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'google_meet', 'sharepoint', 'onedrive']) {
+    // 'release' ships enabled (ext_settings_json COALESCE), every other kind ships off.
+    const off = await api.call('put', `/settings/integrations/external/${kind}`,
+      { enabled: kind === 'release', config: {}, clear_secret: true, reason });
+    if (off.status !== 200) throw new Error(`reset external integration ${kind}: HTTP ${off.status}`);
+  }
 }
 
 /** Superuser connection to the F20 counters database (migration 0113; see global-setup). */

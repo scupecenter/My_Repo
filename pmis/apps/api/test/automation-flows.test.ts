@@ -30,8 +30,24 @@ beforeEach(async () => {
 afterEach(async () => {
   // Restore OFF before releasing the lock, even when the test failed above
   // its own restore: a leaked ON queues every parallel suite's core writes.
+  // The orchestration switch is one shared row on the shared test database: a test that fails
+  // after turning it on must not leave the intake on for the parallel suites (on #4058 one
+  // failed assertion left it on for the rest of the run, so every later settings change and
+  // event queued through the intake and unrelated suites timed out). Restore OFF here, before
+  // releasing the lock, whatever the test did.
   try {
     await restoreAutomationOrchestrationOff(db);
+    if (admin) {
+      const list = await admin.api.call('get', '/settings/automation-flows');
+      if (list.status === 200 && list.body.orchestration?.enabled) {
+        const restore = await admin.api.call('put', '/settings/automation-flows/orchestration-settings', {
+          enabled: false, assign: false, transition: false, create: false, fill: false, comment: false,
+          escalate: false, email: false, webhook: false, event_intake: false, outbox: false,
+          outbox_max_attempts: 5, outbox_retry_minutes: 15, outbox_batch: 100, reason: 'Restore orchestration OFF after test',
+        });
+        expect(restore.status).toBe(200);
+      }
+    }
   } finally {
     await db.query('SELECT pg_advisory_unlock(7704297)');
   }
@@ -251,6 +267,8 @@ describe('automation-flows routes (4297)', () => {
     // The drain is global: while orchestration is ON the event-coverage
     // triggers queue parallel suites' core writes into the same batch, so
     // the count is at least this event; its own row is exact below.
+    // The drain is global on the shared database, so its done count can include a parallel
+    // suite's pending row; this event's own row is asserted done with one attempt below.
     expect(first.rows[0].j.outbox.done).toBeGreaterThanOrEqual(1);
     expect(second.rows[0].j.status).toBe('duplicate');
     // Cross-layer dedupe: the same occurrence under other source/event words fires nothing again.
@@ -484,6 +502,7 @@ describe('automation-flows routes (4297)', () => {
           const first = await emit(source, ev, subject, dedupe);
           expect(first.status, ev).toBe('queued');
           // Global drain, as above: at least this event, its own row exact.
+          // Global drain count on the shared database (see above); own fire asserted below.
           expect(first.outbox?.done, ev).toBeGreaterThanOrEqual(1);
           expect((await emit(source, ev, subject, dedupe)).status, ev).toBe('duplicate');
           expect((await emit('approval', ev, { ...subject, occurrence_key: dedupe }, `${dedupe}-other-layer`)).status, ev).toBe('duplicate');

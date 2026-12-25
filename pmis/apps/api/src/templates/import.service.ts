@@ -640,7 +640,7 @@ export class ImportService extends DoorService {
   }
 
   /**
-   * Q519: the Procurement "members" cell is text, "1234:supervisor:lead; 5678:executor" (employee ID or e-mail : role : optional "lead").
+   * Q519: the field assignment "members" cell is text, "1234:supervisor:lead; 5678:executor" (employee ID or e-mail : role : optional "lead").
    * It becomes the member rows (user ids); the role and the one-lead rule are checked by the database like any manual entry.
    */
   private async resolveMembers(rows: ParsedRow[], cols: TplColumn[]): Promise<void> {

@@ -8,7 +8,7 @@ import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbDoorService } from '../platform/db-door';
 import { DbCallService, readDoorNumber } from '../db/db-call.service';
-import { SettingsEngineService } from '../settings/settings-engine.service';
+import { SettingsEngineService } from '../platform/settings-engine.service';
 import { AutomationFlowsService } from '../jobs/automation-flows.service';
 import { gated } from '../jobs/job-gate';
 import { JobRegistryService } from '../jobs/job-registry.service';
@@ -39,7 +39,6 @@ const retryBody = z.object({ reason, code: z.string().regex(/^[a-z][a-z0-9_]{1,6
 
 /** Retryable codes are derived from the live job registry (registered AND
  * backed by a real runner), never a fixed list. Re-exported for tests. */
-export { RETRY_RUNNER_CODES, retryableCodes } from './engine-adapters';
 
 /**
  * Automation Control Tower (99962): one read model over loops, jobs,
