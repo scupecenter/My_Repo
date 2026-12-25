@@ -1,4 +1,4 @@
--- 999745_om_workspace_mobile_qr (O&M carrier 8/8, owner order 2026-12-26):
+-- 999749_om_workspace_mobile_qr (O&M carrier 8/8, owner order 2026-12-26):
 -- Workspace Switcher [Portfolio | Delivery | O&M] with role routing, the O&M
 -- dashboard inside the existing Dashboard engine, Site Hub (scope=om) /
 -- mobile / QR field check-in / customer share links, bidirectional control
@@ -6,7 +6,7 @@
 -- visible by permission, and the site lifecycle
 -- IN_EXECUTION -> READINESS -> PAC (+spare) -> HYPERCARE_DLP -> FAULT ->
 -- CUSTOMER_SITE (+Sub-WO) -> FAC -> RETENTION.
--- Mirror: db/sql/999745_om_workspace_mobile_qr.sql (kept byte-identical).
+-- Mirror: db/sql/999749_om_workspace_mobile_qr.sql (kept byte-identical).
 --
 -- No parallel surface: Portfolio/Delivery/O&M are perspectives over the
 -- existing engines only (Dashboard, Site Hub, registers, QR labels 999685,
@@ -21,8 +21,12 @@
 -- and Optical Fiber only.
 -- Setting om.workspace ships OFF; activation only from Settings. While OFF
 -- every write door refuses (fail closed) and the switcher is not shown.
--- Renumbered 999727 -> 999745 on folding #4478/#4479 into #4476
--- (999727 is #4475, one number one owner; 999745 verified free in
+-- Renumbered 999727 -> 999749 on folding #4478/#4479 into #4476,
+-- then renumbered again off the custody number owned by #4466
+-- (one number one owner; 999749 sorts after 999746, whose lifecycle
+-- door mirrors into the tables below at runtime, and the shared
+-- om_workspace_cfg() definition is identical in 999744/999746/999749)
+-- (999727 is #4475, one number one owner; 999749 verified free in
 -- docs/reference/migration-reservations.md, on main and in open-PR
 -- titles/branches 2026-12-26); it sorts after the settings
 -- registry (9639), QR labels (999685) and the Outbox intake (99958), and
@@ -35,7 +39,7 @@ SELECT set_config('app.region_ids', '*', true);
 INSERT INTO public.settings (key, value, description, updated_at)
 VALUES ('om.workspace',
         '{"version": 0, "enabled": false, "qr_checkin_required": true, "share_via_existing_share_links": true, "hypercare_days": 30, "dlp_months": 12, "retention_percent": 5, "require_spare_at_pac": true, "require_customer_site_for_fault": true, "customer_links_enabled": true, "share_max_days": 90, "mobile_delta_max": 500, "ask_can_execute": false, "ai": {"can_execute": false}}'::jsonb,
-        'O&M workspace (999745): Portfolio/Delivery/O&M switcher and role routing, O&M dashboard inside the Dashboard engine, Site Hub mobile QR check-in, customer share links, lifecycle gates. Off by default; activation only from Settings. Ask can_execute is hard false and external accounts are blocked whatever is stored.',
+        'O&M workspace (999749): Portfolio/Delivery/O&M switcher and role routing, O&M dashboard inside the Dashboard engine, Site Hub mobile QR check-in, customer share links, lifecycle gates. Off by default; activation only from Settings. Ask can_execute is hard false and external accounts are blocked whatever is stored.',
         now())
 ON CONFLICT (key) DO NOTHING;
 
@@ -44,8 +48,8 @@ INSERT INTO public.settings_registry
   ('om.workspace', 'om', 'object',
    '{"version": 0, "enabled": false, "qr_checkin_required": true, "share_via_existing_share_links": true, "hypercare_days": 30, "dlp_months": 12, "retention_percent": 5, "require_spare_at_pac": true, "require_customer_site_for_fault": true, "customer_links_enabled": true, "share_max_days": 90, "mobile_delta_max": 500, "ask_can_execute": false, "ai": {"can_execute": false}}'::jsonb,
    'admin_save_setting', '/settings/om-workspace',
-   'O&M workspace (999745): switcher and role routing, O&M dashboard, Site Hub mobile QR, customer links, hypercare/DLP/retention defaults and lifecycle gates. Ask can_execute stays hard false and external accounts stay blocked; neither is configurable.',
-   'om workspace (999745): key seeded and declared in the same carrier', now(), ARRAY['global'],
+   'O&M workspace (999749): switcher and role routing, O&M dashboard, Site Hub mobile QR, customer links, hypercare/DLP/retention defaults and lifecycle gates. Ask can_execute stays hard false and external accounts stay blocked; neither is configurable.',
+   'om workspace (999749): key seeded and declared in the same carrier', now(), ARRAY['global'],
    '{"required_keys":["version","enabled","qr_checkin_required","share_via_existing_share_links","hypercare_days","dlp_months","retention_percent","require_spare_at_pac","require_customer_site_for_fault","customer_links_enabled","share_max_days","mobile_delta_max","ask_can_execute","ai"]}'::jsonb,
    '{"control":"json","section":"om","label_en":"O&M workspace","label_ar":"مساحة التشغيل والصيانة","order":127}'::jsonb,
    '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb,
@@ -79,7 +83,7 @@ CREATE INDEX IF NOT EXISTS om_workspace_lifecycle_stage_idx
 CREATE INDEX IF NOT EXISTS om_workspace_lifecycle_project_idx
   ON public.om_workspace_lifecycle (project_id) WHERE project_id IS NOT NULL;
 COMMENT ON TABLE public.om_workspace_lifecycle IS
-  '999745: one O&M lifecycle state per site, inside the Dashboard/Site Hub engines; definer doors only.';
+  '999749: one O&M lifecycle state per site, inside the Dashboard/Site Hub engines; definer doors only.';
 
 CREATE TABLE IF NOT EXISTS public.om_workspace_events (
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -96,7 +100,7 @@ CREATE TABLE IF NOT EXISTS public.om_workspace_events (
 CREATE INDEX IF NOT EXISTS om_workspace_events_site_idx
   ON public.om_workspace_events (site_id, created_at DESC);
 COMMENT ON TABLE public.om_workspace_events IS
-  '999745: append-only O&M lifecycle/control/escalation events; definer doors only.';
+  '999749: append-only O&M lifecycle/control/escalation events; definer doors only.';
 
 CREATE TABLE IF NOT EXISTS public.om_field_checkins (
   id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -115,7 +119,7 @@ CREATE TABLE IF NOT EXISTS public.om_field_checkins (
 CREATE INDEX IF NOT EXISTS om_field_checkins_site_idx
   ON public.om_field_checkins (site_id, captured_at DESC);
 COMMENT ON TABLE public.om_field_checkins IS
-  '999745: QR/mobile field check-in against the existing site identity; definer doors only. The QR token itself is never stored, only its reference.';
+  '999749: QR/mobile field check-in against the existing site identity; definer doors only. The QR token itself is never stored, only its reference.';
 
 DO $$
 DECLARE t text;
@@ -154,7 +158,7 @@ DECLARE
   om jsonb; dash jsonb; om_at timestamptz; dash_at timestamptz; en boolean;
   d jsonb := '{"version": 0, "enabled": false, "qr_checkin_required": true, "share_via_existing_share_links": true, "hypercare_days": 30, "dlp_months": 12, "retention_percent": 5, "require_spare_at_pac": true, "require_customer_site_for_fault": true, "customer_links_enabled": true, "share_max_days": 90, "mobile_delta_max": 500, "ask_can_execute": false, "ai": {"can_execute": false}}'::jsonb;
 BEGIN
-  -- One normalised config for the folded workspace (999744-999746):
+  -- One normalised config for the folded workspace (999744/999746/999749):
   -- om.workspace and dashboard.om_workspace are two doors on the same
   -- switch; the most recently saved row decides `enabled`, so enabling or
   -- disabling from either Settings screen takes effect. Ask can_execute

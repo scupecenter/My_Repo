@@ -32,7 +32,7 @@ beforeAll(async () => {
   app = await startApp();
   db = await superDb();
   admin = await plainAdmin(app, db);
-  // The union ships OFF by default (999744/999745); enable both keys for this suite.
+  // The union ships OFF by default (999744/999749); enable both keys for this suite.
   await db.query(
     `UPDATE settings SET value = value || '{"enabled": true}'::jsonb
       WHERE key IN ('om.workspace', 'dashboard.om_workspace')`);
@@ -193,10 +193,10 @@ describe('O&M lifecycle E2E (999746)', () => {
   });
 });
 
-// --- Pure rules (999745, folded from #4476) ---
+// --- Pure rules (999749, folded from #4476) ---
 const cfg = { require_spare_at_pac: true, require_customer_site_for_fault: true };
 
-describe("O&M workspace/mobile/QR (999745)", () => {
+describe("O&M workspace/mobile/QR (999749)", () => {
   it("walks the full chain IN_EXECUTION -> ... -> RETENTION one step at a time", () => {
     const payloads: Record<string, object> = {
       READINESS: {},

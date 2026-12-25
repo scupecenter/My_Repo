@@ -32,7 +32,7 @@ export class OmWorkspaceController {
     return this.svc.view(auth);
   }
 
-  /** One lifecycle step (999745 door: om_workspace_transition). */
+  /** One lifecycle step (999749 door: om_workspace_transition). */
   @Post("dashboard/om-workspace/transition")
   @HttpCode(200)
   transition(@Body() body: unknown) {

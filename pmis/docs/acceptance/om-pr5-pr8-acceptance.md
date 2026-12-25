@@ -1,6 +1,6 @@
 # O&M PR5-PR8 acceptance
 
-Scope: PR5 operations/dispatch/SLA (999741), PR6 metrics/reports (999742),
+Scope: PR5 operations/dispatch/SLA (999741), PR6 metrics/reports (999748),
 PR7 FAC/retention/warranty/CAPEX-OPEX/material reconciliation (999743),
 PR8 workspace/Site Hub/mobile/QR/sharing/readiness/hypercare (999744).
 Stacked in that order; each is ready, none is a draft, no open PR was

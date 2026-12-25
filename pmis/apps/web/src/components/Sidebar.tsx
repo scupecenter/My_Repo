@@ -11,7 +11,7 @@ import { applySidebarOverlay, sanitizeUiNav, type UiNav } from '@/lib/sidebarPre
 import { SITE_MASTER_SUBMENUS, isSiteHubBuiltin, siteHubName, siteHubSubmenus } from '@/lib/siteMasterMenus';
 import { useUiFeatures } from '@/api/uiFeatures';
 import { NavLayoutEditor } from './NavLayoutEditor';
-import { WorkspaceSwitcher } from './WorkspaceSwitcher'; // 999745 O&M workspace
+import { WorkspaceSwitcher } from './WorkspaceSwitcher'; // 999749 O&M workspace
 import { SidebarRecords } from './SidebarRecords';
 import type { NavItem } from './navItems';
 

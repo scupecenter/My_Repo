@@ -94965,9 +94965,9 @@ components:
       properties:
         enabled: { type: boolean }
         settings: { type: object, description: 'dashboard.om_workspace, normalised; ask_can_execute is always false.' }
-        settings_list: { type: array, description: 'om.* settings visible by permission (999745): admin all with values, sites viewer keys and enabled flag, external none.', items: { type: object } }
-        cfg: { type: object, description: 'The normalised om.workspace config (999744-999746); ask_can_execute is always false.' }
-        role_default_workspace: { type: string, enum: [portfolio, delivery, om], description: 'Role routing default (999745): external/customer om, steering/PMO portfolio, else delivery.' }
+        settings_list: { type: array, description: 'om.* settings visible by permission (999749): admin all with values, sites viewer keys and enabled flag, external none.', items: { type: object } }
+        cfg: { type: object, description: 'The normalised om.workspace config (999744/999746/999749); ask_can_execute is always false.' }
+        role_default_workspace: { type: string, enum: [portfolio, delivery, om], description: 'Role routing default (999749): external/customer om, steering/PMO portfolio, else delivery.' }
         external: { type: boolean, description: 'True for guest/external accounts; Ask is blocked and lifecycle writes are refused.' }
         workspaces:
           type: array
@@ -94988,7 +94988,7 @@ components:
             sites: { type: array, items: { $ref: '#/components/schemas/OmLifecycleSite' } }
             hypercare_days: { type: integer }
             dlp_months: { type: integer }
-            stage_counts: { type: object, description: 'Live counts by lifecycle stage (999745 door).', additionalProperties: { type: integer } }
+            stage_counts: { type: object, description: 'Live counts by lifecycle stage (999749 door).', additionalProperties: { type: integer } }
             site_hub_route: { type: string }
             mobile_route: { type: string }
             qr_route: { type: string }

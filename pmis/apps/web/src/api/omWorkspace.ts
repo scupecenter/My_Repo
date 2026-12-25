@@ -17,7 +17,7 @@ export type OmStage = OmLifecycleSite["stage"];
 export type OmLifecycleTransitionInput = components["schemas"]["OmLifecycleTransitionInput"];
 export type OmLifecycleTransition = components["schemas"]["OmLifecycleTransition"];
 
-/** The union dashboard read: the typed OmWorkspace plus the 999745 fields. */
+/** The union dashboard read: the typed OmWorkspace plus the 999749 fields. */
 export interface OmWorkspaceView extends OmWorkspace {
   role_default_workspace: WorkspaceKey;
   settings_list: { key: string; screen: string | null; enabled?: boolean; value?: unknown }[];
@@ -32,7 +32,7 @@ export interface OmWorkspaceView extends OmWorkspace {
   };
 }
 
-/** The eight O&M lifecycle stages in order (999744-999746). */
+/** The eight O&M lifecycle stages in order (999744/999746/999749). */
 export const OM_STAGES: OmStage[] = [
   "IN_EXECUTION",
   "READINESS",
@@ -78,7 +78,7 @@ export interface OmTransitionInput {
   payload?: Record<string, unknown>;
 }
 
-/** POST one lifecycle step (999745 door). */
+/** POST one lifecycle step (999749 door). */
 export const useOmTransition = () => {
   const qc = useQueryClient();
   return useMutation<Record<string, unknown>, ApiError, OmTransitionInput>({

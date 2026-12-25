@@ -16,7 +16,7 @@
 -- Renumbered 999990 -> 999746 on folding into #4476 (999990 is #4464,
 -- one number one owner; 999746 verified free in the reservation registry,
 -- on main and in open-PR titles/branches 2026-12-26). Off by default in
--- the union, like 999744/999745; activation only from Settings. It sorts after the settings registry (9639) and QR labels
+-- the union, like 999744/999749; activation only from Settings. It sorts after the settings registry (9639) and QR labels
 -- (999685), so every object it reads already exists on a fresh database.
 
 SELECT set_config('app.region_ids', '*', true);
@@ -114,7 +114,7 @@ DECLARE
   om jsonb; dash jsonb; om_at timestamptz; dash_at timestamptz; en boolean;
   d jsonb := '{"version": 0, "enabled": false, "qr_checkin_required": true, "share_via_existing_share_links": true, "hypercare_days": 30, "dlp_months": 12, "retention_percent": 5, "require_spare_at_pac": true, "require_customer_site_for_fault": true, "customer_links_enabled": true, "share_max_days": 90, "mobile_delta_max": 500, "ask_can_execute": false, "ai": {"can_execute": false}}'::jsonb;
 BEGIN
-  -- One normalised config for the folded workspace (999744-999746):
+  -- One normalised config for the folded workspace (999744/999746/999749):
   -- om.workspace and dashboard.om_workspace are two doors on the same
   -- switch; the most recently saved row decides `enabled`, so enabling or
   -- disabling from either Settings screen takes effect. Ask can_execute
@@ -443,7 +443,7 @@ BEGIN
   END IF;
 
   -- Folded union (#4478 into #4476): mirror the same state into the
-  -- 999745 lifecycle table so both doors read one stage, never two.
+  -- 999749 lifecycle table so both doors read one stage, never two.
   INSERT INTO public.om_workspace_lifecycle AS l
     (site_id, region_id, project_id, stage, spare_status, spare_ref, fault_ref,
      customer_site_ref, sub_wo_ref, evidence_ref, retention_percent, version, updated_by)

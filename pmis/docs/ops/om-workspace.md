@@ -1,4 +1,4 @@
-# O&M workspace (migration 999745, carrier 8/8)
+# O&M workspace (migration 999749, carrier 8/8)
 
 Workspace Switcher **[Portfolio | Delivery | O&M]** with role routing, the
 O&M dashboard inside the existing Dashboard engine
@@ -68,7 +68,7 @@ functional loss and no duplicate table or migration number:
   aggregate, mobile delta + acknowledgement ledger, internal named-user
   sharing, Operational Readiness/Go-No-Go/Hypercare gates, `/om` page.
   Stacked on PR5-PR7 (999741-999743) for `om_faults`/`om_scope_check`.
-- 999745 (renumbered from 999727, which is #4475): switcher/role routing,
+- 999749 (renumbered from 999727, which is #4475): switcher/role routing,
   dashboard counts, QR/mobile check-in, escalation, `om.*` visibility.
 - 999746 (renumbered from 999990, which is #4464): permission-shaped
   workspaces, register counts, site rows, customer links, Settings >

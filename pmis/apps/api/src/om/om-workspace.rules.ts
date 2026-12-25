@@ -1,5 +1,5 @@
 /**
- * O&M workspace (migration 999745, O&M carrier 8/8): pure rules shared by the
+ * O&M workspace (migration 999749, O&M carrier 8/8): pure rules shared by the
  * API doors and the tests. The database doors decide everything again
  * (FORCE RLS, definer-only); these rules only shape and pre-check, so the UX
  * never replaces the database. Disciplines are Grid Power and Optical Fiber

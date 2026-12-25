@@ -6,7 +6,7 @@
 -- REUSE, no parallel system: the switcher rides project_members.is_default
 -- (7226, one default per user, membership is the boundary -- the switcher is
 -- a convenience, never a security widening); Site Hub aggregates the same
--- site row with om_faults (999741), metrics snapshots (999742), FAC/custody
+-- site row with om_faults (999741), metrics snapshots (999748), FAC/custody
 -- (999743) and qr_labels (999685, token never returned here; ensure/resolve
 -- stay with the QR doors); sharing is internal and named-user only (no
 -- anonymous public link is created here); mobile sync is a scoped delta over
@@ -22,7 +22,7 @@
 -- table; contractors named where custody moves; no tenant/SaaS; no trigger
 -- dropped; AI can_execute hard false (AI may summarise, never decide GO).
 -- Dependency: stacked on PR5-PR7 (999741-999743); O&M core PR1-PR4 not on
--- main, see 999741. Folded into #4476 with #4478/#4479 (999745/999746):
+-- main, see 999741. Folded into #4476 with #4478/#4479 (999749/999746):
 -- one normalised om_workspace_cfg() over om.workspace +
 -- dashboard.om_workspace, off by default from either door. 999744 verified free on main ab8e521fad8e and in
 -- migration-reservations.md 2026-12-26; sorts after 999743, before 9997 sweep.
@@ -160,7 +160,7 @@ DECLARE
   om jsonb; dash jsonb; om_at timestamptz; dash_at timestamptz; en boolean;
   d jsonb := '{"version": 0, "enabled": false, "qr_checkin_required": true, "share_via_existing_share_links": true, "hypercare_days": 30, "dlp_months": 12, "retention_percent": 5, "require_spare_at_pac": true, "require_customer_site_for_fault": true, "customer_links_enabled": true, "share_max_days": 90, "mobile_delta_max": 500, "ask_can_execute": false, "ai": {"can_execute": false}}'::jsonb;
 BEGIN
-  -- One normalised config for the folded workspace (999744-999746):
+  -- One normalised config for the folded workspace (999744/999746/999749):
   -- om.workspace and dashboard.om_workspace are two doors on the same
   -- switch; the most recently saved row decides `enabled`, so enabling or
   -- disabling from either Settings screen takes effect. Ask can_execute

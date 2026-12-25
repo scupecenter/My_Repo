@@ -78,7 +78,7 @@ SELECT om_share_create(jsonb_build_object(
 SELECT om_site_hub((SELECT id FROM projects LIMIT 1), (SELECT id FROM sites LIMIT 1));
 -- @end
 
--- O&M workspace (999745, carrier 8/8): the three new tables are FORCE RLS,
+-- O&M workspace (999749, carrier 8/8): the three new tables are FORCE RLS,
 -- definer-only, with no direct grant to the app roles; UX never replaces RLS.
 
 -- @case OM8-09
