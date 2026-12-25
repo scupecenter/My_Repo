@@ -37,7 +37,7 @@ function adjacency(nodes: GraphNode[], edges: GraphEdge[]): Map<string, GraphEdg
 }
 
 /** Kahn topological order, stable by input order; `unordered` names every node on or downstream of a cycle. */
-function topologicalOrder(nodes: GraphNode[], edges: GraphEdge[]): { order: string[]; unordered: string[] } {
+export function topologicalOrder(nodes: GraphNode[], edges: GraphEdge[]): { order: string[]; unordered: string[] } {
   const out = adjacency(nodes, edges);
   const indeg = new Map<string, number>(nodes.map((n) => [n.id, 0]));
   for (const e of edges) if (indeg.has(e.to)) indeg.set(e.to, (indeg.get(e.to) ?? 0) + 1);

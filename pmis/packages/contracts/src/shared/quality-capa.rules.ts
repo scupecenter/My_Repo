@@ -106,7 +106,7 @@ export interface QualityCapaSettings {
     ai_draft_enabled: boolean; notify_on_blocked: boolean;
   };
 }
-const QUALITY_CAPA_SEED: QualityCapaSettings = {
+export const QUALITY_CAPA_SEED: QualityCapaSettings = {
   enabled: true,
   ncr_severities: ["Critical", "Major"],
   sla_days: { Critical: 7, Major: 14, Minor: 30 },

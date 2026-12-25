@@ -35,17 +35,13 @@ const ENVELOPE_SECRET_KEYS: Partial<Record<ExtKind, string[]>> = {
   zoom: ['client_secret', 'webhook_secret_token'],
 };
 export type ExtKind = (typeof EXT_KINDS)[number];
-/** Connector registrations of this carrier in the one registry (#3862): Jira is the
- *  implementation; teams registers kind+config only, the owner engine delivers.
- *  Slack (9615), Calendar (9621) and schedule sync (9622) are not registered here: their
- *  full implementations live in carrier #3886, so this carrier carries no duplicate. */
-export const CONNECTOR_REGISTRATIONS = [
-  { kind: 'jira', category: 'tracker', owner_engine: 'integration' },
-  { kind: 'teams', category: 'messaging', owner_engine: 'notifications' },
-] as const;
-/** One integration engine: ERP registers in the connector registry (#3862, kind erp); this carrier
- *  only adds its company_code gate + scheduled sync tick over the shared sync_links/outbox doors. */
-export const ERP_CONNECTOR_REGISTRATION = { kind: 'erp', category: 'erp', owner_engine: 'integration', capabilities: ['sync', 'scheduled_tick'] } as const;
+/** Connector registrations live in the one framework registry
+ *  (framework/connector-templates.ts: jira, teams and erp templates, #3862).
+ *  This carrier adds the Jira implementation, the Teams kind+config (the
+ *  owner engine delivers), and the ERP company_code gate + scheduled sync
+ *  tick over the shared sync_links/outbox doors. Slack (9615), Calendar
+ *  (9621) and schedule sync (9622) are not registered here: their full
+ *  implementations live in carrier #3886, so this carrier carries no duplicate. */
 
 /** One scheduled-sync pass for one system (migration 96311). */
 export interface ExtSyncTickResult {
