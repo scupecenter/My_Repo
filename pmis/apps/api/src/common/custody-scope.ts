@@ -5,7 +5,7 @@ import { Prisma } from '../generated/prisma/client';
  *
  * The rule itself lives in the database (om_custody_visible and friends), where it is also applied as a
  * restrictive row-level-security policy to register_records and to every platform surface table
- * (notifications, reports / Report Center, export, automation, search, audit, documents, integrations,
+ * (notifications, reports / Report Center, export, rules, automation, search, audit, documents, integrations,
  * Connect, AI/Ask). This module is the only API-side door to that rule: it builds the SQL call, it never
  * re-implements the decision, so no service can drift into a parallel copy of the scope.
  *
@@ -30,6 +30,8 @@ export const CUSTODY_SURFACES = [
   { surface: 'export', table: 'document_export_jobs', link: 'unit' },
   { surface: 'export', table: 'connect_ediscovery_exports', link: 'unit' },
   { surface: 'export', table: 'installation_audit_exports', link: 'unit' },
+  { surface: 'rules', table: 'alert_rules', link: 'unit' },
+  { surface: 'rules', table: 'alert_rule_fires', link: 'unit' },
   { surface: 'automation', table: 'automation_flows', link: 'unit' },
   { surface: 'automation', table: 'automation_event_outbox', link: 'subject' },
   { surface: 'automation', table: 'automation_event_journal', link: 'subject' },

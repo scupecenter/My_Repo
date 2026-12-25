@@ -10,7 +10,8 @@
 --   * Custody scope (which owning unit a row belongs to, and who may see it) is ONE rule, defined once here
 --     (om_custody_visible and friends) and applied as a RESTRICTIVE row-level-security policy to register_records
 --     and to every platform surface table that carries a custody unit or a link to a register record:
---     notifications, reports / Report Center, export, automation rules and outbox, search, audit, documents,
+--     notifications, reports / Report Center, export, rules (alert_rules / alert_rule_fires), automation and
+--     outbox, search, audit, documents,
 --     integrations, Connect, AI/Ask. No service keeps its own copy of the rule; the API reads the same rule
 --     through src/common/custody-scope.ts, which only builds the SQL call to these functions.
 --   * FORCE ROW LEVEL SECURITY is (re)asserted on every table the custody policy lands on, so the table owner
@@ -57,7 +58,7 @@ DO $$ BEGIN
       ('om.custody_scope', 'om', 'object',
        '{"enabled": false, "enforce": true, "user_units": {}}'::jsonb,
        'admin_save_setting', '/settings/registers',
-       'Custody scope (999740): one owning-unit visibility rule for registers, notifications, reports, export, automation, search, audit, documents, integrations, Connect and AI/Ask.',
+       'Custody scope (999740): one owning-unit visibility rule for registers, notifications, reports, export, rules, automation, search, audit, documents, integrations, Connect and AI/Ask.',
        'om shared register dimensions (999740)', now(), ARRAY['global'],
        '{"required_keys":["enabled","enforce","user_units"]}'::jsonb,
        '{"control":"json","section":"registers","label_en":"Custody scope","label_ar":"نطاق العهدة","order":75}'::jsonb,
@@ -419,6 +420,8 @@ BEGIN
       ('export',        'document_export_jobs',      'unit'),
       ('export',        'connect_ediscovery_exports','unit'),
       ('export',        'installation_audit_exports','unit'),
+      ('rules',         'alert_rules',               'unit'),
+      ('rules',         'alert_rule_fires',          'unit'),
       ('automation',    'automation_flows',          'unit'),
       ('automation',    'automation_event_outbox',   'subject'),
       ('automation',    'automation_event_journal',  'subject'),
@@ -474,8 +477,9 @@ BEGIN
     -- read, so such a table is reported and left for a re-run once its own policies exist.
     IF NOT EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
                     WHERE n.nspname = 'public' AND c.relname = surface.tbl AND c.relrowsecurity) THEN
-      IF surface.tbl IN ('audit_log', 'audit_field_changes') THEN
-        -- Door-only audit tables (REVOKE ALL from the app role, definer doors read them): enabling FORCE RLS
+      IF surface.tbl IN ('audit_log', 'audit_field_changes', 'alert_rules', 'alert_rule_fires') THEN
+        -- Door-only tables (audit chain and alert rules: REVOKE ALL from the app role, definer doors read
+        -- them): enabling FORCE RLS
         -- with only the seed permissive policy changes no grant and no door, and the custody restrictive
         -- policy below then binds every present and future read path.
         EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', surface.tbl);
@@ -528,6 +532,15 @@ BEGIN
     END IF;
     applied := applied || surface.tbl;
   END LOOP;
+  -- Alert-rule fires inherit the custody unit of their rule (they carry no creator of their own).
+  IF to_regclass('public.alert_rule_fires') IS NOT NULL AND to_regclass('public.alert_rules') IS NOT NULL
+     AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = 'public.alert_rule_fires'::regclass
+                   AND attname = 'owning_unit' AND NOT attisdropped)
+     AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = 'public.alert_rules'::regclass
+                   AND attname = 'owning_unit' AND NOT attisdropped) THEN
+    UPDATE public.alert_rule_fires f SET owning_unit = r.owning_unit
+      FROM public.alert_rules r WHERE r.id = f.rule_id AND f.owning_unit IS NULL AND r.owning_unit IS NOT NULL;
+  END IF;
   RETURN jsonb_build_object('applied', to_jsonb(applied), 'skipped', to_jsonb(skipped));
 END $$;
 

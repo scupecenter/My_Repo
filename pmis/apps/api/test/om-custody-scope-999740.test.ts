@@ -148,6 +148,11 @@ beforeAll(async () => {
      VALUES ($1, 'corrective_work_orders', $2, $3) ON CONFLICT DO NOTHING`,
     [recordA, link.id, `OMC-${TAG}-EXT`]);
   await db.query(
+    `INSERT INTO alert_rules (code, kind, params, audience, title_en, title_ar, body_en, body_ar, created_by, updated_by, owning_unit)
+     VALUES ($1, 'weekly_status_missing', '{}'::jsonb, '{"type":"system_admin"}'::jsonb, $2, $2, $2, $2, $3, $3, $4)
+     ON CONFLICT (code) DO NOTHING`,
+    [`omc-${TAG.toLowerCase()}`, `OMC-${TAG} rule`, userA.user.id, UNIT_A.toLowerCase()]);
+  await db.query(
     `INSERT INTO ai_semantic_chunks (source_kind, source_id, chunk_seq, content, embedding, source_updated_at)
      VALUES ('document', $1, 0, $2, $3::vector, now()) ON CONFLICT DO NOTHING`,
     [childWo, `OMC-${TAG} chunk`, `[${Array(384).fill(0).join(',')}]`]);
@@ -171,7 +176,7 @@ describe('O&M 4/8 shared dimensions and custody scope (999740)', () => {
     for (const s of CUSTODY_SURFACES) expect(sql).toContain(`'${s.table}'`);
     const surfaces = new Set(CUSTODY_SURFACES.map((s) => s.surface));
     for (const name of ['registers', 'notifications', 'reports', 'report_center', 'export', 'automation',
-      'search', 'audit', 'documents', 'integrations', 'connect', 'ai_ask']) {
+      'rules', 'search', 'audit', 'documents', 'integrations', 'connect', 'ai_ask']) {
       expect(surfaces.has(name as never)).toBe(true);
     }
     expect(dimensionCode(' OMA1 ')).toBe('oma1');
@@ -217,6 +222,7 @@ describe('O&M 4/8 shared dimensions and custody scope (999740)', () => {
     expect(await countSurfaceAs(b, 'automation_event_outbox', 'SELECT count(*)::int AS n FROM automation_event_outbox WHERE dedupe_key = $1', [`omc-${TAG}`])).toBe(0);
     expect(await countSurfaceAs(b, 'integration_record_refs', 'SELECT count(*)::int AS n FROM integration_record_refs WHERE external_ref = $1', [`OMC-${TAG}-EXT`])).toBe(0);
     expect(await countSurfaceAs(b, 'ai_semantic_chunks', 'SELECT count(*)::int AS n FROM ai_semantic_chunks WHERE source_id = $1', [childWo])).toBe(0);
+    expect(await countSurfaceAs(b, 'alert_rules', 'SELECT count(*)::int AS n FROM alert_rules WHERE code = $1', [`omc-${TAG.toLowerCase()}`])).toBe(0);
     // The owning unit still sees its own record; the shared record stays visible to both.
     expect(await countAs(userA.user.id, 'SELECT count(*)::int AS n FROM register_records WHERE id = $1', [recordA])).toBe(1);
     expect(await countAs(b, 'SELECT count(*)::int AS n FROM register_records WHERE id = $1', [recordB])).toBe(1);
@@ -232,8 +238,8 @@ describe('O&M 4/8 shared dimensions and custody scope (999740)', () => {
          FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
         WHERE n.nspname = 'public' AND c.relname = ANY($1::text[])`,
       [['register_records', 'notifications', 'search_index_entries', 'audit_log', 'automation_event_outbox',
-        'integration_record_refs', 'ai_semantic_chunks']])).rows;
-    expect(rows).toHaveLength(7);
+        'integration_record_refs', 'ai_semantic_chunks', 'alert_rules', 'alert_rule_fires']])).rows;
+    expect(rows).toHaveLength(9);
     for (const r of rows) {
       expect(r.relrowsecurity, r.relname).toBe(true);
       expect(r.relforcerowsecurity, r.relname).toBe(true);
