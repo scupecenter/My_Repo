@@ -158,6 +158,25 @@ export class SyncWebhookController {
   }
 }
 
+/** Native Jira webhook (REST API v3 dynamic webhooks): public, X-Hub-Signature
+ *  verified against the sealed webhook secret; webhookEvent/issue/changelog are
+ *  translated through the stored type/status maps. The legacy signed
+ *  /integrations/sync/jira/webhook door above stays for existing senders. */
+@Controller('integrations/jira')
+export class JiraWebhookController {
+  constructor(private readonly svc: ExternalIntegrationsService) {}
+
+  @Public()
+  @Post('webhook')
+  @HttpCode(200)
+  webhook(@Req() req: RawRequest,
+    @Headers('x-hub-signature') signature: string | undefined,
+    @Headers('x-atlassian-webhook-identifier') identifier: string | undefined) {
+    return this.svc.jiraWebhook(req.rawBody, signature, identifier,
+      (req.body ?? {}) as Record<string, unknown>, req.ip ?? null);
+  }
+}
+
 /** Team chat (migration 9619): channel messages out, channel events in (public, HMAC-signed). */
 @Controller('integrations/teams')
 export class TeamsWebhookController {
