@@ -1,5 +1,5 @@
 /**
- * Public share-link snapshot scrub (999993, Master item 179): the strict allowlist
+ * Public share-link snapshot scrub (99967, Master item 179): the strict allowlist
  * filter applied before a snapshot is stored AND again before it is served.
  * Prices/costs/custody/margins and staff/contact details are dropped unless the
  * admin setting and the link both allow that category (allow_prices /

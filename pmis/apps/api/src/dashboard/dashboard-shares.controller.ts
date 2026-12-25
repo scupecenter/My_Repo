@@ -30,7 +30,7 @@ function publicPage(title: string, body: string): string {
 }
 
 /**
- * Share links (0561; public snapshot links 999993, Master item 179). Internal
+ * Share links (0561; public snapshot links 99967, Master item 179). Internal
  * links need a session; the public route serves only the stored scrubbed
  * snapshot, read-only, with noindex/nofollow and strict CSP/X-Frame-Options.
  */

@@ -193,7 +193,7 @@ export function ShareLinksCard() {
 
 const TARGET_KINDS: ShareTargetKind[] = ['dashboard', 'report', 'report_pack', 'board_pack'];
 
-/** Admin settings for public share links (999993): off by default, allowed targets, TTL, contacts/prices, kill switch. */
+/** Admin settings for public share links (99967): off by default, allowed targets, TTL, contacts/prices, kill switch. */
 export function ShareLinkSettingsPanel() {
   const { t } = useTranslation();
   const toast = useToast();

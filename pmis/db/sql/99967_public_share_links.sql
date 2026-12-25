@@ -1,4 +1,4 @@
--- 999993_public_share_links (Master item 179, decision 601, contract 0.15.999993): public share links on the
+-- 99967_public_share_links (Master item 179, decision 601, contract 0.15.99967): public share links on the
 -- ONE existing share engine, dashboard_share_links (0561/1120). No parallel share table or surface: the same
 -- table, doors and management screen gain target_kind dashboard/report/report_pack/board_pack, a stored
 -- read-only snapshot for public links, and the full guard set. Public sharing is OFF by default
@@ -15,8 +15,12 @@
 -- removal and creator deactivation; the hourly notification-policy tick warns before expiry and stops
 -- expired links (no parallel cron). Every create/view/refusal/expiry/revoke/kill-switch/settings change is
 -- audited (immutable audit_log, token hash + partially masked IP + user agent) and mirrored to the existing
--- integration_outbox when present. 999991 is taken (erp_circuit_job_allowlist), so this odd 9999xx number is
--- used. Mirror: db/sql/999993_public_share_links.sql (byte-identical). Additive, SAFE TO REPEAT.
+-- integration_outbox when present. Renumbered 2026-12-25 to 99967 (the former number is
+-- grid_power_optical_fiber_forward_fix in #2836, one number one owner); 99967 verified free on main
+-- c0ce7d408b8a, in the reservation registry and among the relevant open carriers (#4319 calendar is
+-- 999672, #4409 is closed and the on-prem updater survivor #4417 is 97031); sorts after 999671 and
+-- before 99968, the 9997 policy sweep and the 9998 definer patch in lexicographic order.
+-- Mirror: db/sql/99967_public_share_links.sql (byte-identical). Additive, SAFE TO REPEAT.
 
 SELECT set_config('app.region_ids', '*', true);
 
@@ -92,7 +96,7 @@ CREATE INDEX IF NOT EXISTS dashboard_share_links_project
   ON public.dashboard_share_links (project_id) WHERE project_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS dashboard_share_links_target
   ON public.dashboard_share_links (target_kind, target_id) WHERE target_id IS NOT NULL;
-COMMENT ON TABLE public.dashboard_share_links IS '0561+999993: the one share-link engine. Internal links are envelopes opened with a session (opener sees own data); public links (is_public, off by default) serve only the stored scrubbed snapshot. Only the SHA-256 token hash is stored.';
+COMMENT ON TABLE public.dashboard_share_links IS '0561+99967: the one share-link engine. Internal links are envelopes opened with a session (opener sees own data); public links (is_public, off by default) serve only the stored scrubbed snapshot. Only the SHA-256 token hash is stored.';
 
 -- FORCE RLS: the app role reads a row only by its exact token hash; doors are definer-owned.
 ALTER TABLE public.dashboard_share_links ENABLE ROW LEVEL SECURITY;
@@ -120,15 +124,15 @@ GRANT SELECT, UPDATE ON public.dashboard_share_links TO pmis_reset_owner;
 
 -- 2. Settings: public off by default, dashboard target only, contacts/prices off ------------------------
 INSERT INTO public.settings (key, value, description, updated_by, updated_at) VALUES
-  ('share_links.public_enabled', 'false'::jsonb, 'Public share links (999993): no-sign-in snapshot links. OFF by default; a System Admin enables them in Settings > Dashboard > Share links.', NULL, now()),
-  ('share_links.allowed_targets', '["dashboard"]'::jsonb, 'Public share links (999993): target kinds an admin allows (dashboard, report, report_pack, board_pack). Dashboard only by default.', NULL, now()),
-  ('share_links.max_ttl_days', '30'::jsonb, 'Public share links (999993): longest life of a public link in days. No public link without expiry.', NULL, now()),
-  ('share_links.kill_switch', 'false'::jsonb, 'Public share links (999993): kill switch. While on, every public link answers 403 immediately.', NULL, now()),
-  ('share_links.allow_contacts', 'false'::jsonb, 'Public share links (999993): allow contact details in a public snapshot. OFF by default; no internal numbers/files/addresses without this explicit admin allowance.', NULL, now()),
-  ('share_links.allow_prices', 'false'::jsonb, 'Public share links (999993): allow prices/costs/custody/margins in a public snapshot. OFF by default.', NULL, now()),
-  ('share_links.passcode_required_sensitive', 'true'::jsonb, 'Public share links (999993): a sensitive target requires a passcode.', NULL, now()),
-  ('share_links.rate_limit_per_min', '60'::jsonb, 'Public share links (999993): default public views per minute per IP and token.', NULL, now()),
-  ('share_links.expiry_warning_days', '3'::jsonb, 'Public share links (999993): warn the creator this many days before expiry (hourly tick).', NULL, now())
+  ('share_links.public_enabled', 'false'::jsonb, 'Public share links (99967): no-sign-in snapshot links. OFF by default; a System Admin enables them in Settings > Dashboard > Share links.', NULL, now()),
+  ('share_links.allowed_targets', '["dashboard"]'::jsonb, 'Public share links (99967): target kinds an admin allows (dashboard, report, report_pack, board_pack). Dashboard only by default.', NULL, now()),
+  ('share_links.max_ttl_days', '30'::jsonb, 'Public share links (99967): longest life of a public link in days. No public link without expiry.', NULL, now()),
+  ('share_links.kill_switch', 'false'::jsonb, 'Public share links (99967): kill switch. While on, every public link answers 403 immediately.', NULL, now()),
+  ('share_links.allow_contacts', 'false'::jsonb, 'Public share links (99967): allow contact details in a public snapshot. OFF by default; no internal numbers/files/addresses without this explicit admin allowance.', NULL, now()),
+  ('share_links.allow_prices', 'false'::jsonb, 'Public share links (99967): allow prices/costs/custody/margins in a public snapshot. OFF by default.', NULL, now()),
+  ('share_links.passcode_required_sensitive', 'true'::jsonb, 'Public share links (99967): a sensitive target requires a passcode.', NULL, now()),
+  ('share_links.rate_limit_per_min', '60'::jsonb, 'Public share links (99967): default public views per minute per IP and token.', NULL, now()),
+  ('share_links.expiry_warning_days', '3'::jsonb, 'Public share links (99967): warn the creator this many days before expiry (hourly tick).', NULL, now())
 ON CONFLICT (key) DO NOTHING;
 
 -- Guarded keys: only the admin door below writes them (same pattern as reports.advanced, no trigger drops).
@@ -154,15 +158,15 @@ END $$;
 -- Settings-registry declarations (completeness check), exact seed defaults.
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
-  ('share_links.public_enabled', 'dashboard', 'bool', 'false'::jsonb, 'admin_set_share_links', '/settings/dashboard', 'Public (no-sign-in) snapshot share links are enabled. Off by default.', 'public share links (999993)', now(), ARRAY['global'], '{}'::jsonb, '{"control":"switch","section":"dashboard/share-links","label_en":"Public share links","label_ar":"روابط المشاركة العامة","order":200}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/settings/dashboard","en":"Share links","ar":"روابط المشاركة"}]'::jsonb),
-  ('share_links.allowed_targets', 'dashboard', 'array', '["dashboard"]'::jsonb, 'admin_set_share_links', '/settings/dashboard', 'Target kinds allowed for public share links.', 'public share links (999993)', now(), ARRAY['global'], '{}'::jsonb, '{"control":"json","section":"dashboard/share-links","label_en":"Allowed public targets","label_ar":"الأهداف العامة المسموحة","order":201}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/settings/dashboard","en":"Share links","ar":"روابط المشاركة"}]'::jsonb),
-  ('share_links.max_ttl_days', 'dashboard', 'int', '30'::jsonb, 'admin_set_share_links', '/settings/dashboard', 'Longest life of a public share link in days.', 'public share links (999993)', now(), ARRAY['global'], '{}'::jsonb, '{"control":"number","section":"dashboard/share-links","label_en":"Public link maximum days","label_ar":"أقصى مدة للرابط العام بالأيام","order":202}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/settings/dashboard","en":"Share links","ar":"روابط المشاركة"}]'::jsonb),
-  ('share_links.kill_switch', 'dashboard', 'bool', 'false'::jsonb, 'admin_set_share_links', '/settings/dashboard', 'Kill switch: every public share link answers 403 while on.', 'public share links (999993)', now(), ARRAY['global'], '{}'::jsonb, '{"control":"switch","section":"dashboard/share-links","label_en":"Public share kill switch","label_ar":"مفتاح إيقاف المشاركة العامة","order":203}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/settings/dashboard","en":"Share links","ar":"روابط المشاركة"}]'::jsonb),
-  ('share_links.allow_contacts', 'dashboard', 'bool', 'false'::jsonb, 'admin_set_share_links', '/settings/dashboard', 'Allow contact details in public snapshots. Off by default.', 'public share links (999993)', now(), ARRAY['global'], '{}'::jsonb, '{"control":"switch","section":"dashboard/share-links","label_en":"Allow contacts in public snapshots","label_ar":"السماح بجهات الاتصال في اللقطات العامة","order":204}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/settings/dashboard","en":"Share links","ar":"روابط المشاركة"}]'::jsonb),
-  ('share_links.allow_prices', 'dashboard', 'bool', 'false'::jsonb, 'admin_set_share_links', '/settings/dashboard', 'Allow prices/costs/custody/margins in public snapshots. Off by default.', 'public share links (999993)', now(), ARRAY['global'], '{}'::jsonb, '{"control":"switch","section":"dashboard/share-links","label_en":"Allow prices in public snapshots","label_ar":"السماح بالأسعار في اللقطات العامة","order":205}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/settings/dashboard","en":"Share links","ar":"روابط المشاركة"}]'::jsonb),
-  ('share_links.passcode_required_sensitive', 'dashboard', 'bool', 'true'::jsonb, 'admin_set_share_links', '/settings/dashboard', 'A sensitive public target requires a passcode.', 'public share links (999993)', now(), ARRAY['global'], '{}'::jsonb, '{"control":"switch","section":"dashboard/share-links","label_en":"Passcode for sensitive targets","label_ar":"رمز مرور للأهداف الحساسة","order":206}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/settings/dashboard","en":"Share links","ar":"روابط المشاركة"}]'::jsonb),
-  ('share_links.rate_limit_per_min', 'dashboard', 'int', '60'::jsonb, 'admin_set_share_links', '/settings/dashboard', 'Default public views per minute per IP and token.', 'public share links (999993)', now(), ARRAY['global'], '{}'::jsonb, '{"control":"number","section":"dashboard/share-links","label_en":"Public views per minute","label_ar":"المشاهدات العامة في الدقيقة","order":207}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/settings/dashboard","en":"Share links","ar":"روابط المشاركة"}]'::jsonb),
-  ('share_links.expiry_warning_days', 'dashboard', 'int', '3'::jsonb, 'admin_set_share_links', '/settings/dashboard', 'Warn the creator this many days before a public link expires.', 'public share links (999993)', now(), ARRAY['global'], '{}'::jsonb, '{"control":"number","section":"dashboard/share-links","label_en":"Expiry warning days","label_ar":"أيام التنبيه قبل الانتهاء","order":208}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/settings/dashboard","en":"Share links","ar":"روابط المشاركة"}]'::jsonb)
+  ('share_links.public_enabled', 'dashboard', 'bool', 'false'::jsonb, 'admin_set_share_links', '/settings/dashboard', 'Public (no-sign-in) snapshot share links are enabled. Off by default.', 'public share links (99967)', now(), ARRAY['global'], '{}'::jsonb, '{"control":"switch","section":"dashboard/share-links","label_en":"Public share links","label_ar":"روابط المشاركة العامة","order":200}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/settings/dashboard","en":"Share links","ar":"روابط المشاركة"}]'::jsonb),
+  ('share_links.allowed_targets', 'dashboard', 'array', '["dashboard"]'::jsonb, 'admin_set_share_links', '/settings/dashboard', 'Target kinds allowed for public share links.', 'public share links (99967)', now(), ARRAY['global'], '{}'::jsonb, '{"control":"json","section":"dashboard/share-links","label_en":"Allowed public targets","label_ar":"الأهداف العامة المسموحة","order":201}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/settings/dashboard","en":"Share links","ar":"روابط المشاركة"}]'::jsonb),
+  ('share_links.max_ttl_days', 'dashboard', 'int', '30'::jsonb, 'admin_set_share_links', '/settings/dashboard', 'Longest life of a public share link in days.', 'public share links (99967)', now(), ARRAY['global'], '{}'::jsonb, '{"control":"number","section":"dashboard/share-links","label_en":"Public link maximum days","label_ar":"أقصى مدة للرابط العام بالأيام","order":202}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/settings/dashboard","en":"Share links","ar":"روابط المشاركة"}]'::jsonb),
+  ('share_links.kill_switch', 'dashboard', 'bool', 'false'::jsonb, 'admin_set_share_links', '/settings/dashboard', 'Kill switch: every public share link answers 403 while on.', 'public share links (99967)', now(), ARRAY['global'], '{}'::jsonb, '{"control":"switch","section":"dashboard/share-links","label_en":"Public share kill switch","label_ar":"مفتاح إيقاف المشاركة العامة","order":203}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/settings/dashboard","en":"Share links","ar":"روابط المشاركة"}]'::jsonb),
+  ('share_links.allow_contacts', 'dashboard', 'bool', 'false'::jsonb, 'admin_set_share_links', '/settings/dashboard', 'Allow contact details in public snapshots. Off by default.', 'public share links (99967)', now(), ARRAY['global'], '{}'::jsonb, '{"control":"switch","section":"dashboard/share-links","label_en":"Allow contacts in public snapshots","label_ar":"السماح بجهات الاتصال في اللقطات العامة","order":204}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/settings/dashboard","en":"Share links","ar":"روابط المشاركة"}]'::jsonb),
+  ('share_links.allow_prices', 'dashboard', 'bool', 'false'::jsonb, 'admin_set_share_links', '/settings/dashboard', 'Allow prices/costs/custody/margins in public snapshots. Off by default.', 'public share links (99967)', now(), ARRAY['global'], '{}'::jsonb, '{"control":"switch","section":"dashboard/share-links","label_en":"Allow prices in public snapshots","label_ar":"السماح بالأسعار في اللقطات العامة","order":205}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/settings/dashboard","en":"Share links","ar":"روابط المشاركة"}]'::jsonb),
+  ('share_links.passcode_required_sensitive', 'dashboard', 'bool', 'true'::jsonb, 'admin_set_share_links', '/settings/dashboard', 'A sensitive public target requires a passcode.', 'public share links (99967)', now(), ARRAY['global'], '{}'::jsonb, '{"control":"switch","section":"dashboard/share-links","label_en":"Passcode for sensitive targets","label_ar":"رمز مرور للأهداف الحساسة","order":206}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/settings/dashboard","en":"Share links","ar":"روابط المشاركة"}]'::jsonb),
+  ('share_links.rate_limit_per_min', 'dashboard', 'int', '60'::jsonb, 'admin_set_share_links', '/settings/dashboard', 'Default public views per minute per IP and token.', 'public share links (99967)', now(), ARRAY['global'], '{}'::jsonb, '{"control":"number","section":"dashboard/share-links","label_en":"Public views per minute","label_ar":"المشاهدات العامة في الدقيقة","order":207}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/settings/dashboard","en":"Share links","ar":"روابط المشاركة"}]'::jsonb),
+  ('share_links.expiry_warning_days', 'dashboard', 'int', '3'::jsonb, 'admin_set_share_links', '/settings/dashboard', 'Warn the creator this many days before a public link expires.', 'public share links (99967)', now(), ARRAY['global'], '{}'::jsonb, '{"control":"number","section":"dashboard/share-links","label_en":"Expiry warning days","label_ar":"أيام التنبيه قبل الانتهاء","order":208}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/settings/dashboard","en":"Share links","ar":"روابط المشاركة"}]'::jsonb)
 ON CONFLICT (key) DO NOTHING;
 
 -- 3. Helpers --------------------------------------------------------------------------------------------
@@ -252,7 +256,7 @@ BEGIN
   END IF;
   FOR k IN SELECT jsonb_object_keys(nxt) LOOP
     INSERT INTO public.settings (key, value, description, updated_by, updated_at)
-    VALUES ('share_links.' || k, nxt -> k, 'Public share links (999993).', public.app_actor(), clock_timestamp())
+    VALUES ('share_links.' || k, nxt -> k, 'Public share links (99967).', public.app_actor(), clock_timestamp())
     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at;
   END LOOP;
   PERFORM public.log_audit_write('share_links_settings_update', 'setting', 'share_links', cur, nxt, btrim(p_reason));
@@ -270,7 +274,7 @@ BEGIN
   PERFORM public.calc_require_reason(p_reason);
   cur := public.share_links_cfg();
   INSERT INTO public.settings (key, value, description, updated_by, updated_at)
-  VALUES ('share_links.kill_switch', to_jsonb(coalesce(p_on, true)), 'Public share links (999993): kill switch.', public.app_actor(), clock_timestamp())
+  VALUES ('share_links.kill_switch', to_jsonb(coalesce(p_on, true)), 'Public share links (99967): kill switch.', public.app_actor(), clock_timestamp())
   ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at;
   PERFORM public.log_audit_write('share_link_kill_switch', 'setting', 'share_links.kill_switch',
     jsonb_build_object('kill_switch', cur -> 'kill_switch'), jsonb_build_object('kill_switch', coalesce(p_on, true)), btrim(p_reason));

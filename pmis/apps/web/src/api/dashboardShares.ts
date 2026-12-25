@@ -26,7 +26,7 @@ export interface ShareCreateBody {
   report_params?: { region_id?: number; from?: string; to?: string; company_id?: string; group_by?: string };
 }
 
-/** Share links (0561; public snapshot links 999993, off by default): one engine, internal envelopes + public snapshots. */
+/** Share links (0561; public snapshot links 99967, off by default): one engine, internal envelopes + public snapshots. */
 export const useShareLinks = (enabled = true) =>
   useQuery({
     queryKey: ['dashboard-share-links'],
