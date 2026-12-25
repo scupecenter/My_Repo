@@ -82,7 +82,7 @@ export type DurableJobHandler = (job: ClaimedJob) => Promise<unknown>;
 /** Throw from a handler to dead-letter at once instead of retrying. */
 export class NonRetryableJobError extends Error {}
 
-export interface DurableCircuitSettings {
+interface DurableCircuitSettings {
   enabled: boolean;
   failure_threshold: number;
   open_seconds: number;
@@ -106,7 +106,7 @@ export interface DurableJobSettings {
 }
 
 /** The shipped defaults: exactly the 99981 compiled-in values. */
-export const DURABLE_JOB_DEFAULTS: DurableJobSettings = {
+const DURABLE_JOB_DEFAULTS: DurableJobSettings = {
   enabled: true, concurrency: 4, poll_ms: 1000, lease_seconds: 60,
   retention_days: 30, default_max_attempts: 5, backoff_base_seconds: 5,
   backoff_cap_seconds: 3600,
