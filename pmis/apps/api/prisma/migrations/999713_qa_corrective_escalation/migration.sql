@@ -43,11 +43,110 @@
 -- below fill a missing or malformed value). Merge order: after #4405
 -- so the QA_ASSURANCE role exists; before it, holder resolution simply
 -- finds nobody and the WO + steering + Outbox legs still work.
+--
+-- Folded from the duplicate carrier #4445 (999696; this carrier is the
+-- survivor, #4445 closes only after this merges with a 100% no-loss
+-- proof): the governance.qa_escalation settings key + Settings Key
+-- Matrix registry row (canonical for enabled, critical_severities,
+-- create_corrective_work_order, escalate_role and fallback_roles;
+-- register rules keep record_types, escalate_to_committee and
+-- notify_qa; can_execute is hard false), the idempotent QA_ASSURANCE
+-- role seed, the quality.corrective_work_order_id /
+-- qa_escalation_state and corrective_work_orders.qa_source_key link
+-- fields with link-back, PROJECT_ASSURANCE then QUALITY_MANAGER
+-- fallback holders (creator/approver still excluded) while
+-- QA_ASSURANCE has no independent holder, the qa_escalate_record()
+-- door (the raise-NCR API path escalates the moment a critical NCR is
+-- raised, before approval; the approval fold answers the same
+-- idempotent chain), and the pure qa-escalation.rules.ts mirror. One
+-- chain only: WO + independent notify + steering submission + one
+-- deduped Outbox event, whichever door arrives first.
 -- Sorts after 999711/999712 and before the 9997 policy sweep / 9998
 -- definer patch in lexicographic order; 999713 verified free on main
 -- c33874e39105 and in the registry.
 
 SELECT set_config('app.region_ids', '*', true);
+
+
+-- 0. Folded #4445: governance.qa_escalation settings key + registry row
+-- (safe defaults on; can_execute hard false), idempotent QA_ASSURANCE
+-- role seed, and the link fields.
+DO $$
+BEGIN
+  IF to_regclass('public.settings') IS NOT NULL THEN
+    INSERT INTO public.settings (key, value, description, updated_at) VALUES
+      ('governance.qa_escalation',
+       '{"enabled": true, "critical_severities": ["critical"], "create_corrective_work_order": true, "escalate_role": "QA_ASSURANCE", "fallback_roles": ["PROJECT_ASSURANCE", "QUALITY_MANAGER"], "can_execute": false}'::jsonb,
+       'QA_ASSURANCE escalation (999713): a critical NCR/Snag opens/links one Corrective Work Order and escalates to QA_ASSURANCE holders (fallbacks PROJECT_ASSURANCE, QUALITY_MANAGER). Non-critical never escalates. can_execute is hard false.', now())
+    ON CONFLICT (key) DO NOTHING;
+  END IF;
+  IF to_regclass('public.settings_registry') IS NOT NULL THEN
+    INSERT INTO public.settings_registry
+      (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+      ('governance.qa_escalation', 'pmo', 'object',
+       '{"enabled": true, "critical_severities": ["critical"], "create_corrective_work_order": true, "escalate_role": "QA_ASSURANCE", "fallback_roles": ["PROJECT_ASSURANCE", "QUALITY_MANAGER"], "can_execute": false}'::jsonb,
+       'admin_save_setting', '/settings/approval-limits',
+       'QA_ASSURANCE escalation (migration 999713): critical NCR/Snag -> Corrective Work Order -> QA_ASSURANCE escalation; non-critical never escalates.',
+       'settings registry qa escalation key (999713)', now(), ARRAY['global'],
+       '{"required_keys":["enabled","critical_severities","escalate_role"]}'::jsonb,
+       '{"control":"json","section":"pmo/governance","label_en":"QA assurance escalation","label_ar":"تصعيد ضمان الجودة","order":104}'::jsonb,
+       '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb,
+       '[{"surface":"api","route":"registers","en":"Critical NCR/Snag escalation","ar":"تصعيد عدم المطابقة الحرجة"}]'::jsonb)
+    ON CONFLICT (key) DO NOTHING;
+  END IF;
+END $$;
+
+-- The QA_ASSURANCE position is seeded by #4405 (12711, merged); seed it
+-- here too, idempotently, so the escalation works whichever carrier
+-- merges first. Assurance profile: view/comment/recommend, never
+-- approve or enter the work it assures.
+INSERT INTO public.roles (code, name_en, name_ar, description_en, description_ar, team,
+                          default_profile_id, default_all_regions, default_all_modules,
+                          can_hold_matrix_levels, sort, dashboard_tabs)
+SELECT 'QA_ASSURANCE', 'QA Assurance', 'ضمان الجودة',
+       'Independent QA assurance: receives critical NCR/Snag escalations, reviews and recommends; never approves or enters the work it assures.',
+       'ضمان جودة مستقل: يستقبل تصعيدات عدم المطابقة الحرجة ويراجع ويوصي دون اعتماد أو إدخال.',
+       'none'::"TeamKind",
+       (SELECT id FROM public.permission_profiles WHERE code = 'assurance_reviewer'),
+       false, false, true, 665, ARRAY['pmo','cw','te']
+WHERE to_regclass('public.roles') IS NOT NULL
+ON CONFLICT (code) DO NOTHING;
+
+-- Link fields: quality -> its Corrective Work Order and escalation
+-- state; the work order -> the quality record it corrects
+-- (qa_source_key is the idempotency key, defect_record_id the link).
+INSERT INTO register_fields (register_key, code, label_en, label_ar, field_type, required, is_actual, derived, options, in_list, section, sort_order) VALUES
+  ('quality', 'corrective_work_order_id', 'Corrective Work Order', 'أمر العمل التصحيحي', 'text', false, false, true, NULL, true, 'QA escalation', 920),
+  ('quality', 'qa_escalation_state', 'QA Escalation', 'تصعيد ضمان الجودة', 'text', false, false, true, NULL, true, 'QA escalation', 921),
+  ('corrective_work_orders', 'qa_source_key', 'QA Escalation Key', 'مفتاح تصعيد الجودة', 'text', false, false, true, NULL, false, 'Links', 121)
+ON CONFLICT (register_key, code) DO NOTHING;
+
+-- Stored governance settings merged over the safe defaults;
+-- can_execute never widens.
+CREATE OR REPLACE FUNCTION public.qa_escalation_settings() RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT jsonb_build_object(
+    'enabled', coalesce((v ->> 'enabled')::boolean, true),
+    'critical_severities', coalesce(v -> 'critical_severities', '["critical"]'::jsonb),
+    'create_corrective_work_order', coalesce((v ->> 'create_corrective_work_order')::boolean, true),
+    'escalate_role', coalesce(nullif(btrim(v ->> 'escalate_role'), ''), 'QA_ASSURANCE'),
+    'fallback_roles', coalesce(v -> 'fallback_roles', '["PROJECT_ASSURANCE", "QUALITY_MANAGER"]'::jsonb),
+    'can_execute', false)
+  FROM (SELECT (SELECT value FROM public.settings WHERE key = 'governance.qa_escalation') AS v) s
+$$;
+
+-- Current holders of a position (valid assignment window), region-scoped
+-- when the record carries a region and the holder is not all-regions.
+CREATE OR REPLACE FUNCTION public.qa_role_holders(p_role text, p_region integer) RETURNS uuid[]
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT coalesce(array_agg(DISTINCT a.user_id), '{}'::uuid[])
+  FROM public.user_role_assignments a
+  JOIN public.roles r ON r.id = a.role_id AND r.code = p_role AND r.is_active
+  WHERE a.valid_from <= now() AND (a.valid_to IS NULL OR a.valid_to > now())
+    AND (p_region IS NULL OR a.all_regions
+         OR EXISTS (SELECT 1 FROM public.user_role_assignment_regions g
+                    WHERE g.assignment_id = a.id AND g.region_id = p_region))
+$$;
 
 -- 1. Settings seed (admin-editable object; never overwrites an admin edit).
 UPDATE register_definitions
@@ -61,22 +160,35 @@ UPDATE register_definitions
  WHERE register_key = 'quality'
    AND NOT (rules ? 'corrective_escalation');
 
--- 2. The one settings reader: stored object over code defaults.
+-- 2. The one settings reader: code defaults, then register rules
+-- (record_types, escalate_to_committee, notify_qa), then the canonical
+-- governance.qa_escalation key (enabled, severities,
+-- create_corrective_work_order, qa_role, fallback_roles).
 CREATE OR REPLACE FUNCTION public.qa_corrective_settings() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT jsonb_build_object(
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE gov jsonb := public.qa_escalation_settings(); base jsonb;
+BEGIN
+  base := jsonb_build_object(
            'enabled', true, 'severities', jsonb_build_array('Critical'),
            'record_types', jsonb_build_array('ncr', 'snag'),
            'escalate_to_committee', true, 'notify_qa', true,
            'qa_role', 'QA_ASSURANCE')
          || coalesce((SELECT d.rules -> 'corrective_escalation' FROM public.register_definitions d
                        WHERE d.register_key = 'quality'
-                         AND jsonb_typeof(d.rules -> 'corrective_escalation') = 'object'), '{}'::jsonb)
-$$;
+                         AND jsonb_typeof(d.rules -> 'corrective_escalation') = 'object'), '{}'::jsonb);
+  RETURN base || jsonb_build_object(
+    'enabled', (gov ->> 'enabled')::boolean,
+    'severities', gov -> 'critical_severities',
+    'create_corrective_work_order', (gov ->> 'create_corrective_work_order')::boolean,
+    'qa_role', gov ->> 'escalate_role',
+    'fallback_roles', gov -> 'fallback_roles',
+    'can_execute', false);
+END $$;
 
 -- 3. Critical NCR/Snag -> Corrective WO -> QA_ASSURANCE escalation.
-CREATE OR REPLACE FUNCTION public.qa_corrective_on_register_change(
-  p_op text, p_old public.register_records, p_new public.register_records) RETURNS void
+CREATE OR REPLACE FUNCTION public.qa_corrective_escalate(
+  p_op text, p_old public.register_records, p_new public.register_records,
+  p_require_approved boolean DEFAULT true) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE
   cfg jsonb := public.qa_corrective_settings();
@@ -92,12 +204,16 @@ DECLARE
   matrix jsonb;
   matrix_forces boolean := false;
   dedupe text := 'qa-corrective:' || src.entity_id::text;
+  qa_key text := 'qa-escalation:quality:' || src.entity_id::text;
+  role_used text;
+  fb text;
   subj jsonb;
 BEGIN
-  IF p_op <> 'UPDATE' OR src.state <> 'approved'
-     OR (p_old IS NOT NULL AND p_old.state = 'approved') THEN
+  IF p_require_approved AND (p_op <> 'UPDATE' OR src.state <> 'approved'
+     OR (p_old IS NOT NULL AND p_old.state = 'approved')) THEN
     RETURN;
   END IF;
+  IF src.state = 'voided' THEN RETURN; END IF;
   IF src.register_key <> 'quality' THEN RETURN; END IF;
   IF coalesce(cfg ->> 'enabled', 'true') = 'false' THEN RETURN; END IF;
   IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements_text(
@@ -112,8 +228,9 @@ BEGIN
                   WHERE lower(t) = lower(coalesce(src.data ->> 'severity', ''))) THEN
     RETURN;
   END IF;
-  -- A closed/verified NCR or a passed/closed snag escalates nothing.
-  IF lower(coalesce(src.data ->> 'ncr_status', '')) IN ('closed', 'verified')
+  -- A closed/verified/cancelled NCR or a passed/closed snag escalates nothing.
+  IF lower(coalesce(src.data ->> 'ncr_status', src.data ->> 'status', ''))
+       IN ('closed', 'verified', 'cancelled')
      OR lower(coalesce(src.data ->> 'result', '')) IN ('pass', 'passed', 'accepted', 'closed', 'verified') THEN
     RETURN;
   END IF;
@@ -126,11 +243,12 @@ BEGIN
   -- 1. Corrective WO draft (reuse a manually linked one, never duplicate).
   SELECT * INTO wo FROM public.register_records x
    WHERE x.register_key = 'corrective_work_orders' AND x.state <> 'voided'
-     AND x.data ->> 'defect_record_id' = src.entity_id::text
+     AND (x.data ->> 'defect_record_id' = src.entity_id::text
+          OR x.data ->> 'qa_source_key' = qa_key)
      AND NOT EXISTS (SELECT 1 FROM public.register_records n
                       WHERE n.entity_id = x.entity_id AND n.version_no > x.version_no)
    ORDER BY x.created_at LIMIT 1;
-  IF wo.id IS NULL THEN
+  IF wo.id IS NULL AND coalesce(cfg ->> 'create_corrective_work_order', 'true') <> 'false' THEN
     INSERT INTO public.register_records
       (entity_id, register_key, record_type, site_id, region_id, is_global, is_current, state, created_by, data, source)
     VALUES (gen_random_uuid(), 'corrective_work_orders', NULL, src.site_id, src.region_id,
@@ -152,7 +270,9 @@ BEGIN
               'sla_due_date', CASE WHEN coalesce(src.data ->> 'due_date', '') ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
                                    THEN src.data ->> 'due_date' ELSE (current_date + 1)::text END,
               'defect_record_id', src.entity_id::text,
-              'remark', 'Generated from the approved critical ' || coalesce(src.record_type, 'quality')
+              'qa_source_key', qa_key,
+              'qa_escalation_role', coalesce(nullif(cfg ->> 'qa_role', ''), 'QA_ASSURANCE'),
+              'remark', 'Generated from the critical ' || coalesce(src.record_type, 'quality')
                         || ' record; QA_ASSURANCE escalation 999713.'),
             'automation')
     RETURNING * INTO wo;
@@ -166,6 +286,16 @@ BEGIN
            src.region_id, NULL, NULL) r
    WHERE r.user_id IS DISTINCT FROM src.created_by
      AND r.user_id IS DISTINCT FROM src.approved_by;
+  role_used := coalesce(nullif(cfg ->> 'qa_role', ''), 'QA_ASSURANCE');
+  IF cardinality(qa_ids) = 0 AND jsonb_typeof(cfg -> 'fallback_roles') = 'array' THEN
+    FOR fb IN SELECT jsonb_array_elements_text(cfg -> 'fallback_roles') LOOP
+      SELECT coalesce(array_agg(DISTINCT u), ARRAY[]::uuid[]) INTO qa_ids
+        FROM unnest(public.qa_role_holders(fb, src.region_id)) u
+       WHERE u IS DISTINCT FROM src.created_by
+         AND u IS DISTINCT FROM src.approved_by;
+      IF cardinality(qa_ids) > 0 THEN role_used := fb; EXIT; END IF;
+    END LOOP;
+  END IF;
   IF coalesce(cfg ->> 'notify_qa', 'true') <> 'false' AND cardinality(qa_ids) > 0 THEN
     BEGIN
       notified := public.notify_emit(qa_ids, 'alert_rule',
@@ -231,7 +361,12 @@ BEGIN
     'project_id', proj_id::text, 'project_code', proj_code,
     'severity', src.data ->> 'severity',
     'corrective_wo_id', wo.entity_id::text,
+    'corrective_work_order_id', wo.id::text,
+    'corrective_work_order_entity_id', wo.entity_id::text,
+    'qa_source_key', qa_key,
     'qa_role', coalesce(nullif(cfg ->> 'qa_role', ''), 'QA_ASSURANCE'),
+    'notified_role', role_used,
+    'can_execute', false,
     'qa_holder_ids', to_jsonb(qa_ids), 'qa_notified', notified,
     'target_committee_id', committee.id::text,
     'target_scope_kind', committee.scope_kind,
@@ -244,6 +379,12 @@ BEGIN
     'label_ar', 'صُعّد سجل جودة حرج إلى ضمان الجودة',
     'link', '/registers/quality',
     'occurrence_key', dedupe);
+  UPDATE public.register_records
+     SET data = coalesce(data, '{}'::jsonb) || jsonb_build_object(
+           'corrective_work_order_id', coalesce(wo.entity_id::text, ''),
+           'qa_escalation_state', 'escalated:' || role_used),
+         updated_at = now()
+   WHERE id = src.id;
   INSERT INTO public.audit_log (action, entity_type, entity_id, after, reason)
   VALUES ('qa_corrective_escalated', 'register_record', src.entity_id::text, subj,
           'Critical NCR/Snag opened a Corrective WO and escalated to QA_ASSURANCE (migration 999713).');
@@ -254,6 +395,66 @@ BEGIN
       NULL;
     END;
   END IF;
+END $$;
+
+
+-- Approval fold entry: only the final-approval transition escalates here.
+CREATE OR REPLACE FUNCTION public.qa_corrective_on_register_change(
+  p_op text, p_old public.register_records, p_new public.register_records) RETURNS void
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  PERFORM public.qa_corrective_escalate(p_op, p_old, p_new, true);
+END $$;
+
+-- The escalation door (folded #4445): the raise-NCR API path calls this
+-- the moment a critical NCR is raised; verdicts mirror
+-- qa-escalation.rules.ts. Idempotent per quality entity: a repeat call
+-- answers the existing work order and writes nothing new.
+CREATE OR REPLACE FUNCTION public.qa_escalate_record(p_record uuid) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE
+  q public.register_records%ROWTYPE;
+  cfg jsonb := public.qa_corrective_settings();
+  sev text; st text; wo public.register_records%ROWTYPE; already boolean;
+BEGIN
+  SELECT * INTO q FROM public.register_records
+   WHERE id = p_record OR entity_id = p_record
+   ORDER BY version_no DESC LIMIT 1;
+  IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+  IF q.register_key <> 'quality' OR coalesce(q.record_type, '') NOT IN ('ncr', 'snag') THEN
+    RETURN jsonb_build_object('escalated', false, 'reason', 'not_ncr_or_snag', 'can_execute', false);
+  END IF;
+  IF coalesce(cfg ->> 'enabled', 'true') = 'false' THEN
+    RETURN jsonb_build_object('escalated', false, 'reason', 'disabled', 'can_execute', false);
+  END IF;
+  sev := lower(btrim(coalesce(q.data ->> 'severity', '')));
+  st := lower(btrim(coalesce(q.data ->> 'ncr_status', q.data ->> 'status', '')));
+  IF st IN ('closed', 'verified', 'cancelled') OR q.state = 'voided' THEN
+    RETURN jsonb_build_object('escalated', false, 'reason', 'closed', 'can_execute', false);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements_text(
+                   CASE WHEN jsonb_typeof(cfg -> 'severities') = 'array'
+                        THEN cfg -> 'severities' ELSE '["critical"]'::jsonb END) x
+                  WHERE lower(btrim(x)) = sev) THEN
+    RETURN jsonb_build_object('escalated', false, 'reason', 'not_critical',
+                              'severity', sev, 'can_execute', false);
+  END IF;
+  already := EXISTS (SELECT 1 FROM public.audit_log a
+                      WHERE a.action = 'qa_corrective_escalated'
+                        AND a.entity_id = q.entity_id::text);
+  PERFORM public.qa_corrective_escalate('UPDATE', NULL, q, false);
+  SELECT * INTO wo FROM public.register_records x
+   WHERE x.register_key = 'corrective_work_orders' AND x.state <> 'voided'
+     AND (x.data ->> 'defect_record_id' = q.entity_id::text
+          OR x.data ->> 'qa_source_key' = 'qa-escalation:quality:' || q.entity_id::text)
+   ORDER BY x.created_at LIMIT 1;
+  RETURN jsonb_build_object(
+    'escalated', true, 'already', already, 'reason', 'critical_' || q.record_type,
+    'severity', sev, 'quality_record_id', q.id,
+    'corrective_work_order_id', wo.id,
+    'corrective_work_order_entity_id', wo.entity_id,
+    'escalate_role', coalesce(nullif(cfg ->> 'qa_role', ''), 'QA_ASSURANCE'),
+    'can_execute', false);
 END $$;
 
 -- 4. Fold into the existing trigger function (no new trigger).
@@ -275,9 +476,22 @@ DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['qa_corrective_settings()',
+                           'qa_corrective_escalate(text,public.register_records,public.register_records,boolean)',
                            'qa_corrective_on_register_change(text,public.register_records,public.register_records)'] LOOP
     EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+  END LOOP;
+  FOREACH f IN ARRAY ARRAY['qa_escalation_settings()', 'qa_role_holders(text,integer)',
+                           'qa_escalate_record(uuid)'] LOOP
+    EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO sham_app', f);
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_app', f);
+    END IF;
   END LOOP;
 END $$;
 
