@@ -1,6 +1,6 @@
 # Architecture
 
-The product is one Enterprise Project Management (EPM) system for telecom project management: a portfolio (PMO) governance and decision layer over a project execution (PMIS) layer that manages telecom sites (towers, telecom equipment, civil works) from acquisition to handover. Both layers share identity, permissions, settings, engines, reporting, and the same execution data. This page is the map: what the parts are, how they connect, where the rules are enforced, and where to read more. Section 8 contains a dated snapshot from `main` and commands to recount it.
+The product is one Asset Lifecycle Management (ALM) system for telecom project management: a portfolio (PMO) governance and decision layer over a project execution (PMIS) layer that manages telecom sites (towers, telecom equipment, civil works) from acquisition to handover. Both layers share identity, permissions, settings, engines, reporting, and the same execution data. This page is the map: what the parts are, how they connect, where the rules are enforced, and where to read more. Section 8 contains a dated snapshot from `main` and commands to recount it.
 
 The living C4 model is [`pmis/docs/architecture/c4/workspace.dsl`](pmis/docs/architecture/c4/workspace.dsl) (Structurizr), checked continuously in CI against `pmis/tools/quality/structurizr/inventory.json`; see [`pmis/docs/architecture/c4/README.md`](pmis/docs/architecture/c4/README.md). Where this page and the measured inventory disagree, the inventory and the code win and this page is corrected in the same carrier.
 
@@ -123,11 +123,11 @@ The checks GitHub requires for `main` are listed in [Contributing](CONTRIBUTING.
 
 ## 8. Numbers and how to recount them
 
-<!-- architecture-snapshot: {"migrations": 1117, "mirrors": 1117, "models": 241, "enums": 35, "paths": 2464, "operations": 3055, "apiDirs": 138, "webPages": 470, "apiTests": 909, "webTests": 740} -->
+<!-- architecture-snapshot: {"migrations": 1118, "mirrors": 1118, "models": 241, "enums": 35, "paths": 2464, "operations": 3055, "apiDirs": 138, "webPages": 470, "apiTests": 909, "webTests": 740} -->
 | Fact | Value on 2026-12-25 | Recount |
 |---|---|---|
-| Prisma migrations | 1117 folders, highest `999999` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
-| SQL mirrors | 1117 files, highest `999999` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
+| Prisma migrations | 1118 folders, highest `999999` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
+| SQL mirrors | 1118 files, highest `999999` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
 | Prisma models and enums | 241 and 35 | `grep -c '^model ' pmis/apps/api/prisma/schema.prisma` |
 | API paths and operations | 2464 and 3055 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
 | API module folders | 138 | `ls -d pmis/apps/api/src/*/ \| wc -l` |

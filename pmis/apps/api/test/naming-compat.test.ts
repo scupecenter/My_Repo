@@ -5,7 +5,7 @@ import { readEnvWithFallback } from '../src/common/env-fallback';
 import { UI_BRANDS, normalizeUiBrand, uiBrandInput } from '../src/platform/ui-identity.service';
 import {
   DEFAULT_DISPLAY_NAME,
-  EPM_EXPANSION,
+  ALM_EXPANSION,
   SYSTEM_COOKIE_PREFIX,
   SYSTEM_ENV_PREFIX,
   SYSTEM_HEADER_PREFIX,
@@ -29,8 +29,8 @@ describe('identifier family upgrade compatibility', () => {
     expect(SYSTEM_HEADER_PREFIX).toBe('x-sham-');
     expect(SYSTEM_STORAGE_PREFIX).toBe('sham.');
     expect(SYSTEM_COOKIE_PREFIX).toBe('sham_');
-    expect(DEFAULT_DISPLAY_NAME).toBe('Sham EPM');
-    expect(EPM_EXPANSION).toBe('Enterprise Project Management (EPM)');
+    expect(DEFAULT_DISPLAY_NAME).toBe('Sham ALM');
+    expect(ALM_EXPANSION).toBe('Asset Lifecycle Management (ALM)');
     expect(read('packages/contracts/src/shared/system-identifier.ts'))
       .toBe(read('apps/api/src/common/system-identifier.ts'));
   });
@@ -78,7 +78,12 @@ describe('identifier family upgrade compatibility', () => {
     expect(read('apps/api/prisma/migrations/9731_ui_brand_sapphire/migration.sql')).toBe(brand);
     expect(brand).toContain("SET ui_brand = 'sapphire'");
     expect(brand).toContain("ARRAY['current', 'sapphire', 'executive', 'field', 'obsidian', 'sahara', 'primer']");
+    const alm = read('db/sql/999729_product_name_alm_default.sql');
+    expect(read('apps/api/prisma/migrations/999729_product_name_alm_default/migration.sql')).toBe(alm);
+    expect(alm).toContain("value ->> 'name' = 'Sham EPM'");
+    expect(alm).toContain("d constant text := 'Sham ALM'");
     const registry = read('docs/reference/migration-reservations.md');
+    expect(registry).toContain('| 999729 | product_name_alm_default |');
     expect(registry).toContain('| 9730 | product_name_default |');
     expect(registry).toContain('| 9731 | ui_brand_sapphire |');
     const carbon = read('db/sql/9982_ui_brand_carbon.sql');
