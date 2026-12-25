@@ -12,7 +12,7 @@ import { appraise, businessCaseHealth, compareWorkforceScenarios, goalAlignmentS
   type BusinessCaseInput, type Cashflow, type GoalLinks, type ReadinessAssessment, type WorkforceRow } from "./pmo-governance.rules";
 import type { AssuranceRecord, DecisionRecord } from "./gate-assurance.rules";
 import { mayWrite, ownershipErrors, resolveOwner } from "./ownership.rules";
-import { AUTHORITY_DECISION_KINDS, authorityMatrixErrors, mergeAuthorityMatrix, resolveAuthority, type AuthorityMatrix } from "./authority-matrix.rules";
+import { AUTHORITY_DECISION_KINDS, authorityMatrixErrors, mergeAuthorityMatrix, type AuthorityMatrix, type AuthorityResolution } from "./authority-matrix.rules";
 
 const uuid = z.string().uuid();
 const reason = z.string().trim().min(3).max(1000);
@@ -158,8 +158,20 @@ export class PmoGovernanceService {
     const b = parse(decisionBody, raw);
     const errors = decisionErrors({ id: "", decided_by: auth.user.id, decided_at: new Date().toISOString(), ...b, conditions: b.conditions ?? null });
     if (errors.length) throw new ProblemException(422, "validation_failed", { detail: errors.join(", ") });
-    const authority = resolveAuthority(await this.authorityMatrix(),
-      { kind: b.kind, amount: b.amount ?? null, currency: b.currency ?? null, schedule_delta_days: b.schedule_delta_days ?? null });
+    // One resolver (999990): enforcement reads governance.authority_matrix
+    // through steering_authority_resolve behind steering_* (12340/12705),
+    // never a second TypeScript-only calculation that could disagree with
+    // the SQL delegation door. The pure rules remain the settings shape
+    // and screen preview only. Single owner: pmo14 (ownership.rules).
+    const ownership = ownershipErrors([
+      { concern: "governance_decision", module: "pmo14", access: "write" },
+      { concern: "governance_decision", module: "pmo-governance", access: "read" }]);
+    if (ownership.length) {
+      throw new ProblemException(409, "conflict", { detail: ownership.join(", ") });
+    }
+    const authority = await this.one<AuthorityResolution>(Prisma.sql`
+      SELECT steering_authority_resolve(${b.kind}::text, ${b.amount ?? null}::numeric,
+        ${b.currency ?? null}::text, ${b.schedule_delta_days ?? null}::numeric) AS result`);
     if (authority.enabled && authority.route === "steering_committee"
       && (b.outcome === "approved" || b.outcome === "approved_with_conditions")) {
       throw new ProblemException(422, "validation_failed",
