@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, grantProfile, makeAdmin, makeUser, superDb } from './helpers';
+import { ORCHESTRATION_DEFAULTS, orchestrationMissing } from '../src/pmo-baseline/project-orchestration.rules';
 
 /**
  * 999715 (Master decision 585, items 162-169): the automatic
@@ -188,5 +189,24 @@ describe('project initiation orchestration (999715)', () => {
       [saved.id, 'Sponsor activates after approval'])).rows[0].j;
     expect(activated.status).toBe('active');
     await db.query('ROLLBACK');
+  });
+
+  it('folded #4451: readiness rules name every missing link; dictionary only when WBS exists', () => {
+    expect(ORCHESTRATION_DEFAULTS.enabled).toBe(false);
+    expect(orchestrationMissing({
+      plcPackage: false,
+      initiationPlans: { risk: false, resource: true, quality: false, communications: true },
+      wbsNodes: 0, wbsDictionaryMissing: 0,
+      stageGates: { idea: true, business_case: false, plan: false },
+      steering: false,
+    })).toEqual(['plc_package', 'initiation_plan:risk', 'initiation_plan:quality',
+      'wbs', 'stage_gate:business_case', 'stage_gate:plan', 'steering']);
+    expect(orchestrationMissing({
+      plcPackage: true,
+      initiationPlans: { risk: true, resource: true, quality: true, communications: true },
+      wbsNodes: 3, wbsDictionaryMissing: 1,
+      stageGates: { idea: true, business_case: true, plan: true },
+      steering: true,
+    })).toEqual(['wbs_dictionary']);
   });
 });
