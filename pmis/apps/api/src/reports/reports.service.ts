@@ -22,7 +22,7 @@ const PAGE = 200;
 const catalogueBody = z.object({
   key: z.string().regex(/^[a-z][a-z0-9_]{1,59}$/),
   register: z.string().trim().min(1).max(60),
-  group: z.enum(['projects', 'procurement', 'quality', 'risk', 'warehouse', 'finance', 'equipment']),
+  group: z.enum(['projects', 'procurement', 'quality', 'risk', 'warehouse', 'finance', 'equipment', 'operations']),
   title_en: z.string().trim().min(1).max(120),
   title_ar: z.string().trim().max(120).default(''),
   group_by: z.enum(['state', 'region', 'record_type', 'site_code']).default('state'),
@@ -81,11 +81,13 @@ export class ReportsService {
     const modules = await this.moduleOf(REPORTS.filter((r) => !r.source).map((r) => r.register));
     const pmoReady = await this.pmoEngineReady();
     const boardPack = await this.boardPackCfg();
+    const omKpiReady = await this.omKpiReady();
     for (const r of REPORTS) {
       if (r.source === 'pmo_metrics' && !pmoReady) continue;
       // The board pack is its own assembled report, offered only while the
       // admin setting enables it; it is never the PMO metrics report again.
       if (r.source === 'board_pack' && !boardPack.enabled) continue;
+      if (r.source === 'om_kpi' && !omKpiReady) continue;
       const mod = r.source === 'company_score' ? 'contractors' : r.source ? 'dashboard' : modules.get(r.register);
       if (!mod) continue;
       const regs = await this.access.regions(mod, 'view');
@@ -347,7 +349,7 @@ export class ReportsService {
       throw new ProblemException(403, 'module_forbidden', {
         detail: 'That region is outside your membership scope.' });
     }
-    if ((def.source === 'pmo_metrics' || def.source === 'board_pack') && regions !== null && p.region_id === undefined) {
+    if ((def.source === 'pmo_metrics' || def.source === 'board_pack' || def.source === 'om_kpi') && regions !== null && p.region_id === undefined) {
       if (regions.length === 1) return regions[0]!;
       throw problems.validation([{ path: '/region_id', code: 'required', message: 'Pick a region inside your membership scope.' }]);
     }
@@ -494,6 +496,7 @@ export class ReportsService {
       if (def.source === 'company_score') base = await this.rankingRun(auth, def, by);
       else if (def.source === 'sites') base = await this.sitesRun(def, p, by);
       else if (def.source === 'board_pack') base = await this.boardPackRun(auth, def, p, by);
+      else if (def.source === 'om_kpi') base = await this.omKpiRun(def, p, by);
       else base = await this.pmoMetricsRun(def, p, by);
     } else {
       // The resolved definition travels into the read: an admin catalogue
@@ -658,6 +661,47 @@ export class ReportsService {
     return this.finish(def, p, by, columns, rows, items.length > rows.length);
   }
 
+
+  /** True once the O&M KPI engine (999720) has landed and Settings om.kpi enables it. */
+  private async omKpiReady(): Promise<boolean> {
+    try {
+      const r = await this.door.queryRows<{ ok: boolean }[]>`
+        SELECT (to_regprocedure('public.om_kpi_json(integer,date,date)') IS NOT NULL
+          AND coalesce((public.om_kpi_settings() ->> 'enabled')::boolean, true)) AS ok`;
+      return r[0]?.ok === true;
+    } catch { return false; }
+  }
+
+  /**
+   * The O&M KPI pack 6/8 (999720): Uptime/MTTR/MTBF/SLA response+resolution/
+   * DLP aging/on-call as one ready report inside the Report Center — no
+   * parallel dashboard. Every figure is om_kpi_json, the one computation
+   * door over the NOC event, ticket and on-call source tables; ratios are
+   * NULL when N = 0. Membership scope first, like the PMO metrics report.
+   */
+  private async omKpiRun(def: ReportDef, p: z.infer<typeof runBody>, by: ReportBy): Promise<ReportRun> {
+    const { effectiveRegion } = await this.dashboardScope(p);
+    if (!(await this.omKpiReady())) {
+      throw problems.validation([{ path: '/key', code: 'invalid', message: 'The O&M KPI report is off in Settings > Reports > O&M KPI targets.' }]);
+    }
+    const out = await this.door.queryRows<{ r: { rows?: Item[] } }[]>(Prisma.sql`
+      SELECT om_kpi_json(${effectiveRegion}::int, ${p.from ?? null}::date, ${p.to ?? null}::date) AS r`);
+    const items = out[0]?.r.rows ?? [];
+    const columns: Col[] = [
+      { code: 'metric', label_en: 'Metric', label_ar: 'المؤشر', kind: 'text' },
+      { code: 'name_en', label_en: 'Title', label_ar: 'العنوان', kind: 'text' },
+      { code: 'state', label_en: 'Source', label_ar: 'المصدر', kind: 'text' },
+      { code: 'value', label_en: 'Value', label_ar: 'القيمة', kind: 'number' },
+      { code: 'unit', label_en: 'Unit', label_ar: 'الوحدة', kind: 'text' },
+      { code: 'n', label_en: 'N', label_ar: 'العدد', kind: 'number' },
+      { code: 'formula', label_en: 'Formula', label_ar: 'المعادلة', kind: 'text' },
+    ];
+    const rows: Item[] = items.slice(0, MAX_ROWS).map((i) => ({
+      metric: i.metric, name_en: i.name_en, state: i.state,
+      value: i.value ?? null, unit: i.unit ?? '', n: i.n ?? 0, formula: i.formula ?? '',
+    }));
+    return this.finish(def, { ...p, region_id: effectiveRegion ?? undefined }, by, columns, rows, items.length > rows.length);
+  }
 
   /**
    * The board pack (11619): one assembled pack over the existing ready

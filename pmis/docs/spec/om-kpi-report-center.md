@@ -1,0 +1,58 @@
+# O&M KPI report (pack 6/8, migration 999720)
+
+One ready report inside the Report Center — key `om_kpi`, group
+Operations and maintenance, source `om_kpi`. No parallel dashboard and no
+second metrics engine: a run reads `om_kpi_json(region, from, to)`, the
+single computation door, like `pmo_metrics` reads `pmo_metric_value`.
+
+## Sources
+
+Three door tables, written only through their ingest doors (upsert by the
+source system's `source_ref`, so a replayed feed never double-counts) and
+read only by `om_kpi_json` under the caller's region scope. RLS is enabled
+and forced with a `pmis_definer` policy only; the application role has no
+grant, so a direct read is refused.
+
+| Table | One row per | Ingest door |
+| --- | --- | --- |
+| `om_noc_events` | NOC outage/alarm episode | `om_kpi_ingest_noc(jsonb)` |
+| `om_tickets` | O&M ticket (`dlp = true` = defects-liability ticket) | `om_kpi_ingest_ticket(jsonb)` |
+| `om_oncall_shifts` | On-call shift + acknowledgement | `om_kpi_ingest_oncall(jsonb)` |
+
+## Approved formulas
+
+Period is `[from, to + 1 day)`; downtime and shift coverage are clipped to
+the period; planned work never counts as downtime; cancelled tickets never
+enter SLA. **Every ratio/average is NULL when its denominator N = 0** —
+never 0, never 100. Counts (the N itself, DLP bucket sizes) stay counts.
+
+| Metric | Formula | N |
+| --- | --- | --- |
+| `uptime_pct` | `100 * (1 - unplanned_downtime_min / period_min)` | unplanned episodes |
+| `downtime_minutes` | clipped unplanned episode minutes | unplanned episodes |
+| `mttr_hours` | `avg(restored_at - started_at)` hours | restored episodes |
+| `mtbf_hours` | `(period_min - downtime_min) / 60 / failures` | unplanned episodes |
+| `sla_response_pct` | `100 * responded_within_target / responded` | responded tickets |
+| `sla_response_avg_minutes` | `avg(first_response_at - opened_at)` | responded tickets |
+| `sla_resolution_pct` | `100 * resolved_within_target / resolved` | resolved tickets |
+| `sla_resolution_avg_minutes` | `avg(resolved_at - opened_at)` | resolved tickets |
+| `dlp_open_count` | open DLP tickets at period end | itself |
+| `dlp_avg_age_days` | `avg(as_of - opened_at)` days, open DLP | open DLP tickets |
+| `dlp_aging_bucket_1..4` | open DLP aged `<=30 / 31-60 / 61-90 / >90` days | open DLP tickets |
+| `dlp_overdue_count` | open DLP past `dlp_due_at` at period end | open DLP tickets |
+| `oncall_ack_pct` | `100 * acknowledged / shifts` | shifts |
+| `oncall_ack_avg_minutes` | `avg(acknowledged_at - starts_at)` | acknowledged shifts |
+| `oncall_coverage_pct` | `100 * clipped shift minutes / period_min` | shifts |
+
+SLA targets (minutes per severity), the uptime target and the DLP bucket
+edges live in Settings key `om.kpi` (declared in the settings registry);
+disabling `om.kpi.enabled` hides the report from the library and refuses
+runs. The same arithmetic is pinned as pure functions in
+`apps/api/src/reports/om-kpi.rules.ts` for unit tests.
+
+## Access
+
+Dashboard view right + membership regions, exactly like the PMO metrics
+report: a restricted caller must name a region inside their scope and
+never receives an all-regions aggregate. The SQL door re-checks the
+session region set (`app.region_ids`) before computing.
