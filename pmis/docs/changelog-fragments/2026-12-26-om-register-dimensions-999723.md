@@ -6,8 +6,9 @@
   refuses a parent that is not a work order or would close a cycle. No register is copied.
 - One custody rule (`om_custody_visible`, Settings `om.custody_scope`, off by default, shadow mode
   available) is applied as a restrictive FORCE-RLS policy to registers and every platform surface:
-  notifications, reports / Report Center, export, rules (`alert_rules` / `alert_rule_fires`, fires
-  inheriting their rule's unit), automation, search, audit, documents, integrations,
+  notifications, reports / Report Center, export, rules (alert/contractor/template/SLA/phase-gate/scenario/register rules, fires inheriting
+  their rule's unit, runs), dashboard share links, QR labels/scans, Warehouse, projects/sites/tasks/
+  calendars, automation, search, audit, documents, integrations,
   Connect and AI/Ask. The API reaches the same rule only through `src/common/custody-scope.ts`.
 - Register list/detail/export reads return the dimensions and accept `owning_unit`, `work_type`,
   `cost_class` and `parent_work_order_id` filters; counts and totals use the same custody clause.

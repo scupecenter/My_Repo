@@ -10,8 +10,9 @@
 --   * Custody scope (which owning unit a row belongs to, and who may see it) is ONE rule, defined once here
 --     (om_custody_visible and friends) and applied as a RESTRICTIVE row-level-security policy to register_records
 --     and to every platform surface table that carries a custody unit or a link to a register record:
---     notifications, reports / Report Center, export, rules (alert_rules / alert_rule_fires), automation and
---     outbox, search, audit, documents,
+--     notifications, reports / Report Center, export, rules (alert/contractor/template/SLA/phase-gate/
+--     scenario/register rules, fires and runs), dashboard share links, QR labels/scans, Warehouse,
+--     projects/sites/tasks/calendars, automation and outbox, search, audit, documents,
 --     integrations, Connect, AI/Ask. No service keeps its own copy of the rule; the API reads the same rule
 --     through src/common/custody-scope.ts, which only builds the SQL call to these functions.
 --   * FORCE ROW LEVEL SECURITY is (re)asserted on every table the custody policy lands on, so the table owner
@@ -58,7 +59,7 @@ DO $$ BEGIN
       ('om.custody_scope', 'om', 'object',
        '{"enabled": false, "enforce": true, "user_units": {}}'::jsonb,
        'admin_save_setting', '/settings/registers',
-       'Custody scope (999723): one owning-unit visibility rule for registers, notifications, reports, export, rules, automation, search, audit, documents, integrations, Connect and AI/Ask.',
+       'Custody scope (999723): one owning-unit visibility rule for registers, notifications, reports, export, rules, dashboard, QR, Warehouse, projects, automation, search, audit, documents, integrations, Connect and AI/Ask.',
        'om shared register dimensions (999723)', now(), ARRAY['global'],
        '{"required_keys":["enabled","enforce","user_units"]}'::jsonb,
        '{"control":"json","section":"registers","label_en":"Custody scope","label_ar":"نطاق العهدة","order":75}'::jsonb,
@@ -460,7 +461,18 @@ DECLARE
   creator text;
   applied text[] := ARRAY[]::text[];
   skipped text[] := ARRAY[]::text[];
+  roles text;
 BEGIN
+  -- Named roles only, never PUBLIC (9997): built from pg_roles because the sham_* spellings may not
+  -- exist yet at this point of migration order on a fresh database (8853 rename keeps the OID).
+  SELECT string_agg(quote_ident(rolname), ', ' ORDER BY ord) INTO roles
+    FROM unnest(ARRAY['sham_app', 'pmis_app', 'sham_migrator', 'pmis_migrator',
+                      'sham_reset_owner', 'pmis_reset_owner', 'sham_definer', 'pmis_definer',
+                      'sham_identity_owner', 'pmis_identity_owner']) WITH ORDINALITY AS want(rolname, ord)
+   WHERE EXISTS (SELECT 1 FROM pg_roles WHERE pg_roles.rolname = want.rolname);
+  IF roles IS NULL THEN
+    RAISE EXCEPTION '999723: no application/owner role exists; refusing to apply the custody scope';
+  END IF;
   FOR surface IN
     SELECT * FROM (VALUES
       -- surface, table, custody link kind
@@ -478,10 +490,33 @@ BEGIN
       ('export',        'connect_ediscovery_exports','unit'),
       ('export',        'installation_audit_exports','unit'),
       ('rules',         'alert_rules',               'unit'),
-      ('rules',         'alert_rule_fires',          'unit'),
-      ('rules',         'alert_rules',               'unit'),
       ('rules',         'alert_rule_fires',          'alert_rule'),
       ('rules',         'sla_rule_sets',             'unit'),
+      ('rules',         'alert_rule_runs',           'unit_read'),
+      ('rules',         'contractor_rules',          'unit'),
+      ('rules',         'template_task_rules',       'unit'),
+      ('rules',         'sla_rules',                 'unit'),
+      ('rules',         'sla_rule_set_items',        'unit'),
+      ('rules',         'phase_gate_rules',          'unit'),
+      ('rules',         'scenario_task_rules',       'unit'),
+      ('rules',         'register_definitions',      'unit'),
+      ('rules',         'register_task_sources',     'unit'),
+      ('dashboard',     'dashboard_share_links',     'unit'),
+      ('qr',            'qr_labels',                 'unit'),
+      ('qr',            'qr_scan_log',               'unit_read'),
+      ('warehouse',     'warehouse_items',           'unit'),
+      ('warehouse',     'warehouse_serials',         'unit'),
+      ('warehouse',     'warehouse_site_qty',        'unit'),
+      ('projects',      'projects',                  'unit'),
+      ('projects',      'sites',                     'unit'),
+      ('projects',      'task_instances',            'unit'),
+      ('projects',      'work_calendars',            'unit'),
+      ('connect',       'announcements',             'unit'),
+      ('connect',       'comments',                  'unit'),
+      ('connect',       'attachments',               'unit'),
+      ('documents',     'document_files',            'unit'),
+      ('documents',     'import_batches',            'unit'),
+      ('reports',       'status_updates',            'unit'),
       ('automation',    'automation_flows',          'unit'),
       ('automation',    'automation_event_outbox',   'subject'),
       ('automation',    'automation_event_journal',  'subject'),
@@ -514,7 +549,7 @@ BEGIN
       CONTINUE;
     END IF;
 
-    IF surface.link_kind = 'unit' AND surface.tbl <> 'register_records' THEN
+    IF surface.link_kind IN ('unit', 'unit_read') AND surface.tbl <> 'register_records' THEN
       EXECUTE format('ALTER TABLE public.%I ADD COLUMN IF NOT EXISTS owning_unit text', surface.tbl);
       -- Backfill from the creator's department when the table names one; otherwise the row stays shared (NULL).
       SELECT a.attname INTO creator
@@ -533,29 +568,23 @@ BEGIN
                      surface.tbl || '_owning_unit_idx', surface.tbl);
     END IF;
 
-    -- A restrictive policy can only narrow. On a table with no row security of its own it would deny every
-    -- read, so such a table is reported and left for a re-run once its own policies exist.
+    -- A restrictive policy can only narrow. A surface table with no row security of its own (door-only
+    -- audit/rules tables, reference config) is NEVER skipped: RLS is enabled and a permissive baseline
+    -- is added so existing grants/doors keep working exactly as before, while the restrictive custody
+    -- policy below narrows every present and future read path once custody is enforced. The baseline
+    -- grants nothing by itself: table grants still decide who may reach the table at all.
     IF NOT EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
                     WHERE n.nspname = 'public' AND c.relname = surface.tbl AND c.relrowsecurity) THEN
-      IF surface.tbl IN ('audit_log', 'audit_field_changes', 'alert_rules', 'alert_rule_fires') THEN
-        -- Door-only tables (audit chain and alert rules: REVOKE ALL from the app role, definer doors read
-        -- them): enabling FORCE RLS
-        -- with only the seed permissive policy changes no grant and no door, and the custody restrictive
-        -- policy below then binds every present and future read path.
-        EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', surface.tbl);
-        IF NOT EXISTS (SELECT 1 FROM pg_policy p WHERE p.polrelid = ('public.' || surface.tbl)::regclass
-                        AND p.polname = 'om_custody_seed_write') THEN
-          EXECUTE format('CREATE POLICY om_custody_seed_write ON public.%I FOR ALL
-                            USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding())', surface.tbl);
-        END IF;
-      ELSE
-        skipped := skipped || (surface.tbl || ':no_rls');
-        CONTINUE;
-      END IF;
+      EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', surface.tbl);
+      EXECUTE format('DROP POLICY IF EXISTS om_custody_baseline ON public.%I', surface.tbl);
+      EXECUTE format('CREATE POLICY om_custody_baseline ON public.%I FOR ALL TO %s
+                        USING (true) WITH CHECK (true)', surface.tbl, roles);
+      EXECUTE format('DROP POLICY IF EXISTS om_custody_seed_write ON public.%I', surface.tbl);
     END IF;
 
     expr := CASE surface.link_kind
       WHEN 'unit' THEN 'public.om_custody_visible(owning_unit)'
+      WHEN 'unit_read' THEN 'public.om_custody_visible(owning_unit)'
       WHEN 'entity' THEN 'public.om_custody_visible_entity(entity_id)'
       WHEN 'source_text' THEN 'public.om_custody_visible_entity_text(source_id)'
       WHEN 'record' THEN 'public.om_custody_visible_record(record_id)'
@@ -586,17 +615,18 @@ BEGIN
       applied := applied || surface.tbl;
       CONTINUE;
     END IF;
-    IF surface.link_kind IN ('subject', 'entity_text', 'source_text', 'entity', 'alert_rule') THEN
-      -- Derived / system-written surfaces (audit, search and semantic indexes, snapshots, Outbox subjects):
-      -- custody narrows reads; recording another unit's event must never fail the business action that caused it.
+    IF surface.link_kind IN ('subject', 'entity_text', 'source_text', 'entity', 'alert_rule', 'unit_read') THEN
+      -- Derived / system-written surfaces (audit, search and semantic indexes, snapshots, Outbox subjects,
+      -- rule fires/runs, QR scans): custody narrows reads; recording another unit's event must never fail
+      -- the business action that caused it.
       EXECUTE format(
-        'CREATE POLICY om_custody_scope ON public.%I AS RESTRICTIVE FOR SELECT
-           USING (public.app_is_seeding() OR %s)', surface.tbl, expr);
+        'CREATE POLICY om_custody_scope ON public.%I AS RESTRICTIVE FOR SELECT TO %s
+           USING (public.app_is_seeding() OR %s)', surface.tbl, roles, expr);
     ELSE
       EXECUTE format(
-        'CREATE POLICY om_custody_scope ON public.%I AS RESTRICTIVE FOR ALL
+        'CREATE POLICY om_custody_scope ON public.%I AS RESTRICTIVE FOR ALL TO %s
            USING (public.app_is_seeding() OR %s)
-           WITH CHECK (public.app_is_seeding() OR %s)', surface.tbl, expr, expr);
+           WITH CHECK (public.app_is_seeding() OR %s)', surface.tbl, roles, expr, expr);
     END IF;
     applied := applied || surface.tbl;
   END LOOP;

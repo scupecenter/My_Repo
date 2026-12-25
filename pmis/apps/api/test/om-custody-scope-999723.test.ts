@@ -163,6 +163,15 @@ beforeAll(async () => {
     `INSERT INTO alert_rule_fires (rule_id, period_key, target) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`,
     [rule.id, `omc-${TAG}`, childWo]);
   await db.query(
+    `INSERT INTO warehouse_items (item_code, item_group, name, owning_unit)
+     VALUES ($1, 'TE', $2, $3) ON CONFLICT (item_code) DO UPDATE SET owning_unit = EXCLUDED.owning_unit`,
+    [`OMC-${TAG}-SP`, `OMC-${TAG} spare`, UNIT_A.toLowerCase()]);
+  await db.query(
+    `INSERT INTO register_definitions (register_key, name_en, module_key, record_types, owning_unit)
+     VALUES ($1, $2, 'registers', ARRAY['snag'], $3)
+     ON CONFLICT (register_key) DO UPDATE SET owning_unit = EXCLUDED.owning_unit`,
+    [`omc_${TAG.toLowerCase()}`, `OMC-${TAG} register rules`, UNIT_A.toLowerCase()]);
+  await db.query(
     `INSERT INTO ai_semantic_chunks (source_kind, source_id, chunk_seq, content, embedding, source_updated_at)
      VALUES ('document', $1, 0, $2, $3::vector, now()) ON CONFLICT DO NOTHING`,
     [childWo, `OMC-${TAG} chunk`, `[${Array(384).fill(0).join(',')}]`]);
@@ -250,8 +259,14 @@ describe('O&M 4/8 shared dimensions and custody scope (999723)', () => {
     expect(await countSurfaceAs(b, 'ai_semantic_chunks', 'SELECT count(*)::int AS n FROM ai_semantic_chunks WHERE source_id = $1', [childWo])).toBe(0);
     // Rules: the unit-A alert rule and its fire (inheriting the rule's unit) are hidden from unit B.
     expect(await countSurfaceAs(b, 'alert_rules', 'SELECT count(*)::int AS n FROM alert_rules WHERE code = $1', [`omc-${TAG.toLowerCase()}`])).toBe(0);
+    expect(await countSurfaceAs(b, 'warehouse_items', 'SELECT count(*)::int AS n FROM warehouse_items WHERE item_code = $1', [`OMC-${TAG}-SP`])).toBe(0);
+    expect(await countSurfaceAs(b, 'register_definitions', 'SELECT count(*)::int AS n FROM register_definitions WHERE register_key = $1', [`omc_${TAG.toLowerCase()}`])).toBe(0);
+    expect(await countSurfaceAs(userA.user.id, 'warehouse_items', 'SELECT count(*)::int AS n FROM warehouse_items WHERE item_code = $1', [`OMC-${TAG}-SP`])).toBe(1);
     expect(await countSurfaceAs(b, 'alert_rule_fires', 'SELECT count(*)::int AS n FROM alert_rule_fires WHERE period_key = $1', [`omc-${TAG}`])).toBe(0);
     expect(await countSurfaceAs(b, 'alert_rules', 'SELECT count(*)::int AS n FROM alert_rules WHERE code = $1', [`omc-${TAG.toLowerCase()}`])).toBe(0);
+    expect(await countSurfaceAs(b, 'warehouse_items', 'SELECT count(*)::int AS n FROM warehouse_items WHERE item_code = $1', [`OMC-${TAG}-SP`])).toBe(0);
+    expect(await countSurfaceAs(b, 'register_definitions', 'SELECT count(*)::int AS n FROM register_definitions WHERE register_key = $1', [`omc_${TAG.toLowerCase()}`])).toBe(0);
+    expect(await countSurfaceAs(userA.user.id, 'warehouse_items', 'SELECT count(*)::int AS n FROM warehouse_items WHERE item_code = $1', [`OMC-${TAG}-SP`])).toBe(1);
     // The owning unit still sees its own record; the shared record stays visible to both.
     expect(await countAs(userA.user.id, 'SELECT count(*)::int AS n FROM register_records WHERE id = $1', [recordA])).toBe(1);
     expect(await countAs(b, 'SELECT count(*)::int AS n FROM register_records WHERE id = $1', [recordB])).toBe(1);
@@ -260,21 +275,31 @@ describe('O&M 4/8 shared dimensions and custody scope (999723)', () => {
     expect(await countAs(admin.user.id, 'SELECT count(*)::int AS n FROM register_records WHERE id = $1', [recordA])).toBe(1);
   });
 
-  it('FORCE RLS and the custody policy are present on the register and surface tables', async () => {
+  it('FORCE RLS and the custody policy are present on EVERY surface table, none skipped for no-RLS', async () => {
+    const tables = CUSTODY_SURFACES.map((s) => s.table);
     const rows = (await db.query(
       `SELECT c.relname, c.relrowsecurity, c.relforcerowsecurity,
-              EXISTS (SELECT 1 FROM pg_policy p WHERE p.polrelid = c.oid AND p.polname = 'om_custody_scope') AS custody
+              EXISTS (SELECT 1 FROM pg_policy p WHERE p.polrelid = c.oid AND p.polname = 'om_custody_scope'
+                        AND NOT p.polpermissive) AS custody
          FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-        WHERE n.nspname = 'public' AND c.relname = ANY($1::text[])`,
-      [['register_records', 'notifications', 'search_index_entries', 'audit_log', 'automation_event_outbox',
-        'integration_record_refs', 'ai_semantic_chunks', 'alert_rules', 'alert_rule_fires']])).rows;
-    expect(rows).toHaveLength(9);
+        WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relname = ANY($1::text[])`,
+      [tables])).rows;
+    const present = new Set(rows.map((r: { relname: string }) => r.relname));
+    // Every registry table that exists on this installation is covered; a missing one is the only skip.
     for (const r of rows) {
       expect(r.relrowsecurity, r.relname).toBe(true);
       expect(r.relforcerowsecurity, r.relname).toBe(true);
       expect(r.custody, r.relname).toBe(true);
     }
     const applied = (await db.query('SELECT public.om_apply_custody_scope() AS j')).rows[0].j;
-    expect(applied.applied).toContain('register_records');
+    for (const table of present) expect(applied.applied, table).toContain(table);
+    for (const skip of applied.skipped as string[]) {
+      expect(skip.endsWith(':missing'), skip).toBe(true);
+      expect(present.has(skip.slice(0, -':missing'.length)), skip).toBe(false);
+    }
+    // Idempotent re-run: same applied set, still no no-RLS skip.
+    const again = (await db.query('SELECT public.om_apply_custody_scope() AS j')).rows[0].j;
+    expect([...again.applied].sort()).toEqual([...applied.applied].sort());
   });
+});
 });

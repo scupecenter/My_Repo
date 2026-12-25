@@ -5,8 +5,8 @@ import { Prisma } from '../generated/prisma/client';
  *
  * The rule itself lives in the database (om_custody_visible and friends), where it is also applied as a
  * restrictive row-level-security policy to register_records and to every platform surface table
- * (notifications, reports / Report Center, export, rules, automation, search, audit, documents, integrations,
- * Connect, AI/Ask). This module is the only API-side door to that rule: it builds the SQL call, it never
+ * (notifications, reports / Report Center, export, rules, dashboard, QR, Warehouse, projects, automation,
+ * search, audit, documents, integrations, Connect, AI/Ask). This module is the only API-side door to that rule: it builds the SQL call, it never
  * re-implements the decision, so no service can drift into a parallel copy of the scope.
  *
  * While Settings > om.custody_scope is off (the default) or in shadow mode (enforce: false) every fragment
@@ -31,10 +31,33 @@ export const CUSTODY_SURFACES = [
   { surface: 'export', table: 'connect_ediscovery_exports', link: 'unit' },
   { surface: 'export', table: 'installation_audit_exports', link: 'unit' },
   { surface: 'rules', table: 'alert_rules', link: 'unit' },
-  { surface: 'rules', table: 'alert_rule_fires', link: 'unit' },
-  { surface: 'rules', table: 'alert_rules', link: 'unit' },
   { surface: 'rules', table: 'alert_rule_fires', link: 'alert_rule' },
   { surface: 'rules', table: 'sla_rule_sets', link: 'unit' },
+  { surface: 'rules', table: 'alert_rule_runs', link: 'unit_read' },
+  { surface: 'rules', table: 'contractor_rules', link: 'unit' },
+  { surface: 'rules', table: 'template_task_rules', link: 'unit' },
+  { surface: 'rules', table: 'sla_rules', link: 'unit' },
+  { surface: 'rules', table: 'sla_rule_set_items', link: 'unit' },
+  { surface: 'rules', table: 'phase_gate_rules', link: 'unit' },
+  { surface: 'rules', table: 'scenario_task_rules', link: 'unit' },
+  { surface: 'rules', table: 'register_definitions', link: 'unit' },
+  { surface: 'rules', table: 'register_task_sources', link: 'unit' },
+  { surface: 'dashboard', table: 'dashboard_share_links', link: 'unit' },
+  { surface: 'qr', table: 'qr_labels', link: 'unit' },
+  { surface: 'qr', table: 'qr_scan_log', link: 'unit_read' },
+  { surface: 'warehouse', table: 'warehouse_items', link: 'unit' },
+  { surface: 'warehouse', table: 'warehouse_serials', link: 'unit' },
+  { surface: 'warehouse', table: 'warehouse_site_qty', link: 'unit' },
+  { surface: 'projects', table: 'projects', link: 'unit' },
+  { surface: 'projects', table: 'sites', link: 'unit' },
+  { surface: 'projects', table: 'task_instances', link: 'unit' },
+  { surface: 'projects', table: 'work_calendars', link: 'unit' },
+  { surface: 'connect', table: 'announcements', link: 'unit' },
+  { surface: 'connect', table: 'comments', link: 'unit' },
+  { surface: 'connect', table: 'attachments', link: 'unit' },
+  { surface: 'documents', table: 'document_files', link: 'unit' },
+  { surface: 'documents', table: 'import_batches', link: 'unit' },
+  { surface: 'reports', table: 'status_updates', link: 'unit' },
   { surface: 'automation', table: 'automation_flows', link: 'unit' },
   { surface: 'automation', table: 'automation_event_outbox', link: 'subject' },
   { surface: 'automation', table: 'automation_event_journal', link: 'subject' },
