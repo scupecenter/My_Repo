@@ -1910,6 +1910,8 @@
     "group_connect": "Communication",
     "group_notifications": "Notifications",
     "group_ai": "AI / Ask",
+    "ask": "Ask",
+    "ai": "AI",
     "pmo_dashboards": "PMO dashboards",
     "pmo_command_center": "PMO Command Center",
     "group_work": "My Work",
