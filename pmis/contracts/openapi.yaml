@@ -42257,6 +42257,123 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /programs/portfolio:
+    get:
+      tags: [dashboard]
+      operationId: getProgramsPortfolio
+      summary: Leadership portfolio - programs beside standalone projects, totals count each project once (Programs part 2)
+      description: |
+        Programs are optional above projects; standalone projects are those with
+        program_id IS NULL. Figures are the one dashboard engine's per-project
+        figures rolled up per program; portfolio totals are rolled from the
+        deduplicated project list, so no project is counted twice. A project of
+        a program the caller cannot see is excluded entirely. 404 not_found
+        until the Programs core (part 1, feat/programs-core) is unioned in.
+      responses:
+        '200':
+          description: Programs, standalone projects and single-count totals.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProgramsPortfolio'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /programs/{id}/dashboard:
+    get:
+      tags: [dashboard]
+      operationId: getProgramDashboard
+      summary: One program dashboard rollup - its projects only (Programs part 2)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      description: |
+        Rollup only over the dashboard engine figures of the program's projects:
+        weighted progress, schedule health (SPI), CAPEX/OPEX planned vs actual,
+        open risks/issues, PAC/DLP/FAC, O&M site readiness when present, and
+        pmo-benefits realization. PROGRAM_MANAGER sees only own program;
+        PROGRAM_DIRECTOR inside the authority-matrix ceiling;
+        PROGRAM_COORDINATOR follow-up/reporting. FORCE RLS enforces scope.
+      responses:
+        '200':
+          description: The program, its projects and the rollup.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProgramDashboard'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /programs/{id}/platform-scope:
+    get:
+      tags: [dashboard]
+      operationId: getProgramPlatformScope
+      summary: Shared platform services on program scope (Programs part 2)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      description: |
+        Notifications, Report Center, export, rules, automation, search, audit,
+        documents, integrations, Connect and AI/Ask run on the same central
+        engines scoped by program_id under FORCE RLS; zero parallel copies.
+        AI/Ask can_execute is hard false with mandatory HITL.
+      responses:
+        '200':
+          description: The platform scope descriptor.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /programs/{id}/escalations:
+    post:
+      tags: [dashboard]
+      operationId: createProgramEscalation
+      summary: Escalate a program conflict to the steering committee (Programs part 2)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      description: |
+        Cross-project, resource, budget and benefits-risk conflicts enter the
+        existing steering_* tables (12340) with scope_type program and
+        program_id; the authority matrix (12705) decides PMO inside tolerance
+        versus steering committee. No second committee, no new committee table.
+        PROGRAM_COORDINATOR cannot escalate.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '201':
+          description: Routing decision and the steering submission.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /programs/{id}/projects/{projectId}/unlink:
+    post:
+      tags: [dashboard]
+      operationId: unlinkProgramProject
+      summary: Unlink a project from a program - clears program_id only (Programs part 2)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: projectId, in: path, required: true, schema: { type: string, format: uuid } }
+      description: |
+        Clears projects.program_id only; project data, registers, Site Hub rows
+        and history are never deleted by unlinking.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: The unlinked project with data_preserved true.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /project-portfolios:
     get:
       tags: [dashboard]
@@ -94851,6 +94968,78 @@ components:
               is_member: { type: boolean }
               is_default: { type: boolean }
               site_count: { type: integer }
+    ProgramRollup:
+      description: 'Programs part 2 rollup over dashboard-engine project figures.'
+      type: object
+      required: [project_count, sites, progress_pct, planned_pct, spi, budget, risks_open, issues_open, acceptance, om_readiness, benefits]
+      properties:
+        project_count: { type: integer }
+        sites: { type: integer }
+        progress_pct: { type: [number, 'null'] }
+        planned_pct: { type: [number, 'null'] }
+        spi: { type: [number, 'null'] }
+        budget:
+          type: object
+          required: [capex_planned, capex_actual, opex_planned, opex_actual, planned, actual, variance]
+          properties:
+            capex_planned: { type: number }
+            capex_actual: { type: number }
+            opex_planned: { type: number }
+            opex_actual: { type: number }
+            planned: { type: number }
+            actual: { type: number }
+            variance: { type: number }
+        risks_open: { type: integer }
+        issues_open: { type: integer }
+        acceptance:
+          type: object
+          required: [pac_done, pac_total, dlp_open, fac_done, fac_total]
+          properties:
+            pac_done: { type: integer }
+            pac_total: { type: integer }
+            dlp_open: { type: integer }
+            fac_done: { type: integer }
+            fac_total: { type: integer }
+        om_readiness:
+          type: [object, 'null']
+          required: [sites_ready, sites_total, pct]
+          properties:
+            sites_ready: { type: integer }
+            sites_total: { type: integer }
+            pct: { type: [number, 'null'] }
+        benefits:
+          type: object
+          required: [planned, realized, realization_pct]
+          properties:
+            planned: { type: number }
+            realized: { type: number }
+            realization_pct: { type: [number, 'null'] }
+    ProgramsPortfolio:
+      description: 'Programs part 2 leadership portfolio; totals count each project once.'
+      type: object
+      required: [programs, standalone_projects, standalone_rollup, totals, counted_project_ids]
+      properties:
+        programs:
+          type: array
+          items:
+            type: object
+            required: [program, projects, rollup]
+            properties:
+              program: { type: object, additionalProperties: true }
+              projects: { type: array, items: { type: object, additionalProperties: true } }
+              rollup: { $ref: '#/components/schemas/ProgramRollup' }
+        standalone_projects: { type: array, items: { type: object, additionalProperties: true } }
+        standalone_rollup: { $ref: '#/components/schemas/ProgramRollup' }
+        totals: { $ref: '#/components/schemas/ProgramRollup' }
+        counted_project_ids: { type: array, items: { type: string, format: uuid } }
+    ProgramDashboard:
+      description: 'Programs part 2 one-program dashboard rollup.'
+      type: object
+      required: [program, projects, rollup]
+      properties:
+        program: { type: object, additionalProperties: true }
+        projects: { type: array, items: { type: object, additionalProperties: true } }
+        rollup: { $ref: '#/components/schemas/ProgramRollup' }
     PortfolioRollup:
       description: '0.15.2003 (N-133). The portfolio rollup: one entry per project of the caller''s dashboard regions.'
       type: object
