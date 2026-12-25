@@ -6,8 +6,9 @@ import request from 'supertest';
 import {
   adminApi, API, externalIntegrationsLock, grantProfile, loggedIn, makeUser,
   releaseExternalIntegrationsLock, releaseSsoSettingsLock, resetExternalIntegrations,
-  ssoSettingsLock, startApp, superDb, Api,
+  ssoSettingsLock, startApp, superDb, Api, TEST_TOTP_ENC_KEY,
 } from './helpers';
+import { integrationEncKeys, jiraActivationProof, JIRA_ACTIVATION_PROOF_KEY, JIRA_ACTIVATION_PROOF_TTL_MS } from '../src/integrations/external-integrations.service';
 import { ExternalIntegrationsService } from '../src/integrations/external-integrations.service';
 
 /** FT-27/FT-39/FT-34/FT-42/FT-43 (migration 4296): external integrations off by default, plus releases. */
@@ -157,10 +158,23 @@ describe('external integrations and releases (4296)', () => {
 
   it('Jira and ERP two-way sync: links, signed inbound, duplicate, conflict, failed push is recorded', async () => {
     const { api } = await adminApi(app, db);
+    // Activation needs the proof a successful connection test leaves for this exact connection.
+    const proofKey = integrationEncKeys(TEST_TOTP_ENC_KEY)?.[0];
+    if (!proofKey) throw new Error('test enc key');
+    await db.query('SET session_replication_role = replica');
+    try {
+      await db.query(
+        `INSERT INTO ext_integration_settings (kind, enabled, config) VALUES ('jira', false, $1::jsonb)
+         ON CONFLICT (kind) DO UPDATE SET config = ext_integration_settings.config || $1::jsonb`,
+        [JSON.stringify({ [JIRA_ACTIVATION_PROOF_KEY]: jiraActivationProof(proofKey,
+          'https://127.0.0.1', 'OPS', SECRET, Date.now() + JIRA_ACTIVATION_PROOF_TTL_MS) })]);
+    } finally {
+      await db.query('SET session_replication_role = origin');
+    }
     expect((await api.call('put', '/settings/integrations/external/jira', {
       enabled: true,
       config: { base_url: 'https://127.0.0.1', project_key: 'OPS', direction: 'two_way' },
-      secret: SECRET, reason,
+      secret: JSON.stringify({ api_token: SECRET }), reason,
     })).status).toBe(200);
     expect((await api.call('put', '/settings/integrations/external/erp', {
       enabled: true,

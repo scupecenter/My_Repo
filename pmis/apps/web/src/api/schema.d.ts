@@ -2668,7 +2668,9 @@ export interface paths {
          * Enable and configure one external integration (reason, audited)
          * @description 0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `kind` is `scim`, `esign`, `erp`, `jira`, `release`, `teams`, `slack`, `zoom` or `google_meet` (404 `not_found`
          *     otherwise). `enabled`, a `config` object for the kind (https URLs only), an optional `secret` (16 to 2000 characters; leaving it out keeps the
-         *     stored one, `clear_secret` true drops it) and `reason` (3 to 1000 characters).
+         *     stored one, `clear_secret` true drops it) and `reason` (3 to 1000 characters). For `jira`, enabling (or changing base_url, project_key or the
+         *     secret while enabled) additionally requires a sealed secret and a successful POST .../jira/test-connection-connection of exactly those values less than 10 minutes
+         *     earlier; otherwise 422 and nothing is saved.
          */
         put: operations["saveExternalIntegration"];
         post?: never;
@@ -2718,6 +2720,174 @@ export interface paths {
          *     1000 characters.
          */
         post: operations["pushExternalSyncLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/jira/sync-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The Jira sync runs and whether a tick is due
+         * @description 0.15.9625. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
+         */
+        get: operations["listJiraSyncRuns"];
+        put?: never;
+        /**
+         * Run one Jira sync pass now (reason, audited)
+         * @description 0.15.9625. System Admin (403 `action_forbidden` otherwise). Runs one sync pass on the stored direction and conflict policy; a pass already running answers with due false. `reason` 3 to 1000 characters.
+         */
+        post: operations["jiraSyncNow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/jira/test-connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test the Jira connection before activation (reason, audited)
+         * @description 0.15.9625. System Admin (403 `action_forbidden` otherwise). Tests the draft config/secret from the settings screen when given, else the stored ones, against the Jira project endpoint over pinned https with the public-address check. The secret is never returned; a provider failure answers 200 with ok false and the reason and revokes any earlier proof for that exact connection. A success stores a server-only activation proof bound to the tested base_url, project_key and secret for 10 minutes and answers activation_proof_expires_at; enabling Jira without such a fresh proof is refused. Missing base_url, project_key or secret is 422. `reason` 3 to 1000 characters.
+         */
+        post: operations["jiraTestConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/jira/connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete the Jira connection and wipe its secret (reason, audited)
+         * @description 0.15.9625. System Admin (403 `action_forbidden` otherwise). Disables Jira, empties its config and wipes the sealed secret in one audited save; sync links and run history stay as records. `reason` 3 to 1000 characters.
+         */
+        delete: operations["jiraDeleteConnection"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/jira/import-template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The system-generated Jira import template
+         * @description 0.15.9625. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`. Returns template jira-import version 1 with the exact row structure and required/optional fields the import accepts.
+         */
+        get: operations["jiraImportTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/jira/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Jira links from the system template (reason, audited)
+         * @description 0.15.9625. System Admin (403 `action_forbidden` otherwise). Only template jira-import version 1 is accepted; a wrong identity or version is refused whole (422). Valid rows are imported through the link door; refused rows return with row number and reason, never a silent partial. `reason` 3 to 1000 characters.
+         */
+        post: operations["jiraImportLinks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/jira/webhook-registrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List dynamic webhooks registered at Jira (REST API v3)
+         * @description System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`. Lists the app's dynamic webhook registrations at the configured Jira (GET /rest/api/3/webhook over pinned https); 502 when Jira refuses.
+         */
+        get: operations["listJiraWebhookRegistrations"];
+        put?: never;
+        /**
+         * Register the public Jira webhook callback (REST API v3, reason, audited)
+         * @description System Admin (403 `action_forbidden` otherwise). Registers config webhook_url at Jira (POST /rest/api/3/webhook) for config webhook_events (default issue created/updated/deleted) and webhook_jql (default the configured project), signed with the sealed webhook secret. Missing webhook_url or webhook secret is 422; a Jira refusal is 502. `reason` 3 to 1000 characters.
+         */
+        post: operations["createJiraWebhookRegistration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/jira/webhook-registrations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete one dynamic webhook registration at Jira (reason, audited)
+         * @description System Admin (403 `action_forbidden` otherwise). Deletes the registration at Jira (DELETE /rest/api/3/webhook/{id}); a non-numeric id is 422 and a Jira refusal is 502. `reason` 3 to 1000 characters.
+         */
+        delete: operations["deleteJiraWebhookRegistration"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/jira/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Native Jira webhook delivery (public, X-Hub-Signature verified)
+         * @description Public. A Jira dynamic-webhook delivery (webhookEvent, issue, changelog, comment) signed with X-Hub-Signature sha256 HMAC over the raw body with the sealed webhook secret, and X-Atlassian-Webhook-Identifier. Refused 401 when Jira or config webhook_enabled is off, no webhook secret is stored, or the signature does not match; 422 when the payload carries no issue identity or belongs to another project. The issue type and status translate through issue_type_map/status_map into the policy-aware sync inbound door; replay of the same signed bytes is a duplicate, never applied twice. Events outside config webhook_events are acknowledged and ignored.
+         */
+        post: operations["jiraNativeWebhook"];
         delete?: never;
         options?: never;
         head?: never;
@@ -15770,6 +15940,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/finance-hub/payment-milestones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Payment milestones linked to contract/PO/IPC, per milestone (0.15.999997)
+         * @description Derived and read only over the existing Invoices register with its own visibility (rows null when the caller cannot view invoices). Tranches are invoices carrying milestone_code and payment_milestone_pct, not Cancelled, latest version only; IPC tranches are invoice_kind IPC. The milestone weight counts computationally (earned_weight_pct) only while finance_hub.payment_milestone_weight_computational is on; off, it stays display only. The link itself is optional from Settings (finance_hub.payment_milestones, default off).
+         */
+        get: operations["getFinancePaymentMilestones"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/finance-hub/summary": {
         parameters: {
             query?: never;
@@ -24615,6 +24805,32 @@ export interface paths {
          * @description 0.15.9732. System Admin, or a delegation of `admin.settings` edit for all regions. One audit row `mobile_features_update` with before and after values and the reason. The PUT merges the sent keys; `settings` (the full contract) replaces whole and the mirror keys are derived from it. Unknown keys are refused.
          */
         put: operations["setConnectMobileFeatures"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect-mobile/interface": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Which Connect Mobile role interface applies to the caller
+         * @description The narrow read every signed-in person (guest contractor included) may make to learn which
+         *     role interface, tabs and start route apply to them: only the switches the shell enforces
+         *     (`enabled`, `kill_switch`, the per-role `interfaces`, the `employee` and `connect` sections,
+         *     push, offline and attendance), never the release, signing or push-key metadata the full
+         *     settings state carries. Every interface is off until an admin enables it in
+         *     Settings > Connect > Mobile; a section nothing has stored yet reads as an empty object and
+         *     the client resolves it over the contract defaults.
+         */
+        get: operations["getConnectMobileInterface"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -41120,6 +41336,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/integrations/jira/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The state of the external issue tracker sync (0.15.7230)
+         * @description 0.15.7230 (migration 7230). The `jira` system values (`enabled`, `sync_interval_minutes`, `max_items_per_run`), whether the connection from the environment is complete (`connected`), the configured base URL and project key (never the token), and the mirror (`count`, `last_synced_at`). Needs `admin.settings` view.
+         */
+        get: operations["getJiraSyncStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/jira/issues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The mirrored tracker issues, newest first (0.15.7230)
+         * @description 0.15.7230 (migration 7230). The issues of the configured project as last mirrored, newest update first. Needs `admin.settings` view.
+         */
+        get: operations["getJiraIssues"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/jira/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run the external issue tracker sync now (reason required)
+         * @description 0.15.7230 (migration 7230). One manual run of the sync: the API reads the issues of the configured project and mirrors them. The run is recorded as a job run (`jira_sync`). A failure leaves the old mirror in place and returns zero counts. Needs `admin.settings` edit; `reason` is 3 to 1000 characters (422 `validation_failed` otherwise).
+         */
+        post: operations["runJiraSync"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mailbox/messages": {
         parameters: {
             query?: never;
@@ -55474,6 +55750,41 @@ export interface components {
             /** @enum {string} */
             status: "ok" | "error";
         };
+        JiraSyncStatus: {
+            enabled: boolean;
+            sync_interval_minutes: number;
+            max_items_per_run: number;
+            connected: boolean;
+            base_url: string | null;
+            project_key: string | null;
+            mirror: {
+                count: number;
+                /** Format: date-time */
+                last_synced_at: string | null;
+            };
+        };
+        JiraIssueRow: {
+            issue_key: string;
+            project_key: string;
+            summary: string;
+            status: string;
+            assignee: string | null;
+            /** Format: date-time */
+            jira_updated_at: string;
+            /** Format: date-time */
+            synced_at: string;
+        };
+        JiraIssueList: {
+            items: components["schemas"]["JiraIssueRow"][];
+            count: number;
+        };
+        JiraRunInput: {
+            reason: string;
+        };
+        JiraRunResult: {
+            fetched: number;
+            stored: number;
+        };
         MailSyncLogRow: {
             /** Format: uuid */
             id: string;
@@ -65842,6 +66153,26 @@ export interface components {
             /** @description 0.15.1065 (GR-7): default false, the match only warns. When true, saving an invoice as Paid is refused (422 `payment_blocked`) while the 3-way match flags its order. */
             block_payment?: boolean;
         };
+        /** @description 0.15.999997. Payment Milestone linked to contract/PO/IPC; derived, read only. Rows are null when the caller cannot view the Invoices register. */
+        FinancePaymentMilestones: {
+            /** @description finance_hub.payment_milestones of ui.features (default false, fields inert). */
+            enabled: boolean;
+            /** @description finance_hub.payment_milestone_weight_computational (default false, milestone weight display only). */
+            weight_computational: boolean;
+            currency: string;
+            rows: null | {
+                milestone_code: string;
+                tranches: number;
+                ipc_tranches: number;
+                total_pct: number;
+                approved_pct: number;
+                amount: number;
+                approved_amount: number;
+                milestone_weight_value: number | null;
+                computational_weight_pct: number | null;
+                earned_weight_pct: number | null;
+            }[];
+        };
         /** @description 0.15.1065 (GR-7). Finance controls over the existing registers; derived, read only, nothing stored or refused. A part is null when the caller cannot view its register. */
         FinanceControls: {
             tolerance_pct: number;
@@ -71584,10 +71915,26 @@ export interface components {
             run_now: string[];
             enabled: boolean;
         };
+        ConnectMobileRoleInterface: {
+            enabled: boolean;
+            tabOrder: ("field" | "my_work" | "sites" | "inbox" | "approvals" | "dashboard" | "steering_committee" | "portal" | "connect" | "attendance")[];
+            /** @enum {string} */
+            startRoute: "/field" | "/my-work" | "/sites" | "/inbox" | "/approvals" | "/dashboard" | "/steering-committee" | "/portal" | "/connect/chat" | "/attendance";
+            executivePulse: boolean;
+            geofenceQcEnabled: boolean;
+            offlineEnabled: boolean;
+        };
+        ConnectMobileRoleInterfaces: {
+            field?: components["schemas"]["ConnectMobileRoleInterface"];
+            contractor?: components["schemas"]["ConnectMobileRoleInterface"];
+            reviewer?: components["schemas"]["ConnectMobileRoleInterface"];
+            executive?: components["schemas"]["ConnectMobileRoleInterface"];
+        };
         ConnectMobileSettingsContract: {
             enabled: boolean;
             killSwitch: boolean;
             installPrompt: boolean;
+            interfaces?: components["schemas"]["ConnectMobileRoleInterfaces"];
             distribution: {
                 /** @enum {string} */
                 wrapper: "capacitor";
@@ -89308,6 +89655,303 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listJiraSyncRuns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Jira sync runs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    jiraSyncNow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Synced. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    jiraTestConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    config?: {
+                        [key: string]: unknown;
+                    };
+                    secret?: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The test result (ok true or false with the reason). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    jiraDeleteConnection: {
+        parameters: {
+            query: {
+                reason: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    jiraImportTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The import template. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    jiraImportLinks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    template: "jira-import";
+                    /** @enum {integer} */
+                    version: 1;
+                    rows: {
+                        [key: string]: unknown;
+                    }[];
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Imported and rejected counts with per-row errors. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listJiraWebhookRegistrations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The registered webhooks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    createJiraWebhookRegistration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Registered at Jira. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteJiraWebhookRegistration: {
+        parameters: {
+            query: {
+                reason: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted at Jira. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    jiraNativeWebhook: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Hub-Signature": string;
+                "X-Atlassian-Webhook-Identifier"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Applied, duplicate, conflict or ignored per the conflict policy. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
             422: components["responses"]["Unprocessable"];
         };
     };
@@ -111263,6 +111907,28 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    getFinancePaymentMilestones: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The payment-milestone summary. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinancePaymentMilestones"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     getFinanceHubSummary: {
         parameters: {
             query?: never;
@@ -127116,6 +127782,82 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getConnectMobileInterface: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The interface switches for the caller. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                        kill_switch: boolean;
+                        interfaces: components["schemas"]["ConnectMobileRoleInterfaces"];
+                        employee: {
+                            tasksEnabled?: boolean;
+                            taskCreateEnabled?: boolean;
+                            approvalsEnabled?: boolean;
+                            notificationsInboxEnabled?: boolean;
+                            calendarEnabled?: boolean;
+                            announcementsEnabled?: boolean;
+                            documentsEnabled?: boolean;
+                            documentUploadEnabled?: boolean;
+                            searchEnabled?: boolean;
+                            dashboardEnabled?: boolean;
+                            myDayEnabled?: boolean;
+                            delegationsEnabled?: boolean;
+                            absenceRequestsEnabled?: boolean;
+                            dailyPlanEnabled?: boolean;
+                            issuesEnabled?: boolean;
+                            fieldFormsEnabled?: boolean;
+                            sitesEnabled?: boolean;
+                            registersEnabled?: boolean;
+                            knowledgeEnabled?: boolean;
+                            weatherEnabled?: boolean;
+                        };
+                        connect: {
+                            chatEnabled?: boolean;
+                            channelsEnabled?: boolean;
+                            voiceNotesEnabled?: boolean;
+                            callsEnabled?: boolean;
+                            videoCallsEnabled?: boolean;
+                            meetingsEnabled?: boolean;
+                            screenShareEnabled?: boolean;
+                            presenceEnabled?: boolean;
+                            readReceiptsEnabled?: boolean;
+                            calendarEnabled?: boolean;
+                            emailInEnabled?: boolean;
+                            emailOutEnabled?: boolean;
+                            whatsappEnabled?: boolean;
+                            smsEnabled?: boolean;
+                            telegramEnabled?: boolean;
+                            callRecordingEnabled?: boolean;
+                            messageEditWindowMinutes?: number;
+                        };
+                        notifications: {
+                            pushEnabled: boolean;
+                        };
+                        offline: {
+                            enabled: boolean;
+                        };
+                        attendance: {
+                            enabled: boolean;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     registerConnectMobileDevice: {
@@ -155213,6 +155955,77 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getJiraSyncStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sync state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JiraSyncStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getJiraIssues: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The mirrored issues. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JiraIssueList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    runJiraSync: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JiraRunInput"];
+            };
+        };
+        responses: {
+            /** @description The run outcome. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JiraRunResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
     };
