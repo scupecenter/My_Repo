@@ -12,15 +12,15 @@ import {
 } from '../src/jobs/meeting-handover-chain.rules';
 
 /**
- * Gaps 4+5 (migration 999993): Meeting Action Items -> Tasks through the one
+ * Gaps 4+5 (migration 999996): Meeting Action Items -> Tasks through the one
  * Outbox (dedupe, human-confirm only for AI proposals, escalation instead of
  * an incomplete task) and Readiness/Handover -> As-Built -> Warranty/DLP ->
  * Lessons Learned with mandatory settings-driven gates.
  */
 const root = join(__dirname, '..', '..', '..');
 const migration = readFileSync(
-  join(__dirname, '..', 'prisma', 'migrations', '999993_meeting_handover_chain', 'migration.sql'), 'utf8');
-const mirror = readFileSync(join(root, 'db', 'sql', '999993_meeting_handover_chain.sql'), 'utf8');
+  join(__dirname, '..', 'prisma', 'migrations', '999996_meeting_handover_chain', 'migration.sql'), 'utf8');
+const mirror = readFileSync(join(root, 'db', 'sql', '999996_meeting_handover_chain.sql'), 'utf8');
 
 const on = (): ChainSettings => ({
   ...structuredClone(CHAIN_SETTINGS_DEFAULT),
@@ -38,7 +38,7 @@ const handover = {
   lessons_exists: true, lessons_approved: true,
 };
 
-describe('meeting/handover chain policy (999993)', () => {
+describe('meeting/handover chain policy (999996)', () => {
   it('migration and db/sql mirror are byte-identical; settings ship OFF', () => {
     expect(mirror).toBe(migration);
     expect(CHAIN_SETTINGS_DEFAULT.enabled).toBe(false);
@@ -94,7 +94,7 @@ describe('meeting/handover chain policy (999993)', () => {
   });
 });
 
-describe('meeting/handover chain in the database (999993)', () => {
+describe('meeting/handover chain in the database (999996)', () => {
   let db: PgClient;
   let savedSettings = '';
   let userId = '';

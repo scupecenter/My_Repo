@@ -21,7 +21,7 @@ export class AutomationFlowsController extends RulesController<AutomationFlowsSe
     return this.svc.setGovernance(body);
   }
 
-  /** Gaps 4+5 (999993): meeting actions to tasks + handover chain settings (OFF by default). */
+  /** Gaps 4+5 (999996): meeting actions to tasks + handover chain settings (OFF by default). */
   @Get('chain-settings')
   chainSettings() {
     return this.svc.chainSettings();

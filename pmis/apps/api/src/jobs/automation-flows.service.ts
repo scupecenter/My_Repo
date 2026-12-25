@@ -206,7 +206,7 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> {
   }
 
   /**
-   * Gaps 4+5 (999993): Meeting Action Items -> Tasks and the
+   * Gaps 4+5 (999996): Meeting Action Items -> Tasks and the
    * Readiness/Handover -> As-Built -> Warranty/DLP -> Lessons chain.
    * Settings are complete and OFF by default; execution is the database
    * chain over the one automation_event_outbox (dedupe, retry, dead-letter,
@@ -353,7 +353,7 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> {
   async runDaily(tx: Tx): Promise<number> {
     // P4: drain due transactional-outbox events first (no-op while the outbox switch is OFF).
     const drained = await tx.$queryRaw<{ j: { done?: number } }[]>`SELECT automation_outbox_drain() AS j`;
-    // Gaps 4+5 (999993): due meeting/handover chain events from the same
+    // Gaps 4+5 (999996): due meeting/handover chain events from the same
     // Outbox (no-op while the chain settings are OFF).
     const chain = await tx.$queryRaw<{ j: { done?: number } }[]>`SELECT chain_outbox_drain() AS j`;
     const pending = await tx.$queryRaw<PendingRow[]>(Prisma.sql`SELECT * FROM automation_flows_pending()`);

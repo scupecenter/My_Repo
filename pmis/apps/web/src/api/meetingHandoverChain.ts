@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './client';
 
-/** Gaps 4+5 (migration 999993): meeting actions to tasks + handover chain. */
+/** Gaps 4+5 (migration 999996): meeting actions to tasks + handover chain. */
 
 export interface MeetingActionsSettings {
   enabled: boolean;
