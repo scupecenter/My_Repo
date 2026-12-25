@@ -39,6 +39,9 @@ DO $$ BEGIN
     ALTER TABLE public.dashboard_share_links ADD CONSTRAINT dashboard_share_links_token_hash_key UNIQUE (token_hash);
   END IF;
 END $$;
+-- The 1120 policy reads the plaintext token column, so it must be replaced before that column can go.
+-- The token_hash policy is created in the FORCE RLS block below; no CASCADE and no wider read is introduced.
+DROP POLICY IF EXISTS rls_token_read ON public.dashboard_share_links;
 ALTER TABLE public.dashboard_share_links DROP COLUMN IF EXISTS token;
 
 ALTER TABLE public.dashboard_share_links ADD COLUMN IF NOT EXISTS target_kind text NOT NULL DEFAULT 'dashboard';
