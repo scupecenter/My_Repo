@@ -884,17 +884,19 @@ describe('hybrid mode list', () => {
       'POST /settings/integrations/connections/:key/rotate-secret', 'POST /settings/integrations/connections/:key/clear-secret',
       'POST /settings/integrations/connections/:key/disable', 'POST /settings/integrations/connections/:key/delete',
       'POST /settings/integrations/connections/:key/oauth/start',
-      'POST /settings/integrations/connections/:key/oauth/refresh', 'GET /settings/integrations/connections/templates', 'GET /settings/integrations/connections/subscriptions',
-      'POST /settings/integrations/connections/expiry-check', 'POST /settings/integrations/connections/:key/apply-template', 'GET /settings/integrations/connections/:key/health',
-      'POST /settings/integrations/connections/:key/smoke', 'POST /settings/integrations/connections/:key/smoke-test', 'POST /settings/integrations/connections/:key/activation',
-      'POST /settings/integrations/connections/:key/webhook/renew', 'POST /settings/integrations/external/teams/subscriptions', 'POST /settings/integrations/external/google-meet/oauth/start',
-      'POST /settings/integrations/external/google-meet/sync', 'GET /settings/integrations/external/google-meet/imported', 'GET /settings/connect-policies',
-      'PUT /settings/connect-policies', 'GET /integrations/google-meet/oauth/callback', 'POST /integrations/oauth/callback',
-      'GET /integrations/oauth/callback', 'POST /settings/integrations/external/slack/notify', 'POST /settings/integrations/external/slack/test-message', 'POST /settings/integrations/external/slack/test-connection',
-      'GET /settings/integrations/external/slack/channels', 'POST /settings/integrations/external/slack/oauth/authorization', 'POST /settings/integrations/external/slack/deliveries',
-      'GET /settings/integrations/external/slack/messages', 'POST /integrations/slack/events', 'POST /integrations/slack/interactions',
-      'POST /integrations/slack/commands', 'GET /integrations/slack/oauth/callback',
-      'POST /integrations/teams/webhook', 'GET /integrations/teams/webhook',
+      'POST /settings/integrations/connections/:key/oauth/refresh',
+      'GET /settings/integrations/connections/templates', 'GET /settings/integrations/connections/subscriptions',
+      'POST /settings/integrations/connections/expiry-check', 'POST /settings/integrations/connections/:key/apply-template',
+      'GET /settings/integrations/connections/:key/health', 'POST /settings/integrations/connections/:key/smoke',
+      'POST /settings/integrations/connections/:key/smoke-test', 'POST /settings/integrations/connections/:key/activation',
+      'POST /settings/integrations/connections/:key/webhook/renew', 'POST /settings/integrations/external/teams/subscriptions',
+      'POST /settings/integrations/external/google-meet/oauth/start', 'POST /settings/integrations/external/google-meet/sync',
+      'GET /settings/integrations/external/google-meet/imported', 'GET /settings/connect-policies',
+      'PUT /settings/connect-policies', 'GET /integrations/google-meet/oauth/callback',
+      'POST /integrations/oauth/callback', 'GET /integrations/oauth/callback', 'POST /settings/integrations/external/slack/notify', 'POST /settings/integrations/external/slack/test-message', 'POST /settings/integrations/external/slack/test-connection', 'GET /settings/integrations/external/slack/channels', 'POST /settings/integrations/external/slack/oauth/authorization', 'POST /settings/integrations/external/slack/deliveries', 'GET /settings/integrations/external/slack/messages', 'POST /integrations/slack/events', 'POST /integrations/slack/interactions', 'POST /integrations/slack/commands', 'GET /integrations/slack/oauth/callback',
+      'POST /integrations/teams/webhook',
+      'POST /settings/integrations/external/jira/sync-runs', 'GET /settings/integrations/external/jira/sync-runs', 'POST /settings/integrations/external/jira/test-connection', 'DELETE /settings/integrations/external/jira/connection', 'GET /settings/integrations/external/jira/import-template', 'POST /settings/integrations/external/jira/imports', 'GET /settings/integrations/external/jira/webhook-registrations', 'POST /settings/integrations/external/jira/webhook-registrations', 'DELETE /settings/integrations/external/jira/webhook-registrations/:id', 'POST /integrations/jira/webhook',
+      'GET /integrations/teams/webhook',
       'POST /scim/v2/Users', 'PUT /scim/v2/Users/:id', 'PATCH /scim/v2/Users/:id',
       'GET /scim/v2/Users/:id', 'GET /scim/v2/Users', 'DELETE /scim/v2/Users/:id',
       'GET /scim/v2/Groups', 'GET /scim/v2/ServiceProviderConfig', 'GET /scim/v2/ResourceTypes', 'GET /scim/v2/Schemas',
@@ -1177,6 +1179,7 @@ describe('hybrid mode list', () => {
       'GET /pmo/dashboards/defaults', 'PUT /pmo/dashboards/defaults', 'GET /pmo/dashboards/cross-filter',
       'PUT /pmo/dashboards/cross-filter', 'GET /pmo/dashboards/prefs', 'PUT /pmo/dashboards/prefs',
       'GET /pmo/dashboards/:key',
+      'GET /integrations/jira/status', 'GET /integrations/jira/issues', 'POST /integrations/jira/run',
     ]);
     expect(realApiHandlers(false)).toHaveLength(0);
     expect(realApiHandlers(true)).toHaveLength(REAL_API_AUTH_USERS.length);
@@ -1217,4 +1220,3 @@ describe('Users & Roles tabs', () => {
     expect(firstPeopleTab(me(['sites']))).toBeNull();
   });
 });
-

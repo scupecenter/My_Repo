@@ -1,6 +1,6 @@
 # On-prem pull updater + host service (9703, items 118-123)
 
-Settings > Data > On-prem updater. `updater.mode` (off/manual_approve/
+Settings > Data > On-prem updater. `updater.mode` (off/check_only/manual_approve/
 auto_in_window, off by default), `updater.feed_url` (HTTPS),
 `updater.maintenance_window`, `updater.require_backup` (on),
 `updater.allow_airgapped_import` (off by default), `updater.channel`
