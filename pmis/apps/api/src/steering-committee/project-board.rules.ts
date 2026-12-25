@@ -44,7 +44,12 @@ export interface BoardMember { user_id: string; role: string; status?: string }
 /** Scope consistency, mirroring the 99950 guard trigger. */
 export function boardScopeErrors(c: BoardCommittee): string[] {
   const errors: string[] = [];
-  if (c.scope_kind === "project" && !c.project_id && !c.project_code) errors.push("project_board_needs_project");
+  // scope_kind defaults to "project" on the legacy committee table: a plain
+  // committee is not a board. Only a board linked under a parent steering
+  // committee must name its project (mirrors the 99950 guard trigger).
+  if (c.scope_kind === "project" && c.parent_committee_id && !c.project_id && !c.project_code) {
+    errors.push("project_board_needs_project");
+  }
   if (c.scope_kind === "portfolio" && !c.portfolio_id) errors.push("portfolio_committee_needs_portfolio");
   if (c.scope_kind === "party" && !c.party_key) errors.push("party_committee_needs_party");
   if (c.parent_committee_id && c.parent_committee_id === c.id) errors.push("parent_is_self");
@@ -69,13 +74,15 @@ export function boardParentCycle(committees: BoardCommittee[], id: string, paren
  * executive is required; senior_user, senior_supplier and the optional
  * pmo_secretary may be absent.
  */
-export function boardSeatErrors(scopeKind: BoardScopeKind, enabled: boolean, members: BoardMember[]): string[] {
+export function boardSeatErrors(
+  scopeKind: BoardScopeKind, enabled: boolean, members: BoardMember[], isBoard = true,
+): string[] {
   const errors: string[] = [];
   for (const m of members) {
     if (!(ALL_MEMBER_ROLES as readonly string[]).includes(m.role)) errors.push(`unknown_role:${m.role}`);
     if (!m.user_id) errors.push("member_needs_user_id");
   }
-  if (scopeKind === "project" && enabled) {
+  if (scopeKind === "project" && enabled && isBoard) {
     const executives = members.filter((m) => m.role === "executive" && (m.status ?? "active") === "active");
     if (executives.length < 1) errors.push("project_board_needs_executive");
   }

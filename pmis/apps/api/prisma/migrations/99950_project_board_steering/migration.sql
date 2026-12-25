@@ -108,7 +108,12 @@ CREATE OR REPLACE FUNCTION public.steering_project_board_guard() RETURNS trigger
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE cur uuid; depth int := 0;
 BEGIN
-  IF NEW.scope_kind = 'project' AND NEW.project_id IS NULL AND NEW.project_code IS NULL THEN
+  -- scope_kind defaults to 'project' on the legacy committee table, so a
+  -- plain committee insert is not a board. A board is the linked row: it
+  -- carries a parent steering committee (and then must name its project)
+  -- or names its project directly. Only the linked board is validated.
+  IF NEW.scope_kind = 'project' AND NEW.parent_committee_id IS NOT NULL
+     AND NEW.project_id IS NULL AND NEW.project_code IS NULL THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'a project board needs project_id or project_code'));
   END IF;
   IF NEW.scope_kind = 'portfolio' AND NEW.portfolio_id IS NULL THEN
@@ -189,7 +194,8 @@ BEGIN
   PERFORM public.calc_require_reason(p_reason);
   SELECT * INTO c FROM public.steering_committees WHERE code = p_code;
   IF NOT FOUND THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'committee not found')); END IF;
-  IF c.scope_kind = 'project' AND c.enabled THEN
+  IF c.scope_kind = 'project' AND c.enabled
+     AND (p_project_id IS NOT NULL OR p_parent IS NOT NULL OR c.project_code IS NOT NULL) THEN
     SELECT count(*) INTO executives FROM public.steering_committee_members
      WHERE committee_id = c.id AND role = 'executive' AND status = 'active';
     IF executives < 1 THEN
@@ -233,10 +239,14 @@ BEGIN
       'pending_submissions', (SELECT count(*) FROM public.steering_submissions s
        WHERE s.committee_id = c.id AND s.stage IN ('pmo_review','sponsor_review','committee')))
     ORDER BY c.code), '[]'::jsonb)
-    INTO boards FROM public.steering_committees c WHERE c.scope_kind = 'project';
+    INTO boards FROM public.steering_committees c
+   WHERE c.scope_kind = 'project'
+     AND (c.project_id IS NOT NULL OR c.project_code IS NOT NULL OR c.parent_committee_id IS NOT NULL);
   SELECT count(*) INTO pending FROM public.steering_submissions s
     JOIN public.steering_committees c ON c.id = s.committee_id
-   WHERE c.scope_kind = 'project' AND c.enabled AND s.stage IN ('pmo_review','sponsor_review','committee');
+   WHERE c.scope_kind = 'project' AND c.enabled
+     AND (c.project_id IS NOT NULL OR c.project_code IS NOT NULL OR c.parent_committee_id IS NOT NULL)
+     AND s.stage IN ('pmo_review','sponsor_review','committee');
   RETURN jsonb_build_object(
     'enabled', cfg -> 'enabled',
     'default_escalation_policy', cfg -> 'default_escalation_policy',

@@ -267,7 +267,10 @@ export class SteeringCommitteeService {
     await this.access.requireAdmin("settings", "edit");
     await this.stepUp.require(auth);
     const { reason: r, ...body } = parse(committeeBody, raw);
-    const seatErrors = boardSeatErrors(body.scope_kind, body.enabled, body.members);
+    // A legacy committee keeps the default scope_kind "project" without
+    // being a board; the executive seat is required only for a linked board.
+    const isBoard = Boolean(body.project_id || body.project_code || body.parent_committee_id);
+    const seatErrors = boardSeatErrors(body.scope_kind, body.enabled, body.members, isBoard);
     if (seatErrors.length > 0) throw problems.validation(seatErrors.map((e) => ({ path: "/members", code: "invalid", message: e })));
     const { project_id, parent_committee_id, ...committee } = body;
     await this.door(Prisma.sql`SELECT steering_committee_save(${JSON.stringify(committee)}::jsonb, ${r}) AS j`);

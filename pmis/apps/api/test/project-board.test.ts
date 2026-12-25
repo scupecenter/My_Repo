@@ -28,6 +28,9 @@ describe("optional Project Board over steering_committees (99950)", () => {
     expect(boardScopeErrors({ id: "x", scope_kind: "portfolio", enabled: true })).toContain("portfolio_committee_needs_portfolio");
     expect(boardScopeErrors({ id: "x", scope_kind: "party", enabled: true })).toContain("party_committee_needs_party");
     expect(boardScopeErrors({ id: "x", scope_kind: "global", enabled: true })).toEqual([]);
+    // A legacy committee carries the default scope_kind "project" with no
+    // project and no parent: it is not a board and stays valid as before.
+    expect(boardScopeErrors({ id: "x", scope_kind: "project", enabled: true })).toEqual([]);
     const chain = [board(), { id: "s1", scope_kind: "global" as const, parent_committee_id: "b1", enabled: true }];
     expect(boardParentCycle(chain, "b1", "s1")).toBe(true);
     expect(boardParentCycle(chain, "s1", null)).toBe(false);
@@ -45,6 +48,8 @@ describe("optional Project Board over steering_committees (99950)", () => {
     expect(boardSeatErrors("project", true, seats.slice(1))).toContain("project_board_needs_executive");
     expect(boardSeatErrors("project", false, [])).toEqual([]);
     expect(boardSeatErrors("global", true, [{ user_id: "u1", role: "chair" }])).toEqual([]);
+    // The same legacy committee needs no executive seat until it is a board.
+    expect(boardSeatErrors("project", true, [{ user_id: "u1", role: "chair" }], false)).toEqual([]);
     // Members are chosen by user_id only; project-role suggestion is a filter.
     const candidates = [
       { user_id: "u1", project_role: "sponsor" }, { user_id: "u2", project_role: "vendor lead" },
