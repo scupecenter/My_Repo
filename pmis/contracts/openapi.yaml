@@ -1332,6 +1332,101 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/readiness/assessments:
+    post:
+      tags: [registers]
+      operationId: recordOmReadinessAssessment
+      summary: Record a readiness assessment and open Hypercare on Go (0.15.999728)
+      description: |
+        0.15.999728. Operational Readiness Go/Conditional Go/No-Go gate, Hypercare window and SLA clock P1-P4, folded into this carrier from #4465; Settings om.readiness governs, internal users only (external guests refused), FORCE RLS doors, AI can_execute=false.
+      x-db-path: om_readiness_record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/readiness/hypercare/exit:
+    post:
+      tags: [registers]
+      operationId: exitOmHypercare
+      summary: Exit or extend a Hypercare window against exit criteria (0.15.999728)
+      description: |
+        0.15.999728. Operational Readiness Go/Conditional Go/No-Go gate, Hypercare window and SLA clock P1-P4, folded into this carrier from #4465; Settings om.readiness governs, internal users only (external guests refused), FORCE RLS doors, AI can_execute=false.
+      x-db-path: om_hypercare_exit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/sla/measurements:
+    post:
+      tags: [registers]
+      operationId: recordOmSlaMeasurement
+      summary: Record an SLA clock measurement P1-P4 (0.15.999728)
+      description: |
+        0.15.999728. Operational Readiness Go/Conditional Go/No-Go gate, Hypercare window and SLA clock P1-P4, folded into this carrier from #4465; Settings om.readiness governs, internal users only (external guests refused), FORCE RLS doors, AI can_execute=false.
+      x-db-path: om_sla_record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/readiness/indicators:
+    get:
+      tags: [registers]
+      operationId: getOmReadinessIndicators
+      summary: Readiness and SLA indicators (0.15.999728)
+      description: |
+        0.15.999728. Operational Readiness indicators by region and period, folded into this carrier from #4465; Settings om.readiness governs, internal users only, FORCE RLS doors, AI can_execute=false. Every ratio is NULL when N=0.
+      x-db-path: om_readiness_json
+      parameters:
+        - {name: region_id, in: query, required: false, schema: {type: integer, minimum: 1}}
+        - {name: from, in: query, required: false, schema: {type: string, format: date}}
+        - {name: to, in: query, required: false, schema: {type: string, format: date}}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /integrations/erp/status:
     get:
       tags: [settings]

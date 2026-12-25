@@ -45,6 +45,8 @@ import { WarehouseLotsController } from './warehouse/warehouse-lots.controller';
 import { QrLabelsController } from './settings/qr-labels.controller'; // 999685 QR labels (item 178)
 import { WarehouseLotsService } from './warehouse/warehouse-lots.service';
 import { QrLabelsService } from './qr/qr-labels.service'; // 999685
+import { OmReadinessController } from './om/om-readiness.controller'; // 999728 readiness/SLA
+import { OmReadinessService } from './om/om-readiness.service'; // 999728
 import { MaterialsFlowService } from './warehouse/materials-flow.service';
 import { WarehouseConfigService } from './warehouse/warehouse-config.service';
 import { ImportService } from './templates/import.service';
@@ -545,6 +547,7 @@ export function appModuleFor(config: AppConfig) {
       PublicIntakeController,
       WarehouseLotsController, // 3822 (own line)
       QrLabelsController, // 999685 QR labels (own line)
+      OmReadinessController, // 999728 readiness/SLA (own line)
       // 0.15.2771 (own line)
       MeetingCarryController, // 0.15.6021 (own line)
       InvitationsController, PublicInvitationsController, // 0091: before UsersController, so /users/invitations is not read as /users/{user_id}
@@ -687,6 +690,7 @@ GuestAccessController,
       MailboxService, // 2200 (0.15.75, M5): the Mail section (own line)
       WarehouseLotsService, // 3822 (own line)
       QrLabelsService, // 999685 QR labels (own line)
+      OmReadinessService, // 999728 readiness/SLA (own line)
       CustomRegistersService,
       IntakeFormsService,
       PublicIntakeService,
