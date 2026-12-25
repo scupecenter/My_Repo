@@ -7,6 +7,7 @@ import { superDb } from './helpers';
 import { makeSite } from './wf-helpers';
 import {
   CHAIN_SETTINGS_DEFAULT, chainDedupe, chainSettingsProblem, dlpMayClose,
+  handoverGateReasons, lessonsGeneratedOnWarrantyApproved,
   meetingTaskDecision, warrantyMayOpen, type ChainSettings,
 } from '../src/jobs/meeting-handover-chain.rules';
 
@@ -249,5 +250,34 @@ describe('meeting/handover chain in the database (999993)', () => {
       `SELECT count(*)::int AS n FROM record_links WHERE link_type = 'handover_chain'
         AND (from_id = $1 OR to_id = $1)`, [handoverId])).rows[0].n;
     expect(links).toBeGreaterThanOrEqual(1);
+  });
+
+  it('folded #4446: Handover gate reasons and mandatory lessons', () => {
+    const on = structuredClone(CHAIN_SETTINGS_DEFAULT);
+    on.enabled = true;
+    const facts = {
+      handover_approved: true, om_acceptance_date: '2027-01-01',
+      hoto_package_actual_date: '2027-01-02', as_built_approved: true,
+      lessons_exists: false, lessons_approved: false,
+    };
+    expect(handoverGateReasons(on, facts)).toEqual([]);
+    expect(handoverGateReasons(on, { ...facts, om_acceptance_date: null }))
+      .toContain('om_acceptance_date_missing');
+    expect(handoverGateReasons(on, { ...facts, om_checklist: 'N/A', na_reason: '' }))
+      .toContain('om_na_reason_missing');
+    expect(handoverGateReasons(on, { ...facts, open_critical_ncr: true }))
+      .toContain('open_critical_ncr');
+    const off = structuredClone(on);
+    off.handover_chain.block_on_open_critical_ncr = false;
+    expect(handoverGateReasons(off, { ...facts, open_critical_ncr: true })).toEqual([]);
+    // Mandatory lessons cannot be switched off.
+    const noGen = structuredClone(on);
+    noGen.handover_chain.generate_lessons_on_warranty_approved = false;
+    expect(lessonsGeneratedOnWarrantyApproved(noGen)).toBe(true);
+    noGen.handover_chain.lessons_mandatory = false;
+    expect(lessonsGeneratedOnWarrantyApproved(noGen)).toBe(false);
+    expect(migration).toContain('handover_chain_blocked');
+    expect(migration).toContain('open_critical_ncr');
+    expect(migration).toContain('lessons_mandatory');
   });
 });

@@ -88,7 +88,7 @@ let GOVERNANCE = {
 let CHAIN = {
   enabled: false, version: 0,
   meeting_actions: { enabled: true, create_task_on_confirm: true, create_task_on_manual_add: true, register_meetings_enabled: true, task_def_code: null as string | null, require_owner: true, require_due: false, default_due_days: 7, missing_owner_policy: 'escalate', missing_due_policy: 'default', missing_site_policy: 'escalate', notify_owner: true, notify_organizer_on_escalation: true },
-  handover_chain: { enabled: true, generate_as_built_on_handover_approved: true, generate_warranty_on_as_built_approved: true, generate_lessons_on_warranty_approved: true, generate_lessons_on_dlp_close: false, require_handover_complete_before_warranty: true, handover_requires_om_acceptance: true, handover_requires_hoto: true, require_as_built_approved_before_warranty: true, require_lessons_before_dlp_close: true, lessons_must_be_approved: true, warranty_months: 12, warranty_start_basis: 'PAC' },
+  handover_chain: { enabled: true, generate_as_built_on_handover_approved: true, generate_warranty_on_as_built_approved: true, generate_lessons_on_warranty_approved: true, generate_lessons_on_dlp_close: false, require_handover_complete_before_warranty: true, handover_requires_om_acceptance: true, handover_requires_hoto: true, require_as_built_approved_before_warranty: true, require_lessons_before_dlp_close: true, lessons_must_be_approved: true, lessons_mandatory: true, block_on_open_critical_ncr: true, warranty_months: 12, warranty_start_basis: 'PAC' },
   health: { pending: 0, dead: 0, done: 0 },
 };
 export const AUTOMATION_CATALOGUE = {

@@ -31,6 +31,8 @@ export interface HandoverChainSettings {
   require_as_built_approved_before_warranty: boolean;
   require_lessons_before_dlp_close: boolean;
   lessons_must_be_approved: boolean;
+  lessons_mandatory: boolean;
+  block_on_open_critical_ncr: boolean;
   warranty_months: number;
   warranty_start_basis: 'PAC' | 'Install' | 'OnAir';
 }

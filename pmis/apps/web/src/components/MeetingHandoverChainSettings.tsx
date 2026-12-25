@@ -84,6 +84,10 @@ export function MeetingHandoverChainSettings() {
           (v) => setHc({ require_lessons_before_dlp_close: v }), 'chain-gate-lessons')}
         {check(t('automation.chain_lessons_approved'), hc.lessons_must_be_approved,
           (v) => setHc({ lessons_must_be_approved: v }), 'chain-lessons-approved')}
+        {check(t('automation.chain_lessons_mandatory'), hc.lessons_mandatory,
+          (v) => setHc({ lessons_mandatory: v }), 'chain-lessons-mandatory')}
+        {check(t('automation.chain_block_critical_ncr'), hc.block_on_open_critical_ncr,
+          (v) => setHc({ block_on_open_critical_ncr: v }), 'chain-block-critical-ncr')}
       </div>
       <div className="grid gap-3 md:grid-cols-3">
         <label className="text-sm">

@@ -16503,6 +16503,8 @@
     "chain_gate_as_built": "بوابة: اعتماد As-Built قبل الضمان",
     "chain_gate_lessons": "بوابة: Lessons قبل إغلاق DLP",
     "chain_lessons_approved": "يجب اعتماد Lessons",
+    "chain_lessons_mandatory": "الدروس إلزامية (لا يمكن إيقافها)",
+    "chain_block_critical_ncr": "منع توليد As-Built عند وجود NCR حرج مفتوح",
     "chain_task_def": "رمز تعريف المهمة",
     "chain_default_due": "أيام الاستحقاق الافتراضية",
     "chain_warranty_months": "أشهر الضمان",

@@ -42,6 +42,24 @@
 -- the existing outbox retry/backoff/dead-letter settings; a trigger also
 -- drains immediately in its own transaction, so the normal path is instant
 -- and a failure stays visible in the Outbox instead of failing the user.
+-- FOLDED from the duplicate handover carrier #4446 (999712; this carrier
+-- is the survivor for gap 5, #4446 closes only after this merges with a
+-- 100% no-loss proof): the Handover gate at As-Built generation (required
+-- O&M/HOTO dates per settings, om_checklist N/A needs its reason, and an
+-- open critical NCR for the site blocks generation while
+-- block_on_open_critical_ncr is on -- a failed gate generates nothing and
+-- is audited + escalated as handover_chain_blocked with the reasons, the
+-- approval itself is never blocked); lessons_mandatory (default on:
+-- while on, the Lessons draft is generated at warranty approval even if
+-- generate_lessons_on_warranty_approved was switched off); warranty
+-- prefill completed (PAC start from the linked handover O&M or HOTO
+-- date, end_date from months, claim_status, remark); lessons prefill
+-- (Quality category, description, readiness/handover link); reuse of
+-- the one-per-site As-Built record, linked back; tpl_sync_all after the
+-- link declarations. #4446's register-rules settings object and
+-- always-on generation are superseded by this carrier's complete
+-- automation.meeting_handover_chain settings (OFF by default,
+-- activation only) and its readiness_record_id link naming.
 -- SECURITY. Every door is SECURITY DEFINER owned by pmis_definer with
 -- EXECUTE only where named; internal handlers are never granted to the app
 -- role. A non-participant / user without the register rights sees nothing:
@@ -55,14 +73,14 @@ SELECT set_config('app.region_ids', '*', true);
 -- ---------------------------------------------------------------------------
 INSERT INTO public.settings (key, value, description, updated_at) VALUES
   ('automation.meeting_handover_chain',
-   '{"enabled": false, "version": 0, "meeting_actions": {"enabled": true, "create_task_on_confirm": true, "create_task_on_manual_add": true, "register_meetings_enabled": true, "task_def_code": null, "require_owner": true, "require_due": false, "default_due_days": 7, "missing_owner_policy": "escalate", "missing_due_policy": "default", "missing_site_policy": "escalate", "notify_owner": true, "notify_organizer_on_escalation": true}, "handover_chain": {"enabled": true, "generate_as_built_on_handover_approved": true, "generate_warranty_on_as_built_approved": true, "generate_lessons_on_warranty_approved": true, "generate_lessons_on_dlp_close": false, "require_handover_complete_before_warranty": true, "handover_requires_om_acceptance": true, "handover_requires_hoto": true, "require_as_built_approved_before_warranty": true, "require_lessons_before_dlp_close": true, "lessons_must_be_approved": true, "warranty_months": 12, "warranty_start_basis": "PAC"}}'::jsonb,
+   '{"enabled": false, "version": 0, "meeting_actions": {"enabled": true, "create_task_on_confirm": true, "create_task_on_manual_add": true, "register_meetings_enabled": true, "task_def_code": null, "require_owner": true, "require_due": false, "default_due_days": 7, "missing_owner_policy": "escalate", "missing_due_policy": "default", "missing_site_policy": "escalate", "notify_owner": true, "notify_organizer_on_escalation": true}, "handover_chain": {"enabled": true, "generate_as_built_on_handover_approved": true, "generate_warranty_on_as_built_approved": true, "generate_lessons_on_warranty_approved": true, "generate_lessons_on_dlp_close": false, "require_handover_complete_before_warranty": true, "handover_requires_om_acceptance": true, "handover_requires_hoto": true, "require_as_built_approved_before_warranty": true, "require_lessons_before_dlp_close": true, "lessons_must_be_approved": true, "lessons_mandatory": true, "block_on_open_critical_ncr": true, "warranty_months": 12, "warranty_start_basis": "PAC"}}'::jsonb,
    'Meeting actions to tasks and the Readiness/Handover to As-Built to Warranty/DLP to Lessons chain (999993): OFF by default; strict gates inside once enabled.', now())
 ON CONFLICT (key) DO NOTHING;
 
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
   ('automation.meeting_handover_chain', 'automation', 'object',
-   '{"enabled": false, "version": 0, "meeting_actions": {"enabled": true, "create_task_on_confirm": true, "create_task_on_manual_add": true, "register_meetings_enabled": true, "task_def_code": null, "require_owner": true, "require_due": false, "default_due_days": 7, "missing_owner_policy": "escalate", "missing_due_policy": "default", "missing_site_policy": "escalate", "notify_owner": true, "notify_organizer_on_escalation": true}, "handover_chain": {"enabled": true, "generate_as_built_on_handover_approved": true, "generate_warranty_on_as_built_approved": true, "generate_lessons_on_warranty_approved": true, "generate_lessons_on_dlp_close": false, "require_handover_complete_before_warranty": true, "handover_requires_om_acceptance": true, "handover_requires_hoto": true, "require_as_built_approved_before_warranty": true, "require_lessons_before_dlp_close": true, "lessons_must_be_approved": true, "warranty_months": 12, "warranty_start_basis": "PAC"}}'::jsonb,
+   '{"enabled": false, "version": 0, "meeting_actions": {"enabled": true, "create_task_on_confirm": true, "create_task_on_manual_add": true, "register_meetings_enabled": true, "task_def_code": null, "require_owner": true, "require_due": false, "default_due_days": 7, "missing_owner_policy": "escalate", "missing_due_policy": "default", "missing_site_policy": "escalate", "notify_owner": true, "notify_organizer_on_escalation": true}, "handover_chain": {"enabled": true, "generate_as_built_on_handover_approved": true, "generate_warranty_on_as_built_approved": true, "generate_lessons_on_warranty_approved": true, "generate_lessons_on_dlp_close": false, "require_handover_complete_before_warranty": true, "handover_requires_om_acceptance": true, "handover_requires_hoto": true, "require_as_built_approved_before_warranty": true, "require_lessons_before_dlp_close": true, "lessons_must_be_approved": true, "lessons_mandatory": true, "block_on_open_critical_ncr": true, "warranty_months": 12, "warranty_start_basis": "PAC"}}'::jsonb,
    'admin_save_chain_settings', '/admin/settings/alerts/automation',
    'Meeting Action Items become Tasks through the one Outbox (human-confirmed only; AI proposals never execute), and Readiness/Handover generates As-Built, then Warranty/DLP, then Lessons Learned with mandatory settings-driven gates (999993). OFF by default.',
    'meeting handover chain (999993)', now(), ARRAY['global'],
@@ -79,7 +97,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
     'version', coalesce((v ->> 'version')::int, 0),
     'meeting_actions', '{"enabled": true, "create_task_on_confirm": true, "create_task_on_manual_add": true, "register_meetings_enabled": true, "task_def_code": null, "require_owner": true, "require_due": false, "default_due_days": 7, "missing_owner_policy": "escalate", "missing_due_policy": "default", "missing_site_policy": "escalate", "notify_owner": true, "notify_organizer_on_escalation": true}'::jsonb
       || coalesce(v -> 'meeting_actions', '{}'::jsonb),
-    'handover_chain', '{"enabled": true, "generate_as_built_on_handover_approved": true, "generate_warranty_on_as_built_approved": true, "generate_lessons_on_warranty_approved": true, "generate_lessons_on_dlp_close": false, "require_handover_complete_before_warranty": true, "handover_requires_om_acceptance": true, "handover_requires_hoto": true, "require_as_built_approved_before_warranty": true, "require_lessons_before_dlp_close": true, "lessons_must_be_approved": true, "warranty_months": 12, "warranty_start_basis": "PAC"}'::jsonb
+    'handover_chain', '{"enabled": true, "generate_as_built_on_handover_approved": true, "generate_warranty_on_as_built_approved": true, "generate_lessons_on_warranty_approved": true, "generate_lessons_on_dlp_close": false, "require_handover_complete_before_warranty": true, "handover_requires_om_acceptance": true, "handover_requires_hoto": true, "require_as_built_approved_before_warranty": true, "require_lessons_before_dlp_close": true, "lessons_must_be_approved": true, "lessons_mandatory": true, "block_on_open_critical_ncr": true, "warranty_months": 12, "warranty_start_basis": "PAC"}'::jsonb
       || coalesce(v -> 'handover_chain', '{}'::jsonb))
   FROM (SELECT coalesce((SELECT value FROM public.settings WHERE key = 'automation.meeting_handover_chain'), '{}'::jsonb) AS v) s
 $$;
@@ -121,7 +139,7 @@ BEGIN
         jsonb_build_object('path', '/meeting_actions/' || k, 'code', 'invalid', 'message', k || ' is true or false.'))));
     END IF;
   END LOOP;
-  FOREACH k IN ARRAY ARRAY['enabled','generate_as_built_on_handover_approved','generate_warranty_on_as_built_approved','generate_lessons_on_warranty_approved','generate_lessons_on_dlp_close','require_handover_complete_before_warranty','handover_requires_om_acceptance','handover_requires_hoto','require_as_built_approved_before_warranty','require_lessons_before_dlp_close','lessons_must_be_approved'] LOOP
+  FOREACH k IN ARRAY ARRAY['enabled','generate_as_built_on_handover_approved','generate_warranty_on_as_built_approved','generate_lessons_on_warranty_approved','generate_lessons_on_dlp_close','require_handover_complete_before_warranty','handover_requires_om_acceptance','handover_requires_hoto','require_as_built_approved_before_warranty','require_lessons_before_dlp_close','lessons_must_be_approved','lessons_mandatory','block_on_open_critical_ncr'] LOOP
     IF jsonb_typeof(hc -> k) IS DISTINCT FROM 'boolean' THEN
       PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(
         jsonb_build_object('path', '/handover_chain/' || k, 'code', 'invalid', 'message', k || ' is true or false.'))));
@@ -144,6 +162,7 @@ BEGIN
   IF (hc ->> 'require_lessons_before_dlp_close')::boolean
      AND (hc ->> 'lessons_must_be_approved')::boolean
      AND NOT (hc ->> 'generate_lessons_on_warranty_approved')::boolean
+     AND NOT coalesce((hc ->> 'lessons_mandatory')::boolean, true)
      AND (hc ->> 'generate_lessons_on_dlp_close')::boolean THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(
       jsonb_build_object('path', '/handover_chain/generate_lessons_on_dlp_close', 'code', 'invalid',
@@ -192,6 +211,8 @@ INSERT INTO public.link_types (code, name_en, name_ar, from_kind, to_kind, sourc
   ('handover_chain', 'Handover chain', 'سلسلة التسليم', 'register_record', 'register_record', 'feature_table', 60),
   ('meeting_action_task', 'Meeting action task', 'مهمة إجراء اجتماع', 'register_record', 'task', 'feature_table', 61)
 ON CONFLICT (code) DO NOTHING;
+
+SELECT public.tpl_sync_all();
 
 -- ---------------------------------------------------------------------------
 -- 3. The one Outbox: enqueue (dedupe) + chain drain (retry/dead-letter).
@@ -431,6 +452,7 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE
   cfg jsonb := public.chain_settings(); hc jsonb := cfg -> 'handover_chain';
   src public.register_records%ROWTYPE; child uuid; existing uuid; start_d date;
+  reasons text[] := ARRAY[]::text[]; months int;
 BEGIN
   -- grant-gate: internal-only chain function; never granted to the app role, called only by the chain triggers/drain/admin doors above.
   IF NOT (cfg ->> 'enabled')::boolean OR NOT (hc ->> 'enabled')::boolean THEN
@@ -450,11 +472,68 @@ BEGIN
     IF src.state <> 'approved' THEN
       RETURN jsonb_build_object('status', 'done', 'skipped', 'handover_not_approved');
     END IF;
+    -- Handover gate (folded #4446): required dates, N/A reason, and no
+    -- open critical NCR for the site. A failed gate generates nothing;
+    -- it is audited + escalated with the reasons and the approval
+    -- itself is never blocked.
+    IF (hc ->> 'handover_requires_om_acceptance')::boolean
+       AND coalesce(src.data ->> 'om_acceptance_date', '') = '' THEN
+      reasons := reasons || ARRAY['om_acceptance_date_missing'];
+    END IF;
+    IF (hc ->> 'handover_requires_hoto')::boolean
+       AND coalesce(src.data ->> 'hoto_package_actual_date', '') = '' THEN
+      reasons := reasons || ARRAY['hoto_package_date_missing'];
+    END IF;
+    IF lower(coalesce(src.data ->> 'om_checklist', '')) = 'n/a'
+       AND btrim(coalesce(src.data ->> 'na_reason', '')) = '' THEN
+      reasons := reasons || ARRAY['om_na_reason_missing'];
+    END IF;
+    IF coalesce((hc ->> 'block_on_open_critical_ncr')::boolean, true)
+       AND EXISTS (SELECT 1 FROM public.register_records q
+                    WHERE q.register_key = 'quality' AND q.record_type = 'ncr'
+                      AND q.site_id = src.site_id AND q.state <> 'voided'
+                      AND lower(coalesce(q.data ->> 'severity', '')) = 'critical'
+                      AND lower(coalesce(q.data ->> 'ncr_status', 'open'))
+                            NOT IN ('closed', 'verified', 'cancelled')
+                      AND NOT EXISTS (SELECT 1 FROM public.register_records n
+                                       WHERE n.entity_id = q.entity_id
+                                         AND n.version_no > q.version_no)) THEN
+      reasons := reasons || ARRAY['open_critical_ncr'];
+    END IF;
+    IF cardinality(reasons) > 0 THEN
+      INSERT INTO public.audit_log (action, entity_type, entity_id, after, reason)
+      VALUES ('handover_chain_blocked', 'register_record', src.entity_id::text,
+              jsonb_build_object('register_key', src.register_key,
+                'site_id', src.site_id, 'reasons', to_jsonb(reasons),
+                'can_execute', false),
+              'Handover gate refused As-Built generation (migration 999993).');
+      PERFORM public.chain_escalate('handover_chain', p_subject,
+        'As-Built was not generated: the Handover gate refused (' ||
+          array_to_string(reasons, ', ') || ').',
+        ARRAY[src.created_by]);
+      RETURN jsonb_build_object('status', 'done', 'blocked', 'handover_gate',
+        'reasons', to_jsonb(reasons));
+    END IF;
     SELECT r.entity_id INTO existing FROM public.register_records r
      WHERE r.register_key = 'as_built' AND r.site_id = src.site_id AND r.state <> 'voided'
        AND (r.data ->> 'readiness_record_id' = src.entity_id::text
             OR src.data ->> 'as_built_id' = r.entity_id::text)
      ORDER BY r.version_no DESC LIMIT 1;
+    IF existing IS NULL THEN
+      -- Reuse/link the one-per-site As-Built record (folded #4446).
+      SELECT r.entity_id INTO existing FROM public.register_records r
+       WHERE r.register_key = 'as_built' AND r.site_id = src.site_id
+         AND r.state <> 'voided' AND r.is_current
+       ORDER BY r.created_at LIMIT 1;
+      IF existing IS NOT NULL THEN
+        UPDATE public.register_records
+           SET data = coalesce(data, '{}'::jsonb)
+                      || jsonb_build_object('readiness_record_id', src.entity_id::text),
+               updated_at = now()
+         WHERE entity_id = existing AND is_current AND state = 'entry'
+           AND coalesce(data ->> 'readiness_record_id', '') = '';
+      END IF;
+    END IF;
     child := coalesce(existing, public.chain_ensure_record('as_built', src.site_id, src.region_id,
       jsonb_build_object('readiness_record_id', src.entity_id::text),
       'handover:' || src.entity_id::text || ':as_built', src.entity_id));
@@ -479,17 +558,24 @@ BEGIN
      WHERE r.register_key = 'warranty_dlp' AND r.site_id = src.site_id AND r.state <> 'voided'
        AND r.data ->> 'as_built_record_id' = src.entity_id::text
      ORDER BY r.version_no DESC LIMIT 1;
-    SELECT coalesce(nullif(r.data ->> 'om_acceptance_date', '')::date, src.approved_at::date, public.cal_today())
+    SELECT coalesce(nullif(r.data ->> 'om_acceptance_date', '')::date,
+                    nullif(r.data ->> 'hoto_package_actual_date', '')::date,
+                    src.approved_at::date, public.cal_today())
       INTO start_d FROM public.register_records r
      WHERE r.register_key = 'readiness_handover' AND r.site_id = src.site_id
        AND r.is_current AND r.state = 'approved' LIMIT 1;
+    start_d := coalesce(start_d, public.cal_today());
+    months := least(greatest(coalesce((hc ->> 'warranty_months')::int, 12), 1), 240);
     child := coalesce(existing, public.chain_ensure_record('warranty_dlp', src.site_id, src.region_id,
       jsonb_build_object('warranty_kind', 'SiteDlp',
         'start_basis', hc ->> 'warranty_start_basis',
-        'start_date', coalesce(start_d, public.cal_today())::text,
-        'months', coalesce((hc ->> 'warranty_months')::int, 12),
+        'start_date', start_d::text,
+        'months', months,
+        'end_date', (start_d + make_interval(months => months))::date::text,
+        'claim_status', 'None',
         'as_built_record_id', src.entity_id::text,
-        'readiness_record_id', src.data ->> 'readiness_record_id'),
+        'readiness_record_id', src.data ->> 'readiness_record_id',
+        'remark', 'Generated from the approved As-Built record (handover chain 999993).'),
       'as_built:' || src.entity_id::text || ':warranty_dlp', src.entity_id));
     PERFORM public.chain_link(src.entity_id, child, 'as_built->warranty_dlp');
     RETURN jsonb_build_object('status', 'done', 'warranty_entity_id', child,
@@ -497,7 +583,11 @@ BEGIN
 
   ELSIF p_event IN ('warranty_approved', 'dlp_closed') AND src.register_key = 'warranty_dlp' THEN
     IF p_event = 'warranty_approved'
-       AND NOT (hc ->> 'generate_lessons_on_warranty_approved')::boolean THEN
+       AND NOT (hc ->> 'generate_lessons_on_warranty_approved')::boolean
+       AND NOT coalesce((hc ->> 'lessons_mandatory')::boolean, true) THEN
+      -- Mandatory lessons (folded #4446): while lessons_mandatory is on,
+      -- generate_lessons_on_warranty_approved=false cannot switch the
+      -- draft off.
       RETURN jsonb_build_object('status', 'done', 'skipped', 'generate_lessons_off');
     END IF;
     IF p_event = 'dlp_closed'
@@ -510,10 +600,11 @@ BEGIN
      ORDER BY r.version_no DESC LIMIT 1;
     child := coalesce(existing, public.chain_ensure_record('lessons_learned', src.site_id, src.region_id,
       jsonb_build_object('lesson_date', public.cal_today()::text,
-        'title', 'Lessons from warranty / DLP',
-        'category', 'Other',
-        'source', 'Warranty / DLP chain',
-        'lesson', 'To be completed by the responsible team before DLP closure.',
+        'title', 'Lessons from handover, as-built and warranty/DLP',
+        'category', 'Quality',
+        'source', 'handover_chain',
+        'description', 'Mandatory lessons draft generated when the Warranty/DLP record was approved; complete what happened, the lesson and the recommendation before approval.',
+        'lesson', 'To be completed by the lesson owner.',
         'warranty_record_id', src.entity_id::text,
         'readiness_record_id', src.data ->> 'readiness_record_id'),
       'warranty:' || src.entity_id::text || ':lessons_learned', src.entity_id));

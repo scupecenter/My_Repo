@@ -16503,6 +16503,8 @@
     "chain_gate_as_built": "Gate: As-Built approved before Warranty",
     "chain_gate_lessons": "Gate: Lessons before DLP close",
     "chain_lessons_approved": "Lessons must be approved",
+    "chain_lessons_mandatory": "Lessons are mandatory (cannot be switched off)",
+    "chain_block_critical_ncr": "Block As-Built generation on open critical NCR",
     "chain_task_def": "Task definition code",
     "chain_default_due": "Default due days",
     "chain_warranty_months": "Warranty months",

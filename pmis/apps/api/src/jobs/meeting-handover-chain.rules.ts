@@ -44,6 +44,12 @@ export interface HandoverChainSettings {
   require_as_built_approved_before_warranty: boolean;
   require_lessons_before_dlp_close: boolean;
   lessons_must_be_approved: boolean;
+  /** Folded #4446: while on, the Lessons draft is generated at warranty
+   * approval even if generate_lessons_on_warranty_approved is off. */
+  lessons_mandatory: boolean;
+  /** Folded #4446: an open critical NCR for the site blocks As-Built
+   * generation at the Handover gate. */
+  block_on_open_critical_ncr: boolean;
   warranty_months: number;
   warranty_start_basis: 'PAC' | 'Install' | 'OnAir';
 }
@@ -86,6 +92,8 @@ export const CHAIN_SETTINGS_DEFAULT: ChainSettings = {
     require_as_built_approved_before_warranty: true,
     require_lessons_before_dlp_close: true,
     lessons_must_be_approved: true,
+    lessons_mandatory: true,
+    block_on_open_critical_ncr: true,
     warranty_months: 12,
     warranty_start_basis: 'PAC',
   },
@@ -154,6 +162,38 @@ export interface HandoverFacts {
   as_built_approved: boolean;
   lessons_exists: boolean;
   lessons_approved: boolean;
+  /** Folded #4446 Handover-gate facts. */
+  om_checklist?: string | null;
+  na_reason?: string | null;
+  open_critical_ncr?: boolean;
+}
+
+/** Handover gate (folded #4446): reasons As-Built generation is refused
+ * for an approved handover; empty means the gate passes. The approval
+ * itself is never blocked. */
+export function handoverGateReasons(settings: ChainSettings, facts: HandoverFacts): string[] {
+  const hc = settings.handover_chain;
+  const reasons: string[] = [];
+  if (hc.handover_requires_om_acceptance && !facts.om_acceptance_date) {
+    reasons.push('om_acceptance_date_missing');
+  }
+  if (hc.handover_requires_hoto && !facts.hoto_package_actual_date) {
+    reasons.push('hoto_package_date_missing');
+  }
+  if ((facts.om_checklist ?? '').trim().toLowerCase() === 'n/a' && !facts.na_reason?.trim()) {
+    reasons.push('om_na_reason_missing');
+  }
+  if (hc.block_on_open_critical_ncr && facts.open_critical_ncr) {
+    reasons.push('open_critical_ncr');
+  }
+  return reasons;
+}
+
+/** Lessons draft at warranty approval: mandatory lessons cannot be
+ * switched off by generate_lessons_on_warranty_approved (folded #4446). */
+export function lessonsGeneratedOnWarrantyApproved(settings: ChainSettings): boolean {
+  const hc = settings.handover_chain;
+  return hc.generate_lessons_on_warranty_approved || hc.lessons_mandatory;
 }
 
 export function handoverComplete(settings: ChainSettings, facts: HandoverFacts): boolean {
@@ -202,6 +242,7 @@ export function chainSettingsProblem(settings: ChainSettings): string | null {
     hc.require_lessons_before_dlp_close &&
     hc.lessons_must_be_approved &&
     !hc.generate_lessons_on_warranty_approved &&
+    !hc.lessons_mandatory &&
     hc.generate_lessons_on_dlp_close
   ) {
     return 'Approved lessons are required before DLP close, so lessons must be generated at warranty approval, not only at close.';

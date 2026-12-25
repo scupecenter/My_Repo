@@ -243,6 +243,7 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> {
         handover_requires_om_acceptance: bool, handover_requires_hoto: bool,
         require_as_built_approved_before_warranty: bool,
         require_lessons_before_dlp_close: bool, lessons_must_be_approved: bool,
+        lessons_mandatory: bool, block_on_open_critical_ncr: bool,
         warranty_months: z.number().int().min(1).max(240),
         warranty_start_basis: z.enum(['PAC', 'Install', 'OnAir']),
       }).strict(),
