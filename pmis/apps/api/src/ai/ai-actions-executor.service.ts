@@ -111,6 +111,12 @@ export class AiActionsExecutorService implements OnApplicationBootstrap {
     if (registryRefusal || claim.has_ai_write !== true) {
       return this.release(proposalId, registryRefusal ?? "ai.write permission no longer held");
     }
+    // Proposal-only hard stop: Impact Evaluation / Risk Review /
+    // Governance Memo can never execute, whatever a stored row claims.
+    if (entry?.proposal_only) {
+      return this.release(proposalId,
+        "proposal-only capability (can_execute=false) never executes");
+    }
     // Recheck 3: kill switch / mode / caps / env lock at execution time.
     const settings = normalizeAiActionsSettings(claim.settings as Record<string, unknown>);
     const decision = resolveAiActionMode({

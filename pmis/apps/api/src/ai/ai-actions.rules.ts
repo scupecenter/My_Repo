@@ -102,6 +102,43 @@ export const AI_ACTION_PAYLOAD_SCHEMAS = {
   // Medium, confirm-only: an internal notification DRAFT. Sending is a
   // separate human act through the existing notification door; this
   // capability can never send, and never to an external party.
+  // Proposal-only (hard): Impact Evaluation of one change_control record.
+  // The output is a cited proposal for a human/CCB to settle; it can never
+  // be confirmed into execution, auto-run, or write any register/engine.
+  "change_control.impact_evaluation": z.object({
+    change_record_id: uuid,
+    title: shortText,
+    summary: longText,
+    impact_areas: z.array(z.enum(["scope", "schedule", "cost", "quality", "risk", "resources", "stakeholders"])).min(1).max(7),
+    deterministic_inputs: z.array(z.object({
+      source: shortText,
+      value: z.string().trim().min(1).max(500),
+    }).strict()).max(50).optional(),
+  }).strict(),
+  // Proposal-only (hard): Risk Review of one change_control record, cited
+  // from the risks/change_control registers and the deterministic engine.
+  "change_control.risk_review": z.object({
+    change_record_id: uuid,
+    title: shortText,
+    summary: longText,
+    risk_record_ids: z.array(uuid).max(50).optional(),
+    deterministic_inputs: z.array(z.object({
+      source: shortText,
+      value: z.string().trim().min(1).max(500),
+    }).strict()).max(50).optional(),
+  }).strict(),
+  // Proposal-only (hard): Governance Memo for one change_control record,
+  // addressed to the human governance body; never a decision, never sent.
+  "change_control.governance_memo": z.object({
+    change_record_id: uuid,
+    title: shortText,
+    body: longText,
+    audience: z.enum(["ccb", "steering_committee", "project_board"]).optional(),
+    deterministic_inputs: z.array(z.object({
+      source: shortText,
+      value: z.string().trim().min(1).max(500),
+    }).strict()).max(50).optional(),
+  }).strict(),
   "notification.send_internal_draft": z.object({
     title: shortText,
     body: longText,
@@ -116,8 +153,15 @@ export const AI_ACTION_CAPABILITIES = Object.keys(
 
 export interface AiActionRegistryEntry {
   capability: AiActionCapability;
+  /** Display name as named in the product/governance catalogue. */
+  label: string;
   risk: AiActionRisk;
   reversible: boolean;
+  /** Hard: the AI can never execute (HITL); no setting flips this. */
+  can_execute: false;
+  /** Hard proposal-only: suggest_only is the ceiling -- confirm/auto are
+   * clamped/refused at the rules, service, executor and DB layers. */
+  proposal_only: boolean;
   /** The capability-registry layer/capability pair (ai-governance.ts) this
    * action rides on; checked with capabilityRegistryRefusal at entry. */
   registry_layer: string;
@@ -127,18 +171,32 @@ export interface AiActionRegistryEntry {
 }
 
 export const AI_ACTION_REGISTRY: readonly AiActionRegistryEntry[] = [
-  { capability: "ticket.classify", risk: "low", reversible: true, registry_layer: "registers", registry_capability: "issues_review", undo: "compensating" },
-  { capability: "record.add_tag", risk: "low", reversible: true, registry_layer: "registers", registry_capability: "issues_review", undo: "compensating" },
-  { capability: "draft.save_internal", risk: "low", reversible: true, registry_layer: "project", registry_capability: "project_draft", undo: "compensating" },
-  { capability: "reminder.create_self", risk: "low", reversible: true, registry_layer: "mobile_connect", registry_capability: "connect_ask", undo: "compensating" },
-  { capability: "task.create_draft", risk: "medium", reversible: true, registry_layer: "project", registry_capability: "project_draft", undo: "compensating" },
-  { capability: "change_control.create_draft", risk: "medium", reversible: true, registry_layer: "steering", registry_capability: "change_control_draft", undo: "compensating" },
-  { capability: "meeting.extract_action_items", risk: "medium", reversible: true, registry_layer: "registers", registry_capability: "meetings_review", undo: "compensating" },
-  { capability: "notification.send_internal_draft", risk: "medium", reversible: true, registry_layer: "mobile_connect", registry_capability: "connect_ask", undo: "compensating" },
+  { capability: "ticket.classify", label: "ticket.classify", risk: "low", reversible: true, can_execute: false, proposal_only: false, registry_layer: "registers", registry_capability: "issues_review", undo: "compensating" },
+  { capability: "record.add_tag", label: "record.add_tag", risk: "low", reversible: true, can_execute: false, proposal_only: false, registry_layer: "registers", registry_capability: "issues_review", undo: "compensating" },
+  { capability: "draft.save_internal", label: "draft.save_internal", risk: "low", reversible: true, can_execute: false, proposal_only: false, registry_layer: "project", registry_capability: "project_draft", undo: "compensating" },
+  { capability: "reminder.create_self", label: "reminder.create_self", risk: "low", reversible: true, can_execute: false, proposal_only: false, registry_layer: "mobile_connect", registry_capability: "connect_ask", undo: "compensating" },
+  { capability: "task.create_draft", label: "task.create_draft", risk: "medium", reversible: true, can_execute: false, proposal_only: false, registry_layer: "project", registry_capability: "project_draft", undo: "compensating" },
+  { capability: "change_control.create_draft", label: "change_control.create_draft", risk: "medium", reversible: true, can_execute: false, proposal_only: false, registry_layer: "steering", registry_capability: "change_control_draft", undo: "compensating" },
+  // change_control AI review capabilities, by their governance names.
+  // Proposal-only hard, can_execute=false hard, citations mandatory at the
+  // service door, no direct execution and no parallel engine/table: the
+  // proposal rides the existing governed-action store and cites the
+  // change_control/risks registers and the deterministic engine outputs.
+  { capability: "change_control.impact_evaluation", label: "Impact Evaluation", risk: "medium", reversible: false, can_execute: false, proposal_only: true, registry_layer: "registers", registry_capability: "change_control_review", undo: "none" },
+  { capability: "change_control.risk_review", label: "Risk Review", risk: "medium", reversible: false, can_execute: false, proposal_only: true, registry_layer: "registers", registry_capability: "change_control_review", undo: "none" },
+  { capability: "change_control.governance_memo", label: "Governance Memo", risk: "medium", reversible: false, can_execute: false, proposal_only: true, registry_layer: "registers", registry_capability: "change_control_review", undo: "none" },
+  { capability: "meeting.extract_action_items", label: "meeting.extract_action_items", risk: "medium", reversible: true, can_execute: false, proposal_only: false, registry_layer: "registers", registry_capability: "meetings_review", undo: "compensating" },
+  { capability: "notification.send_internal_draft", label: "notification.send_internal_draft", risk: "medium", reversible: true, can_execute: false, proposal_only: false, registry_layer: "mobile_connect", registry_capability: "connect_ask", undo: "compensating" },
 ] as const;
 
 export const aiActionEntry = (capability: string): AiActionRegistryEntry | null =>
   AI_ACTION_REGISTRY.find((e) => e.capability === capability) ?? null;
+
+/** The hard proposal-only capabilities (change_control Impact Evaluation,
+ * Risk Review, Governance Memo): suggest_only ceiling, citations required,
+ * confirm/auto/execute refused at every layer. */
+export const AI_ACTION_PROPOSAL_ONLY: readonly AiActionCapability[] =
+  AI_ACTION_REGISTRY.filter((e) => e.proposal_only).map((e) => e.capability);
 
 /**
  * Hard-deny list. Any proposal whose capability, target register or payload
@@ -167,6 +225,7 @@ export const AI_ACTION_HARD_DENY = {
     "financial_advance_id", "three_way_match", "role_id", "user_id_admin",
     "authority", "support_access", "updater", "delete", "bulk",
     "export", "external_recipients", "guest", "contractor_team_leader",
+    "status", "state",
   ],
 } as const;
 
@@ -258,7 +317,7 @@ export function normalizeAiActionsSettings(raw: Record<string, unknown> | null |
   const allowRaw = Array.isArray(r.auto_allowlist) ? r.auto_allowlist : [];
   const auto_allowlist = allowRaw.filter((c): c is AiActionCapability => {
     const e = typeof c === "string" ? aiActionEntry(c) : null;
-    return !!e && e.risk === "low" && e.reversible;
+    return !!e && e.risk === "low" && e.reversible && !e.proposal_only;
   });
   return {
     enabled: r.enabled === true,
@@ -321,6 +380,12 @@ export function resolveAiActionMode(input: {
   if (!input.settings.enabled) return { mode: "off", auto: false, reason: "ai.actions.enabled is false" };
   let mode: AiActionExecutionMode = input.settings.modes[input.capability] ?? "suggest_only";
   if (mode === "off") return { mode, auto: false, reason: "capability mode is off" };
+  // Proposal-only hard ceiling: confirm/auto settings are clamped to
+  // suggest_only, never widened; the proposal is for a human to settle.
+  if (entry.proposal_only) {
+    return { mode: "suggest_only", auto: false,
+      reason: "proposal-only capability (can_execute=false); suggest_only is the ceiling" };
+  }
   if (mode === "auto_low_risk" && entry.risk !== "low") {
     mode = "confirm_to_run";
     return { mode, auto: false, reason: "medium capabilities are confirm-only; auto_low_risk clamped" };
@@ -445,7 +510,8 @@ export function aiActionsSettingsView(settings: AiActionsSettings): Record<strin
     proposal_ttl_hours: settings.proposal_ttl_hours,
     undo_window_minutes: settings.undo_window_minutes,
     capabilities: AI_ACTION_REGISTRY.map((e) => ({
-      key: e.capability, label: e.capability, risk: e.risk, reversible: e.reversible,
+      key: e.capability, label: e.label, risk: e.risk, reversible: e.reversible,
+      can_execute: false, proposal_only: e.proposal_only,
     })),
   };
 }

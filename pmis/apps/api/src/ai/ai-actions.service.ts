@@ -132,6 +132,13 @@ export class AiActionsService {
     }
     const payloadDeny = aiActionHardDeny({ capability, payload, roles, guest });
     if (payloadDeny) await this.hardDeny(capability, b.project_id, payloadDeny.reason);
+    // Proposal-only change_control capabilities (Impact Evaluation, Risk
+    // Review, Governance Memo) must cite their sources: at least one
+    // citation from the registers / deterministic engine, or no proposal.
+    if (aiActionEntry(capability)?.proposal_only && !(b.citations?.length)) {
+      throw problems.validation([{ path: "/citations", code: "invalid",
+        message: `${capability} is proposal-only and requires citations from the registers/deterministic engine.` }]);
+    }
     // 5. Settings + mode. Counters are re-read by the executor claim; at
     // propose time auto eligibility uses the same resolver with the
     // counters the claim door will recompute (0 here only widens to
@@ -380,6 +387,11 @@ export class AiActionsService {
           message: `Mode ${mode} is not off|propose|confirm|auto.` });
         continue;
       }
+      if (entry.proposal_only && stored !== "off" && stored !== "suggest_only") {
+        errors.push({ path: `/modes/${cap}`, code: "invalid",
+          message: `Capability ${cap} is proposal-only (can_execute=false); confirm/auto can never be set.` });
+        continue;
+      }
       if (stored === "auto_low_risk" && !(entry.risk === "low" && entry.reversible)) {
         errors.push({ path: `/modes/${cap}`, code: "invalid",
           message: `Capability ${cap} is ${entry.risk} risk; auto is low-risk reversible only.` });
@@ -390,7 +402,7 @@ export class AiActionsService {
     const allowlist: AiActionCapability[] = [];
     for (const cap of b.auto_allowlist) {
       const entry = aiActionEntry(cap);
-      if (!entry || entry.risk !== "low" || !entry.reversible) {
+      if (!entry || entry.risk !== "low" || !entry.reversible || entry.proposal_only) {
         errors.push({ path: "/auto_allowlist", code: "invalid",
           message: `Capability ${cap} cannot be auto-allowlisted (low-risk reversible only).` });
       } else if (!allowlist.includes(entry.capability)) {

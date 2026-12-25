@@ -3,7 +3,9 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   AI_ACTION_CAPABILITIES,
+  AI_ACTION_PROPOSAL_ONLY,
   AI_ACTION_REGISTRY,
+  aiActionEntry,
   aiActionHardDeny,
   aiActionModeFromUi,
   aiActionUiMode,
@@ -36,15 +38,20 @@ describe('can_execute stays hard false', () => {
 });
 
 describe('action registry', () => {
-  it('registers exactly the 4 low + 4 medium capabilities, all reversible', () => {
+  it('registers exactly the 4 low + 4 medium + 3 proposal-only capabilities', () => {
     expect(AI_ACTION_CAPABILITIES).toEqual([
       'ticket.classify', 'record.add_tag', 'draft.save_internal', 'reminder.create_self',
       'task.create_draft', 'change_control.create_draft',
+      'change_control.impact_evaluation', 'change_control.risk_review',
+      'change_control.governance_memo',
       'meeting.extract_action_items', 'notification.send_internal_draft',
     ]);
     expect(AI_ACTION_REGISTRY.filter((e) => e.risk === 'low')).toHaveLength(4);
-    expect(AI_ACTION_REGISTRY.filter((e) => e.risk === 'medium')).toHaveLength(4);
-    for (const e of AI_ACTION_REGISTRY) expect(e.reversible).toBe(true);
+    expect(AI_ACTION_REGISTRY.filter((e) => e.risk === 'medium')).toHaveLength(7);
+    for (const e of AI_ACTION_REGISTRY) {
+      expect(e.can_execute, e.capability).toBe(false);
+      if (!e.proposal_only) expect(e.reversible, e.capability).toBe(true);
+    }
   });
 
   it('typed payloads are strict and require the ETag version where relevant', () => {
@@ -212,7 +219,7 @@ describe('integrated web contract (edit / log / settings)', () => {
     expect(view.caps).toEqual({ per_user_daily: 20, global_daily: 50, per_project_daily: 100 });
     expect(view.proposal_ttl_hours).toBe(24);
     expect(view.undo_window_minutes).toBe(60);
-    expect(view.capabilities).toHaveLength(8);
+    expect(view.capabilities).toHaveLength(11);
     expect(view.capabilities.filter((c) => c.risk === 'low')).toHaveLength(4);
     for (const cap of AI_ACTION_CAPABILITIES) expect(view.modes[cap]).toBe('propose');
   });
@@ -296,5 +303,93 @@ describe('change_control.create_draft typed fields (999695)', () => {
       expect(exec).toContain(needle);
     }
     expect(exec).not.toContain('...((p.data ?? {}) as Json)');
+  });
+});
+
+describe('change_control proposal-only: Impact Evaluation, Risk Review, Governance Memo', () => {
+  const NAMED = [
+    ['change_control.impact_evaluation', 'Impact Evaluation'],
+    ['change_control.risk_review', 'Risk Review'],
+    ['change_control.governance_memo', 'Governance Memo'],
+  ] as const;
+  const REC = '00000000-0000-4000-8000-0000000000cc';
+
+  it('registered by name, proposal-only hard, can_execute=false, no execution path', () => {
+    expect(AI_ACTION_PROPOSAL_ONLY).toEqual(NAMED.map(([cap]) => cap));
+    for (const [cap, label] of NAMED) {
+      const e = aiActionEntry(cap)!;
+      expect(e.label, cap).toBe(label);
+      expect(e.proposal_only, cap).toBe(true);
+      expect(e.can_execute, cap).toBe(false);
+      expect(e.reversible, cap).toBe(false);
+      expect(e.undo, cap).toBe('none');
+      expect(e.registry_layer, cap).toBe('registers');
+      expect(e.registry_capability, cap).toBe('change_control_review');
+      // Internal roles may propose; external parties are hard-denied.
+      expect(aiActionHardDeny({ capability: cap, roles: INTERNAL }), cap).toBeNull();
+      expect(aiActionHardDeny({ capability: cap, roles: ['contractor'] }), cap).not.toBeNull();
+      expect(aiActionHardDeny({ capability: cap, roles: INTERNAL, guest: true }), cap).not.toBeNull();
+    }
+  });
+
+  it('negative: confirm/auto settings clamp to suggest_only, never auto, never allowlisted', () => {
+    for (const [cap] of NAMED) {
+      for (const mode of ['confirm_to_run', 'auto_low_risk'] as const) {
+        const s = normalizeAiActionsSettings({ enabled: true,
+          modes: { [cap]: mode }, auto_allowlist: [cap] });
+        expect(s.auto_allowlist, cap).toEqual([]);
+        const d = resolveAiActionMode({ capability: cap, settings: s,
+          envLock: aiActionsEnvLock({}), auto_today: 0, auto_user_hour: 0 });
+        expect(d, `${cap} ${mode}`).toMatchObject({ mode: 'suggest_only', auto: false });
+        expect(d.reason).toContain('proposal-only');
+      }
+      const off = normalizeAiActionsSettings({ enabled: true, modes: { [cap]: 'off' } });
+      expect(resolveAiActionMode({ capability: cap, settings: off,
+        envLock: aiActionsEnvLock({}), auto_today: 0, auto_user_hour: 0 }).mode).toBe('off');
+    }
+  });
+
+  it('typed payloads cite deterministic inputs and refuse smuggled execution fields', () => {
+    expect(parseAiActionPayload('change_control.impact_evaluation', {
+      change_record_id: REC, title: 'Impact', summary: 'Schedule +5d per CPM.',
+      impact_areas: ['schedule', 'cost'],
+      deterministic_inputs: [{ source: 'cpm_engine', value: 'float_days=-5' }],
+    })).toMatchObject({ impact_areas: ['schedule', 'cost'] });
+    expect(parseAiActionPayload('change_control.risk_review', {
+      change_record_id: REC, title: 'Risks', summary: 'Two open high risks.',
+      risk_record_ids: [REC],
+    })).toMatchObject({ risk_record_ids: [REC] });
+    expect(parseAiActionPayload('change_control.governance_memo', {
+      change_record_id: REC, title: 'Memo', body: 'For the CCB to settle.',
+      audience: 'ccb',
+    })).toMatchObject({ audience: 'ccb' });
+    for (const [cap] of NAMED) {
+      expect(() => parseAiActionPayload(cap,
+        { change_record_id: REC, title: 'x', summary: 'y', body: 'z',
+          impact_areas: ['scope'], status: 'approved' }), cap).toThrow();
+      expect(aiActionHardDeny({ capability: cap, roles: INTERNAL,
+        payload: { approved: true } }), cap).not.toBeNull();
+    }
+  });
+
+  it('citations mandatory and confirm/execute refused at service, executor and DB layers', () => {
+    const svc = read('ai/ai-actions.service.ts');
+    expect(svc).toContain('proposal_only && !(b.citations?.length)');
+    expect(svc).toContain('requires citations from the registers/deterministic engine');
+    expect(svc).toContain('confirm/auto can never be set');
+    const exec = read('ai/ai-actions-executor.service.ts');
+    expect(exec).toContain('entry?.proposal_only');
+    expect(exec).toContain('never executes');
+    // No executor apply case exists for the three: no direct execution.
+    for (const [cap] of NAMED) expect(exec).not.toContain(`case "${cap}"`);
+    const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations',
+      '999992_ai_governed_actions', 'migration.sql'), 'utf8');
+    for (const [cap, label] of NAMED) {
+      expect(mig).toContain(`'ai.actions.modes.${cap}'`);
+      expect(mig).toContain(label);
+    }
+    expect(mig).toContain('can never be confirmed into execution');
+    expect(mig).toContain('is proposal-only and requires citations');
+    expect(mig).toContain("p_mode := 'suggest_only'; p_auto := false;");
   });
 });

@@ -148,6 +148,12 @@ VALUES
    'Medium, confirm-only: auto_low_risk is clamped to confirm_to_run.', '999992 ai governed actions', now()),
   ('ai.actions.modes.change_control.create_draft', 'ai', 'text', '"suggest_only"'::jsonb, 'admin_save_setting', '/settings/ai-actions',
    'Medium, confirm-only: auto_low_risk is clamped to confirm_to_run.', '999992 ai governed actions', now()),
+  ('ai.actions.modes.change_control.impact_evaluation', 'ai', 'text', '"suggest_only"'::jsonb, 'admin_save_setting', '/settings/ai-actions',
+   'Impact Evaluation: proposal-only hard, can_execute=false; suggest_only is the ceiling, citations required.', '999992 ai governed actions', now()),
+  ('ai.actions.modes.change_control.risk_review', 'ai', 'text', '"suggest_only"'::jsonb, 'admin_save_setting', '/settings/ai-actions',
+   'Risk Review: proposal-only hard, can_execute=false; suggest_only is the ceiling, citations required.', '999992 ai governed actions', now()),
+  ('ai.actions.modes.change_control.governance_memo', 'ai', 'text', '"suggest_only"'::jsonb, 'admin_save_setting', '/settings/ai-actions',
+   'Governance Memo: proposal-only hard, can_execute=false; suggest_only is the ceiling, citations required.', '999992 ai governed actions', now()),
   ('ai.actions.modes.meeting.extract_action_items', 'ai', 'text', '"suggest_only"'::jsonb, 'admin_save_setting', '/settings/ai-actions',
    'Medium, confirm-only: auto_low_risk is clamped to confirm_to_run.', '999992 ai governed actions', now()),
   ('ai.actions.modes.notification.send_internal_draft', 'ai', 'text', '"suggest_only"'::jsonb, 'admin_save_setting', '/settings/ai-actions',
@@ -233,6 +239,8 @@ RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE caps text[] := ARRAY['ticket.classify','record.add_tag','draft.save_internal',
   'reminder.create_self','task.create_draft','change_control.create_draft',
+  'change_control.impact_evaluation','change_control.risk_review',
+  'change_control.governance_memo',
   'meeting.extract_action_items','notification.send_internal_draft'];
   modes jsonb := '{}'::jsonb; c text;
 BEGIN
@@ -342,6 +350,12 @@ LANGUAGE sql STABLE AS $$
       WHEN 'suggest_only' THEN 'propose' WHEN 'confirm_to_run' THEN 'confirm'
       WHEN 'auto_low_risk' THEN 'auto' ELSE 'off' END,
     'auto', r.auto, 'can_execute', false,
+    'proposal_only', r.action_capability IN ('change_control.impact_evaluation', 'change_control.risk_review', 'change_control.governance_memo'),
+    'label', CASE r.action_capability
+      WHEN 'change_control.impact_evaluation' THEN 'Impact Evaluation'
+      WHEN 'change_control.risk_review' THEN 'Risk Review'
+      WHEN 'change_control.governance_memo' THEN 'Governance Memo'
+      ELSE r.action_capability END,
     'version', r.version, 'expires_at', r.expires_at, 'result', r.result,
     'error_code', r.error_code, 'error', r.error_code,
     'undo_expires_at', r.undo_expires_at, 'undo_deadline', r.undo_expires_at,
@@ -388,6 +402,17 @@ BEGIN
         jsonb_build_object('detail', 'Idempotency key was used for a different proposal.'));
     END IF;
     RETURN public.ai_action_row_json(r) || jsonb_build_object('replayed', true);
+  END IF;
+  -- Proposal-only hard (Impact Evaluation / Risk Review / Governance
+  -- Memo): suggest_only ceiling and citations mandatory, whatever the
+  -- caller or a stored setting claims. No execution path exists.
+  IF p_capability IN ('change_control.impact_evaluation', 'change_control.risk_review', 'change_control.governance_memo') THEN
+    IF jsonb_typeof(coalesce(p_citations, '[]'::jsonb)) <> 'array'
+       OR jsonb_array_length(coalesce(p_citations, '[]'::jsonb)) = 0 THEN
+      PERFORM public.wf_err('validation_failed',
+        jsonb_build_object('detail', p_capability || ' is proposal-only and requires citations from the registers/deterministic engine.'));
+    END IF;
+    p_mode := 'suggest_only'; p_auto := false;
   END IF;
   ttl := coalesce((public.ai_actions_settings_json(p_project) ->> 'proposal_ttl_hours')::int, 24);
   INSERT INTO public.ai_write_requests
@@ -438,6 +463,10 @@ BEGIN
   IF NOT FOUND OR r.action_capability IS NULL OR r.user_id <> a THEN
     PERFORM public.wf_err('action_forbidden',
       jsonb_build_object('detail', 'Proposal does not exist or is not yours.'));
+  END IF;
+  IF r.action_capability IN ('change_control.impact_evaluation', 'change_control.risk_review', 'change_control.governance_memo') THEN
+    PERFORM public.wf_err('action_forbidden',
+      jsonb_build_object('detail', r.action_capability || ' is proposal-only (can_execute=false) and can never be confirmed into execution.'));
   END IF;
   IF r.status <> 'proposed' THEN
     PERFORM public.wf_err('precondition_failed',
@@ -555,6 +584,10 @@ BEGIN
   IF NOT FOUND OR r.action_capability IS NULL OR r.user_id <> a THEN
     PERFORM public.wf_err('action_forbidden',
       jsonb_build_object('detail', 'Proposal does not exist or acting user mismatch.'));
+  END IF;
+  IF r.action_capability IN ('change_control.impact_evaluation', 'change_control.risk_review', 'change_control.governance_memo') THEN
+    PERFORM public.wf_err('action_forbidden',
+      jsonb_build_object('detail', r.action_capability || ' is proposal-only (can_execute=false) and never executes.'));
   END IF;
   IF r.status = 'applied' THEN RETURN public.ai_action_row_json(r); END IF; -- idempotent replay
   IF r.status NOT IN ('confirmed', 'auto_approved') THEN
