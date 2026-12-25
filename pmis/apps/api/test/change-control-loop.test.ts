@@ -5,6 +5,9 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, makeAdmin, makeUser, superDb } from './helpers';
 import { makeSite } from './wf-helpers';
+import {
+  DEFAULT_AUTHORITY_MATRIX, mergeAuthorityMatrix, resolveChangeAuthority,
+} from '../src/pmo-governance/authority-matrix.rules';
 
 /**
  * 999695 (gap 1 of 6): the approved change_control register record drives
@@ -251,5 +254,81 @@ describe('change_control loop (999695)', () => {
        VALUES ($1, $2, $3, $4, 'Own', 'cost', 'Own approved change.', 'approved') RETURNING id`,
       [`PCC-O${s.t}`, s.board, s.pf, s.proj])).rows[0].id as string;
     await db.query(`SELECT what_if_governance_ok($1, NULL, $2)`, [approvedOwn, scenario]);
+  });
+
+  it('folded #4447: L2 cap binds beside the matrix; resolveChangeAuthority mirrors it', async () => {
+    const matrix = mergeAuthorityMatrix({
+      enabled: true,
+      rows: DEFAULT_AUTHORITY_MATRIX.rows.map((r) => r.kind === 'change'
+        ? { ...r, max_amount: 1000, currency: 'LYD', max_schedule_days: 14, tolerance_pct: 0 }
+        : r),
+    });
+    expect(resolveChangeAuthority(matrix, { amount: 900, currency: 'LYD', l2_limit: 2000 }))
+      .toMatchObject({ change_route: 'l2', within_tolerance: true, can_execute: false });
+    const over = resolveChangeAuthority(matrix, { amount: 900, currency: 'LYD', l2_limit: 500 });
+    expect(over.change_route).toBe('steering');
+    expect(over.reasons).toContain('amount_over_l2_limit');
+
+    // In the database: amount 100 is inside the matrix (1000) but over an
+    // L2 cap of 50, so submit escalates to steering.
+    const prevLimits = (await db.query(
+      `SELECT value FROM settings WHERE key = 'approvals.limits'`)).rows[0]?.value;
+    try {
+      await db.query(
+        `INSERT INTO settings (key, value, description, updated_at)
+         VALUES ('approvals.limits', $1::jsonb, 'test', now())
+         ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+        [JSON.stringify({ version: 1, rows: [
+          { register_key: 'change_control', level: 2, max_amount: 50 }] })]);
+      const s = await setup(100);
+      const ev = (await db.query(`SELECT cc_authority_eval($1) AS j`, [s.record])).rows[0].j;
+      expect(ev.route).toBe('steering_committee');
+      expect(ev.change_route).toBe('steering');
+      expect(ev.reasons).toContain('amount_over_l2_limit');
+      expect(ev.l2_limit).toBe(50);
+      expect(ev.can_execute).toBe(false);
+      await db.query(`UPDATE register_records SET state = 'in_review' WHERE id = $1`, [s.record]);
+      const sub = await db.query(
+        `SELECT count(*)::int AS n FROM steering_submissions WHERE register_record_id = $1`,
+        [s.record]);
+      expect(sub.rows[0].n).toBe(1);
+    } finally {
+      if (prevLimits !== undefined) {
+        await db.query(`UPDATE settings SET value = $1::jsonb WHERE key = 'approvals.limits'`,
+          [JSON.stringify(prevLimits)]);
+      }
+    }
+  });
+
+  it('folded #4447: draft-only loops, dead 1155 links gone, NCR on quality/ncr', async () => {
+    const root = join(__dirname, '..', '..', '..');
+    const mig = readFileSync(join(root, 'db/sql/999695_change_control_loop.sql'), 'utf8');
+    for (const name of [
+      'pmo_change_authority_eval', 'pmo_change_steering_open(nid, p_reason)',
+      'steering_required', "'change_control.approved'", 'baseline_versions_change_draft',
+      "'final_baseline_approval', 'human'", "'can_execute', false",
+      'The latest CCB decision for this change is not this enforcement',
+      'Board, portfolio and project are fixed once the change is submitted',
+      'what_if_governance_ok(sc.change_request_id, sc.steering_decision_id, sc.id)',
+      "target_register IN ('ncr_capa', 'stakeholder_directory')",
+      "'site_leases', 'om_tickets', 'material_reconciliation'",
+    ]) expect(mig).toContain(name);
+    // draft-only: no loop supersedes or auto-approves a baseline
+    expect(mig).not.toContain("SET status = 'superseded'");
+    expect(mig).not.toMatch(/baseline_versions SET status = 'approved'/);
+    expect(mig).not.toMatch(/CREATE TABLE/i);
+    const dead = await db.query(
+      `SELECT count(*)::int AS n FROM register_links
+        WHERE target_register IN ('ncr_capa', 'stakeholder_directory')
+           OR register_key IN ('site_leases', 'om_tickets', 'material_reconciliation')`);
+    expect(dead.rows[0].n).toBe(0);
+    const ncr = await db.query(
+      `SELECT register_key, target_register, target_record_type FROM register_links
+        WHERE field_code = 'ncr_record_id' AND register_key IN ('hse_indicators', 'lessons_learned')
+        ORDER BY register_key`);
+    for (const row of ncr.rows) {
+      expect(row.target_register).toBe('quality');
+      expect(row.target_record_type).toBe('ncr');
+    }
   });
 });
