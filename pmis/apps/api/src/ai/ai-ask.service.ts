@@ -415,7 +415,7 @@ export class AiAskService {
     const noSourcedAnswer = async (
       engine: string, text: string, limit: number,
       clar: typeof clarification, proposalsEnabled: boolean,
-    ) => {
+    ): Promise<AskAnswer> => {
       await this.auditAsk(askFeatures, {
         engine, question: b.question, sources: 0,
         portfolio_id: portfolioId, ...(projectId ? { project_id: projectId } : {}),
