@@ -157,8 +157,18 @@ BEGIN
   IF p_state = 'succeeded' THEN
     UPDATE public.settings SET value = to_jsonb(p_to), updated_at = now() WHERE key = 'updater.current_version';
   END IF;
-  PERFORM public.log_audit_write('updater_' || p_state, 'updater_run', v_id::text, NULL,
-    jsonb_build_object('kind', p_kind, 'from_version', p_from, 'to_version', p_to, 'source', p_source), coalesce(nullif(btrim(p_reason), ''), 'On-prem pull updater'));
+  -- log_audit_write refuses a no-actor caller, so the token-proved host
+  -- report (updater_report job, no actor) audits as a job row directly
+  -- (the log_deployment precedent); an admin caller keeps log_audit_write.
+  IF public.app_actor() IS NOT NULL THEN
+    PERFORM public.log_audit_write('updater_' || p_state, 'updater_run', v_id::text, NULL,
+      jsonb_build_object('kind', p_kind, 'from_version', p_from, 'to_version', p_to, 'source', p_source), coalesce(nullif(btrim(p_reason), ''), 'On-prem pull updater'));
+  ELSE
+    INSERT INTO public.audit_log (action, entity_type, entity_id, after, reason, via, job_name)
+    VALUES ('updater_' || p_state, 'updater_run', v_id::text,
+      jsonb_build_object('kind', p_kind, 'from_version', p_from, 'to_version', p_to, 'source', p_source),
+      coalesce(nullif(btrim(p_reason), ''), 'On-prem pull updater'), 'job', 'updater_report');
+  END IF;
   RETURN jsonb_build_object('id', v_id, 'kind', p_kind, 'state', p_state, 'from_version', p_from, 'to_version', p_to, 'source', p_source);
 END $$;
 
