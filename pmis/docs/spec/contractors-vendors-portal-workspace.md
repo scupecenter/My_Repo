@@ -25,7 +25,11 @@ Automation (notifications through the central NotificationCenter) follows
   actual start, sees no task, document, proposal or related record, and
   withdrawing the actual start or suspending/closing the PO/WO closes the
   workspace again at once (`portal_task_visible` / `portal_order_visible`,
-  forced RLS with self policies as defence in depth). Baseline is
+  forced RLS with self policies as defence in depth). The same predicates
+  also require an active member of an active, unsuspended company while the
+  portal is on (`portal_member_gate`), so the RLS policies inherit the whole
+  gate and a suspended member/company satisfies neither the doors nor RLS
+  through a live started assignment alone. Baseline is
   read-only in the portal.
 - **Date proposals**: actual/forecast dates are proposed, never written
   directly. They enter internal approval (Contractors or Procurement edit;

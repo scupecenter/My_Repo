@@ -179,6 +179,56 @@ describe('portal isolation: company + live assignment + work actually started', 
     expect(await portalTaskIds(assigned.api)).toEqual([]);
   });
 
+
+  it('a suspended company or member, and an inactive company, close a started assignment at once', async () => {
+    await enableGateway();
+    await enablePortal();
+    const mine = await party();
+    const assigned = await acceptedUser(mine);
+    const site = await makeSite(db, 5);
+    const taskId = await makeTask(db, site, 'B1', 'open');
+    await db.query(`UPDATE task_instances SET external_party_id = $1, actual_start = CURRENT_DATE WHERE id = $2`, [mine, taskId]);
+    const orderId = (await db.query(
+      `INSERT INTO procurement_records (site_id, region_id, scope, delivery, po_wo_no, party_id, order_status)
+       VALUES ($1, $2, 'CW', 'Outsourced', $3, $4, 'In Progress') RETURNING id`,
+      [site.id, site.region, `WO-${uniq()}`, mine])).rows[0].id as string;
+    const made = await admin.api.call('post', '/external-gateway/assignments',
+      { user_id: assigned.id, procurement_record_id: orderId, reason: REASON });
+    expect(made.status).toBe(201);
+    expect(await portalTaskIds(assigned.api)).toEqual([taskId]);
+    const flushOf = async () => (await assigned.api.call('post', '/portal/offline/flush-check',
+      { actions: [{ id: 'a1', kind: 'portal_date_proposal', po_ref: orderId }] })).body.results[0];
+    expect(await flushOf()).toMatchObject({ allowed: true });
+
+    // Company suspended from the portal: the live, actually-started
+    // assignment opens nothing -- no task, no related row, no flush.
+    await db.query(
+      `INSERT INTO external_portal_companies (party_id, suspended_at, suspension_reason)
+       VALUES ($1, now(), 'isolation negative test')`, [mine]);
+    expect((await assigned.api.call('get', '/portal/tasks')).status).toBe(403);
+    expect((await assigned.api.call('get', `/portal/tasks/${taskId}/documents`)).status).toBe(403);
+    expect((await assigned.api.call('get', '/portal/related')).status).toBe(403);
+    expect(await flushOf()).toMatchObject({ allowed: false, reason: 'company_suspended' });
+    await db.query(`UPDATE external_portal_companies SET suspended_at = NULL, suspension_reason = NULL WHERE party_id = $1`, [mine]);
+    expect(await portalTaskIds(assigned.api)).toEqual([taskId]);
+
+    // Member suspended: same closure, even though the assignment is live
+    // and the work has actually started.
+    await db.query(`UPDATE external_portal_members SET status = 'suspended' WHERE user_id = $1`, [assigned.id]);
+    expect((await assigned.api.call('get', '/portal/tasks')).status).toBe(403);
+    expect((await assigned.api.call('get', '/portal/related')).status).toBe(403);
+    expect(await flushOf()).toMatchObject({ allowed: false, reason: 'member_suspended' });
+    await db.query(`UPDATE external_portal_members SET status = 'active' WHERE user_id = $1`, [assigned.id]);
+    expect(await portalTaskIds(assigned.api)).toEqual([taskId]);
+
+    // Company deactivated in the contractors register: closed, and the
+    // offline queue is refused instead of flushing into a dead company.
+    await db.query(`UPDATE external_parties SET is_active = false WHERE id = $1`, [mine]);
+    expect((await assigned.api.call('get', '/portal/tasks')).status).toBe(403);
+    expect((await assigned.api.call('get', '/portal/related')).status).toBe(403);
+    expect((await flushOf()).allowed).toBe(false);
+  });
+
   it('the portal tables are closed to the app role, with self RLS policies as defence in depth', async () => {
     const policies = await q<{ tablename: string; policyname: string }>(db,
       `SELECT tablename, policyname FROM pg_policies
@@ -188,6 +238,24 @@ describe('portal isolation: company + live assignment + work actually started', 
       'external_portal_download_links.external_portal_links_self',
       'external_portal_members.external_portal_members_self',
     ]));
+    // The self policies carry the whole isolation gate (company + live
+    // assignment + work actually started, member/company state included
+    // through portal_member_gate), never own-row alone.
+    const quals = await q<{ policyname: string; qual: string }>(db,
+      `SELECT policyname, qual FROM pg_policies
+        WHERE schemaname = 'public' AND tablename LIKE 'external_portal_%'`);
+    const qualOf = (n: string) => quals.find((p) => p.policyname === n)?.qual ?? '';
+    expect(qualOf('external_portal_proposals_self')).toContain('portal_task_visible');
+    expect(qualOf('external_portal_links_self')).toContain('portal_file_visible');
+    const gate = await q<{ def: string }>(db,
+      `SELECT pg_get_functiondef('public.portal_member_gate(uuid,uuid)'::regprocedure) AS def`);
+    expect(gate[0]!.def).toContain("m.status = 'active'");
+    expect(gate[0]!.def).toContain('p.is_active');
+    expect(gate[0]!.def).toContain('c.suspended_at IS NULL');
+    const visible = await q<{ def: string }>(db,
+      `SELECT pg_get_functiondef('public.portal_task_visible(uuid,uuid,uuid)'::regprocedure) AS def`);
+    expect(visible[0]!.def).toContain('portal_member_gate');
+    expect(visible[0]!.def).toContain('external_assignment_work_started');
     const forced = await q<{ relname: string; relforcerowsecurity: boolean }>(db,
       `SELECT relname, relforcerowsecurity FROM pg_class
         WHERE relnamespace = 'public'::regnamespace AND relname LIKE 'external_portal_%' AND relkind = 'r'`);

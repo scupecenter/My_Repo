@@ -283,6 +283,29 @@ $$;
 -- The predicate reads the live rows, so withdrawing the actual start,
 -- suspending the PO/WO or expiring the assignment closes the workspace at
 -- once even if the assignment state row has not been refreshed yet.
+-- The member/company half of the same gate, shared by the task/order
+-- predicates below so the RLS self policies inherit it too: the portal is
+-- on, this user is an ACTIVE member of THIS party, the party is active and
+-- the company is not suspended from the portal. The write doors check the
+-- same state in portal_require_member; without it here, a suspended member
+-- or company would still satisfy the RLS policy through a live started
+-- assignment alone.
+CREATE OR REPLACE FUNCTION public.portal_member_gate(p_user uuid, p_party uuid) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  -- grant-gate: internal isolation predicate of the portal doors and the
+  -- portal RLS policies; it answers only for the signed-in actor
+  -- (p_user must be app_actor()), so granting EXECUTE to the app role for
+  -- policy evaluation can never probe another user's membership.
+  IF p_user IS DISTINCT FROM public.app_actor() THEN RETURN false; END IF;
+  RETURN coalesce((public.contractors_portal_cfg() ->> 'enabled')::boolean, false)
+     AND EXISTS (SELECT 1 FROM public.external_portal_members m
+                  JOIN public.external_parties p ON p.id = m.party_id AND p.is_active
+                  LEFT JOIN public.external_portal_companies c ON c.party_id = m.party_id
+                 WHERE m.user_id = p_user AND m.party_id = p_party
+                   AND m.status = 'active' AND c.suspended_at IS NULL);
+END $$;
+
 CREATE OR REPLACE FUNCTION public.portal_task_visible(p_user uuid, p_party uuid, p_task uuid) RETURNS boolean
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
@@ -291,6 +314,7 @@ BEGIN
   -- (p_user must be app_actor()), so granting EXECUTE to the app role for
   -- policy evaluation can never probe another user's assignments.
   IF p_user IS DISTINCT FROM public.app_actor() THEN RETURN false; END IF;
+  IF NOT public.portal_member_gate(p_user, p_party) THEN RETURN false; END IF;
   RETURN EXISTS (
     SELECT 1
     FROM public.task_instances t
@@ -325,6 +349,7 @@ BEGIN
   -- (p_user must be app_actor()), so granting EXECUTE to the app role for
   -- policy evaluation can never probe another user's assignments.
   IF p_user IS DISTINCT FROM public.app_actor() THEN RETURN false; END IF;
+  IF NOT public.portal_member_gate(p_user, p_party) THEN RETURN false; END IF;
   RETURN EXISTS (
     SELECT 1
     FROM public.procurement_records pr
@@ -812,7 +837,10 @@ BEGIN
   END IF;
   IF m.status <> 'active' THEN RETURN jsonb_build_object('allowed', false, 'reason', 'member_suspended'); END IF;
   SELECT * INTO c FROM public.external_portal_companies WHERE party_id = m.party_id;
-  IF c.suspended_at IS NOT NULL THEN RETURN jsonb_build_object('allowed', false, 'reason', 'company_suspended'); END IF;
+  IF c.suspended_at IS NOT NULL
+     OR NOT EXISTS (SELECT 1 FROM public.external_parties p WHERE p.id = m.party_id AND p.is_active) THEN
+    RETURN jsonb_build_object('allowed', false, 'reason', 'company_suspended');
+  END IF;
   -- Company membership alone never flushes: a live assignment of this user
   -- with work actually started must cover the queue, and the PO/WO the
   -- action names when it names one (portal_order_visible).
@@ -884,8 +912,8 @@ BEGIN
   -- Isolation predicates: EXECUTE for the app role only so the RLS self
   -- policies above can evaluate; each predicate answers only for
   -- app_actor() itself, never for another user.
-  FOREACH f IN ARRAY ARRAY['portal_task_visible(uuid,uuid,uuid)', 'portal_order_visible(uuid,uuid,uuid)',
-    'portal_file_visible(uuid,uuid,uuid)'] LOOP
+  FOREACH f IN ARRAY ARRAY['portal_member_gate(uuid,uuid)', 'portal_task_visible(uuid,uuid,uuid)',
+    'portal_order_visible(uuid,uuid,uuid)', 'portal_file_visible(uuid,uuid,uuid)'] LOOP
     EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app')) THEN
