@@ -1,4 +1,4 @@
-// MSW handlers for QR labels (99968): the setting (off by default), ensure/rotate/revoke,
+// MSW handlers for QR labels (999685): the setting (off by default), ensure/rotate/revoke,
 // batch print and resolve. The mock token grants nothing either: resolve answers only for
 // a token this mock issued and still holds active.
 import { http, HttpResponse } from 'msw';

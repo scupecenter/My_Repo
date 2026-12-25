@@ -4,7 +4,7 @@ import { Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { resolveQrLabel } from '@/api/qrLabels';
 
 /**
- * /qr/<token> (99968): the address a printed label opens. The token grants nothing: this
+ * /qr/<token> (999685): the address a printed label opens. The token grants nothing: this
  * page is inside the signed-in shell, resolve re-checks the project and the module right
  * in the database, and only then does it go to the record. A denied, revoked or unknown
  * token shows one plain refusal and no name. When the setting allows the offline scan

@@ -1,5 +1,5 @@
 /**
- * QR labels (Master item 178, migration 99968): the pure rules shared by the API doors.
+ * QR labels (Master item 178, migration 999685): the pure rules shared by the API doors.
  * The database decides rights, project scope and token state; these rules only shape
  * what may be printed and how a scanned value is read. Price and sensitive fields are
  * never label content: a label carries the code and, when the setting allows, the name.

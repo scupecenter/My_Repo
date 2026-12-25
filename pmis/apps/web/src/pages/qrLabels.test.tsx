@@ -4,7 +4,7 @@ import { QrLabelButton } from '@/components/QrLabelButton';
 import { scanTarget } from '@/api/qrLabels';
 import { renderApp, signIn } from '@/test/utils';
 
-/** QR labels (99968): hidden while off; scanTarget reads only a /qr/<token> value. */
+/** QR labels (999685): hidden while off; scanTarget reads only a /qr/<token> value. */
 afterEach(() => cleanup());
 
 describe('qr labels web', () => {

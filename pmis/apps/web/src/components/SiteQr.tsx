@@ -23,7 +23,7 @@ export function SiteQrButton({ site }: { site: SiteQrSite }) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [failed, setFailed] = useState(false);
-  // 99968: with QR labels on, the site label is the opaque-token label (rotate/revoke,
+  // 999685: with QR labels on, the site label is the opaque-token label (rotate/revoke,
   // scan log); off, the legacy sheet below is unchanged.
   if (qr.data?.enabled && qr.data.entities.includes('site')) {
     return <QrLabelButton entityType="site" entityId={site.id} code={site.site_code} />;

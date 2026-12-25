@@ -2395,7 +2395,7 @@ export const REAL_API_AUTH_USERS = [
   ['delete', '/intake-forms/:id'],
   ['post', '/registers/car_dispatcher/records/:id/extend'],
   ['post', '/registers/financial_advances/records/:id/top-up'],
-  // QR labels (migration 99968, item 178): setting, ensure/print/resolve/rotate/revoke/scans pass through.
+  // QR labels (migration 999685, item 178): setting, ensure/print/resolve/rotate/revoke/scans pass through.
   ['get', '/qr-labels'],
   ['get', '/settings/qr-labels'],
   ['put', '/settings/qr-labels'],

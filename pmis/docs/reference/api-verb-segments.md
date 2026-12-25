@@ -170,7 +170,7 @@ file-transfer segments of the doors it fronts, on its own resources:
 (`POST /document-engine/schedules/:id/run`). The gate baseline was raised to
 the measured counts in the same change, as the gate prescribes.
 
-## QR labels additions (99968, 2026-12-25)
+## QR labels additions (999685, 2026-12-25)
 
 QR labels (Master item 178) reuse the classified workflow-transition and
 operation segments on their own resource: `ensure` 1 -> 2

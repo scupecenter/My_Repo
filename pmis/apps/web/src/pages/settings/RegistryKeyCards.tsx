@@ -300,7 +300,7 @@ const QR_ENTITIES: QrEntityType[] = ['site', 'warehouse_lot', 'warehouse_serial'
 const QR_SIZES: QrLabelSize[] = ['small', 'medium', 'large', 'thermal_58', 'thermal_80'];
 
 /**
- * Settings, Registers, QR labels (99968): the switch (off by default), the entity kinds,
+ * Settings, Registers, QR labels (999685): the switch (off by default), the entity kinds,
  * the label size, the name on the label and the offline scan cache. Only a System Admin
  * changes it, with a reason and a step-up, and the change is audited. Price and sensitive
  * fields are never printed, whatever is chosen here.

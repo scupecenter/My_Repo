@@ -38,7 +38,7 @@ interface SettingJson {
 }
 
 /**
- * QR labels (Master item 178, migration 99968). Off by default. The database doors decide
+ * QR labels (Master item 178, migration 999685). Off by default. The database doors decide
  * everything: the setting guard, entity facts, module right in region, project membership,
  * party-assigned fail-closed, token rotate/revoke, scan log, audit and Outbox. This service
  * only validates shapes and strips any non-printable field before a label is returned.

@@ -7,7 +7,7 @@ import { QrCode } from '@/components/TwoFactor';
 import { Tip } from '@/components/Tip';
 
 /**
- * One QR label button for any supported entity (99968). Hidden while QR labels are off or
+ * One QR label button for any supported entity (999685). Hidden while QR labels are off or
  * the entity kind is not enabled. The label is ensured (auto-generated) on open, drawn with
  * the existing QrCode, and printed as a sheet, a PDF sheet or a thermal 58/80 label.
  * Rotate and revoke take effect immediately; the old code then opens nothing.

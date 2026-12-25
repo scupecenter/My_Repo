@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './client';
 
-/** QR labels (Master item 178, migration 99968): off by default; the token grants nothing. */
+/** QR labels (Master item 178, migration 999685): off by default; the token grants nothing. */
 export type QrEntityType = 'site' | 'warehouse_lot' | 'warehouse_serial' | 'tools_equipment' | 'vehicle' | 'as_built' | 'deliverables';
 export type QrLabelSize = 'small' | 'medium' | 'large' | 'thermal_58' | 'thermal_80';
 export type QrPrintFormat = 'sheet' | 'pdf' | 'thermal_58' | 'thermal_80';

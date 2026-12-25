@@ -7,7 +7,7 @@ import { problems } from '../common/problem';
 import { uuidSchema } from '../common/zod';
 import { QrLabelsService } from '../qr/qr-labels.service';
 
-/** QR labels (Master item 178, migration 99968): off by default, token never grants access. */
+/** QR labels (Master item 178, migration 999685): off by default, token never grants access. */
 @Controller()
 export class QrLabelsController {
   constructor(private readonly svc: QrLabelsService) {}

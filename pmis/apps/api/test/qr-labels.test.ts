@@ -8,14 +8,14 @@ import { PASSWORD, loggedIn, makeAdmin, startApp, superDb } from './helpers';
 import { actor } from './wf-helpers';
 
 /**
- * QR labels (Master item 178, migration 99968): opaque token, rotate/revoke, scan log,
+ * QR labels (Master item 178, migration 999685): opaque token, rotate/revoke, scan log,
  * audit and Outbox over sites, warehouse lots/serials, tools_equipment, vehicles and the
  * as_built/deliverables registers. Off by default; the token grants nothing.
  */
-const sql = readFileSync(resolve(__dirname, '../../../db/sql/99968_qr_labels.sql'), 'utf8');
-const mirror = readFileSync(resolve(__dirname, '../prisma/migrations/99968_qr_labels/migration.sql'), 'utf8');
+const sql = readFileSync(resolve(__dirname, '../../../db/sql/999685_qr_labels.sql'), 'utf8');
+const mirror = readFileSync(resolve(__dirname, '../prisma/migrations/999685_qr_labels/migration.sql'), 'utf8');
 
-describe('qr labels migration text (99968)', () => {
+describe('qr labels migration text (999685)', () => {
   it('the Prisma copy is byte-identical to the db/sql mirror', () => {
     expect(mirror).toBe(sql);
   });
@@ -87,7 +87,7 @@ afterAll(async () => {
   await db.end();
 });
 
-describe('qr labels doors (99968)', () => {
+describe('qr labels doors (999685)', () => {
   it('is off by default and refuses to ensure a label', async () => {
     const api = await loggedIn(app, await makeAdmin(db));
     const view = await api.call('get', '/qr-labels');
