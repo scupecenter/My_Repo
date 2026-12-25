@@ -5,14 +5,13 @@ itself is a GitHub owner setting: no file in this repository can apply it, so th
 exactly this list in GitHub (Settings → Branches → `main`) and this document is the evidence of
 what was asked for and what is already applied.
 
-Measured live on 2026-12-25 (GitHub API, `branches/main/protection`, `main` head `ed327165baab`):
+Measured live on 2026-12-25 (GitHub API, `branches/main/protection`, `main` head `3c56e2ce451e`):
 exactly the 8 required checks listed below (owner decision 2026-12-22: pull requests run
 only the 8 required checks; every other check runs on push to `main` and nightly, never on
 a pull request), `strict=false`, required approving reviews 0, code-owner reviews not
 required, dismiss stale approvals on (preparatory while the count is 0),
 `enforce_admins=false` as measured live on 2026-12-25. Activation
-(items 15/28) happens only after `main` is proven green; the head measured here is red on 3
-non-required gates (`SonarQube Community (temporary in-job server, ratchet gate)`,
+(items 15/28) happens only after `main` is proven green; the head measured here has 0 failures and 3 pending runs (Web, API and the mobile iOS build) and is not declared green until 0 failure and 0 pending are proven`,
 `Structurizr/C4 model and drift check`, `Knip + jscpd + Spectral (shrink-only ratchet gate)`),
 so the activation condition is not met yet. This document records the measurement, it does not
 change the setting. Required
