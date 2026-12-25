@@ -33610,6 +33610,98 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /connect-mobile/interface:
+    get:
+      tags: [notifications]
+      operationId: getConnectMobileInterface
+      summary: Which Connect Mobile role interface applies to the caller
+      description: |
+        The narrow read every signed-in person (guest contractor included) may make to learn which
+        role interface, tabs and start route apply to them: only the switches the shell enforces
+        (`enabled`, `kill_switch`, the per-role `interfaces`, the `employee` and `connect` sections,
+        push, offline and attendance), never the release, signing or push-key metadata the full
+        settings state carries. Every interface is off until an admin enables it in
+        Settings > Connect > Mobile; a section nothing has stored yet reads as an empty object and
+        the client resolves it over the contract defaults.
+      x-db-path: mobile_features_state
+      responses:
+        '200':
+          description: The interface switches for the caller.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [enabled, kill_switch, interfaces, employee, connect, notifications, offline, attendance]
+                properties:
+                  enabled: {type: boolean}
+                  kill_switch: {type: boolean}
+                  interfaces: {$ref: '#/components/schemas/ConnectMobileRoleInterfaces'}
+                  employee:
+                    type: object
+                    additionalProperties: false
+                    properties:
+                      tasksEnabled: {type: boolean}
+                      taskCreateEnabled: {type: boolean}
+                      approvalsEnabled: {type: boolean}
+                      notificationsInboxEnabled: {type: boolean}
+                      calendarEnabled: {type: boolean}
+                      announcementsEnabled: {type: boolean}
+                      documentsEnabled: {type: boolean}
+                      documentUploadEnabled: {type: boolean}
+                      searchEnabled: {type: boolean}
+                      dashboardEnabled: {type: boolean}
+                      myDayEnabled: {type: boolean}
+                      delegationsEnabled: {type: boolean}
+                      absenceRequestsEnabled: {type: boolean}
+                      dailyPlanEnabled: {type: boolean}
+                      issuesEnabled: {type: boolean}
+                      fieldFormsEnabled: {type: boolean}
+                      sitesEnabled: {type: boolean}
+                      registersEnabled: {type: boolean}
+                      knowledgeEnabled: {type: boolean}
+                      weatherEnabled: {type: boolean}
+                  connect:
+                    type: object
+                    additionalProperties: false
+                    properties:
+                      chatEnabled: {type: boolean}
+                      channelsEnabled: {type: boolean}
+                      voiceNotesEnabled: {type: boolean}
+                      callsEnabled: {type: boolean}
+                      videoCallsEnabled: {type: boolean}
+                      meetingsEnabled: {type: boolean}
+                      screenShareEnabled: {type: boolean}
+                      presenceEnabled: {type: boolean}
+                      readReceiptsEnabled: {type: boolean}
+                      calendarEnabled: {type: boolean}
+                      emailInEnabled: {type: boolean}
+                      emailOutEnabled: {type: boolean}
+                      whatsappEnabled: {type: boolean}
+                      smsEnabled: {type: boolean}
+                      telegramEnabled: {type: boolean}
+                      callRecordingEnabled: {type: boolean}
+                      messageEditWindowMinutes: {type: integer, minimum: 0, maximum: 1440}
+                  notifications:
+                    type: object
+                    additionalProperties: false
+                    required: [pushEnabled]
+                    properties:
+                      pushEnabled: {type: boolean}
+                  offline:
+                    type: object
+                    additionalProperties: false
+                    required: [enabled]
+                    properties:
+                      enabled: {type: boolean}
+                  attendance:
+                    type: object
+                    additionalProperties: false
+                    required: [enabled]
+                    properties:
+                      enabled: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /connect-mobile/push/register:
     post:
       tags: [notifications]
@@ -90799,6 +90891,29 @@ components:
             type: array
             items: {type: string}
           enabled: {type: boolean}
+    ConnectMobileRoleInterface:
+      type: object
+      additionalProperties: false
+      required: [enabled, tabOrder, startRoute, executivePulse, geofenceQcEnabled, offlineEnabled]
+      properties:
+        enabled: {type: boolean}
+        tabOrder:
+          type: array
+          minItems: 1
+          maxItems: 6
+          items: {type: string, enum: [field, my_work, sites, inbox, approvals, dashboard, steering_committee, portal, connect, attendance]}
+        startRoute: {type: string, enum: [/field, /my-work, /sites, /inbox, /approvals, /dashboard, /steering-committee, /portal, /connect/chat, /attendance]}
+        executivePulse: {type: boolean}
+        geofenceQcEnabled: {type: boolean}
+        offlineEnabled: {type: boolean}
+    ConnectMobileRoleInterfaces:
+      type: object
+      additionalProperties: false
+      properties:
+        field: {$ref: '#/components/schemas/ConnectMobileRoleInterface'}
+        contractor: {$ref: '#/components/schemas/ConnectMobileRoleInterface'}
+        reviewer: {$ref: '#/components/schemas/ConnectMobileRoleInterface'}
+        executive: {$ref: '#/components/schemas/ConnectMobileRoleInterface'}
     ConnectMobileSettingsContract:
       type: object
       additionalProperties: false
@@ -90807,6 +90922,7 @@ components:
         enabled: {type: boolean}
         killSwitch: {type: boolean}
         installPrompt: {type: boolean}
+        interfaces: {$ref: '#/components/schemas/ConnectMobileRoleInterfaces'}
         distribution:
           type: object
           additionalProperties: false

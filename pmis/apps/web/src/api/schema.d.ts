@@ -2750,25 +2750,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/integrations/external/jira/webhook-registrations": {
-        parameters: { query?: never; header?: never; path?: never; cookie?: never };
-        get: operations["listJiraWebhookRegistrations"];
-        put?: never;
-        post: operations["createJiraWebhookRegistration"];
-        delete?: never; options?: never; head?: never; patch?: never; trace?: never;
-    };
-    "/settings/integrations/external/jira/webhook-registrations/{id}": {
-        parameters: { query?: never; header?: never; path?: never; cookie?: never };
-        get?: never; put?: never; post?: never;
-        delete: operations["deleteJiraWebhookRegistration"];
-        options?: never; head?: never; patch?: never; trace?: never;
-    };
-    "/integrations/jira/webhook": {
-        parameters: { query?: never; header?: never; path?: never; cookie?: never };
-        get?: never; put?: never;
-        post: operations["jiraNativeWebhook"];
-        delete?: never; options?: never; head?: never; patch?: never; trace?: never;
-    };
     "/settings/integrations/external/jira/test-connection": {
         parameters: {
             query?: never;
@@ -2843,6 +2824,70 @@ export interface paths {
          * @description 0.15.9625. System Admin (403 `action_forbidden` otherwise). Only template jira-import version 1 is accepted; a wrong identity or version is refused whole (422). Valid rows are imported through the link door; refused rows return with row number and reason, never a silent partial. `reason` 3 to 1000 characters.
          */
         post: operations["jiraImportLinks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/jira/webhook-registrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List dynamic webhooks registered at Jira (REST API v3)
+         * @description System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`. Lists the app's dynamic webhook registrations at the configured Jira (GET /rest/api/3/webhook over pinned https); 502 when Jira refuses.
+         */
+        get: operations["listJiraWebhookRegistrations"];
+        put?: never;
+        /**
+         * Register the public Jira webhook callback (REST API v3, reason, audited)
+         * @description System Admin (403 `action_forbidden` otherwise). Registers config webhook_url at Jira (POST /rest/api/3/webhook) for config webhook_events (default issue created/updated/deleted) and webhook_jql (default the configured project), signed with the sealed webhook secret. Missing webhook_url or webhook secret is 422; a Jira refusal is 502. `reason` 3 to 1000 characters.
+         */
+        post: operations["createJiraWebhookRegistration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/jira/webhook-registrations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete one dynamic webhook registration at Jira (reason, audited)
+         * @description System Admin (403 `action_forbidden` otherwise). Deletes the registration at Jira (DELETE /rest/api/3/webhook/{id}); a non-numeric id is 422 and a Jira refusal is 502. `reason` 3 to 1000 characters.
+         */
+        delete: operations["deleteJiraWebhookRegistration"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/jira/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Native Jira webhook delivery (public, X-Hub-Signature verified)
+         * @description Public. A Jira dynamic-webhook delivery (webhookEvent, issue, changelog, comment) signed with X-Hub-Signature sha256 HMAC over the raw body with the sealed webhook secret, and X-Atlassian-Webhook-Identifier. Refused 401 when Jira or config webhook_enabled is off, no webhook secret is stored, or the signature does not match; 422 when the payload carries no issue identity or belongs to another project. The issue type and status translate through issue_type_map/status_map into the policy-aware sync inbound door; replay of the same signed bytes is a duplicate, never applied twice. Events outside config webhook_events are acknowledged and ignored.
+         */
+        post: operations["jiraNativeWebhook"];
         delete?: never;
         options?: never;
         head?: never;
@@ -24656,6 +24701,32 @@ export interface paths {
          * @description 0.15.9732. System Admin, or a delegation of `admin.settings` edit for all regions. One audit row `mobile_features_update` with before and after values and the reason. The PUT merges the sent keys; `settings` (the full contract) replaces whole and the mirror keys are derived from it. Unknown keys are refused.
          */
         put: operations["setConnectMobileFeatures"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect-mobile/interface": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Which Connect Mobile role interface applies to the caller
+         * @description The narrow read every signed-in person (guest contractor included) may make to learn which
+         *     role interface, tabs and start route apply to them: only the switches the shell enforces
+         *     (`enabled`, `kill_switch`, the per-role `interfaces`, the `employee` and `connect` sections,
+         *     push, offline and attendance), never the release, signing or push-key metadata the full
+         *     settings state carries. Every interface is off until an admin enables it in
+         *     Settings > Connect > Mobile; a section nothing has stored yet reads as an empty object and
+         *     the client resolves it over the contract defaults.
+         */
+        get: operations["getConnectMobileInterface"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -71720,10 +71791,26 @@ export interface components {
             run_now: string[];
             enabled: boolean;
         };
+        ConnectMobileRoleInterface: {
+            enabled: boolean;
+            tabOrder: ("field" | "my_work" | "sites" | "inbox" | "approvals" | "dashboard" | "steering_committee" | "portal" | "connect" | "attendance")[];
+            /** @enum {string} */
+            startRoute: "/field" | "/my-work" | "/sites" | "/inbox" | "/approvals" | "/dashboard" | "/steering-committee" | "/portal" | "/connect/chat" | "/attendance";
+            executivePulse: boolean;
+            geofenceQcEnabled: boolean;
+            offlineEnabled: boolean;
+        };
+        ConnectMobileRoleInterfaces: {
+            field?: components["schemas"]["ConnectMobileRoleInterface"];
+            contractor?: components["schemas"]["ConnectMobileRoleInterface"];
+            reviewer?: components["schemas"]["ConnectMobileRoleInterface"];
+            executive?: components["schemas"]["ConnectMobileRoleInterface"];
+        };
         ConnectMobileSettingsContract: {
             enabled: boolean;
             killSwitch: boolean;
             installPrompt: boolean;
+            interfaces?: components["schemas"]["ConnectMobileRoleInterfaces"];
             distribution: {
                 /** @enum {string} */
                 wrapper: "capacitor";
@@ -84875,10 +84962,6 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    jiraNativeWebhook: { parameters: { query?: never; header?: never; path?: never; cookie?: never }; requestBody?: { content: { "application/json": Record<string, unknown> } }; responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": Record<string, unknown> } } } };
-    deleteJiraWebhookRegistration: { parameters: { query?: never; header?: never; path?: never; cookie?: never }; requestBody?: { content: { "application/json": Record<string, unknown> } }; responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": Record<string, unknown> } } } };
-    createJiraWebhookRegistration: { parameters: { query?: never; header?: never; path?: never; cookie?: never }; requestBody?: { content: { "application/json": Record<string, unknown> } }; responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": Record<string, unknown> } } } };
-    listJiraWebhookRegistrations: { parameters: { query?: never; header?: never; path?: never; cookie?: never }; requestBody?: { content: { "application/json": Record<string, unknown> } }; responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": Record<string, unknown> } } } };
     getErpSyncStatus: {
         parameters: {
             query?: never;
@@ -89451,6 +89534,30 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    listJiraSyncRuns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Jira sync runs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     jiraSyncNow: {
         parameters: {
             query?: never;
@@ -89480,30 +89587,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
-        };
-    };
-    listJiraSyncRuns: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The Jira sync runs. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
         };
     };
     jiraTestConnection: {
@@ -89627,6 +89710,124 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listJiraWebhookRegistrations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The registered webhooks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    createJiraWebhookRegistration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Registered at Jira. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteJiraWebhookRegistration: {
+        parameters: {
+            query: {
+                reason: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted at Jira. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    jiraNativeWebhook: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Hub-Signature": string;
+                "X-Atlassian-Webhook-Identifier"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Applied, duplicate, conflict or ignored per the conflict policy. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
             422: components["responses"]["Unprocessable"];
         };
     };
@@ -115883,8 +116084,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                    [key: string]: unknown;
-                };
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -115913,8 +116114,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                    [key: string]: unknown;
-                };
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -115938,8 +116139,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                    [key: string]: unknown;
-                };
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -115968,8 +116169,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                    [key: string]: unknown;
-                };
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -115983,7 +116184,6 @@ export interface operations {
             header?: never;
             path: {
                 kind: "meeting_action" | "record";
-                /** Format: uuid */
                 id: string;
             };
             cookie?: never;
@@ -115997,8 +116197,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                    [key: string]: unknown;
-                };
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -127260,6 +127460,82 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getConnectMobileInterface: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The interface switches for the caller. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                        kill_switch: boolean;
+                        interfaces: components["schemas"]["ConnectMobileRoleInterfaces"];
+                        employee: {
+                            tasksEnabled?: boolean;
+                            taskCreateEnabled?: boolean;
+                            approvalsEnabled?: boolean;
+                            notificationsInboxEnabled?: boolean;
+                            calendarEnabled?: boolean;
+                            announcementsEnabled?: boolean;
+                            documentsEnabled?: boolean;
+                            documentUploadEnabled?: boolean;
+                            searchEnabled?: boolean;
+                            dashboardEnabled?: boolean;
+                            myDayEnabled?: boolean;
+                            delegationsEnabled?: boolean;
+                            absenceRequestsEnabled?: boolean;
+                            dailyPlanEnabled?: boolean;
+                            issuesEnabled?: boolean;
+                            fieldFormsEnabled?: boolean;
+                            sitesEnabled?: boolean;
+                            registersEnabled?: boolean;
+                            knowledgeEnabled?: boolean;
+                            weatherEnabled?: boolean;
+                        };
+                        connect: {
+                            chatEnabled?: boolean;
+                            channelsEnabled?: boolean;
+                            voiceNotesEnabled?: boolean;
+                            callsEnabled?: boolean;
+                            videoCallsEnabled?: boolean;
+                            meetingsEnabled?: boolean;
+                            screenShareEnabled?: boolean;
+                            presenceEnabled?: boolean;
+                            readReceiptsEnabled?: boolean;
+                            calendarEnabled?: boolean;
+                            emailInEnabled?: boolean;
+                            emailOutEnabled?: boolean;
+                            whatsappEnabled?: boolean;
+                            smsEnabled?: boolean;
+                            telegramEnabled?: boolean;
+                            callRecordingEnabled?: boolean;
+                            messageEditWindowMinutes?: number;
+                        };
+                        notifications: {
+                            pushEnabled: boolean;
+                        };
+                        offline: {
+                            enabled: boolean;
+                        };
+                        attendance: {
+                            enabled: boolean;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     registerConnectMobileDevice: {

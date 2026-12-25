@@ -3,7 +3,7 @@ import { api, ApiError } from './client';
 
 /** Gaps 4+5 (migration 999996): meeting actions to tasks + handover chain. */
 
-export interface MeetingActionsSettings {
+interface MeetingActionsSettings {
   enabled: boolean;
   create_task_on_confirm: boolean;
   create_task_on_manual_add: boolean;
@@ -19,7 +19,7 @@ export interface MeetingActionsSettings {
   notify_organizer_on_escalation: boolean;
 }
 
-export interface HandoverChainSettings {
+interface HandoverChainSettings {
   enabled: boolean;
   generate_as_built_on_handover_approved: boolean;
   generate_warranty_on_as_built_approved: boolean;
