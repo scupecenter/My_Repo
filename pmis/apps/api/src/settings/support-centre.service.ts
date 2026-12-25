@@ -307,7 +307,7 @@ export class SupportCentreService {
       try {
         await this.supportAccess.revoke(auth, String(grant.id), { reason: `[break-glass] record failed, grant revoked: ${b.reason}` });
       } catch (revokeError) {
-        throw new Error(`break-glass record failed and revoking the grant also failed (request transaction rollback is the atomicity guarantee): ${revokeError instanceof Error ? revokeError.message : 'revoke failed'}`, { cause: e });
+        throw new Error(`break-glass record failed (${e instanceof Error ? e.message : 'record failed'}) and revoking the grant also failed (request transaction rollback is the atomicity guarantee)`, { cause: revokeError });
       }
       throw e;
     }
