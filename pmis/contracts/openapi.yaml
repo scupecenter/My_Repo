@@ -48863,6 +48863,130 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/spare-parts/settings:
+    get:
+      tags: [warehouse]
+      operationId: getSparePartsSettings
+      summary: Contractual spare parts settings (999730, off by default)
+      responses:
+        '200': {description: Settings., content: {application/json: {schema: {$ref: '#/components/schemas/SparePartsSettings'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [warehouse]
+      operationId: saveSparePartsSettings
+      summary: Save spare parts settings (System Admin, reason, step-up, If-Match)
+      parameters: [{$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/SparePartsSettingsInput'}}}}
+      responses:
+        '200': {description: Saved settings., content: {application/json: {schema: {$ref: '#/components/schemas/SparePartsSettings'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /warehouse/spare-parts/allocations:
+    get:
+      tags: [warehouse]
+      operationId: listSpareAllocations
+      summary: Spare allocations by contract, site, discipline and owning unit
+      parameters:
+      - {name: site_id, in: query, schema: {type: string, format: uuid}}
+      - {name: contract_id, in: query, schema: {type: string, format: uuid}}
+      - {name: project_id, in: query, schema: {type: string, format: uuid}}
+      - {name: discipline, in: query, schema: {type: string, enum: [CW, TE, POWER, FIBER, FULL_SITE]}}
+      - {name: owning_unit, in: query, schema: {type: string, enum: [DELIVERY, OM]}}
+      responses:
+        '200': {description: Allocations., content: {application/json: {schema: {$ref: '#/components/schemas/SpareAllocations'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [warehouse]
+      operationId: createSpareAllocation
+      summary: Create a contractual spare allocation in the one Warehouse
+      parameters: [{$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/SpareAllocationInput'}}}}
+      responses:
+        '201': {description: Created allocation., content: {application/json: {schema: {$ref: '#/components/schemas/SpareAllocation'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /warehouse/spare-parts/allocations/{id}:
+    patch:
+      tags: [warehouse]
+      operationId: updateSpareAllocation
+      summary: Update a spare allocation with If-Match
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/SpareAllocationInput'}}}}
+      responses:
+        '200': {description: Updated allocation., content: {application/json: {schema: {$ref: '#/components/schemas/SpareAllocation'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /warehouse/spare-parts/allocations/{id}/consume:
+    post:
+      tags: [warehouse]
+      operationId: consumeSpareAllocation
+      summary: Consume spare quantity against a work order reference
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/SpareConsumeInput'}}}}
+      responses:
+        '200': {description: Updated allocation., content: {application/json: {schema: {$ref: '#/components/schemas/SpareAllocation'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /warehouse/spare-parts/allocations/{id}/transfer-custody:
+    post:
+      tags: [warehouse]
+      operationId: transferSpareCustody
+      summary: Transfer accepted spare quantity between Delivery and O&M custody
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/SpareTransferInput'}}}}
+      responses:
+        '200': {description: Source, moved allocation and transfer id., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /warehouse/material-reconciliation:
+    get:
+      tags: [warehouse]
+      operationId: getMaterialReconciliation
+      summary: Live material reconciliation derived from BOQ and posted movements
+      parameters:
+      - {name: site_id, in: query, schema: {type: string, format: uuid}}
+      - {name: contract_id, in: query, schema: {type: string, format: uuid}}
+      - {name: project_id, in: query, schema: {type: string, format: uuid}}
+      - {name: discipline, in: query, schema: {type: string, enum: [CW, TE, POWER, FIBER, FULL_SITE]}}
+      - {name: owning_unit, in: query, schema: {type: string, enum: [DELIVERY, OM]}}
+      - {name: spare_only, in: query, schema: {type: boolean}}
+      responses:
+        '200': {description: Reconciliation., content: {application/json: {schema: {$ref: '#/components/schemas/MaterialReconciliation'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /warehouse/material-reconciliation/finalize:
+    post:
+      tags: [warehouse]
+      operationId: finalizeMaterialReconciliation
+      summary: Freeze an immutable material reconciliation snapshot
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/MaterialReconciliationFinalizeInput'}}}}
+      responses:
+        '201': {description: Final snapshot., content: {application/json: {schema: {$ref: '#/components/schemas/MaterialReconciliation'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /warehouse/materials-flow:
     get:
       tags: [warehouse]
@@ -73497,6 +73621,99 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
+    SparePartsSettings:
+      type: object
+      additionalProperties: true
+      properties:
+        version: {type: integer}
+        enabled: {type: boolean}
+        require_contract: {type: boolean}
+        require_site: {type: boolean}
+        low_stock_alert: {type: boolean}
+    SparePartsSettingsInput:
+      type: object
+      additionalProperties: false
+      required: [enabled, require_contract, require_site, low_stock_alert, reason]
+      properties:
+        enabled: {type: boolean}
+        require_contract: {type: boolean}
+        require_site: {type: boolean}
+        low_stock_alert: {type: boolean}
+        reason: {type: string, minLength: 3}
+    SpareAllocation:
+      type: object
+      additionalProperties: true
+      properties:
+        id: {type: string, format: uuid}
+        item_id: {type: string, format: uuid}
+        item_code: {type: string}
+        owning_unit: {type: string, enum: [DELIVERY, OM]}
+        discipline: {type: string, enum: [CW, TE, POWER, FIBER, FULL_SITE]}
+        allocated_qty: {type: number}
+        remaining_qty: {type: number}
+        available_qty: {type: number}
+        low_stock: {type: boolean}
+        version: {type: integer}
+    SpareAllocations:
+      type: object
+      additionalProperties: true
+      properties:
+        enabled: {type: boolean}
+        total: {type: integer}
+        items: {type: array, items: {$ref: '#/components/schemas/SpareAllocation'}}
+    SpareAllocationInput:
+      type: object
+      additionalProperties: false
+      required: [item_id, allocated_qty, reason]
+      properties:
+        item_id: {type: string, format: uuid}
+        contract_id: {type: ['string', 'null'], format: uuid}
+        site_id: {type: ['string', 'null'], format: uuid}
+        project_id: {type: ['string', 'null'], format: uuid}
+        discipline: {type: string, enum: [CW, TE, POWER, FIBER, FULL_SITE]}
+        owning_unit: {type: string, enum: [DELIVERY, OM]}
+        allocated_qty: {type: number, exclusiveMinimum: 0}
+        reserved_qty: {type: number, minimum: 0}
+        reason: {type: string, minLength: 3}
+    SpareConsumeInput:
+      type: object
+      additionalProperties: false
+      required: [qty, work_order_ref, reason]
+      properties:
+        qty: {type: number, exclusiveMinimum: 0}
+        work_order_ref: {type: string, minLength: 1}
+        reason: {type: string, minLength: 3}
+    SpareTransferInput:
+      type: object
+      additionalProperties: false
+      required: [to_unit, qty, trigger_type, reference, reason]
+      properties:
+        to_unit: {type: string, enum: [DELIVERY, OM]}
+        qty: {type: number, exclusiveMinimum: 0}
+        trigger_type: {type: string, enum: [PAC, HOTO, FAC, LEGACY_HOTO_BACKFILL]}
+        reference: {type: string, minLength: 1}
+        reason: {type: string, minLength: 3}
+    MaterialReconciliation:
+      type: object
+      additionalProperties: true
+      properties:
+        enabled: {type: boolean}
+        id: {type: string, format: uuid}
+        status: {type: string}
+        rows: {type: array, items: {type: object, additionalProperties: true}}
+        totals: {type: object, additionalProperties: {type: number}}
+    MaterialReconciliationFinalizeInput:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        site_id: {type: string, format: uuid}
+        contract_id: {type: string, format: uuid}
+        project_id: {type: string, format: uuid}
+        discipline: {type: string, enum: [CW, TE, POWER, FIBER, FULL_SITE]}
+        owning_unit: {type: string, enum: [DELIVERY, OM]}
+        spare_only: {type: boolean}
+        reason: {type: string, minLength: 3}
     QrEntityType:
       type: string
       enum: [site, warehouse_lot, warehouse_serial, tools_equipment, vehicle, as_built, deliverables]

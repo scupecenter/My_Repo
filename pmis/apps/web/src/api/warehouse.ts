@@ -129,3 +129,60 @@ export function useCreateMovement() {
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['wh-stock'] }); void qc.invalidateQueries({ queryKey: ['wh-movements'] }); },
   });
 }
+
+/** 999730: contractual spare parts and material reconciliation in the one Warehouse. */
+export type SpareAllocation = {
+  id: string; item_id: string; item_code: string; item_name: string;
+  part_number: string | null; criticality: string | null; unit: string | null;
+  contract_id: string | null; site_id: string | null; project_id: string | null;
+  discipline: string; owning_unit: 'DELIVERY' | 'OM';
+  allocated_qty: number; reserved_qty: number; consumed_qty: number;
+  returned_qty: number; damaged_qty: number; remaining_qty: number;
+  available_qty: number; low_stock: boolean; status: string; version: number;
+};
+export type SpareAllocations = { enabled: boolean; items: SpareAllocation[]; total: number };
+export type MaterialReconciliationRow = {
+  item_id: string; item_code: string; name: string; name_ar: string | null;
+  unit: string | null; is_spare: boolean; boq_qty: number; ordered_qty: number;
+  received_qty: number; issued_qty: number; returned_qty: number;
+  installed_qty: number; consumed_qty: number; damaged_qty: number;
+  on_hand_qty: number; spare_allocated_qty: number; spare_remaining_qty: number;
+  variance_qty: number; flags: string[];
+};
+export type MaterialReconciliation = {
+  enabled: boolean; id?: string; status?: string;
+  rows: MaterialReconciliationRow[];
+  totals: Record<string, number>;
+};
+export const useSpareAllocations = () =>
+  useQuery({ queryKey: ['wh-spare-allocations'], queryFn: () => api.get<SpareAllocations>('/warehouse/spare-parts/allocations') });
+export const useMaterialReconciliation = () =>
+  useQuery({ queryKey: ['wh-material-reconciliation'], queryFn: () => api.get<MaterialReconciliation>('/warehouse/material-reconciliation', { query: { spare_only: true } }) });
+export function useTransferSpareCustody() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (a: SpareAllocation) => api.post(`/warehouse/spare-parts/allocations/${a.id}/transfer-custody`, {
+      version: a.version,
+      body: {
+        to_unit: a.owning_unit === 'DELIVERY' ? 'OM' : 'DELIVERY',
+        qty: a.available_qty,
+        trigger_type: 'HOTO',
+        reference: 'Warehouse screen HOTO',
+        reason: 'Transfer spare custody from Warehouse screen',
+      },
+    }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['wh-spare-allocations'] });
+      void qc.invalidateQueries({ queryKey: ['wh-material-reconciliation'] });
+    },
+  });
+}
+export function useFinalizeMaterialReconciliation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.post<MaterialReconciliation>('/warehouse/material-reconciliation/finalize', {
+      body: { spare_only: true, reason: 'Finalize spare material reconciliation from Warehouse screen' },
+    }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['wh-material-reconciliation'] }),
+  });
+}
