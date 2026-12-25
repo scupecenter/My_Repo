@@ -67,6 +67,7 @@ const AiSearch14 = lazy(() => import('@/pages/AiSearch14').then((m) => ({ defaul
 const AiPlcDraftAsk = lazy(() => import('@/pages/AiPlcDraftAsk').then((m) => ({ default: m.AiPlcDraftAsk })));
 const PmoAllocation = lazy(() => import('@/pages/PmoAllocation').then((m) => ({ default: m.PmoAllocation })));
 const KnowledgeBase = lazy(() => import('@/pages/KnowledgeBase').then((m) => ({ default: m.KnowledgeBase })));
+const OmOperations = lazy(() => import('@/pages/OmOperations').then((m) => ({ default: m.OmOperations })));
 const AiPlcExternal = lazy(() => import('@/pages/AiPlcExternal').then((m) => ({ default: m.AiPlcExternal })));
 const PeopleAdminLayout = lazy(() => import('@/components/PeopleAdmin').then((m) => ({ default: m.PeopleAdminLayout })));
 const StaffRegistry = lazy(() => import('@/pages/StaffRegistry').then((m) => ({ default: m.StaffRegistry })));
@@ -335,6 +336,7 @@ function staffRoutes(me: Me) {
         <Route path="inbox" element={<Inbox />} />
         <Route path="link-proposals" element={<LinkProposals />} />
         <Route path="field" element={<FieldCompanionInterface><Field /></FieldCompanionInterface>} />
+        <Route path="om/operations" element={<OmOperations />} />
         <Route path="attendance" element={<Attendance />} />
         <Route path="workload" element={<Workload />} />
         <Route path="pmo-wbs" element={<PmoWbsPage />} />

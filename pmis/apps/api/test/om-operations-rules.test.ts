@@ -1,55 +1,110 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
 import {
-  OM_AI_CAN_EXECUTE, OM_PLATFORM_SERVICES, OM_SLA_DEFAULTS, omDispatchScopeComplete,
-  omNextStatus, omSlaBreached, omSlaValid,
-} from '../src/om/om-operations.rules';
+  OM_AI_CAN_EXECUTE, OM_OPERATIONS_SEED, dispatchErrors, nextPmDue,
+  omOperationsSettings, pauseErrors, pausedSeconds, pmDueGeneratable, slaVerdict,
+} from "../src/om/om-operations.rules";
 
-const sql = readFileSync(
-  resolve(__dirname, '../prisma/migrations/999741_om_operations_dispatch/migration.sql'), 'utf8');
-const mirror = readFileSync(
-  resolve(__dirname, '../../../db/sql/999741_om_operations_dispatch.sql'), 'utf8');
+const on = { ...OM_OPERATIONS_SEED, enabled: true };
+const opened = "2026-12-26T00:00:00.000Z";
 
-describe('O&M operations (999741, PR5): rules', () => {
-  it('state machine allows only the agreed transitions', () => {
-    expect(omNextStatus('assign', 'reported')).toBe('assigned');
-    expect(omNextStatus('dispatch', 'assigned')).toBe('dispatched');
-    expect(omNextStatus('start', 'dispatched')).toBe('in_progress');
-    expect(omNextStatus('restore', 'in_progress')).toBe('restored');
-    expect(omNextStatus('close', 'restored')).toBe('closed');
-    expect(omNextStatus('close', 'in_progress')).toBeNull();
-    expect(omNextStatus('dispatch', 'closed')).toBeNull();
-    expect(omNextStatus('cancel', 'dispatched')).toBeNull();
-  });
-
-  it('SLA defaults are valid and inverted hours are refused', () => {
-    expect(omSlaValid(OM_SLA_DEFAULTS)).toBe(true);
-    expect(omSlaValid({ ...OM_SLA_DEFAULTS, EM: { response: 9, restore: 8 } })).toBe(false);
-    expect(omSlaValid({ ...OM_SLA_DEFAULTS, PM: { response: 0, restore: 72 } })).toBe(false);
-  });
-
-  it('breach is derived; a cancelled fault never breaches', () => {
-    expect(omSlaBreached('2026-01-01T08:00:00Z', null, '2026-01-01T09:00:00Z', 'in_progress')).toBe(true);
-    expect(omSlaBreached('2026-01-01T08:00:00Z', '2026-01-01T07:00:00Z', '2026-01-02T00:00:00Z', 'restored')).toBe(false);
-    expect(omSlaBreached('2026-01-01T08:00:00Z', null, '2026-01-02T00:00:00Z', 'cancelled')).toBe(false);
-  });
-
-  it('dispatch needs contractor and custody holder; AI never executes', () => {
-    expect(omDispatchScopeComplete('c', 'h')).toBe(true);
-    expect(omDispatchScopeComplete('c', null)).toBe(false);
-    expect(omDispatchScopeComplete(null, 'h')).toBe(false);
+describe("O&M operations (999724, carrier 5/8)", () => {
+  it("is off by default and AI can_execute is hard false", () => {
+    expect(OM_OPERATIONS_SEED.enabled).toBe(false);
     expect(OM_AI_CAN_EXECUTE).toBe(false);
-    expect(OM_PLATFORM_SERVICES).toContain('report_center');
-    expect(OM_PLATFORM_SERVICES).toHaveLength(14);
+    expect(omOperationsSettings(null).enabled).toBe(false);
+    expect(omOperationsSettings({ enabled: "yes" }).enabled).toBe(false);
   });
 
-  it('migration mirror is byte-identical and keeps every invariant', () => {
+  it("SLA P1 response/resolution deadlines come from Settings minutes", () => {
+    const v = slaVerdict(on, {
+      priority: "P1", opened_at: opened, first_response_at: null, resolved_at: null,
+      pauses: [], now: "2026-12-26T00:10:00.000Z",
+    });
+    expect(v.response_due_at).toBe("2026-12-26T00:30:00.000Z");
+    expect(v.resolution_due_at).toBe("2026-12-26T04:00:00.000Z");
+    expect(v.response_state).toBe("WITHIN");
+    expect(v.breached).toBe(false);
+  });
+
+  it("BREACHED when effective time passes target; AT_RISK at the threshold", () => {
+    const risk = slaVerdict(on, {
+      priority: "P2", opened_at: opened, first_response_at: null, resolved_at: null,
+      pauses: [], now: "2026-12-26T00:48:00.000Z",
+    });
+    expect(risk.response_state).toBe("AT_RISK");
+    const late = slaVerdict(on, {
+      priority: "P2", opened_at: opened, first_response_at: null, resolved_at: null,
+      pauses: [], now: "2026-12-26T01:01:00.000Z",
+    });
+    expect(late.response_state).toBe("BREACHED");
+    expect(late.breached).toBe(true);
+  });
+
+  it("documented paused time shifts deadlines and never counts as breach time", () => {
+    const pauses = [{
+      paused_at: "2026-12-26T00:10:00.000Z", resumed_at: "2026-12-26T01:10:00.000Z",
+      reason_code: "waiting_parts", note: "spare card ordered, ETA documented",
+    }];
+    expect(pausedSeconds(pauses, "2026-12-26T02:00:00.000Z")).toBe(3600);
+    const v = slaVerdict(on, {
+      priority: "P1", opened_at: opened, first_response_at: "2026-12-26T01:20:00.000Z",
+      resolved_at: null, pauses, now: "2026-12-26T01:20:00.000Z",
+    });
+    // 80 wall minutes - 60 paused = 20 effective <= 30 target.
+    expect(v.response_state).toBe("MET");
+    expect(v.response_due_at).toBe("2026-12-26T01:30:00.000Z");
+  });
+
+  it("negative: undocumented pause is refused (bad reason, thin note)", () => {
+    expect(pauseErrors(on, "whatever", "a long enough documented note")).toContain("pause_reason_not_allowed");
+    expect(pauseErrors(on, "waiting_parts", "short")).toContain("pause_note_required");
+    expect(pauseErrors(on, "waiting_parts", "spare card ordered, ETA documented")).toEqual([]);
+  });
+
+  it("negative: dispatch blocked by missing/expired skill, safety and runbook ack", () => {
+    const base = {
+      required_skills: ["fiber_splice"], safety_checks: ["height_work"],
+      runbook_ref: "rb-fiber-1", runbook_acknowledged: false,
+      credentials: [{ code: "fiber_splice", kind: "skill" as const, expires_at: "2026-01-01T00:00:00.000Z" }],
+      now: opened,
+    };
+    const e = dispatchErrors(on, base);
+    expect(e).toContain("skill_missing:fiber_splice");
+    expect(e).toContain("safety_cert_missing_or_expired");
+    expect(e).toContain("runbook_not_acknowledged");
+    const ok = dispatchErrors(on, {
+      ...base, runbook_acknowledged: true,
+      credentials: [
+        { code: "fiber_splice", kind: "skill", expires_at: "2027-01-01T00:00:00.000Z" },
+        { code: "height_safety", kind: "safety", expires_at: null },
+      ],
+    });
+    expect(ok).toEqual([]);
+  });
+
+  it("PM first due is kept, cadence advances from the due, lead window gates generation", () => {
+    expect(nextPmDue("2027-01-01T00:00:00.000Z", 90)).toBe("2027-04-01T00:00:00.000Z");
+    expect(pmDueGeneratable(on, "2027-01-08T00:00:00.000Z", "2027-01-01T00:00:00.000Z")).toBe(true);
+    expect(pmDueGeneratable(on, "2027-01-20T00:00:00.000Z", "2027-01-01T00:00:00.000Z")).toBe(false);
+  });
+
+  it("settings cannot make resolution tighter than response", () => {
+    const s = omOperationsSettings({ response_minutes: { P1: 600 }, resolution_minutes: { P1: 60 } });
+    expect(s.resolution_minutes.P1).toBe(600);
+  });
+
+  it("migration: FORCE RLS doors, Outbox BREACHED, no tenant column, mirror identical", () => {
+    const sql = readFileSync(join(__dirname, "../prisma/migrations/999724_om_operations/migration.sql"), "utf8");
+    const mirror = readFileSync(join(__dirname, "../../../db/sql/999724_om_operations.sql"), "utf8");
     expect(mirror).toBe(sql);
-    expect(sql).toContain('FORCE ROW LEVEL SECURITY');
-    expect(sql).toContain('project_id           uuid NOT NULL');
-    expect(sql).toContain('ai_can_execute       boolean NOT NULL DEFAULT false CHECK (ai_can_execute = false)');
-    expect(sql).not.toMatch(/tenant_id|DROP TRIGGER|DROP POLICY/);
-    for (const s of OM_PLATFORM_SERVICES) expect(sql).toContain(`'${s}'`);
+    expect(sql).toContain("FORCE ROW LEVEL SECURITY");
+    expect(sql).toContain("automation_event_outbox");
+    expect(sql).toContain("sla_breached");
+    expect(sql).toContain("corrective_work_orders");
+    expect(sql).not.toContain("tenant_id");
+    expect(sql).not.toContain("DROP TRIGGER");
+    expect(sql).toContain("'can_execute', false");
   });
 });

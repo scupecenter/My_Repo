@@ -4,6 +4,7 @@ info:
   version: 0.15.999997
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.999724 (2026-12-26, migration 999724, mirror `db/sql/999724_om_operations.sql`): O&M operations carrier 5/8 over the existing corrective_work_orders register, no parallel register/engine. Faults/PM/CM/EM, dispatch gated by skills/safety/runbook acknowledgement, SLA P1-P4 response+resolution with documented pauses (allowed reason + note) shifting deadlines by paused time, BREACHED stamped once and emitted once through automation_event_outbox, PM plans/job templates with first dues, NOC/alarm/ticket/on-call evidence. Settings om.operations off by default; FORCE RLS door tables under custody scope; AI can_execute=false hard. New paths under /om/operations. Additive.
     - 0.15.999997 (2026-12-25, migration 999997, mirror `db/sql/999997_payment_milestone_po_ipc.sql`): Payment Milestone linked to contract/PO/IPC over the existing Invoices register and the one Outbox, no new table, register, engine or permission. A tranche carries `milestone_code`, the existing order `procurement_record_id`, optional `contract_id` (pmo_contracts) and `payment_milestone_pct`; an IPC is the same record with `invoice_kind` IPC and `ipc_no`, emitted deduped as `finance/payment_milestone_ipc` through `automation_emit_event`. Optional from Settings: `finance_hub.payment_milestones` (default OFF, fields inert); when ON, saving a tranche with an unknown milestone (published workflow version), unknown order/contract, percent outside (0,100] or cumulative tranches over 100% for the milestone on the order is refused 422 and rolls back. New `GET /finance-hub/payment-milestones` (derived, read only, Invoices visibility; rows null when not viewable). The milestone weight counts computationally (`earned_weight_pct`) only while `finance_hub.payment_milestone_weight_computational` is ON; OFF it stays display only (10030) and task-weight progress math is unchanged. Folded from duplicate #4451: WBS-milestone payment leg (payment columns + CHECK, validate/transition doors requiring valid PO + approved IPC covering amount + independent approval, weighted progress null while unconfigured, CPM/predecessor/task auto-date), can_execute hard false.
     - 0.15.999685 (2026-12-25, migration 999685, mirror `db/sql/999685_qr_labels.sql`, Master item 178, decision 601): QR labels over sites, warehouse lots/serials, tools_equipment, vehicles (car_dispatcher) and the as_built/deliverables registers, off by default (`qr.labels`, enabled=false, entities, label_size, include_name, allow_offline_scan_cache; Settings > Registers > QR labels, System Admin, reason, step-up, If-Match, audited). One active label per entity with an opaque non-sequential token, auto-generated, rotate/revoke immediate, scan log + audit + Outbox (source qr_labels, identifiers only, never the token). New paths: `GET /qr-labels`, `GET`/`PUT /settings/qr-labels`, `POST /qr-labels/ensure`, `POST /qr-labels/print-batch` (sheet/PDF/thermal_58/thermal_80), `POST /qr-labels/resolve`, `POST /qr-labels/{id}/rotate`, `POST /qr-labels/{id}/revoke`, `GET /qr-labels/{id}/scans`. Resolve grants nothing by itself: signed-in actor, matching project_id, project membership and the entity module right decide in the database (FORCE RLS, definer doors only); denied/revoked/unknown answer one uniform 403 with no name. Price and sensitive fields are never printed. New permission screen `qr.labels`; info.version stays 0.15.999711. Additive.
     - 0.15.99950 (2026-12-24, migration 99950, mirror `db/sql/99950_project_board_steering.sql`): optional Project Board over the one steering_committees table, no parallel module/table/route. scope_kind global/portfolio/project/party with project_id and parent_committee_id, indexes, scope consistency and cycle prevention; member roles widened with executive/senior_user/senior_supplier beside the seven original roles, members chosen by user_id only, at least one active executive before a board is enabled. Settings governance.project_board_enabled=false, governance.project_board_default_escalation_policy and governance.project_board_required_for_high_value=false through the one settings engine (where-used, audit, step-up, rollback to default), linked to governance.authority_matrix tolerance. Relations through entity_kinds/link_types/record_links for EntityRelatedService and Impact; six project_board_* events through the one automation_emit_event Outbox with echo guard; four escalation rules; optional Zero-Code template, PMO Command Center badge and proposal-only Copilot template; board hidden while off. PUT /steering-committee gains project_id and parent_committee_id; GET /steering-committee gains the project_board section. Additive.
@@ -1081,6 +1082,256 @@ tags:
   - name: gis
     description: "ISDP-08 GIS network layer (migration 12308) and Google Maps settings option (migration 9635): project, then network, then site; OpenStreetMap base, Google only with the admin write-only key."
 paths:
+  /om/operations/board:
+    get:
+      tags: [registers]
+      operationId: getOmOperationsBoard
+      summary: O&M operations board inside the caller's custody scope (0.15.999724)
+      description: |
+        0.15.999724. O&M operations over corrective_work_orders; Settings om.operations off by default (409 while off), custody scope and corrective_work_orders grant decide, FORCE RLS doors, AI can_execute=false.
+      x-db-path: om_ops_board
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/operations/faults:
+    post:
+      tags: [registers]
+      operationId: createOmFault
+      summary: Fault CM EM corrective work order + ticket with SLA clock (0.15.999724)
+      description: |
+        0.15.999724. O&M operations over corrective_work_orders; Settings om.operations off by default (409 while off), custody scope and corrective_work_orders grant decide, FORCE RLS doors, AI can_execute=false.
+      x-db-path: om_ops_ticket_create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OmFaultInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/operations/tickets/{id}/transition:
+    post:
+      tags: [registers]
+      operationId: transitionOmTicket
+      summary: Respond/dispatch/pause/resume/resolve/close/cancel/reopen (0.15.999724)
+      description: |
+        0.15.999724. O&M operations over corrective_work_orders; Settings om.operations off by default (409 while off), custody scope and corrective_work_orders grant decide, FORCE RLS doors, AI can_execute=false.
+      x-db-path: om_ops_ticket_transition
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OmTransitionInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/operations/sla/sweep:
+    post:
+      tags: [registers]
+      operationId: sweepOmSla
+      summary: Stamp BREACHED once, emit through the one Outbox (0.15.999724)
+      description: |
+        0.15.999724. O&M operations over corrective_work_orders; Settings om.operations off by default (409 while off), custody scope and corrective_work_orders grant decide, FORCE RLS doors, AI can_execute=false.
+      x-db-path: om_ops_sla_sweep
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/operations/pm-plans:
+    post:
+      tags: [registers]
+      operationId: saveOmPmPlan
+      summary: PM plan / job template with first due (0.15.999724)
+      description: |
+        0.15.999724. O&M operations over corrective_work_orders; Settings om.operations off by default (409 while off), custody scope and corrective_work_orders grant decide, FORCE RLS doors, AI can_execute=false.
+      x-db-path: om_ops_pm_plan_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OmPmPlanInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/operations/pm-plans/{id}/generate:
+    post:
+      tags: [registers]
+      operationId: generateOmPmDue
+      summary: First/next PM due becomes a Preventive work order + ticket (0.15.999724)
+      description: |
+        0.15.999724. O&M operations over corrective_work_orders; Settings om.operations off by default (409 while off), custody scope and corrective_work_orders grant decide, FORCE RLS doors, AI can_execute=false.
+      x-db-path: om_ops_pm_generate
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/operations/noc-events:
+    post:
+      tags: [registers]
+      operationId: ingestOmNocEvent
+      summary: NOC/alarm evidence ingest, idempotent by source_ref (0.15.999724)
+      description: |
+        0.15.999724. O&M operations over corrective_work_orders; Settings om.operations off by default (409 while off), custody scope and corrective_work_orders grant decide, FORCE RLS doors, AI can_execute=false.
+      x-db-path: om_ops_noc_ingest
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OmNocEventInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/operations/oncall-shifts:
+    post:
+      tags: [registers]
+      operationId: saveOmOncallShift
+      summary: On-call roster shift (0.15.999724)
+      description: |
+        0.15.999724. O&M operations over corrective_work_orders; Settings om.operations off by default (409 while off), custody scope and corrective_work_orders grant decide, FORCE RLS doors, AI can_execute=false.
+      x-db-path: om_ops_oncall_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OmOncallInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/operations/oncall-shifts/{id}/ack:
+    post:
+      tags: [registers]
+      operationId: ackOmOncallShift
+      summary: Rostered user acknowledges their shift (0.15.999724)
+      description: |
+        0.15.999724. O&M operations over corrective_work_orders; Settings om.operations off by default (409 while off), custody scope and corrective_work_orders grant decide, FORCE RLS doors, AI can_execute=false.
+      x-db-path: om_ops_oncall_ack
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/operations/runbooks:
+    post:
+      tags: [registers]
+      operationId: saveOmRunbook
+      summary: Runbook version with steps/skills/safety (0.15.999724)
+      description: |
+        0.15.999724. O&M operations over corrective_work_orders; Settings om.operations off by default (409 while off), custody scope and corrective_work_orders grant decide, FORCE RLS doors, AI can_execute=false.
+      x-db-path: om_ops_runbook_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OmRunbookInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/operations/skills:
+    post:
+      tags: [registers]
+      operationId: saveOmSkill
+      summary: Technician skill/safety certificate evidence (0.15.999724)
+      description: |
+        0.15.999724. O&M operations over corrective_work_orders; Settings om.operations off by default (409 while off), custody scope and corrective_work_orders grant decide, FORCE RLS doors, AI can_execute=false.
+      x-db-path: om_ops_skill_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OmSkillInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /integrations/erp/status:
     get:
       tags: [settings]
@@ -73125,113 +73376,6 @@ paths:
         '200': { description: Saved completion settings read back. }
         '403': { $ref: '#/components/responses/Forbidden' }
 
-  /settings/om-operations:
-    get:
-      tags: [om-operations]
-      operationId: getOmOperationsSettings
-      summary: O&M operations settings and platform scope registry (signed-in user)
-      responses:
-        '200':
-          description: The setting with version and platform scope services.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/OmOperationsSettings'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-    put:
-      tags: [om-operations]
-      operationId: putOmOperationsSettings
-      summary: Save O&M operations settings (System Admin, reason, step-up, If-Match, audited)
-      parameters:
-      - {name: If-Match, in: header, required: true, schema: {type: string}}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/OmOperationsSettingsInput'}
-      responses:
-        '200':
-          description: The saved setting.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/OmOperationsSettings'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '412': {$ref: '#/components/responses/PreconditionFailed'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /om/faults:
-    get:
-      tags: [om-operations]
-      operationId: listOmFaults
-      summary: O&M PM/CM/EM faults of one project (project membership and custody scope decide)
-      parameters:
-      - {name: project_id, in: query, required: true, schema: {type: string, format: uuid}}
-      - {name: status, in: query, required: false, schema: {type: string, enum: [reported, assigned, dispatched, in_progress, restored, closed, cancelled]}}
-      - {name: kind, in: query, required: false, schema: {type: string, enum: [PM, CM, EM]}}
-      responses:
-        '200':
-          description: The faults with derived SLA breach flags.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/OmFaultList'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-    post:
-      tags: [om-operations]
-      operationId: createOmFault
-      summary: Report an O&M fault; SLA due times are stamped from Settings
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/OmFaultInput'}
-      responses:
-        '201':
-          description: The reported fault.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/OmFault'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /om/faults/{id}:
-    patch:
-      tags: [om-operations]
-      operationId: transitionOmFault
-      summary: Assign, dispatch, start, restore, close or cancel a fault (state machine and custody scope in the database)
-      parameters:
-      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/OmFaultTransitionInput'}
-      responses:
-        '200':
-          description: The fault after the transition.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/OmFault'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/NotFound'}
-        '409': {$ref: '#/components/responses/Conflict'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /om/faults/{id}/events:
-    get:
-      tags: [om-operations]
-      operationId: listOmFaultEvents
-      summary: Append-only history of one fault
-      parameters:
-      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
-      responses:
-        '200':
-          description: The fault events in order.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/OmFaultEventList'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/NotFound'}
 components:
   securitySchemes:
     cookieAuth:
@@ -73604,6 +73748,107 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
+    OmFaultInput:
+      type: object
+      required: [region_id, title, priority, source_ref]
+      additionalProperties: false
+      properties:
+        region_id: {type: integer}
+        project_id: {type: [string, 'null'], format: uuid}
+        site_id: {type: [string, 'null'], format: uuid}
+        title: {type: string, minLength: 3, maxLength: 200}
+        description: {type: [string, 'null'], maxLength: 4000}
+        priority: {type: string, enum: [P1, P2, P3, P4]}
+        work_type: {type: string, enum: [fault, PM, CM, EM], default: fault}
+        source_ref: {type: string, minLength: 1, maxLength: 200}
+        alarm_code: {type: [string, 'null'], maxLength: 60}
+        noc_event_id: {type: [string, 'null'], format: uuid}
+        required_skills: {type: array, items: {type: string}}
+        safety_checks: {type: array, items: {type: string}}
+        runbook_ref: {type: [string, 'null'], maxLength: 120}
+    OmTransitionInput:
+      type: object
+      required: [action]
+      additionalProperties: false
+      properties:
+        action: {type: string, enum: [respond, dispatch, pause, resume, resolve, close, cancel, reopen]}
+        assignee_user_id: {type: [string, 'null'], format: uuid}
+        runbook_acknowledged: {type: boolean, default: false}
+        pause_reason: {type: [string, 'null'], maxLength: 40}
+        note: {type: [string, 'null'], maxLength: 2000}
+    OmPmPlanInput:
+      type: object
+      required: [region_id, code, name_en, job_title, interval_days, first_due_at]
+      additionalProperties: false
+      properties:
+        region_id: {type: integer}
+        project_id: {type: [string, 'null'], format: uuid}
+        site_id: {type: [string, 'null'], format: uuid}
+        code: {type: string, pattern: '^[a-z0-9_-]{3,60}$'}
+        name_en: {type: string, maxLength: 200}
+        name_ar: {type: [string, 'null'], maxLength: 200}
+        job_title: {type: string, minLength: 3, maxLength: 200}
+        priority: {type: string, enum: [P1, P2, P3, P4], default: P3}
+        interval_days: {type: integer, minimum: 1, maximum: 3650}
+        first_due_at: {type: string, format: date-time}
+        required_skills: {type: array, items: {type: string}}
+        safety_checks: {type: array, items: {type: string}}
+        runbook_ref: {type: [string, 'null'], maxLength: 120}
+        active: {type: boolean, default: true}
+    OmNocEventInput:
+      type: object
+      required: [region_id, source_ref, started_at]
+      additionalProperties: false
+      properties:
+        region_id: {type: integer}
+        project_id: {type: [string, 'null'], format: uuid}
+        site_id: {type: [string, 'null'], format: uuid}
+        source_ref: {type: string, maxLength: 200}
+        site_code: {type: [string, 'null'], maxLength: 60}
+        severity: {type: string, enum: [critical, high, medium, low], default: medium}
+        alarm_code: {type: [string, 'null'], maxLength: 60}
+        planned: {type: boolean, default: false}
+        started_at: {type: string, format: date-time}
+        restored_at: {type: [string, 'null'], format: date-time}
+    OmOncallInput:
+      type: object
+      required: [region_id, source_ref, user_id, starts_at, ends_at]
+      additionalProperties: false
+      properties:
+        region_id: {type: integer}
+        project_id: {type: [string, 'null'], format: uuid}
+        site_id: {type: [string, 'null'], format: uuid}
+        source_ref: {type: string, maxLength: 200}
+        user_id: {type: string, format: uuid}
+        role: {type: string, maxLength: 60, default: noc}
+        starts_at: {type: string, format: date-time}
+        ends_at: {type: string, format: date-time}
+    OmRunbookInput:
+      type: object
+      required: [code, title_en, steps]
+      additionalProperties: false
+      properties:
+        region_id: {type: [integer, 'null']}
+        code: {type: string, pattern: '^[a-z0-9_-]{3,60}$'}
+        title_en: {type: string, maxLength: 200}
+        title_ar: {type: [string, 'null'], maxLength: 200}
+        version: {type: integer, minimum: 1, default: 1}
+        steps: {type: array, minItems: 1, items: {type: string}}
+        required_skills: {type: array, items: {type: string}}
+        safety_checks: {type: array, items: {type: string}}
+        active: {type: boolean, default: true}
+    OmSkillInput:
+      type: object
+      required: [region_id, user_id, kind, code]
+      additionalProperties: false
+      properties:
+        region_id: {type: integer}
+        user_id: {type: string, format: uuid}
+        kind: {type: string, enum: [skill, safety]}
+        code: {type: string, pattern: '^[a-z0-9_-]{2,60}$'}
+        level: {type: integer, minimum: 1, maximum: 5, default: 1}
+        expires_at: {type: [string, 'null'], format: date-time}
+        evidence_ref: {type: [string, 'null'], maxLength: 200}
     QrEntityType:
       type: string
       enum: [site, warehouse_lot, warehouse_serial, tools_equipment, vehicle, as_built, deliverables]
@@ -108146,145 +108391,3 @@ components:
         recipe:
           type: array
           items: {type: string}
-    OmSlaHours:
-      type: object
-      required: [response, restore]
-      additionalProperties: false
-      properties:
-        response: {type: number, exclusiveMinimum: 0}
-        restore: {type: number, exclusiveMinimum: 0}
-    OmOperationsSettings:
-      type: object
-      required: [version, enabled, sla_hours, dispatch, ai, platform_scope]
-      properties:
-        version: {type: integer}
-        enabled: {type: boolean}
-        sla_hours:
-          type: object
-          required: [PM, CM, EM]
-          properties:
-            PM: {$ref: '#/components/schemas/OmSlaHours'}
-            CM: {$ref: '#/components/schemas/OmSlaHours'}
-            EM: {$ref: '#/components/schemas/OmSlaHours'}
-        dispatch:
-          type: object
-          required: [auto_assign, require_custody_scope]
-          properties:
-            auto_assign: {type: boolean}
-            require_custody_scope: {type: boolean}
-        ai:
-          type: object
-          required: [can_execute]
-          properties:
-            can_execute: {type: boolean, enum: [false]}
-        platform_scope:
-          type: array
-          items: {type: string}
-        updated_at: {type: [string, 'null'], format: date-time}
-        updated_by: {type: [string, 'null'], format: uuid}
-    OmOperationsSettingsInput:
-      type: object
-      required: [reason, enabled, sla_hours, dispatch, ai]
-      additionalProperties: false
-      properties:
-        reason: {type: string, minLength: 3, maxLength: 1000}
-        enabled: {type: boolean}
-        sla_hours:
-          type: object
-          required: [PM, CM, EM]
-          additionalProperties: false
-          properties:
-            PM: {$ref: '#/components/schemas/OmSlaHours'}
-            CM: {$ref: '#/components/schemas/OmSlaHours'}
-            EM: {$ref: '#/components/schemas/OmSlaHours'}
-        dispatch:
-          type: object
-          required: [auto_assign, require_custody_scope]
-          additionalProperties: false
-          properties:
-            auto_assign: {type: boolean}
-            require_custody_scope: {type: boolean}
-        ai:
-          type: object
-          required: [can_execute]
-          additionalProperties: false
-          properties:
-            can_execute: {type: boolean, enum: [false]}
-    OmFault:
-      type: object
-      required: [id, project_id, kind, domain, severity, status, title, reported_at, sla_response_due, sla_restore_due, sla_response_breached, sla_restore_breached, ai_can_execute, version]
-      properties:
-        id: {type: string, format: uuid}
-        project_id: {type: string, format: uuid}
-        site_id: {type: [string, 'null'], format: uuid}
-        contractor_record_id: {type: [string, 'null'], format: uuid}
-        custody_holder_id: {type: [string, 'null'], format: uuid}
-        kind: {type: string, enum: [PM, CM, EM]}
-        domain: {type: string, enum: [site_hub, grid_power, optical_fiber, other]}
-        severity: {type: string, enum: [critical, major, minor]}
-        status: {type: string, enum: [reported, assigned, dispatched, in_progress, restored, closed, cancelled]}
-        title: {type: string}
-        description: {type: [string, 'null']}
-        asset_ref: {type: [string, 'null']}
-        reported_at: {type: string, format: date-time}
-        assigned_to: {type: [string, 'null'], format: uuid}
-        assigned_at: {type: [string, 'null'], format: date-time}
-        dispatched_at: {type: [string, 'null'], format: date-time}
-        restored_at: {type: [string, 'null'], format: date-time}
-        closed_at: {type: [string, 'null'], format: date-time}
-        sla_response_due: {type: string, format: date-time}
-        sla_restore_due: {type: string, format: date-time}
-        sla_response_breached: {type: boolean}
-        sla_restore_breached: {type: boolean}
-        ai_can_execute: {type: boolean, enum: [false]}
-        version: {type: integer}
-        created_by: {type: [string, 'null'], format: uuid}
-        created_at: {type: string, format: date-time}
-        updated_at: {type: string, format: date-time}
-    OmFaultList:
-      type: object
-      required: [items]
-      properties:
-        items:
-          type: array
-          items: {$ref: '#/components/schemas/OmFault'}
-    OmFaultInput:
-      type: object
-      required: [project_id, kind, domain, title]
-      additionalProperties: false
-      properties:
-        project_id: {type: string, format: uuid}
-        site_id: {type: [string, 'null'], format: uuid}
-        contractor_record_id: {type: [string, 'null'], format: uuid}
-        custody_holder_id: {type: [string, 'null'], format: uuid}
-        kind: {type: string, enum: [PM, CM, EM]}
-        domain: {type: string, enum: [site_hub, grid_power, optical_fiber, other]}
-        severity: {type: string, enum: [critical, major, minor]}
-        title: {type: string, minLength: 1, maxLength: 200}
-        description: {type: [string, 'null'], maxLength: 4000}
-        asset_ref: {type: [string, 'null'], maxLength: 200}
-    OmFaultTransitionInput:
-      type: object
-      required: [action]
-      additionalProperties: false
-      properties:
-        action: {type: string, enum: [assign, dispatch, start, restore, close, cancel]}
-        contractor_record_id: {type: [string, 'null'], format: uuid}
-        custody_holder_id: {type: [string, 'null'], format: uuid}
-        assigned_to: {type: [string, 'null'], format: uuid}
-        note: {type: [string, 'null'], maxLength: 1000}
-    OmFaultEventList:
-      type: object
-      required: [items]
-      properties:
-        items:
-          type: array
-          items:
-            type: object
-            required: [id, event, created_at]
-            properties:
-              id: {type: string, format: uuid}
-              event: {type: string}
-              actor_id: {type: [string, 'null'], format: uuid}
-              payload: {type: object}
-              created_at: {type: string, format: date-time}
