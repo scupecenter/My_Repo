@@ -1,0 +1,3 @@
+## 2026-12-25 (gap 6): QA_ASSURANCE escalation in fact
+
+**Changed.** Migration 999696: a critical NCR/Snag automatically opens/links one Corrective Work Order in the existing corrective_work_orders register and escalates to QA_ASSURANCE position holders (PROJECT_ASSURANCE, then QUALITY_MANAGER fallbacks) through central notifications plus one deduped Outbox row. Entry points are the qa_escalate_record door (called by raise-NCR) and an approval trigger. Non-critical or closed records never escalate; can_execute stays hard false (HITL). Settings key governance.qa_escalation with safe defaults on.
