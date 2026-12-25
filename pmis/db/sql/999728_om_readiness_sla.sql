@@ -11,7 +11,8 @@
 -- window is extended, never silently closed.
 --   * SLA clock: response = first_ack - opened, resolution =
 --     restored - opened - approved paused minutes; targets per priority
---     P1-P4 from Settings om.readiness (om.sla_policies shape), tightened
+--     P1-P4 from Settings om.sla_policies (registered in settings_registry;
+--     om.readiness carries the readiness/Hypercare values), tightened
 --     by hypercare_sla_factor inside Hypercare. Open measurements past
 --     target are BREACHED.
 --   * Indicators (om_readiness_json): assessments, GO / CONDITIONAL_GO /
@@ -32,6 +33,13 @@ VALUES ('om.readiness',
         now())
 ON CONFLICT (key) DO NOTHING;
 
+INSERT INTO public.settings (key, value, description, updated_at)
+VALUES ('om.sla_policies',
+        '{"P1":{"response_minutes":15,"resolution_minutes":240},"P2":{"response_minutes":60,"resolution_minutes":480},"P3":{"response_minutes":240,"resolution_minutes":1440},"P4":{"response_minutes":480,"resolution_minutes":4320}}'::jsonb,
+        'O&M SLA policies (999728): response and resolution targets in minutes per priority P1-P4, read by om_readiness_settings.',
+        now())
+ON CONFLICT (key) DO NOTHING;
+
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
   ('om.readiness', 'operations', 'object',
@@ -41,6 +49,15 @@ INSERT INTO public.settings_registry
    'om readiness sla (999728)', now(), ARRAY['global'],
    '{"required_keys":["enabled","min_score_pct","hypercare_days","hypercare_sla_factor","exit_max_critical_open","exit_min_uptime_pct","sla_policies"]}'::jsonb,
    '{"control":"json","section":"operations/om-readiness","label_en":"O&M readiness and SLA","label_ar":"جاهزية التشغيل والصيانة واتفاقية الخدمة","order":728}'::jsonb,
+   '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
+   '[{"surface":"web","route":"/admin/settings/operations","en":"Operations settings screen","ar":"شاشة إعدادات التشغيل"}]'::jsonb),
+  ('om.sla_policies', 'operations', 'object',
+   '{"P1":{"response_minutes":15,"resolution_minutes":240},"P2":{"response_minutes":60,"resolution_minutes":480},"P3":{"response_minutes":240,"resolution_minutes":1440},"P4":{"response_minutes":480,"resolution_minutes":4320}}'::jsonb,
+   'admin_save_setting', '/admin/settings/operations',
+   'O&M SLA policies (999728): response and resolution targets in minutes per priority P1-P4.',
+   'om readiness sla (999728)', now(), ARRAY['global'],
+   '{"required_keys":["P1","P2","P3","P4"]}'::jsonb,
+   '{"control":"json","section":"operations/om-sla-policies","label_en":"O&M SLA policies","label_ar":"سياسات اتفاقية خدمة التشغيل والصيانة","order":729}'::jsonb,
    '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
    '[{"surface":"web","route":"/admin/settings/operations","en":"Operations settings screen","ar":"شاشة إعدادات التشغيل"}]'::jsonb)
 ON CONFLICT (key) DO NOTHING;
@@ -140,11 +157,15 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.om_readiness_settings() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE v jsonb;
+DECLARE v jsonb; sp jsonb;
 BEGIN
   SELECT value INTO v FROM public.settings WHERE key = 'om.readiness';
   IF v IS NULL OR jsonb_typeof(v) <> 'object' THEN
-    RETURN '{"enabled":true,"min_score_pct":90,"hypercare_days":30,"hypercare_sla_factor":0.5,"exit_max_critical_open":0,"exit_min_uptime_pct":99,"sla_policies":{"P1":{"response_minutes":15,"resolution_minutes":240},"P2":{"response_minutes":60,"resolution_minutes":480},"P3":{"response_minutes":240,"resolution_minutes":1440},"P4":{"response_minutes":480,"resolution_minutes":4320}}}'::jsonb;
+    v := '{"enabled":true,"min_score_pct":90,"hypercare_days":30,"hypercare_sla_factor":0.5,"exit_max_critical_open":0,"exit_min_uptime_pct":99,"sla_policies":{"P1":{"response_minutes":15,"resolution_minutes":240},"P2":{"response_minutes":60,"resolution_minutes":480},"P3":{"response_minutes":240,"resolution_minutes":1440},"P4":{"response_minutes":480,"resolution_minutes":4320}}}'::jsonb;
+  END IF;
+  SELECT value INTO sp FROM public.settings WHERE key = 'om.sla_policies';
+  IF sp IS NOT NULL AND jsonb_typeof(sp) = 'object' AND sp ? 'P1' THEN
+    v := jsonb_set(v, '{sla_policies}', sp);
   END IF;
   RETURN v;
 END $$;
