@@ -266,6 +266,11 @@ describe('the route list', () => {
     expect(guestMayCall('GET', '/users')).toBe(false);
     expect(guestMayCall('GET', '/audit-log')).toBe(false);
     expect(guestMayCall('GET', '/settings/security-locks')).toBe(false);
+    // The narrow role-interface read is the one mobile door a guest may use.
+    expect(guestMayCall('GET', '/connect-mobile/interface')).toBe(true);
+    expect(guestMayCall('POST', '/connect-mobile/interface')).toBe(false);
+    expect(guestMayCall('GET', '/connect-mobile/devices')).toBe(false);
+    expect(guestMayCall('GET', '/settings/connect-mobile-features')).toBe(false);
     expect(guestMayCall('GET', '/sites/abc/documents/xyz/download')).toBe(false);
     expect(guestMayCall('GET', '/me/announcements')).toBe(false);
     expect(guestMayCall('GET', '/sitesx')).toBe(false);
