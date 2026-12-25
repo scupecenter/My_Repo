@@ -200,8 +200,8 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 ## 5. Appendix: every foreign key (parent, then children)
 
 <!-- generated:fk-appendix:start -->
-Generated from the 1115 migration folders under `pmis/apps/api/prisma/migrations` on main
-(789 tables, 1195 foreign keys) by
+Generated from the 1117 migration folders under `pmis/apps/api/prisma/migrations` on main
+(789 tables, 1196 foreign keys) by
 `pmis/tools/quality/architecture/generate-diagrams.mjs`; CI regenerates it on
 every push to main and fails on drift. The part in brackets is the
 referencing column(s). Do not hand-edit between the markers.
@@ -367,7 +367,7 @@ referencing column(s). Do not hand-edit between the markers.
 - **stage_definitions**: `matrix_cells` (stage_id), `task_definitions` (stage_id,workflow_id)
 - **status_updates**: `document_slots` (status_update_id)
 - **steering_actions**: `steering_effects` (action_id)
-- **steering_committees**: `steering_committee_members` (committee_id), `steering_committee_settings` (committee_id), `steering_events` (committee_id), `steering_meeting_links` (committee_id), `steering_submissions` (committee_id)
+- **steering_committees**: `steering_committee_members` (committee_id), `steering_committee_settings` (committee_id), `steering_committees` (parent_committee_id), `steering_events` (committee_id), `steering_meeting_links` (committee_id), `steering_submissions` (committee_id)
 - **steering_connect_alerts**: `steering_connect_alert_deliveries` (alert_id)
 - **steering_decisions**: `steering_acknowledgements` (decision_id), `steering_actions` (decision_id), `steering_connect_alerts` (decision_id), `steering_effects` (decision_id), `steering_proposal_links` (decision_id)
 - **steering_submissions**: `steering_acknowledgements` (submission_id), `steering_connect_alerts` (submission_id), `steering_decisions` (submission_id), `steering_effects` (submission_id), `steering_events` (submission_id), `steering_evidence` (submission_id), `steering_meeting_links` (submission_id), `steering_notifications` (submission_id), `steering_proposal_links` (submission_id), `steering_responses` (submission_id), `steering_reviews` (submission_id), `steering_submissions` (parent_submission_id), `steering_votes` (submission_id)
