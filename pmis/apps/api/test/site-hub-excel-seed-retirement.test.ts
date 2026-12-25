@@ -86,7 +86,7 @@ describe('Site Hub Excel seed retirement (9911)', () => {
       // The same issued template carrying values only stages for preview and validation, and
       // still creates no structure: the system alone defines the columns.
       const filled = await fillTemplate(dl.buffer, [{
-        'Site ID': t.site.code, 'Grid Power PR No.': 'GP-9911', 'Grid Power Request Date': day('2026-01-06'), 'Grid Power Contractor': 'Contractor 9911',
+        'Site ID': t.site.code, 'Grid power PR No.': 'GP-9911', 'Grid power Request Date': day('2026-01-06'), 'Grid power Contractor': 'Contractor 9911',
       }]);
       const up = await uploadFile(t.entry.api, filled, 'grid_power-values.xlsx');
       expect(up.status).toBe(202);

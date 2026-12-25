@@ -53,7 +53,7 @@ BEGIN
      AND to_regprocedure('public.app_site_project_visible(uuid)') IS NOT NULL
      AND to_regprocedure('public.app_is_seeding()') IS NOT NULL THEN
     EXECUTE 'DROP POLICY IF EXISTS project_isolation ON public.grid_power_pr_links';
-    EXECUTE 'CREATE POLICY project_isolation ON public.grid_power_pr_links AS RESTRICTIVE FOR ALL USING (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() OR public.app_site_project_visible(site_id)) WITH CHECK (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() OR public.app_site_project_visible(site_id))';
+    EXECUTE 'CREATE POLICY project_isolation ON public.grid_power_pr_links AS RESTRICTIVE FOR ALL TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner USING (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() OR public.app_site_project_visible(site_id)) WITH CHECK (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() OR public.app_site_project_visible(site_id))';
   END IF;
 END $$;
 
