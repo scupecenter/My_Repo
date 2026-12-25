@@ -35,6 +35,20 @@ const AI_RECORD_SCOPES: Record<AiRecordKind, string> = {
   "warehouse-item": "warehouse",
 };
 
+/**
+ * The owning unit/module whose view right the caller must also hold
+ * (999698): an ai_read scope alone never widens past the unit permission.
+ * Register records are dynamic: the unit is the record's own register_key,
+ * checked per record and in list/count filters.
+ */
+export const AI_RECORD_UNITS: Record<AiRecordKind, string | null> = {
+  "register-record": null,
+  task: "sites",
+  document: "library",
+  company: "contractors",
+  "warehouse-item": "warehouse",
+};
+
 export interface AiRecordField {
   code: string;
   value: string | number | boolean | null;
@@ -88,10 +102,20 @@ export class AiReaderService {
 
   /** Whether the caller holds the kind's ai_read scope (9592), without refusing: the unanchored ask search skips unscoped kinds. */
   private async canRead(kind: AiRecordKind): Promise<boolean> {
-    const rows = await this.db.tx.$queryRaw<{ scoped: boolean }[]>(
-      Prisma.sql`SELECT public.ai_can_read(${AI_RECORD_SCOPES[kind]}) AS scoped`,
+    const unit = AI_RECORD_UNITS[kind];
+    const rows = await this.db.tx.$queryRaw<{ scoped: boolean; unit_ok: boolean }[]>(
+      Prisma.sql`SELECT public.ai_can_read(${AI_RECORD_SCOPES[kind]}) AS scoped,
+        (${unit}::text IS NULL OR public.app_has_permission(public.app_actor(), ${unit}, 'view'::"PermissionAction")) AS unit_ok`,
     );
-    return rows[0]?.scoped === true;
+    return rows[0]?.scoped === true && rows[0]?.unit_ok === true;
+  }
+
+  /** Whether the caller holds view on one unit/module (register_key for register records). */
+  private async canViewUnit(unit: string): Promise<boolean> {
+    const rows = await this.db.tx.$queryRaw<{ ok: boolean }[]>(
+      Prisma.sql`SELECT public.app_has_permission(public.app_actor(), ${unit}, 'view'::"PermissionAction") AS ok`,
+    );
+    return rows[0]?.ok === true;
   }
 
   /** The door: a signed-in caller with the `ai` view right, a mode that is not off and the kind's `ai_read.<scope>` scope (`ai_can_read`, 9592). */
@@ -103,6 +127,10 @@ export class AiReaderService {
     const g = rows[0];
     if (!g || g.access === "off") throw problems.forbidden("action_forbidden", "AI access is off.");
     if (!g.scoped) throw problems.forbidden("action_forbidden", "No AI read scope for this kind of data.");
+    const unit = AI_RECORD_UNITS[kind];
+    if (unit && !(await this.canViewUnit(unit))) {
+      throw problems.forbidden("module_forbidden", `No ${unit} view right: an AI read scope never widens past the unit permission.`);
+    }
     // AI platform gate (AI-01/SYS-12): hierarchy + multi-level kill switch + tool contract, off by default.
     const platform = await this.platformSettings();
     const ctx = platform.enabled ? await aiPlatformCallerContext(this.db) : {};
@@ -367,6 +395,9 @@ export class AiReaderService {
       WHERE r.id = ${id}::uuid`);
     const r = rows[0];
     if (!r) return null;
+    // Unit permission: the record's own register is the unit; without its
+    // view right the record is hidden (404 shape), scope or not.
+    if (!(await this.canViewUnit(r.register_key))) return null;
     const fields = [
       ...this.fixed(masked, [
         { code: "register_key", value: r.register_key },
@@ -497,7 +528,7 @@ export class AiReaderService {
     const items = await this.db.tx.$queryRaw<{ id: string; display: string }[]>(Prisma.sql`
       SELECT r.id::text AS id, (r.register_key || ' v' || r.version_no) AS display
       FROM register_records r
-      WHERE app_region_read(r.is_global, r.region_id) AND (${pat}::text IS NULL OR r.register_key ILIKE ${pat} OR coalesce(r.record_type, '') ILIKE ${pat})
+      WHERE app_region_read(r.is_global, r.region_id) AND public.app_has_permission(public.app_actor(), r.register_key, 'view'::"PermissionAction") AND (${pat}::text IS NULL OR r.register_key ILIKE ${pat} OR coalesce(r.record_type, '') ILIKE ${pat})
       ORDER BY r.register_key, r.id
       LIMIT ${take} OFFSET ${skip}`);
     return { items, total: await this.countRegisterRecords(pat) };
@@ -506,7 +537,7 @@ export class AiReaderService {
   private async countRegisterRecords(pat: string | null): Promise<number> {
     const rows = await this.db.tx.$queryRaw<{ n: bigint }[]>(Prisma.sql`
       SELECT count(*) AS n FROM register_records r
-      WHERE app_region_read(r.is_global, r.region_id) AND (${pat}::text IS NULL OR r.register_key ILIKE ${pat} OR coalesce(r.record_type, '') ILIKE ${pat})`);
+      WHERE app_region_read(r.is_global, r.region_id) AND public.app_has_permission(public.app_actor(), r.register_key, 'view'::"PermissionAction") AND (${pat}::text IS NULL OR r.register_key ILIKE ${pat} OR coalesce(r.record_type, '') ILIKE ${pat})`);
     return Number(rows[0]?.n ?? 0);
   }
 

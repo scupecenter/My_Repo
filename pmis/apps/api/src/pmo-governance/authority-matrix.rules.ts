@@ -116,3 +116,43 @@ export function resolveAuthority(
   const within = reasons.length === 0;
   return { ...base, route: within ? "pmo" : "steering_committee", within_tolerance: within, reasons };
 }
+
+export interface ChangeAuthorityResolution extends AuthorityResolution {
+  /** Inside the L2 limit the CCB decides; outside it steering must approve. */
+  change_route: "l2" | "steering";
+  l2_limit: number | null;
+  can_execute: false;
+}
+
+/**
+ * Change-control authority (999698): the authority_matrix 'change' row and
+ * the approvals.limits level-2 (L2) cap both bind, the tighter wins. Inside
+ * the limit the CCB decides; outside it a steering submission linked to the
+ * change record must approve before the change can be approved. Mirrors
+ * pmo_change_authority_eval in the database, which is the enforcement.
+ */
+export function resolveChangeAuthority(
+  matrix: AuthorityMatrix,
+  input: { amount?: number | null; currency?: string | null; schedule_delta_days?: number | null; l2_limit?: number | null },
+): ChangeAuthorityResolution {
+  const base = resolveAuthority(matrix, { kind: "change", ...input });
+  // A disabled matrix alone never escalates; an L2 cap still binds.
+  const reasons = base.reasons.filter((r) => r !== "matrix_disabled");
+  const l2 = input.l2_limit ?? null;
+  if (l2 != null && input.amount != null && input.amount > l2
+      && !reasons.includes("amount_over_tolerance")) {
+    reasons.push("amount_over_l2_limit");
+  }
+  if (l2 != null && input.amount != null && base.max_amount == null && matrix.enabled
+      && reasons.includes("no_pmo_financial_tolerance") && input.amount <= l2) {
+    // An L2 cap exists and the amount is inside it: the matrix row alone
+    // having no PMO tolerance does not escalate past a satisfied L2 cap.
+    reasons.splice(reasons.indexOf("no_pmo_financial_tolerance"), 1);
+  }
+  const within = reasons.length === 0;
+  return {
+    ...base, reasons, within_tolerance: within,
+    route: within ? "pmo" : "steering_committee",
+    change_route: within ? "l2" : "steering", l2_limit: l2, can_execute: false,
+  };
+}
