@@ -454,6 +454,10 @@ BEGIN
   IF NOT FOUND OR NOT r.is_public THEN RETURN jsonb_build_object('status', 'not_found'); END IF;
 
   -- Rate limit per IP+token (window kept on the link row; only the IP hash is stored).
+  -- Counted once per HTTP request, on the peek call: the count-view call of the same
+  -- request must not append again (a limit of 1 would refuse the first open), while a
+  -- wrong-passcode attempt still counts because it ends at the peek.
+  IF NOT p_count_view THEN
   window_arr := coalesce(r.rate_state -> coalesce(p_ip_hash, 'unknown'), '[]'::jsonb);
   SELECT coalesce(jsonb_agg(x), '[]'::jsonb) INTO kept
     FROM jsonb_array_elements(window_arr) x
@@ -470,6 +474,7 @@ BEGIN
       jsonb_build_object('reason', 'rate_limited', 'token_hash', p_token_hash,
         'ip_masked', left(coalesce(p_ip_masked, ''), 64), 'user_agent', left(coalesce(p_user_agent, ''), 200)), NULL);
     RETURN jsonb_build_object('status', 'rate_limited', 'retry_after', 60);
+  END IF;
   END IF;
 
   -- A guessed/swapped target or project never crosses: the stored binding is the only target served.

@@ -209,7 +209,10 @@ describe('public share links (999686, item 179)', () => {
       expect(open.headers['x-frame-options']).toBe('DENY');
       expect(open.headers['content-security-policy']).toContain("frame-ancestors 'none'");
       expect(open.text).toContain('noindex, nofollow');
-      expect(open.text).not.toMatch(/price|cost|custody|margin|contact|email|phone/i);
+      // the scrubbed snapshot itself (the page CSS legitimately contains "margin")
+      const snapshotText = open.text.match(/<pre>([\s\S]*?)<\/pre>/)?.[1] ?? '';
+      expect(snapshotText).not.toBe('');
+      expect(snapshotText).not.toMatch(/price|cost|custody|margin|contact|email|phone/i);
 
       // a swapped target/project never crosses: 404, and no snapshot leaks
       const swapped = await request(app.getHttpServer()).get(`/api/v1/public/share/${token}?target_kind=report&target_id=invoices_overview`);
