@@ -11,7 +11,7 @@
   with the tower or `automation_flows` off, or tower settings unreadable,
   `automation_emit_event` / `automation_emit_dispatch` /
   `automation_outbox_drain` do not deliver; events stay queued or pending in
-  the one Outbox and the suppression is audited (migration 999995). Stored
+  the one Outbox and the suppression is audited (migration 999998). Stored
   exact-old-seeded tower settings move to the canonical priorities and
   `derive_values` is gated by the tower master and `derive_rules` switches
   (migration 999901).

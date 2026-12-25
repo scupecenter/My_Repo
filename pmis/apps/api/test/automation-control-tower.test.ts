@@ -190,18 +190,18 @@ describe('engine conflict runtime completeness (item 29 acceptance)', () => {
     expect(web).toContain('at-engine-dispatch-plan');
   });
 
-  it('database emit/dispatch/drain are gated by the tower switch, fail-closed, pending, audited (999995)', () => {
+  it('database emit/dispatch/drain are gated by the tower switch, fail-closed, pending, audited (999998)', () => {
     const root = join(__dirname, '..', '..', '..');
-    const mig = readFileSync(join(root, 'apps/api/prisma/migrations/999995_automation_tower_emit_gate/migration.sql'), 'utf8');
-    const mirror = readFileSync(join(root, 'db/sql/999995_automation_tower_emit_gate.sql'), 'utf8');
+    const mig = readFileSync(join(root, 'apps/api/prisma/migrations/999998_automation_tower_emit_gate/migration.sql'), 'utf8');
+    const mirror = readFileSync(join(root, 'db/sql/999998_automation_tower_emit_gate.sql'), 'utf8');
     expect(mirror).toBe(mig);
     // Numbering: lexicographically after the final bodies it patches
     // (999901 tower cfg, 99994 drain), before 99999/9999 catalogue.
-    expect('999995_automation_tower_emit_gate' > '99994_integration_circuit_deadletter').toBe(true);
-    expect('999995_automation_tower_emit_gate' > '999901_engine_priority_defaults_derive_gate').toBe(true);
-    expect('999995_automation_tower_emit_gate' < '99999_arch46_upload_ai_memory').toBe(true);
+    expect('999998_automation_tower_emit_gate' > '99994_integration_circuit_deadletter').toBe(true);
+    expect('999998_automation_tower_emit_gate' > '999901_engine_priority_defaults_derive_gate').toBe(true);
+    expect('999998_automation_tower_emit_gate' < '99999_arch46_upload_ai_memory').toBe(true);
     const registry = readFileSync(join(root, 'docs/reference/migration-reservations.md'), 'utf8');
-    expect(registry).toContain('| 999995 | automation_tower_emit_gate | #4425');
+    expect(registry).toContain('| 999998 | automation_tower_emit_gate | #4425');
     expect(registry).toContain('| 999901 | engine_priority_defaults_derive_gate | #4425');
     // One gate helper: tower master, automation_flows engine, and
     // unreadable tower settings all suppress, fail-closed.

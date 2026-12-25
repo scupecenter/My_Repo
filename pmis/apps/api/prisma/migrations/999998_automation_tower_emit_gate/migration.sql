@@ -1,4 +1,4 @@
--- 999995 (item 29, the proven remainder): the tower switch governs the
+-- 999998 (item 29, the proven remainder): the tower switch governs the
 -- synchronous database automation path too, not only the daily/hourly
 -- TypeScript dispatch and derive_values (999901).
 --
@@ -39,7 +39,7 @@
 -- fails the migration loudly instead of silently skipping the gate.
 -- Signatures, owners and grants of the patched doors are unchanged.
 --
--- NUMBER. 999995 sorts lexicographically after 99998 and before
+-- NUMBER. 999998 sorts lexicographically after 99998 and before
 -- 99999/9999_site_health_card, hence after the final bodies it patches
 -- (99958 emit, 99965/99977 dispatch, 999671 emit echo depth,
 -- 999901 tower cfg, 99994 drain).
@@ -47,9 +47,9 @@
 -- this carrier at a6140158e46d, and in the file lists of the open
 -- carriers checked (#4404-#4429, #4330, #4319, #4303, #4272, #4268,
 -- #4267; 999991 in #4272 and 999946/999947 in #4422/#4420 are other
--- numbers). Registry rows for 999901 and 999995 are added with this
+-- numbers). Registry rows for 999901 and 999998 are added with this
 -- migration in the same carrier.
--- Mirror: db/sql/999995_automation_tower_emit_gate.sql (byte-identical).
+-- Mirror: db/sql/999998_automation_tower_emit_gate.sql (byte-identical).
 
 -- (1) The one gate: allowed only while the tower master and the
 -- automation_flows engine are on and the tower settings are readable.
@@ -104,7 +104,7 @@ BEGIN
       $r2$  IF NOT public.automation_orchestration_enabled('event_intake') THEN
     RETURN jsonb_build_object('status', 'off', 'source', p_source, 'event', p_event, 'flows', 0, 'fired', 0, 'actions', 0);
   END IF;
-  -- Item 29 (999995): the tower master / automation_flows switch governs
+  -- Item 29 (999998): the tower master / automation_flows switch governs
   -- this firing door too, fail-closed on unreadable tower settings.
   tower_gate := public.automation_tower_flows_gate();
   IF coalesce((tower_gate ->> 'allowed')::boolean, false) IS NOT TRUE THEN
@@ -156,7 +156,7 @@ BEGIN
     RETURN public.automation_emit_dispatch(p_source, p_event, subj, p_dedupe)
       || jsonb_build_object('guard', guard);
   END IF;$a2$,
-      $r2$  -- Item 29 (999995): the tower master / automation_flows switch
+      $r2$  -- Item 29 (999998): the tower master / automation_flows switch
   -- governs the intake too, fail-closed on unreadable tower settings.
   tower_gate := public.automation_tower_flows_gate();
   IF NOT public.automation_orchestration_enabled('event_intake') THEN
@@ -236,7 +236,7 @@ BEGIN
      OR NOT public.automation_orchestration_enabled('outbox') THEN
     RETURN jsonb_build_object('status', 'off', 'seen', 0, 'done', 0, 'retry', 0, 'dead', 0, 'blocked', 0, 'auto_replayed', 0);
   END IF;$a2$,
-      $r2$  -- Item 29 (999995): the tower master / automation_flows switch
+      $r2$  -- Item 29 (999998): the tower master / automation_flows switch
   -- governs the drain too, fail-closed on unreadable tower settings.
   -- Suppressed: nothing fires, no dead letter auto-replays and every
   -- queued row stays pending and untouched. The suppression audit is
