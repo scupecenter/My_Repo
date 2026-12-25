@@ -25,7 +25,7 @@ export function redact<T>(value: T): T {
 
 const CALENDAR_FEED_SECRET = /(\/calendar-feed\/)[^/\s'"]+/g;
 /** 99967: share-link tokens travel in the path too (/dashboard/shared/<token>, /public/share/<token>). */
-const SHARE_LINK_SECRET = /(\/(?:dashboard\/shared|public\/share)\/)[^/?#\s\"']+/g;
+const SHARE_LINK_SECRET = /(\/(?:dashboard\/shared|public\/share)\/)[^/?#\s"']+/g;
 
 /**
  * A request path as it may appear in a log line or a problem body: the query string is dropped (reset

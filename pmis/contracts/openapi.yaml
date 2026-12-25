@@ -52673,6 +52673,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ShareLinkSettings' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     put:
       tags: [dashboard]
       operationId: saveShareLinkSettings

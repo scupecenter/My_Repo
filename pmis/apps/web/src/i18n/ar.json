@@ -7082,6 +7082,7 @@
     "t_a_company_document_has_expired": "انتهت صلاحية وثيقة شركة",
     "t_field_assignment_expired": "انتهت صلاحية تكليف ميداني",
     "t_field_assignment_expiring_soon": "تكليف ميداني تنتهي صلاحيته قريبًا",
+    "t_public_share_link_expiring_soon": "رابط مشاركة عام تنتهي صلاحيته قريبًا",
     "t_a_company_document_expires_soon": "ستنتهي صلاحية وثيقة شركة قريبًا",
     "t_holiday_dates_are_tentative": "تواريخ العطل مبدئية",
     "t_proposed_update_from_a_linked_record": "تحديث مقترح من سجل مرتبط",
