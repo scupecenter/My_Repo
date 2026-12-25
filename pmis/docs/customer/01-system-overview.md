@@ -4,7 +4,7 @@
 
 ## 1. Purpose and scope
 
-- **The system** is an EPM (Enterprise Project Management) platform combining PMO governance and PMIS project execution for telecom delivery. It manages telecom site delivery (telecom sites across several regions). It replaces the Excel Site Master as the system of record and puts a **2-level (L1 and L2) approval workflow** on every task. (owner-answers-2026-11-04.md)
+- **The system** is an ALM (Asset Lifecycle Management) platform combining PMO governance, PMIS delivery, Site Hub, and operations and maintenance across the full telecom asset lifecycle. It manages telecom site delivery (telecom sites across several regions). It replaces the Excel Site Master as the system of record and puts a **2-level (L1 and L2) approval workflow** on every task. (owner-answers-2026-11-04.md)
 - **Regions:** configured as master data. **Delivery scenarios:** New Build, Expansion, Hot Swap, Cold Swap, Relocation. **Overall status:** Not Started, In Progress, On Hold, Completed, Cancelled. (owner-answers-2026-11-04.md)
 - **Hosting:** an internal company server, never cloud. (owner-answers-2026-11-04.md, ADR 0001)
 - **Out of scope for now:** the mobile app (later, designed for now), HSE incidents and clock-in (deferred to mobile), team capacity and certificates (dropped), generated TE forms (deferred), local password sign-in (deferred). (owner-answers-2026-11-04.md)
