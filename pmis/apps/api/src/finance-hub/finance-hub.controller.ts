@@ -19,6 +19,12 @@ export class FinanceHubController {
     return this.controls.paymentMilestones();
   }
 
+  /** O&M 7/8 (999726): FAC retention release, CAPEX/OPEX, bonds, final account, capitalized assets and DLP routing, derived and read only. */
+  @Get('om-fac-retention')
+  omFacRetention() {
+    return this.controls.omFacSummary();
+  }
+
   @Get('summary')
   summary() {
     return this.hub.summary();

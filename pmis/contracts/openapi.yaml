@@ -4,8 +4,8 @@ info:
   version: 0.15.999997
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.999726 (2026-12-26, migration 999726, mirror `db/sql/999726_om_fac_retention_final_account.sql`): O&M 7/8 over the existing tables/registers, no parallel table, register, engine or permission; info.version stays 0.15.999997. pmo_contracts gains contract_role (delivery/om/supply/other), cost_class (CAPEX/OPEX; delivery/supply default CAPEX, om default OPEX), retention_pct, fac_ref/fac_date, bond fields, final-account fields and om_contract_id. A retention release / final account is an Invoices record (invoice_kind RetentionRelease/FinalAccount) carrying contract_id + fac_ref/fac_date/cost_class, emitted deduped as finance/fac_retention_release / finance/fac_final_account through automation_emit_event; a DLP fault (warranty_dlp claim + contract_id, corrective work order + dlp_contract_id) routes to the executing contractor; warehouse_serials gains lifecycle_state, replaced_by_serial_id and capitalization fields. Optional from Settings: finance_hub.om_fac_retention (default OFF, fields inert); when ON, an O&M contract releasing alone, a delivery contract closing without an O&M contract, a release before FAC or above the retention held, a DLP fault routed away from the executing contractor, a final account before FAC/bond settlement and a broken serial lifecycle are refused 422 and roll back. New GET /finance-hub/om-fac-retention (derived, read only, Invoices visibility; summary null when not viewable). can_execute hard false.
     - 0.15.999997 (2026-12-25, migration 999997, mirror `db/sql/999997_payment_milestone_po_ipc.sql`): Payment Milestone linked to contract/PO/IPC over the existing Invoices register and the one Outbox, no new table, register, engine or permission. A tranche carries `milestone_code`, the existing order `procurement_record_id`, optional `contract_id` (pmo_contracts) and `payment_milestone_pct`; an IPC is the same record with `invoice_kind` IPC and `ipc_no`, emitted deduped as `finance/payment_milestone_ipc` through `automation_emit_event`. Optional from Settings: `finance_hub.payment_milestones` (default OFF, fields inert); when ON, saving a tranche with an unknown milestone (published workflow version), unknown order/contract, percent outside (0,100] or cumulative tranches over 100% for the milestone on the order is refused 422 and rolls back. New `GET /finance-hub/payment-milestones` (derived, read only, Invoices visibility; rows null when not viewable). The milestone weight counts computationally (`earned_weight_pct`) only while `finance_hub.payment_milestone_weight_computational` is ON; OFF it stays display only (10030) and task-weight progress math is unchanged. Folded from duplicate #4451: WBS-milestone payment leg (payment columns + CHECK, validate/transition doors requiring valid PO + approved IPC covering amount + independent approval, weighted progress null while unconfigured, CPM/predecessor/task auto-date), can_execute hard false.
-    - 0.15.999686 (2026-12-25, migration 999686, mirror `db/sql/999686_public_share_links.sql`): public share links on the one dashboard_share_links engine (Master item 179). Public is OFF by default (share_links.public_enabled=false, allowed_targets=[dashboard], kill switch); target_kind dashboard/report/report_pack/board_pack, stored scrubbed read-only snapshot, 256-bit token stored as SHA-256 hash only, mandatory expiry (max_ttl_days default 30), passcode for sensitive targets, max_views, per-IP/token rate limit, FORCE RLS, revoke on project close/report deletion/creator withdrawal, expiry warning + stop on the hourly tick, immutable audit + Outbox. New paths: GET/PUT /dashboard/share-links/settings, POST /dashboard/share-links/kill-switch, GET/POST /public/share/{token} (noindex/nofollow, strict CSP/X-Frame-Options; 410 expired/revoked, 403 kill switch, 404 guessed/swapped target, 429 rate limit). Contacts/prices are dropped from snapshots unless an admin and the link both allow them. Additive.
     - 0.15.999685 (2026-12-25, migration 999685, mirror `db/sql/999685_qr_labels.sql`, Master item 178, decision 601): QR labels over sites, warehouse lots/serials, tools_equipment, vehicles (car_dispatcher) and the as_built/deliverables registers, off by default (`qr.labels`, enabled=false, entities, label_size, include_name, allow_offline_scan_cache; Settings > Registers > QR labels, System Admin, reason, step-up, If-Match, audited). One active label per entity with an opaque non-sequential token, auto-generated, rotate/revoke immediate, scan log + audit + Outbox (source qr_labels, identifiers only, never the token). New paths: `GET /qr-labels`, `GET`/`PUT /settings/qr-labels`, `POST /qr-labels/ensure`, `POST /qr-labels/print-batch` (sheet/PDF/thermal_58/thermal_80), `POST /qr-labels/resolve`, `POST /qr-labels/{id}/rotate`, `POST /qr-labels/{id}/revoke`, `GET /qr-labels/{id}/scans`. Resolve grants nothing by itself: signed-in actor, matching project_id, project membership and the entity module right decide in the database (FORCE RLS, definer doors only); denied/revoked/unknown answer one uniform 403 with no name. Price and sensitive fields are never printed. New permission screen `qr.labels`; info.version stays 0.15.999711. Additive.
     - 0.15.99950 (2026-12-24, migration 99950, mirror `db/sql/99950_project_board_steering.sql`): optional Project Board over the one steering_committees table, no parallel module/table/route. scope_kind global/portfolio/project/party with project_id and parent_committee_id, indexes, scope consistency and cycle prevention; member roles widened with executive/senior_user/senior_supplier beside the seven original roles, members chosen by user_id only, at least one active executive before a board is enabled. Settings governance.project_board_enabled=false, governance.project_board_default_escalation_policy and governance.project_board_required_for_high_value=false through the one settings engine (where-used, audit, step-up, rollback to default), linked to governance.authority_matrix tolerance. Relations through entity_kinds/link_types/record_links for EntityRelatedService and Impact; six project_board_* events through the one automation_emit_event Outbox with echo guard; four escalation rules; optional Zero-Code template, PMO Command Center badge and proposal-only Copilot template; board hidden while off. PUT /steering-committee gains project_id and parent_committee_id; GET /steering-committee gains the project_board section. Additive.
     - 0.15.12711 (2026-12-24, migration 12711, mirror `db/sql/12711_governance_roles_seed.sql`): standard governance role templates. PMO_MANAGER and SPONSOR already existed (12311) and are not re-seeded; QA_ASSURANCE, BENEFIT_OWNER, RISK_MANAGER, CHANGE_MANAGER and SUPPLIER_VIEWER seeded least-privilege (no all-regions, no all-modules, narrow default modules, supplier viewer read-only isolated to named member projects). QA_ASSURANCE independent Read+Audit+Escalate only (assurance_reviewer, audit_full_reader, can_hold_matrix_levels=false, hide_messages_inbox default true admin-editable, presenter/observer without vote) with qa_assurance_escalate_critical Outbox escalation straight to Project Board or Steering Committee bypassing PM. No new roles table, no project_members change. Additive.
@@ -22018,6 +22018,20 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/FinancePaymentMilestones'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /finance-hub/om-fac-retention:
+    get:
+      tags: [finance]
+      operationId: getFinanceOmFacRetention
+      summary: O&M FAC retention, CAPEX/OPEX, bonds, final account and DLP routing (0.15.999726)
+      description: Derived and read only over pmo_contracts (contract_role/cost_class), the Invoices register (RetentionRelease records, its visibility; summary null when not viewable), warehouse_serials capitalization and warranty_dlp claims. The link itself is optional from Settings (finance_hub.om_fac_retention, default off).
+      responses:
+        '200':
+          description: The O&M FAC retention summary.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FinanceOmFacRetention'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
   /finance-hub/summary:
@@ -52916,19 +52930,8 @@ paths:
               properties:
                 label: { type: string, maxLength: 120 }
                 params: { type: object, description: 'Only the GET /dashboard query parameters.' }
-                days: { type: integer, minimum: 1, maximum: 365, description: 'Days until the link expires (default 30; public links are capped by share_links.max_ttl_days, default 30).' }
+                days: { type: integer, minimum: 1, maximum: 365, description: 'Days until the link expires (default 30).' }
                 reason: { type: string }
-                is_public: { type: boolean, description: '999686: a no-sign-in snapshot link. Off unless an admin enabled public sharing for this target kind.' }
-                target_kind: { type: string, enum: [dashboard, report, report_pack, board_pack], description: '999686 target kind (default dashboard).' }
-                target_id: { type: string, description: '999686 report key or report-pack id.' }
-                project_id: { type: string, format: uuid, description: '999686 project the link is bound to; closing the project revokes it.' }
-                passcode: { type: string, description: '999686 passcode for a public link (stored only as a scrypt hash; required for sensitive targets).' }
-                sensitive: { type: boolean }
-                max_views: { type: integer, minimum: 1 }
-                rate_limit_per_min: { type: integer, minimum: 1, maximum: 600 }
-                allow_contacts: { type: boolean, description: 'Only effective when the admin setting also allows contacts (off by default).' }
-                allow_prices: { type: boolean, description: 'Only effective when the admin setting also allows prices (off by default).' }
-                report_params: { type: object, description: 'Report run parameters for the snapshot (region_id, from, to, company_id, group_by).' }
       responses:
         '200':
           description: The created link and its path.
@@ -52983,95 +52986,6 @@ paths:
               schema: { $ref: '#/components/schemas/DashboardShareResolve' }
         '404': { $ref: '#/components/responses/NotFound' }
         '410': { description: 'gone: the link expired or was revoked.' }
-  /dashboard/share-links/settings:
-    get:
-      tags: [dashboard]
-      operationId: getShareLinkSettings
-      summary: '0.15.999686 (999686). Share-link settings: public_enabled (off by default), allowed_targets (dashboard only by default), max_ttl_days, kill_switch, allow_contacts/allow_prices (off by default), passcode and rate-limit policy.'
-      responses:
-        '200':
-          description: The settings.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/ShareLinkSettings' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-    put:
-      tags: [dashboard]
-      operationId: saveShareLinkSettings
-      summary: '0.15.999686 (999686). Save share-link settings (settings admin, reason, If-Match, audited as share_links_settings_update).'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/ShareLinkSettingsInput' }
-      responses:
-        '200':
-          description: The saved settings.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/ShareLinkSettings' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '422': { $ref: '#/components/responses/Unprocessable' }
-  /dashboard/share-links/kill-switch:
-    post:
-      tags: [dashboard]
-      operationId: shareLinkKillSwitch
-      summary: '0.15.999686 (999686). Instant kill switch (settings admin, reason, audited): every public link answers 403 while it is on.'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [on, reason]
-              properties:
-                on: { type: boolean }
-                reason: { type: string }
-      responses:
-        '200':
-          description: The settings after the toggle.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/ShareLinkSettings' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-  /public/share/{token}:
-    get:
-      tags: [dashboard]
-      operationId: openPublicShareLink
-      summary: '0.15.999686 (999686). Public read-only snapshot page, no sign-in. noindex/nofollow, strict CSP and X-Frame-Options DENY. 410 expired/revoked/exhausted, 403 kill switch or public sharing off, 404 guessed or swapped target/project, 429 rate limit, 401 passcode required.'
-      parameters:
-        - { name: token, in: path, required: true, schema: { type: string } }
-        - { name: target_kind, in: query, required: false, schema: { type: string } }
-        - { name: target_id, in: query, required: false, schema: { type: string } }
-        - { name: project_id, in: query, required: false, schema: { type: string } }
-      responses:
-        '200': { description: 'The snapshot page (text/html).', content: { text/html: { schema: { type: string } } } }
-        '401': { description: 'Passcode required (text/html form).' }
-        '403': { description: 'Kill switch on or public sharing disabled.' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '410': { description: 'gone: the link expired, was revoked or reached its view limit.' }
-        '429': { description: 'Rate limit per IP and token.' }
-    post:
-      tags: [dashboard]
-      operationId: openPublicShareLinkWithPasscode
-      summary: '0.15.999686 (999686). Passcode submission for a sensitive public link (passcode in the body, never the URL).'
-      parameters:
-        - { name: token, in: path, required: true, schema: { type: string } }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                passcode: { type: string }
-      responses:
-        '200': { description: 'The snapshot page (text/html).', content: { text/html: { schema: { type: string } } } }
-        '401': { description: 'Passcode required or wrong.' }
-        '403': { description: 'Kill switch on or public sharing disabled.' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '410': { description: 'gone: the link expired, was revoked or reached its view limit.' }
-        '429': { description: 'Rate limit per IP and token.' }
   /dashboard:
     get:
       tags: [dashboard]
@@ -73226,6 +73140,130 @@ paths:
         '200': { description: Saved completion settings read back. }
         '403': { $ref: '#/components/responses/Forbidden' }
 
+  /warehouse/spare-parts/settings:
+    get:
+      tags: [warehouse]
+      operationId: getSparePartsSettings
+      summary: Contractual spare parts settings (999726, off by default)
+      responses:
+        '200': {description: Settings., content: {application/json: {schema: {$ref: '#/components/schemas/SparePartsSettings'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [warehouse]
+      operationId: saveSparePartsSettings
+      summary: Save spare parts settings (System Admin, reason, step-up, If-Match)
+      parameters: [{$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/SparePartsSettingsInput'}}}}
+      responses:
+        '200': {description: Saved settings., content: {application/json: {schema: {$ref: '#/components/schemas/SparePartsSettings'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /warehouse/spare-parts/allocations:
+    get:
+      tags: [warehouse]
+      operationId: listSpareAllocations
+      summary: Spare allocations by contract, site, discipline and owning unit
+      parameters:
+      - {name: site_id, in: query, schema: {type: string, format: uuid}}
+      - {name: contract_id, in: query, schema: {type: string, format: uuid}}
+      - {name: project_id, in: query, schema: {type: string, format: uuid}}
+      - {name: discipline, in: query, schema: {type: string, enum: [CW, TE, POWER, FIBER, FULL_SITE]}}
+      - {name: owning_unit, in: query, schema: {type: string, enum: [DELIVERY, OM]}}
+      responses:
+        '200': {description: Allocations., content: {application/json: {schema: {$ref: '#/components/schemas/SpareAllocations'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [warehouse]
+      operationId: createSpareAllocation
+      summary: Create a contractual spare allocation in the one Warehouse
+      parameters: [{$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/SpareAllocationInput'}}}}
+      responses:
+        '201': {description: Created allocation., content: {application/json: {schema: {$ref: '#/components/schemas/SpareAllocation'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /warehouse/spare-parts/allocations/{id}:
+    patch:
+      tags: [warehouse]
+      operationId: updateSpareAllocation
+      summary: Update a spare allocation with If-Match
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/SpareAllocationInput'}}}}
+      responses:
+        '200': {description: Updated allocation., content: {application/json: {schema: {$ref: '#/components/schemas/SpareAllocation'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /warehouse/spare-parts/allocations/{id}/consume:
+    post:
+      tags: [warehouse]
+      operationId: consumeSpareAllocation
+      summary: Consume spare quantity against a work order reference
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/SpareConsumeInput'}}}}
+      responses:
+        '200': {description: Updated allocation., content: {application/json: {schema: {$ref: '#/components/schemas/SpareAllocation'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /warehouse/spare-parts/allocations/{id}/transfer-custody:
+    post:
+      tags: [warehouse]
+      operationId: transferSpareCustody
+      summary: Transfer accepted spare quantity between Delivery and O&M custody
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/SpareTransferInput'}}}}
+      responses:
+        '200': {description: Source, moved allocation and transfer id., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /warehouse/material-reconciliation:
+    get:
+      tags: [warehouse]
+      operationId: getMaterialReconciliation
+      summary: Live material reconciliation derived from BOQ and posted movements
+      parameters:
+      - {name: site_id, in: query, schema: {type: string, format: uuid}}
+      - {name: contract_id, in: query, schema: {type: string, format: uuid}}
+      - {name: project_id, in: query, schema: {type: string, format: uuid}}
+      - {name: discipline, in: query, schema: {type: string, enum: [CW, TE, POWER, FIBER, FULL_SITE]}}
+      - {name: owning_unit, in: query, schema: {type: string, enum: [DELIVERY, OM]}}
+      - {name: spare_only, in: query, schema: {type: boolean}}
+      responses:
+        '200': {description: Reconciliation., content: {application/json: {schema: {$ref: '#/components/schemas/MaterialReconciliation'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /warehouse/material-reconciliation/finalize:
+    post:
+      tags: [warehouse]
+      operationId: finalizeMaterialReconciliation
+      summary: Freeze an immutable material reconciliation snapshot
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/MaterialReconciliationFinalizeInput'}}}}
+      responses:
+        '201': {description: Final snapshot., content: {application/json: {schema: {$ref: '#/components/schemas/MaterialReconciliation'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
 components:
   securitySchemes:
     cookieAuth:
@@ -73598,6 +73636,99 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
+    SparePartsSettings:
+      type: object
+      additionalProperties: true
+      properties:
+        version: {type: integer}
+        enabled: {type: boolean}
+        require_contract: {type: boolean}
+        require_site: {type: boolean}
+        low_stock_alert: {type: boolean}
+    SparePartsSettingsInput:
+      type: object
+      additionalProperties: false
+      required: [enabled, require_contract, require_site, low_stock_alert, reason]
+      properties:
+        enabled: {type: boolean}
+        require_contract: {type: boolean}
+        require_site: {type: boolean}
+        low_stock_alert: {type: boolean}
+        reason: {type: string, minLength: 3}
+    SpareAllocation:
+      type: object
+      additionalProperties: true
+      properties:
+        id: {type: string, format: uuid}
+        item_id: {type: string, format: uuid}
+        item_code: {type: string}
+        owning_unit: {type: string, enum: [DELIVERY, OM]}
+        discipline: {type: string, enum: [CW, TE, POWER, FIBER, FULL_SITE]}
+        allocated_qty: {type: number}
+        remaining_qty: {type: number}
+        available_qty: {type: number}
+        low_stock: {type: boolean}
+        version: {type: integer}
+    SpareAllocations:
+      type: object
+      additionalProperties: true
+      properties:
+        enabled: {type: boolean}
+        total: {type: integer}
+        items: {type: array, items: {$ref: '#/components/schemas/SpareAllocation'}}
+    SpareAllocationInput:
+      type: object
+      additionalProperties: false
+      required: [item_id, allocated_qty, reason]
+      properties:
+        item_id: {type: string, format: uuid}
+        contract_id: {type: ['string', 'null'], format: uuid}
+        site_id: {type: ['string', 'null'], format: uuid}
+        project_id: {type: ['string', 'null'], format: uuid}
+        discipline: {type: string, enum: [CW, TE, POWER, FIBER, FULL_SITE]}
+        owning_unit: {type: string, enum: [DELIVERY, OM]}
+        allocated_qty: {type: number, exclusiveMinimum: 0}
+        reserved_qty: {type: number, minimum: 0}
+        reason: {type: string, minLength: 3}
+    SpareConsumeInput:
+      type: object
+      additionalProperties: false
+      required: [qty, work_order_ref, reason]
+      properties:
+        qty: {type: number, exclusiveMinimum: 0}
+        work_order_ref: {type: string, minLength: 1}
+        reason: {type: string, minLength: 3}
+    SpareTransferInput:
+      type: object
+      additionalProperties: false
+      required: [to_unit, qty, trigger_type, reference, reason]
+      properties:
+        to_unit: {type: string, enum: [DELIVERY, OM]}
+        qty: {type: number, exclusiveMinimum: 0}
+        trigger_type: {type: string, enum: [PAC, HOTO, FAC, LEGACY_HOTO_BACKFILL]}
+        reference: {type: string, minLength: 1}
+        reason: {type: string, minLength: 3}
+    MaterialReconciliation:
+      type: object
+      additionalProperties: true
+      properties:
+        enabled: {type: boolean}
+        id: {type: string, format: uuid}
+        status: {type: string}
+        rows: {type: array, items: {type: object, additionalProperties: true}}
+        totals: {type: object, additionalProperties: {type: number}}
+    MaterialReconciliationFinalizeInput:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        site_id: {type: string, format: uuid}
+        contract_id: {type: string, format: uuid}
+        project_id: {type: string, format: uuid}
+        discipline: {type: string, enum: [CW, TE, POWER, FIBER, FULL_SITE]}
+        owning_unit: {type: string, enum: [DELIVERY, OM]}
+        spare_only: {type: boolean}
+        reason: {type: string, minLength: 3}
     QrEntityType:
       type: string
       enum: [site, warehouse_lot, warehouse_serial, tools_equipment, vehicle, as_built, deliverables]
@@ -74402,6 +74533,18 @@ components:
         auto_renewal: {type: boolean}
         renewal_notice_days: {type: integer, minimum: 1, maximum: 365}
         renewal_terms: {type: string, minLength: 1, maxLength: 2000}
+        contract_role: {type: string, enum: [delivery, om, supply, other], description: '0.15.999726 (O&M 7/8), default delivery.'}
+        cost_class: {type: string, enum: [capex, opex]}
+        retention_pct: {type: number, minimum: 0, maximum: 100}
+        fac_ref: {type: string, maxLength: 120}
+        fac_date: {type: string, format: date}
+        bond_kind: {type: string, enum: [performance, advance_payment, retention, other]}
+        bond_amount: {type: number, minimum: 0}
+        bond_expiry_date: {type: string, format: date}
+        bond_released_date: {type: string, format: date}
+        final_account_amount: {type: number, minimum: 0}
+        final_account_date: {type: string, format: date}
+        om_contract_id: {type: string, format: uuid}
     ContractDetail:
       description: '0.15.9636. One contract with resolved links, amendments and append-only history.'
       type: object
@@ -74451,6 +74594,18 @@ components:
         days_to_renewal: {type: [integer, 'null']}
         created_at: {type: string, format: date-time}
         updated_at: {type: string, format: date-time}
+        contract_role: {type: string, enum: [delivery, om, supply, other], description: '0.15.999726 (O&M 7/8).'}
+        cost_class: {type: [string, 'null'], enum: [capex, opex, null]}
+        retention_pct: {type: [number, 'null']}
+        fac_ref: {type: [string, 'null']}
+        fac_date: {type: [string, 'null'], format: date}
+        bond_kind: {type: [string, 'null'], enum: [performance, advance_payment, retention, other, null]}
+        bond_amount: {type: [number, 'null']}
+        bond_expiry_date: {type: [string, 'null'], format: date}
+        bond_released_date: {type: [string, 'null'], format: date}
+        final_account_amount: {type: [number, 'null']}
+        final_account_date: {type: [string, 'null'], format: date}
+        om_contract_id: {type: [string, 'null'], format: uuid}
     ContractExpiryAlerts:
       type: object
       required: [items, settings]
@@ -74526,6 +74681,18 @@ components:
         days_to_renewal: {type: [integer, 'null']}
         created_at: {type: string, format: date-time}
         updated_at: {type: string, format: date-time}
+        contract_role: {type: string, enum: [delivery, om, supply, other], description: '0.15.999726 (O&M 7/8).'}
+        cost_class: {type: [string, 'null'], enum: [capex, opex, null]}
+        retention_pct: {type: [number, 'null']}
+        fac_ref: {type: [string, 'null']}
+        fac_date: {type: [string, 'null'], format: date}
+        bond_kind: {type: [string, 'null'], enum: [performance, advance_payment, retention, other, null]}
+        bond_amount: {type: [number, 'null']}
+        bond_expiry_date: {type: [string, 'null'], format: date}
+        bond_released_date: {type: [string, 'null'], format: date}
+        final_account_amount: {type: [number, 'null']}
+        final_account_date: {type: [string, 'null'], format: date}
+        om_contract_id: {type: [string, 'null'], format: uuid}
     ContractReasonInput:
       type: object
       additionalProperties: false
@@ -74556,6 +74723,18 @@ components:
         auto_renewal: {type: boolean}
         renewal_notice_days: {type: [integer, 'null'], minimum: 1, maximum: 365}
         renewal_terms: {type: [string, 'null'], maxLength: 2000}
+        contract_role: {type: string, enum: [delivery, om, supply, other], description: '0.15.999726 (O&M 7/8).'}
+        cost_class: {type: [string, 'null'], enum: [capex, opex, null]}
+        retention_pct: {type: [number, 'null']}
+        fac_ref: {type: [string, 'null']}
+        fac_date: {type: [string, 'null'], format: date}
+        bond_kind: {type: [string, 'null'], enum: [performance, advance_payment, retention, other, null]}
+        bond_amount: {type: [number, 'null']}
+        bond_expiry_date: {type: [string, 'null'], format: date}
+        bond_released_date: {type: [string, 'null'], format: date}
+        final_account_amount: {type: [number, 'null']}
+        final_account_date: {type: [string, 'null'], format: date}
+        om_contract_id: {type: [string, 'null'], format: uuid}
     ReadyReportLibrary:
       type: object
       required: [groups, items]
@@ -85744,6 +85923,36 @@ components:
         aging_days: { type: array, minItems: 2, maxItems: 6, items: { type: integer, minimum: 1, maximum: 365 } }
         match_tolerance_pct: { type: number, minimum: 0, maximum: 100, description: '0.15.1065 (GR-7): the tolerance of the 3-way match, in percent.' }
         block_payment: { type: boolean, description: '0.15.1065 (GR-7): default false, the match only warns. When true, saving an invoice as Paid is refused (422 `payment_blocked`) while the 3-way match flags its order.' }
+        om_fac_retention: { type: boolean, description: '0.15.999726 (O&M 7/8): default false, FAC/retention fields inert. When true, retention releases only against the delivery contract FAC (O&M never releases alone, delivery never closes without O&M), DLP faults route to the executing contractor, and bonds/final account settle after FAC.' }
+    FinanceOmFacRetention:
+      type: object
+      description: 0.15.999726. O&M FAC retention release, CAPEX/OPEX, bonds, final account, capitalized assets and DLP routing; derived, read only. Summary is null when the caller cannot view the Invoices register.
+      required: [enabled, currency, summary]
+      properties:
+        enabled: { type: boolean, description: 'finance_hub.om_fac_retention of ui.features (default false, fields inert).' }
+        currency: { type: string }
+        summary:
+          oneOf:
+          - type: 'null'
+          - type: object
+            required: [contracts, delivery_contracts, om_contracts, capex_value, opex_value, retention_held, retention_released, retention_remaining, bonds_held, bonds_released, final_accounts, final_account_value, capitalized_assets, capitalized_value, dlp_open_faults, dlp_routed_to_executing]
+            properties:
+              contracts: { type: integer }
+              delivery_contracts: { type: integer }
+              om_contracts: { type: integer }
+              capex_value: { type: number }
+              opex_value: { type: number }
+              retention_held: { type: number }
+              retention_released: { type: number }
+              retention_remaining: { type: number }
+              bonds_held: { type: number }
+              bonds_released: { type: number }
+              final_accounts: { type: integer }
+              final_account_value: { type: number }
+              capitalized_assets: { type: integer }
+              capitalized_value: { type: number }
+              dlp_open_faults: { type: integer }
+              dlp_routed_to_executing: { type: integer }
     FinancePaymentMilestones:
       type: object
       description: 0.15.999997. Payment Milestone linked to contract/PO/IPC; derived, read only. Rows are null when the caller cannot view the Invoices register.
@@ -98260,19 +98469,6 @@ components:
         last_opened_at: { type: [string, 'null'], format: date-time }
         created_by_name: { type: string }
         mine: { type: boolean, description: 'The caller created it (they may revoke it; a System Admin revokes any).' }
-        target_kind: { type: string, enum: [dashboard, report, report_pack, board_pack] }
-        target_id: { type: [string, 'null'] }
-        project_id: { type: [string, 'null'], format: uuid }
-        is_public: { type: boolean }
-        view_count: { type: integer }
-        max_views: { type: [integer, 'null'] }
-        rate_limit_per_min: { type: integer }
-        allow_contacts: { type: boolean }
-        allow_prices: { type: boolean }
-        sensitive: { type: boolean }
-        has_passcode: { type: boolean }
-        snapshot_as_of: { type: [string, 'null'], format: date-time }
-        state: { type: string, enum: [active, expired, revoked, exhausted] }
     DashboardShareResolve:
       type: object
       description: '0.15.402. The envelope of an opened share link; the web renders the dashboard with these params.'
@@ -98283,36 +98479,6 @@ components:
         params: { type: object }
         expires_at: { type: [string, 'null'], format: date-time }
         created_by: { type: string, description: 'Display name of the creator.' }
-    ShareLinkSettings:
-      type: object
-      description: '0.15.999686 (999686). Public share-link settings. Public sharing is off by default; only dashboard targets are allowed until an admin enables more.'
-      required: [public_enabled, allowed_targets, max_ttl_days, kill_switch, allow_contacts, allow_prices, passcode_required_sensitive, rate_limit_per_min, expiry_warning_days, version, can_edit]
-      properties:
-        public_enabled: { type: boolean }
-        allowed_targets: { type: array, items: { type: string, enum: [dashboard, report, report_pack, board_pack] } }
-        max_ttl_days: { type: integer, minimum: 1, maximum: 365 }
-        kill_switch: { type: boolean }
-        allow_contacts: { type: boolean }
-        allow_prices: { type: boolean }
-        passcode_required_sensitive: { type: boolean }
-        rate_limit_per_min: { type: integer, minimum: 1, maximum: 600 }
-        expiry_warning_days: { type: integer, minimum: 0, maximum: 30 }
-        version: { type: integer }
-        can_edit: { type: boolean }
-    ShareLinkSettingsInput:
-      type: object
-      required: [public_enabled, allowed_targets, max_ttl_days, kill_switch, allow_contacts, allow_prices, passcode_required_sensitive, rate_limit_per_min, expiry_warning_days, reason]
-      properties:
-        public_enabled: { type: boolean }
-        allowed_targets: { type: array, items: { type: string, enum: [dashboard, report, report_pack, board_pack] } }
-        max_ttl_days: { type: integer, minimum: 1, maximum: 365 }
-        kill_switch: { type: boolean }
-        allow_contacts: { type: boolean }
-        allow_prices: { type: boolean }
-        passcode_required_sensitive: { type: boolean }
-        rate_limit_per_min: { type: integer, minimum: 1, maximum: 600 }
-        expiry_warning_days: { type: integer, minimum: 0, maximum: 30 }
-        reason: { type: string }
     ProjectStatusSnapshot:
       type: object
       required: [id, taken_on, progress_pct, weight_set]

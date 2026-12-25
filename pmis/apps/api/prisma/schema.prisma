@@ -2775,7 +2775,16 @@ model WarehouseItem {
   unit       String?
   serialised Boolean           @default(false)
   expiry_date DateTime?        @db.Date // 1367: optional; feeds the expiry radar (setting expiry.radar, entry warehouse)
+  is_spare       Boolean  @default(false) // 999726
+  part_number    String?
+  criticality    String?
+  min_stock      Decimal? @db.Decimal(14, 3)
+  max_stock      Decimal? @db.Decimal(14, 3)
+  reorder_point  Decimal? @db.Decimal(14, 3)
+  lead_time_days Int?
   serials    WarehouseSerial[]
+  spare_allocations WarehouseSpareAllocation[]
+  reconciliation_lines WarehouseMaterialReconciliationLine[]
 
   custom Json @default("{}") @db.JsonB // admin-defined fields, validated by trigger
 
@@ -2799,6 +2808,18 @@ model WarehouseSerial {
   return_condition String?
   status           String?
   installed        Boolean       @default(false)
+  lifecycle_state  String?
+  replaced_by_serial_id String?  @db.Uuid
+  capitalized_at   DateTime?     @db.Timestamptz(6)
+  capitalized_value Decimal?     @db.Decimal(19, 2)
+  cost_class       String?
+  contract_id      String?       @db.Uuid
+  is_spare         Boolean       @default(false)
+  qty              Decimal       @default(1) @db.Decimal(14, 3)
+  lot_no           String?
+  spare_acceptance_state String?
+  custody_holder_id String?      @db.Uuid
+  custody_transferred_at DateTime? @db.Timestamptz(6)
   item             WarehouseItem @relation(fields: [item_id], references: [id])
   custom           Json          @default("{}") @db.JsonB // admin-defined fields, validated by trigger
 
@@ -2806,6 +2827,106 @@ model WarehouseSerial {
   @@index([region_id, status])
   @@index([custom], type: Gin)
   @@map("warehouse_serials")
+}
+
+model WarehouseSpareAllocation {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  item_id       String   @db.Uuid
+  contract_id   String?  @db.Uuid
+  site_id       String?  @db.Uuid
+  region_id     Int?
+  project_id    String?  @db.Uuid
+  discipline    String   @default("FULL_SITE")
+  owning_unit   String   @default("DELIVERY")
+  allocated_qty Decimal  @db.Decimal(14, 3)
+  reserved_qty  Decimal  @default(0) @db.Decimal(14, 3)
+  consumed_qty  Decimal  @default(0) @db.Decimal(14, 3)
+  returned_qty  Decimal  @default(0) @db.Decimal(14, 3)
+  damaged_qty   Decimal  @default(0) @db.Decimal(14, 3)
+  transferred_qty Decimal @default(0) @db.Decimal(14, 3)
+  status        String   @default("active")
+  version       Int      @default(1)
+  created_by    String?  @db.Uuid
+  created_at    DateTime @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime @default(now()) @db.Timestamptz(6)
+  item          WarehouseItem @relation(fields: [item_id], references: [id])
+  transfers     WarehouseSpareTransfer[] @relation("SpareTransferSource")
+  moved_transfers WarehouseSpareTransfer[] @relation("SpareTransferMoved")
+
+  @@index([site_id, owning_unit, status])
+  @@index([contract_id, status])
+  @@index([project_id, status])
+  @@map("warehouse_spare_allocations")
+}
+
+model WarehouseSpareTransfer {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  allocation_id     String   @db.Uuid
+  new_allocation_id String?  @db.Uuid
+  site_id           String?  @db.Uuid
+  region_id         Int?
+  project_id        String?  @db.Uuid
+  from_unit         String
+  to_unit           String
+  qty               Decimal  @db.Decimal(14, 3)
+  trigger_type      String
+  reference         String
+  reason            String
+  actor_id          String?  @db.Uuid
+  created_at        DateTime @default(now()) @db.Timestamptz(6)
+  allocation        WarehouseSpareAllocation @relation("SpareTransferSource", fields: [allocation_id], references: [id])
+  new_allocation    WarehouseSpareAllocation? @relation("SpareTransferMoved", fields: [new_allocation_id], references: [id])
+
+  @@index([allocation_id, created_at(sort: Desc)])
+  @@map("warehouse_spare_transfers")
+}
+
+model WarehouseMaterialReconciliation {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  site_id      String?  @db.Uuid
+  region_id    Int?
+  project_id   String?  @db.Uuid
+  contract_id  String?  @db.Uuid
+  discipline   String?
+  spare_only   Boolean  @default(false)
+  status       String   @default("final")
+  totals       Json     @default("{}") @db.JsonB
+  variance_qty Decimal  @default(0) @db.Decimal(14, 3)
+  reason       String
+  created_by   String?  @db.Uuid
+  created_at   DateTime @default(now()) @db.Timestamptz(6)
+  lines        WarehouseMaterialReconciliationLine[]
+
+  @@index([site_id, created_at(sort: Desc)])
+  @@map("warehouse_material_reconciliations")
+}
+
+model WarehouseMaterialReconciliationLine {
+  id                    String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  reconciliation_id     String  @db.Uuid
+  site_id               String? @db.Uuid
+  region_id             Int?
+  project_id            String? @db.Uuid
+  item_id               String  @db.Uuid
+  boq_qty               Decimal @default(0) @db.Decimal(14, 3)
+  ordered_qty           Decimal @default(0) @db.Decimal(14, 3)
+  received_qty          Decimal @default(0) @db.Decimal(14, 3)
+  issued_qty            Decimal @default(0) @db.Decimal(14, 3)
+  returned_qty          Decimal @default(0) @db.Decimal(14, 3)
+  installed_qty         Decimal @default(0) @db.Decimal(14, 3)
+  consumed_qty          Decimal @default(0) @db.Decimal(14, 3)
+  damaged_qty           Decimal @default(0) @db.Decimal(14, 3)
+  on_hand_qty           Decimal @default(0) @db.Decimal(14, 3)
+  spare_allocated_qty   Decimal @default(0) @db.Decimal(14, 3)
+  spare_remaining_qty   Decimal @default(0) @db.Decimal(14, 3)
+  variance_qty          Decimal @default(0) @db.Decimal(14, 3)
+  flags                 Json    @default("[]") @db.JsonB
+  reconciliation        WarehouseMaterialReconciliation @relation(fields: [reconciliation_id], references: [id])
+  item                  WarehouseItem @relation(fields: [item_id], references: [id])
+
+  @@unique([reconciliation_id, item_id])
+  @@index([item_id])
+  @@map("warehouse_material_reconciliation_lines")
 }
 
 model WarehouseSiteQty {

@@ -15960,6 +15960,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/finance-hub/om-fac-retention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * O&M FAC retention, CAPEX/OPEX, bonds, final account and DLP routing (0.15.999726)
+         * @description Derived and read only over pmo_contracts (contract_role/cost_class), the Invoices register (RetentionRelease records, its visibility; summary null when not viewable), warehouse_serials capitalization and warranty_dlp claims. The link itself is optional from Settings (finance_hub.om_fac_retention, default off).
+         */
+        get: operations["getFinanceOmFacRetention"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/finance-hub/summary": {
         parameters: {
             query?: never;
@@ -39279,25 +39299,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/dashboard/share-links/settings": {
-        parameters: { query?: never; header?: never; path?: never; cookie?: never };
-        get: operations["getShareLinkSettings"];
-        put: operations["saveShareLinkSettings"];
-        post?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
-    };
-    "/dashboard/share-links/kill-switch": {
-        parameters: { query?: never; header?: never; path?: never; cookie?: never };
-        get?: never; put?: never;
-        post: operations["shareLinkKillSwitch"];
-        delete?: never; options?: never; head?: never; patch?: never; trace?: never;
-    };
-    "/public/share/{token}": {
-        parameters: { query?: never; header?: never; path?: never; cookie?: never };
-        get: operations["openPublicShareLink"];
-        put?: never;
-        post: operations["openPublicShareLinkWithPasscode"];
-        delete?: never; options?: never; head?: never; patch?: never; trace?: never;
-    };
     "/dashboard/shared/{token}": {
         parameters: {
             query?: never;
@@ -54755,6 +54756,29 @@ export interface components {
             auto_renewal?: boolean;
             renewal_notice_days?: number;
             renewal_terms?: string;
+            /**
+             * @description 0.15.999726 (O&M 7/8), default delivery.
+             * @enum {string}
+             */
+            contract_role?: "delivery" | "om" | "supply" | "other";
+            /** @enum {string} */
+            cost_class?: "capex" | "opex";
+            retention_pct?: number;
+            fac_ref?: string;
+            /** Format: date */
+            fac_date?: string;
+            /** @enum {string} */
+            bond_kind?: "performance" | "advance_payment" | "retention" | "other";
+            bond_amount?: number;
+            /** Format: date */
+            bond_expiry_date?: string;
+            /** Format: date */
+            bond_released_date?: string;
+            final_account_amount?: number;
+            /** Format: date */
+            final_account_date?: string;
+            /** Format: uuid */
+            om_contract_id?: string;
         };
         /** @description 0.15.9636. One contract with resolved links, amendments and append-only history. */
         ContractDetail: {
@@ -54812,6 +54836,29 @@ export interface components {
             created_at?: string;
             /** Format: date-time */
             updated_at?: string;
+            /**
+             * @description 0.15.999726 (O&M 7/8).
+             * @enum {string}
+             */
+            contract_role?: "delivery" | "om" | "supply" | "other";
+            /** @enum {string|null} */
+            cost_class?: "capex" | "opex" | null;
+            retention_pct?: number | null;
+            fac_ref?: string | null;
+            /** Format: date */
+            fac_date?: string | null;
+            /** @enum {string|null} */
+            bond_kind?: "performance" | "advance_payment" | "retention" | "other" | null;
+            bond_amount?: number | null;
+            /** Format: date */
+            bond_expiry_date?: string | null;
+            /** Format: date */
+            bond_released_date?: string | null;
+            final_account_amount?: number | null;
+            /** Format: date */
+            final_account_date?: string | null;
+            /** Format: uuid */
+            om_contract_id?: string | null;
         };
         ContractExpiryAlerts: {
             items: {
@@ -54887,6 +54934,29 @@ export interface components {
             created_at?: string;
             /** Format: date-time */
             updated_at?: string;
+            /**
+             * @description 0.15.999726 (O&M 7/8).
+             * @enum {string}
+             */
+            contract_role?: "delivery" | "om" | "supply" | "other";
+            /** @enum {string|null} */
+            cost_class?: "capex" | "opex" | null;
+            retention_pct?: number | null;
+            fac_ref?: string | null;
+            /** Format: date */
+            fac_date?: string | null;
+            /** @enum {string|null} */
+            bond_kind?: "performance" | "advance_payment" | "retention" | "other" | null;
+            bond_amount?: number | null;
+            /** Format: date */
+            bond_expiry_date?: string | null;
+            /** Format: date */
+            bond_released_date?: string | null;
+            final_account_amount?: number | null;
+            /** Format: date */
+            final_account_date?: string | null;
+            /** Format: uuid */
+            om_contract_id?: string | null;
         };
         ContractReasonInput: {
             reason?: string;
@@ -54922,6 +54992,29 @@ export interface components {
             auto_renewal?: boolean;
             renewal_notice_days?: number | null;
             renewal_terms?: string | null;
+            /**
+             * @description 0.15.999726 (O&M 7/8).
+             * @enum {string}
+             */
+            contract_role?: "delivery" | "om" | "supply" | "other";
+            /** @enum {string|null} */
+            cost_class?: "capex" | "opex" | null;
+            retention_pct?: number | null;
+            fac_ref?: string | null;
+            /** Format: date */
+            fac_date?: string | null;
+            /** @enum {string|null} */
+            bond_kind?: "performance" | "advance_payment" | "retention" | "other" | null;
+            bond_amount?: number | null;
+            /** Format: date */
+            bond_expiry_date?: string | null;
+            /** Format: date */
+            bond_released_date?: string | null;
+            final_account_amount?: number | null;
+            /** Format: date */
+            final_account_date?: string | null;
+            /** Format: uuid */
+            om_contract_id?: string | null;
         };
         ReadyReportLibrary: {
             groups: {
@@ -66386,6 +66479,32 @@ export interface components {
             match_tolerance_pct?: number;
             /** @description 0.15.1065 (GR-7): default false, the match only warns. When true, saving an invoice as Paid is refused (422 `payment_blocked`) while the 3-way match flags its order. */
             block_payment?: boolean;
+            /** @description 0.15.999726 (O&M 7/8): default false, FAC/retention fields inert. When true, retention releases only against the delivery contract FAC (O&M never releases alone, delivery never closes without O&M), DLP faults route to the executing contractor, and bonds/final account settle after FAC. */
+            om_fac_retention?: boolean;
+        };
+        /** @description 0.15.999726. O&M FAC retention release, CAPEX/OPEX, bonds, final account, capitalized assets and DLP routing; derived, read only. Summary is null when the caller cannot view the Invoices register. */
+        FinanceOmFacRetention: {
+            /** @description finance_hub.om_fac_retention of ui.features (default false, fields inert). */
+            enabled: boolean;
+            currency: string;
+            summary: null | {
+                contracts: number;
+                delivery_contracts: number;
+                om_contracts: number;
+                capex_value: number;
+                opex_value: number;
+                retention_held: number;
+                retention_released: number;
+                retention_remaining: number;
+                bonds_held: number;
+                bonds_released: number;
+                final_accounts: number;
+                final_account_value: number;
+                capitalized_assets: number;
+                capitalized_value: number;
+                dlp_open_faults: number;
+                dlp_routed_to_executing: number;
+            };
         };
         /** @description 0.15.999997. Payment Milestone linked to contract/PO/IPC; derived, read only. Rows are null when the caller cannot view the Invoices register. */
         FinancePaymentMilestones: {
@@ -78866,23 +78985,6 @@ export interface components {
             created_by_name?: string;
             /** @description The caller created it (they may revoke it; a System Admin revokes any). */
             mine?: boolean;
-            /** @enum {string} */
-            target_kind?: "dashboard" | "report" | "report_pack" | "board_pack";
-            target_id?: string | null;
-            /** Format: uuid */
-            project_id?: string | null;
-            is_public?: boolean;
-            view_count?: number;
-            max_views?: number | null;
-            rate_limit_per_min?: number;
-            allow_contacts?: boolean;
-            allow_prices?: boolean;
-            sensitive?: boolean;
-            has_passcode?: boolean;
-            /** Format: date-time */
-            snapshot_as_of?: string | null;
-            /** @enum {string} */
-            state?: "active" | "expired" | "revoked" | "exhausted";
         };
         /** @description 0.15.402. The envelope of an opened share link; the web renders the dashboard with these params. */
         DashboardShareResolve: {
@@ -78894,32 +78996,6 @@ export interface components {
             expires_at?: string | null;
             /** @description Display name of the creator. */
             created_by?: string;
-        };
-        /** @description 0.15.999686 (999686). Public share-link settings. Public sharing is off by default; only dashboard targets are allowed until an admin enables more. */
-        ShareLinkSettings: {
-            public_enabled: boolean;
-            allowed_targets: ("dashboard" | "report" | "report_pack" | "board_pack")[];
-            max_ttl_days: number;
-            kill_switch: boolean;
-            allow_contacts: boolean;
-            allow_prices: boolean;
-            passcode_required_sensitive: boolean;
-            rate_limit_per_min: number;
-            expiry_warning_days: number;
-            version: number;
-            can_edit: boolean;
-        };
-        ShareLinkSettingsInput: {
-            public_enabled: boolean;
-            allowed_targets: ("dashboard" | "report" | "report_pack" | "board_pack")[];
-            max_ttl_days: number;
-            kill_switch: boolean;
-            allow_contacts: boolean;
-            allow_prices: boolean;
-            passcode_required_sensitive: boolean;
-            rate_limit_per_min: number;
-            expiry_warning_days: number;
-            reason: string;
         };
         ProjectStatusSnapshot: {
             /** Format: uuid */
@@ -112200,6 +112276,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FinancePaymentMilestones"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getFinanceOmFacRetention: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The O&M FAC retention summary. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanceOmFacRetention"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -152565,22 +152663,9 @@ export interface operations {
                     label?: string;
                     /** @description Only the GET /dashboard query parameters. */
                     params: Record<string, never>;
-                    /** @description Days until the link expires (default 30; public links are capped by share_links.max_ttl_days, default 30). */
+                    /** @description Days until the link expires (default 30). */
                     days?: number;
                     reason: string;
-                    is_public?: boolean;
-                    /** @enum {string} */
-                    target_kind?: "dashboard" | "report" | "report_pack" | "board_pack";
-                    target_id?: string;
-                    /** Format: uuid */
-                    project_id?: string;
-                    passcode?: string;
-                    sensitive?: boolean;
-                    max_views?: number;
-                    rate_limit_per_min?: number;
-                    allow_contacts?: boolean;
-                    allow_prices?: boolean;
-                    report_params?: Record<string, never>;
                 };
             };
         };
@@ -152641,55 +152726,6 @@ export interface operations {
                 };
                 content?: never;
             };
-        };
-    };
-    getShareLinkSettings: {
-        parameters: { query?: never; header?: never; path?: never; cookie?: never };
-        requestBody?: never;
-        responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["ShareLinkSettings"] } } };
-    };
-    saveShareLinkSettings: {
-        parameters: { query?: never; header?: never; path?: never; cookie?: never };
-        requestBody: { content: { "application/json": components["schemas"]["ShareLinkSettingsInput"] } };
-        responses: {
-            200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["ShareLinkSettings"] } };
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    shareLinkKillSwitch: {
-        parameters: { query?: never; header?: never; path?: never; cookie?: never };
-        requestBody: { content: { "application/json": { on: boolean; reason: string } } };
-        responses: {
-            200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["ShareLinkSettings"] } };
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    openPublicShareLink: {
-        parameters: {
-            query?: { target_kind?: string; target_id?: string; project_id?: string };
-            header?: never; path: { token: string }; cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: { headers: { [name: string]: unknown }; content: { "text/html": string } };
-            401: { headers: { [name: string]: unknown }; content?: never };
-            403: { headers: { [name: string]: unknown }; content?: never };
-            404: components["responses"]["NotFound"];
-            410: { headers: { [name: string]: unknown }; content?: never };
-            429: { headers: { [name: string]: unknown }; content?: never };
-        };
-    };
-    openPublicShareLinkWithPasscode: {
-        parameters: { query?: never; header?: never; path: { token: string }; cookie?: never };
-        requestBody: { content: { "application/json": { passcode?: string } } };
-        responses: {
-            200: { headers: { [name: string]: unknown }; content: { "text/html": string } };
-            401: { headers: { [name: string]: unknown }; content?: never };
-            403: { headers: { [name: string]: unknown }; content?: never };
-            404: components["responses"]["NotFound"];
-            410: { headers: { [name: string]: unknown }; content?: never };
-            429: { headers: { [name: string]: unknown }; content?: never };
         };
     };
     resolveDashboardShare: {

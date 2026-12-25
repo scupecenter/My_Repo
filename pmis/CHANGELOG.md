@@ -1,5 +1,7 @@
 # Workspace — Changelog (CHANGELOG)
 
+- **999726 spare parts and material reconciliation:** contractual spare allocation, Delivery/O&M custody transfer, consumption and immutable reconciliation snapshots inside the one Warehouse; off by default. Spec: `docs/spec/warehouse-spare-parts-material-reconciliation.md`.
+
 Every change to decisions, specifications, the database, the contract (API), the design, or the forms is added here, **newest at the top**.
 Headings used: **Decisions** · **Added** · **Changed** · **Security** · **Open**.
 The binding reference for delivery rules is `docs/adr/0018-delivery-process.md` and `../CONTRIBUTING.md`; this file recounts when and why they changed.

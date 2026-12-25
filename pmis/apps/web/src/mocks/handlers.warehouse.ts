@@ -198,6 +198,16 @@ export const warehouseHandlers = [
       { item_id: 'i-2', item_code: 'ODF-02', name: 'ODF 24 port', name_ar: null, unit: 'pc', boq: 10, ordered: 10, received: 10, issued: 8, returned: 0, installed: 8, on_hand_site: 8, flags: [] },
     ],
   })),
+  http.get(`${B}/warehouse/spare-parts/allocations`, () => HttpResponse.json({
+    enabled: true, total: 1,
+    items: [{ id: 'spare-1', item_id: 'i-2', item_code: 'ODF-02', item_name: 'ODF 24 port', part_number: 'ODF-24', criticality: 'major', unit: 'pc', contract_id: null, site_id: null, project_id: null, discipline: 'TE', owning_unit: 'DELIVERY', allocated_qty: 2, reserved_qty: 0, consumed_qty: 0, returned_qty: 0, damaged_qty: 0, remaining_qty: 2, available_qty: 2, low_stock: false, status: 'active', version: 1 }],
+  })),
+  http.post(`${B}/warehouse/spare-parts/allocations/:id/transfer-custody`, () => HttpResponse.json({ transfer_id: 'transfer-1' })),
+  http.get(`${B}/warehouse/material-reconciliation`, () => HttpResponse.json({
+    enabled: true, totals: { items: 1, flagged: 0, variance_qty: 0 },
+    rows: [{ item_id: 'i-2', item_code: 'ODF-02', name: 'ODF 24 port', name_ar: null, unit: 'pc', is_spare: true, boq_qty: 10, ordered_qty: 10, received_qty: 10, issued_qty: 8, returned_qty: 0, installed_qty: 8, consumed_qty: 0, damaged_qty: 0, on_hand_qty: 2, spare_allocated_qty: 2, spare_remaining_qty: 2, variance_qty: -6, flags: ['variance'] }],
+  })),
+  http.post(`${B}/warehouse/material-reconciliation/finalize`, () => HttpResponse.json({ enabled: true, id: 'recon-1', status: 'final', rows: [], totals: { variance_qty: 0 } })),
   http.get(`${B}/warehouse/dispatch-status`, ({ request }) => {
     const g = guard(); if (g) return g;
     const st = new URL(request.url).searchParams.get('need_status');

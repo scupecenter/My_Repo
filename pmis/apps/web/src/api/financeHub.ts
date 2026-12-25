@@ -19,6 +19,7 @@ export const FINANCE_HUB_SEED: UiFinanceHub = {
   aging_days: [30, 60],
   match_tolerance_pct: 5,
   block_payment: false,
+  om_fac_retention: false,
 };
 
 /** The Finance hub setting (Settings > Screens > Finance hub), complete. */

@@ -9,6 +9,7 @@ import { ProblemException } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { DbDoorService } from '../platform/db-door';
 import { finalAccountBalance, isOverdue, ltifr, noticeDeadline, recoveryPct } from './construction-pack.rules';
+import { bondFinalAccountErrors, deliveryCloseErrors, facSequenceErrors, omFacSettings } from '../finance-hub/om-fac-retention.rules';
 import type { ContractListItem, ContractState } from './contract-lifecycle.types';
 import { SITE_ESG_ASSET_LABELS, co2eKg, daysLeft, esgScore, nextMaintenance, warrantyExpiring } from './site-esg-asset.rules';
 
@@ -54,6 +55,27 @@ const createSchema = z.object({
   auto_renewal: z.boolean().optional(),
   renewal_notice_days: z.number().int().min(1).max(365).optional(),
   renewal_terms: z.string().trim().min(1).max(2000).optional(),
+  // 999726 (O&M 7/8): contract_role delivery/om/supply/other, CAPEX/OPEX
+  // class, retention, FAC, bond, final account and the O&M handover link.
+  contract_role: z.enum(['delivery', 'om', 'supply', 'other']).optional(),
+  cost_class: z.enum(['capex', 'opex']).optional(),
+  retention_pct: z.number().finite().min(0).max(100).optional(),
+  fac_ref: z.string().trim().min(1).max(120).optional(),
+  fac_date: optDate,
+  bond_kind: z.enum(['performance', 'advance_payment', 'retention', 'other']).optional(),
+  bond_amount: money.optional(),
+  bond_expiry_date: optDate,
+  bond_released_date: optDate,
+  final_account_amount: money.optional(),
+  final_account_date: optDate,
+  om_contract_id: optUuid,
+  origin_project_id: optUuid,
+  om_recommendation_ref: z.string().trim().min(1).max(120).optional(),
+  om_recommendation_date: optDate,
+  delivery_financial_approved_at: z.string().datetime().optional(),
+  delivery_financial_approved_by: optUuid,
+  contractor_access_withdrawn_at: z.string().datetime().optional(),
+  contractor_access_withdrawn_by: optUuid,
 }).strict();
 
 const updateSchema = z.object({
@@ -74,6 +96,25 @@ const updateSchema = z.object({
   auto_renewal: z.boolean().optional(),
   renewal_notice_days: z.number().int().min(1).max(365).nullable().optional(),
   renewal_terms: z.string().trim().min(1).max(2000).nullable().optional(),
+  contract_role: z.enum(['delivery', 'om', 'supply', 'other']).optional(),
+  cost_class: z.enum(['capex', 'opex']).nullable().optional(),
+  retention_pct: z.number().finite().min(0).max(100).nullable().optional(),
+  fac_ref: z.string().trim().min(1).max(120).nullable().optional(),
+  fac_date: dateStr.nullable().optional(),
+  bond_kind: z.enum(['performance', 'advance_payment', 'retention', 'other']).nullable().optional(),
+  bond_amount: money.nullable().optional(),
+  bond_expiry_date: dateStr.nullable().optional(),
+  bond_released_date: dateStr.nullable().optional(),
+  final_account_amount: money.nullable().optional(),
+  final_account_date: dateStr.nullable().optional(),
+  om_contract_id: uuidSchema.nullable().optional(),
+  origin_project_id: uuidSchema.nullable().optional(),
+  om_recommendation_ref: z.string().trim().min(1).max(120).nullable().optional(),
+  om_recommendation_date: dateStr.nullable().optional(),
+  delivery_financial_approved_at: z.string().datetime().nullable().optional(),
+  delivery_financial_approved_by: uuidSchema.nullable().optional(),
+  contractor_access_withdrawn_at: z.string().datetime().nullable().optional(),
+  contractor_access_withdrawn_by: uuidSchema.nullable().optional(),
 }).strict();
 
 const transitionSchema = z.object({
@@ -132,6 +173,14 @@ interface ContractRow {
   current_amendment_no: number; renewal_due_date: string | null; auto_renewal: boolean;
   renewal_notice_days: number | null; renewal_terms: string | null; closed_at: string | null; closure_reason: string | null;
   created_at: string; updated_at: string;
+  contract_role: string; cost_class: string | null; retention_pct: number | null;
+  fac_ref: string | null; fac_date: string | null; bond_kind: string | null;
+  bond_amount: number | null; bond_expiry_date: string | null; bond_released_date: string | null;
+  final_account_amount: number | null; final_account_date: string | null; om_contract_id: string | null;
+  origin_project_id: string | null; om_recommendation_ref: string | null;
+  om_recommendation_date: string | null; delivery_financial_approved_at: string | null;
+  delivery_financial_approved_by: string | null; contractor_access_withdrawn_at: string | null;
+  contractor_access_withdrawn_by: string | null;
 }
 
 interface AmendmentRow {
@@ -150,7 +199,19 @@ const CONTRACT_COLS = Prisma.sql`c.id::text AS id, c.contract_ref, c.title_en, c
   c.award_date::text AS award_date, c.state::text AS state, c.version, c.current_amendment_no,
   c.renewal_due_date::text AS renewal_due_date, c.auto_renewal, c.renewal_notice_days, c.renewal_terms,
   c.closed_at::text AS closed_at, c.closure_reason,
-  c.created_at::text AS created_at, c.updated_at::text AS updated_at`;
+  c.created_at::text AS created_at, c.updated_at::text AS updated_at,
+  c.contract_role, c.cost_class, c.retention_pct::float8 AS retention_pct,
+  c.fac_ref, c.fac_date::text AS fac_date, c.bond_kind,
+  c.bond_amount::float8 AS bond_amount, c.bond_expiry_date::text AS bond_expiry_date,
+  c.bond_released_date::text AS bond_released_date,
+  c.final_account_amount::float8 AS final_account_amount,
+  c.final_account_date::text AS final_account_date, c.om_contract_id::text AS om_contract_id,
+  c.origin_project_id::text AS origin_project_id, c.om_recommendation_ref,
+  c.om_recommendation_date::text AS om_recommendation_date,
+  c.delivery_financial_approved_at::text AS delivery_financial_approved_at,
+  c.delivery_financial_approved_by::text AS delivery_financial_approved_by,
+  c.contractor_access_withdrawn_at::text AS contractor_access_withdrawn_at,
+  c.contractor_access_withdrawn_by::text AS contractor_access_withdrawn_by`;
 const AMENDMENT_COLS = Prisma.sql`a.id::text AS id, a.contract_id::text AS contract_id, a.amendment_no,
   a.amendment_type, a.title, a.value_delta::float8 AS value_delta, a.new_end_date::text AS new_end_date,
   a.status, a.effective_date::text AS effective_date, a.reason,
@@ -359,7 +420,19 @@ export class ContractLifecycleService {
              c.current_amendment_no, c.renewal_due_date::text AS renewal_due_date, c.auto_renewal,
              (c.end_date - CURRENT_DATE)::int AS days_to_expiry,
              (c.renewal_due_date - CURRENT_DATE)::int AS days_to_renewal,
-             c.created_at::text AS created_at, c.updated_at::text AS updated_at
+             c.created_at::text AS created_at, c.updated_at::text AS updated_at,
+             c.contract_role, c.cost_class, c.retention_pct::float8 AS retention_pct,
+             c.fac_ref, c.fac_date::text AS fac_date, c.bond_kind,
+             c.bond_amount::float8 AS bond_amount, c.bond_expiry_date::text AS bond_expiry_date,
+             c.bond_released_date::text AS bond_released_date,
+             c.final_account_amount::float8 AS final_account_amount,
+             c.final_account_date::text AS final_account_date, c.om_contract_id::text AS om_contract_id,
+  c.origin_project_id::text AS origin_project_id, c.om_recommendation_ref,
+  c.om_recommendation_date::text AS om_recommendation_date,
+  c.delivery_financial_approved_at::text AS delivery_financial_approved_at,
+  c.delivery_financial_approved_by::text AS delivery_financial_approved_by,
+  c.contractor_access_withdrawn_at::text AS contractor_access_withdrawn_at,
+  c.contractor_access_withdrawn_by::text AS contractor_access_withdrawn_by
         FROM pmo_contracts c LEFT JOIN sites s ON s.id = c.site_id
        WHERE ${where} ORDER BY c.end_date ASC NULLS LAST, c.contract_ref LIMIT ${limit} OFFSET ${offset}`);
     return { items: rows, total: total[0]?.n ?? 0 };
@@ -464,14 +537,28 @@ export class ContractLifecycleService {
     const id = await this.door.queryRows<{ id: string }[]>(Prisma.sql`
       INSERT INTO pmo_contracts (contract_ref, title_en, title_ar, project_label, site_id, contractor_record_id,
         contract_value, currency, advance_amount, advance_record_id, start_date, end_date, signed_date, award_date,
-        renewal_due_date, auto_renewal, renewal_notice_days, renewal_terms, created_by, updated_by)
+        renewal_due_date, auto_renewal, renewal_notice_days, renewal_terms, created_by, updated_by,
+        contract_role, cost_class, retention_pct, fac_ref, fac_date, bond_kind, bond_amount,
+        bond_expiry_date, bond_released_date, final_account_amount, final_account_date, om_contract_id,
+        origin_project_id, om_recommendation_ref, om_recommendation_date,
+        delivery_financial_approved_at, delivery_financial_approved_by,
+        contractor_access_withdrawn_at, contractor_access_withdrawn_by)
       VALUES (${b.contract_ref}, ${b.title_en}, ${b.title_ar ?? null}, ${b.project_label ?? null},
         ${b.site_id ?? null}::uuid, ${b.contractor_record_id ?? null}::uuid,
         ${b.contract_value ?? 0}, ${b.currency ?? s.default_currency}, ${b.advance_amount ?? 0},
         ${b.advance_record_id ?? null}::uuid,
         ${b.start_date ?? null}::date, ${b.end_date ?? null}::date, ${b.signed_date ?? null}::date, ${b.award_date ?? null}::date,
         ${b.renewal_due_date ?? null}::date, ${b.auto_renewal ?? false},
-        ${b.renewal_notice_days ?? null}, ${b.renewal_terms ?? null}, ${auth.user.id}::uuid, ${auth.user.id}::uuid)
+        ${b.renewal_notice_days ?? null}, ${b.renewal_terms ?? null}, ${auth.user.id}::uuid, ${auth.user.id}::uuid,
+        ${b.contract_role ?? 'delivery'}, ${b.cost_class ?? null}, ${b.retention_pct ?? null},
+        ${b.fac_ref ?? null}, ${b.fac_date ?? null}::date, ${b.bond_kind ?? null}, ${b.bond_amount ?? null},
+        ${b.bond_expiry_date ?? null}::date, ${b.bond_released_date ?? null}::date,
+        ${b.final_account_amount ?? null}, ${b.final_account_date ?? null}::date, ${b.om_contract_id ?? null}::uuid,
+        ${b.origin_project_id ?? null}::uuid, ${b.om_recommendation_ref ?? null},
+        ${b.om_recommendation_date ?? null}::date, ${b.delivery_financial_approved_at ?? null}::timestamptz,
+        ${b.delivery_financial_approved_by ?? null}::uuid,
+        ${b.contractor_access_withdrawn_at ?? null}::timestamptz,
+        ${b.contractor_access_withdrawn_by ?? null}::uuid)
       RETURNING id::text AS id`);
     await this.insertEvent(id[0]!.id, 'created', auth.user.id, { contract_ref: b.contract_ref });
     return this.detail(auth, await this.loadContract(id[0]!.id));
@@ -486,7 +573,14 @@ export class ContractLifecycleService {
     // State first: editing a closed/terminated contract is a validation error
     // (422) even with a stale ETag; the precondition (412) still guards
     // editable states below.
-    const renewalOnly = ['renewal_due_date', 'auto_renewal', 'renewal_notice_days', 'renewal_terms'] as const;
+    const renewalOnly = ['renewal_due_date', 'auto_renewal', 'renewal_notice_days', 'renewal_terms',
+      // 999726: FAC, bond, final account and the O&M link are recorded while
+      // the contract is live; contract_role/cost_class stay draft/awarded only.
+      'retention_pct', 'fac_ref', 'fac_date', 'bond_kind', 'bond_amount', 'bond_expiry_date',
+      'bond_released_date', 'final_account_amount', 'final_account_date', 'om_contract_id',
+      'origin_project_id', 'om_recommendation_ref', 'om_recommendation_date',
+      'delivery_financial_approved_at', 'delivery_financial_approved_by',
+      'contractor_access_withdrawn_at', 'contractor_access_withdrawn_by'] as const;
     if (['closed', 'terminated'].includes(row.state) && Object.keys(b).length > 0) {
       invalid(`A ${row.state} contract takes no further edits.`, '/state');
     }
@@ -529,6 +623,45 @@ export class ContractLifecycleService {
     put('auto_renewal', b.auto_renewal);
     put('renewal_notice_days', b.renewal_notice_days);
     put('renewal_terms', b.renewal_terms);
+    put('contract_role', b.contract_role);
+    put('cost_class', b.cost_class);
+    put('retention_pct', b.retention_pct);
+    put('fac_ref', b.fac_ref);
+    put('fac_date', b.fac_date, '::date');
+    put('bond_kind', b.bond_kind);
+    put('bond_amount', b.bond_amount);
+    put('bond_expiry_date', b.bond_expiry_date, '::date');
+    put('bond_released_date', b.bond_released_date, '::date');
+    put('final_account_amount', b.final_account_amount);
+    put('final_account_date', b.final_account_date, '::date');
+    put('om_contract_id', b.om_contract_id, '::uuid');
+    put('origin_project_id', b.origin_project_id, '::uuid');
+    put('om_recommendation_ref', b.om_recommendation_ref);
+    put('om_recommendation_date', b.om_recommendation_date, '::date');
+    put('delivery_financial_approved_at', b.delivery_financial_approved_at, '::timestamptz');
+    put('delivery_financial_approved_by', b.delivery_financial_approved_by, '::uuid');
+    put('contractor_access_withdrawn_at', b.contractor_access_withdrawn_at, '::timestamptz');
+    put('contractor_access_withdrawn_by', b.contractor_access_withdrawn_by, '::uuid');
+    // 999726: bond/final-account settlement guard (DB trigger is the backstop).
+    if (await this.omFacEnabled()) {
+      const errs = bondFinalAccountErrors({
+        role: b.contract_role ?? row.contract_role,
+        facDate: b.fac_date !== undefined ? b.fac_date : row.fac_date,
+        bondAmount: b.bond_amount !== undefined ? b.bond_amount : row.bond_amount,
+        bondReleasedDate: b.bond_released_date !== undefined ? b.bond_released_date : row.bond_released_date,
+        finalAccountDate: b.final_account_date !== undefined ? b.final_account_date : row.final_account_date,
+      });
+      if (errs.length) invalid(errs[0]!.message, errs[0]!.path, errs[0]!.code);
+      const seq = facSequenceErrors({
+        facRef: b.fac_ref !== undefined ? b.fac_ref : row.fac_ref,
+        facDate: b.fac_date !== undefined ? b.fac_date : row.fac_date,
+        omRecommendationRef: b.om_recommendation_ref !== undefined ? b.om_recommendation_ref : row.om_recommendation_ref,
+        omRecommendationDate: b.om_recommendation_date !== undefined ? b.om_recommendation_date : row.om_recommendation_date,
+        deliveryFinancialApprovedAt: b.delivery_financial_approved_at !== undefined ? b.delivery_financial_approved_at : row.delivery_financial_approved_at,
+        contractorAccessWithdrawnAt: b.contractor_access_withdrawn_at !== undefined ? b.contractor_access_withdrawn_at : row.contractor_access_withdrawn_at,
+      });
+      if (seq.length) invalid(seq[0]!.message, seq[0]!.path, seq[0]!.code);
+    }
     if (fields.length > 0) {
       fields.push(Prisma.sql`updated_by = ${auth.user.id}::uuid`);
       await this.door.queryRows(Prisma.sql`UPDATE pmo_contracts SET ${Prisma.join(fields, ', ')} WHERE id = ${id}::uuid`);
@@ -548,6 +681,20 @@ export class ContractLifecycleService {
     const allowed = await this.door.queryRows<{ ok: boolean }[]>(Prisma.sql`
       SELECT pmo_contract_allowed_transition(${row.state}::pmo_contract_state, ${b.to_state}::pmo_contract_state) AS ok`);
     if (!allowed[0]?.ok) invalid(`A contract cannot move from ${row.state} to ${b.to_state}.`, '/to_state', 'invalid_transition');
+    // 999726: a delivery contract never closes without its O&M contract
+    // (om_contract_id, or an O&M contract for the same site/project); the DB
+    // trigger is the backstop. Termination is not closure and stays allowed.
+    if (b.to_state === 'closed' && row.contract_role === 'delivery' && await this.omFacEnabled()) {
+      const om = await this.door.queryRows<{ ok: boolean }[]>(Prisma.sql`
+        SELECT EXISTS (
+          SELECT 1 FROM pmo_contracts o
+           WHERE o.contract_role = 'om' AND o.state IN ('awarded', 'active', 'suspended', 'renewal_pending', 'expired', 'closed')
+             AND (o.id = ${row.om_contract_id}::uuid
+                  OR (${row.site_id}::uuid IS NOT NULL AND o.site_id = ${row.site_id}::uuid)
+                  OR (${row.project_label}::text IS NOT NULL AND o.project_label = ${row.project_label}))) AS ok`);
+      const errs = deliveryCloseErrors({ role: row.contract_role, toState: b.to_state, hasOmContract: om[0]?.ok === true, contractorAccessWithdrawn: row.contractor_access_withdrawn_at !== null });
+      if (errs.length) invalid(errs[0]!.message, errs[0]!.path, errs[0]!.code);
+    }
     const closing = b.to_state === 'closed' || b.to_state === 'terminated';
     const closureReason = b.closure_reason ?? b.reason ?? null;
     if (closing && !closureReason) invalid('A closure reason is required to close or terminate a contract.', '/closure_reason');
@@ -564,6 +711,13 @@ export class ContractLifecycleService {
       : b.to_state === 'renewal_pending' ? 'renewal_started' : b.to_state === 'closed' ? 'closed' : 'terminated';
     await this.insertEvent(id, event, auth.user.id, { from: row.state, to: b.to_state, reason: b.reason ?? null, closure_reason: closureReason });
     return this.detail(auth, await this.loadContract(id));
+  }
+
+  /** 999726: finance_hub.om_fac_retention switch (default OFF, fields inert). */
+  private async omFacEnabled(): Promise<boolean> {
+    const rows = await this.door.queryRows<{ s: Record<string, unknown> | null }[]>(Prisma.sql`
+      SELECT ui_features_json() -> 'sections' -> 'finance_hub' AS s`);
+    return omFacSettings(rows[0]?.s).enabled;
   }
 
   private async loadAmendment(contractId: string, amendmentId: string): Promise<AmendmentRow> {
