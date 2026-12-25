@@ -1,17 +1,18 @@
 import { PlugZap } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useExternalIntegrations, useGoogleMeetTest, useM365Copy, useM365CreateFolder, useM365DefaultFolders, useM365DeleteItem, useM365Download, useM365Invite, useM365Items, useM365Libraries, useM365LinkDecision, useM365Links, useM365OAuthCallback, useM365OAuthStart, useM365Permissions, useM365ProcessQueue, useM365Roundtrip, useM365ShareLink, useM365Status, useM365Synchronization, useM365Test, useM365Upload, useSaveExternalIntegration, useSlackMessages, useSlackNotify, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting, useTeamsSubscriptions, useGoogleMeetImported, useGoogleMeetOauthStart, useGoogleMeetSync, useJiraLinks, useSaveJiraLink, usePushJiraLink, useJiraSyncNow, useJiraSyncRuns, useJiraTestConnection, useDeleteJiraConnection, useJiraImportTemplate, useImportJiraLinks, useJiraWebhookRegistrations, useCreateJiraWebhookRegistration, useDeleteJiraWebhookRegistration, type JiraImportResult } from '@/api/settings';
+import { useExternalIntegrations, useGoogleMeetTest, useM365Copy, useM365CreateFolder, useM365DefaultFolders, useM365DeleteItem, useM365Download, useM365Invite, useM365Items, useM365Libraries, useM365LinkDecision, useM365Links, useM365OAuthCallback, useM365OAuthStart, useM365Permissions, useM365ProcessQueue, useM365Roundtrip, useM365ShareLink, useM365Status, useM365Synchronization, useM365Test, useM365Upload, useSaveExternalIntegration, useSlackChannels, useSlackDispatch, useSlackOauthStart, useSlackTest, useSlackWorkspaces, useSaveSlackWorkspace, useSlackWorkspaceAction, useSlackWorkspaceRotate, useSlackWorkspaceLinkUser, useSlackWorkspacePost, type SlackWorkspace, useSlackMessages, useSlackNotify, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting, useTeamsSubscriptions, useGoogleMeetImported, useGoogleMeetOauthStart, useGoogleMeetSync, useJiraLinks, useSaveJiraLink, usePushJiraLink, useJiraSyncNow, useJiraSyncRuns, useJiraTestConnection, useDeleteJiraConnection, useJiraImportTemplate, useImportJiraLinks, useJiraWebhookRegistrations, useCreateJiraWebhookRegistration, useDeleteJiraWebhookRegistration, type JiraImportResult } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { IntegrationFramework } from './IntegrationFramework';
 import { Select } from '@/components/ui/Select'; // 9991 (own line)
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 type FieldDef = { key: string; label: string; type: 'text' | 'number' | 'select' | 'multi' | 'bool' | 'boolean' | 'map'; options?: { value: string; label: string }[] };
-const NOTIFY_EVENTS = ['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published', 'meeting_created', 'meeting_cancelled', 'meeting_decision', 'minutes_ready', 'recording_ready', 'transcript_ready'] as const;
-const ENTITY_TYPES = ['task', 'record', 'site', 'contractor', 'invoice', 'document'] as const;
+const NOTIFY_EVENTS = ['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published', 'meeting_created', 'meeting_cancelled', 'meeting_decision', 'minutes_ready', 'recording_ready', 'transcript_ready', 'decision_recorded', 'decision_approved'] as const;
+const ENTITY_TYPES = ['task', 'record', 'site', 'contractor', 'invoice', 'document', 'decision', 'meeting'] as const;
 
 const DIRECTION_OPTIONS = [
   { value: 'two_way', label: 'extint.direction_two_way' },
@@ -154,7 +155,18 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'notify_on', label: 'extint.notify_on', type: 'multi', options: NOTIFY_EVENTS.map((e) => ({ value: e, label: `extint.ev_${e}` })) },
     { key: 'message_format', label: 'extint.message_format', type: 'select', options: [{ value: 'card', label: 'extint.format_card' }, { value: 'text', label: 'extint.format_text' }] },
     { key: 'base_url', label: 'extint.base_url', type: 'text' },
+    { key: 'oauth_client_id', label: 'extint.oauth_client_id', type: 'text' },
+    { key: 'oauth_redirect_uri', label: 'extint.oauth_redirect_uri', type: 'text' },
+    { key: 'oauth_scopes', label: 'extint.oauth_scopes', type: 'text' },
+    { key: 'bot_user_id', label: 'extint.slack_bot_user_id', type: 'text' },
+    { key: 'events_enabled', label: 'extint.slack_events_enabled', type: 'bool' },
+    { key: 'actions_enabled', label: 'extint.slack_actions_enabled', type: 'bool' },
+    { key: 'thread_replies_enabled', label: 'extint.slack_thread_replies_enabled', type: 'bool' },
+    { key: 'thread_reply_text', label: 'extint.slack_thread_reply_text', type: 'text' },
+    { key: 'commands_enabled', label: 'extint.slack_commands_enabled', type: 'bool' },
+    { key: 'command_name', label: 'extint.slack_command_name', type: 'text' },
   ],
+  // __MORE_KIND_FIELDS__
   zoom: [
     { key: 'auth_mode', label: 'extint.zoom_auth_mode', type: 'select', options: [{ value: 'server_to_server', label: 'extint.zoom_s2s' }, { value: 'oauth', label: 'extint.zoom_oauth' }] },
     { key: 'account_id', label: 'extint.zoom_account_id', type: 'text' },
@@ -181,10 +193,11 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
 const SECRET_PARTS: Record<string, string[]> = {
   jira: ['api_token', 'webhook_secret'],
   teams: ['webhook_url', 'security_token', 'client_secret'],
-  slack: ['webhook_url', 'bot_token', 'signing_secret'],
+  slack: ['webhook_url', 'bot_token', 'signing_secret', 'client_secret'],
   zoom: ['client_secret', 'webhook_secret_token'],
   google_meet: ['client_secret', 'refresh_token'],
 };
+
 /** Empty fields are omitted, never sent: the server config schema rejects '' for URL/enum/pattern keys. */
 export function pruneConfig(config: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(Object.entries(config).filter(([, v]) => v !== '' && v !== undefined && v !== null));
@@ -254,15 +267,15 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
   const partKeys = SECRET_PARTS[item.kind] ?? [];
   const partsSecret = partKeys.some((k) => secretParts[k])
     ? JSON.stringify(Object.fromEntries(partKeys.filter((k) => secretParts[k]).map((k) => [k, secretParts[k]])))
-    : '';
-  const effectiveSecret = partsSecret || secret;
-  const dirty = enabled !== item.enabled || JSON.stringify(config) !== JSON.stringify(item.config) || effectiveSecret !== '' || clearSecret;
+    : secret;
+  const dirty = enabled !== item.enabled || JSON.stringify(config) !== JSON.stringify(item.config) || partsSecret !== '' || clearSecret;
+  const dirty = enabled !== item.enabled || JSON.stringify(config) !== JSON.stringify(item.config) || partsSecret !== '' || clearSecret;
   // Jira activation gate (the server enforces it too): enabling, or changing the base URL,
   // project key or secret while on, needs a successful test of exactly this draft, still fresh.
   // Any change to those fields makes the snapshot differ and invalidates the proof at once.
-  const jiraSnapshot = JSON.stringify([config.base_url ?? '', config.project_key ?? '', effectiveSecret, clearSecret]);
+  const jiraSnapshot = JSON.stringify([config.base_url ?? '', config.project_key ?? '', partsSecret, clearSecret]);
   const jiraConnectionChanged = (config.base_url ?? '') !== (item.config.base_url ?? '')
-    || (config.project_key ?? '') !== (item.config.project_key ?? '') || effectiveSecret !== '' || clearSecret;
+    || (config.project_key ?? '') !== (item.config.project_key ?? '') || partsSecret !== '' || clearSecret;
   const jiraNeedsTest = item.kind === 'jira' && enabled && (!item.enabled || jiraConnectionChanged);
   // The proof expires on a timer (the server enforces the same expiry), so render stays pure.
   useEffect(() => {
@@ -288,7 +301,7 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
         </label>
       </div>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
-        {fields.filter((f) => f.type !== 'boolean').map((f) => (
+        {fields.map((f) => (
           <label key={f.key} className="block text-sm">
             <span className="mb-1 block font-medium">{t(f.label)}</span>
             {f.type === 'text' && (
@@ -303,7 +316,7 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
                 {(f.options ?? []).map((o) => <option key={o.value} value={o.value}>{t(o.label)}</option>)}
               </Select>
             )}
-            {f.type === 'bool' && (
+            {(f.type === 'bool' || f.type === 'boolean') && (
               <input type="checkbox" checked={config[f.key] === true} onChange={(e) => setField(f.key, e.target.checked)} aria-label={t(f.label)} />
             )}
             {f.type === 'multi' && (
@@ -324,21 +337,14 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
             )}
           </label>
         ))}
-        {fields.filter((f) => f.type === 'boolean').map((f) => (
-          <label key={f.key} className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={config[f.key] === true} onChange={(e) => setField(f.key, e.target.checked)} />
-            <span>{t(f.label)}</span>
-          </label>
-        ))}
-        {partKeys.length ? (
+        {partKeys.length > 0 ? (
           <>
             {partKeys.map((key) => (
               <label key={key} className="block text-sm">
                 <span className="mb-1 block font-medium">{t(`extint.${key}`)}</span>
                 <input className="input w-full" type="password" autoComplete="new-password" value={secretParts[key] ?? ''}
-                  data-testid={`extint-${item.kind}-secret-${key}`}
                   placeholder={item.has_secret ? t('extint.secret_kept') : t('extint.secret_placeholder')}
-                  onChange={(e) => setSecretParts((parts) => ({ ...parts, [key]: e.target.value }))} />
+                  onChange={(e) => setSecretParts((s) => ({ ...s, [key]: e.target.value }))} />
               </label>
             ))}
           </>
@@ -364,9 +370,9 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
             <button className="btn btn-secondary" disabled={jiraDelete.isPending} onClick={() => setDeleteOpen(true)}>{t('extint.delete_connection')}</button>
           </>
         )}
-        {partKeys.length > 0 && (
+        {partKeys.length > 0 && item.kind !== 'jira' && (
           <button type="button" className="btn text-sm" data-testid={`extint-${item.kind}-delete`} disabled={save.isPending}
-            onClick={() => { if (window.confirm(t('extint.delete_confirm'))) setDeleteOpen(true); }}>{t('extint.delete_config')}</button>
+            onClick={() => { if (window.confirm(t(item.kind === 'slack' ? 'extint.delete_confirm_slack' : 'extint.delete_confirm'))) setDeleteOpen(true); }}>{t('extint.delete_config')}</button>
         )}
         <button className="btn btn-primary" disabled={!dirty || save.isPending || jiraBlocked} onClick={() => setReasonOpen(true)}>{t('extint.save')}</button>
       </div>
@@ -375,7 +381,7 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
       {jiraTest.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(jiraTest.error, t)}</p>}
       {jiraDelete.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(jiraDelete.error, t)}</p>}
       <FormDialog open={testOpen && item.kind === 'jira'} onClose={() => setTestOpen(false)} title={t('extint.test_connection')} testid="extint-jira-test" onSubmit={async (reason) => {
-        const r = await jiraTest.mutateAsync({ config, secret: effectiveSecret || undefined, reason });
+        const r = await jiraTest.mutateAsync({ config, secret: partsSecret || undefined, reason });
         setTestProof(r.ok && r.activation_proof_expires_at
           ? { snapshot: jiraSnapshot, expiresAt: Date.parse(r.activation_proof_expires_at) } : null);
         setTestResult(r.ok ? `${t('extint.test_ok')}${r.project_name ? ` · ${r.project_name}` : ''} · ${r.project_key}` : `${t('extint.test_failed')} · ${r.error ?? ''}`);
@@ -394,19 +400,20 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
       }} />
       {save.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(save.error, t)}</p>}
       <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.save')} testid={`extint-save-${item.kind}`} onSubmit={async (reason) => {
-        await save.mutateAsync({ kind: item.kind, enabled, config: pruneConfig(config), secret: effectiveSecret || undefined, clear_secret: clearSecret || undefined, reason });
+        await save.mutateAsync({ kind: item.kind, enabled, config: pruneConfig(config), secret: partsSecret || undefined, clear_secret: clearSecret || undefined, reason });
         toast(t('settings.audited'));
         setSecret(''); setSecretParts({});
         setClearSecret(false);
         setReasonOpen(false);
       }} />
       {partKeys.length > 0 && (
-        <FormDialog open={deleteOpen} onClose={() => setDeleteOpen(false)} title={t('extint.delete_config')} testid={`extint-delete-${item.kind}`} onSubmit={async (reason) => {
+        <FormDialog open={deleteOpen && item.kind !== 'jira'} onClose={() => setDeleteOpen(false)} title={t('extint.delete_config')} testid={`extint-delete-${item.kind}`} onSubmit={async (reason) => {
           // Delete = wipe config and the sealed secret and switch off, in one audited save:
-          // the card returns unconfigured and nothing is left to revive.
+          // the kind returns unconfigured and nothing can send or receive until re-entered.
           await save.mutateAsync({ kind: item.kind, enabled: false, config: {}, clear_secret: true, reason });
           toast(t('settings.audited'));
-          setEnabled(false); setConfig({}); setSecret(''); setSecretParts({}); setClearSecret(false);
+          setEnabled(false); setConfig({}); setSecret(''); setSecretParts({});
+          setClearSecret(false);
           setDeleteOpen(false);
         }} />
       )}
@@ -598,40 +605,102 @@ function JiraActivity({ ar }: { ar: boolean }) {
   );
 }
 
-type ChannelMessage = { id: string; direction: string; event_type: string; title: string; status: string; created_at: string };
-type ChannelTestResult = { ok: boolean; checks: { name: string; ok: boolean; detail: string }[] };
-type ChannelActivityProps = {
-  kind: 'teams' | 'slack';
-  ar: boolean;
-  list: { data?: { items: ChannelMessage[] }; isError: boolean; error: unknown; refetch: () => unknown };
-  notify: {
-    isPending: boolean; isError: boolean; error: unknown;
-    mutateAsync: (v: { event_type: string; entity_type?: string; local_id?: string; title: string; text?: string; reason: string }) => Promise<unknown>;
-  };
-  testConnection: {
-    isPending: boolean;
-    mutate: (v: { reason: string }, opts: { onSuccess: (r: ChannelTestResult) => void; onError: (e: unknown) => void }) => void;
-  };
-  testReason: string;
-  extraAction?: ReactNode;
+type NotifyFormState = {
+  event: string; setEvent: (v: string) => void;
+  entity: string; setEntity: (v: string) => void;
+  localId: string; setLocalId: (v: string) => void;
+  title: string; setTitle: (v: string) => void;
+  text: string; setText: (v: string) => void;
 };
 
-/** One channel-chat activity card (Teams/Slack): send form, connection test and the message log; only the hooks and the Teams dispatch button differ. */
-function ChannelActivity({ kind, ar, list, notify, testConnection, testReason, extraAction }: ChannelActivityProps) {
+function EventEntityFields({ event, setEvent, entity, setEntity, localId, setLocalId }: Pick<NotifyFormState, 'event' | 'setEvent' | 'entity' | 'setEntity' | 'localId' | 'setLocalId'>) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <label className="block text-sm">
+        <span className="mb-1 block font-medium">{t('extint.event')}</span>
+        <select className="input w-full" value={event} onChange={(e) => setEvent(e.target.value)}>
+          {NOTIFY_EVENTS.map((e) => <option key={e} value={e}>{t(`extint.ev_${e}`)}</option>)}
+        </select>
+      </label>
+      <label className="block text-sm">
+        <span className="mb-1 block font-medium">{t('extint.entity')}</span>
+        <select className="input w-full" value={entity} onChange={(e) => setEntity(e.target.value)}>
+          {ENTITY_TYPES.map((e) => <option key={e} value={e}>{t(`extint.ent_${e}`)}</option>)}
+        </select>
+      </label>
+      <label className="block text-sm">
+        <span className="mb-1 block font-medium">{t('extint.local_id')}</span>
+        <input className="input w-full" value={localId} onChange={(e) => setLocalId(e.target.value)} />
+      </label>
+    </>
+  );
+}
+
+function TitleTextFields({ title, setTitle, text, setText, textLabel, pending }: Pick<NotifyFormState, 'title' | 'setTitle' | 'text' | 'setText'> & { textLabel: string; pending: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <label className="block text-sm">
+        <span className="mb-1 block font-medium">{t('extint.event_title')}</span>
+        <input className="input w-full" value={title} onChange={(e) => setTitle(e.target.value)} required />
+      </label>
+      <label className="block text-sm sm:col-span-2">
+        <span className="mb-1 block font-medium">{t(textLabel)}</span>
+        <input className="input w-full" value={text} onChange={(e) => setText(e.target.value)} />
+      </label>
+      <div className="sm:col-span-2 flex justify-end">
+        <button className="btn btn-primary" type="submit" disabled={!title || pending}>{t('extint.send')}</button>
+      </div>
+    </>
+  );
+}
+
+type ActivityMessage = { id: string; title: string; direction: string; event_type: string; status: string; created_at: string };
+
+function MessageList({ items, ar }: { items: ActivityMessage[]; ar: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <h4 className="mt-4 font-semibold">{t('extint.messages')}</h4>
+      {items.length === 0 ? (
+        <p className="text-sm text-mute">{t('extint.empty_messages')}</p>
+      ) : (
+        <ul className="mt-2 divide-y divide-border">
+          {items.map((m) => (
+            <li key={m.id} className="py-2 text-sm">
+              <span className="font-medium">{m.title}</span>
+              <span className="text-mute"> · {m.direction} · {m.event_type} · {m.status} · {fmtDateTime(m.created_at, ar ? 'ar' : 'en')}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+function TeamsActivity({ ar }: { ar: boolean }) {
   const { t } = useTranslation();
   const toast = useToast();
-  const [testResult, setTestResult] = useState('');
+  const list = useTeamsMessages();
+  const notify = useTeamsNotify();
+  const testConnection = useTeamsTestConnection();
+  const dispatch = useTeamsDispatch();
+  const subscriptions = useTeamsSubscriptions();
+  const [testResult, setTestResult] = useState<string>('');
   const [event, setEvent] = useState<string>('task_created');
   const [entity, setEntity] = useState<string>('task');
   const [localId, setLocalId] = useState('');
   const [title, setTitle] = useState('');
   const [text, setText] = useState('');
   const [reasonOpen, setReasonOpen] = useState(false);
-  if (!list.data) return <QueryFallback queries={[list]} testid={`${kind}-messages-loading`} />;
+  if (!list.data) return <QueryFallback queries={[list]} testid="teams-messages-loading" />;
   return (
-    <div className="rounded border border-border p-3" data-testid={`extint-activity-${kind}`}>
-      <h3 className="font-semibold">{t(`extint.kind_${kind}`)}</h3>
+    <div className="rounded border border-border p-3" data-testid="extint-activity-teams">
+      <h3 className="font-semibold">{t('extint.kind_teams')}</h3>
       <form className="mt-2 grid gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); setReasonOpen(true); }}>
+        <EventEntityFields event={event} setEvent={setEvent} entity={entity} setEntity={setEntity} localId={localId} setLocalId={setLocalId} />
+        <TitleTextFields title={title} setTitle={setTitle} text={text} setText={setText} textLabel="extint.message_format" pending={notify.isPending} />
         <label className="block text-sm">
           <span className="mb-1 block font-medium">{t('extint.event')}</span>
           <Select className="input w-full" value={event} onChange={(e) => setEvent(e.target.value)}>
@@ -656,19 +725,28 @@ function ChannelActivity({ kind, ar, list, notify, testConnection, testReason, e
         </div>
       </form>
       {notify.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(notify.error, t)}</p>}
-      <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.notify')} testid={`extint-${kind}-notify`} onSubmit={async (reason) => {
+      <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.notify')} testid="extint-teams-notify" onSubmit={async (reason) => {
         await notify.mutateAsync({ event_type: event, entity_type: entity, local_id: localId || undefined, title, text: text || undefined, reason });
         toast(t('settings.audited'));
         setReasonOpen(false);
       }} />
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <button type="button" className="btn text-sm" data-testid={`extint-${kind}-test`} disabled={testConnection.isPending}
-          onClick={() => testConnection.mutate({ reason: testReason }, {
+        <button type="button" className="btn text-sm" data-testid="extint-teams-test" disabled={testConnection.isPending}
+          onClick={() => testConnection.mutate({ reason: 'Teams connection test from settings.' }, {
             onSuccess: (r) => setTestResult(`${r.ok ? t('extint.test_ok') : t('extint.test_failed')}: ${r.checks.map((c) => `${c.name}=${c.ok ? 'ok' : c.detail}`).join(' · ')}`),
             onError: (e) => setTestResult(errText(e, t)),
           })}>{t('extint.test_connection')}</button>
-        {extraAction}
-        {testResult && <span className="text-sm text-mute" data-testid={`extint-${kind}-test-result`}>{testResult}</span>}
+        <button type="button" className="btn text-sm" data-testid="extint-teams-subscriptions" disabled={subscriptions.isPending}
+          onClick={() => subscriptions.mutate({ reason: 'Register/renew Teams webhook subscriptions from settings.' }, {
+            onSuccess: (r) => toast(r.subscriptions.map((x) => `${x.event}=${x.ok ? 'ok' : x.detail ?? 'failed'}`).join(' · ')),
+            onError: (e) => toast(errText(e, t)),
+          })}>{t('extint.teams_subscriptions')}</button>
+        <button type="button" className="btn text-sm" data-testid="extint-teams-dispatch" disabled={dispatch.isPending}
+          onClick={() => dispatch.mutate({ reason: 'Dispatch queued Teams events from settings.' }, {
+            onSuccess: (r) => toast(`${t('extint.dispatch')}: ${r.messages_sent}/${r.messages_sent + r.messages_failed} · ${r.meetings_created}`),
+            onError: (e) => toast(errText(e, t)),
+          })}>{t('extint.dispatch')}</button>
+        {testResult && <span className="text-sm text-mute" data-testid="extint-teams-test-result">{testResult}</span>}
       </div>
       <h4 className="mt-4 font-semibold">{t('extint.messages')}</h4>
       {list.data.items.length === 0 ? (
@@ -878,42 +956,200 @@ function M365Activity({ kind, ar, item }: { kind: string; ar: boolean; item?: Ex
   );
 }
 
-function TeamsActivity({ ar }: { ar: boolean }) {
+function SlackWorkspaces() {
   const { t } = useTranslation();
   const toast = useToast();
-  const dispatch = useTeamsDispatch();
-  const subscriptions = useTeamsSubscriptions();
-  const list = useTeamsMessages();
-  const notify = useTeamsNotify();
-  const testConnection = useTeamsTestConnection();
+  const list = useSlackWorkspaces();
+  const save = useSaveSlackWorkspace();
+  const act = useSlackWorkspaceAction();
+  const rotate = useSlackWorkspaceRotate();
+  const link = useSlackWorkspaceLinkUser();
+  const post = useSlackWorkspacePost();
+  const emptyForm = { team_id: '', team_name: '', bot_token: '', signing_secret: '', default_register_key: 'issues', title_column: '', body_column: '', enabled: false };
+  const [form, setForm] = useState(emptyForm);
+  const [baseline, setBaseline] = useState(() => JSON.stringify(emptyForm));
+  const [editing, setEditing] = useState<SlackWorkspace | null>(null);
+  const [reasonOpen, setReasonOpen] = useState<null | { kind: 'save' | 'removal' | 'revocation' | 'rotation'; ws?: SlackWorkspace }>(null);
+  const [linkForm, setLinkForm] = useState({ slack_user_id: '', user_id: '' });
+  const [postForm, setPostForm] = useState({ channel: '', text: '' });
+  const set = (k: string, v: string | boolean) => setForm((f) => ({ ...f, [k]: v }));
+  if (!list.data) return <QueryFallback queries={[list]} testid="slack-workspaces-loading" />;
+  const startEdit = (ws: SlackWorkspace) => {
+    const next = { team_id: ws.team_id, team_name: ws.team_name, bot_token: '', signing_secret: '',
+      default_register_key: ws.default_register_key, title_column: ws.title_column ?? '', body_column: ws.body_column ?? '', enabled: ws.enabled };
+    setEditing(ws);
+    setForm(next);
+    setBaseline(JSON.stringify(next));
+  };
+  // Decision 11: the workspace form and the link/post drafts are inline (only the reason is a dialog),
+  // so leaving with typed input asks first; each action still saves through its own button/dialog.
+  // Dirty is measured against the loaded/saved baseline, so opening an existing workspace or saving
+  // it does not leave the guard armed.
+  const dirty = JSON.stringify(form) !== baseline
+    || !!(linkForm.slack_user_id || linkForm.user_id || postForm.channel || postForm.text);
   return (
-    <ChannelActivity kind="teams" ar={ar} list={list} notify={notify}
-      testConnection={testConnection} testReason="Teams connection test from settings."
-      extraAction={(<>
-        <button type="button" className="btn text-sm" data-testid="extint-teams-subscriptions" disabled={subscriptions.isPending}
-          onClick={() => subscriptions.mutate({ reason: 'Register/renew Teams webhook subscriptions from settings.' }, {
-            onSuccess: (r) => toast(r.subscriptions.map((x) => `${x.event}=${x.ok ? 'ok' : x.detail ?? 'failed'}`).join(' · ')),
-            onError: (e) => toast(errText(e, t)),
-          })}>{t('extint.teams_subscriptions')}</button>
-        <button type="button" className="btn text-sm" data-testid="extint-teams-dispatch" disabled={dispatch.isPending}
-          onClick={() => dispatch.mutate({ reason: 'Dispatch queued Teams events from settings.' }, {
-            onSuccess: (r) => toast(`${t('extint.dispatch')}: ${r.messages_sent}/${r.messages_sent + r.messages_failed} · ${r.meetings_created}`),
-            onError: (e) => toast(errText(e, t)),
-          })}>{t('extint.dispatch')}</button>
-      </>)} />
+    <div className="mt-3 rounded border border-border p-3" data-testid="extint-slack-workspaces">
+      <UnsavedGuard scope="settings" dirty={dirty} label={t('extint.slack_workspaces')} />
+      <h4 className="font-semibold">{t('extint.slack_workspaces')}</h4>
+      <p className="text-sm text-mute">{t('extint.slack_workspaces_note')}</p>
+      <ul className="mt-2 grid gap-2">
+        {list.data.items.map((ws) => (
+          <li key={ws.id} className="rounded border border-border p-2 text-sm" data-testid={`slack-ws-${ws.team_id}`}>
+            <span className="font-medium">{ws.team_name || ws.team_id}</span> ({ws.team_id}) · {ws.enabled ? t('extint.on') : t('extint.off')}
+            {' '}· {t('extint.slack_register')}: {ws.default_register_key}
+            {' '}· {ws.has_bot_token ? `${t('extint.slack_bot_token_set')} …${ws.token_hint}` : t('extint.slack_bot_token_missing')}
+            {' '}· {ws.token_verified_at ? t('extint.slack_token_verified') : t('extint.slack_token_unverified')}
+            <span className="mt-1 flex flex-wrap gap-1">
+              <button className="btn text-sm" type="button" onClick={() => startEdit(ws)}>{t('extint.slack_edit_workspace')}</button>
+              <button className="btn text-sm" type="button" disabled={act.isPending} onClick={async () => { await act.mutateAsync({ id: ws.id, action: 'verification' }); toast(t('settings.audited')); }}>{t('extint.slack_verify_token')}</button>
+              <button className="btn text-sm" type="button" onClick={() => setReasonOpen({ kind: 'rotation', ws })}>{t('extint.slack_rotate_token')}</button>
+              <button className="btn text-sm" type="button" onClick={() => setReasonOpen({ kind: 'revocation', ws })}>{t('extint.slack_revoke_token')}</button>
+              <button className="btn text-sm" type="button" onClick={() => setReasonOpen({ kind: 'removal', ws })}>{t('extint.delete_config')}</button>
+            </span>
+            <span className="mt-2 grid gap-1 sm:grid-cols-3">
+              <input className="input" placeholder={t('extint.slack_user_id')} value={linkForm.slack_user_id} onChange={(e) => setLinkForm({ ...linkForm, slack_user_id: e.target.value })} />
+              <input className="input" placeholder={t('extint.slack_system_user_id')} value={linkForm.user_id} onChange={(e) => setLinkForm({ ...linkForm, user_id: e.target.value })} />
+              <button className="btn text-sm" type="button" disabled={link.isPending || !linkForm.slack_user_id || !linkForm.user_id}
+                onClick={async () => { await link.mutateAsync({ id: ws.id, ...linkForm }); setLinkForm({ slack_user_id: '', user_id: '' }); toast(t('settings.audited')); }}>{t('extint.slack_link_user')}</button>
+              <input className="input" placeholder={t('extint.channel')} value={postForm.channel} onChange={(e) => setPostForm({ ...postForm, channel: e.target.value })} />
+              <input className="input" placeholder={t('extint.message_text')} value={postForm.text} onChange={(e) => setPostForm({ ...postForm, text: e.target.value })} />
+              <button className="btn text-sm" type="button" disabled={post.isPending || !postForm.channel || !postForm.text}
+                onClick={async () => { await post.mutateAsync({ teamId: ws.team_id, ...postForm }); setPostForm({ channel: '', text: '' }); toast(t('settings.audited')); }}>{t('extint.slack_post_message')}</button>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <form className="mt-3 grid gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); setReasonOpen({ kind: 'save' }); }}>
+        <label className="block text-sm"><span className="mb-1 block font-medium">{t('extint.slack_team_id')}</span>
+          <input className="input w-full" required value={form.team_id} onChange={(e) => set('team_id', e.target.value)} /></label>
+        <label className="block text-sm"><span className="mb-1 block font-medium">{t('extint.workspace_name')}</span>
+          <input className="input w-full" value={form.team_name} onChange={(e) => set('team_name', e.target.value)} /></label>
+        <label className="block text-sm"><span className="mb-1 block font-medium">{t('extint.slack_bot_token')}</span>
+          <input className="input w-full" type="password" autoComplete="off" value={form.bot_token} onChange={(e) => set('bot_token', e.target.value)} /></label>
+        <label className="block text-sm"><span className="mb-1 block font-medium">{t('extint.slack_signing_secret')}</span>
+          <input className="input w-full" type="password" autoComplete="off" value={form.signing_secret} onChange={(e) => set('signing_secret', e.target.value)} /></label>
+        <label className="block text-sm"><span className="mb-1 block font-medium">{t('extint.slack_register')}</span>
+          <input className="input w-full" value={form.default_register_key} onChange={(e) => set('default_register_key', e.target.value)} /></label>
+        <label className="block text-sm"><span className="mb-1 block font-medium">{t('extint.slack_title_column')}</span>
+          <input className="input w-full" value={form.title_column} onChange={(e) => set('title_column', e.target.value)} /></label>
+        <label className="block text-sm"><span className="mb-1 block font-medium">{t('extint.slack_body_column')}</span>
+          <input className="input w-full" value={form.body_column} onChange={(e) => set('body_column', e.target.value)} /></label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={form.enabled} onChange={(e) => set('enabled', e.target.checked)} /> {t('extint.enabled')}
+        </label>
+        <button className="btn" type="submit" data-testid="extint-slack-ws-save">{editing ? t('extint.slack_edit_workspace') : t('extint.slack_add_workspace')}</button>
+        {editing && <button className="btn" type="button" onClick={() => { setEditing(null); setForm(emptyForm); setBaseline(JSON.stringify(emptyForm)); }}>{t('extint.slack_new_workspace')}</button>}
+      </form>
+      {(save.isError || act.isError || rotate.isError || link.isError || post.isError) && (
+        <p className="mt-2 text-sm text-danger" role="alert">{errText(save.error ?? act.error ?? rotate.error ?? link.error ?? post.error, t)}</p>
+      )}
+      <FormDialog open={reasonOpen !== null} onClose={() => setReasonOpen(null)} title={t('extint.slack_workspaces')} testid="extint-slack-ws-action"
+        onSubmit={async (reason) => {
+          if (!reasonOpen) return;
+          if (reasonOpen.kind === 'save') {
+            await save.mutateAsync({ id: editing?.id, body: {
+              team_id: form.team_id, team_name: form.team_name || undefined,
+              bot_token: form.bot_token || undefined, signing_secret: form.signing_secret || undefined,
+              default_register_key: form.default_register_key || undefined,
+              title_column: form.title_column || null, body_column: form.body_column || null,
+              enabled: form.enabled, reason } });
+            const saved = { ...form, bot_token: '', signing_secret: '' };
+            setForm(saved);
+            setBaseline(JSON.stringify(saved));
+          } else if (reasonOpen.kind === 'rotation' && reasonOpen.ws) {
+            await rotate.mutateAsync({ id: reasonOpen.ws.id, bot_token: form.bot_token || undefined, signing_secret: form.signing_secret || undefined, reason });
+            const saved = { ...form, bot_token: '', signing_secret: '' };
+            setForm(saved);
+            setBaseline(JSON.stringify(saved));
+          } else if (reasonOpen.ws && (reasonOpen.kind === 'removal' || reasonOpen.kind === 'revocation')) {
+            await act.mutateAsync({ id: reasonOpen.ws.id, action: reasonOpen.kind, reason });
+          }
+          toast(t('settings.audited'));
+          setReasonOpen(null);
+        }} />
+    </div>
   );
 }
 
 function SlackActivity({ ar }: { ar: boolean }) {
+  const { t } = useTranslation();
+  const toast = useToast();
   const list = useSlackMessages();
   const notify = useSlackNotify();
+  const test = useSlackTest();
   const testConnection = useSlackTestConnection();
+  const channels = useSlackChannels();
+  const oauth = useSlackOauthStart();
+  const dispatch = useSlackDispatch();
+  const [event, setEvent] = useState<string>('decision_recorded');
+  const [entity, setEntity] = useState<string>('decision');
+  const [localId, setLocalId] = useState('');
+  const [channel, setChannel] = useState('');
+  const [threadTs, setThreadTs] = useState('');
+  const [title, setTitle] = useState('');
+  const [text, setText] = useState('');
+  const [reasonOpen, setReasonOpen] = useState(false);
+  const [action, setAction] = useState<'notify' | 'test' | 'test-connection' | 'oauth' | 'dispatch'>('notify');
+  if (!list.data) return <QueryFallback queries={[list]} testid="slack-messages-loading" />;
+  const openReason = (a: 'notify' | 'test' | 'test-connection' | 'oauth' | 'dispatch') => { setAction(a); setReasonOpen(true); };
   return (
-    <ChannelActivity kind="slack" ar={ar} list={list} notify={notify}
-      testConnection={testConnection} testReason="Slack connection test from settings." />
+    <div className="rounded border border-border p-3" data-testid="extint-activity-slack">
+      <h3 className="font-semibold">{t('extint.kind_slack')}</h3>
+      <p className="text-sm text-mute">{t('extint.slack_note')}</p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <button className="btn" type="button" disabled={test.isPending} onClick={() => openReason('test')}>{t('extint.test_connection')}</button>
+        <button className="btn" type="button" data-testid="extint-slack-test-connection" disabled={testConnection.isPending} onClick={() => openReason('test-connection')}>{t('extint.test_connection_real')}</button>
+        <button className="btn" type="button" disabled={oauth.isPending} onClick={() => openReason('oauth')}>{t('extint.oauth_connect')}</button>
+        <button className="btn" type="button" disabled={channels.isPending} onClick={() => channels.mutate()}>{t('extint.channels')}</button>
+        <button className="btn" type="button" disabled={dispatch.isPending} onClick={() => openReason('dispatch')}>{t('extint.dispatch')}</button>
+      </div>
+      {test.data && <p className="mt-2 text-sm" role="status">{test.data.ok ? t('extint.test_ok') : t('extint.test_failed')} · {test.data.detail}</p>}
+      {test.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(test.error, t)}</p>}
+      {testConnection.data && <p className="mt-2 text-sm" role="status">{testConnection.data.ok ? t('extint.test_ok') : t('extint.test_failed')} · {testConnection.data.checks.map((c) => `${c.name}=${c.ok ? 'ok' : c.detail}`).join(' · ')}</p>}
+      {testConnection.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(testConnection.error, t)}</p>}
+      {oauth.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(oauth.error, t)}</p>}
+      {channels.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(channels.error, t)}</p>}
+      {channels.data && (
+        <ul className="mt-2 text-sm" data-testid="extint-slack-channels">
+          {channels.data.items.map((c) => (
+            <li key={c.id}># {c.name} <span className="text-mute">({c.id})</span></li>
+          ))}
+        </ul>
+      )}
+      <form className="mt-3 grid gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); openReason('notify'); }}>
+        <EventEntityFields event={event} setEvent={setEvent} entity={entity} setEntity={setEntity} localId={localId} setLocalId={setLocalId} />
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.channel')}</span>
+          <input className="input w-full" value={channel} onChange={(e) => setChannel(e.target.value)} placeholder={t('extint.channel_default')} />
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.thread_ts')}</span>
+          <input className="input w-full" value={threadTs} onChange={(e) => setThreadTs(e.target.value)} />
+        </label>
+        <TitleTextFields title={title} setTitle={setTitle} text={text} setText={setText} textLabel="extint.message_text" pending={notify.isPending} />
+      </form>
+      {notify.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(notify.error, t)}</p>}
+      <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.kind_slack')} testid="extint-slack-action" onSubmit={async (reason) => {
+        if (action === 'notify') {
+          await notify.mutateAsync({ event_type: event, entity_type: entity, local_id: localId || undefined, channel: channel || undefined, thread_ts: threadTs || undefined, title, text: text || undefined, reason });
+        } else if (action === 'test') {
+          await test.mutateAsync({ reason });
+        } else if (action === 'test-connection') {
+          await testConnection.mutateAsync({ reason });
+        } else if (action === 'dispatch') {
+          await dispatch.mutateAsync({ reason });
+        } else {
+          const r = await oauth.mutateAsync({ reason });
+          window.open(r.authorize_url, '_blank', 'noopener');
+        }
+        toast(t('settings.audited'));
+        setReasonOpen(false);
+      }} />
+      <MessageList items={list.data.items} ar={ar} />
+      <SlackWorkspaces />
+    </div>
   );
 }
-
 
 function ZoomActivity({ ar }: { ar: boolean }) {
   const { t } = useTranslation();
@@ -1062,8 +1298,8 @@ function GoogleMeetActivity() {
 function KindActivity({ kind, ar, item }: { kind: string; ar: boolean; item?: ExtIntegrationSetting }) {
   if (kind === 'teams') return <TeamsActivity ar={ar} />;
   if (kind === 'sharepoint' || kind === 'onedrive') return <M365Activity kind={kind} ar={ar} item={item} />;
-  if (kind === 'zoom') return <ZoomActivity ar={ar} />;
   if (kind === 'slack') return <SlackActivity ar={ar} />;
+  if (kind === 'zoom') return <ZoomActivity ar={ar} />;
   if (kind === 'google_meet') return <GoogleMeetActivity />;
   if (kind === 'jira') return <JiraActivity ar={ar} />;
   // __MORE_ACTIVITIES__
@@ -1088,4 +1324,3 @@ export function ExternalIntegrations() {
     </section>
   );
 }
-

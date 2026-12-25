@@ -94,6 +94,13 @@ export class DbCallService {
     });
   }
 
+  /** One statement under a signed job context in its own transaction, for doors that refuse any other context (for example the Slack event lookups). */
+  async jobRows<T>(jobName: string, sql: Prisma.Sql): Promise<T[]> {
+    return this.db.client.$transaction(async (tx) => {
+      await applyContext(tx, jobContext(jobName));
+      return tx.$queryRaw<T[]>(sql);
+    });
+  }
   /**
    * Single result value (the `r` column) on the plain client, outside any
    * request transaction: the session-less doors (the signed mail bounce

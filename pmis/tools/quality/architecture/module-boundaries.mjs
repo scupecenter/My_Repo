@@ -30,8 +30,7 @@
  *    code-side catalogue can grow back.
  */
 export const MODULE_LAYERS = {
-  'platform': ['access', 'auth', 'common', 'config', 'db', 'entity-locks', 'file-limits', 'health', 'ops', 'perf', 'permissions', 'platform', 'security', 'security-completion'],
-  'engine': ['approvals', 'approvals-engine', 'calendar', 'comments', 'data-quality', 'engines', 'engines-hub', 'excel', 'pdf', 'search', 'template-engine', 'workflow'],
+  'platform': ['access', 'auth', 'common', 'config', 'db', 'entity-locks', 'file-limits', 'health', 'ops', 'perf', 'permissions', 'platform', 'security', 'security-completion', 'sso'],  'engine': ['approvals', 'approvals-engine', 'calendar', 'comments', 'data-quality', 'engines', 'engines-hub', 'excel', 'pdf', 'search', 'template-engine', 'workflow'],
   'settings-automation': ['automation-ops', 'automation-suite', 'automation-tower', 'jobs', 'settings'],
   'connect': ['connect-advanced', 'connect-ask', 'connect-mobile', 'gis', 'integrations', 'jira-sync', 'mail', 'maps', 'messages', 'notifications', 'push', 'voice', 'weather'],
   'pmo': ['pmo', 'pmo-allocation', 'pmo-baseline', 'pmo-benefits', 'pmo-demand', 'pmo-exports', 'pmo-features', 'pmo-foundation', 'pmo-governance', 'pmo-integration', 'pmo-path', 'pmo-predictive', 'pmo-reports', 'pmo-risk', 'pmo-wbs', 'pmo-wbs21', 'pmo14', 'portfolio-insight', 'portfolios', 'rollout-plan', 'steering-committee'],
