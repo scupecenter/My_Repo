@@ -148,7 +148,7 @@ export const CUSTOM_REGISTER_KEY_PATTERN = /^[a-z][a-z0-9_]{0,63}$/;
 /** Normalise the stored custom-register AI policy. Fail-closed: only an
  * explicit enabled:true with a clean string list activates anything; every
  * malformed shape (absent, wrong type, bad keys) stays closed. */
-export function normalizeCustomRegisterPolicy(raw: unknown): { enabled: boolean; register_keys: string[] } {
+function normalizeCustomRegisterPolicy(raw: unknown): { enabled: boolean; register_keys: string[] } {
   const r = (raw && typeof raw === "object" ? raw : {}) as { enabled?: unknown; register_keys?: unknown };
   const keys = Array.isArray(r.register_keys)
     ? [...new Set(r.register_keys.filter((k): k is string =>
