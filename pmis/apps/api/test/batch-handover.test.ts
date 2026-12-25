@@ -54,7 +54,7 @@ interface Batch {
 }
 
 async function makeBatch(trigger: string, suffix: string): Promise<Batch> {
-  return door<Batch>('SELECT batch_handover_create($1::jsonb) AS r', [JSON.stringify({
+  return door<Batch>('SELECT handover_batch_create($1::jsonb) AS r', [JSON.stringify({
     code: `${PREFIX}-${suffix}`, title: `Batch ${suffix}`, trigger_kind: trigger, region_id: REGION,
   })]);
 }
@@ -68,7 +68,7 @@ async function addItems(batchId: string, items: Record<string, unknown>[]): Prom
 
 async function decide(itemId: string, decision: string, reason?: string,
   signoff?: { name: string; date: string }): Promise<Item> {
-  return door<Item>('SELECT batch_handover_item_decide($1::uuid, $2::text, $3::text, $4::jsonb) AS r',
+  return door<Item>('SELECT handover_item_decide($1::uuid, $2::text, $3::text, $4::jsonb) AS r',
     [itemId, decision, reason ?? null, JSON.stringify(signoff ?? {})]);
 }
 
@@ -143,7 +143,7 @@ describe('batch handover (999733)', () => {
       expect(spareDone.spare_transferred_at).not.toBeNull();
       expect(spareDone.dlp_entity_id).toBeNull();
 
-      const after = await door<Batch>('SELECT batch_handover_get($1::uuid) AS r', [batch.id]);
+      const after = await door<Batch>('SELECT handover_batch_get($1::uuid) AS r', [batch.id]);
       expect(after.counts).toMatchObject({ total: 6, decided: 6, accepted: 5, rejected: 1 });
       expect(after.status).toBe('decided');
 
@@ -275,6 +275,47 @@ describe('batch handover (999733)', () => {
       const [item] = await addItems(batch.id, [{ item_kind: 'site', site_id: site.id }]);
       await expectFail(() => decide(item!.id, 'REJECT'));
       await expectFail(() => decide(item!.id, 'ACCEPT_WITH_SNAGS', 'x'));
+    });
+  });
+});
+
+describe('union negative: reject 1 of 5 keeps it and its spare in Delivery (999722+999733+999742)', () => {
+  it('four sites and their spares transfer; the rejected fifth and its spare do not', async () => {
+    await inTx(async () => {
+      const batch = await makeBatch('PAC', 'union5');
+      const sites = [];
+      for (let i = 0; i < 5; i++) {
+        sites.push(await makeSite(db, REGION, { prefix: `${PREFIX}U${i}`.toUpperCase() }));
+      }
+      const items = await addItems(batch.id, sites.map((st) => ({ item_kind: 'site', site_id: st.id })));
+      const spares = await addItems(batch.id, sites.map((st, i) => ({
+        item_kind: 'spare', spare_ref: `${PREFIX}-USP-${i}`, quantity: 1, site_id: st.id,
+      })));
+      for (const it of items) await freeze(it.id);
+      await decide(items[4]!.id, 'REJECT', 'Union negative: site not ready');
+      await decide(spares[4]!.id, 'REJECT', 'Union negative: spare stays with Delivery');
+      for (let i = 0; i < 4; i++) {
+        await decide(items[i]!.id, 'ACCEPT');
+        await decide(spares[i]!.id, 'ACCEPT');
+      }
+      const rows = await db.query(
+        `SELECT item_kind, decision, operational_custody, contract_custody,
+                spare_transferred_at, operational_transferred_at
+           FROM handover_batch_items WHERE batch_id = $1 ORDER BY item_kind, created_at`, [batch.id]);
+      const rejected = rows.rows.filter((r: { decision: string }) => r.decision === 'REJECT');
+      expect(rejected).toHaveLength(2);
+      for (const r of rejected) {
+        expect(r.operational_custody).toBe('DELIVERY');
+        expect(r.contract_custody).toBe('DELIVERY');
+        expect(r.spare_transferred_at).toBeNull();
+        expect(r.operational_transferred_at).toBeNull();
+      }
+      const custody = await db.query(
+        'SELECT count(*)::int AS n FROM custody_transfers WHERE batch_id = $1', [batch.id]);
+      expect(custody.rows[0].n).toBe(4);
+      const rejectedCustody = await db.query(
+        'SELECT count(*)::int AS n FROM custody_transfers WHERE site_id = $1', [sites[4]!.id]);
+      expect(rejectedCustody.rows[0].n).toBe(0);
     });
   });
 });

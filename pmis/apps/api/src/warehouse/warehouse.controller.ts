@@ -19,6 +19,7 @@ import { etagHeader } from "../common/etag";
 import { IdempotencyService } from "../db/idempotency.service";
 import { AsBuiltItemsService } from "./as-built-items.service";
 import { MaterialsFlowService } from "./materials-flow.service";
+import { SparePartsService } from "./spare-parts.service";
 import { WarehouseConfigService } from "./warehouse-config.service";
 import { WarehouseService } from "./warehouse.service";
 
@@ -29,6 +30,7 @@ export class WarehouseController {
     private readonly wh: WarehouseService,
     private readonly cfg: WarehouseConfigService,
     private readonly flow: MaterialsFlowService,
+    private readonly spare: SparePartsService,
     private readonly idem: IdempotencyService,
   ) {}
 
@@ -36,6 +38,90 @@ export class WarehouseController {
   @Get("materials-flow")
   materialsFlow() {
     return this.flow.flow();
+  }
+
+  /** 999730: contractual spare parts inside the one Warehouse (off by default). */
+  @Get("spare-parts/settings")
+  spareSettings() {
+    return this.spare.settings();
+  }
+
+  @Put("spare-parts/settings")
+  async saveSpareSettings(
+    @Headers("if-match") ifMatch: string | undefined,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const r = await this.spare.saveSettings(ifMatch, body);
+    res.setHeader("ETag", etagHeader(Number(r.version ?? 0)));
+    return r;
+  }
+
+  @Get("spare-parts/allocations")
+  spareAllocations(@Query() q: Record<string, unknown>) {
+    return this.spare.allocations(q);
+  }
+
+  @Post("spare-parts/allocations")
+  @HttpCode(201)
+  async createSpareAllocation(
+    @Headers("if-match") ifMatch: string | undefined,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const r = await this.spare.saveAllocation(ifMatch, body);
+    res.setHeader("ETag", etagHeader(Number(r.version ?? 0)));
+    return r;
+  }
+
+  @Patch("spare-parts/allocations/:id")
+  async updateSpareAllocation(
+    @Param("id") id: string,
+    @Headers("if-match") ifMatch: string | undefined,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const r = await this.spare.saveAllocation(ifMatch, {
+      ...(body as Record<string, unknown>),
+      id,
+    });
+    res.setHeader("ETag", etagHeader(Number(r.version ?? 0)));
+    return r;
+  }
+
+  @Post("spare-parts/allocations/:id/consume")
+  @HttpCode(200)
+  consumeSpareAllocation(
+    @Param("id") id: string,
+    @Headers("if-match") ifMatch: string | undefined,
+    @Body() body: unknown,
+  ) {
+    return this.spare.consume(id, ifMatch, body);
+  }
+
+  @Post("spare-parts/allocations/:id/transfer-custody")
+  @HttpCode(200)
+  transferSpareCustody(
+    @Param("id") id: string,
+    @Headers("if-match") ifMatch: string | undefined,
+    @Body() body: unknown,
+  ) {
+    return this.spare.transferCustody(id, ifMatch, body);
+  }
+
+  @Get("material-reconciliation")
+  materialReconciliation(@Query() q: Record<string, unknown>) {
+    return this.spare.reconciliation(q);
+  }
+
+  @Post("material-reconciliation/finalize")
+  @HttpCode(201)
+  finalizeMaterialReconciliation(@Body() body: unknown) {
+    return this.spare.finalizeReconciliation(body);
+  /** 999812: spare parts only: contract allocation, reorder state and issued - installed - returned = remaining, derived and read only. */
+  @Get("spare-parts/reconciliation")
+  sparePartsReconciliation() {
+    return this.flow.spareParts();
   }
 
   // Migration 0053 (P7): the TE dispatch of each site (D6), the region WL vendors (D58) and the owner data still missing (Q107).

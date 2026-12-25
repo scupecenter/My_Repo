@@ -1,11 +1,12 @@
 openapi: 3.1.0
 info:
   title: Telecom Site Delivery Workspace EPM API
-  version: 0.15.999997
+  version: 0.15.999812
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
-    - 0.15.999722 (2026-12-26, migration 999722, mirror `db/sql/999722_om_pac_dlp_fac_handover.sql`, O&M/ALM PR3 of 8): PAC/DLP/FAC batch handover per site + discipline (CW/TE independent PARTIAL_HANDOVER), same site row and project_id (never changed), off by default (`om.handover`, enabled=false, dlp_alert_days [60,30,7], hypercare_days, require_go_no_go, require_dossier; System Admin, reason, step-up, If-Match, audited). trigger_type PAC/HOTO/FAC/LEGACY_HOTO_BACKFILL (legacy stays LEGACY_UNVERIFIED until a signed dossier freezes it); every item decided independently ACCEPT/ACCEPT_WITH_SNAGS/REJECT with a mandatory reason (snag refs required for ACCEPT_WITH_SNAGS); handover_dossiers frozen versioned links+SHA-256 hashes, append-only; custody_transfers append-only dual custody (OPERATIONAL DELIVERY->OM at PAC/HOTO, CONTRACT ends at FAC), written atomically at finalize for accepted items only (rejected keep custody)", the compatible integration point while the PR2 custody core is not on main; Operational Readiness checklist score, Go/No-Go GO/CONDITIONAL_GO/NO_GO gate and Hypercare window; Outbox pac_issued/fac_issued/handover_completed/item_decided/dossier_frozen/go_no_go_decided/dlp_expiring through the one automation_emit_event, DLP alerts 60/30/7 in the daily job om_dlp_alerts; FORCE RLS definer doors only; AI om_handover_review proposal-only can_execute=false. New paths: `GET /om/handover`, `GET`/`PUT /settings/om-handover`, `GET`/`POST /om/handover/batches`, `GET /om/handover/batches/{id}`, `POST /om/handover/batches/{id}/items`, `POST /om/handover/items/{itemId}/decide`, `POST /om/handover/batches/{id}/dossier`, `POST /om/handover/batches/{id}/readiness`, `POST /om/handover/batches/{id}/finalize`. New permission screen `readiness.handover`. Additive.
     - 0.15.999733 (2026-12-26, migration 999733, mirror `db/sql/999733_batch_handover.sql`, O&M 3/8): Batch Handover over sites, snags CW/TE, warranty_dlp, pmo_contracts, warehouse_items, audit and the one automation_event_outbox, off by default (`om.batch_handover`, enabled=false, dlp_months, hypercare_days, readiness_threshold; Settings > Registers > Batch Handover, System Admin, reason, step-up, If-Match, audited). Batches carry trigger PAC/HOTO/FAC/LEGACY; every item (site or spare line) decides independently ACCEPT/ACCEPT_WITH_SNAGS/REJECT with a reason for the last two. Frozen dossiers (links + sha256 hashes, immutable, dossier_hash). PAC accept starts DLP in warranty_dlp and transfers operational responsibility only; FAC accept needs O&M sign-off and zero open critical CW/TE snags, then transfers the contract and releases the retention hold; HOTO/LEGACY need a frozen dossier. Readiness/Go-No-Go/hypercare computed live. New paths: `GET`/`PUT /settings/batch-handover`, `POST`/`GET /handover-batches`, `GET /handover-batches/{id}`, `GET /handover-batches/{id}/readiness`, `POST /handover-batches/{id}/items`, `POST /handover-batch-items/{id}/dossier`, `POST /handover-batch-items/{id}/decide`. Additive.
+    - 0.15.999812 (2026-12-26, migration 999812, mirror `db/sql/999812_warehouse_spare_parts.sql`): spare parts and material reconciliation inside the existing Warehouse, no parallel table. WarehouseItem gains `is_spare`, `contract_allocation_qty` and `contract_ref` (a contract allocation belongs to a spare only and names its contract; refused 422 otherwise, CHECK in the database too); `GET /warehouse/items?is_spare=true` filters spares. MaterialsFlow rows gain the spare fields, the existing reorder limit (`reorder_level`, `reorder_qty`, `below_reorder` from warehouse_reorder_limits) and the reconciliation `remaining` (= issued - installed - returned, null while installed is unknown) with `reconciliation_status`. New `GET /warehouse/spare-parts/reconciliation` (spare items only, derived, read only, null without the Warehouse view). Handover: readiness_handover gains the SPARE_PART fields (`spare_part_handover` SPARE_PART/SPARE_PART_PENDING/SPARE_PART_NA, date, receiver) in the HOTO package section. Additive.
+    - 0.15.999722 (2026-12-26, migration 999722, mirror `db/sql/999722_om_pac_dlp_fac_handover.sql`, O&M/ALM PR3 of 8): PAC/DLP/FAC batch handover per site + discipline (CW/TE independent PARTIAL_HANDOVER), same site row and project_id (never changed), off by default (`om.handover`, enabled=false, dlp_alert_days [60,30,7], hypercare_days, require_go_no_go, require_dossier; System Admin, reason, step-up, If-Match, audited). trigger_type PAC/HOTO/FAC/LEGACY_HOTO_BACKFILL (legacy stays LEGACY_UNVERIFIED until a signed dossier freezes it); every item decided independently ACCEPT/ACCEPT_WITH_SNAGS/REJECT with a mandatory reason (snag refs required for ACCEPT_WITH_SNAGS); handover_dossiers frozen versioned links+SHA-256 hashes, append-only; custody_transfers append-only dual custody (OPERATIONAL DELIVERY->OM at PAC/HOTO, CONTRACT ends at FAC), written atomically at finalize for accepted items only (rejected keep custody)", the compatible integration point while the PR2 custody core is not on main; Operational Readiness checklist score, Go/No-Go GO/CONDITIONAL_GO/NO_GO gate and Hypercare window; Outbox pac_issued/fac_issued/handover_completed/item_decided/dossier_frozen/go_no_go_decided/dlp_expiring through the one automation_emit_event, DLP alerts 60/30/7 in the daily job om_dlp_alerts; FORCE RLS definer doors only; AI om_handover_review proposal-only can_execute=false. New paths: `GET /om/handover`, `GET`/`PUT /settings/om-handover`, `GET`/`POST /om/handover/batches`, `GET /om/handover/batches/{id}`, `POST /om/handover/batches/{id}/items`, `POST /om/handover/items/{itemId}/decide`, `POST /om/handover/batches/{id}/dossier`, `POST /om/handover/batches/{id}/readiness`, `POST /om/handover/batches/{id}/finalize`. New permission screen `readiness.handover`. Additive.
     - 0.15.999997 (2026-12-25, migration 999997, mirror `db/sql/999997_payment_milestone_po_ipc.sql`): Payment Milestone linked to contract/PO/IPC over the existing Invoices register and the one Outbox, no new table, register, engine or permission. A tranche carries `milestone_code`, the existing order `procurement_record_id`, optional `contract_id` (pmo_contracts) and `payment_milestone_pct`; an IPC is the same record with `invoice_kind` IPC and `ipc_no`, emitted deduped as `finance/payment_milestone_ipc` through `automation_emit_event`. Optional from Settings: `finance_hub.payment_milestones` (default OFF, fields inert); when ON, saving a tranche with an unknown milestone (published workflow version), unknown order/contract, percent outside (0,100] or cumulative tranches over 100% for the milestone on the order is refused 422 and rolls back. New `GET /finance-hub/payment-milestones` (derived, read only, Invoices visibility; rows null when not viewable). The milestone weight counts computationally (`earned_weight_pct`) only while `finance_hub.payment_milestone_weight_computational` is ON; OFF it stays display only (10030) and task-weight progress math is unchanged. Folded from duplicate #4451: WBS-milestone payment leg (payment columns + CHECK, validate/transition doors requiring valid PO + approved IPC covering amount + independent approval, weighted progress null while unconfigured, CPM/predecessor/task auto-date), can_execute hard false.
     - 0.15.999686 (2026-12-25, migration 999686, mirror `db/sql/999686_public_share_links.sql`): public share links on the one dashboard_share_links engine (Master item 179). Public is OFF by default (share_links.public_enabled=false, allowed_targets=[dashboard], kill switch); target_kind dashboard/report/report_pack/board_pack, stored scrubbed read-only snapshot, 256-bit token stored as SHA-256 hash only, mandatory expiry (max_ttl_days default 30), passcode for sensitive targets, max_views, per-IP/token rate limit, FORCE RLS, revoke on project close/report deletion/creator withdrawal, expiry warning + stop on the hourly tick, immutable audit + Outbox. New paths: GET/PUT /dashboard/share-links/settings, POST /dashboard/share-links/kill-switch, GET/POST /public/share/{token} (noindex/nofollow, strict CSP/X-Frame-Options; 410 expired/revoked, 403 kill switch, 404 guessed/swapped target, 429 rate limit). Contacts/prices are dropped from snapshots unless an admin and the link both allow them. Additive.
     - 0.15.999685 (2026-12-25, migration 999685, mirror `db/sql/999685_qr_labels.sql`, Master item 178, decision 601): QR labels over sites, warehouse lots/serials, tools_equipment, vehicles (car_dispatcher) and the as_built/deliverables registers, off by default (`qr.labels`, enabled=false, entities, label_size, include_name, allow_offline_scan_cache; Settings > Registers > QR labels, System Admin, reason, step-up, If-Match, audited). One active label per entity with an opaque non-sequential token, auto-generated, rotate/revoke immediate, scan log + audit + Outbox (source qr_labels, identifiers only, never the token). New paths: `GET /qr-labels`, `GET`/`PUT /settings/qr-labels`, `POST /qr-labels/ensure`, `POST /qr-labels/print-batch` (sheet/PDF/thermal_58/thermal_80), `POST /qr-labels/resolve`, `POST /qr-labels/{id}/rotate`, `POST /qr-labels/{id}/revoke`, `GET /qr-labels/{id}/scans`. Resolve grants nothing by itself: signed-in actor, matching project_id, project membership and the entity module right decide in the database (FORCE RLS, definer doors only); denied/revoked/unknown answer one uniform 403 with no name. Price and sensitive fields are never printed. New permission screen `qr.labels`; info.version stays 0.15.999711. Additive.
@@ -36793,7 +36794,7 @@ paths:
       operationId: addHandoverBatchItems
       summary: Add site and/or spare lines to a batch (duplicates return the existing line)
       parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
-      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, minItems: 1, maxItems: 500, items: {type: object, properties: {item_kind: {type: string, enum: [site, spare]}, discipline: {type: string, enum: [CW, TE, ALL]}, site_id: {type: [string, 'null'], format: uuid}, spare_item_id: {type: [string, 'null'], format: uuid}, spare_ref: {type: [string, 'null']}, quantity: {type: [number, 'null']}, contract_id: {type: [string, 'null'], format: uuid}, retention_hold_amount: {type: [number, 'null']}, retention_currency: {type: [string, 'null']}}}}}}}}}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, minItems: 1, maxItems: 500, items: {type: object, properties: {item_kind: {type: string, enum: [site, spare]}, discipline: {type: string, enum: [CW, TE, ALL]}, site_id: {type: [string, 'null'], format: uuid}, spare_item_id: {type: [string, 'null'], format: uuid}, spare_ref: {type: [string, 'null']}, quantity: {type: [number, 'null']}, contract_id: {type: [string, 'null'], format: uuid}, retention_hold_amount: {type: [number, 'null']}, retention_currency: {type: [string, 'null']}}}}}}}}}
       responses:
         '200': {description: The added items., content: {application/json: {schema: {type: object}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -36826,6 +36827,94 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/core:
+    get:
+      tags: [om-core]
+      operationId: getOmCoreSettings
+      summary: O&M core settings (999742, off by default)
+      responses:
+        '200': {description: The setting., content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/om-core:
+    get:
+      tags: [om-core]
+      operationId: getOmCoreSettingsAdmin
+      summary: O&M core settings for System Admin
+      responses:
+        '200': {description: The setting., content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [om-core]
+      operationId: putOmCoreSettings
+      summary: Save O&M core settings (System Admin, reason, step-up, If-Match)
+      parameters: [{$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {required: true, content: {application/json: {schema: {type: object}}}}
+      responses:
+        '200': {description: The saved setting., content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/handover-batches:
+    post:
+      tags: [om-core]
+      operationId: createOmCoreHandoverBatch
+      summary: Send a Batch Handover for review (independent ACCEPT/ACCEPT_WITH_SNAGS/REJECT per site and discipline)
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [title, items], properties: {title: {type: string}, trigger_type: {type: string, enum: [PAC, HOTO, FAC, LEGACY_HOTO_BACKFILL]}, project_id: {type: [string, 'null'], format: uuid}, contract_id: {type: [string, 'null'], format: uuid}, items: {type: array, minItems: 1, maxItems: 500, items: {type: object}}}}}}}
+      responses:
+        '201': {description: The submitted batch., content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/handover-batches/{id}:
+    get:
+      tags: [om-core]
+      operationId: getOmCoreHandoverBatch
+      summary: One O&M core handover batch with its items
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        '200': {description: The batch., content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /om/handover-batches/{id}/decisions:
+    post:
+      tags: [om-core]
+      operationId: decideOmCoreHandoverBatch
+      summary: Review decisions per item (REJECT needs a reason; records the O&M sign-off)
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [decisions], properties: {decisions: {type: array, items: {type: object}}}}}}}
+      responses:
+        '200': {description: The batch under review., content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/handover-batches/{id}/confirmation:
+    post:
+      tags: [om-core]
+      operationId: confirmOmCoreHandoverBatch
+      summary: Confirm atomically (accepted items freeze a dossier and move custody; rejected stay in Delivery)
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [reason], properties: {reason: {type: string}}}}}}}
+      responses:
+        '200': {description: The confirmed batch., content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/sites/{siteId}/custody:
+    get:
+      tags: [om-core]
+      operationId: getOmSiteCustody
+      summary: Current dual custody for one site (LEGACY_UNVERIFIED Delivery/Delivery default)
+      parameters: [{name: siteId, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        '200': {description: The custody state., content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /qr-labels:
     get:
       tags: [qr-labels]
@@ -49165,6 +49254,130 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/spare-parts/settings:
+    get:
+      tags: [warehouse]
+      operationId: getSparePartsSettings
+      summary: Contractual spare parts settings (999730, off by default)
+      responses:
+        '200': {description: Settings., content: {application/json: {schema: {$ref: '#/components/schemas/SparePartsSettings'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [warehouse]
+      operationId: saveSparePartsSettings
+      summary: Save spare parts settings (System Admin, reason, step-up, If-Match)
+      parameters: [{$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/SparePartsSettingsInput'}}}}
+      responses:
+        '200': {description: Saved settings., content: {application/json: {schema: {$ref: '#/components/schemas/SparePartsSettings'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /warehouse/spare-parts/allocations:
+    get:
+      tags: [warehouse]
+      operationId: listSpareAllocations
+      summary: Spare allocations by contract, site, discipline and owning unit
+      parameters:
+      - {name: site_id, in: query, schema: {type: string, format: uuid}}
+      - {name: contract_id, in: query, schema: {type: string, format: uuid}}
+      - {name: project_id, in: query, schema: {type: string, format: uuid}}
+      - {name: discipline, in: query, schema: {type: string, enum: [CW, TE, POWER, FIBER, FULL_SITE]}}
+      - {name: owning_unit, in: query, schema: {type: string, enum: [DELIVERY, OM]}}
+      responses:
+        '200': {description: Allocations., content: {application/json: {schema: {$ref: '#/components/schemas/SpareAllocations'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [warehouse]
+      operationId: createSpareAllocation
+      summary: Create a contractual spare allocation in the one Warehouse
+      parameters: [{$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/SpareAllocationInput'}}}}
+      responses:
+        '201': {description: Created allocation., content: {application/json: {schema: {$ref: '#/components/schemas/SpareAllocation'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /warehouse/spare-parts/allocations/{id}:
+    patch:
+      tags: [warehouse]
+      operationId: updateSpareAllocation
+      summary: Update a spare allocation with If-Match
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/SpareAllocationInput'}}}}
+      responses:
+        '200': {description: Updated allocation., content: {application/json: {schema: {$ref: '#/components/schemas/SpareAllocation'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /warehouse/spare-parts/allocations/{id}/consume:
+    post:
+      tags: [warehouse]
+      operationId: consumeSpareAllocation
+      summary: Consume spare quantity against a work order reference
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/SpareConsumeInput'}}}}
+      responses:
+        '200': {description: Updated allocation., content: {application/json: {schema: {$ref: '#/components/schemas/SpareAllocation'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /warehouse/spare-parts/allocations/{id}/transfer-custody:
+    post:
+      tags: [warehouse]
+      operationId: transferSpareCustody
+      summary: Transfer accepted spare quantity between Delivery and O&M custody
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/SpareTransferInput'}}}}
+      responses:
+        '200': {description: Source, moved allocation and transfer id., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /warehouse/material-reconciliation:
+    get:
+      tags: [warehouse]
+      operationId: getMaterialReconciliation
+      summary: Live material reconciliation derived from BOQ and posted movements
+      parameters:
+      - {name: site_id, in: query, schema: {type: string, format: uuid}}
+      - {name: contract_id, in: query, schema: {type: string, format: uuid}}
+      - {name: project_id, in: query, schema: {type: string, format: uuid}}
+      - {name: discipline, in: query, schema: {type: string, enum: [CW, TE, POWER, FIBER, FULL_SITE]}}
+      - {name: owning_unit, in: query, schema: {type: string, enum: [DELIVERY, OM]}}
+      - {name: spare_only, in: query, schema: {type: boolean}}
+      responses:
+        '200': {description: Reconciliation., content: {application/json: {schema: {$ref: '#/components/schemas/MaterialReconciliation'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /warehouse/material-reconciliation/finalize:
+    post:
+      tags: [warehouse]
+      operationId: finalizeMaterialReconciliation
+      summary: Freeze an immutable material reconciliation snapshot
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/MaterialReconciliationFinalizeInput'}}}}
+      responses:
+        '201': {description: Final snapshot., content: {application/json: {schema: {$ref: '#/components/schemas/MaterialReconciliation'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /warehouse/materials-flow:
     get:
       tags: [warehouse]
@@ -49180,6 +49393,23 @@ paths:
                 oneOf:
                 - type: 'null'
                 - {$ref: '#/components/schemas/MaterialsFlow'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /warehouse/spare-parts/reconciliation:
+    get:
+      tags: [warehouse]
+      operationId: getSparePartsReconciliation
+      summary: Spare-parts material reconciliation (999812)
+      description: Spare items only (is_spare), derived and read only from the existing posted movements, installed quantities, contract allocation on the item and the existing reorder limits. Remaining = issued - installed - returned, null while installed is unknown. Null when the caller cannot view the Warehouse register.
+      responses:
+        '200':
+          description: The reconciliation.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - type: 'null'
+                - {$ref: '#/components/schemas/SparePartsReconciliation'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
   /warehouse/dispatch-status:
@@ -73899,6 +74129,99 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
+    SparePartsSettings:
+      type: object
+      additionalProperties: true
+      properties:
+        version: {type: integer}
+        enabled: {type: boolean}
+        require_contract: {type: boolean}
+        require_site: {type: boolean}
+        low_stock_alert: {type: boolean}
+    SparePartsSettingsInput:
+      type: object
+      additionalProperties: false
+      required: [enabled, require_contract, require_site, low_stock_alert, reason]
+      properties:
+        enabled: {type: boolean}
+        require_contract: {type: boolean}
+        require_site: {type: boolean}
+        low_stock_alert: {type: boolean}
+        reason: {type: string, minLength: 3}
+    SpareAllocation:
+      type: object
+      additionalProperties: true
+      properties:
+        id: {type: string, format: uuid}
+        item_id: {type: string, format: uuid}
+        item_code: {type: string}
+        owning_unit: {type: string, enum: [DELIVERY, OM]}
+        discipline: {type: string, enum: [CW, TE, POWER, FIBER, FULL_SITE]}
+        allocated_qty: {type: number}
+        remaining_qty: {type: number}
+        available_qty: {type: number}
+        low_stock: {type: boolean}
+        version: {type: integer}
+    SpareAllocations:
+      type: object
+      additionalProperties: true
+      properties:
+        enabled: {type: boolean}
+        total: {type: integer}
+        items: {type: array, items: {$ref: '#/components/schemas/SpareAllocation'}}
+    SpareAllocationInput:
+      type: object
+      additionalProperties: false
+      required: [item_id, allocated_qty, reason]
+      properties:
+        item_id: {type: string, format: uuid}
+        contract_id: {type: ['string', 'null'], format: uuid}
+        site_id: {type: ['string', 'null'], format: uuid}
+        project_id: {type: ['string', 'null'], format: uuid}
+        discipline: {type: string, enum: [CW, TE, POWER, FIBER, FULL_SITE]}
+        owning_unit: {type: string, enum: [DELIVERY, OM]}
+        allocated_qty: {type: number, exclusiveMinimum: 0}
+        reserved_qty: {type: number, minimum: 0}
+        reason: {type: string, minLength: 3}
+    SpareConsumeInput:
+      type: object
+      additionalProperties: false
+      required: [qty, work_order_ref, reason]
+      properties:
+        qty: {type: number, exclusiveMinimum: 0}
+        work_order_ref: {type: string, minLength: 1}
+        reason: {type: string, minLength: 3}
+    SpareTransferInput:
+      type: object
+      additionalProperties: false
+      required: [to_unit, qty, trigger_type, reference, reason]
+      properties:
+        to_unit: {type: string, enum: [DELIVERY, OM]}
+        qty: {type: number, exclusiveMinimum: 0}
+        trigger_type: {type: string, enum: [PAC, HOTO, FAC, LEGACY_HOTO_BACKFILL]}
+        reference: {type: string, minLength: 1}
+        reason: {type: string, minLength: 3}
+    MaterialReconciliation:
+      type: object
+      additionalProperties: true
+      properties:
+        enabled: {type: boolean}
+        id: {type: string, format: uuid}
+        status: {type: string}
+        rows: {type: array, items: {type: object, additionalProperties: true}}
+        totals: {type: object, additionalProperties: {type: number}}
+    MaterialReconciliationFinalizeInput:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        site_id: {type: string, format: uuid}
+        contract_id: {type: string, format: uuid}
+        project_id: {type: string, format: uuid}
+        discipline: {type: string, enum: [CW, TE, POWER, FIBER, FULL_SITE]}
+        owning_unit: {type: string, enum: [DELIVERY, OM]}
+        spare_only: {type: boolean}
+        reason: {type: string, minLength: 3}
     QrEntityType:
       type: string
       enum: [site, warehouse_lot, warehouse_serial, tools_equipment, vehicle, as_built, deliverables]
@@ -79268,24 +79591,47 @@ components:
         rows:
           type: array
           items:
-            type: object
-            required: [item_id, item_code, name, name_ar, unit, boq, ordered, received, issued, returned, installed, on_hand_site, flags]
-            properties:
-              item_id: { type: string }
-              item_code: { type: string }
-              name: { type: string }
-              name_ar: { type: [string, 'null'] }
-              unit: { type: [string, 'null'] }
-              boq: { type: [number, 'null'] }
-              ordered: { type: [number, 'null'], description: BOQ quantity of the lines that name a Procurement order; null without the Contract Quantities view. }
-              received: { type: number }
-              issued: { type: number }
-              returned: { type: number }
-              installed: { type: [number, 'null'] }
-              on_hand_site: { type: number, description: Issued minus returned. }
-              flags:
-                type: array
-                items: { type: string, enum: [received_over_boq, received_over_ordered, received_short, issued_over_received, installed_over_issued, not_installed] }
+            {$ref: '#/components/schemas/MaterialsFlowRow'}
+    MaterialsFlowRow:
+      type: object
+      required: [item_id, item_code, name, name_ar, unit, boq, ordered, received, issued, returned, installed, on_hand_site, is_spare, contract_allocation_qty, contract_ref, reorder_level, reorder_qty, below_reorder, remaining, reconciliation_status, flags]
+      properties:
+        item_id: { type: string }
+        item_code: { type: string }
+        name: { type: string }
+        name_ar: { type: [string, 'null'] }
+        unit: { type: [string, 'null'] }
+        boq: { type: [number, 'null'] }
+        ordered: { type: [number, 'null'], description: BOQ quantity of the lines that name a Procurement order; null without the Contract Quantities view. }
+        received: { type: number }
+        issued: { type: number }
+        returned: { type: number }
+        installed: { type: [number, 'null'] }
+        on_hand_site: { type: number, description: Issued minus returned. }
+        is_spare: { type: boolean, description: '999812: spare part.' }
+        contract_allocation_qty: { type: [number, 'null'], description: '999812: allocated quantity under contract_ref.' }
+        contract_ref: { type: [string, 'null'] }
+        reorder_level: { type: [number, 'null'], description: '999812: the existing reorder limit of the item, null when none is set.' }
+        reorder_qty: { type: [number, 'null'] }
+        below_reorder: { type: boolean, description: '999812: available stock at or under the reorder level.' }
+        remaining: { type: [number, 'null'], description: '999812: issued - installed - returned; null while the installed quantity is unknown.' }
+        reconciliation_status: { type: string, enum: [balanced, remaining_on_site, over_installed, installed_unknown] }
+        flags:
+          type: array
+          items: { type: string, enum: [received_over_boq, received_over_ordered, received_short, issued_over_received, installed_over_issued, not_installed] }
+    SparePartsReconciliation:
+      type: object
+      description: '999812. Spare parts only (is_spare), derived from the materials flow: contract allocation, reorder state and issued - installed - returned = remaining per spare part.'
+      required: [installed_included, items, unaccounted, below_reorder, rows, truncated]
+      properties:
+        installed_included: { type: boolean }
+        items: { type: integer }
+        unaccounted: { type: integer, description: Spare rows remaining_on_site or over_installed. }
+        below_reorder: { type: integer, description: Spare rows at or under their reorder level. }
+        truncated: { type: boolean }
+        rows:
+          type: array
+          items: { $ref: '#/components/schemas/MaterialsFlowRow' }
     Me:
       type: object
       required: [user, assignments, effective]
@@ -95804,6 +96150,9 @@ components:
         need_rules: { type: array, items: { $ref: '#/components/schemas/NeedRule' } }
         code_source: { type: string, enum: [master, internal_provisional], description: 'Q107: master = the code of the Master WH sheet; internal_provisional = an internal code (CW-01..28, generated TE codes), not a confirmed manufacturer code.' }
         is_active: { type: boolean }
+        is_spare: { type: boolean, description: '999812: the item is a spare part; only spares carry a contract allocation and appear in the spare-parts reconciliation.' }
+        contract_allocation_qty: { type: [number, 'null'], minimum: 0, description: '999812: quantity of this spare allocated under contract_ref; null = no allocation. Refused on a non-spare item.' }
+        contract_ref: { type: [string, 'null'], maxLength: 120, description: '999812: contract of the spare allocation; required when contract_allocation_qty is set.' }
         custom: { type: object, additionalProperties: { type: [string, number, boolean, 'null'] }, description: 'Values of the extra columns of the item master, by column code (P6). Send only the codes that change; null clears one.' }
     WarehouseItemColumn:
       type: object

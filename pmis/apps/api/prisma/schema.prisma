@@ -822,6 +822,11 @@ model Site {
   WarehouseSerial      WarehouseSerial[]
   WarehouseSiteQty     WarehouseSiteQty[]
   custom               Json                   @default("{}") @db.JsonB // admin-defined fields, validated by trigger
+  // O&M union (999722+999733+999742, survivor #4481): operational responsibility
+  // and acceptance state on the same site row; project_id above never changes.
+  operational_status   String                 @default("not_operational") // not_operational | operational | suspended
+  operational_since    DateTime?              @db.Date
+  acceptance_state     String                 @default("LEGACY_UNVERIFIED") // LEGACY_UNVERIFIED | IN_EXECUTION | IN_DLP | FAC_READY | FAC_APPROVED | PARTIAL_HANDOVER
 
   @@unique([id, region_id]) // target of composite FKs (site_id, region_id)
   @@index([region_id, overall_status])
@@ -2775,7 +2780,18 @@ model WarehouseItem {
   unit       String?
   serialised Boolean           @default(false)
   expiry_date DateTime?        @db.Date // 1367: optional; feeds the expiry radar (setting expiry.radar, entry warehouse)
+  is_spare       Boolean  @default(false) // 999730
+  part_number    String?
+  criticality    String?
+  min_stock      Decimal? @db.Decimal(14, 3)
+  max_stock      Decimal? @db.Decimal(14, 3)
+  reorder_point  Decimal? @db.Decimal(14, 3)
+  lead_time_days Int?
+  contract_allocation_qty Decimal? @db.Decimal(14, 3) // 999812: allocated quantity under contract_ref
+  contract_ref String? // 999812: contract of the spare allocation
   serials    WarehouseSerial[]
+  spare_allocations WarehouseSpareAllocation[]
+  reconciliation_lines WarehouseMaterialReconciliationLine[]
 
   custom Json @default("{}") @db.JsonB // admin-defined fields, validated by trigger
 
@@ -2801,11 +2817,113 @@ model WarehouseSerial {
   installed        Boolean       @default(false)
   item             WarehouseItem @relation(fields: [item_id], references: [id])
   custom           Json          @default("{}") @db.JsonB // admin-defined fields, validated by trigger
+  lifecycle_status String        @default("active") // 999742: active | replaced | retired
+  replaced_by_serial_id String?  @db.Uuid
 
   @@index([site_id])
   @@index([region_id, status])
   @@index([custom], type: Gin)
   @@map("warehouse_serials")
+}
+
+model WarehouseSpareAllocation {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  item_id       String   @db.Uuid
+  contract_id   String?  @db.Uuid
+  site_id       String?  @db.Uuid
+  region_id     Int?
+  project_id    String?  @db.Uuid
+  discipline    String   @default("FULL_SITE")
+  owning_unit   String   @default("DELIVERY")
+  allocated_qty Decimal  @db.Decimal(14, 3)
+  reserved_qty  Decimal  @default(0) @db.Decimal(14, 3)
+  consumed_qty  Decimal  @default(0) @db.Decimal(14, 3)
+  returned_qty  Decimal  @default(0) @db.Decimal(14, 3)
+  damaged_qty   Decimal  @default(0) @db.Decimal(14, 3)
+  transferred_qty Decimal @default(0) @db.Decimal(14, 3)
+  status        String   @default("active")
+  version       Int      @default(1)
+  created_by    String?  @db.Uuid
+  created_at    DateTime @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime @default(now()) @db.Timestamptz(6)
+  item          WarehouseItem @relation(fields: [item_id], references: [id])
+  transfers     WarehouseSpareTransfer[] @relation("SpareTransferSource")
+  moved_transfers WarehouseSpareTransfer[] @relation("SpareTransferMoved")
+
+  @@index([site_id, owning_unit, status])
+  @@index([contract_id, status])
+  @@index([project_id, status])
+  @@map("warehouse_spare_allocations")
+}
+
+model WarehouseSpareTransfer {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  allocation_id     String   @db.Uuid
+  new_allocation_id String?  @db.Uuid
+  site_id           String?  @db.Uuid
+  region_id         Int?
+  project_id        String?  @db.Uuid
+  from_unit         String
+  to_unit           String
+  qty               Decimal  @db.Decimal(14, 3)
+  trigger_type      String
+  reference         String
+  reason            String
+  actor_id          String?  @db.Uuid
+  created_at        DateTime @default(now()) @db.Timestamptz(6)
+  allocation        WarehouseSpareAllocation @relation("SpareTransferSource", fields: [allocation_id], references: [id])
+  new_allocation    WarehouseSpareAllocation? @relation("SpareTransferMoved", fields: [new_allocation_id], references: [id])
+
+  @@index([allocation_id, created_at(sort: Desc)])
+  @@map("warehouse_spare_transfers")
+}
+
+model WarehouseMaterialReconciliation {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  site_id      String?  @db.Uuid
+  region_id    Int?
+  project_id   String?  @db.Uuid
+  contract_id  String?  @db.Uuid
+  discipline   String?
+  spare_only   Boolean  @default(false)
+  status       String   @default("final")
+  totals       Json     @default("{}") @db.JsonB
+  variance_qty Decimal  @default(0) @db.Decimal(14, 3)
+  reason       String
+  created_by   String?  @db.Uuid
+  created_at   DateTime @default(now()) @db.Timestamptz(6)
+  lines        WarehouseMaterialReconciliationLine[]
+
+  @@index([site_id, created_at(sort: Desc)])
+  @@map("warehouse_material_reconciliations")
+}
+
+model WarehouseMaterialReconciliationLine {
+  id                    String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  reconciliation_id     String  @db.Uuid
+  site_id               String? @db.Uuid
+  region_id             Int?
+  project_id            String? @db.Uuid
+  item_id               String  @db.Uuid
+  boq_qty               Decimal @default(0) @db.Decimal(14, 3)
+  ordered_qty           Decimal @default(0) @db.Decimal(14, 3)
+  received_qty          Decimal @default(0) @db.Decimal(14, 3)
+  issued_qty            Decimal @default(0) @db.Decimal(14, 3)
+  returned_qty          Decimal @default(0) @db.Decimal(14, 3)
+  installed_qty         Decimal @default(0) @db.Decimal(14, 3)
+  consumed_qty          Decimal @default(0) @db.Decimal(14, 3)
+  damaged_qty           Decimal @default(0) @db.Decimal(14, 3)
+  on_hand_qty           Decimal @default(0) @db.Decimal(14, 3)
+  spare_allocated_qty   Decimal @default(0) @db.Decimal(14, 3)
+  spare_remaining_qty   Decimal @default(0) @db.Decimal(14, 3)
+  variance_qty          Decimal @default(0) @db.Decimal(14, 3)
+  flags                 Json    @default("[]") @db.JsonB
+  reconciliation        WarehouseMaterialReconciliation @relation(fields: [reconciliation_id], references: [id])
+  item                  WarehouseItem @relation(fields: [item_id], references: [id])
+
+  @@unique([reconciliation_id, item_id])
+  @@index([item_id])
+  @@map("warehouse_material_reconciliation_lines")
 }
 
 model WarehouseSiteQty {
@@ -4950,4 +5068,174 @@ model DocumentEngineAudit {
   @@index([job_id, created_at(sort: Desc)])
   @@index([actor_id, created_at(sort: Desc)])
   @@map("document_engine_audit")
+}
+
+// O&M union (999722 + 999733 + 999742 folded into survivor #4481): ONE
+// handover_batches / handover_batch_items / handover_dossiers set; carrier
+// names the creating door family. Custody ledger model lives with 999721.
+model HandoverBatch {
+  id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  carrier               String    @default("om_handover") // om_handover | batch_handover | om_core
+  code                  String?   @unique
+  title                 String?
+  trigger_kind          String? // PAC | HOTO | FAC | LEGACY
+  trigger_type          String? // PAC | HOTO | FAC | LEGACY_HOTO_BACKFILL
+  project_id            String?   @db.Uuid
+  site_id               String?   @db.Uuid
+  region_id             Int?
+  scope                 String? // CW | TE | POWER | FIBER | FULL_SITE | ALL
+  contract_id           String?   @db.Uuid
+  status                String    @default("OPEN")
+  outcome               String?
+  verification_status   String    @default("VERIFIED") // VERIFIED | LEGACY_UNVERIFIED
+  parent_batch_id       String?   @db.Uuid
+  contract_owner        String?
+  operational_custodian String?
+  pac_date              DateTime? @db.Date
+  dlp_start             DateTime? @db.Date
+  dlp_end               DateTime? @db.Date
+  dlp_months            Int?
+  fac_date              DateTime? @db.Date
+  hoto_date             DateTime? @db.Date
+  hypercare_days        Int?
+  decided_at            DateTime? @db.Timestamptz(6)
+  decided_by            String?   @db.Uuid
+  decision_reason       String?
+  om_signed_by          String?   @db.Uuid
+  om_signed_at          DateTime? @db.Timestamptz(6)
+  submitted_by          String?   @db.Uuid
+  submitted_at          DateTime  @default(now()) @db.Timestamptz(6)
+  confirmed_by          String?   @db.Uuid
+  confirmed_at          DateTime? @db.Timestamptz(6)
+  version               Int       @default(1)
+  created_by            String?   @db.Uuid
+  created_at            DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at            DateTime  @default(now()) @db.Timestamptz(6)
+  items                 HandoverBatchItem[]
+  dossiers              HandoverDossier[]
+  readiness             HandoverReadiness[]
+  dlp_alerts            HandoverDlpAlert[]
+
+  @@index([project_id, status])
+  @@index([site_id, scope, status])
+  @@map("handover_batches")
+}
+
+model HandoverBatchItem {
+  id                         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  batch_id                   String    @db.Uuid
+  item_kind                  String    @default("site") // site | spare
+  item_type                  String    @default("SITE") // SITE | SPARE_PART
+  entity_type                String?
+  entity_id                  String?
+  entity_ref                 String?
+  name                       String?
+  scope                      String?
+  discipline                 String    @default("ALL") // CW | TE | ALL | POWER | FIBER | FULL_SITE
+  operational_custody        String    @default("DELIVERY") // DELIVERY | OM
+  contract_custody           String    @default("DELIVERY") // DELIVERY | OM
+  verification_status        String    @default("VERIFIED")
+  site_id                    String?   @db.Uuid
+  project_id                 String?   @db.Uuid
+  spare_item_id              String?   @db.Uuid
+  spare_ref                  String?
+  quantity                   Decimal?  @db.Decimal(19, 3)
+  contract_id                String?   @db.Uuid
+  open_critical_snags        Int       @default(0)
+  snapshot                   Json      @default("{}") @db.JsonB
+  decision                   String? // PENDING | ACCEPT | ACCEPT_WITH_SNAGS | REJECT (null = undecided, batch door)
+  decision_reason            String?
+  reject_reason              String?
+  snag_refs                  Json      @default("[]") @db.JsonB
+  decided_by                 String?   @db.Uuid
+  decided_at                 DateTime? @db.Timestamptz(6)
+  custody_status             String    @default("RETAINED") // RETAINED | TRANSFERRED
+  om_signoff_name            String?
+  om_signoff_date            DateTime? @db.Date
+  readiness_score            Int?
+  go_no_go                   String?
+  operational_transferred_at DateTime? @db.Timestamptz(6)
+  spare_transferred_at       DateTime? @db.Timestamptz(6)
+  dlp_entity_id              String?   @db.Uuid
+  contract_transferred_at    DateTime? @db.Timestamptz(6)
+  retention_hold_amount      Decimal   @default(0) @db.Decimal(19, 2)
+  retention_currency         String    @default("LYD")
+  retention_status           String    @default("held")
+  retention_released_at      DateTime? @db.Timestamptz(6)
+  hypercare_start            DateTime? @db.Date
+  hypercare_end              DateTime? @db.Date
+  created_by                 String?   @db.Uuid
+  created_at                 DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at                 DateTime  @default(now()) @db.Timestamptz(6)
+  batch                      HandoverBatch @relation(fields: [batch_id], references: [id], onDelete: Cascade)
+  dossiers                   HandoverDossier[]
+
+  @@index([batch_id, decision])
+  @@index([site_id])
+  @@map("handover_batch_items")
+}
+
+model HandoverDossier {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  batch_id      String?   @db.Uuid
+  batch_item_id String?   @unique @db.Uuid
+  site_id       String?   @db.Uuid
+  project_id    String?   @db.Uuid
+  discipline    String?
+  trigger_type  String?
+  version       Int       @default(1)
+  manifest      Json      @default("[]") @db.JsonB
+  links         Json      @default("[]") @db.JsonB
+  hashes        Json      @default("[]") @db.JsonB
+  snapshot      Json      @default("{}") @db.JsonB
+  snapshot_hash String?
+  dossier_hash  String?
+  status        String    @default("FROZEN")
+  signed_by     String?
+  signed_at     DateTime  @default(now()) @db.Timestamptz(6)
+  frozen_by     String?   @db.Uuid
+  frozen_at     DateTime  @default(now()) @db.Timestamptz(6)
+  created_at    DateTime  @default(now()) @db.Timestamptz(6)
+  batch         HandoverBatch? @relation(fields: [batch_id], references: [id], onDelete: Restrict)
+  batch_item    HandoverBatchItem? @relation(fields: [batch_item_id], references: [id], onDelete: Cascade)
+
+  @@index([batch_id, version])
+  @@map("handover_dossiers")
+}
+
+model HandoverReadiness {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  batch_id        String    @db.Uuid
+  kind            String // OPERATIONAL_READINESS | GO_NO_GO | HYPERCARE
+  status          String    @default("DRAFT")
+  checklist       Json      @default("[]") @db.JsonB
+  score_pct       Decimal?  @db.Decimal(5, 2)
+  decision        String? // GO | CONDITIONAL_GO | NO_GO
+  decision_reason String?
+  hypercare_start DateTime? @db.Date
+  hypercare_end   DateTime? @db.Date
+  exit_criteria   String?
+  decided_by      String?   @db.Uuid
+  decided_at      DateTime? @db.Timestamptz(6)
+  version         Int       @default(1)
+  updated_by      String?   @db.Uuid
+  created_at      DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime  @default(now()) @db.Timestamptz(6)
+  batch           HandoverBatch @relation(fields: [batch_id], references: [id], onDelete: Restrict)
+
+  @@unique([batch_id, kind])
+  @@map("handover_readiness")
+}
+
+model HandoverDlpAlert {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  batch_id       String   @db.Uuid
+  threshold_days Int
+  dlp_end        DateTime @db.Date
+  days_left      Int
+  alerted_at     DateTime @default(now()) @db.Timestamptz(6)
+  batch          HandoverBatch @relation(fields: [batch_id], references: [id], onDelete: Restrict)
+
+  @@unique([batch_id, threshold_days, dlp_end])
+  @@map("handover_dlp_alerts")
 }

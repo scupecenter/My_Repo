@@ -44,8 +44,8 @@ import { Select } from '@/components/ui/Select';
 type Tab = 'items' | 'movements' | 'stock' | 'flow' | 'reorder' | 'rma' | 'dispatch' | 'gate' | 'demand' | 'stocktake' | 'gaps';
 type Dlg = { mode: 'new' } | { mode: 'edit' | 'off' | 'del'; item: WarehouseItem } | null;
 type Rule = NonNullable<WarehouseItem['need_rules']>[number];
-type Form = { code: string; name_en: string; name_ar: string; uom: string; category: string; serial_tracked: boolean; code_source: string; expiry_date: string; rules: Rule[] };
-const EMPTY: Form = { code: '', name_en: '', name_ar: '', uom: '', category: '', serial_tracked: false, code_source: 'internal_provisional', expiry_date: '', rules: [] };
+type Form = { code: string; name_en: string; name_ar: string; uom: string; category: string; serial_tracked: boolean; code_source: string; expiry_date: string; is_spare: boolean; contract_allocation_qty: string; contract_ref: string; rules: Rule[] };
+const EMPTY: Form = { code: '', name_en: '', name_ar: '', uom: '', category: '', serial_tracked: false, code_source: 'internal_provisional', expiry_date: '', is_spare: false, contract_allocation_qty: '', contract_ref: '', rules: [] };
 /** A need rule as the API takes it back (no id; Q107 status kept). */
 const ruleBody = (r: Rule) => ({ need_unit: r.need_unit, quantity: r.quantity ?? null, status: r.status ?? 'pending_configuration', quantity_rule: r.quantity_rule ?? null, applies_when: r.applies_when ?? null });
 const TONE: Record<string, string> = { pending: 'bg-lateBg text-lateInk', posted: 'bg-doneBg text-doneInk', cancelled: 'bg-lockBg text-lockInk' };
@@ -74,7 +74,7 @@ function Items() {
   const items = list.data?.items ?? [];
   const close = () => { setDlg(null); setFe({}); setErr(null); };
   const open = (d: Dlg) => {
-    setF(d && d.mode === 'edit' ? { code: d.item.code, name_en: d.item.name_en ?? '', name_ar: d.item.name_ar ?? '', uom: d.item.uom ?? '', category: d.item.category ?? '', serial_tracked: !!d.item.serial_tracked, code_source: d.item.code_source ?? 'internal_provisional', expiry_date: d.item.expiry_date ?? '', rules: d.item.need_rules ?? [] } : EMPTY);
+    setF(d && d.mode === 'edit' ? { code: d.item.code, name_en: d.item.name_en ?? '', name_ar: d.item.name_ar ?? '', uom: d.item.uom ?? '', category: d.item.category ?? '', serial_tracked: !!d.item.serial_tracked, code_source: d.item.code_source ?? 'internal_provisional', expiry_date: d.item.expiry_date ?? '', is_spare: !!d.item.is_spare, contract_allocation_qty: d.item.contract_allocation_qty == null ? '' : String(d.item.contract_allocation_qty), contract_ref: d.item.contract_ref ?? '', rules: d.item.need_rules ?? [] } : EMPTY);
     setCv(d && d.mode === 'edit' ? Object.fromEntries(Object.entries(d.item.custom ?? {}).map(([k, v]) => [k, v === null || v === undefined ? '' : String(v)])) : {});
     setFe({}); setErr(null); setDlg(d);
   };
@@ -93,7 +93,7 @@ function Items() {
     }
     if (dlg.mode === 'off') body = { is_active: false, reason };
     else {
-      const all: Record<string, unknown> = { name_en: f.name_en.trim(), name_ar: f.name_ar.trim() || null, uom: f.uom.trim(), category: f.category.trim() || null, serial_tracked: f.serial_tracked, code_source: f.code_source, expiry_date: f.expiry_date || null };
+      const all: Record<string, unknown> = { name_en: f.name_en.trim(), name_ar: f.name_ar.trim() || null, uom: f.uom.trim(), category: f.category.trim() || null, serial_tracked: f.serial_tracked, code_source: f.code_source, expiry_date: f.expiry_date || null, is_spare: f.is_spare, contract_allocation_qty: f.is_spare && f.contract_allocation_qty.trim() !== '' ? Number(f.contract_allocation_qty) : null, contract_ref: f.is_spare && f.contract_ref.trim() !== '' ? f.contract_ref.trim() : null };
       const cur = dlg.mode === 'edit' ? dlg.item : null;
       body = { ...(cur ? Object.fromEntries(Object.entries(all).filter(([k, v]) => v !== ((cur as Record<string, unknown>)[k] ?? null))) : { code: f.code.trim(), ...all }), reason };
       // need rules (Q107): sent only when the quantity or the status of one changed
@@ -196,6 +196,15 @@ function Items() {
             {Fld({ k: 'uom', label: t('wh.uom') })}
             {Fld({ k: 'category', label: t('wh.category') })}
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="wh-f-serial" checked={f.serial_tracked} onChange={(e) => set('serial_tracked')(e.target.checked)} />{t('wh.serial')}</label>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="wh-f-is_spare" checked={f.is_spare} onChange={(e) => set('is_spare')(e.target.checked)} />{t('wh.is_spare')}</label>
+            {f.is_spare && <>
+              <label className="block text-sm font-semibold">{t('wh.contract_allocation_qty')}
+                <input className="input mt-1 font-normal" type="number" min={0} step="any" data-testid="wh-f-contract_allocation_qty" value={f.contract_allocation_qty} onChange={(e) => set('contract_allocation_qty')(e.target.value)} />
+              </label>
+              <label className="block text-sm font-semibold">{t('wh.contract_ref')}
+                <input className="input mt-1 font-normal" data-testid="wh-f-contract_ref" value={f.contract_ref} onChange={(e) => set('contract_ref')(e.target.value)} />
+              </label>
+            </>}
             {fe.serial_tracked && <p role="alert" data-testid="wh-error-serial_tracked" className="text-lateInk">{fe.serial_tracked}</p>}
             <label className="block text-sm font-semibold">{t('wh.code_source')}
               <Select className="input mt-1 font-normal" data-testid="wh-f-code_source" value={f.code_source} onChange={(e) => set('code_source')(e.target.value)}>
