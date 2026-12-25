@@ -20,7 +20,10 @@
 --      The assignment opens only after work actually started (task actual_start set and the
 --      task in an open state) and locks automatically when the PO/WO is closed, suspended or
 --      cancelled (procurement_records.order_status), when the task leaves the open states, or
---      when the company is deactivated. Region/module scope never widens this.
+--      when the company is deactivated. A PO/WO order alone never opens access while the order
+--      is merely live: an order-only assignment stays pending until a task of the same company
+--      on the order site has actually started, and an open assignment returns to pending if
+--      that started-work condition ceases. Region/module scope never widens this.
 --   4. Invitations reuse the existing invitation engine (0091, require_two_factor=true) with
 --      a short signed link: the API wraps the one-time token in an HMAC signature bound to the
 --      external invitation row and its expiry (setting invite_ttl_hours, 1..72). Accepting
@@ -151,7 +154,7 @@ CREATE TABLE external_assignments (
   CHECK (task_id IS NOT NULL OR procurement_record_id IS NOT NULL),
   CHECK (valid_to > valid_from)
 );
-COMMENT ON TABLE external_assignments IS '12708: the ONLY isolation source of the contractors/vendors gateway. An external user reaches a task or PO/WO order only through a live open row here; it opens after work actually started and locks when the order/task/company closes, suspends or cancels.';
+COMMENT ON TABLE external_assignments IS '12708: the ONLY isolation source of the contractors/vendors gateway. An external user reaches a task or PO/WO order only through a live open row here; it opens only after work actually started (a live PO/WO alone never opens it) and locks when the order/task/company closes, suspends or cancels.';
 CREATE UNIQUE INDEX external_assignments_live_task_uq ON external_assignments (user_id, task_id)
   WHERE task_id IS NOT NULL AND state IN ('pending', 'open');
 CREATE UNIQUE INDEX external_assignments_live_order_uq ON external_assignments (user_id, procurement_record_id)
@@ -421,6 +424,24 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
                  AND t.state IN ('open', 'entry', 'in_review', 'in_approval', 'rejected'));
 $$;
 
+-- The actual-work-started condition for one assignment, the gate before ANY external access
+-- opens. A task assignment needs its own task started. An order-only (PO/WO) assignment needs
+-- a started task of the same company on the order site -- the same site+party link the create
+-- door enforces between a task and its order -- so a live PO/WO by itself, with no task
+-- actually started, never opens access.
+CREATE OR REPLACE FUNCTION external_assignment_work_started(p_id uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT CASE
+    WHEN a.task_id IS NOT NULL THEN public.external_task_openable(a.task_id)
+    ELSE EXISTS (SELECT 1 FROM public.procurement_records pr
+                 JOIN public.task_instances t ON t.site_id = pr.site_id
+                 WHERE pr.id = a.procurement_record_id
+                   AND t.external_party_id = a.party_id
+                   AND public.external_task_openable(t.id))
+    END
+  FROM public.external_assignments a WHERE a.id = p_id
+$$;
+
 -- Recompute one assignment from the live task/order/company/identity state. Returns the state.
 CREATE OR REPLACE FUNCTION external_assignment_refresh(p_id uuid, p_why text) RETURNS text
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -429,6 +450,9 @@ DECLARE a public.external_assignments%ROWTYPE; ident public.external_identities%
 BEGIN
   SELECT * INTO a FROM public.external_assignments WHERE id = p_id FOR UPDATE;
   IF NOT FOUND OR a.state = 'closed' THEN RETURN coalesce(a.state, 'closed'); END IF;
+  -- Locked is terminal (order closed/suspended/cancelled, identity, gateway off, admin):
+  -- a later actual_start or a revived order never reopens it through refresh.
+  IF a.state = 'locked' THEN RETURN 'locked'; END IF;
   SELECT * INTO ident FROM public.external_identities WHERE user_id = a.user_id;
   SELECT is_active INTO party_active FROM public.external_parties WHERE id = a.party_id;
   IF ident.user_id IS NULL OR ident.status <> 'active' OR ident.party_id <> a.party_id THEN
@@ -456,15 +480,26 @@ BEGIN
     END IF;
     RETURN 'locked';
   END IF;
-  -- Opens only after work actually started: a task assignment needs actual_start; an
-  -- order-only assignment opens while the order is live.
-  IF a.state = 'pending' AND a.valid_from <= now()
-     AND (a.task_id IS NULL OR public.external_task_openable(a.task_id)) THEN
-    UPDATE public.external_assignments SET state = 'open', opened_at = now(), updated_at = now() WHERE id = a.id;
-    PERFORM public.log_audit_write('external_assignment_opened', 'external_assignment', a.id::text,
-      jsonb_build_object('state', 'pending'), jsonb_build_object('state', 'open'),
-      'external gateway lifecycle (12708): work actually started');
+  -- Opens only after work actually started, for every assignment shape: a live PO/WO alone
+  -- (no started task) stays pending and grants no external access. If the started-work
+  -- condition later ceases short of a dead state above (actual_start cleared, the task back
+  -- to a pre-start state, or the last linked started task unlinked), an open assignment
+  -- returns to pending at once instead of staying open on a stale opening.
+  IF a.valid_from <= now() AND public.external_assignment_work_started(a.id) THEN
+    IF a.state = 'pending' THEN
+      UPDATE public.external_assignments SET state = 'open', opened_at = now(), updated_at = now() WHERE id = a.id;
+      PERFORM public.log_audit_write('external_assignment_opened', 'external_assignment', a.id::text,
+        jsonb_build_object('state', 'pending'), jsonb_build_object('state', 'open'),
+        'external gateway lifecycle (12708): work actually started');
+    END IF;
     RETURN 'open';
+  END IF;
+  IF a.state = 'open' THEN
+    UPDATE public.external_assignments SET state = 'pending', opened_at = NULL, updated_at = now() WHERE id = a.id;
+    PERFORM public.log_audit_write('external_assignment_pending', 'external_assignment', a.id::text,
+      jsonb_build_object('state', 'open'), jsonb_build_object('state', 'pending', 'why', 'work_not_actually_started'),
+      'external gateway lifecycle (12708): work not actually started');
+    RETURN 'pending';
   END IF;
   RETURN a.state;
 END $$;
@@ -474,8 +509,17 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp 
 DECLARE x uuid;
 BEGIN
   IF TG_TABLE_NAME = 'task_instances' THEN
-    FOR x IN SELECT id FROM public.external_assignments
-             WHERE task_id = NEW.id AND state IN ('pending', 'open') LOOP
+    -- Direct task assignments, plus order-only assignments whose PO/WO sits on this task
+    -- site for this company (old or new link): starting/unstarting or relinking the task is
+    -- what opens or re-pends them, so they refresh in the same transaction.
+    FOR x IN SELECT a.id FROM public.external_assignments a
+             WHERE a.state IN ('pending', 'open')
+               AND (a.task_id = NEW.id
+                    OR (a.task_id IS NULL
+                        AND a.party_id IN (NEW.external_party_id, OLD.external_party_id)
+                        AND EXISTS (SELECT 1 FROM public.procurement_records pr
+                                    WHERE pr.id = a.procurement_record_id
+                                      AND pr.site_id IN (NEW.site_id, OLD.site_id)))) LOOP
       PERFORM public.external_assignment_refresh(x, 'task ' || NEW.state::text);
     END LOOP;
   ELSIF TG_TABLE_NAME = 'procurement_records' THEN
@@ -492,10 +536,10 @@ BEGIN
   RETURN NULL;
 END $$;
 DROP TRIGGER IF EXISTS z_external_task_lifecycle ON task_instances;
-CREATE TRIGGER z_external_task_lifecycle AFTER UPDATE OF state, actual_start ON task_instances
+CREATE TRIGGER z_external_task_lifecycle AFTER UPDATE OF state, actual_start, external_party_id, site_id ON task_instances
   FOR EACH ROW EXECUTE FUNCTION external_lifecycle_trigger();
 DROP TRIGGER IF EXISTS z_external_order_lifecycle ON procurement_records;
-CREATE TRIGGER z_external_order_lifecycle AFTER UPDATE OF order_status ON procurement_records
+CREATE TRIGGER z_external_order_lifecycle AFTER UPDATE OF order_status, site_id, party_id, team_id ON procurement_records
   FOR EACH ROW EXECUTE FUNCTION external_lifecycle_trigger();
 DROP TRIGGER IF EXISTS z_external_party_lifecycle ON external_parties;
 CREATE TRIGGER z_external_party_lifecycle AFTER UPDATE OF is_active ON external_parties
@@ -761,6 +805,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
     'order_status', (SELECT pr.order_status FROM public.procurement_records pr WHERE pr.id = a.procurement_record_id),
     'task_state', (SELECT t.state::text FROM public.task_instances t WHERE t.id = a.task_id),
     'task_actual_start', (SELECT t.actual_start FROM public.task_instances t WHERE t.id = a.task_id),
+    'work_started', public.external_assignment_work_started(a.id),
     'state', a.state, 'valid_from', a.valid_from, 'valid_to', a.valid_to,
     'opened_at', a.opened_at, 'locked_at', a.locked_at, 'lock_reason', a.lock_reason,
     'created_at', a.created_at)
@@ -785,6 +830,9 @@ END $$;
 
 -- Assign a task and/or its PO/WO order. The party must own both: task.external_party_id (or
 -- the order team party) and order.party_id (or its team party) must be the identity company.
+-- Creating the assignment never opens access by itself: external_assignment_refresh opens it
+-- only once work actually started, so an order-only assignment on a live PO/WO with no
+-- started task is created pending and stays invisible to the external user.
 CREATE OR REPLACE FUNCTION external_gateway_assignment_create(p_user uuid, p_task uuid, p_order uuid,
   p_days integer, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -972,6 +1020,7 @@ BEGIN
       'external_gateway_guarded()', 'external_role_guard()', 'external_profile_guard()',
       'external_assignment_guard()', 'external_assignment_child_guard()', 'external_target_guard()',
       'external_mfa_guard()', 'external_order_dead(text)', 'external_task_openable(uuid)',
+      'external_assignment_work_started(uuid)',
       'external_assignment_refresh(uuid,text)', 'external_lifecycle_trigger()',
       'external_invitation_accepted()', 'external_gateway_require_admin()',
       'external_gateway_state()', 'external_gateway_set_setting(boolean,integer,integer,integer,text,integer)',

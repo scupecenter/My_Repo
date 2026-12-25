@@ -15,7 +15,8 @@ import { Actor, actor, makeSite, makeTask, plainAdmin } from './wf-helpers';
  * capped at data_entry level entry with can_hold_matrix_levels=false and no internal team_lead
  * capability, SUPPLIER_VIEWER is read-only, external_assignments is the only isolation source,
  * the route guard is default-deny, invitations are short and HMAC-signed with MFA enforced,
- * assignments open after work actually started and lock on PO/WO close/suspend/cancel.
+ * assignments open only after work actually started (a live PO/WO alone never opens
+ * access) and lock on PO/WO close/suspend/cancel.
  */
 let app: NestExpressApplication;
 let db: PgClient;
@@ -196,6 +197,70 @@ describe('isolation: external_assignments is the only source', () => {
       `SELECT state, lock_reason FROM external_assignments WHERE id = $1`, [made.body.id]))[0]!;
     expect(row.state).toBe('locked');
     expect(row.lock_reason).toContain('order_closed_suspended_or_cancelled');
+  });
+
+  it('a live PO/WO alone never opens access: a task must actually start first', async () => {
+    await enable();
+    const mine = await party();
+    const other = await party();
+    const u = await acceptedUser(mine, 'contractor');
+    const site = await makeSite(db, 5);
+    const orderId = (await db.query(
+      `INSERT INTO procurement_records (site_id, region_id, scope, delivery, po_wo_no, party_id, order_status)
+       VALUES ($1, $2, 'CW', 'Outsourced', $3, $4, 'In Progress') RETURNING id`,
+      [site.id, site.region, `WO-${uniq()}`, mine])).rows[0].id as string;
+
+    // Order-only assignment on a live PO/WO, no task at all: pending, invisible, no access.
+    const made = await admin.api.call('post', '/external-gateway/assignments',
+      { user_id: u.id, procurement_record_id: orderId, reason: REASON });
+    expect(made.status).toBe(201);
+    expect(made.body).toMatchObject({ state: 'pending', work_started: false, task_id: null });
+    expect((await u.api.call('get', '/external-gateway/me/tasks')).body.items).toHaveLength(0);
+
+    // A started task of another company on the same site does not open it (isolation).
+    const foreign = await makeTask(db, site, 'B1', 'open');
+    await db.query(`UPDATE task_instances SET external_party_id = $1, actual_start = CURRENT_DATE WHERE id = $2`, [other, foreign]);
+    expect((await u.api.call('get', '/external-gateway/me/tasks')).body.items).toHaveLength(0);
+
+    // A started task of the same company on a different site does not open it either.
+    const elsewhere = await makeSite(db, 5);
+    const far = await makeTask(db, elsewhere, 'B2', 'open');
+    await db.query(`UPDATE task_instances SET external_party_id = $1, actual_start = CURRENT_DATE WHERE id = $2`, [mine, far]);
+    expect((await u.api.call('get', '/external-gateway/me/tasks')).body.items).toHaveLength(0);
+
+    // The company's own task on the order site exists but has not actually started: still shut.
+    const taskId = await makeTask(db, site, 'B3', 'open');
+    await db.query(`UPDATE task_instances SET external_party_id = $1 WHERE id = $2`, [mine, taskId]);
+    expect((await u.api.call('get', '/external-gateway/me/tasks')).body.items).toHaveLength(0);
+    const pending = (await q<{ state: string }>(db, `SELECT state FROM external_assignments WHERE id = $1`, [made.body.id]))[0]!;
+    expect(pending.state).toBe('pending');
+
+    // Work actually starts on that task: the order assignment opens by itself.
+    await db.query(`UPDATE task_instances SET actual_start = CURRENT_DATE WHERE id = $1`, [taskId]);
+    const opened = (await q<{ state: string }>(db, `SELECT state FROM external_assignments WHERE id = $1`, [made.body.id]))[0]!;
+    expect(opened.state).toBe('open');
+    const list = await u.api.call('get', '/external-gateway/me/tasks');
+    expect(list.body.items).toHaveLength(1);
+    expect(list.body.items[0]).toMatchObject({ procurement_record_id: orderId, state: 'open' });
+
+    // The actual start is withdrawn: access closes back to pending at once, nothing stays open.
+    await db.query(`UPDATE task_instances SET actual_start = NULL WHERE id = $1`, [taskId]);
+    const repended = (await q<{ state: string }>(db, `SELECT state FROM external_assignments WHERE id = $1`, [made.body.id]))[0]!;
+    expect(repended.state).toBe('pending');
+    expect((await u.api.call('get', '/external-gateway/me/tasks')).body.items).toHaveLength(0);
+
+    // Work starts again, then the PO/WO is suspended: locked, and a revived order plus a
+    // started task never reopen a locked assignment.
+    await db.query(`UPDATE task_instances SET actual_start = CURRENT_DATE WHERE id = $1`, [taskId]);
+    expect((await u.api.call('get', '/external-gateway/me/tasks')).body.items).toHaveLength(1);
+    await db.query(`UPDATE procurement_records SET order_status = 'Suspended' WHERE id = $1`, [orderId]);
+    expect((await u.api.call('get', '/external-gateway/me/tasks')).body.items).toHaveLength(0);
+    await db.query(`UPDATE procurement_records SET order_status = 'In Progress' WHERE id = $1`, [orderId]);
+    expect((await u.api.call('get', '/external-gateway/me/tasks')).body.items).toHaveLength(0);
+    const locked = (await q<{ state: string; lock_reason: string }>(db,
+      `SELECT state, lock_reason FROM external_assignments WHERE id = $1`, [made.body.id]))[0]!;
+    expect(locked.state).toBe('locked');
+    expect(locked.lock_reason).toContain('order_closed_suspended_or_cancelled');
   });
 
   it('a supplier viewer reads only: no submit, no internal route at all', async () => {
