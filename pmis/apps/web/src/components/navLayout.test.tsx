@@ -29,8 +29,16 @@ describe('the layout model (lib/navLayout)', () => {
     expect(d.headings[0]!.children).toEqual(['dashboard', 'pmo_dashboards', 'steering_committee', 'pmo_command_center']); // Steering Committee prominent in Dashboard, above PMO
     expect(d.headings[1]).toMatchObject({ name_en: 'Projects', name_ar: 'المشاريع', children: ['portfolios', 'sites'] }); // Site Hub under the project, never PMO; Dismantle is a Site Hub sub-menu, not a screen key
     const regs = d.headings[2]!.children;
-    expect(regs.slice(0, 2)).toEqual(['workload', 'pmo']);
+    // Coding 2: all 45 operational registers fold into the 4 category sub-headings; none sits at the top level.
+    expect(regs.every((c) => typeof c !== 'string')).toBe(true);
+    const cats = regs as { id: string; children: string[] }[];
+    expect(cats.map((c) => [c.id, c.children.length])).toEqual([['reg_quality', 11], ['reg_procurement', 10], ['reg_engineering', 12], ['reg_risk', 12]]);
+    expect(cats.find((c) => c.id === 'reg_quality')!.children).toContain('staff_competencies');
+    expect(cats.find((c) => c.id === 'reg_engineering')!.children).toContain('field_assignments');
+    expect(cats.find((c) => c.id === 'reg_risk')!.children).toEqual(expect.arrayContaining(['pmo', 'workload', 'capacity', 'pmo_allocation']));
     const regKeys = regs.flatMap((c) => (typeof c === 'string' ? [c] : c.children));
+    expect(regKeys).toHaveLength(45);
+    expect(new Set(regKeys).size).toBe(45);
     for (const k of ['car_dispatcher', 'finance_hub', 'financial_advances', 'invoices']) expect(regKeys).toContain(k); // inside PMO registers, folded by category
     expect(d.headings[3]!.children).toEqual(['my_work', 'daily_plan', 'inbox', 'approvals', 'field', 'status_updates', 'absence', 'timesheet']);
     const comm = d.headings[4]!.children as { id: string; children: string[] }[];
@@ -113,8 +121,9 @@ describe('the layout model (lib/navLayout)', () => {
     l = dropOn(l, itemRef('gecol'), `end:${sub}`)!;
     expect(regs().children).not.toContain('gecol');
     expect(regs().children.at(-1)).toMatchObject({ children: ['gecol'] });
-    l = dropOn(l, itemRef('workload'), itemRef('pmo'))!; // the same list: takes the place of the target
-    expect(regs().children.slice(0, 2)).toEqual(['pmo', 'workload']);
+    l = dropOn(l, itemRef('workload'), itemRef('pmo'))!; // the same list (both folded in reg_risk): takes the place of the target
+    const risk = (regs().children as { id: string; children: string[] }[]).find((c) => c.id === 'reg_risk')!;
+    expect(risk.children.slice(risk.children.indexOf('workload'), risk.children.indexOf('workload') + 2)).toEqual(['workload', 'pmo']);
     l = dropOn(l, itemRef('data_hub'), itemRef('sites'))!; // another list: before the target
     expect(l.headings.find((h) => h.id === 'site_register')!.children).toEqual(['portfolios', 'data_hub', 'sites']); // no dismantle screen key: it is a Site Hub sub-menu
 
