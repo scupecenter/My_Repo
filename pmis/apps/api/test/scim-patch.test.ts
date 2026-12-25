@@ -2,18 +2,21 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
-import { adminApi, API, startApp, superDb } from './helpers';
+import { adminApi, API, releaseSsoSettingsLock, ssoSettingsLock, startApp, superDb } from './helpers';
 
 /** Migration 8109: SCIM PATCH deprovision/reactivate (the Entra form) and the M365 preset seeded off. */
 let app: NestExpressApplication;
 let db: Pg;
+let lock: Pg;
 beforeAll(async () => {
+  lock = await ssoSettingsLock();
   app = await startApp();
   db = await superDb();
 });
 afterAll(async () => {
   await app.close();
   await db.end();
+  await releaseSsoSettingsLock(lock);
 });
 
 const SECRET = 'test-scim-patch-secret-0123456789';
