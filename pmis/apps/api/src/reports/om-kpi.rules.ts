@@ -1,5 +1,5 @@
 /**
- * O&M KPI pack 6/8 (999720): the approved indicator formulas as pure
+ * O&M KPI pack 6/8 (999725): the approved indicator formulas as pure
  * functions, mirroring the one computation door om_kpi_json in SQL. The
  * Report Center run reads the SQL door (the single source of figures);
  * these rules pin the same arithmetic for unit tests and for any caller
@@ -8,7 +8,10 @@
  * bucket sizes) stay counts.
  *
  * Period is [from, to + 1 day); downtime and shift coverage are clipped to
- * the period and planned work never counts as downtime (both done in SQL).
+ * the period, approved maintenance (planned AND approved) is excluded and
+ * documented paused minutes are excluded from downtime and SLA clocks
+ * (all done in SQL). Owning-unit and custody filters apply in SQL under
+ * the membership-region scope and FORCE RLS.
  */
 export interface OmKpiRow {
   metric: string;
@@ -101,3 +104,13 @@ export const OM_KPI_METRICS = [
   'dlp_overdue_count',
   'oncall_ack_pct', 'oncall_ack_avg_minutes', 'oncall_coverage_pct',
 ] as const;
+
+/** Documented paused minutes excluded from a clock, floored at 0. */
+export function netMinutes(rawMinutes: number, documentedPausedMinutes: number): number {
+  return Math.max(rawMinutes - Math.max(documentedPausedMinutes, 0), 0);
+}
+
+/** Only planned work with an approval is excluded as approved maintenance. */
+export function isApprovedMaintenance(planned: boolean, approved: boolean): boolean {
+  return planned && approved;
+}

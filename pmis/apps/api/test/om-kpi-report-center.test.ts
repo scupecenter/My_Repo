@@ -7,20 +7,21 @@ import { DbService } from '../src/db/db.service';
 import { Prisma } from '../src/generated/prisma/client';
 import {
   avgMinutes, dlpAgingBuckets, dlpAvgAgeDays, mtbfHours, mttrHours,
-  OM_KPI_METRICS, oncallAckPct, oncallCoveragePct, slaPct, uptimePct,
+  isApprovedMaintenance, netMinutes, OM_KPI_METRICS, oncallAckPct,
+  oncallCoveragePct, slaPct, uptimePct,
 } from '../src/reports/om-kpi.rules';
 import { loggedIn, makeAdmin, startApp, superDb, type Api } from './helpers';
 
 /**
- * O&M KPI pack 6/8 (999720): Uptime/MTTR/MTBF/SLA response+resolution/DLP
+ * O&M KPI pack 6/8 (999725): Uptime/MTTR/MTBF/SLA response+resolution/DLP
  * aging/on-call as the om_kpi ready report inside the Report Center.
  * Arithmetic is pinned twice: the pure rules and the om_kpi_json door over
  * seeded NOC/ticket/on-call rows. Every ratio is NULL when N = 0. The
  * source tables are door tables: a direct application read is refused.
  */
 const sql = readFileSync(
-  resolve(__dirname, '../prisma/migrations/999720_om_kpi_report_center/migration.sql'), 'utf8');
-const mirror = readFileSync(resolve(__dirname, '../../../db/sql/999720_om_kpi_report_center.sql'), 'utf8');
+  resolve(__dirname, '../prisma/migrations/999725_om_kpi_report_center/migration.sql'), 'utf8');
+const mirror = readFileSync(resolve(__dirname, '../../../db/sql/999725_om_kpi_report_center.sql'), 'utf8');
 
 describe('om kpi formulas (pure rules)', () => {
   it('the Prisma copy is the same file as the db/sql mirror', () => {
@@ -30,6 +31,11 @@ describe('om kpi formulas (pure rules)', () => {
       expect(sql).toContain(`CREATE TABLE IF NOT EXISTS public.${t}`);
     }
     expect(sql).toContain('FORCE ROW LEVEL SECURITY');
+    expect(sql).toContain('approved_maintenance');
+    expect(sql).toContain('documented_paused_minutes');
+    expect(sql).toContain('owning_unit');
+    expect(sql).toContain('custody_holder');
+    expect(sql).not.toContain('tenant' + '_id');
   });
 
   it('uptime/mttr/mtbf arithmetic over a 31-day period', () => {
@@ -50,6 +56,15 @@ describe('om kpi formulas (pure rules)', () => {
     expect(oncallCoveragePct(1440, 44640, 2)).toBe(3.2258);
   });
 
+  it('approved maintenance and documented paused exclusions', () => {
+    expect(isApprovedMaintenance(true, true)).toBe(true);
+    expect(isApprovedMaintenance(true, false)).toBe(false);
+    expect(isApprovedMaintenance(false, true)).toBe(false);
+    expect(netMinutes(180, 30)).toBe(150);
+    expect(netMinutes(20, 90)).toBe(0);
+    expect(netMinutes(20, -5)).toBe(20);
+  });
+
   it('every ratio/average is NULL when N = 0, never 0 or 100', () => {
     expect(uptimePct(0, 44640, 0)).toBeNull();
     expect(mttrHours([])).toBeNull();
@@ -63,7 +78,7 @@ describe('om kpi formulas (pure rules)', () => {
   });
 });
 
-describe('om kpi ready report in the Report Center (999720)', () => {
+describe('om kpi ready report in the Report Center (999725)', () => {
   let app: NestExpressApplication;
   let db: PgClient;
   const REGION = 97;
@@ -75,23 +90,29 @@ describe('om kpi ready report in the Report Center (999720)', () => {
     await db.query(`DELETE FROM om_noc_events WHERE source_ref LIKE 'om6-%'`);
     await db.query(`DELETE FROM om_tickets WHERE source_ref LIKE 'om6-%'`);
     await db.query(`DELETE FROM om_oncall_shifts WHERE source_ref LIKE 'om6-%'`);
-    // January 2020, region 97: 2 unplanned episodes (60 + 120 min) and one
-    // planned episode that must never count as downtime.
+    // January 2020, region 97: 2 unplanned episodes (60 + 120 min) in
+    // unit-a/custody-a and one approved-maintenance episode that must
+    // never count as downtime. A planned-but-unapproved episode in
+    // unit-b (documented paused 30 of 90 min) counts only unfiltered.
     await db.query(
-      `INSERT INTO om_noc_events (source_ref, region_id, severity, planned, started_at, restored_at) VALUES
-       ('om6-n1', $1, 'critical', false, '2020-01-10T00:00:00Z', '2020-01-10T01:00:00Z'),
-       ('om6-n2', $1, 'high', false, '2020-01-20T00:00:00Z', '2020-01-20T02:00:00Z'),
-       ('om6-n3', $1, 'low', true, '2020-01-05T00:00:00Z', '2020-01-06T00:00:00Z')`, [REGION]);
+      `INSERT INTO om_noc_events (source_ref, region_id, severity, planned, approved_maintenance,
+                                  documented_paused_minutes, owning_unit, custody_holder,
+                                  started_at, restored_at) VALUES
+       ('om6-n1', $1, 'critical', false, false, 0, 'unit-a', 'custody-a', '2020-01-10T00:00:00Z', '2020-01-10T01:00:00Z'),
+       ('om6-n2', $1, 'high', false, false, 0, 'unit-a', 'custody-a', '2020-01-20T00:00:00Z', '2020-01-20T02:00:00Z'),
+       ('om6-n3', $1, 'low', true, true, 0, 'unit-a', 'custody-a', '2020-01-05T00:00:00Z', '2020-01-06T00:00:00Z'),
+       ('om6-n4', $1, 'low', true, false, 30, 'unit-b', 'custody-b', '2020-01-06T00:00:00Z', '2020-01-06T01:30:00Z')`, [REGION]);
     await db.query(
-      `INSERT INTO om_tickets (source_ref, region_id, severity, status, dlp, opened_at, first_response_at, resolved_at, dlp_due_at) VALUES
-       ('om6-t1', $1, 'critical', 'resolved', false, '2020-01-10T00:00:00Z', '2020-01-10T00:20:00Z', '2020-01-10T05:00:00Z', NULL),
-       ('om6-t2', $1, 'high', 'resolved', false, '2020-01-11T00:00:00Z', '2020-01-11T01:30:00Z', '2020-01-11T06:40:00Z', NULL),
-       ('om6-d1', $1, 'medium', 'open', true, '2019-12-22T00:00:00Z', NULL, NULL, NULL),
-       ('om6-d2', $1, 'medium', 'open', true, '2019-09-01T00:00:00Z', NULL, NULL, '2020-01-01T00:00:00Z')`, [REGION]);
+      `INSERT INTO om_tickets (source_ref, region_id, severity, status, dlp, documented_paused_minutes,
+                               owning_unit, custody_holder, opened_at, first_response_at, resolved_at, dlp_due_at) VALUES
+       ('om6-t1', $1, 'critical', 'resolved', false, 0, 'unit-a', 'custody-a', '2020-01-10T00:00:00Z', '2020-01-10T00:20:00Z', '2020-01-10T05:00:00Z', NULL),
+       ('om6-t2', $1, 'high', 'resolved', false, 0, 'unit-a', 'custody-a', '2020-01-11T00:00:00Z', '2020-01-11T01:30:00Z', '2020-01-11T06:40:00Z', NULL),
+       ('om6-d1', $1, 'medium', 'open', true, 0, 'unit-a', 'custody-a', '2019-12-22T00:00:00Z', NULL, NULL, NULL),
+       ('om6-d2', $1, 'medium', 'open', true, 0, 'unit-a', 'custody-a', '2019-09-01T00:00:00Z', NULL, NULL, '2020-01-01T00:00:00Z')`, [REGION]);
     await db.query(
-      `INSERT INTO om_oncall_shifts (source_ref, region_id, starts_at, ends_at, acknowledged_at) VALUES
-       ('om6-s1', $1, '2020-01-10T00:00:00Z', '2020-01-10T12:00:00Z', '2020-01-10T00:15:00Z'),
-       ('om6-s2', $1, '2020-01-11T00:00:00Z', '2020-01-11T12:00:00Z', NULL)`, [REGION]);
+      `INSERT INTO om_oncall_shifts (source_ref, region_id, owning_unit, custody_holder, starts_at, ends_at, acknowledged_at) VALUES
+       ('om6-s1', $1, 'unit-a', 'custody-a', '2020-01-10T00:00:00Z', '2020-01-10T12:00:00Z', '2020-01-10T00:15:00Z'),
+       ('om6-s2', $1, 'unit-a', 'custody-a', '2020-01-11T00:00:00Z', '2020-01-11T12:00:00Z', NULL)`, [REGION]);
     void refs;
   });
   afterAll(async () => {
@@ -118,8 +139,10 @@ describe('om kpi ready report in the Report Center (999720)', () => {
   it('runs with the approved formulas over NOC, ticket and on-call sources', async () => {
     const api = await adminApi();
     const run = await api.call('post', '/reports/ready/om_kpi/run',
-      { region_id: REGION, from: '2020-01-01', to: '2020-01-31' });
+      { region_id: REGION, from: '2020-01-01', to: '2020-01-31',
+        owning_unit: 'unit-a', custody_holder: 'custody-a' });
     expect(run.status, JSON.stringify(run.body)).toBe(200);
+    expect(run.body.params).toMatchObject({ owning_unit: 'unit-a', custody_holder: 'custody-a' });
     const rows = run.body.rows as { metric: string; value: number | null; n: number }[];
     expect(rows.map((r) => r.metric)).toEqual([...OM_KPI_METRICS]);
     const v = Object.fromEntries(rows.map((r) => [r.metric, r.value]));
@@ -132,6 +155,23 @@ describe('om kpi ready report in the Report Center (999720)', () => {
       dlp_overdue_count: 1,
       oncall_ack_pct: 50, oncall_ack_avg_minutes: 15, oncall_coverage_pct: 3.2258,
     });
+  });
+
+  it('unfiltered run counts planned-unapproved, net of documented paused; other unit does not leak into unit-a', async () => {
+    const api = await adminApi();
+    const all = await api.call('post', '/reports/ready/om_kpi/run',
+      { region_id: REGION, from: '2020-01-01', to: '2020-01-31' });
+    const av = Object.fromEntries((all.body.rows as { metric: string; value: number | null }[])
+      .map((r) => [r.metric, r.value]));
+    // 180 + (90 - 30 documented paused) = 240; approved maintenance excluded.
+    expect(av.downtime_minutes).toBe(240);
+    const b = await api.call('post', '/reports/ready/om_kpi/run',
+      { region_id: REGION, from: '2020-01-01', to: '2020-01-31', owning_unit: 'unit-b' });
+    const bv = Object.fromEntries((b.body.rows as { metric: string; value: number | null; n: number }[])
+      .map((r) => [r.metric, r.value]));
+    expect(bv.downtime_minutes).toBe(60);
+    expect(bv.sla_response_pct).toBeNull();
+    expect(bv.dlp_open_count).toBe(0);
   });
 
   it('returns NULL for every ratio when N = 0 (empty region)', async () => {

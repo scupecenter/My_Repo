@@ -1,4 +1,4 @@
-# O&M KPI report (pack 6/8, migration 999720)
+# O&M KPI report (pack 6/8, migration 999725)
 
 One ready report inside the Report Center — key `om_kpi`, group
 Operations and maintenance, source `om_kpi`. No parallel dashboard and no
@@ -22,7 +22,10 @@ grant, so a direct read is refused.
 ## Approved formulas
 
 Period is `[from, to + 1 day)`; downtime and shift coverage are clipped to
-the period; planned work never counts as downtime; cancelled tickets never
+the period; only approved maintenance (planned AND approved) is excluded
+from downtime — planned work without an approval still counts; documented
+paused minutes are excluded from downtime, MTTR, SLA clocks and DLP age;
+cancelled tickets never
 enter SLA. **Every ratio/average is NULL when its denominator N = 0** —
 never 0, never 100. Counts (the N itself, DLP bucket sizes) stay counts.
 
@@ -55,4 +58,8 @@ runs. The same arithmetic is pinned as pure functions in
 Dashboard view right + membership regions, exactly like the PMO metrics
 report: a restricted caller must name a region inside their scope and
 never receives an all-regions aggregate. The SQL door re-checks the
-session region set (`app.region_ids`) before computing.
+session region set (`app.region_ids`) before computing. Every source row
+carries `owning_unit` and `custody_holder`; the run filters on both
+(`owning_unit`, `custody_holder` in the Report Center and the API) under
+FORCE RLS. AI execution stays hard `can_execute=false`; this report is
+read-only and adds no AI door.

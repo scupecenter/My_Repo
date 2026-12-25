@@ -38,6 +38,10 @@ const runBody = z.object({
   from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   company_id: z.string().uuid().optional(),
+  // O&M KPI (999725): owning-unit and custody filters, applied in SQL
+  // under the membership-region scope; omitted = all the caller may see.
+  owning_unit: z.string().trim().min(1).max(120).optional(),
+  custody_holder: z.string().trim().min(1).max(120).optional(),
   group_by: z.enum(['state', 'region', 'record_type', 'site_code']).optional(),
   join: joinSchema.optional(),
   // 11710: visual-builder calculated fields (allow-listed tree, no free text)
@@ -586,7 +590,7 @@ export class ReportsService {
   private finish(def: ReportDef, p: z.infer<typeof runBody>, by: ReportBy, columns: Col[], rows: Item[], truncated: boolean): ReportRun {
     return {
       key: def.key, title_en: def.title_en, title_ar: def.title_ar, as_of: new Date().toISOString(), freshness: 'live',
-      params: { region_id: p.region_id ?? null, from: p.from ?? null, to: p.to ?? null, company_id: p.company_id ?? null, group_by: by },
+      params: { region_id: p.region_id ?? null, from: p.from ?? null, to: p.to ?? null, company_id: p.company_id ?? null, owning_unit: p.owning_unit ?? null, custody_holder: p.custody_holder ?? null, group_by: by },
       columns, rows, truncated, ...groupRows(columns, rows, by),
       layout: undefined as never, consistency: undefined as never,
     };
@@ -662,18 +666,18 @@ export class ReportsService {
   }
 
 
-  /** True once the O&M KPI engine (999720) has landed and Settings om.kpi enables it. */
+  /** True once the O&M KPI engine (999725) has landed and Settings om.kpi enables it. */
   private async omKpiReady(): Promise<boolean> {
     try {
       const r = await this.door.queryRows<{ ok: boolean }[]>`
-        SELECT (to_regprocedure('public.om_kpi_json(integer,date,date)') IS NOT NULL
+        SELECT (to_regprocedure('public.om_kpi_json(integer,date,date,text,text)') IS NOT NULL
           AND coalesce((public.om_kpi_settings() ->> 'enabled')::boolean, true)) AS ok`;
       return r[0]?.ok === true;
     } catch { return false; }
   }
 
   /**
-   * The O&M KPI pack 6/8 (999720): Uptime/MTTR/MTBF/SLA response+resolution/
+   * The O&M KPI pack 6/8 (999725): Uptime/MTTR/MTBF/SLA response+resolution/
    * DLP aging/on-call as one ready report inside the Report Center — no
    * parallel dashboard. Every figure is om_kpi_json, the one computation
    * door over the NOC event, ticket and on-call source tables; ratios are
@@ -685,7 +689,7 @@ export class ReportsService {
       throw problems.validation([{ path: '/key', code: 'invalid', message: 'The O&M KPI report is off in Settings > Reports > O&M KPI targets.' }]);
     }
     const out = await this.door.queryRows<{ r: { rows?: Item[] } }[]>(Prisma.sql`
-      SELECT om_kpi_json(${effectiveRegion}::int, ${p.from ?? null}::date, ${p.to ?? null}::date) AS r`);
+      SELECT om_kpi_json(${effectiveRegion}::int, ${p.from ?? null}::date, ${p.to ?? null}::date, ${p.owning_unit ?? null}::text, ${p.custody_holder ?? null}::text) AS r`);
     const items = out[0]?.r.rows ?? [];
     const columns: Col[] = [
       { code: 'metric', label_en: 'Metric', label_ar: 'المؤشر', kind: 'text' },
@@ -808,7 +812,7 @@ export class ReportsService {
     const list = [...groups.entries()].map(([k, n]) => ({ key: k, label: k, count: n, sums: {} as Record<string, number> })).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
     return {
       key: def.key, title_en: def.title_en, title_ar: def.title_ar, as_of: r.as_of, freshness: 'live',
-      params: { region_id: null, from: null, to: null, company_id: null, group_by: by },
+      params: { region_id: null, from: null, to: null, company_id: null, owning_unit: null, custody_holder: null, group_by: by },
       columns, rows, truncated: r.items.length > rows.length, groups: list, totals: { count: rows.length, sums: {} },
       chart: { type: 'bar', series: list.map((g) => ({ label: g.label, value: g.count })) },
       layout: undefined as never, consistency: undefined as never,

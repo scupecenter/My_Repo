@@ -26,7 +26,7 @@ export type JoinSpec = z.infer<typeof joinSchema>;
 type Col = { code: string; label_en: string; label_ar: string; kind: 'text' | 'number' | 'date' };
 export interface ReportRun {
   key: string; title_en: string; title_ar: string; as_of: string; freshness: 'live' | 'cached';
-  params: { region_id: number | null; from: string | null; to: string | null; company_id: string | null; group_by: ReportBy };
+  params: { region_id: number | null; from: string | null; to: string | null; company_id: string | null; owning_unit: string | null; custody_holder: string | null; group_by: ReportBy };
   columns: Col[]; rows: Record<string, unknown>[]; truncated: boolean;
   groups: { key: string; label: string; count: number; sums: Record<string, number> }[];
   totals: { count: number; sums: Record<string, number> };
