@@ -1502,7 +1502,19 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       ${JSON.stringify(storedPayload)}::jsonb, ${b.reason}::text) AS r`);
     // One provider-call path for the manual push and the scheduled tick alike:
     // SAP/Oracle go through their native adapter, never the generic POST /sync.
-    const error = await this.pushToProvider(system, cfg, ev, storedPayload);
+    // Jira keeps its carrier's generic sync POST (the scheduled tick uses the real REST
+    // push); ERP goes through the one native-aware provider path.
+    const error = system === 'jira'
+      ? (!cfg.secret || typeof cfg.config.base_url !== 'string'
+        ? 'integration is not fully configured'
+        : await postProviderSync(cfg.config, cfg.secret, {
+          system, entity_type: ev.entity_type, local_id: ev.local_id,
+          external_id: ev.external_id, external_key: ev.external_key, payload: storedPayload,
+          project_key: cfg.config.project_key,
+          ...(typeof storedPayload.issue_type === 'string' ? { issue_type: storedPayload.issue_type } : {}),
+          ...(typeof storedPayload.status === 'string' ? { status: storedPayload.status } : {}),
+        }))
+      : await this.pushToProvider(system, cfg, ev, storedPayload);
     const marked = await this.door(Prisma.sql`SELECT sync_event_mark(${ev.event_id as string}::uuid,
       ${error ? 'failed' : 'sent'}::text, ${error ?? 'pushed'}::text) AS r`);
     return { ...ev, ...marked };
