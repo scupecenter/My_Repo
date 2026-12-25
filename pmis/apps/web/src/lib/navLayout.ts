@@ -76,13 +76,35 @@ const REGISTER_CATEGORIES: { id: string; name_en: string; name_ar: string; keys:
 ];
 const sub = (id: string, name_en: string, name_ar: string, children: string[]): NavSub => ({ id, name_en, name_ar, icon: null, children });
 
+/**
+ * The 7 matrix-only register definitions (enabled=false in register_definitions:
+ * scope/stream rows of a parent register, site_creation, daily_plan). They exist
+ * for the responsibility Matrix only and are never operational registers, so they
+ * never appear in the operational register lists (this menu's registers heading
+ * or the API catalogues, which list enabled definitions only). daily_plan keeps
+ * its own My Work screen; that screen is not a register list entry.
+ */
+export const MATRIX_ONLY_REGISTER_KEYS: readonly string[] = [
+  'procurement_hlc', 'permits_hse_te', 'permits_hse_acq', 'permits_hse_om',
+  'quality_te', 'site_creation', 'daily_plan',
+];
+
+/**
+ * Readiness key decision (one key per layer, no duplicate): the screen/module
+ * key is `readiness` (permission catalogue, saved layouts, nav) and the one
+ * register it opens is `readiness_handover` (register_definitions). There is
+ * no `readiness_handover` screen key and no second readiness entry.
+ */
+export const READINESS_SCREEN_KEY = 'readiness';
+export const READINESS_REGISTER_KEY = 'readiness_handover';
+
 /** The layout of the code: the 7 unified headings with their screens. */
 export function defaultLayout(nav: readonly NavItem[] = NAV_SIDE): Layout {
   const has = (k: string) => nav.some((n) => n.key === k);
   const pick = (keys: string[]) => keys.filter(has);
   const group = (g: string) => nav.filter((n) => n.group === g).map((n) => n.key);
   const categorised = new Set(REGISTER_CATEGORIES.flatMap((c) => c.keys));
-  const registerRest = group('registers').filter((k) => !categorised.has(k) && !['inbox', 'approvals', 'pmo_command_center'].includes(k));
+  const registerRest = group('registers').filter((k) => !categorised.has(k) && !MATRIX_ONLY_REGISTER_KEYS.includes(k) && !['inbox', 'approvals', 'pmo_command_center'].includes(k));
   const head = (id: string, children: (string | NavSub)[]): NavHead => ({ id, name_en: groupName(id, en), name_ar: groupName(id, ar), icon: null, children });
   const headings: NavHead[] = [
     head('home', pick(['dashboard', 'pmo_dashboards', 'steering_committee', 'pmo_command_center'])),
@@ -100,7 +122,11 @@ export function defaultLayout(nav: readonly NavItem[] = NAV_SIDE): Layout {
   // Any screen the lists above did not place (a future carrier) joins its declared group, never dropped.
   const placed = new Set(headings.flatMap((h) => h.children.flatMap((c) => (typeof c === 'string' ? [c] : c.children))));
   const homeOf: Record<string, string> = { steering: 'home', notifications: 'connect', data: 'admin', library: 'admin', logs: 'admin' };
-  for (const n of nav) if (!placed.has(n.key)) (headings.find((h) => h.id === (homeOf[n.group] ?? n.group)) ?? headings[headings.length - 1]!).children.push(n.key);
+  for (const n of nav) {
+    if (placed.has(n.key)) continue;
+    if (n.group === 'registers' && MATRIX_ONLY_REGISTER_KEYS.includes(n.key)) continue; // matrix-only: never an operational register entry
+    (headings.find((h) => h.id === (homeOf[n.group] ?? n.group)) ?? headings[headings.length - 1]!).children.push(n.key);
+  }
   return { headings };
 }
 

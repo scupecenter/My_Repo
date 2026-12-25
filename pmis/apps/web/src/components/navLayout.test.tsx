@@ -6,7 +6,7 @@ import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { Shell } from '@/components/Shell';
 import {
-  addMain, addSub, defaultLayout, dropOn, headRef, itemRef, keyMove, NAV_SIDE, OTHER_ID, removeHeading, resolveLayout, type Layout,
+  addMain, addSub, defaultLayout, dropOn, headRef, itemRef, keyMove, MATRIX_ONLY_REGISTER_KEYS, NAV_SIDE, OTHER_ID, READINESS_REGISTER_KEY, READINESS_SCREEN_KEY, removeHeading, resolveLayout, type Layout,
 } from '@/lib/navLayout';
 import { db, save } from '@/mocks/db';
 import { cleanNavLayout } from '@/mocks/handlers.settings';
@@ -48,6 +48,37 @@ describe('the layout model (lib/navLayout)', () => {
     expect([...all].sort()).toEqual(NAV_SIDE.map((n) => n.key).sort());
 
     expect(resolveLayout(null)).toEqual(d);
+  });
+
+  it('negative: the 7 matrix-only definitions never appear in the operational register lists', () => {
+    expect(MATRIX_ONLY_REGISTER_KEYS).toHaveLength(7);
+    const d = defaultLayout();
+    const regs = d.headings.find((h) => h.id === 'registers')!;
+    const regKeys = regs.children.flatMap((c) => (typeof c === 'string' ? [c] : c.children));
+    for (const k of MATRIX_ONLY_REGISTER_KEYS) expect(regKeys).not.toContain(k);
+    // Even if a future carrier adds a screen for one, the registers heading refuses it.
+    const withMatrix = defaultLayout([...NAV_SIDE, { key: 'quality_te', to: '/registers/quality_te', icon: 'quality', group: 'registers' } as never]);
+    const keys2 = withMatrix.headings.find((h) => h.id === 'registers')!.children
+      .flatMap((c) => (typeof c === 'string' ? [c] : c.children));
+    expect(keys2).not.toContain('quality_te');
+  });
+
+  it('readiness is one screen key opening the one readiness_handover register, no duplicate', () => {
+    const entries = NAV_SIDE.filter((n) => n.key === READINESS_SCREEN_KEY || n.key === READINESS_REGISTER_KEY);
+    expect(entries).toHaveLength(1);
+    expect(entries[0]!.key).toBe('readiness');
+    expect(entries[0]!.to).toBe('/registers/readiness_handover');
+    const d = defaultLayout();
+    const all = d.headings.flatMap((h) => h.children.flatMap((c) => (typeof c === 'string' ? [c] : c.children)));
+    expect(all.filter((k) => k === 'readiness')).toHaveLength(1);
+    expect(all).not.toContain('readiness_handover');
+  });
+
+  it('DEFERRED declarations are formal: AI names, register effects, manual link_triggers', () => {
+    const doc = readFileSync(path(process.cwd(), '../../docs/changelog-fragments/2026-12-25-deferred-declarations.md'), 'utf8');
+    for (const s of ['DEFERRED', 'Impact Evaluation', 'Risk Review', 'Governance Memo',
+      'tenders -> contract', 'acceptance -> snag', 'warranty -> CWO', 'daily -> EVM',
+      'link_triggers', 'manual/suggestive', 'can_execute=false']) expect(doc).toContain(s);
   });
 
   it('the catalogue of the migration lists exactly the screens of the menu (so a saved layout is never refused for a real screen)', () => {
