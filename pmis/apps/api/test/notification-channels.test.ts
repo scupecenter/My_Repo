@@ -378,10 +378,11 @@ describe("quiet-time summary and channel digest (contract 0.15.9652, one store 4
       await notify(single.id, "alone");
       await app.get(OutboundService).processQueue();                                               // quiet: all held
       expect((await dRows(u.id)).length).toBe(3);
-      expect(await tick()).toBe(0);                                                                  // switch off: nothing
+      await tick();                                                                                  // switch off: nothing for u (tick counts every user)
+      expect(await mineRows(u.id)).toHaveLength(0);
       await db.query(`UPDATE notification_user_prefs SET snooze_until = NULL WHERE user_id IN ($1, $2)`, [u.id, single.id]);
       expect((await qs({ quiet_summary: true })).status).toBe(200);
-      expect(await tick()).toBe(1);                                                                  // u only: one held notice is not merged
+      expect(await tick()).toBeGreaterThanOrEqual(1);                                               // u merged (tick counts every user in the shared suite db)
       const s = await mineRows(u.id);
       expect(s).toHaveLength(1);
       expect(s[0]).toMatchObject({ link: "/notifications" });
@@ -390,7 +391,8 @@ describe("quiet-time summary and channel digest (contract 0.15.9652, one store 4
       expect(d.filter((x) => x.status === "blocked").map((x) => x.event).sort()).toEqual(["task_assigned", "task_assigned", "task_rejected"]);
       expect(d.filter((x) => x.event === "quiet_summary" && x.status === "queued")).toHaveLength(1);   // the summary goes out once on the channel
       expect(await mineRows(single.id)).toHaveLength(0);
-      expect(await tick()).toBe(0);                                                                  // once
+      await tick();                                                                                  // once: no second summary for u
+      expect(await mineRows(u.id)).toHaveLength(1);
       expect((await qs({ quiet_summary: false })).status).toBe(200);
       expect((await db.query(`SELECT 1 FROM audit_log WHERE action = 'notification_quiet_summary_update'`)).rowCount).toBeGreaterThan(0);
     } finally {
@@ -408,10 +410,12 @@ describe("quiet-time summary and channel digest (contract 0.15.9652, one store 4
       if (m.body.enabled !== true) await admin.call("put", `${B}/enabled`, { reason: "test master", enabled: true }, { "If-Match": `"${m.body.version}"` });
       const n = await notify(u.id, "Daily digest for 2031-01-01", "daily_digest");
       expect((await dRows(u.id)).length).toBe(0);                                                    // digest kinds are not sent by the trigger
-      expect(await tick()).toBe(0);                                                                  // switch off
+      await tick();                                                                                  // switch off: nothing for u
+      expect((await dRows(u.id)).length).toBe(0);
       expect((await qs({ channel_digest: true, channel_digest_hour: 0, channel_digest_channels: ["whatsapp", "sms"] })).status).toBe(200);
-      expect(await tick()).toBe(1);
-      expect(await tick()).toBe(0);                                                                  // once
+      expect(await tick()).toBeGreaterThanOrEqual(1);                                                // tick counts every user in the shared suite db
+      await tick();
+      expect((await dRows(u.id)).filter((x) => x.event === "daily_digest")).toHaveLength(1);         // own digest sent once
       expect((await dRows(u.id))[0]).toMatchObject({ event: "daily_digest", status: "queued" });
       void n;
     } finally {
@@ -436,13 +440,14 @@ describe("quiet-time summary and channel digest (contract 0.15.9652, one store 4
       await ago("task_rejected", 3);
       await ago("security_alert", 3);                                                                // mandatory: never counted
       await ago("task_assigned", 0.5);                                                               // after quiet time ended: not counted
-      expect(await tick()).toBe(1);
+      expect(await tick()).toBeGreaterThanOrEqual(1);                                                // tick counts every user in the shared suite db
       const s = await mineRows(u.id);
       expect(s).toHaveLength(1);
       expect(s[0]!.title).toBe("While you were away: 2");
       expect(s[0]).toMatchObject({ link: "/notifications" });
       expect((await db.query(`SELECT read_at FROM notifications WHERE id = $1`, [a])).rows[0].read_at).toBeNull();
-      expect(await tick()).toBe(0);                                                                  // once
+      await tick();                                                                                  // once: no second summary for u
+      expect(await mineRows(u.id)).toHaveLength(1);
     } finally {
       await qs({ quiet_summary: false });
     }
