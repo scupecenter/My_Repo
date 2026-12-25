@@ -58,7 +58,7 @@
 -- outbox dedupe), steering_committees formation on package approval
 -- with members carried from the plc22 committee, and the WBS
 -- dictionary-on-publish guard. The payment-milestone half of #4451 is
--- folded into survivor #4452 (999994), which carries the identical
+-- folded into survivor #4452 (999997), which carries the identical
 -- settings seed/reader and readiness/emit definitions.
 
 CREATE OR REPLACE FUNCTION public.project_initiation_orchestrate(p_project uuid)
@@ -343,7 +343,7 @@ INSERT INTO public.settings_registry
    '{"enabled": false, "require_plc_package": true, "require_initiation_plans": true, "initiation_plan_domains": ["risk", "resource", "quality", "communications"], "require_wbs": true, "require_wbs_dictionary": true, "require_stage_gates": true, "stage_gate_keys": ["idea", "business_case", "plan"], "require_steering": true, "payment_milestone": {"enabled": true, "require_po": true, "require_ipc": true, "require_approval": true, "weight_group": null}, "can_execute": false}'::jsonb,
    'admin_save_setting', '/settings/approval-limits',
    'Project establishment orchestration and payment milestones (folded from duplicate #4451 into survivors #4450/#4452): the PLC -> initiation plans -> WBS -> stage gates -> steering chain enforced at activation, and PO/IPC-linked payment milestones with optional computational weight. Off by default.',
-   'settings registry project orchestration key (999715/999994)', now(), ARRAY['global'],
+   'settings registry project orchestration key (999715/999997)', now(), ARRAY['global'],
    '{"required_keys":["enabled","require_plc_package","require_initiation_plans","require_wbs","require_stage_gates","require_steering","payment_milestone","can_execute"]}'::jsonb,
    '{"control":"json","section":"pmo/governance","label_en":"Project orchestration & payment milestones","label_ar":"تنسيق تأسيس المشروع ومراحل الدفع","order":104}'::jsonb,
    '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb,
@@ -618,7 +618,7 @@ CREATE TRIGGER stage_gate_decisions_orchestration_event
 
 -- Guard: WBS dictionary on publish (folded #4451; the payment
 -- pay/close guard half lives in survivor #4452, whose identical guard
--- definition in 999994 carries both).
+-- definition in 999997 carries both).
 CREATE OR REPLACE FUNCTION public.pmo_wbs_node_orchestration_guard() RETURNS trigger
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE st jsonb := public.project_orchestration_settings(); v jsonb;
