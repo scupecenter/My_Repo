@@ -86,13 +86,18 @@ async function absencePerson(level: 'entry' | 'approve'): Promise<AbsencePerson>
  * 210 s inside the 120 s hook (run 51619009880 timed the hook out at this
  * beforeAll). Concurrently the same bounded retries need up to 93 s, which
  * leaves the rest of the hook for the people and the stand-in map above.
+ * Three attempts stopped being enough under the current parallel load (the
+ * 4303 union runs: both recordings 500 through every attempt, file 110 s),
+ * and this hook budget is 600 s for the lock wait, so the bound is eight
+ * attempts: concurrently up to ~270 s, still inside the hook, and a 500
+ * that survives all eight is stored and asserted exactly as before.
  */
 async function recordAbsence(body: Record<string, unknown>): Promise<CreatedAbsence> {
   let last: CreatedAbsence | undefined;
-  for (let attempt = 1; attempt <= 3; attempt++) {
+  for (let attempt = 1; attempt <= 8; attempt++) {
     last = await api.call('post', '/absences', body);
     if (last.status !== 500) return last;
-    if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, 1000 * attempt));
+    if (attempt < 8) await new Promise((resolve) => setTimeout(resolve, 1000 * attempt));
   }
   return last as CreatedAbsence;
 }

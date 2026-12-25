@@ -77,9 +77,11 @@ describe('approval engine (9920)', () => {
     // approval_escalation is seeded OFF since 99972 (fail-closed like the
     // other three loops: activation only through the loop-activation
     // screen 99984, with approvals.engine as the second lock).
+    // jira_sync is the exception (9625): ON at minutes cadence, because the loop does
+    // nothing while the Jira integration itself is off (one activation decision).
     const off = (await db.query(
       "SELECT code FROM job_registry WHERE code IN ('pmo_ticks','approval_escalation','pmo_report_schedules','ext_sync','jira_sync') AND is_active = false ORDER BY code")).rows.map((r: { code: string }) => r.code);
-    expect(off).toEqual(['approval_escalation', 'ext_sync', 'jira_sync', 'pmo_report_schedules', 'pmo_ticks']);
+    expect(off).toEqual(['approval_escalation', 'ext_sync', 'pmo_report_schedules', 'pmo_ticks']);
     const seeded = (await db.query(
       "SELECT is_active FROM job_registry WHERE code = 'approval_escalation'")).rows[0];
     expect(seeded.is_active).toBe(false);
