@@ -37,6 +37,10 @@ test('the queue is not flushed after suspension or a PO/WO end', () => {
   assert.deepEqual(portalFlushDecision({ ...base, identity: null }), { allowed: false, reason: 'not_a_member' });
   assert.deepEqual(portalFlushDecision({ ...base, switches: { ...switches, enabled: false } }),
     { allowed: false, reason: 'portal_off' });
+  // Company membership alone never flushes: no live started assignment, no flush.
+  assert.deepEqual(portalFlushDecision({ ...base, hasActiveAssignment: false }),
+    { allowed: false, reason: 'no_active_assignment' });
+  assert.deepEqual(portalFlushDecision({ ...base, hasActiveAssignment: true }), { allowed: true });
 });
 
 test('held actions stay queued as attention with the reason, others untouched', () => {

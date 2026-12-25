@@ -15,8 +15,18 @@ Automation (notifications through the central NotificationCenter) follows
 
 ## Scope
 
-- **My tasks only**: `task_instances` whose `external_party_id` is the
-  member's company. Baseline is read-only in the portal.
+- **Assigned, actually-started tasks only**: `task_instances` whose
+  `external_party_id` is the member's company **and** that a live
+  `external_assignments` row of this user opens (carrier 1, 12708: the task
+  itself, or a live PO/WO order on the task site) **and** where work has
+  actually started (`actual_start` set in an open state; a live PO/WO alone
+  never opens access). Company membership alone shows nothing: a
+  same-company user with no assignment, or an assigned user before the
+  actual start, sees no task, document, proposal or related record, and
+  withdrawing the actual start or suspending/closing the PO/WO closes the
+  workspace again at once (`portal_task_visible` / `portal_order_visible`,
+  forced RLS with self policies as defence in depth). Baseline is
+  read-only in the portal.
 - **Date proposals**: actual/forecast dates are proposed, never written
   directly. They enter internal approval (Contractors or Procurement edit;
   a portal member never decides, no self-approval). Approval writes
@@ -31,15 +41,18 @@ Automation (notifications through the central NotificationCenter) follows
   unsuspended, unexpired, unrevoked, file clean), so a suspension kills live
   links at once and revokes them.
 - **Related records**: EntityRelated only (company anchor), classified as
-  PO/WO, delivery, invoice, contract, task, snag or register. PO/WO rows
-  carry the live 3-way match flags from FinanceControls (same logic, scoped
-  to the company's own orders).
+  PO/WO, delivery, invoice, contract, task, snag or register, then filtered
+  to the caller's visible scope (`portal_visible_scope`): only rows that
+  are, or link to, an assigned actually-started task/PO/WO of this user.
+  PO/WO rows carry the live 3-way match flags from FinanceControls (same
+  logic, scoped to the visible orders).
 - **Offline**: date proposals and document uploads may queue in the existing
   mobile sync queue. The queue is **not flushed** after the company/member
   is suspended or the named PO/WO has ended
-  (`POST /portal/offline/flush-check`, mirrored locally in connectmobile);
-  refused actions stay queued as attention with the reason, and every write
-  door re-checks server-side.
+  (`POST /portal/offline/flush-check`, mirrored locally in connectmobile),
+  or when no live assignment with work actually started covers the user or
+  the named PO/WO (`no_active_assignment`); refused actions stay queued as
+  attention with the reason, and every write door re-checks server-side.
 
 ## Verified live state (2026-12-24) and the IPC split
 
@@ -55,6 +68,9 @@ Automation (notifications through the central NotificationCenter) follows
 Carrier 1 (gateway: invitation/onboarding/login) writes the same
 `external_portal_members` table (or calls `portal_admin_set_member`) and the
 company suspension door; this carrier owns the workspace, approval queue,
-documents, related records and offline guard. Migration number 12730 must be
+documents, related records and offline guard. A member row alone opens
+nothing: the workspace also requires the active carrier 1 identity and a
+live started assignment, so a direct admin binding without them sees an
+empty workspace. Migration number 12730 must be
 re-checked against the reservation registry before merge and renumbered if
 taken.

@@ -7,8 +7,16 @@
 -- invitation/onboarding) writes the same membership table; this carrier owns
 -- the workspace only and duplicates no engine:
 --   tasks      = task_instances where external_party_id = the member's party
---                (their tasks only; baseline_date is read-only here and is
---                never written by a proposal or by its approval);
+--                AND the signed-in user holds a live external_assignments row
+--                (carrier 1, 12708) for that task, or for a live PO/WO order
+--                on the task site, AND work has actually started (the task
+--                actual_start is set in an open state; a live PO/WO alone
+--                never opens access, exactly as in 12708). Company
+--                membership alone shows nothing: a same-company user with
+--                no assignment, or before the actual start, sees no task,
+--                document, proposal or related record of the company.
+--                baseline_date is read-only here and is never written by a
+--                proposal or by its approval;
 --   dates      = actual/forecast proposals that enter internal approval and,
 --                when approved, write actual_start/actual_date and the
 --                forecast (planned_start/planned_date) only;
@@ -20,7 +28,8 @@
 --                store, pending_rescan quarantine blocks every download);
 --   related    = EntityRelated only (company anchor), classified in the API;
 --   offline    = the existing mobile queue; a flush is refused server-side
---                after the company is suspended or the PO/WO has ended.
+--                after the company is suspended, the PO/WO has ended, or
+--                no live started assignment covers the queued action.
 -- Everything is OFF until a System Admin activates it in Settings
 -- (contractors_portal.enabled and each feature switch default false).
 -- IPC/RFI/submittal have no register in the live catalogue (verified
@@ -251,6 +260,145 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   SELECT EXISTS (SELECT 1 FROM public.external_portal_members WHERE user_id = p_user)
 $$;
 
+-- ------------------------------------------------------------------ isolation (12708 gate, applied here)
+-- The one isolation predicate of the workspace, the same gate carrier 1
+-- applies in external_my_tasks: company + a live assignment of THIS user +
+-- work actually started. Membership of the company is never enough.
+--   * the external identity (12708) is active and bound to this party, so a
+--     portal-only binding with no identity, or a suspended identity whose
+--     member row was re-activated by hand, reaches nothing;
+--   * the assignment is this user's, for this party, pending/open (never
+--     locked/closed), inside its validity window, and
+--     external_assignment_work_started() holds (a task assignment needs its
+--     own task started; an order-only PO/WO assignment needs a started task
+--     of the same company on the order site -- a live PO/WO alone, with no
+--     task actually started, never opens access);
+--   * a named PO/WO order still belongs to this party (directly or through
+--     its team) and is not closed/suspended/cancelled
+--     (external_order_dead);
+--   * the task itself belongs to this party and has actually started
+--     (external_task_openable: actual_start set, open state), and it is the
+--     assigned task or, for an order-only assignment, a started task of the
+--     company on the order site.
+-- The predicate reads the live rows, so withdrawing the actual start,
+-- suspending the PO/WO or expiring the assignment closes the workspace at
+-- once even if the assignment state row has not been refreshed yet.
+CREATE OR REPLACE FUNCTION public.portal_task_visible(p_user uuid, p_party uuid, p_task uuid) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  -- grant-gate: internal isolation predicate of the portal doors and the
+  -- portal RLS policies; it answers only for the signed-in actor
+  -- (p_user must be app_actor()), so granting EXECUTE to the app role for
+  -- policy evaluation can never probe another user's assignments.
+  IF p_user IS DISTINCT FROM public.app_actor() THEN RETURN false; END IF;
+  RETURN EXISTS (
+    SELECT 1
+    FROM public.task_instances t
+    JOIN public.external_identities g
+      ON g.user_id = p_user AND g.party_id = p_party AND g.status = 'active'
+    JOIN public.external_assignments a
+      ON a.user_id = p_user AND a.party_id = p_party
+     AND a.state IN ('pending', 'open')
+     AND a.valid_from <= now() AND a.valid_to > now()
+     AND public.external_assignment_work_started(a.id)
+    LEFT JOIN public.procurement_records pr ON pr.id = a.procurement_record_id
+    LEFT JOIN public.external_teams et ON et.id = pr.team_id
+    WHERE t.id = p_task
+      AND t.external_party_id = p_party
+      AND public.external_task_openable(t.id)
+      AND (a.procurement_record_id IS NULL
+           OR (pr.id IS NOT NULL
+               AND coalesce(pr.party_id, et.party_id) = p_party
+               AND NOT public.external_order_dead(pr.order_status)))
+      AND (a.task_id = t.id
+           OR (a.task_id IS NULL AND pr.site_id = t.site_id)));
+END $$;
+
+-- The same gate for one PO/WO order: this user, this party, a live
+-- assignment naming the order, work actually started on it, the order
+-- still the party's and not closed/suspended/cancelled.
+CREATE OR REPLACE FUNCTION public.portal_order_visible(p_user uuid, p_party uuid, p_order uuid) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  -- grant-gate: internal isolation predicate of the portal doors and the
+  -- portal RLS policies; it answers only for the signed-in actor
+  -- (p_user must be app_actor()), so granting EXECUTE to the app role for
+  -- policy evaluation can never probe another user's assignments.
+  IF p_user IS DISTINCT FROM public.app_actor() THEN RETURN false; END IF;
+  RETURN EXISTS (
+    SELECT 1
+    FROM public.procurement_records pr
+    JOIN public.external_identities g
+      ON g.user_id = p_user AND g.party_id = p_party AND g.status = 'active'
+    JOIN public.external_assignments a
+      ON a.user_id = p_user AND a.party_id = p_party
+     AND a.procurement_record_id = pr.id
+     AND a.state IN ('pending', 'open')
+     AND a.valid_from <= now() AND a.valid_to > now()
+     AND public.external_assignment_work_started(a.id)
+    LEFT JOIN public.external_teams et ON et.id = pr.team_id
+    WHERE pr.id = p_order
+      AND coalesce(pr.party_id, et.party_id) = p_party
+      AND NOT public.external_order_dead(pr.order_status));
+END $$;
+
+-- The same gate for one document file, through its slot's task.
+CREATE OR REPLACE FUNCTION public.portal_file_visible(p_user uuid, p_party uuid, p_file uuid) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  -- grant-gate: internal isolation predicate of the portal download doors
+  -- and the portal RLS policies; it answers only for the signed-in actor
+  -- (p_user must be app_actor()).
+  IF p_user IS DISTINCT FROM public.app_actor() THEN RETURN false; END IF;
+  RETURN EXISTS (
+    SELECT 1 FROM public.document_files f
+    JOIN public.document_slots ds ON ds.id = f.slot_id
+    WHERE f.id = p_file AND f.withdrawn_at IS NULL
+      AND public.portal_task_visible(p_user, p_party, ds.task_id));
+END $$;
+
+-- The caller's visible scope, for the related-records read: only the tasks
+-- and PO/WO orders the isolation predicate above opens for this user.
+CREATE OR REPLACE FUNCTION public.portal_visible_scope() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE m public.external_portal_members := public.portal_require_member();
+BEGIN
+  -- grant-gate: an active member reads only their own visible task/order
+  -- ids (company + live assignment + work actually started); a member with
+  -- no such assignment gets two empty lists, never the company's records.
+  RETURN jsonb_build_object(
+    'task_ids', coalesce((SELECT jsonb_agg(t.id ORDER BY t.id)
+      FROM public.task_instances t
+      WHERE t.external_party_id = m.party_id
+        AND public.portal_task_visible(m.user_id, m.party_id, t.id)), '[]'::jsonb),
+    'order_ids', coalesce((SELECT jsonb_agg(DISTINCT a.procurement_record_id)
+      FROM public.external_assignments a
+      WHERE a.user_id = m.user_id AND a.party_id = m.party_id
+        AND a.procurement_record_id IS NOT NULL
+        AND public.portal_order_visible(m.user_id, m.party_id, a.procurement_record_id)), '[]'::jsonb));
+END $$;
+
+-- Defence in depth at the RLS layer, like the 12708 self policies: the app
+-- role holds no grant on these tables (revoked above, definer doors only),
+-- and if a future door ever reads as the app role, a row is visible only
+-- to its own user and only while the isolation predicate still opens its
+-- task/file. No policy is created for the companies/audit tables: they
+-- stay definer-only.
+DO $$
+DECLARE roles text;
+BEGIN
+  SELECT string_agg(quote_ident(rolname), ', ') INTO roles
+    FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app');
+  IF roles IS NOT NULL THEN
+    EXECUTE 'DROP POLICY IF EXISTS external_portal_members_self ON public.external_portal_members';
+    EXECUTE format('CREATE POLICY external_portal_members_self ON public.external_portal_members FOR SELECT TO %s USING (user_id = public.app_actor())', roles);
+    EXECUTE 'DROP POLICY IF EXISTS external_portal_proposals_self ON public.external_portal_date_proposals';
+    EXECUTE format('CREATE POLICY external_portal_proposals_self ON public.external_portal_date_proposals FOR SELECT TO %s USING (proposed_by = public.app_actor() AND public.portal_task_visible(public.app_actor(), party_id, task_id))', roles);
+    EXECUTE 'DROP POLICY IF EXISTS external_portal_links_self ON public.external_portal_download_links';
+    EXECUTE format('CREATE POLICY external_portal_links_self ON public.external_portal_download_links FOR SELECT TO %s USING (issued_to = public.app_actor() AND public.portal_file_visible(public.app_actor(), party_id, file_id))', roles);
+  END IF;
+END $$;
+
 -- ------------------------------------------------------------------ admin (internal)
 CREATE OR REPLACE FUNCTION public.portal_admin_set_member(p_user uuid, p_party uuid, p_role text, p_status text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -333,7 +481,10 @@ CREATE OR REPLACE FUNCTION public.portal_tasks() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE m public.external_portal_members := public.portal_require_member(); cap int;
 BEGIN
-  -- grant-gate: an active member reads only the tasks of their own company.
+  -- grant-gate: an active member reads only the started tasks their own
+  -- live assignment opens (company + assignment + actual work start); a
+  -- same-company member with no assignment, or before the work started,
+  -- reads an empty list, never the company's tasks.
   IF NOT coalesce((public.contractors_portal_cfg() ->> 'tasks_enabled')::boolean, false) THEN
     PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Portal tasks are switched off.'));
   END IF;
@@ -350,6 +501,7 @@ BEGIN
     JOIN public.task_definitions d ON d.id = t.task_def_id
     JOIN public.sites s ON s.id = t.site_id
     WHERE t.external_party_id = m.party_id
+      AND public.portal_task_visible(m.user_id, m.party_id, t.id)
     ORDER BY s.site_code, d.code
     LIMIT cap) q), '[]'::jsonb);
 END $$;
@@ -370,13 +522,16 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE m public.external_portal_members := public.portal_require_member();
         t public.task_instances; pr public.external_portal_date_proposals;
 BEGIN
-  -- grant-gate: an active member proposes actual/forecast dates for a task of
-  -- their own company only. The proposal never writes the task; baseline_date
+  -- grant-gate: an active member proposes actual/forecast dates only for a
+  -- task their own live assignment opens after work actually started
+  -- (portal_task_visible); any other task of the company answers not_found,
+  -- exactly like a foreign task. The proposal never writes the task; baseline_date
   -- is snapshotted for the approver and is never overwritten.
   IF NOT coalesce((public.contractors_portal_cfg() ->> 'date_proposals_enabled')::boolean, false) THEN
     PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Portal date proposals are switched off.'));
   END IF;
-  SELECT * INTO t FROM public.task_instances WHERE id = p_task AND external_party_id = m.party_id;
+  SELECT * INTO t FROM public.task_instances WHERE id = p_task AND external_party_id = m.party_id
+    AND public.portal_task_visible(m.user_id, m.party_id, id);
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
   INSERT INTO public.external_portal_date_proposals
     (task_id, party_id, proposed_by, actual_start, actual_date, forecast_start, forecast_date, note, baseline_date_snapshot)
@@ -395,9 +550,12 @@ CREATE OR REPLACE FUNCTION public.portal_my_proposals() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE m public.external_portal_members := public.portal_require_member();
 BEGIN
-  -- grant-gate: an active member reads their company's proposals.
+  -- grant-gate: an active member reads only their own proposals, and only
+  -- while the task is still opened for them by a live started assignment.
   RETURN coalesce((SELECT jsonb_agg(public.portal_proposal_json(p) ORDER BY p.created_at DESC)
-    FROM public.external_portal_date_proposals p WHERE p.party_id = m.party_id), '[]'::jsonb);
+    FROM public.external_portal_date_proposals p
+    WHERE p.party_id = m.party_id AND p.proposed_by = m.user_id
+      AND public.portal_task_visible(m.user_id, m.party_id, p.task_id)), '[]'::jsonb);
 END $$;
 
 CREATE OR REPLACE FUNCTION public.portal_admin_proposals(p_status text DEFAULT 'pending') RETURNS jsonb
@@ -468,14 +626,15 @@ CREATE OR REPLACE FUNCTION public.portal_task_documents(p_task uuid) RETURNS jso
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE m public.external_portal_members := public.portal_require_member();
 BEGIN
-  -- grant-gate: an active member reads the document slots/files of a task of
-  -- their own company, with version, sha256, EXIF capture date, GPS point and
+  -- grant-gate: an active member reads the document slots/files only of a
+  -- task their own live assignment opens after work actually started
+  -- (portal_task_visible), with version, sha256, EXIF capture date, GPS point and
   -- scan state. A quarantined (pending_rescan) or infected file is listed as
   -- such and can never be downloaded (storage gate + link redemption).
   IF NOT coalesce((public.contractors_portal_cfg() ->> 'documents_enabled')::boolean, false) THEN
     PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Portal documents are switched off.'));
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM public.task_instances WHERE id = p_task AND external_party_id = m.party_id) THEN
+  IF NOT public.portal_task_visible(m.user_id, m.party_id, p_task) THEN
     PERFORM public.wf_err('not_found');
   END IF;
   RETURN coalesce((SELECT jsonb_agg(slot ORDER BY slot ->> 'doc_code') FROM (
@@ -503,8 +662,9 @@ DECLARE m public.external_portal_members := public.portal_require_member();
         s public.document_slots; t public.task_instances; spec jsonb; grp uuid; ver int; cur int;
         maxf int; minf int; fid uuid; prev public.document_files; newstatus text; allowed text[]; ext text; sz bigint;
 BEGIN
-  -- grant-gate: an active member attaches a file to a slot of a task of their
-  -- own company. Bytes were already scanned/quarantined by StorageService.put
+  -- grant-gate: an active member attaches a file to a slot only of a task
+  -- their own live assignment opens after work actually started
+  -- (portal_task_visible). Bytes were already scanned/quarantined by StorageService.put
   -- (clamd before store); this door mirrors doc_attach_file's format/size/
   -- version/slot-status rules for the external holder doc_attach_file cannot
   -- see. Versions and sha256 live on document_files as everywhere else.
@@ -513,7 +673,8 @@ BEGIN
   END IF;
   SELECT * INTO s FROM public.document_slots WHERE id = p_slot FOR UPDATE;
   IF NOT FOUND OR s.task_id IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
-  SELECT * INTO t FROM public.task_instances WHERE id = s.task_id AND external_party_id = m.party_id;
+  SELECT * INTO t FROM public.task_instances WHERE id = s.task_id AND external_party_id = m.party_id
+    AND public.portal_task_visible(m.user_id, m.party_id, id);
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
   IF s.status::text IN ('in_review', 'not_required') OR (s.status::text = 'approved' AND s.inherited_at IS NULL) THEN
     PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'This slot is ' || s.status::text || ' and takes no new file.'));
@@ -567,7 +728,8 @@ DECLARE m public.external_portal_members := public.portal_require_member();
         ttl int; exp timestamptz; scan text;
 BEGIN
   -- grant-gate: an active member issues a short signed link for a clean file
-  -- of their own company's task. Only the token hash is stored.
+  -- only of a task their own live assignment opens after work actually
+  -- started (portal_task_visible). Only the token hash is stored.
   IF NOT coalesce((public.contractors_portal_cfg() ->> 'signed_links_enabled')::boolean, false)
      OR NOT coalesce((public.contractors_portal_cfg() ->> 'documents_enabled')::boolean, false) THEN
     PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Portal signed links are switched off.'));
@@ -580,7 +742,8 @@ BEGIN
     FROM public.document_files f
     JOIN public.document_slots ds ON ds.id = f.slot_id
     JOIN public.task_instances t ON t.id = ds.task_id AND t.external_party_id = m.party_id
-   WHERE f.id = p_file AND f.withdrawn_at IS NULL;
+   WHERE f.id = p_file AND f.withdrawn_at IS NULL
+     AND public.portal_task_visible(m.user_id, m.party_id, t.id);
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
   IF scan <> 'clean' THEN
     PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'The file waits for the virus scan and cannot be downloaded yet.'));
@@ -601,8 +764,10 @@ DECLARE m public.external_portal_members := public.portal_require_member();
 BEGIN
   -- grant-gate: redemption re-checks everything at use time: portal on,
   -- member active, company unsuspended (portal_require_member), link issued
-  -- to this account, unexpired, unrevoked, file still clean and still of
-  -- this company's task. A suspension therefore kills live links at once.
+  -- to this account, unexpired, unrevoked, file still clean and its task
+  -- still opened for this user by a live started assignment
+  -- (portal_task_visible). A suspension, a withdrawn actual start or a
+  -- suspended PO/WO therefore kills live links at once.
   IF NOT coalesce((public.contractors_portal_cfg() ->> 'signed_links_enabled')::boolean, false) THEN
     PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Portal signed links are switched off.'));
   END IF;
@@ -612,7 +777,8 @@ BEGIN
   SELECT f.* INTO f FROM public.document_files f
     JOIN public.document_slots ds ON ds.id = f.slot_id
     JOIN public.task_instances t ON t.id = ds.task_id AND t.external_party_id = m.party_id
-   WHERE f.id = l.file_id AND f.withdrawn_at IS NULL;
+   WHERE f.id = l.file_id AND f.withdrawn_at IS NULL
+     AND public.portal_task_visible(m.user_id, m.party_id, t.id);
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
   SELECT coalesce((SELECT scan_status FROM public.stored_object_meta WHERE storage_key = f.storage_key), 'legacy') INTO scan;
   IF scan <> 'clean' THEN
@@ -627,8 +793,10 @@ END $$;
 -- The mobile queue asks before it flushes; every write door re-checks the same
 -- rules, so a forged flush still fails. A queued action is refused (never
 -- silently dropped by the server) when the company/member is suspended, the
--- portal or offline switch is off, or the PO/WO it names has ended: the
--- procurement record's own end/valid date, else the party contract end.
+-- portal or offline switch is off, no live assignment with work actually
+-- started covers this user (or the PO/WO it names), or the PO/WO it names
+-- has ended: the procurement record's own end/valid date, else the party
+-- contract end.
 CREATE OR REPLACE FUNCTION public.portal_flush_guard(p_po_ref text DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE a uuid := public.app_actor(); m public.external_portal_members; c public.external_portal_companies;
@@ -645,6 +813,27 @@ BEGIN
   IF m.status <> 'active' THEN RETURN jsonb_build_object('allowed', false, 'reason', 'member_suspended'); END IF;
   SELECT * INTO c FROM public.external_portal_companies WHERE party_id = m.party_id;
   IF c.suspended_at IS NOT NULL THEN RETURN jsonb_build_object('allowed', false, 'reason', 'company_suspended'); END IF;
+  -- Company membership alone never flushes: a live assignment of this user
+  -- with work actually started must cover the queue, and the PO/WO the
+  -- action names when it names one (portal_order_visible).
+  IF NOT EXISTS (SELECT 1 FROM public.external_assignments a
+                  WHERE a.user_id = m.user_id AND a.party_id = m.party_id
+                    AND a.state IN ('pending', 'open')
+                    AND a.valid_from <= now() AND a.valid_to > now()
+                    AND public.external_assignment_work_started(a.id)
+                    AND EXISTS (SELECT 1 FROM public.external_identities g
+                                 WHERE g.user_id = m.user_id AND g.party_id = m.party_id
+                                   AND g.status = 'active')
+                    AND (a.procurement_record_id IS NULL
+                         OR public.portal_order_visible(m.user_id, m.party_id, a.procurement_record_id))) THEN
+    RETURN jsonb_build_object('allowed', false, 'reason', 'no_active_assignment');
+  END IF;
+  IF p_po_ref IS NOT NULL AND btrim(p_po_ref) <> ''
+     AND NOT EXISTS (SELECT 1 FROM public.procurement_records pr
+                      WHERE (pr.id::text = btrim(p_po_ref) OR pr.po_wo_no = btrim(p_po_ref))
+                        AND public.portal_order_visible(m.user_id, m.party_id, pr.id)) THEN
+    RETURN jsonb_build_object('allowed', false, 'reason', 'no_active_assignment');
+  END IF;
   IF p_po_ref IS NOT NULL AND btrim(p_po_ref) <> '' THEN
     SELECT max(coalesce(
              CASE WHEN r.data ->> 'valid_to' ~ '^\d{4}-\d{2}-\d{2}$' THEN (r.data ->> 'valid_to')::date END,
@@ -675,7 +864,7 @@ BEGIN
   FOREACH f IN ARRAY ARRAY[
     'contractors_portal_cfg()', 'contractors_portal_settings_json()', 'portal_me()', 'portal_member_of(uuid)',
     'portal_admin_set_member(uuid,uuid,text,text)', 'portal_admin_set_company_suspension(uuid,boolean,text)',
-    'portal_admin_members(uuid)', 'portal_tasks()', 'portal_propose_dates(uuid,jsonb)',
+    'portal_admin_members(uuid)', 'portal_tasks()', 'portal_visible_scope()', 'portal_propose_dates(uuid,jsonb)',
     'portal_my_proposals()', 'portal_admin_proposals(text)', 'portal_decide_proposal(uuid,boolean,text)',
     'portal_task_documents(uuid)', 'portal_doc_attach(uuid,jsonb)',
     'portal_issue_download_link(uuid,text)', 'portal_redeem_download_link(text)',
@@ -691,6 +880,18 @@ BEGIN
   FOREACH f IN ARRAY ARRAY['portal_require_member()', 'portal_proposal_json(public.external_portal_date_proposals)'] LOOP
     EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+  END LOOP;
+  -- Isolation predicates: EXECUTE for the app role only so the RLS self
+  -- policies above can evaluate; each predicate answers only for
+  -- app_actor() itself, never for another user.
+  FOREACH f IN ARRAY ARRAY['portal_task_visible(uuid,uuid,uuid)', 'portal_order_visible(uuid,uuid,uuid)',
+    'portal_file_visible(uuid,uuid,uuid)'] LOOP
+    EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app')) THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO %s', f,
+        (SELECT string_agg(quote_ident(rolname), ', ') FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app')));
+    END IF;
   END LOOP;
 END $$;
 

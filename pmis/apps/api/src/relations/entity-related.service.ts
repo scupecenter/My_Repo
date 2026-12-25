@@ -8,7 +8,7 @@ import { DbService } from '../db/db.service';
 import { affectedFlows, affectedTriggers, buildGroups, buildImpactPaths, clampImpactDepth, crossControlCard, ENTITY_KINDS, regionAllows, traceValue, unionRegions, type EntityKind, type ImpactFlow, type ImpactNode, type ImpactTrigger, type RawRow, type Regions, type RelatedGroup } from './entity-related.rules';
 
 const ROW_CAP = 200;
-type Row = { grp: string; register_key: string | null; record_type?: string | null; region_id: number | null; is_global: boolean | null; site_id: string | null; id: string; title: string | null; state: string | null; href: string | null };
+type Row = { grp: string; register_key: string | null; record_type?: string | null; region_id: number | null; is_global: boolean | null; site_id: string | null; id: string; title: string | null; state: string | null; href: string | null; task_id?: string | null; order_ref?: string | null };
 
 /**
  * 0.15.904: the records linked to a Site, Company, Task, Snag, Document or Warehouse item, read from the foreign keys that already exist (no table, no
@@ -72,17 +72,20 @@ export class EntityRelatedService {
   /**
    * 12730 (contractors/vendors portal): the related records of ONE company for
    * its own portal member. Same CONNECTIONS read as the internal company
-   * anchor, without the internal module/region gates: the party anchor itself
-   * is the scope (tasks/snags/records of this party only), and the caller
-   * (portal service) has already proven active membership of this party.
-   * Hrefs are stripped: internal screens are not portal destinations.
+   * anchor, without the internal module/region gates. The party anchor alone
+   * is NOT the scope: each row carries its task/order linkage and the caller
+   * (portal service) filters to the member's visible scope (live assignment
+   * + work actually started, portal_visible_scope) before anything is
+   * shown, so company membership alone reveals no record. Hrefs are
+   * stripped: internal screens are not portal destinations.
    */
-  async relatedForParty(partyId: string): Promise<{ group: string; register_key: string | null; record_type: string | null; id: string; title: string; state: string | null }[]> {
+  async relatedForParty(partyId: string): Promise<{ group: string; register_key: string | null; record_type: string | null; id: string; title: string; state: string | null; site_id: string | null; task_id: string | null; order_ref: string | null }[]> {
     if (!uuidSchema.safeParse(partyId).success) throw problems.notFound();
     const rows = await this.read('company', partyId, {});
     return rows.map((r) => ({
       group: r.grp, register_key: r.register_key, record_type: r.record_type ?? null,
       id: r.id, title: r.title ?? r.id, state: r.state,
+      site_id: r.site_id, task_id: r.task_id ?? null, order_ref: r.order_ref ?? null,
     }));
   }
 
@@ -211,15 +214,15 @@ export class EntityRelatedService {
 
   private async read(kind: EntityKind, id: string, a: { site_id?: string | null; task_id?: string | null }): Promise<Row[]> {
     const parts: Prisma.Sql[] = [];
-    const reg = (where: Prisma.Sql) => Prisma.sql`SELECT 'register' AS grp, r.register_key, r.record_type, r.region_id, r.is_global, r.site_id::text AS site_id, r.entity_id::text AS id,
+    const reg = (where: Prisma.Sql) => Prisma.sql`SELECT 'register' AS grp, r.register_key, r.record_type, r.region_id, r.is_global, r.site_id::text AS site_id, r.task_id::text AS task_id, coalesce(nullif(r.data ->> 'procurement_record_id', ''), nullif(r.data ->> 'procurement_order_id', '')) AS order_ref, r.entity_id::text AS id,
         coalesce(nullif(r.data ->> 'record_code', ''), nullif(r.data ->> 'title', ''), r.entity_id::text) AS title, r.state, '/registers/' || r.register_key || '?record=' || r.entity_id::text AS href
       FROM register_records r WHERE r.is_current AND ${where}`;
-    const tasks = (where: Prisma.Sql) => Prisma.sql`SELECT 'task' AS grp, NULL::text AS register_key, NULL::text AS record_type, t.region_id, false AS is_global, t.site_id::text AS site_id, t.id::text AS id,
+    const tasks = (where: Prisma.Sql) => Prisma.sql`SELECT 'task' AS grp, NULL::text AS register_key, NULL::text AS record_type, t.region_id, false AS is_global, t.site_id::text AS site_id, t.id::text AS task_id, NULL::text AS order_ref, t.id::text AS id,
         coalesce(d.code || ' ' || d.name_en, t.id::text) AS title, t.state::text AS state, '/sites/' || t.site_id::text || '?task=' || t.id::text AS href
       FROM task_instances t JOIN task_definitions d ON d.id = t.task_def_id WHERE ${where}`;
-    const snags = (where: Prisma.Sql) => Prisma.sql`SELECT 'snag' AS grp, NULL::text AS register_key, NULL::text AS record_type, s.region_id, false AS is_global, s.site_id::text AS site_id, s.id::text AS id,
+    const snags = (where: Prisma.Sql) => Prisma.sql`SELECT 'snag' AS grp, NULL::text AS register_key, NULL::text AS record_type, s.region_id, false AS is_global, s.site_id::text AS site_id, s.task_id::text AS task_id, NULL::text AS order_ref, s.id::text AS id,
         s.title, s.status::text AS state, '/sites/' || s.site_id::text || '?snag=' || s.id::text AS href FROM snags s WHERE ${where}`;
-    const docs = (where: Prisma.Sql) => Prisma.sql`SELECT 'document' AS grp, NULL::text AS register_key, NULL::text AS record_type, x.region_id, false AS is_global, x.site_id::text AS site_id, x.id::text AS id,
+    const docs = (where: Prisma.Sql) => Prisma.sql`SELECT 'document' AS grp, NULL::text AS register_key, NULL::text AS record_type, x.region_id, false AS is_global, x.site_id::text AS site_id, x.task_id::text AS task_id, NULL::text AS order_ref, x.id::text AS id,
         coalesce(dt.name_en, x.id::text) AS title, x.status::text AS state, '/sites/' || x.site_id::text || '?doc=' || x.id::text AS href
       FROM document_slots x JOIN document_types dt ON dt.id = x.doc_type_id WHERE ${where}`;
     // daily_plan is not a register_records register (own daily_plans/daily_plan_rows
