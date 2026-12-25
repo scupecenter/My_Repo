@@ -13,7 +13,7 @@ export interface paths {
         };
         /**
          * The ERP sync status
-         * @description 0.15.12316. FT-34. Needs the Settings screen (`admin.settings` view, 403 `action_forbidden` otherwise). Answers the applied direction, conflict policy, push/read path and method, auth type and field mapping; never the secret.
+         * @description 0.15.12316. FT-34. Needs the Settings screen (`admin.settings` view, 403 `action_forbidden` otherwise). Answers the applied direction, conflict policy, push/read path and method, auth type and field mapping; never the secret. Native adapters: `erp_provider: sap` speaks SAP S/4HANA OData (config `sap_client`, `sap_language`, `sap_odata_version` v2/v4, `sap_service_path`, `sap_entity_set`; protocol `sap_odata_v2`/`sap_odata_v4`) and `erp_provider: oracle` speaks Oracle Fusion REST (config `oracle_api_version`, `oracle_organization_code` required to enable, `oracle_resource`; protocol `oracle_fusion_rest`), never the generic POST /sync contract; `sync_mode` is `full` or `delta`. Status also answers `protocol`, `sync_mode`, the applied `native` settings and connector `health` (state off/not_configured/healthy/degraded/failing/unknown, last sync, last success, last error, consecutive failures). Enabling a native adapter requires a sealed credential (auth type `none` is refused).
          */
         get: operations["getErpSyncStatus"];
         put?: never;
@@ -54,8 +54,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Test the configured ERP connection (one read through the saved mapping, nothing stored)
-         * @description 0.15.12316. FT-34. Needs the Settings screen (`admin.settings` view, 403 `action_forbidden` otherwise). One read through the saved read path, method, auth and field mapping, before or after enabling; answers `ok`, the mapped item count and the first mapped item as `sample`.
+         * Test the configured ERP connection (provider-protocol probe plus one read, nothing stored)
+         * @description 0.15.12316. FT-34. Needs the Settings screen (`admin.settings` view, 403 `action_forbidden` otherwise). One read through the saved read path, method, auth and field mapping, before or after enabling; answers `ok`, the mapped item count and the first mapped item as `sample`. For the native SAP S/4HANA OData / Oracle Fusion REST adapters the test first probes the provider protocol itself (SAP OData `$metadata`, Oracle Fusion items page) with the sealed credential: a wrong secret answers 401/403 and the test fails with probe status `auth_failed`, and auth type `none` or a missing secret fails as `not_configured` without any anonymous call. The answer carries `protocol`, `sync_mode`, `probe` and per-check results.
          */
         post: operations["testErpSync"];
         delete?: never;
@@ -2668,7 +2668,9 @@ export interface paths {
          * Enable and configure one external integration (reason, audited)
          * @description 0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `kind` is `scim`, `esign`, `erp`, `jira`, `release`, `teams`, `slack`, `zoom` or `google_meet` (404 `not_found`
          *     otherwise). `enabled`, a `config` object for the kind (https URLs only), an optional `secret` (16 to 2000 characters; leaving it out keeps the
-         *     stored one, `clear_secret` true drops it) and `reason` (3 to 1000 characters).
+         *     stored one, `clear_secret` true drops it) and `reason` (3 to 1000 characters). For `jira`, enabling (or changing base_url, project_key or the
+         *     secret while enabled) additionally requires a sealed secret and a successful POST .../jira/test-connection-connection of exactly those values less than 10 minutes
+         *     earlier; otherwise 422 and nothing is saved.
          */
         put: operations["saveExternalIntegration"];
         post?: never;
@@ -2718,6 +2720,129 @@ export interface paths {
          *     1000 characters.
          */
         post: operations["pushExternalSyncLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/jira/sync-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The Jira sync runs and whether a tick is due
+         * @description 0.15.9625. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
+         */
+        get: operations["listJiraSyncRuns"];
+        put?: never;
+        /**
+         * Run one Jira sync pass now (reason, audited)
+         * @description 0.15.9625. System Admin (403 `action_forbidden` otherwise). Runs one sync pass on the stored direction and conflict policy; a pass already running answers with due false. `reason` 3 to 1000 characters.
+         */
+        post: operations["jiraSyncNow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/jira/webhook-registrations": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get: operations["listJiraWebhookRegistrations"];
+        put?: never;
+        post: operations["createJiraWebhookRegistration"];
+        delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/settings/integrations/external/jira/webhook-registrations/{id}": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get?: never; put?: never; post?: never;
+        delete: operations["deleteJiraWebhookRegistration"];
+        options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/integrations/jira/webhook": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get?: never; put?: never;
+        post: operations["jiraNativeWebhook"];
+        delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/settings/integrations/external/jira/test-connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test the Jira connection before activation (reason, audited)
+         * @description 0.15.9625. System Admin (403 `action_forbidden` otherwise). Tests the draft config/secret from the settings screen when given, else the stored ones, against the Jira project endpoint over pinned https with the public-address check. The secret is never returned; a provider failure answers 200 with ok false and the reason and revokes any earlier proof for that exact connection. A success stores a server-only activation proof bound to the tested base_url, project_key and secret for 10 minutes and answers activation_proof_expires_at; enabling Jira without such a fresh proof is refused. Missing base_url, project_key or secret is 422. `reason` 3 to 1000 characters.
+         */
+        post: operations["jiraTestConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/jira/connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete the Jira connection and wipe its secret (reason, audited)
+         * @description 0.15.9625. System Admin (403 `action_forbidden` otherwise). Disables Jira, empties its config and wipes the sealed secret in one audited save; sync links and run history stay as records. `reason` 3 to 1000 characters.
+         */
+        delete: operations["jiraDeleteConnection"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/jira/import-template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The system-generated Jira import template
+         * @description 0.15.9625. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`. Returns template jira-import version 1 with the exact row structure and required/optional fields the import accepts.
+         */
+        get: operations["jiraImportTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/jira/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Jira links from the system template (reason, audited)
+         * @description 0.15.9625. System Admin (403 `action_forbidden` otherwise). Only template jira-import version 1 is accepted; a wrong identity or version is refused whole (422). Valid rows are imported through the link door; refused rows return with row number and reason, never a silent partial. `reason` 3 to 1000 characters.
+         */
+        post: operations["jiraImportLinks"];
         delete?: never;
         options?: never;
         head?: never;
@@ -40952,6 +41077,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/integrations/jira/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The state of the external issue tracker sync (0.15.7230)
+         * @description 0.15.7230 (migration 7230). The `jira` system values (`enabled`, `sync_interval_minutes`, `max_items_per_run`), whether the connection from the environment is complete (`connected`), the configured base URL and project key (never the token), and the mirror (`count`, `last_synced_at`). Needs `admin.settings` view.
+         */
+        get: operations["getJiraSyncStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/jira/issues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The mirrored tracker issues, newest first (0.15.7230)
+         * @description 0.15.7230 (migration 7230). The issues of the configured project as last mirrored, newest update first. Needs `admin.settings` view.
+         */
+        get: operations["getJiraIssues"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/jira/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run the external issue tracker sync now (reason required)
+         * @description 0.15.7230 (migration 7230). One manual run of the sync: the API reads the issues of the configured project and mirrors them. The run is recorded as a job run (`jira_sync`). A failure leaves the old mirror in place and returns zero counts. Needs `admin.settings` edit; `reason` is 3 to 1000 characters (422 `validation_failed` otherwise).
+         */
+        post: operations["runJiraSync"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mailbox/messages": {
         parameters: {
             query?: never;
@@ -53140,10 +53325,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Saved What-If scenarios of a site */
+        /**
+         * Saved What-If scenarios of a site
+         * @description Saved What-If scenarios for the site with their adjustments and events (migration 9700).
+         */
         get: operations["saved_what_if_scenarios_of_a_site"];
         put?: never;
-        /** Save a What-If scenario (stage moves with delta days) */
+        /**
+         * Save a What-If scenario (stage moves with delta days)
+         * @description Saves a draft What-If scenario: stage moves with delta days and a reason; the plan itself is not written.
+         */
         post: operations["save_a_what_if_scenario"];
         delete?: never;
         options?: never;
@@ -53158,7 +53349,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Compare a scenario against the current plan, stage by stage */
+        /**
+         * Compare a scenario against the current plan, stage by stage
+         * @description Compares the saved scenario against the current plan stage by stage; insight adapters are fed server-side and raw inputs are never returned.
+         */
         get: operations["compare_a_scenario_against_the_current_plan_stage_by_stage"];
         put?: never;
         post?: never;
@@ -53175,7 +53369,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** One A/B comparison card for two saved scenarios (server deltas) */
+        /**
+         * One A/B comparison card for two saved scenarios (server deltas)
+         * @description One A/B comparison card for two saved scenarios with server-computed finish-shift, moved and stale deltas.
+         */
         get: operations["compare_two_what_if_scenarios_ab_card"];
         put?: never;
         post?: never;
@@ -53194,7 +53391,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Simulate a scenario (compare card, simulated lifecycle event) */
+        /**
+         * Simulate a scenario (compare card, simulated lifecycle event)
+         * @description Simulates the saved scenario and returns the compare card with insights; the plan itself is not written.
+         */
         post: operations["simulate_a_scenario_compare_card_simulated_event"];
         delete?: never;
         options?: never;
@@ -53211,7 +53411,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Approve or reject a draft scenario (second person) */
+        /**
+         * Approve or reject a draft scenario (second person)
+         * @description Body: decision, reason, and optional change_request_id / steering_decision_id governance links (approval needs an approved change_control request; a strategic 30+ day shift also an approved steering decision).
+         */
         post: operations["approve_or_reject_a_draft_scenario_second_person"];
         delete?: never;
         options?: never;
@@ -53228,7 +53431,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Apply an approved scenario (planned dates only, stale plan refuses whole) */
+        /**
+         * Apply an approved scenario (planned dates only, stale plan refuses whole)
+         * @description Applies an approved scenario to planned dates only; a stale plan refuses whole.
+         */
         post: operations["apply_an_approved_scenario_planned_dates_only_stale_plan_ref"];
         delete?: never;
         options?: never;
@@ -53245,7 +53451,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Hide a scenario (audited, reversible in data) */
+        /**
+         * Hide a scenario (audited, reversible in data)
+         * @description Hides a scenario; audited and reversible in data.
+         */
         post: operations["hide_a_scenario_audited_reversible_in_data"];
         delete?: never;
         options?: never;
@@ -53260,9 +53469,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** What-If completion settings */
+        /**
+         * What-If completion settings
+         * @description The What-If completion settings, off by default.
+         */
         get: operations["what_if_completion_settings"];
-        /** Save What-If completion settings with a reason */
+        /**
+         * Save What-If completion settings with a reason
+         * @description Saves the What-If completion settings with a reason and returns them read back.
+         */
         put: operations["save_what_if_completion_settings"];
         post?: never;
         delete?: never;
@@ -55275,6 +55490,41 @@ export interface components {
             stored: number;
             /** @enum {string} */
             status: "ok" | "error";
+        };
+        JiraSyncStatus: {
+            enabled: boolean;
+            sync_interval_minutes: number;
+            max_items_per_run: number;
+            connected: boolean;
+            base_url: string | null;
+            project_key: string | null;
+            mirror: {
+                count: number;
+                /** Format: date-time */
+                last_synced_at: string | null;
+            };
+        };
+        JiraIssueRow: {
+            issue_key: string;
+            project_key: string;
+            summary: string;
+            status: string;
+            assignee: string | null;
+            /** Format: date-time */
+            jira_updated_at: string;
+            /** Format: date-time */
+            synced_at: string;
+        };
+        JiraIssueList: {
+            items: components["schemas"]["JiraIssueRow"][];
+            count: number;
+        };
+        JiraRunInput: {
+            reason: string;
+        };
+        JiraRunResult: {
+            fetched: number;
+            stored: number;
         };
         MailSyncLogRow: {
             /** Format: uuid */
@@ -57827,14 +58077,15 @@ export interface components {
             /** @description No stage counts as shorter than this many days (default 0). */
             min_duration_days?: number;
         };
+        /** @description Items 80+137 (migration 9700, folded from #4422): what-if scenarios of the site timeline (Settings > Screens > Interface). A picture only until saved through the What-If doors; AI proposals are proposal-only (can_execute false). */
         UiWhatIf: {
-            /** @description Show the what-if scenario controls on the site timeline (default true). */
+            /** @description Show the what-if scenario controls on the site timeline (default false). */
             enabled?: boolean;
             /** @description A single move is clamped to this many days either way (default 365). */
             max_delta_days?: number;
             /** @description At most this many moves in one scenario (default 5). */
             max_moves?: number;
-            /** @description Show the CPM float under the scenario next to the result (default true). */
+            /** @description Show the CPM float under the scenario next to the result (default false). */
             show_float_impact?: boolean;
         };
         /** @description 0.15.9648 (PMO-06): the WBS with what-if and resource-levelled scheduling (Settings > Screens > Interface); while off every /pmo-wbs/* route answers 404. */
@@ -65960,7 +66211,7 @@ export interface components {
             contract_lifecycle: components["schemas"]["UiContractLifecycle"];
             quality_capa?: components["schemas"]["UiQualityCapa"];
             cpm: components["schemas"]["UiCpm"];
-            whatif: components["schemas"]["UiWhatIf"];
+            whatif?: components["schemas"]["UiWhatIf"];
             field_first: components["schemas"]["UiFieldFirst"];
             pmo_wbs: components["schemas"]["UiPmoWbs"];
         };
@@ -67542,7 +67793,7 @@ export interface components {
             warn_duplicates?: boolean;
             /** @description 0.15.999711. The record types this field belongs to (absent = every type). */
             record_types?: string[];
-            /** @description 0.15.999711. The single source replacing this duplicated field; value kept, form hides it. */
+            /** @description 0.15.999711. The single source replacing this duplicated field; value kept. */
             deprecated_by?: string;
             is_active: boolean;
             /** @description Protected: code or a derived rule depends on it. */
@@ -67947,7 +68198,10 @@ export interface components {
             record_types?: string[];
             /** @description 0.15.999711. Record types that carry no site (global rows). */
             site_optional_types?: string[];
-            /** @description 0.15.999711. required/optional/none site link. @enum {string} */
+            /**
+             * @description 0.15.999711. required/optional/none site link.
+             * @enum {string}
+             */
             site_link?: "required" | "optional" | "none";
             /**
              * @description Always 2 since 0.6.1 (L1 Data Entry, L2 Data Reviewer & Approver), from the register row of the Responsibility Matrix.
@@ -84537,6 +84791,10 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    jiraNativeWebhook: { parameters: { query?: never; header?: never; path?: never; cookie?: never }; requestBody?: { content: { "application/json": Record<string, unknown> } }; responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": Record<string, unknown> } } } };
+    deleteJiraWebhookRegistration: { parameters: { query?: never; header?: never; path?: never; cookie?: never }; requestBody?: { content: { "application/json": Record<string, unknown> } }; responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": Record<string, unknown> } } } };
+    createJiraWebhookRegistration: { parameters: { query?: never; header?: never; path?: never; cookie?: never }; requestBody?: { content: { "application/json": Record<string, unknown> } }; responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": Record<string, unknown> } } } };
+    listJiraWebhookRegistrations: { parameters: { query?: never; header?: never; path?: never; cookie?: never }; requestBody?: { content: { "application/json": Record<string, unknown> } }; responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": Record<string, unknown> } } } };
     getErpSyncStatus: {
         parameters: {
             query?: never;
@@ -89109,6 +89367,185 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    jiraSyncNow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Synced. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listJiraSyncRuns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Jira sync runs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    jiraTestConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    config?: {
+                        [key: string]: unknown;
+                    };
+                    secret?: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The test result (ok true or false with the reason). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    jiraDeleteConnection: {
+        parameters: {
+            query: {
+                reason: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    jiraImportTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The import template. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    jiraImportLinks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    template: "jira-import";
+                    /** @enum {integer} */
+                    version: 1;
+                    rows: {
+                        [key: string]: unknown;
+                    }[];
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Imported and rejected counts with per-row errors. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     teamsNotify: {
         parameters: {
             query?: never;
@@ -92298,66 +92735,6 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    roundtripM365Files: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                kind: "sharepoint" | "onedrive";
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    folder_path?: string;
-                    /** @default false */
-                    keep_file?: boolean;
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Done. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    validateTeamsSubscription: {
-        parameters: {
-            query: {
-                validationToken: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The validation token. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": string;
-                };
-            };
-            422: components["responses"]["Unprocessable"];
-        };
-    };
     listM365FilesEvents: {
         parameters: {
             query?: never;
@@ -92485,6 +92862,66 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    roundtripM365Files: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "sharepoint" | "onedrive";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    folder_path?: string;
+                    /** @default false */
+                    keep_file?: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    validateTeamsSubscription: {
+        parameters: {
+            query: {
+                validationToken: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The validation token. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
             422: components["responses"]["Unprocessable"];
         };
     };
@@ -154697,6 +155134,77 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getJiraSyncStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sync state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JiraSyncStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getJiraIssues: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The mirrored issues. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JiraIssueList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    runJiraSync: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JiraRunInput"];
+            };
+        };
+        responses: {
+            /** @description The run outcome. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JiraRunResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
     };

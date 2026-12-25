@@ -11,7 +11,7 @@
  * until the smoke gate passes on the exact saved configuration.
  */
 
-export type DeploymentMode = 'cloud' | 'embedded' | 'self_hosted';
+type DeploymentMode = 'cloud' | 'embedded' | 'self_hosted';
 
 export interface ConnectorTemplate {
   key: string;

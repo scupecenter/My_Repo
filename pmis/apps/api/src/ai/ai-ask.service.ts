@@ -11,7 +11,7 @@ import { AiReaderService, kindParam, type AiRecordView } from "./ai-reader.servi
 import { redactText } from "./ai.client";
 import type { AiSource } from "./ai-features.service";
 import { applyContext, askContextBody, buildBundle, clarificationFor, type AskBundle, type AskContext } from "./ai-ask-bundle";
-import { ASK_MAX_QUESTION_CHARS, askAuditContext, assertAskEnabled, assertDailyCap, assertQuestionWithinCap, filterToAskPortfolioScope, filterToAskProjectScope, resolveAskCaps, type AskCaps } from "../ask/ask-contract";
+import { ASK_MAX_QUESTION_CHARS, askAuditContext, assertAskEnabled, assertDailyCap, assertQuestionWithinCap, filterToAskPortfolioScope, filterToAskProjectScope, resolveAskCaps, type AskCaps } from "../common/ask-contract";
 import { askPortfolioRecordKeys, askProjectRecordKeys, assertAskCallerInternal, assertAskProjectScope, resolveAskPortfolioId } from "../db/db-call.service";
 import { TRAINING_CATALOG, gradeTrainingQuiz, publicTrainingModule, trainingProgress, trainingServeGate } from "./training-sandbox";
 import { AiRegistry81Service } from "./ai-registry81.service";
@@ -443,24 +443,28 @@ export class AiAskService {
     // ASK-03: ambiguity asks first - no model call, no stored turn, the options ride the bundle.
     // External parties never reach here (refused at entry above).
     const clarification = mem.clarification_enabled === false ? null : clarificationFor(b.question, context, b.clarification_answer);
-    if (clarification) {
-      if (session && context) await this.setState(session.id, { context });
-      const text = context?.language === "ar" ? clarification.question_ar : clarification.question_en;
+    // One no-sourced-answer shape for the clarification and engine-missing
+    // exits: audit row, empty sources, bundle with the same context/state.
+    const noSourcedAnswer = async (
+      engine: string, text: string, limit: number,
+      clar: typeof clarification, proposalsEnabled: boolean,
+    ): Promise<AskAnswer> => {
       await this.auditAsk(askFeatures, {
-        engine: "clarification", question: b.question, sources: 0,
+        engine, question: b.question, sources: 0,
         portfolio_id: portfolioId, ...(projectId ? { project_id: projectId } : {}),
       });
       return {
-        id: null,
-        text,
-        can_execute: false,
-        portfolio_id: portfolioId,
-        sources: [],
+        id: null, text, can_execute: false, portfolio_id: portfolioId, sources: [],
         bundle: buildBundle({
-          requestId: null, answer: text, records: [], context, state, limit: 0, semantic: false,
-          clarification, proposalsEnabled: mem.proposals_enabled !== false, hasSession: !!session,
+          requestId: null, answer: text, records: [], context, state, limit, semantic: false,
+          clarification: clar, proposalsEnabled, hasSession: !!session,
         }),
       };
+    };
+    if (clarification) {
+      if (session && context) await this.setState(session.id, { context });
+      const text = context?.language === "ar" ? clarification.question_ar : clarification.question_en;
+      return noSourcedAnswer("clarification", text, 0, clarification, mem.proposals_enabled !== false);
     }
 
     const anchors = b.records ?? (selected.length ? selected.map((r) => ({ kind: r.kind, id: r.id })) : undefined);
@@ -510,17 +514,7 @@ export class AiAskService {
     const engine = await this.askModule();
     if (!engine) {
       const text = "No sourced answer: the Ask engine is not available, and no model was called for this question.";
-      await this.auditAsk(askFeatures, {
-        engine: "none", question: b.question, sources: 0,
-        portfolio_id: portfolioId, ...(projectId ? { project_id: projectId } : {}),
-      });
-      return {
-        id: null, text, can_execute: false, portfolio_id: portfolioId, sources: [],
-        bundle: buildBundle({
-          requestId: null, answer: text, records: [], context, state, limit: max_records, semantic: false,
-          clarification: null, proposalsEnabled: false, hasSession: !!session,
-        }),
-      };
+      return noSourcedAnswer("none", text, max_records, null, false);
     }
     const promptExtras: string[] = [];
     if (context) {
