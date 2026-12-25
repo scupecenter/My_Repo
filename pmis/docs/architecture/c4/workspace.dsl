@@ -9,7 +9,7 @@ workspace "Telecom PMO over PMIS" "Enterprise Project Management (EPM) platform 
         entra = softwareSystem "Microsoft Entra ID / M365" "OIDC sign-in and SCIM provisioning (migration 8109_m365_sso_scim)" "External"
         mailRelay = softwareSystem "SMTP Mail Relay" "Outbound mail (apps/api/src/mail/smtp.ts, outbox-mail.ts)" "External"
         channels = softwareSystem "Notification Channels" "SMS, WhatsApp, Telegram, web push, webhook, chat (notifications/channel-registry.ts)" "External"
-        erp = softwareSystem "ERP" "integrations/erp.* " "External"
+        erp = softwareSystem "ERP" "integrations/erp.* + erp-sync/* (item-master mirror, off by default)" "External"
         github = softwareSystem "GitHub" "integrations/github.* " "External"
         aiProvider = softwareSystem "AI Provider" "ai/ai.client.ts, ask/*" "External"
         maps = softwareSystem "Map Tiles" "infra/templates/nginx-tiles.location.tpl, install-map-tiles.sh" "External"

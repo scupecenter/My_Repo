@@ -65,11 +65,13 @@ const REGISTERED_WITH_ONSAVE: readonly string[] = [
   'MilestoneWeightSuggestionSettings.tsx',
   // shared shells that register the guard for the pages using them (jscpd wave 3)
   'CompanyCodeList.tsx', 'DashSwitchSettings.tsx', 'RagSettingsShell.tsx', 'VersionedSelectSetting.tsx',
+  'GlobalSettings.tsx', 'LinkPolicies.tsx', 'Ownership.tsx',
 ];
 const REGISTERED_WITHOUT_ONSAVE: readonly string[] = [
   'ExternalIntegrations.tsx',
   // dirty-only: each saves through its own dialog or button, never through the guard
   'AiWriteSettings.tsx', 'AttendanceSettings.tsx', 'ExpiryRadar.tsx', 'WarehouseLots.tsx', 'ApiPerfSettings.tsx', 'ClientErrorSettings.tsx',
+  'Identities.tsx', 'Templates.tsx', 'Mapping.tsx',
   'SystemHealth.tsx', 'SettingsCoverage.tsx', 'ApprovalEngineSettings.tsx', 'ClientSetupChecklist.tsx', 'ClientSetupMigrationImport.tsx', 'Day0Blueprints.tsx',
 ];
 const EXCLUDED: Record<string, string> = {

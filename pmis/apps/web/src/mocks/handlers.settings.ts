@@ -287,6 +287,8 @@ import {
   MASK,
   maskView,
   biView,
+  BIO,
+  biOdataView,
   coverageDoors,
   coverageView,
   MpaReq,
@@ -551,6 +553,24 @@ export const settingsHandlers = [
     Object.assign(BI(), { enabled: b.enabled, row_cap: b.row_cap, daily_calls: b.daily_calls, owner_ids: b.owner_ids, version: BI().version + 1, updated_at: new Date().toISOString(),
       updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name } });
     const j = biView();
+    return HttpResponse.json(j, tag(j.version));
+  }),
+  // ------------------------------------------------------------------ migration 9789: the per-dataset OData allowlist of the BI feed (ERP-SET-Odata-001)
+  http.get(`${B}/settings/bi-odata`, () => { const g = needAdmin(); if (g) return g; const j = biOdataView(); return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/bi-odata`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const b = await body<{ datasets?: unknown; reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['datasets', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    if (!Array.isArray(b.datasets) || b.datasets.length > 200 || !b.datasets.every((x) => typeof x === 'string' && (x as string).trim() !== '' && (x as string).length <= 100) || new Set(b.datasets as string[]).size !== (b.datasets as string[]).length) errs.push({ path: '/datasets', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 900) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, BIO().version); if (p) return p;
+    const v = viewer()!;
+    Object.assign(BIO(), { datasets: b.datasets, version: BIO().version + 1, updated_at: new Date().toISOString(),
+      updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name } });
+    const j = biOdataView();
     return HttpResponse.json(j, tag(j.version));
   }),
   http.get(`${B}/bi/datasets`, () => {
@@ -820,6 +840,23 @@ export const settingsHandlers = [
     if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
     if (b.pull_url !== null && b.pull_url !== undefined && !/^https:\/\//.test(b.pull_url)) return fields({ path: '/pull_url', code: 'invalid' });
     setInState({ sources: settingsState.inState.sources.map((x) => (x.id === params.id ? { ...x, pull_url: b.pull_url ?? null, pull_interval_min: b.pull_interval_min ?? x.pull_interval_min, pull_token: b.clear_token ? false : b.pull_token ? true : x.pull_token, rev: x.rev + 1 } : x)) });
+    return HttpResponse.json(inView());
+  }),
+  http.put(`${B}/settings/integrations/inbound/sources/:id/retry-policy`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as Record<string, unknown> & { reason?: string };
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    setInState({ sources: settingsState.inState.sources.map((x) => (x.id === params.id ? { ...x,
+      retry_policy_enabled: b.retry_policy_enabled === true,
+      retry_max_attempts: (b.retry_max_attempts as number) ?? x.retry_max_attempts ?? 5,
+      retry_backoff_base_seconds: (b.retry_backoff_base_seconds as number) ?? x.retry_backoff_base_seconds ?? 60,
+      retry_backoff_multiplier: (b.retry_backoff_multiplier as number) ?? x.retry_backoff_multiplier ?? 3,
+      retry_backoff_max_seconds: (b.retry_backoff_max_seconds as number) ?? x.retry_backoff_max_seconds ?? 1620,
+      retry_jitter_percent: (b.retry_jitter_percent as number) ?? x.retry_jitter_percent ?? 0,
+      retry_dead_letter_enabled: b.retry_dead_letter_enabled !== false,
+      retry_alert_enabled: b.retry_alert_enabled === true,
+      retry_alert_on: (b.retry_alert_on as 'dead' | 'retry' | 'both') ?? x.retry_alert_on ?? 'dead',
+      rev: x.rev + 1 } : x)) });
     return HttpResponse.json(inView());
   }),
   http.post(`${B}/settings/integrations/inbound/sources/:id/mode`, async ({ request, params }) => {

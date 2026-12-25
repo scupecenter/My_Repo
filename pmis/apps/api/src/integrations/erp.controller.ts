@@ -35,6 +35,9 @@ export class ErpOpsController {
   @Post("deliveries/:id/requeue")
   requeue(@Auth() _auth: AuthContext, @Param("id") id: string, @Body() body: unknown) { void _auth; return this.svc.requeue(id, body); }
 
+  @Post("outbox/:id/requeue")
+  requeueOutbox(@Auth() _auth: AuthContext, @Param("id") id: string, @Body() body: unknown) { void _auth; return this.svc.requeueOutbox(id, body); }
+
   @Post("deliveries/:id/discard")
   discard(@Auth() _auth: AuthContext, @Param("id") id: string, @Body() body: unknown) { void _auth; return this.svc.discard(id, body); }
 
