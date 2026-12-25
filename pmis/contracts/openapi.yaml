@@ -73125,6 +73125,113 @@ paths:
         '200': { description: Saved completion settings read back. }
         '403': { $ref: '#/components/responses/Forbidden' }
 
+  /settings/om-operations:
+    get:
+      tags: [om-operations]
+      operationId: getOmOperationsSettings
+      summary: O&M operations settings and platform scope registry (signed-in user)
+      responses:
+        '200':
+          description: The setting with version and platform scope services.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmOperationsSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [om-operations]
+      operationId: putOmOperationsSettings
+      summary: Save O&M operations settings (System Admin, reason, step-up, If-Match, audited)
+      parameters:
+      - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OmOperationsSettingsInput'}
+      responses:
+        '200':
+          description: The saved setting.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmOperationsSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/faults:
+    get:
+      tags: [om-operations]
+      operationId: listOmFaults
+      summary: O&M PM/CM/EM faults of one project (project membership and custody scope decide)
+      parameters:
+      - {name: project_id, in: query, required: true, schema: {type: string, format: uuid}}
+      - {name: status, in: query, required: false, schema: {type: string, enum: [reported, assigned, dispatched, in_progress, restored, closed, cancelled]}}
+      - {name: kind, in: query, required: false, schema: {type: string, enum: [PM, CM, EM]}}
+      responses:
+        '200':
+          description: The faults with derived SLA breach flags.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmFaultList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [om-operations]
+      operationId: createOmFault
+      summary: Report an O&M fault; SLA due times are stamped from Settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OmFaultInput'}
+      responses:
+        '201':
+          description: The reported fault.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmFault'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/faults/{id}:
+    patch:
+      tags: [om-operations]
+      operationId: transitionOmFault
+      summary: Assign, dispatch, start, restore, close or cancel a fault (state machine and custody scope in the database)
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OmFaultTransitionInput'}
+      responses:
+        '200':
+          description: The fault after the transition.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmFault'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/faults/{id}/events:
+    get:
+      tags: [om-operations]
+      operationId: listOmFaultEvents
+      summary: Append-only history of one fault
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The fault events in order.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmFaultEventList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
 components:
   securitySchemes:
     cookieAuth:
@@ -108039,3 +108146,145 @@ components:
         recipe:
           type: array
           items: {type: string}
+    OmSlaHours:
+      type: object
+      required: [response, restore]
+      additionalProperties: false
+      properties:
+        response: {type: number, exclusiveMinimum: 0}
+        restore: {type: number, exclusiveMinimum: 0}
+    OmOperationsSettings:
+      type: object
+      required: [version, enabled, sla_hours, dispatch, ai, platform_scope]
+      properties:
+        version: {type: integer}
+        enabled: {type: boolean}
+        sla_hours:
+          type: object
+          required: [PM, CM, EM]
+          properties:
+            PM: {$ref: '#/components/schemas/OmSlaHours'}
+            CM: {$ref: '#/components/schemas/OmSlaHours'}
+            EM: {$ref: '#/components/schemas/OmSlaHours'}
+        dispatch:
+          type: object
+          required: [auto_assign, require_custody_scope]
+          properties:
+            auto_assign: {type: boolean}
+            require_custody_scope: {type: boolean}
+        ai:
+          type: object
+          required: [can_execute]
+          properties:
+            can_execute: {type: boolean, enum: [false]}
+        platform_scope:
+          type: array
+          items: {type: string}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {type: [string, 'null'], format: uuid}
+    OmOperationsSettingsInput:
+      type: object
+      required: [reason, enabled, sla_hours, dispatch, ai]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        enabled: {type: boolean}
+        sla_hours:
+          type: object
+          required: [PM, CM, EM]
+          additionalProperties: false
+          properties:
+            PM: {$ref: '#/components/schemas/OmSlaHours'}
+            CM: {$ref: '#/components/schemas/OmSlaHours'}
+            EM: {$ref: '#/components/schemas/OmSlaHours'}
+        dispatch:
+          type: object
+          required: [auto_assign, require_custody_scope]
+          additionalProperties: false
+          properties:
+            auto_assign: {type: boolean}
+            require_custody_scope: {type: boolean}
+        ai:
+          type: object
+          required: [can_execute]
+          additionalProperties: false
+          properties:
+            can_execute: {type: boolean, enum: [false]}
+    OmFault:
+      type: object
+      required: [id, project_id, kind, domain, severity, status, title, reported_at, sla_response_due, sla_restore_due, sla_response_breached, sla_restore_breached, ai_can_execute, version]
+      properties:
+        id: {type: string, format: uuid}
+        project_id: {type: string, format: uuid}
+        site_id: {type: [string, 'null'], format: uuid}
+        contractor_record_id: {type: [string, 'null'], format: uuid}
+        custody_holder_id: {type: [string, 'null'], format: uuid}
+        kind: {type: string, enum: [PM, CM, EM]}
+        domain: {type: string, enum: [site_hub, grid_power, optical_fiber, other]}
+        severity: {type: string, enum: [critical, major, minor]}
+        status: {type: string, enum: [reported, assigned, dispatched, in_progress, restored, closed, cancelled]}
+        title: {type: string}
+        description: {type: [string, 'null']}
+        asset_ref: {type: [string, 'null']}
+        reported_at: {type: string, format: date-time}
+        assigned_to: {type: [string, 'null'], format: uuid}
+        assigned_at: {type: [string, 'null'], format: date-time}
+        dispatched_at: {type: [string, 'null'], format: date-time}
+        restored_at: {type: [string, 'null'], format: date-time}
+        closed_at: {type: [string, 'null'], format: date-time}
+        sla_response_due: {type: string, format: date-time}
+        sla_restore_due: {type: string, format: date-time}
+        sla_response_breached: {type: boolean}
+        sla_restore_breached: {type: boolean}
+        ai_can_execute: {type: boolean, enum: [false]}
+        version: {type: integer}
+        created_by: {type: [string, 'null'], format: uuid}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    OmFaultList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/OmFault'}
+    OmFaultInput:
+      type: object
+      required: [project_id, kind, domain, title]
+      additionalProperties: false
+      properties:
+        project_id: {type: string, format: uuid}
+        site_id: {type: [string, 'null'], format: uuid}
+        contractor_record_id: {type: [string, 'null'], format: uuid}
+        custody_holder_id: {type: [string, 'null'], format: uuid}
+        kind: {type: string, enum: [PM, CM, EM]}
+        domain: {type: string, enum: [site_hub, grid_power, optical_fiber, other]}
+        severity: {type: string, enum: [critical, major, minor]}
+        title: {type: string, minLength: 1, maxLength: 200}
+        description: {type: [string, 'null'], maxLength: 4000}
+        asset_ref: {type: [string, 'null'], maxLength: 200}
+    OmFaultTransitionInput:
+      type: object
+      required: [action]
+      additionalProperties: false
+      properties:
+        action: {type: string, enum: [assign, dispatch, start, restore, close, cancel]}
+        contractor_record_id: {type: [string, 'null'], format: uuid}
+        custody_holder_id: {type: [string, 'null'], format: uuid}
+        assigned_to: {type: [string, 'null'], format: uuid}
+        note: {type: [string, 'null'], maxLength: 1000}
+    OmFaultEventList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, event, created_at]
+            properties:
+              id: {type: string, format: uuid}
+              event: {type: string}
+              actor_id: {type: [string, 'null'], format: uuid}
+              payload: {type: object}
+              created_at: {type: string, format: date-time}
