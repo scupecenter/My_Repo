@@ -47,6 +47,8 @@ import { WarehouseLotsService } from './warehouse/warehouse-lots.service';
 import { QrLabelsService } from './qr/qr-labels.service'; // 999685
 import { OmHandoverController } from './om/handover.controller'; // 999722 O&M PR3
 import { OmHandoverService } from './om/handover.service'; // 999722
+import { BatchHandoverController } from './acceptance/batch-handover.controller'; // 999733 Batch Handover (O&M 3/8)
+import { BatchHandoverService } from './acceptance/batch-handover.service'; // 999733
 import { MaterialsFlowService } from './warehouse/materials-flow.service';
 import { WarehouseConfigService } from './warehouse/warehouse-config.service';
 import { ImportService } from './templates/import.service';
@@ -546,6 +548,7 @@ export function appModuleFor(config: AppConfig) {
       WarehouseLotsController, // 3822 (own line)
       QrLabelsController, // 999685 QR labels (own line)
       OmHandoverController, // 999722 PAC/DLP/FAC handover (own line)
+      BatchHandoverController, // 999733 Batch Handover (own line)
       // 0.15.2771 (own line)
       MeetingCarryController, // 0.15.6021 (own line)
       InvitationsController, PublicInvitationsController, // 0091: before UsersController, so /users/invitations is not read as /users/{user_id}
@@ -689,6 +692,7 @@ GuestAccessController,
       WarehouseLotsService, // 3822 (own line)
       QrLabelsService, // 999685 QR labels (own line)
       OmHandoverService, // 999722 PAC/DLP/FAC handover (own line)
+      BatchHandoverService, // 999733 Batch Handover (own line)
       CustomRegistersService,
       IntakeFormsService,
       PublicIntakeService,

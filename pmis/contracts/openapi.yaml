@@ -5,6 +5,7 @@ info:
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.999722 (2026-12-26, migration 999722, mirror `db/sql/999722_om_pac_dlp_fac_handover.sql`, O&M/ALM PR3 of 8): PAC/DLP/FAC batch handover per site + discipline (CW/TE independent PARTIAL_HANDOVER), same site row and project_id (never changed), off by default (`om.handover`, enabled=false, dlp_alert_days [60,30,7], hypercare_days, require_go_no_go, require_dossier; System Admin, reason, step-up, If-Match, audited). trigger_type PAC/HOTO/FAC/LEGACY_HOTO_BACKFILL (legacy stays LEGACY_UNVERIFIED until a signed dossier freezes it); every item decided independently ACCEPT/ACCEPT_WITH_SNAGS/REJECT with a mandatory reason (snag refs required for ACCEPT_WITH_SNAGS); handover_dossiers frozen versioned links+SHA-256 hashes, append-only; custody_transfers append-only dual custody (OPERATIONAL DELIVERY->OM at PAC/HOTO, CONTRACT ends at FAC), written atomically at finalize for accepted items only (rejected keep custody)", the compatible integration point while the PR2 custody core is not on main; Operational Readiness checklist score, Go/No-Go GO/CONDITIONAL_GO/NO_GO gate and Hypercare window; Outbox pac_issued/fac_issued/handover_completed/item_decided/dossier_frozen/go_no_go_decided/dlp_expiring through the one automation_emit_event, DLP alerts 60/30/7 in the daily job om_dlp_alerts; FORCE RLS definer doors only; AI om_handover_review proposal-only can_execute=false. New paths: `GET /om/handover`, `GET`/`PUT /settings/om-handover`, `GET`/`POST /om/handover/batches`, `GET /om/handover/batches/{id}`, `POST /om/handover/batches/{id}/items`, `POST /om/handover/items/{itemId}/decide`, `POST /om/handover/batches/{id}/dossier`, `POST /om/handover/batches/{id}/readiness`, `POST /om/handover/batches/{id}/finalize`. New permission screen `readiness.handover`. Additive.
+    - 0.15.999733 (2026-12-26, migration 999733, mirror `db/sql/999733_batch_handover.sql`, O&M 3/8): Batch Handover over sites, snags CW/TE, warranty_dlp, pmo_contracts, warehouse_items, audit and the one automation_event_outbox, off by default (`om.batch_handover`, enabled=false, dlp_months, hypercare_days, readiness_threshold; Settings > Registers > Batch Handover, System Admin, reason, step-up, If-Match, audited). Batches carry trigger PAC/HOTO/FAC/LEGACY; every item (site or spare line) decides independently ACCEPT/ACCEPT_WITH_SNAGS/REJECT with a reason for the last two. Frozen dossiers (links + sha256 hashes, immutable, dossier_hash). PAC accept starts DLP in warranty_dlp and transfers operational responsibility only; FAC accept needs O&M sign-off and zero open critical CW/TE snags, then transfers the contract and releases the retention hold; HOTO/LEGACY need a frozen dossier. Readiness/Go-No-Go/hypercare computed live. New paths: `GET`/`PUT /settings/batch-handover`, `POST`/`GET /handover-batches`, `GET /handover-batches/{id}`, `GET /handover-batches/{id}/readiness`, `POST /handover-batches/{id}/items`, `POST /handover-batch-items/{id}/dossier`, `POST /handover-batch-items/{id}/decide`. Additive.
     - 0.15.999997 (2026-12-25, migration 999997, mirror `db/sql/999997_payment_milestone_po_ipc.sql`): Payment Milestone linked to contract/PO/IPC over the existing Invoices register and the one Outbox, no new table, register, engine or permission. A tranche carries `milestone_code`, the existing order `procurement_record_id`, optional `contract_id` (pmo_contracts) and `payment_milestone_pct`; an IPC is the same record with `invoice_kind` IPC and `ipc_no`, emitted deduped as `finance/payment_milestone_ipc` through `automation_emit_event`. Optional from Settings: `finance_hub.payment_milestones` (default OFF, fields inert); when ON, saving a tranche with an unknown milestone (published workflow version), unknown order/contract, percent outside (0,100] or cumulative tranches over 100% for the milestone on the order is refused 422 and rolls back. New `GET /finance-hub/payment-milestones` (derived, read only, Invoices visibility; rows null when not viewable). The milestone weight counts computationally (`earned_weight_pct`) only while `finance_hub.payment_milestone_weight_computational` is ON; OFF it stays display only (10030) and task-weight progress math is unchanged. Folded from duplicate #4451: WBS-milestone payment leg (payment columns + CHECK, validate/transition doors requiring valid PO + approved IPC covering amount + independent approval, weighted progress null while unconfigured, CPM/predecessor/task auto-date), can_execute hard false.
     - 0.15.999686 (2026-12-25, migration 999686, mirror `db/sql/999686_public_share_links.sql`): public share links on the one dashboard_share_links engine (Master item 179). Public is OFF by default (share_links.public_enabled=false, allowed_targets=[dashboard], kill switch); target_kind dashboard/report/report_pack/board_pack, stored scrubbed read-only snapshot, 256-bit token stored as SHA-256 hash only, mandatory expiry (max_ttl_days default 30), passcode for sensitive targets, max_views, per-IP/token rate limit, FORCE RLS, revoke on project close/report deletion/creator withdrawal, expiry warning + stop on the hourly tick, immutable audit + Outbox. New paths: GET/PUT /dashboard/share-links/settings, POST /dashboard/share-links/kill-switch, GET/POST /public/share/{token} (noindex/nofollow, strict CSP/X-Frame-Options; 410 expired/revoked, 403 kill switch, 404 guessed/swapped target, 429 rate limit). Contacts/prices are dropped from snapshots unless an admin and the link both allow them. Additive.
     - 0.15.999685 (2026-12-25, migration 999685, mirror `db/sql/999685_qr_labels.sql`, Master item 178, decision 601): QR labels over sites, warehouse lots/serials, tools_equipment, vehicles (car_dispatcher) and the as_built/deliverables registers, off by default (`qr.labels`, enabled=false, entities, label_size, include_name, allow_offline_scan_cache; Settings > Registers > QR labels, System Admin, reason, step-up, If-Match, audited). One active label per entity with an opaque non-sequential token, auto-generated, rotate/revoke immediate, scan log + audit + Outbox (source qr_labels, identifiers only, never the token). New paths: `GET /qr-labels`, `GET`/`PUT /settings/qr-labels`, `POST /qr-labels/ensure`, `POST /qr-labels/print-batch` (sheet/PDF/thermal_58/thermal_80), `POST /qr-labels/resolve`, `POST /qr-labels/{id}/rotate`, `POST /qr-labels/{id}/revoke`, `GET /qr-labels/{id}/scans`. Resolve grants nothing by itself: signed-in actor, matching project_id, project membership and the entity module right decide in the database (FORCE RLS, definer doors only); denied/revoked/unknown answer one uniform 403 with no name. Price and sensitive fields are never printed. New permission screen `qr.labels`; info.version stays 0.15.999711. Additive.
@@ -36723,6 +36724,107 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
         '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/batch-handover:
+    get:
+      tags: [batch-handover]
+      operationId: getBatchHandoverSettings
+      summary: Batch Handover settings (System Admin)
+      responses:
+        '200': {description: The setting., content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [batch-handover]
+      operationId: putBatchHandoverSettings
+      summary: Save Batch Handover settings (System Admin, reason, step-up, If-Match)
+      parameters: [{$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [reason, enabled, dlp_months, hypercare_days, readiness_threshold], properties: {reason: {type: string}, enabled: {type: boolean}, dlp_months: {type: integer, minimum: 1, maximum: 120}, hypercare_days: {type: integer, minimum: 0, maximum: 365}, readiness_threshold: {type: integer, minimum: 0, maximum: 100}}}}}}
+      responses:
+        '200': {description: The saved setting., content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /handover-batches:
+    post:
+      tags: [batch-handover]
+      operationId: createHandoverBatch
+      summary: Create a handover batch (trigger PAC, HOTO, FAC or LEGACY)
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [code, title, trigger_kind], properties: {code: {type: string}, title: {type: string}, trigger_kind: {type: string, enum: [PAC, HOTO, FAC, LEGACY]}, project_id: {type: [string, 'null'], format: uuid}, region_id: {type: [integer, 'null']}, hypercare_days: {type: [integer, 'null']}, dlp_months: {type: [integer, 'null']}}}}}}
+      responses:
+        '201': {description: The batch with its items and counts., content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    get:
+      tags: [batch-handover]
+      operationId: listHandoverBatches
+      summary: List handover batches, optionally by trigger_kind
+      parameters: [{name: trigger_kind, in: query, schema: {type: string, enum: [PAC, HOTO, FAC, LEGACY]}}]
+      responses:
+        '200': {description: The batches., content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /handover-batches/{id}:
+    get:
+      tags: [batch-handover]
+      operationId: getHandoverBatch
+      summary: One handover batch with items, decisions, dossiers and readiness
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        '200': {description: The batch., content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /handover-batches/{id}/readiness:
+    get:
+      tags: [batch-handover]
+      operationId: getHandoverBatchReadiness
+      summary: Live readiness, Go/No-Go and hypercare for one batch
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        '200': {description: Readiness per item and for the batch., content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /handover-batches/{id}/items:
+    post:
+      tags: [batch-handover]
+      operationId: addHandoverBatchItems
+      summary: Add site and/or spare lines to a batch (duplicates return the existing line)
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, minItems: 1, maxItems: 500, items: {type: object, properties: {item_kind: {type: string, enum: [site, spare]}, discipline: {type: string, enum: [CW, TE, ALL]}, site_id: {type: [string, 'null'], format: uuid}, spare_item_id: {type: [string, 'null'], format: uuid}, spare_ref: {type: [string, 'null']}, quantity: {type: [number, 'null']}, contract_id: {type: [string, 'null'], format: uuid}, retention_hold_amount: {type: [number, 'null']}, retention_currency: {type: [string, 'null']}}}}}}}}}}
+      responses:
+        '200': {description: The added items., content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /handover-batch-items/{id}/dossier:
+    post:
+      tags: [batch-handover]
+      operationId: freezeHandoverDossier
+      summary: Freeze the item dossier (links + sha256 hashes, immutable)
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {links: {type: array, items: {type: object, required: [kind, ref], properties: {kind: {type: string}, ref: {type: string}, url: {type: [string, 'null']}}}}, hashes: {type: array, items: {type: object, required: [ref, sha256], properties: {ref: {type: string}, sha256: {type: string, pattern: '^[0-9a-fA-F]{64}$'}}}}}}}}}
+      responses:
+        '200': {description: The item with its frozen dossier., content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /handover-batch-items/{id}/decide:
+    post:
+      tags: [batch-handover]
+      operationId: decideHandoverBatchItem
+      summary: Independent per-item decision ACCEPT, ACCEPT_WITH_SNAGS or REJECT with reason
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [decision], properties: {decision: {type: string, enum: [ACCEPT, ACCEPT_WITH_SNAGS, REJECT]}, reason: {type: [string, 'null']}, om_signoff: {type: [object, 'null'], required: [name, date], properties: {name: {type: string}, date: {type: string, format: date}}}}}}}}
+      responses:
+        '200': {description: The decided item with its trigger effects., content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /qr-labels:
     get:
