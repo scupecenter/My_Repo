@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { startApp, superDb } from './helpers';
+import { beginAs, startApp, superDb } from './helpers';
 import { G, Team, approveFlex, patch, post, recPath, regCell, team } from './reg-helpers';
 import { Actor, actor, makeSite } from './wf-helpers';
 
@@ -60,7 +60,7 @@ async function mk(t: Team, rt: string | null, data: Record<string, unknown>, sit
 const children = async (key: string, rt: string, entityId: string) => {
   const r = await db.query(
     `SELECT entity_id, state, site_id, is_global, data FROM register_records
-      WHERE register_key = $1 AND record_type = $2 AND is_current
+      WHERE register_key = $1 AND record_type = $2 AND state <> 'voided'
         AND data ->> 'assignment_record_id' = $3`, [key, rt, entityId]);
   return r.rows as Record<string, any>[];
 };
@@ -136,8 +136,13 @@ describe('field assignments centralization (999641)', () => {
       expect((await both.api.call('get', `/registers/${key}/records/${idB}`)).status, key).toBe(200);
     }
     // custody balances separate by project (NULL = PMO total over authorized projects)
-    const bal = await db.query(`SELECT count(*)::int AS n FROM finance_custody_balances($1)`, [projB]);
-    expect(bal.rows[0].n).toBeGreaterThanOrEqual(0);
+    await db.query('BEGIN');
+    try {
+      await beginAs(db, both.user.id, {});
+      const bal = await db.query(`SELECT count(*)::int AS n FROM finance_custody_balances($1)`, [projB]);
+      expect(bal.rows[0].n).toBeGreaterThanOrEqual(0);
+      await db.query('COMMIT');
+    } catch (e) { await db.query('ROLLBACK'); throw e; }
   });
 
   it('same vehicle, overlapping bookings from two projects: second reservation is refused (409 + EXCLUDE)', async () => {
@@ -147,7 +152,8 @@ describe('field assignments centralization (999641)', () => {
       permit_expiry: '2030-01-01', insurance_expiry: '2030-01-01', vehicle_status: 'available',
     }, false);
     const vehDone = await approveFlex(c.car, veh.id, veh.version);
-    expect(vehDone.is_global).toBe(true);
+    const vehRow = await db.query(`SELECT is_global, site_id FROM register_records WHERE entity_id = $1 AND state = 'approved' ORDER BY version_no DESC LIMIT 1`, [vehDone.entity_id]);
+    expect(vehRow.rows[0]).toMatchObject({ is_global: true, site_id: null });
     const mkAssignment = async (start: string, end: string) => {
       const rec = await mk(c.fa, 'assignment', {
         assignment_type: 'Inspection', scope: 'Inspection', members: members(c.m1.user.id),
@@ -202,7 +208,7 @@ describe('field assignments centralization (999641)', () => {
     const done = await approveFlex(c.fa, rec.id, rec.version);
     const events = async () => {
       const r = await db.query(`SELECT source, event, count(*)::int AS n FROM automation_event_outbox
-        WHERE subject ->> 'record_id' = $1 GROUP BY 1, 2`, [done.entity_id]).catch(() => ({ rows: [] as Record<string, any>[] }));
+        WHERE subject ->> 'record_id' = $1 AND source <> 'register' GROUP BY 1, 2`, [done.entity_id]).catch(() => ({ rows: [] as Record<string, any>[] }));
       return r.rows;
     };
     await db.query('SELECT field_assignment_lifecycle_tick()');

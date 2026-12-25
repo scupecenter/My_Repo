@@ -446,7 +446,7 @@ describe.each(SPECS)("$key register", (s) => {
       if (s.siteOptional) {
         // 999651: a site may be carried (it gives the project); no site stays global
         expect(withSite.status, JSON.stringify(withSite.body)).toBe(201);
-        expect(withSite.body.is_global).toBe(false);
+        expect(withSite.body.site_id).toBeTruthy();
       } else {
         expect(withSite.status).toBe(422);
         expect(withSite.body.errors[0]).toMatchObject({

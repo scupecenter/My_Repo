@@ -229,6 +229,12 @@ describe('automated acceptance: every definition/record_type (999711, item 68)',
       `UPDATE settings SET value = value || '{"enabled": true, "event_intake": true, "outbox": true}'::jsonb
         WHERE key = 'automation.orchestration'`);
     try {
+      // the admin must be an entry holder of every row whose record is edited
+      await db.query(
+        `INSERT INTO matrix_cell_assignees (cell_id, kind, ref_id)
+         SELECT c.id, 'user'::"AssigneeKind", $1 FROM matrix_cells c
+          WHERE c.level = 1 AND (c.region_id IS NULL OR c.region_id = $2)
+         ON CONFLICT DO NOTHING`, [admin.user.id, R]);
       for (const d of defs) {
         const types: (string | null)[] = d.record_types.length ? d.record_types : [null];
         for (const rt of types) {

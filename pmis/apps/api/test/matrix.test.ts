@@ -47,7 +47,7 @@ const REGISTER_CODES = ['site_creation', 'procurement', 'procurement_hlc', 'cont
  *  procurement_hlc: the Matrix row of the Procurement scope HLC (migration 0042, owner decision 2026-11-02), seeded on two levels from the start. */
 const BUILT = ['procurement', 'procurement_hlc', 'gecol', 'hlc', 'permits_hse', 'permits_hse_te', 'permits_hse_acq', 'permits_hse_om'];
 /** car_dispatcher and financial_advances (migration 0076), incidents (migration 0183) and lessons_learned (migration 0184): built, with empty holders in the seed (the admin names them; B10 sends a holderless level to the System Admins). */
-const EMPTY_SEED = ['car_dispatcher', 'financial_advances', 'incidents', 'lessons_learned', 'invoices', 'tools_equipment', 'sms_connectors', 'calendar_connectors', 'contract_boq', 'acceptance_tests', 'warranty_dlp', 'tenders', 'site_daily_reports', 'benefits_realization', 'benefit_reviews', 'corrective_work_orders', 'field_assignments']; // +99966 field assignments seed no matrix cells; +9628/+8102: the new registers seed no matrix cells (the 0076 convention), the admin names the holders
+const EMPTY_SEED = ['car_dispatcher', 'financial_advances', 'incidents', 'lessons_learned', 'invoices', 'tools_equipment', 'sms_connectors', 'calendar_connectors', 'contract_boq', 'acceptance_tests', 'warranty_dlp', 'tenders', 'site_daily_reports', 'benefits_realization', 'benefit_reviews', 'corrective_work_orders', 'field_assignments', 'staff_competencies']; // +99966 field assignments seed no matrix cells; +9628/+8102: the new registers seed no matrix cells (the 0076 convention), the admin names the holders
 const NOT_BUILT = [...REGISTER_CODES.filter((c) => !BUILT.includes(c) && !EMPTY_SEED.includes(c)), 'dismantle'];
 
 const getMatrix = (api: Api, qs = '') => api.call('get', `/matrix${qs}`);
@@ -876,7 +876,7 @@ describe('the seed of the register rows', () => {
       await calc.query(seed);
 
       const rows = await calc.query(`SELECT count(*)::int AS n FROM register_definitions WHERE register_key = ANY($1::text[])`, [[...REGISTER_CODES, 'dismantle']]);
-      expect(rows.rows[0].n).toBe(44); // 4136: PTW/EHS certificates/PPE; 4190: HSE Indicators; 8102: Field Work Orders; 9628: Benefits Realization + Benefit Reviews; 1770: Site Daily Report; 3830: the SMS and calendar connector rows; 8260: Bids & Tenders; 1131: Acceptance Tests; 0149: the Daily Plan row; 0183: Incidents & Security; 0184: Lessons Learned; 0185: Invoices; 0597: Tools & Equipment; 1137: Warranty & DLP; 1129: contract BOQ
+      expect(rows.rows[0].n).toBe(46); // 4136: PTW/EHS certificates/PPE; 4190: HSE Indicators; 8102: Field Work Orders; 9628: Benefits Realization + Benefit Reviews; 1770: Site Daily Report; 3830: the SMS and calendar connector rows; 8260: Bids & Tenders; 1131: Acceptance Tests; 0149: the Daily Plan row; 0183: Incidents & Security; 0184: Lessons Learned; 0185: Invoices; 0597: Tools & Equipment; 1137: Warranty & DLP; 1129: contract BOQ
       const back = await calc.query(`SELECT count(*)::int AS n FROM matrix_cells c JOIN matrix_cell_assignees a ON a.cell_id = c.id WHERE c.register_key = 'deliverables'`);
       expect(back.rows[0].n).toBeGreaterThanOrEqual(3);
       const kept = await calc.query(`SELECT (SELECT count(*)::int FROM matrix_cell_assignees a JOIN matrix_cells c ON c.id = a.cell_id WHERE c.register_key = 'warehouse' AND c.level = 1) AS emptied,
@@ -890,7 +890,7 @@ describe('the seed of the register rows', () => {
       const n1 = (await calc.query('SELECT count(*)::int AS n FROM matrix_cells')).rows[0].n;
       await calc.query(seed);
       expect((await calc.query('SELECT count(*)::int AS n FROM matrix_cells')).rows[0].n).toBe(n1);
-      expect((await calc.query('SELECT count(*)::int AS n FROM register_definitions')).rows[0].n).toBe(44); // 4136: PTW/EHS certificates/PPE; 4190: HSE Indicators; 8102: Field Work Orders; 9628: Benefits Realization + Benefit Reviews; 1770: Site Daily Report; 3830: the SMS and calendar connector rows; 8260: Bids & Tenders; 1131: Acceptance Tests; 0149: the Daily Plan row; 0183: Incidents & Security; 0184: Lessons Learned; 0185: Invoices; 0597: Tools & Equipment; 1137: Warranty & DLP; 1129: contract BOQ
+      expect((await calc.query('SELECT count(*)::int AS n FROM register_definitions')).rows[0].n).toBe(46); // 4136: PTW/EHS certificates/PPE; 4190: HSE Indicators; 8102: Field Work Orders; 9628: Benefits Realization + Benefit Reviews; 1770: Site Daily Report; 3830: the SMS and calendar connector rows; 8260: Bids & Tenders; 1131: Acceptance Tests; 0149: the Daily Plan row; 0183: Incidents & Security; 0184: Lessons Learned; 0185: Invoices; 0597: Tools & Equipment; 1137: Warranty & DLP; 1129: contract BOQ
     } finally {
       await calc.end();
     }
