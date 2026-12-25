@@ -80,7 +80,7 @@ const NEAR_FLOAT_DAYS = 5;
  */
 const safeLabel = (value: unknown): string => {
   const cleaned = typeof value === 'string'
-    ? value.replace(/[^A-Za-z0-9_.\/-]/g, '').slice(0, 40) : '';
+    ? value.replace(/[^A-Za-z0-9_./-]/g, '').slice(0, 40) : '';
   return cleaned || 'stage';
 };
 const safeStatus = (value: unknown): string =>
