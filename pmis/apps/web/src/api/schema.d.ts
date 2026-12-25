@@ -64466,9 +64466,11 @@ export interface components {
             id: string;
             version: number;
         };
+        /** @description OPS-01..05 request body (migration 99958); fields are validated by the API schema and the database door for the operation. */
         AutomationReliabilityInput: {
             [key: string]: unknown;
         };
+        /** @description OPS-01..05 result (migration 99958); shape depends on the operation (board, settings, guard decision, conflict evaluation, saga state, identity, dry-run report). */
         AutomationReliabilityResult: {
             [key: string]: unknown;
         };
