@@ -13,9 +13,9 @@ export const AUTHORITY_DECISION_KINDS = [
   "gate", "gate_pmbok", "gate_prince2", "waiver", "reprioritization",
   "investment", "document", "other",
 ] as const;
-export type AuthorityDecisionKind = (typeof AUTHORITY_DECISION_KINDS)[number];
+type AuthorityDecisionKind = (typeof AUTHORITY_DECISION_KINDS)[number];
 
-export interface AuthorityMatrixRow {
+interface AuthorityMatrixRow {
   kind: AuthorityDecisionKind;
   /** Roles that may approve inside tolerance (PMO route). */
   approver_roles: string[];

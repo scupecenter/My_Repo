@@ -60,6 +60,7 @@ shown is the seeded one where this carrier proves it, otherwise `def.module_key`
 | deliverables | deliverables | #1257 | — | assignment-project-scope |
 | dismantle | dismantle | #1257 | project execution register (Site Hub); PMO reads authorized data only | assignment-project-scope |
 | ehs_certificates | ehs_certificates | #1257 | — | assignment-project-scope |
+| field_assignments | field_assignments | #4406 | site-scoped assignment/renewal separated from procurement (999641); booking/advance children link by assignment_record_id, readiness/MOB feed from here | assignment-project-scope |
 | financial_advances | financial_advances | #1257 | Financial Advisor door also respects enforced project scope (12312) | assignment-project-scope |
 | gecol | gecol | #1257 | contractor derived from procurement (derive_values, value only) | assignment-project-scope |
 | hlc | hlc | #1257 | contractor derived from procurement; purchase-request coverage on the record | assignment-project-scope |

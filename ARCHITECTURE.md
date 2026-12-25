@@ -59,11 +59,11 @@ Rights are not coded in the API. They come from the responsibility matrix (modul
 
 ## 4. Modules of the API
 
-The API modules under `pmis/apps/api/src` are grouped below by area; the table lists every one of the 135 tracked module folders.
+The API modules under `pmis/apps/api/src` are grouped below by area; the table lists every one of the 137 tracked module folders.
 
 | Group | Modules |
 |---|---|
-| Identity and access | `auth`, `users`, `roles`, `permissions`, `matrix`, `access`, `delegations`, `groups`, `departments`, `assignments`, `invitations`, `regions`, `security`, `security-completion`, `presence` |
+| Identity and access | `auth`, `sso`, `users`, `roles`, `permissions`, `matrix`, `access`, `delegations`, `groups`, `departments`, `assignments`, `invitations`, `regions`, `security`, `security-completion`, `presence` |
 | Sites and the workflow | `sites`, `site-master`, `workflow`, `sla`, `calendar`, `scenario`, `reassignment`, `qc`, `master-import` |
 | Registers and data | `registers`, `custom-registers`, `custom-fields`, `contractors`, `staff-registry`, `warehouse`, `issues`, `finance-hub`, `data-hub`, `data-quality`, `templates`, `search`, `views`, `kanban` |
 | Documents and media | `document-lifecycle`, `documents`, `library`, `media`, `exports` |
@@ -72,7 +72,7 @@ The API modules under `pmis/apps/api/src` are grouped below by area; the table l
 | Platform | `settings`, `logs`, `jobs`, `ops`, `config`, `db`, `common` |
 | PMO and governance | `pmo`, `pmo-allocation`, `pmo-baseline`, `pmo-benefits`, `pmo-demand`, `pmo-exports`, `pmo-features`, `pmo-foundation`, `pmo-governance`, `pmo-integration`, `pmo-path`, `pmo-predictive`, `pmo-reports`, `pmo-risk`, `pmo-wbs`, `pmo-wbs21`, `pmo14`, `approvals`, `approvals-engine`, `portfolio-insight`, `portfolios`, `projects`, `steering-committee` |
 | Engines and shared surfaces | `engines`, `engines-hub`, `template-engine`, `entity-locks`, `excel`, `pdf`, `gis`, `maps`, `weather`, `health` |
-| AI, Ask and Connect | `ai`, `ai-design48`, `ai-governance52`, `ai-qal22`, `ask`, `connect-advanced`, `connect-ask`, `connect-mobile`, `integrations`, `imports` |
+| AI, Ask and Connect | `ai`, `ai-design48`, `ai-governance52`, `ai-qal22`, `ask`, `connect-advanced`, `connect-ask`, `connect-mobile`, `integrations`, `erp-sync`, `imports` |
 | Operations and insight | `acceptance`, `advanced-ops`, `attendance`, `automation-ops`, `automation-suite`, `automation-tower`, `bi`, `board-pack`, `capacity`, `comments`, `contract-lifecycle`, `field-forms`, `file-limits`, `intake`, `knowledge`, `knowledge-base`, `labels`, `mailbox`, `meeting-carry`, `meetings`, `perf`, `platform`, `record-templates`, `relations`, `reports`, `rollout-plan`, `sales-readiness`, `schedules`, `time`, `voice`, `wiki` |
 
 Each module has its endpoints in the contract, its tests in `pmis/apps/api/test` and, where it has a screen, its page in `pmis/apps/web/src/pages`.
@@ -123,17 +123,17 @@ The checks GitHub requires for `main` are listed in [Contributing](CONTRIBUTING.
 
 ## 8. Numbers and how to recount them
 
-<!-- architecture-snapshot: {"migrations": 1072, "mirrors": 1072, "models": 241, "enums": 35, "paths": 2357, "operations": 2931, "apiDirs": 135, "webPages": 468, "apiTests": 874, "webTests": 730} -->
-| Fact | Value on 2026-12-23 | Recount |
+<!-- architecture-snapshot: {"migrations": 1108, "mirrors": 1108, "models": 241, "enums": 35, "paths": 2451, "operations": 3040, "apiDirs": 137, "webPages": 470, "apiTests": 900, "webTests": 738} -->
+| Fact | Value on 2026-12-25 | Recount |
 |---|---|---|
-| Prisma migrations | 1072 folders, highest `999945` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
-| SQL mirrors | 1072 files, highest `999945` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
+| Prisma migrations | 1108 folders, highest `999991` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
+| SQL mirrors | 1108 files, highest `999991` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
 | Prisma models and enums | 241 and 35 | `grep -c '^model ' pmis/apps/api/prisma/schema.prisma` |
-| API paths and operations | 2357 and 2931 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
-| API module folders | 135 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
-| Web pages | 468 entries in `pmis/apps/web/src/pages` | `ls pmis/apps/web/src/pages \| wc -l` |
-| API test files | 874 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
-| Web test files | 730 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
+| API paths and operations | 2451 and 3040 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
+| API module folders | 137 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
+| Web pages | 470 entries in `pmis/apps/web/src/pages` | `ls pmis/apps/web/src/pages \| wc -l` |
+| API test files | 900 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
+| Web test files | 738 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
 
 These numbers are recounted by the architecture gate
 (`pmis/tools/quality/architecture/check-architecture.mjs`, C4-20261215-02);
@@ -142,9 +142,9 @@ the same pull request, or the gate fails.
 
 The contract version is the `version:` line (line 4) of `pmis/contracts/openapi.yaml`. Each change adds a line to the Versions list inside it; the highest number in that list is the current contract.
 
-## 9. Latest audit state (2026-12-24)
+## 9. Latest audit state (2026-12-25)
 
-**Current state (2026-12-24 17:32 EET):** `main` is `15df5b43fa2e` after merges #4398 (settings-key matrix and rollback, 15:04 EET), #4302 (SharePoint/OneDrive, 16:25 EET), #4400 (Zero-Code Starters, 16:41 EET) and #4394 (the six automation items, 16:54 EET). Open ready carriers include #4395 (E2E Business Simulation), #4396 (Relationship & Trigger Impact View), #4397 (Event Coverage Registry), #4399 (architecture/diagrams repair), #4401 (Authority & Tolerance Matrix), #4402 (PMO Command Center/Copilot), #4403 (link-trigger proposal loop), #4404 (Project Board, 10 items), #4405 (governance roles and Project Assurance) and #4406 (register centralization items 52-68, 17 of 17 uploaded; exact-head checks and merge still pending). Master is updated through decision 549, with items 52-68 registered and read back 0/0/0. Uploaded is not merged, green-main or operationally accepted; merging continues one carrier at a time on exact-head 8/8 checks and audit, duplicates close only on 100% proof, #3497 merges absolutely last, and `enforce_admins=true` is enabled only after `main` is proven green with a narrow diagram-bot bypass or generation PR/Merge Queue route. The canonical Master record remains the source of truth for item ownership and status.
+**Current state (2026-12-25):** `main` is `3c56e2ce451e` after merge #4441 (main quality-gates repair, merged on 16/16 checks including the required 8/8 on its exact head). Since the 2026-12-24 17:32 EET snapshot, merged pull requests include #4380, #4427, #4058, #4330, #1812, #4406, #4426, #4423, #4431, #4268 (AI/Ask governance: hard `can_execute=false`, single Ask engine, `portfolio_id`), #4272 (ERP union) and #4441. The agreed ledger total is 157 with 0 dropped (Master decisions 582-583): items 150-156 are the governed AI actions system (confirm-to-run and low-risk auto, kill switch off by default, execution only through the independent proposal executor) carried by open #4442; items 157-161 are the five review gap fixes (contractor portal isolation in #4413, capability-registry gate on every Ask door in #4440, server-decided mobile role in #4408, unique-diff fold and host link in #4417, and merge preparation), executed and uploaded in their own carriers with negative tests, not yet proven PASS. Checking, merging and operational acceptance continue separately in parallel; uploaded is not merged, green-main or operationally accepted. `main` head checks measured live on 2026-12-25: 22 runs = 18 success, 0 failure, 1 skipped, 3 pending (Web, API and the mobile iOS build); `main` is not declared green until 0 failure and 0 pending are proven. Branch protection measured live on 2026-12-25: exactly the 8 required contexts, `strict=false`, conversation resolution required, force-push and branch deletion forbidden, and `enforce_admins=false`; `enforce_admins=true` is enabled once only after `main` is proven green, then read back with direct-push refusal proven (items 15/28, carrier #4428). Open carriers include #4442 (governed AI actions), #4440 (capability registry), #4439 (register fold 45/45 and Settings doors), #4412 -> #4413 -> #4415 (contractor/vendor portal stack), #4408 (mobile role companion), #4417 (support centre and updater), #4404 (Project Board), #4405 (governance roles), #4425 (automation engine priority and Cross-Control), #4428 (enforce_admins activation) and #4429 (six-digit migration numbers). Merging continues one carrier at a time on exact-head 8/8 required checks and audit PASS, duplicates close only after the survivor merges and unique diffs are moved with 100% no-loss proof, and #3497 (the `pmis/` to `sham/` rename) merges absolutely last. The canonical Master record remains the source of truth for item ownership and status.
 
 What the audit changed in the picture: Steering Committee is merged on
 `main` above PMO (#4050), with committee decision links reading it (#3980 merged);
@@ -166,7 +166,7 @@ webhook replay protection; published worker and backup with restore drill
 monitoring (#2734), a blocking performance budget with no fixed system
 limit (#1488), declared permission precedence (#3455), and exact-head
 merge gates with generated hot files and reserved migration numbers.
-Component-by-component merged/open tags are in
+Since the 2026-12-24 snapshot, register centralization (#4406), UI/UX unification (#4426), What-If scenarios (#4423), SSO/SCIM completion (#4058), Slack unification (#1812) and Push/mail activation (#4330) have also merged on `main`; the section 8 counts were recounted after those merges in #4431. Component-by-component merged/open tags are in
 [`pmis/docs/architecture/full-system.md`](pmis/docs/architecture/full-system.md).
 
 ## 10. Where to read next

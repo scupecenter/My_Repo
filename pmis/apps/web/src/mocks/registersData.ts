@@ -573,13 +573,45 @@ const ppeIssues: RegisterDefinition = {
   ],
 };
 
+// 999641: Field Assignments separated from Procurement (assignment, renewal); fields as seeded in register_fields.
+const fieldAssignments: RegisterDefinition = {
+  register_key: 'field_assignments', name_en: 'Field Assignments', name_ar: 'التكليفات الميدانية', module_key: 'field_assignments', site_scoped: true, multiple_per_site: true, record_types: ['assignment', 'renewal'], approval_levels: 2,
+  fields: [
+    F('assignment_no', 'Assignment no.', 'رقم التكليف', 'text', 'Assignment', { in_list: true }),
+    { ...F('assignment_type', 'Assignment type', 'نوع التكليف', 'list', 'Assignment', { in_list: true }), list: { code: 'AssignmentType', status: 'pending', critical: false, allow_other: false }, options: opt(['Survey', 'Acquisition Visit', 'Inspection', 'Maintenance', 'Emergency', 'Installation', 'Other']) },
+    F('scope', 'Scope', 'النطاق', 'text', 'Assignment', { in_list: true }),
+    F('task_code', 'Task', 'المهمة', 'text', 'Assignment', { in_list: true }),
+    F('letter_ref', 'Assignment letter reference', 'مرجع خطاب التكليف', 'text', 'Assignment', { in_list: true }),
+    { ...F('assignment_state', 'Assignment state', 'حالة التكليف', 'list', 'Assignment', { in_list: true }), list: { code: 'AssignmentState', status: 'pending', critical: true, allow_other: false }, options: opt(['open', 'renewed', 'closed', 'cancelled']) },
+    { ...F('members', 'Members (engineers)', 'الأعضاء (المهندسون)', 'child_list', 'Assignment'), columns: [
+      { code: 'user_id', label_en: 'Engineer', label_ar: 'المهندس', type: 'user', required: true },
+      { code: 'member_role', label_en: 'Role', label_ar: 'الدور', type: 'list', required: true },
+      { code: 'is_lead', label_en: 'Lead', label_ar: 'القائد', type: 'yes_no', required: false },
+    ] },
+    F('planned_start', 'Planned start', 'بداية العمل المخططة', 'date', 'Assignment', { in_list: true }),
+    F('planned_end', 'Planned end', 'نهاية العمل المخططة', 'date', 'Assignment', { in_list: true }),
+    F('expiry_date', 'Expiry date', 'تاريخ الانتهاء', 'date', 'Assignment', { in_list: true }),
+    F('actual_end', 'Actual end', 'نهاية العمل الفعلية', 'date', 'Assignment', { read_only: true }),
+    F('vehicle_required', 'Vehicle required', 'سيارة مطلوبة', 'yes_no', 'Assignment'),
+    F('vehicle_not_required_reason', 'Reason, no vehicle', 'سبب عدم الحاجة لسيارة', 'text', 'Assignment'),
+    F('advance_required', 'Advance required', 'عهدة مطلوبة', 'yes_no', 'Assignment'),
+    F('advance_not_required_reason', 'Reason, no advance', 'سبب عدم الحاجة لعهدة', 'text', 'Assignment'),
+    F('readiness', 'Readiness', 'الجاهزية', 'text', 'Assignment', { in_list: true, read_only: true }),
+    F('ready_date', 'Ready date', 'تاريخ الجاهزية', 'date', 'Assignment', { in_list: true, read_only: true }),
+    F('open_advances_after_close', 'Advances open after the work closed', 'عهد مفتوحة بعد انتهاء العمل', 'yes_no', 'Assignment', { read_only: true }),
+    F('procurement_record_id', 'Procurement record (optional)', 'سجل المشتريات (اختياري)', 'text', 'Links', { in_list: true }),
+    F('renewal_of', 'Renewal of assignment', 'تجديد للتكليف', 'text', 'Links', { in_list: true }),
+    F('daily_plan_ref', 'Daily plan reference', 'مرجع الخطة اليومية', 'text', 'Links', { in_list: true }),
+  ],
+};
+
 export const REGISTER_DEFS: RegisterDefinition[] = [
   procurement, contractors, gecol, hlc, permits,
   more('warehouse', 'Warehouse', 'المخزن', 'warehouse', false, ['te_dn', 'cw_dn', 'te_rn', 'cw_rn', 'pl', 'open', 'adj']),
   quality, more('issues', 'Issue Log', 'سجل المشاكل', 'issues', true), more('risks', 'Risk Register', 'سجل المخاطر', 'risks', false),
   more('change_control', 'Change Control', 'ضبط التغيير', 'change_control', true), more('readiness_handover', 'Readiness & Handover', 'الجاهزية والتسليم', 'readiness', true),
   more('as_built', 'As-Built', 'كما نُفّذ', 'as_built', true, ['cw_part', 'te_part']), meetings,
-  more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, acceptanceTests, contractBoq, warrantyDlp, hseIndicators, tenders, correctiveWorkOrders, invoices, deliverables, toolsEquipment, permitToWork, ehsCertificates, ppeIssues, smsConnectors, calendarConnectors, siteDailyReports,
+  more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, acceptanceTests, contractBoq, warrantyDlp, hseIndicators, tenders, correctiveWorkOrders, fieldAssignments, invoices, deliverables, toolsEquipment, permitToWork, ehsCertificates, ppeIssues, smsConnectors, calendarConnectors, siteDailyReports,
 ];
 /** The template of each register (contract 0.7.0: one `TPL-*` per register, issued by the database). Only these four have a sample upload in the mock. */
 // 0.15.240: intake triage on the Issue Log and the Change Control Log (RegisterDefinition.triage_enabled)
@@ -611,6 +643,7 @@ export const TEMPLATE_OF_REGISTER: Record<string, string> = {
   site_daily_reports: 'TPL-SITE-DAILY-REPORTS',
   tenders: 'TPL-TENDERS',
   corrective_work_orders: 'TPL-CORRECTIVE-WORK-ORDERS',
+  field_assignments: 'TPL-FIELD-ASSIGNMENTS',
   acceptance_tests: 'TPL-ACCEPTANCE-TESTS',
 };
 

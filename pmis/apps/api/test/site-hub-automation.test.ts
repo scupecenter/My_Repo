@@ -12,7 +12,7 @@ import {
   siteHubRetryDecision,
   siteHubSourceIdentityDecision,
 } from '../src/pmo-path/site-hub-automation.rules';
-import { beginAs, releaseUiFeaturesLock, startApp, superDb, uiFeaturesLock } from './helpers';
+import { beginAs, releaseUiFeaturesLock, restoreAutomationOrchestrationOff, startApp, superDb, uiFeaturesLock } from './helpers';
 import { type Actor, plainAdmin } from './wf-helpers';
 
 /**
@@ -45,7 +45,13 @@ beforeEach(async () => {
   await db.query('SELECT pg_advisory_lock(7704297)');
 });
 afterEach(async () => {
-  await db.query('SELECT pg_advisory_unlock(7704297)');
+  // Restore OFF before releasing the lock, even when the test failed above
+  // its own restore: a leaked ON queues every parallel suite's core writes.
+  try {
+    await restoreAutomationOrchestrationOff(db);
+  } finally {
+    await db.query('SELECT pg_advisory_unlock(7704297)');
+  }
 });
 afterAll(async () => {
   await db.end();
