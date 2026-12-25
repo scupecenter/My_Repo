@@ -13,7 +13,7 @@ export interface paths {
         };
         /**
          * The ERP sync status
-         * @description 0.15.12316. FT-34. Needs the Settings screen (`admin.settings` view, 403 `action_forbidden` otherwise). Answers the applied direction, conflict policy, push/read path and method, auth type and field mapping; never the secret.
+         * @description 0.15.12316. FT-34. Needs the Settings screen (`admin.settings` view, 403 `action_forbidden` otherwise). Answers the applied direction, conflict policy, push/read path and method, auth type and field mapping; never the secret. Native adapters: `erp_provider: sap` speaks SAP S/4HANA OData (config `sap_client`, `sap_language`, `sap_odata_version` v2/v4, `sap_service_path`, `sap_entity_set`; protocol `sap_odata_v2`/`sap_odata_v4`) and `erp_provider: oracle` speaks Oracle Fusion REST (config `oracle_api_version`, `oracle_organization_code` required to enable, `oracle_resource`; protocol `oracle_fusion_rest`), never the generic POST /sync contract; `sync_mode` is `full` or `delta`. Status also answers `protocol`, `sync_mode`, the applied `native` settings and connector `health` (state off/not_configured/healthy/degraded/failing/unknown, last sync, last success, last error, consecutive failures). Enabling a native adapter requires a sealed credential (auth type `none` is refused).
          */
         get: operations["getErpSyncStatus"];
         put?: never;
@@ -54,8 +54,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Test the configured ERP connection (one read through the saved mapping, nothing stored)
-         * @description 0.15.12316. FT-34. Needs the Settings screen (`admin.settings` view, 403 `action_forbidden` otherwise). One read through the saved read path, method, auth and field mapping, before or after enabling; answers `ok`, the mapped item count and the first mapped item as `sample`.
+         * Test the configured ERP connection (provider-protocol probe plus one read, nothing stored)
+         * @description 0.15.12316. FT-34. Needs the Settings screen (`admin.settings` view, 403 `action_forbidden` otherwise). One read through the saved read path, method, auth and field mapping, before or after enabling; answers `ok`, the mapped item count and the first mapped item as `sample`. For the native SAP S/4HANA OData / Oracle Fusion REST adapters the test first probes the provider protocol itself (SAP OData `$metadata`, Oracle Fusion items page) with the sealed credential: a wrong secret answers 401/403 and the test fails with probe status `auth_failed`, and auth type `none` or a missing secret fails as `not_configured` without any anonymous call. The answer carries `protocol`, `sync_mode`, `probe` and per-check results.
          */
         post: operations["testErpSync"];
         delete?: never;
@@ -53211,7 +53211,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Approve or reject a draft scenario (second person) */
+        /**
+         * Approve or reject a draft scenario (second person)
+         * @description Body: decision, reason, and optional change_request_id / steering_decision_id governance links (approval needs an approved change_control request; a strategic 30+ day shift also an approved steering decision).
+         */
         post: operations["approve_or_reject_a_draft_scenario_second_person"];
         delete?: never;
         options?: never;
@@ -57827,14 +57830,15 @@ export interface components {
             /** @description No stage counts as shorter than this many days (default 0). */
             min_duration_days?: number;
         };
+        /** @description Items 80+137 (migration 9700, folded from #4422): what-if scenarios of the site timeline (Settings > Screens > Interface). A picture only until saved through the What-If doors; AI proposals are proposal-only (can_execute false). */
         UiWhatIf: {
-            /** @description Show the what-if scenario controls on the site timeline (default true). */
+            /** @description Show the what-if scenario controls on the site timeline (default false). */
             enabled?: boolean;
             /** @description A single move is clamped to this many days either way (default 365). */
             max_delta_days?: number;
             /** @description At most this many moves in one scenario (default 5). */
             max_moves?: number;
-            /** @description Show the CPM float under the scenario next to the result (default true). */
+            /** @description Show the CPM float under the scenario next to the result (default false). */
             show_float_impact?: boolean;
         };
         /** @description 0.15.9648 (PMO-06): the WBS with what-if and resource-levelled scheduling (Settings > Screens > Interface); while off every /pmo-wbs/* route answers 404. */
@@ -65960,7 +65964,7 @@ export interface components {
             contract_lifecycle: components["schemas"]["UiContractLifecycle"];
             quality_capa?: components["schemas"]["UiQualityCapa"];
             cpm: components["schemas"]["UiCpm"];
-            whatif: components["schemas"]["UiWhatIf"];
+            whatif?: components["schemas"]["UiWhatIf"];
             field_first: components["schemas"]["UiFieldFirst"];
             pmo_wbs: components["schemas"]["UiPmoWbs"];
         };
@@ -67542,7 +67546,7 @@ export interface components {
             warn_duplicates?: boolean;
             /** @description 0.15.999711. The record types this field belongs to (absent = every type). */
             record_types?: string[];
-            /** @description 0.15.999711. The single source replacing this duplicated field; value kept, form hides it. */
+            /** @description 0.15.999711. The single source replacing this duplicated field; value kept. */
             deprecated_by?: string;
             is_active: boolean;
             /** @description Protected: code or a derived rule depends on it. */
@@ -67947,7 +67951,10 @@ export interface components {
             record_types?: string[];
             /** @description 0.15.999711. Record types that carry no site (global rows). */
             site_optional_types?: string[];
-            /** @description 0.15.999711. required/optional/none site link. @enum {string} */
+            /**
+             * @description 0.15.999711. required/optional/none site link.
+             * @enum {string}
+             */
             site_link?: "required" | "optional" | "none";
             /**
              * @description Always 2 since 0.6.1 (L1 Data Entry, L2 Data Reviewer & Approver), from the register row of the Responsibility Matrix.
@@ -92298,66 +92305,6 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    roundtripM365Files: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                kind: "sharepoint" | "onedrive";
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    folder_path?: string;
-                    /** @default false */
-                    keep_file?: boolean;
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Done. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    validateTeamsSubscription: {
-        parameters: {
-            query: {
-                validationToken: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The validation token. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": string;
-                };
-            };
-            422: components["responses"]["Unprocessable"];
-        };
-    };
     listM365FilesEvents: {
         parameters: {
             query?: never;
@@ -92485,6 +92432,66 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    roundtripM365Files: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "sharepoint" | "onedrive";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    folder_path?: string;
+                    /** @default false */
+                    keep_file?: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    validateTeamsSubscription: {
+        parameters: {
+            query: {
+                validationToken: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The validation token. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
             422: components["responses"]["Unprocessable"];
         };
     };
