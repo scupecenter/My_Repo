@@ -18870,6 +18870,7 @@
     "platform_classification": "التصنيف والإقامة وعدم التدريب",
     "platform_no_training": "عدم التدريب على بيانات العميل",
     "platform_class_default": "التصنيف الافتراضي",
+    "platform_privacy_mode": "وضع الخصوصية (cloud_allowed / local_only / disabled)",
     "platform_class_max_external": "أعلى تصنيف مسموح خارجيًا",
     "platform_citations": "الاستشهاد وخطة الاستعلام",
     "platform_cite_every_number": "استشهاد لكل رقم",

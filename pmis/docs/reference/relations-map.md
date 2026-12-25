@@ -200,8 +200,8 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 ## 5. Appendix: every foreign key (parent, then children)
 
 <!-- generated:fk-appendix:start -->
-Generated from the 1098 migration folders under `pmis/apps/api/prisma/migrations` on main
-(783 tables, 1187 foreign keys) by
+Generated from the 1100 migration folders under `pmis/apps/api/prisma/migrations` on main
+(786 tables, 1193 foreign keys) by
 `pmis/tools/quality/architecture/generate-diagrams.mjs`; CI regenerates it on
 every push to main and fails on drift. The part in brackets is the
 referencing column(s). Do not hand-edit between the markers.
@@ -209,7 +209,7 @@ referencing column(s). Do not hand-edit between the markers.
 - **admin_overrides**: `site_gate_state` (historical_open_override)
 - **ai48_records**: `ai48_events` (record_id), `ai48_outbox` (record_id)
 - **ai_ask_sessions**: `ai_ask_turns` (session_id)
-- **ai_calls**: `ai_ask_turns` (call_id), `ai_eval_reviews` (call_id), `ai_feedback` (call_id)
+- **ai_calls**: `ai_ask_turns` (call_id), `ai_cited_records` (call_id), `ai_eval_reviews` (call_id), `ai_feedback` (call_id), `ai_hitl_approvals` (call_id), `ai_review_flags` (call_id)
 - **ai_eval_runs**: `ai_eval_reviews` (run_id)
 - **alert_rules**: `alert_rule_fires` (rule_id), `alert_rule_runs` (rule_id)
 - **announcement_recipients**: `announcement_responses` (announcement_id,user_id)
@@ -220,7 +220,7 @@ referencing column(s). Do not hand-edit between the markers.
 - **attachment_profiles**: `attachments` (profile_key)
 - **attachments**: `attachment_downloads` (attachment_id), `attendance_field_links` (ehs_attachment_id)
 - **attendance_entries**: `attendance_adjustments` (entry_id), `attendance_field_links` (entry_id)
-- **audit_log**: `audit_field_changes` (audit_id), `audit_log_chain` (audit_id)
+- **audit_log**: `ai_cited_records` (audit_log_id), `ai_hitl_approvals` (audit_log_id), `ai_review_flags` (audit_log_id), `audit_field_changes` (audit_id), `audit_log_chain` (audit_id)
 - **automation_flows**: `automation_dry_runs` (rule_id), `automation_flow_fires` (rule_id)
 - **automation_sagas**: `automation_saga_steps` (saga_id)
 - **automation_service_identities**: `automation_job_ownership` (service_identity_id)
