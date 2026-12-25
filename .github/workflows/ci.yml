@@ -277,6 +277,10 @@ jobs:
       # consumes that artifact instead of re-running both suites. Pull
       # requests and merge groups keep the plain run: the 8 required checks
       # are unchanged in scope and speed.
+      # --no-file-parallelism: suites in a shard share one throwaway DB and
+      # flip global settings, so parallel files race (ai-ask-memory,
+      # asb-pac-link, fr9-import-undo on 6015b565). Shards still run in
+      # parallel on separate runners.
       - name: Test (shard ${{ matrix.shard }}, dashboard-perf and data-reset excluded)
         if: github.ref != 'refs/heads/main' || (github.event_name != 'push' && github.event_name != 'workflow_dispatch')
         working-directory: pmis/apps/api
@@ -284,7 +288,7 @@ jobs:
           TEST_PG_ADMIN_URL: postgresql://postgres:${{ env.CI_PG_SUPERUSER_PASSWORD }}@127.0.0.1:5432/postgres
           TEST_PG_APP_PASSWORD: ${{ env.CI_SHAM_APP_PASSWORD }}
           TEST_TEMPLATE_PREBUILT: '1'
-        run: npx vitest run --shard=${{ matrix.shard }}/${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && 4 || 1 }} --exclude test/dashboard-perf.test.ts --exclude test/settings-data-reset.test.ts
+        run: npx vitest run --no-file-parallelism --shard=${{ matrix.shard }}/${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && 4 || 1 }} --exclude test/dashboard-perf.test.ts --exclude test/settings-data-reset.test.ts
       - name: Test with lcov coverage (suite, dashboard-perf and data-reset excluded)
         if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         working-directory: pmis/apps/api
