@@ -3,6 +3,7 @@ import { Prisma } from '../generated/prisma/client';
 import type { AuthContext } from '../common/auth.types';
 import { mapDbError } from '../common/db-errors';
 import { ProblemException } from '../common/problem';
+import { applyContext, jobContext } from '../common/context';
 import { DbService } from './db.service';
 import type { Tx } from './tx';
 import { assertAskInternalCaller, assertAskProjectMember, type AskProjectScopedRecord } from '../ask/ask-contract';
@@ -84,6 +85,13 @@ export class DbCallService {
     return rows[0]!.r;
   }
 
+  /** One statement under a signed job context in its own transaction, for doors that refuse any other context (for example the Slack event lookups). */
+  async jobRows<T>(jobName: string, sql: Prisma.Sql): Promise<T[]> {
+    return this.db.client.$transaction(async (tx) => {
+      await applyContext(tx, jobContext(jobName));
+      return tx.$queryRaw<T[]>(sql);
+    });
+  }
   /**
    * Single result value (the `r` column) on the plain client, outside any
    * request transaction: the session-less doors (the signed mail bounce

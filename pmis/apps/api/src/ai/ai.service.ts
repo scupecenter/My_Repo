@@ -382,7 +382,9 @@ export class AiService {
       const cfg = await this.one<{ platform?: unknown } | null>(Prisma.sql`SELECT ai_reader_cfg() AS r`);
       return normalizePlatform(cfg?.platform);
     } catch {
-      return normalizePlatform(undefined);
+      // Fail-closed: an unreadable platform config refuses every provider
+      // (deterministic fallback only), never the inert cloud-allowed default.
+      return normalizePlatform({ privacy_mode: "disabled" });
     }
   }
 

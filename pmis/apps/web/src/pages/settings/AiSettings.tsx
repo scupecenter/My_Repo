@@ -550,7 +550,7 @@ export function AiSettings() {
           </label>
           <label className="space-y-1 text-sm"><span>{t('aiset.platform_privacy_mode')}</span>
             <Select className="input" data-testid="aiset-platform-privacy-mode"
-              value={typeof platAt(plat, ['privacy_mode']) === 'string' ? (platAt(plat, ['privacy_mode']) as string) : 'cloud_allowed'}
+              value={typeof platAt(plat, ['privacy_mode']) === 'string' ? (platAt(plat, ['privacy_mode']) as string) : 'local_only'}
               onChange={(e) => setPlat(['privacy_mode'], e.target.value)}>
               {['cloud_allowed', 'local_only', 'disabled'].map((c) => <option key={c} value={c}>{c}</option>)}
             </Select>

@@ -70,7 +70,7 @@ export interface AiPlatformSettings {
 }
 
 export const AI_PLATFORM_DEFAULTS: AiPlatformSettings = {
-  enabled: false, version: 1, privacy_mode: "cloud_allowed",
+  enabled: false, version: 1, privacy_mode: "local_only",
   hierarchy: { enabled: false, overrides: [], require_reason: true, preview_required: true },
   kill_switch: {
     enabled: false, global: false, tenants: [], projects: [], capabilities: [], tools: [],
@@ -119,7 +119,11 @@ export function normalizePlatform(raw: unknown): AiPlatformSettings {
     for (const [k, v] of Object.entries(over)) if (k in base) out[k] = merge(base[k], v);
     return out;
   };
-  return merge(AI_PLATFORM_DEFAULTS, isObj(raw) ? raw : {}) as AiPlatformSettings;
+  const out = merge(AI_PLATFORM_DEFAULTS, isObj(raw) ? raw : {}) as AiPlatformSettings;
+  // Item 138 fail-closed: an absent or unknown privacy mode is local_only,
+  // never cloud_allowed; only an explicit stored value may open egress.
+  out.privacy_mode = privacyModeOf(out);
+  return out;
 }
 
 /** Structural validation of platform settings an admin is about to save. Empty = valid. */

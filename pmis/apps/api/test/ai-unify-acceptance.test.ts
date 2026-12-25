@@ -1,10 +1,9 @@
 /** Items 130-139 acceptance: one gateway, can_execute=false, Zero Direct Mutation. */
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 
-const srcRoot = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
+const srcRoot = join(__dirname, '..', 'src');
 import {
   AI_CAPABILITY_REGISTRY, automationDecision, capabilityRefusal, capabilityRegistryRefusal, externalPartyRefusal,
   normalizeGovernance, retrievedContentRefusal,
@@ -73,6 +72,10 @@ describe('privacy mode: local_only / disabled never egress', () => {
     expect(privacyModeOf({ privacy_mode: 'cloud_allowed' })).toBe('cloud_allowed');
     expect(privacyModeOf({ privacy_mode: 'disabled' })).toBe('disabled');
     expect(privacyModeOf({ privacy_mode: 'bogus' })).toBe('local_only');
+    expect(normalizePlatform(undefined).privacy_mode).toBe('local_only');
+    expect(normalizePlatform({}).privacy_mode).toBe('local_only');
+    expect(normalizePlatform({ privacy_mode: 'bogus' }).privacy_mode).toBe('local_only');
+    expect(normalizePlatform({ privacy_mode: 'cloud_allowed' }).privacy_mode).toBe('cloud_allowed');
   });
   it('platform gate refuses external provider under local_only and all under disabled', () => {
     const local = normalizePlatform({ enabled: true, privacy_mode: 'local_only' });
