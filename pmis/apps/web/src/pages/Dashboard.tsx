@@ -97,6 +97,7 @@ import {
 } from "./dashboardTabs";
 import { DateInput } from '@/components/DateInput';
 import { ShareDashboardButton } from "@/components/DashboardShare";
+import { OmWorkspacePanel } from "@/components/OmWorkspacePanel"; // 999727 O&M workspace
 import { LoadingSkeleton } from '@/components/States';
 import { BAND_TONE, collapsedKey, CountersPanel, delayName, F13Panel, FONT, orderBlocks, PipelineByStyle, RegionHealthCard, STATUSES, STATUS_TONE, type DashMilestone, type DashStream, type DelayItem } from "./dashboardPanels";
 import { Select } from '@/components/ui/Select';
@@ -723,6 +724,7 @@ export function Dashboard() {
         <p className="text-mute">{t("dash.subtitle")}</p>
       </header>
       <DashboardAlertsStrip />
+      <OmWorkspacePanel />
 
       {/* F6: the three sections, as tabs (the tab sets the view filter) */}
       <div

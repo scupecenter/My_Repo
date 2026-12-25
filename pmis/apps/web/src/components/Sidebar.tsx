@@ -11,6 +11,7 @@ import { applySidebarOverlay, sanitizeUiNav, type UiNav } from '@/lib/sidebarPre
 import { SITE_MASTER_SUBMENUS, isSiteHubBuiltin, siteHubName, siteHubSubmenus } from '@/lib/siteMasterMenus';
 import { useUiFeatures } from '@/api/uiFeatures';
 import { NavLayoutEditor } from './NavLayoutEditor';
+import { WorkspaceSwitcher } from './WorkspaceSwitcher'; // 999727 O&M workspace
 import { SidebarRecords } from './SidebarRecords';
 import type { NavItem } from './navItems';
 
@@ -251,6 +252,7 @@ export function SidebarBody({ items, compact, unread, alerts = 0, counts = {}, a
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
+      {!compact && <WorkspaceSwitcher onNavigate={onNavigate} />}
       {!compact && (
         <div className="carbon-nav-search-row flex items-center gap-1 px-3">
           <input type="search" className="input carbon-nav-search min-w-0 flex-1 py-1.5" data-testid="nav-search" placeholder={t('nav.search')} aria-label={t('nav.search')} value={q} onChange={(e) => setQ(e.target.value)} />
