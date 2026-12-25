@@ -292,6 +292,7 @@ enum ExternalPartyType {
   supplier
   landlord
   other
+  customer // 999721 (O&M 2/8): the customer owning a Site Hub hierarchy
 }
 
 // ============================================================================
@@ -822,6 +823,22 @@ model Site {
   WarehouseSerial      WarehouseSerial[]
   WarehouseSiteQty     WarehouseSiteQty[]
   custom               Json                   @default("{}") @db.JsonB // admin-defined fields, validated by trigger
+  // 999721 (O&M PR 2/8): Site Hub hierarchy on the existing sites table. project_id above is
+  // unchanged; parent/root/node_class/customer change only through om_site_hierarchy_set.
+  parent_site_id       String?                @db.Uuid
+  root_site_id         String                 @db.Uuid // derived by trigger, cascaded to descendants
+  node_class           String                 @default("root") // root | branch | site | sub_site | HUB_SITE | CUSTOMER_SITE | REPEATER | EQUIPMENT_NODE
+  customer_id          String?                @db.Uuid // external_parties, type customer only (guard trigger)
+  hierarchy_verification String               @default("LEGACY_UNVERIFIED") // LEGACY_UNVERIFIED | VERIFIED
+  om_custody_phase     String                 @default("DELIVERY") // DELIVERY | OM | HANDED_BACK
+  acceptance_state     String                 @default("LEGACY_UNVERIFIED") // LEGACY_UNVERIFIED | IN_EXECUTION | IN_DLP | FAC_READY | FAC_APPROVED | PARTIAL_HANDOVER
+
+  parent_site          Site?                  @relation("SiteHierarchy", fields: [parent_site_id], references: [id], onDelete: Restrict)
+  child_sites          Site[]                 @relation("SiteHierarchy")
+  root_site            Site                   @relation("SiteHierarchyRoot", fields: [root_site_id], references: [id], onDelete: Restrict)
+  hierarchy_sites      Site[]                 @relation("SiteHierarchyRoot")
+  customer             ExternalParty?         @relation("SiteCustomer", fields: [customer_id], references: [id], onDelete: Restrict)
+  custody_transfers    CustodyTransfer[]
 
   @@unique([id, region_id]) // target of composite FKs (site_id, region_id)
   @@index([region_id, overall_status])
@@ -830,6 +847,9 @@ model Site {
   @@index([project_phase, delivery_batch])
   @@index([custom], type: Gin)
   @@index([workflow_version_id])
+  @@index([parent_site_id])
+  @@index([root_site_id])
+  @@index([customer_id])
   @@map("sites")
 }
 
@@ -1532,6 +1552,11 @@ model ExternalParty {
 
   tasks TaskInstance[]
   teams ExternalTeam[]
+  customer_sites Site[] @relation("SiteCustomer")
+  contract_owner_transfers CustodyTransfer[] @relation("CustodyContractOwner")
+  operational_custody_transfers CustodyTransfer[] @relation("CustodyOperational")
+  prev_contract_owner_transfers CustodyTransfer[] @relation("CustodyPrevContractOwner")
+  prev_operational_custody_transfers CustodyTransfer[] @relation("CustodyPrevOperational")
 
   custom Json @default("{}") @db.JsonB // admin-defined fields, validated by trigger
 
@@ -1550,6 +1575,67 @@ model ExternalTeam {
 
   @@unique([party_id, name])
   @@map("external_teams")
+}
+
+// 999721 (O&M PR 2/8): the one append-only custody ledger, keyed by (site_id, discipline).
+// Each row records both axes after the transfer: contract owner and operational custody.
+// UPDATE/DELETE are refused by trigger; the latest row per key is custody_current.
+model CustodyTransfer {
+  id                               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  seq                              BigInt    @default(autoincrement())
+  site_id                          String    @db.Uuid
+  discipline                       String
+  contract_owner_party_id          String?   @db.Uuid
+  operational_custody_party_id     String?   @db.Uuid
+  prev_contract_owner_party_id     String?   @db.Uuid
+  prev_operational_custody_party_id String?  @db.Uuid
+  custody_phase                    String    @default("DELIVERY") // DELIVERY | OM | HANDED_BACK
+  verification                     String    @default("LEGACY_UNVERIFIED") // LEGACY_UNVERIFIED | VERIFIED | DISPUTED
+  supersedes_id                    String?   @db.Uuid
+  evidence_ref                     String?
+  // Union axes/keys (999722 + 999742 folded into survivor #4481): same ledger.
+  project_id                       String?   @db.Uuid
+  item_type                        String    @default("SITE") // SITE | SPARE_PART
+  spare_ref                        String?
+  contract_owner_axis              String?   @map("contract_owner") // DELIVERY | OM
+  operational_custody_axis         String?   @map("operational_custody") // DELIVERY | OM
+  custody_kind                     String? // OPERATIONAL | CONTRACT
+  batch_id                         String?   @db.Uuid
+  item_id                          String?   @db.Uuid
+  batch_item_id                    String?   @db.Uuid
+  contract_id                      String?   @db.Uuid
+  entity_type                      String?
+  entity_id                        String?
+  entity_ref                       String?
+  from_holder                      String?
+  to_holder                        String?
+  from_kind                        String?
+  to_kind                          String?
+  trigger_type                     String? // PAC | HOTO | FAC | LEGACY_HOTO_BACKFILL
+  decision                         String?
+  dlp_start_date                   DateTime? @db.Date
+  dlp_end_date                     DateTime? @db.Date
+  dlp_status                       String?
+  decided_by                       String?   @db.Uuid
+  decided_at                       DateTime  @default(now()) @db.Timestamptz(6)
+  transferred_by                   String?   @db.Uuid
+  transferred_at                   DateTime  @default(now()) @db.Timestamptz(6)
+  idempotency_key                  String?   @unique
+  reason                           String
+  effective_at                     DateTime  @default(now()) @db.Timestamptz(6)
+  recorded_by                      String?   @db.Uuid
+  created_at                       DateTime  @default(now()) @db.Timestamptz(6)
+
+  site                Site             @relation(fields: [site_id], references: [id], onDelete: Restrict)
+  contract_owner      ExternalParty?   @relation("CustodyContractOwner", fields: [contract_owner_party_id], references: [id], onDelete: Restrict)
+  operational_custody ExternalParty?   @relation("CustodyOperational", fields: [operational_custody_party_id], references: [id], onDelete: Restrict)
+  prev_contract_owner ExternalParty?   @relation("CustodyPrevContractOwner", fields: [prev_contract_owner_party_id], references: [id], onDelete: Restrict)
+  prev_operational_custody ExternalParty? @relation("CustodyPrevOperational", fields: [prev_operational_custody_party_id], references: [id], onDelete: Restrict)
+  supersedes          CustodyTransfer? @relation("CustodySupersedes", fields: [supersedes_id], references: [id], onDelete: Restrict)
+  superseded_by       CustodyTransfer[] @relation("CustodySupersedes")
+
+  @@index([site_id, discipline, effective_at(sort: Desc), seq(sort: Desc)])
+  @@map("custody_transfers")
 }
 
 // ============================================================================

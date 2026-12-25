@@ -391,7 +391,7 @@
     "not_tracked": "Not tracked",
     "not_tracked_hint": "No source in the system for this column yet",
     "src": {
-      "title": "Source of the cell",
+    "title": "Source of the cell",
       "tab": "Master",
       "hint": "Click a cell to see where its value comes from.",
       "close": "Close",
@@ -404,7 +404,7 @@
       "loading": "Loading the source…",
       "error": "The source could not be loaded.",
       "field": "Field",
-      "record": "Record {{key}}, version {{version}}",
+    "record": "Record {{key}}, version {{version}}",
       "task": "Task {{code}} {{name}}",
       "baseline": "Baseline version {{version}}",
       "fed_by": "Written by the approved {{key}} record",
@@ -923,11 +923,11 @@
     "release_version": "Version",
     "release_status": "Status",
     "keygen": {
-      "title": "Generate Android signing key",
+    "title": "Generate Android signing key",
       "warning": "Generate or import the signing keystore once: it is stored sealed on the server and reused to sign every build distributed through the system's own App Marketplace, so you do not enter it again. Export a backup copy and keep it with its password in a safe place.",
       "password": "Keystore password",
       "confirm": "Confirm password",
-      "reason": "Reason for generating",
+    "reason": "Reason for generating",
       "generate": "Generate and download keystore",
       "generating": "Generating…",
       "fingerprint": "Signing certificate SHA-256 fingerprint",
@@ -992,7 +992,7 @@
       "none": "None",
       "thumbnails": "Thumbnails",
       "full": "Full",
-      "off": "Off",
+    "off": "Off",
       "check_in": "Check-in",
       "shift": "Shift",
       "live": "Live",
@@ -1275,14 +1275,14 @@
       "cert_file": "Certificate file",
       "cert_password": "Certificate password",
       "cert_title": "Distribution certificate (.p12)",
-      "note": "Enter the distribution certificate and provisioning profile once here. They are stored sealed and reused for every signed iOS build. With nothing stored, the iOS file stays the unsigned test build.",
+    "note": "Enter the distribution certificate and provisioning profile once here. They are stored sealed and reused for every signed iOS build. With nothing stored, the iOS file stays the unsigned test build.",
       "profile_file": "Provisioning profile file (.mobileprovision)",
       "profile_title": "Provisioning profile",
-      "reason": "Reason",
+    "reason": "Reason",
       "reason_required": "Enter a reason first.",
       "required": "Choose the file (and password) first.",
       "success": "Saved. The stored material is sealed and will not be shown.",
-      "title": "iOS release signing"
+    "title": "iOS release signing"
     },
     "build": {
       "android_workflow": "Android workflow file",
@@ -1291,9 +1291,9 @@
       "dispatched": "Build started for {{platform}}. The runner exchanges its one-time token for the sealed inventory.",
       "enabled": "Release build enabled",
       "ios_workflow": "iOS workflow file",
-      "note": "Enter the build repository, the public server address and a token once here. The token is stored sealed. Build dispatches the workflow with a one-time token, and the runner receives the client file and signing material entered above from the sealed inventory. Nothing is sealed by hand outside the system.",
+    "note": "Enter the build repository, the public server address and a token once here. The token is stored sealed. Build dispatches the workflow with a one-time token, and the runner receives the client file and signing material entered above from the sealed inventory. Nothing is sealed by hand outside the system.",
       "owner": "Repository owner",
-      "reason": "Reason",
+    "reason": "Reason",
       "reason_required": "Enter a reason first.",
       "ref": "Branch or tag",
       "repo": "Repository name",
@@ -1306,7 +1306,7 @@
       "test_fcm": "FCM",
       "test_google_services": "Android client file",
       "test_ios_signing": "iOS signing",
-      "title": "Release build from the sealed inventory",
+    "title": "Release build from the sealed inventory",
       "token": "Build token (write-only)"
     },
     "pushkeys": {
@@ -1326,15 +1326,15 @@
       "google_note": "The Android client file from the Firebase project. Stored sealed and injected into every Android build.",
       "google_paste": "Or paste google-services.json",
       "google_title": "google-services.json",
-      "note": "Enter each item once here. It is stored sealed on the server and reused by the push sender and every build. Stored values are never shown back.",
-      "reason": "Reason",
+    "note": "Enter each item once here. It is stored sealed on the server and reused by the push sender and every build. Stored values are never shown back.",
+    "reason": "Reason",
       "reason_required": "Enter a reason first.",
       "required": "Choose a file or paste the value first.",
-      "save": "Save sealed",
+    "save": "Save sealed",
       "saving": "Saving…",
       "success": "Saved. The stored value is sealed and will not be shown.",
       "test_send": "Send a test push to my device",
-      "title": "Push keys and Android client file"
+    "title": "Push keys and Android client file"
     }
   },
   "route": {
@@ -2021,6 +2021,7 @@
     "risks": "Risk Register",
     "change_control": "Change Control Log",
     "readiness": "Readiness & Handover",
+    "sites.om_custody": "O&M hierarchy and custody",
     "as_built": "As-Built",
     "meetings": "Meetings",
     "rf_design": "RF & Design",
@@ -7345,12 +7346,12 @@
       }
     },
     "cpi": {
-      "title": "CPI: earned value against actual cost",
+    "title": "CPI: earned value against actual cost",
       "hint": "Earned value of the sites with a budget line divided by their actual cost (Finance hub budget). Same rights as that report.",
       "open": "Open the Finance hub"
     },
     "kpis": {
-      "title": "KPI per discipline",
+    "title": "KPI per discipline",
       "hint": "Sites that reached the last stage of each stream",
       "design": "Design",
       "procurement": "Procurement",
@@ -7396,7 +7397,7 @@
     "empty_filtered": "No sites match the filters of this view.",
     "card_tools": {
       "csv": "Export this card as CSV",
-      "note": "Card note",
+    "note": "Card note",
       "pdf": "Print this card as PDF",
       "note_hint": "Kept in this browser, shown on this card's PDF. Up to {{max}} characters. Empty removes it.",
       "drill": "Click a part of the chart to open the matching sites"
@@ -7415,7 +7416,7 @@
       "sticky_hint": "Keeps this filter bar in view while you scroll, so one set of filters drives every card. Saved in this browser."
     },
     "hub": {
-      "title": "Hub tiles",
+    "title": "Hub tiles",
       "hint": "One tile per hub, from the numbers the dashboard already has. A tile shows only when you may see that part. Select a tile to open its hub.",
       "none": "No hub numbers are available to you.",
       "work": "Open work",
@@ -7447,7 +7448,7 @@
       "warranty_hint": "Warranty and DLP periods that ended or end soon (lead times from Settings, Expiry radar); opens the register."
     },
     "att": {
-      "title": "Attendance today",
+    "title": "Attendance today",
       "hint": "Punches of today in the regions you may read. Reads the daily attendance report.",
       "punched": "Punched in",
       "rate": "On site",
@@ -7456,7 +7457,7 @@
       "open_link": "Open attendance"
     },
     "alerts_strip": {
-      "title": "Alerts",
+    "title": "Alerts",
       "hint": "What needs a look today: dates that ended or end soon (lead times from Settings, Expiry radar), failed background jobs and broken links between registers.",
       "expired": "{{count}} expired",
       "soon": "{{count}} due within {{days}} days",
@@ -7474,7 +7475,7 @@
       "label": "Progress, last {{n}} points: from {{from}}% to {{to}}%"
     },
     "activity": {
-      "title": "Activity per day",
+    "title": "Activity per day",
       "hint": "Deliveries (posted warehouse receipts), approvals (tasks approved) and issues (issues raised) per day of the last 12 months. Darker means more.",
       "deliveries": "Deliveries",
       "approvals": "Approvals",
@@ -7586,7 +7587,7 @@
       "region": "Region",
       "cluster": "Cluster",
       "scenario": "Scenario",
-      "phase": "Phase",
+    "phase": "Phase",
       "all_phases": "All phases",
       "phase_hint": "Keep only the sites of one phase; every figure and card narrows to them.",
       "stream": "Stream",
@@ -7645,7 +7646,7 @@
       "lead_note": "MS4 to MS6, valid completed date pairs only. Missing or reversed dates are excluded."
     },
     "pipeline": {
-      "title": "Delivery pipeline",
+    "title": "Delivery pipeline",
       "hint": "Click a milestone to open the sites at it.",
       "done_of": "{{done}} of {{app}} sites",
       "milestone_weight": "Weight {{value}}% · tasks {{sum}}% (display only)",
@@ -7667,7 +7668,7 @@
       "preview_note": "Preview only. The style in force is {{v}}; it is a setting the System Admin changes once the owner picks."
     },
     "health": {
-      "title": "Project health index",
+    "title": "Project health index",
       "chart": "Health index {{score}} out of 100",
       "band": {
         "green": "Green",
@@ -7676,12 +7677,12 @@
       },
       "bands": "Green from {{green}}, amber from {{amber}}, red below",
       "excluded": "no data",
-      "note": "Six factors, each at most 100: progress, baseline adherence, SLA adherence, documentation, first-time approval, critical issues. A factor with no data is left out and its weight shared.",
+    "note": "Six factors, each at most 100: progress, baseline adherence, SLA adherence, documentation, first-time approval, critical issues. A factor with no data is left out and its weight shared.",
       "draft_factor": "Draft",
       "draft_note": "A factor marked draft is not yet approved by the owner."
     },
     "ehs_ptw": {
-      "title": "EHS / Permit to Work",
+    "title": "EHS / Permit to Work",
       "hint": "Live figures from the Permit to Work, EHS Certificates and PPE Issues registers, counted in your scope. Read only.",
       "open_register": "Open Permit to Work",
       "error": "The EHS figures could not be loaded.",
@@ -7697,7 +7698,7 @@
       "ppe_due": "PPE inspection due within 30 days"
     },
     "stock": {
-      "title": "Warehouse stock",
+    "title": "Warehouse stock",
       "hint": "What was received, issued to sites and returned in the period, and what is on hand and available today, per item group. Posted movements only. Click a group for the split by region.",
       "period": "Period",
       "period_hint": "The period applies to received, issued and returned. On hand and available are always today's figures.",
@@ -7727,7 +7728,7 @@
       "basis": "Received, issued and returned from {{from}} to {{to}}. On hand and available as of today."
     },
     "pst": {
-      "title": "Project Status detail",
+    "title": "Project Status detail",
       "hint": "{{a}} activities, {{n}} items. Open a row to see its items.",
       "expand": "Expand all",
       "collapse": "Collapse all",
@@ -7749,7 +7750,7 @@
     },
     "phase": {
       "manual": "typed (override)",
-      "title": "Phase scope",
+    "title": "Phase scope",
       "hint": "Registered sites per project phase (cancelled sites left out) and how many are on air. Every figure and target is computed from the sites; nothing is typed.",
       "none": "No phase recorded",
       "unavailable": "The phase scope is not available for your regions.",
@@ -7769,7 +7770,7 @@
       "target_hint": "Target of the phase: all its registered sites (derived)"
     },
     "ps": {
-      "title": "Project Status by activity",
+    "title": "Project Status by activity",
       "no_data": "no data yet",
       "central_line": "Central project-wide items, outside this figure: {{m}} of {{t}} have a value",
       "central_pct": "their weighted progress {{pct}}%",
@@ -7779,7 +7780,7 @@
       "phase_planned": "plan {{n}}%"
     },
     "streams": {
-      "title": "Streams",
+    "title": "Streams",
       "hint": "Sites by status in each stream, Dismantle included.",
       "chart": "Sites per stream (done / in progress / waiting): {{list}}",
       "stream": "Stream",
@@ -7794,7 +7795,7 @@
       "triple": "Each cell: done / in progress / waiting."
     },
     "sla": {
-      "title": "SLA by stage",
+    "title": "SLA by stage",
       "open_late": "{{n}} open tasks late",
       "on_time": "On time",
       "at_risk": "At risk",
@@ -7807,7 +7808,7 @@
       "days_late": "{{n}} wd late"
     },
     "gates": {
-      "title": "Blocked gates",
+    "title": "Blocked gates",
       "unavailable": "The state of a gate is kept for today only; pick today to see the blocked gates.",
       "none": "No gate is blocked.",
       "no_reason": "The calculation layer gave no reason.",
@@ -7815,7 +7816,7 @@
       "snapshot": "From the snapshot of {{date}}: {{n}} blocked. Reasons are kept for today only."
     },
     "issues": {
-      "title": "Issues",
+    "title": "Issues",
       "hidden": "The Issue Log is not part of your access.",
       "open_register": "Issue Log",
       "open": "Open issues",
@@ -7853,7 +7854,7 @@
       "by_owner": "Per owner"
     },
     "delay": {
-      "title": "Delay attribution",
+    "title": "Delay attribution",
       "none": "No overdue task.",
       "unassigned": "Not assigned",
       "type": {
@@ -7867,7 +7868,7 @@
       },
       "chart": "Overdue working days per party: {{list}}",
       "total": "{{n}} overdue working days in total: {{a}}% attributed by approved periods, {{u}}% unattributed.",
-      "note": "Only an approved period attributes a day; a suggested party is not an attribution and does not enter the scorecard. Days under a Change Control suspension are left out.",
+    "note": "Only an approved period attributes a day; a suggested party is not an attribution and does not enter the scorecard. Days under a Change Control suspension are left out.",
       "draft": "Draft",
       "suspended": "{{n}} working days left out for suspension.",
       "period": {
@@ -7885,7 +7886,7 @@
       "gap": "{{n}} working days are a data gap."
     },
     "regions": {
-      "title": "Regions",
+    "title": "Regions",
       "sites": "Sites",
       "late": "Late tasks",
       "progress": "Progress",
@@ -7906,7 +7907,7 @@
     },
     "manual_link": "Manual items",
     "counters": {
-      "title": "Counters",
+    "title": "Counters",
       "hint": "SLA and data quality of the caller's sites. Colours follow the thresholds set in Settings > Dashboard.",
       "unavailable": "You cannot see the sites, so the counters are not shown.",
       "pending": "Not yet available",
@@ -7947,7 +7948,7 @@
     "tv": "TV mode",
     "tv_exit": "Exit TV mode (Esc)",
     "attention": {
-      "title": "Needs attention",
+    "title": "Needs attention",
       "late": "{{n}} late tasks",
       "issues": "{{n}} open issues",
       "decisions": "{{n}} decisions to act on now"
@@ -8172,7 +8173,7 @@
       "quality_qc_kinds": "{{kcp}} KCP · {{smart}} Smart QC"
     },
     "scurve": {
-      "title": "Progress curve",
+    "title": "Progress curve",
       "hint": "Planned against actual of the saved weekly snapshots, the weekly velocity and the date the curve reaches 100% at that velocity. Read only.",
       "open_project_status": "Open Project Status",
       "actual": "Actual",
@@ -8188,7 +8189,7 @@
       "basis": "{{n}} saved weekly snapshots, values frozen at their dates."
     },
     "pins": {
-      "title": "Pinned views",
+    "title": "Pinned views",
       "hint": "Your pinned views; the counter is what you may see there.",
       "empty": "No pinned views yet. Pin a view from its screen with the pin button.",
       "pin_card": "Pin card",
@@ -8201,12 +8202,12 @@
       "style": "Style",
       "style_list": "List",
       "style_treemap": "Treemap",
-      "title": "Region health",
+    "title": "Region health",
       "open": "Open the Weekly status",
       "week": "Week of {{date}}"
     },
     "siteHealth": {
-      "title": "Site health",
+    "title": "Site health",
       "hint": "One colour per site, worst first: the worst colour of the enabled site-health figures in Settings > RAG thresholds (late tasks, open snags, missing documents, SLA breaches). Click a site for its four-factor score detail.",
       "filter_hint": "Show only {{band}} sites. Click again to clear.",
       "unscored": "{{n}} not scored",
@@ -8325,7 +8326,7 @@
       "generated_form": "Generated form"
     },
     "lib": {
-      "title": "Document Library",
+    "title": "Document Library",
       "code": "Code",
       "kind": "Kind",
       "form_kind": "Form",
@@ -8981,7 +8982,7 @@
       "min_count": "More photos of the fix are needed.",
       "shot_type_missing": "A required shot is still missing.",
       "unknown_shot_type": "Choose one of the shot types of the snag type.",
-      "failed": "The action failed.",
+    "failed": "The action failed.",
       "self_approval_forbidden": "You raised, found or fixed this snag: somebody else must approve it."
     },
     "photo_added": "Photo added.",
@@ -9701,32 +9702,32 @@
     "note": "Every alert and reminder area in one place. Each card opens the section that holds its settings. New sources start off.",
     "open": "Open",
     "expiry": {
-      "title": "Expiry",
+    "title": "Expiry",
       "desc": "Dates that end something: permits, contracts, insurance, leases, stock.",
       "count": "{{on}} of {{total}} sources on"
     },
     "due": {
-      "title": "Due dates",
+    "title": "Due dates",
       "desc": "Due dates of snags, quality checks, issues, risks and meeting actions."
     },
     "sla": {
-      "title": "SLA",
+    "title": "SLA",
       "desc": "Warnings and breaches of step and register clocks."
     },
     "rules": {
-      "title": "Rules",
+    "title": "Rules",
       "desc": "Alert rules that watch the data and notify people."
     },
     "channels": {
-      "title": "Channels",
+    "title": "Channels",
       "desc": "Mail kinds and where each notice is delivered."
     },
     "quiet": {
-      "title": "Quiet time",
+    "title": "Quiet time",
       "desc": "Who is notified, when, and how notices are grouped."
     },
     "jobs": {
-      "title": "Jobs",
+    "title": "Jobs",
       "desc": "Ready-made automations and the log of each run."
     }
   },
@@ -9784,6 +9785,32 @@
     "ends_roles": "Role assignments",
     "ends_delegations": "Delegations",
     "ends_groups": "Group memberships"
+  },
+  "om_custody": {
+    "title": "O&M hierarchy and custody",
+    "note": "Site Hub hierarchy (parent, root, node class, customer) and the append-only custody ledger per site and discipline. Both axes are recorded: contract owner and operational custody; the latest transfer is the current state.",
+    "off": "O&M is switched off in Settings (om.enabled). A System Admin enables it there.",
+    "site_id": "Site ID",
+    "discipline": "Discipline",
+    "load": "Load",
+    "parent": "Parent site",
+    "root": "Root site",
+    "customer": "Customer",
+    "children": "Children",
+    "node_class": "Node class",
+    "verify": "Verify",
+    "current": "Current custody",
+    "contract_owner": "Contract owner",
+    "operational_custody": "Operational custody",
+    "history": "History",
+    "set_hierarchy": "Set hierarchy",
+    "record": "Record custody transfer",
+    "phase": "Custody phase",
+    "verification": "Verification",
+    "evidence": "Evidence reference",
+    "reason": "Reason (mandatory)",
+    "save": "Save",
+    "failed": "The O&M custody action failed."
   },
   "qr": {
     "title": "QR label {{code}}",
@@ -12187,7 +12214,7 @@
     "show_table": "Show all tasks as a table",
     "sla": "SLA",
     "sla_section": {
-      "title": "SLA and weight",
+    "title": "SLA and weight",
       "none": "No SLA",
       "unit": "Unit",
       "unit_working": "Working days",
@@ -12210,7 +12237,7 @@
       "weight_value": "Weight %",
       "weight_group": "Weight group",
       "warn_group": "Group {{group}} totals {{total}}, not 100",
-      "reason": "Reason (required)",
+    "reason": "Reason (required)",
       "save_weight": "Save weight",
       "estimate_title": "Effort estimate",
       "est_man_days": "Estimated man-days",
@@ -12219,7 +12246,7 @@
       "suggested_weight": "Suggested weight from man-days: {{value}}% (advice only)"
     },
     "ms_weight": {
-      "title": "Milestone weight",
+    "title": "Milestone weight",
       "display_only": "Display only — it does not enter progress.",
       "counts": "Counts in weight",
       "value": "Weight %",
@@ -12231,7 +12258,7 @@
       "suggestion_diff": "Difference from the current weight: {{diff}}%",
       "suggestion_over100": "The sum of its tasks' weights is {{sum}}%, over 100, so it cannot be applied as a milestone weight.",
       "apply_suggestion": "Apply suggestion",
-      "save": "Save weight"
+    "save": "Save weight"
     },
     "sla_edit": "Edit in Settings, SLA",
     "sla_min": "SLA min (working days)",
@@ -12243,7 +12270,7 @@
     "lock": {
       "panel": "Workflow lock (structure freeze)",
       "on": "Locked",
-      "off": "Open",
+    "off": "Open",
       "relock": "Lock again",
       "lock": "Lock",
       "lock_title": "Lock the workflow structure",
@@ -12253,7 +12280,7 @@
       "window_invalid": "The end date must not be before the start date."
     },
     "sitelocks": {
-      "title": "Site sequencing locks",
+    "title": "Site sequencing locks",
       "hint": "Lock or open the sequencing of the sites of a region and/or a stream together.",
       "region": "Region",
       "stream": "Stream",
@@ -14214,7 +14241,7 @@
       "access_valid": "Access Valid",
       "planned_work": "Planned Work",
       "actual_work": "Actual Work",
-      "reason": "Reason (if not reach target)",
+    "reason": "Reason (if not reach target)",
       "remark": "Remark",
       "plan_type": "Type",
       "assignee": "Engineer",
@@ -14834,7 +14861,7 @@
     "caps_lock": "Caps Lock is on.",
     "footer": "Sham EPM · For support, contact a System Admin.",
     "brand": {
-      "title": "One workspace for every site, from survey to handover.",
+    "title": "One workspace for every site, from survey to handover.",
       "p1": "Live map and progress of every site",
       "p2": "Approvals, documents and follow-up in one place",
       "p3": "Built for civil work and telecom installation teams",
@@ -14917,12 +14944,12 @@
       "executive_pulse": "Executive pulse (live)"
     },
     "heavy": {
-      "title": "Open this on the web",
+    "title": "Open this on the web",
       "body": "This screen is a heavy desktop surface and does not open inside the mobile app. Your work and permissions are unchanged on the web.",
       "back": "Back to my start screen"
     },
     "killed": {
-      "title": "Mobile is switched off",
+    "title": "Mobile is switched off",
       "body": "Connect Mobile is disabled or its kill switch is on. Sign-in, push and sync are stopped; pending offline work on this device is kept."
     }
   },
@@ -17780,7 +17807,7 @@
   },
   "whatsNewItems": {
     "register_board_preview": {
-      "title": "Registers: board, preview and a faster New",
+    "title": "Registers: board, preview and a faster New",
       "text": "Drag a card on the board to change its status, press Space on a row or card for a quick preview, and use the arrow next to New to add a blank record or import rows from the template."
     }
   },
@@ -17788,31 +17815,31 @@
     "title": "Short guide",
     "note": "What each part of the Sham EPM is for and where to find it.",
     "start": {
-      "title": "Signing in",
+    "title": "Signing in",
       "text": "Sign in with your work account. The menu on the side shows only the screens your role may open. Your name at the top has your profile, appearance, this guide and the release notes."
     },
     "work": {
-      "title": "My work",
+    "title": "My work",
       "text": "The inbox and the dashboard show what waits for you: tasks to enter, review or approve, with the site and the date. Open an item, fill the fields, attach the required documents and send it on."
     },
     "registers": {
-      "title": "Registers",
+    "title": "Registers",
       "text": "A register is a list of records of one kind, such as orders, permits or issues. Add a record, open it for its details and history, change a status on the board, and filter or save a view. A record that was approved is locked: ask the person with the right to open it again."
     },
     "templates": {
-      "title": "Templates and import",
+    "title": "Templates and import",
       "text": "Download the blank template of a screen, fill it in a spreadsheet and upload it. One refused row refuses the whole file and tells you which row and why. A blank cell changes nothing."
     },
     "alerts": {
-      "title": "Notifications and alerts",
+    "title": "Notifications and alerts",
       "text": "The bell lists what needs your attention. Alert rules in Settings decide who is told, and when, about dates that are close and records that stand still."
     },
     "settings": {
-      "title": "Settings",
+    "title": "Settings",
       "text": "Administrators set the lists, the rules, the people and the permissions in Settings. Every change needs a reason and is recorded in the audit log. Nothing is deleted: an item that is no longer needed is hidden."
     },
     "help": {
-      "title": "Help",
+    "title": "Help",
       "text": "If you cannot see a site or cannot change a record, the cause is usually a region or a right that was not given to you. Ask your administrator. The release notes show what changed recently."
     }
   },
@@ -17931,7 +17958,7 @@
     "rights_note": "Every run checks your export right, your regions and the field rules again, so a report never gives anyone more than they may see.",
     "manage_schedules": "Manage scheduled exports",
     "library": {
-      "title": "Report library",
+    "title": "Report library",
       "search": "Search the library",
       "search_placeholder": "Report, folder or tag",
       "folders": "Folders",
@@ -17948,10 +17975,10 @@
       "save_tags": "Save tags",
       "suggested": "Suggested tags",
       "manage": "Manage folders and tags",
-      "reason": "Reason",
+    "reason": "Reason",
       "reason_default": "Library organisation",
       "new_folder": "New folder name",
-      "parent": "Parent folder",
+    "parent": "Parent folder",
       "no_parent": "Top level",
       "new_tag": "New tag name",
       "create": "Create",
@@ -17963,7 +17990,7 @@
       "saved": "Library saved."
     },
     "templates": {
-      "title": "Report templates",
+    "title": "Report templates",
       "use": "Use template",
       "publish": "Publish",
       "archive": "Archive",
@@ -17982,9 +18009,9 @@
       "scope_team": "Team",
       "scope_project": "Project",
       "scope_key": "Team or project",
-      "reason": "Reason",
+    "reason": "Reason",
       "reason_default": "Report template",
-      "save": "Save template",
+    "save": "Save template",
       "saved": "Template saved.",
       "instantiated": "Report created from the template.",
       "versions": "Versions",
@@ -19394,7 +19421,7 @@
   "ai": {
     "record": {
       "button": "What AI may read",
-      "title": "Record as AI reads it",
+    "title": "Record as AI reads it",
       "close": "Close",
       "loading": "Reading…",
       "denied": "AI may not read this record."
@@ -19424,11 +19451,11 @@
       "run": "Search"
     },
     "quality": {
-      "note": "Checks the sites you can see for duplicate names and missing fields, then suggests what to fix.",
+    "note": "Checks the sites you can see for duplicate names and missing fields, then suggests what to fix.",
       "run": "Check data quality"
     },
     "doc": {
-      "note": "Reads one photo of a delivery note, form or label, or one PDF of up to 50 pages (up to 10 MB), and lists its fields. PDF answers cite the file and the page. The file is not stored.",
+    "note": "Reads one photo of a delivery note, form or label, or one PDF of up to 50 pages (up to 10 MB), and lists its fields. PDF answers cite the file and the page. The file is not stored.",
       "instruction": "Instruction (optional)",
       "run": "Read",
       "bad_type": "Only JPEG, PNG or WebP images, or PDF files.",
@@ -19464,7 +19491,7 @@
       "proposal_done": "Proposal saved (not executed): {{title}}",
       "execution": "Status: {{status}}",
       "open_citation": "Open source",
-      "save": "Save as report",
+    "save": "Save as report",
       "saved": "Saved as a report.",
       "save_title": "Report title",
       "export_md": "Download Markdown",
@@ -19473,15 +19500,15 @@
       "semantic_tip": "Rank matching records through the semantic index first; every hit is re-read with your permissions before it joins the answer."
     },
     "training": {
-      "title": "Training (simulation data)",
+    "title": "Training (simulation data)",
       "grade": "Grade my answers",
       "passed": "Passed - {{score}}%",
-      "failed": "Not passed yet - {{score}}%"
+    "failed": "Not passed yet - {{score}}%"
     },
     "visual": {
-      "note": "Upload quality photos with a checklist. AI drafts findings with evidence and confidence; a person approves or rejects the draft. Nothing is accepted automatically.",
+    "note": "Upload quality photos with a checklist. AI drafts findings with evidence and confidence; a person approves or rejects the draft. Nothing is accepted automatically.",
       "stats": "Pending {{pending}} · average confidence {{confidence}} · cost today {{cost}}",
-      "site_id": "Site ID",
+    "site_id": "Site ID",
       "task_id": "Work order (task) ID",
       "document_file_id": "Quality photo file ID",
       "quality_ref": "Quality record reference",
@@ -19491,7 +19518,7 @@
       "run": "Draft inspection",
       "bad_type": "Only JPEG, PNG or WebP images.",
       "confidence": "confidence {{value}}",
-      "reason": "Decision reason",
+    "reason": "Decision reason",
       "approve_draft": "Approve draft",
       "reject_draft": "Reject draft",
       "status_requested": "Requested",
@@ -19540,8 +19567,8 @@
     "documents": "Documents",
     "esign": "E-signature",
     "orchestration": {
-      "title": "Orchestration — engine registry",
-      "note": "Every engine in one place: layer, triggers, links, its complete-settings door, scheduler codes and live health. Read-only: nothing is activated here; activation stays in each engine's own settings (full settings, off by default) and in the scheduler registry.",
+    "title": "Orchestration — engine registry",
+    "note": "Every engine in one place: layer, triggers, links, its complete-settings door, scheduler codes and live health. Read-only: nothing is activated here; activation stays in each engine's own settings (full settings, off by default) and in the scheduler registry.",
       "blocked": "The orchestration registry is shown only to a caller with view on admin.settings.",
       "total": "{{count}} engines",
       "counts_ok": "Counts reconcile: layers and health sum to the engine count.",
