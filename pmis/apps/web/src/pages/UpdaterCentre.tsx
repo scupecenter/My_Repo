@@ -9,7 +9,10 @@ import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 /**
- * Settings > Data > On-prem updater (items 118-123, migration 9703). The host
+ * On-prem updater centre (items 118-123, migration 97031), reached from
+ * Settings > Data. An operational centre (approve/import/run journal), not a
+ * schema-driven settings page: it lives with the operational pages, while
+ * every updater.* key is declared in settings_registry (97031). The host
  * service outside the API pulls a signed manifest/package (or imports one
  * air-gapped bundle), verifies Ed25519 + SHA-256, refuses older versions,
  * backs up, migrates expand -> health -> contract and rolls back on failure.

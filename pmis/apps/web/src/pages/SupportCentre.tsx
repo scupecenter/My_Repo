@@ -21,7 +21,10 @@ const NEXT: Record<string, string[]> = {
 };
 
 /**
- * Administration > Settings > Security > Support Centre (items 124-129,
+ * Support Centre (items 124-129), reached from Administration > Settings >
+ * Security. An operational centre (ticket workflow, deliveries, break-glass),
+ * not a schema-driven settings page: it lives with the operational pages,
+ * while every support.* key is declared in settings_registry (9704).
  * migration 9704). Contact details come from support.* settings only.
  * Authorized roles open tickets (TKT-YYYY-XXXX, P1-P4, categories, scanned
  * attachments, redacted diagnostics previewed before sending); delivery is
