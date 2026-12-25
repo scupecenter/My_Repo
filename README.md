@@ -1,6 +1,6 @@
 # Telecom Site Delivery Workspace
 
-An Enterprise Project Management (EPM) platform for telecom delivery, combining PMO governance and PMIS project execution in one product: a Steering Committee above the PMO decides only above its delegation, the portfolio (PMO) layer governs strategy, investment, capacity, benefits and portfolio decisions, and the execution (PMIS) layer delivers projects and sites from acquisition and design through construction, integration, acceptance, and handover. The product is projects only, with no mandatory programme layer; a portfolio may contain projects. The PMO governs and reads the same execution data; it is not a separate product and does not replace project execution.
+An Asset Lifecycle Management (ALM) platform for telecom delivery, combining PMO governance, PMIS delivery, Site Hub, and operations and maintenance across the full telecom asset lifecycle in one product: a Steering Committee above the PMO decides only above its delegation, the portfolio (PMO) layer governs strategy, investment, capacity, benefits and portfolio decisions, and the execution (PMIS) layer delivers projects and sites from acquisition and design through construction, integration, acceptance, and handover. The product is projects only, with no mandatory programme layer; a portfolio may contain projects. The PMO governs and reads the same execution data; it is not a separate product and does not replace project execution.
 
 ## Overview
 

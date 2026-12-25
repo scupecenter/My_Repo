@@ -1,6 +1,6 @@
 # Customer Documents
 
-The product is an Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery.
+The product is an Asset Lifecycle Management (ALM) platform combining PMO governance, PMIS delivery, Site Hub, and operations and maintenance across the full telecom asset lifecycle.
 
 > The application (web, API and database) is built. `CHANGELOG.md` and `HANDOVER.md` are the record of what exists. Some screens in the older documents come from the prototype with synthetic data.
 

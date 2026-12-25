@@ -889,6 +889,10 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | qr_labels | QR labels (migration 999685): one active label per entity with its opaque token; project data, deleted by a data reset. |
 | qr_scan_log | QR scan attempts (migration 999685); deleted with qr_labels by a data reset. |
 | custody_transfers | Append-only O&M custody ledger (migration 999721); project data, deleted with the sites part by a data reset (the reset owner is the one delete the append-only trigger allows). |
+| custody_transfers | O&M dual-custody history (migration 999745); project data, deleted by a data reset. |
+| handover_dossiers | Frozen signed handover dossiers (migration 999745); deleted with custody_transfers by a data reset. |
+| handover_batch_items | Batch Handover items (migration 999745); deleted by a data reset. |
+| handover_batches | Batch Handover batches (migration 999745); deleted by a data reset. |
 | vehicle_reservations | Car Dispatcher bookings (the vehicles stay). |
 | assignment_readiness | Ready to mobilize per assignment. |
 | snags | QC snags. |
