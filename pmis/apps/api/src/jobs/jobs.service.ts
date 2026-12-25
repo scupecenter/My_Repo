@@ -393,6 +393,10 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
       // 0472: photo slots below their minimum (setting media.gallery); the same lock and transaction as the policy tick
       const media = (await tx.$queryRaw<{ n: number }[]>`SELECT media_notify_tick() AS n`)[0]?.n ?? 0;
       if (media > 0) counts = { ...counts, mediaMinPhotos: Number(media) };
+      // 999686: public share links ride the same hourly step (expiry warning, stop expired, revoke orphaned); no parallel cron
+      const share = (await tx.$queryRaw<{ r: Record<string, number> }[]>`SELECT share_link_tick() AS r`)[0]?.r ?? {};
+      const shareTotal = Object.values(share).reduce((x, y) => x + Number(y), 0);
+      if (shareTotal > 0) counts = { ...counts, shareLinks: shareTotal };
       // 1008 (FINAL-T5 b): notify-only escalation of unread notices (setting notifications.escalation, empty by default); same lock and transaction
       const esc = (await tx.$queryRaw<{ n: number }[]>`SELECT notif_escalation_tick() AS n`)[0]?.n ?? 0;
       if (esc > 0) counts = { ...counts, escalation: Number(esc) };

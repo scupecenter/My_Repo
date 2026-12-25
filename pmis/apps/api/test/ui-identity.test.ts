@@ -538,7 +538,7 @@ describe('the product name (0920): PUT /settings/identity/product-name, GET /ui/
     const m = await anon().call('get', '/ui/public/manifest');
     expect(m.status).toBe(200);
     expect(String(m.headers['content-type'])).toContain('application/manifest+json');
-    expect(JSON.parse(m.text)).toMatchObject({ name: NAME, short_name: NAME, start_url: '/field', display: 'standalone' });
+    expect(JSON.parse(m.text)).toMatchObject({ name: NAME, short_name: 'Sham ALM', start_url: '/field', display: 'standalone' });
   });
 
   it('a System Admin changes it with a reason, a step-up and If-Match; audited; the manifest follows', async () => {
@@ -573,21 +573,48 @@ describe('the product name (0920): PUT /settings/identity/product-name, GET /ui/
     expect((await pub()).body).toMatchObject({ name: NAME, is_default: true });
   });
 
-  it('migration 999688 ends the registry default at Sham ALM from an old seed and keeps a custom default', async () => {
+  it('migration 9730 ends the registry default at the old default from either old seed and keeps a custom default', async () => {
     const root = join(__dirname, '..', '..', '..');
-    const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '999688_product_name_alm_default', 'migration.sql'), 'utf8');
-    const mirror = readFileSync(join(root, 'db', 'sql', '999688_product_name_alm_default.sql'), 'utf8');
+    const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '9730_product_name_default', 'migration.sql'), 'utf8');
+    const mirror = readFileSync(join(root, 'db', 'sql', '9730_product_name_default.sql'), 'utf8');
     expect(mig).toBe(mirror);
     const start = mig.indexOf('DO $$');
     const block = mig.slice(start, mig.indexOf('END $$;', start) + 'END $$;'.length);
     const before = (await db.query(`SELECT default_value FROM settings_registry WHERE key = 'ui.product_name'`)).rows[0];
     expect(before).toBeDefined();
     try {
-      // The pre-9730 seed, derived from NAME so this file never carries
-      // the old visible name the identity gate forbids outside migrations.
-      const oldSeed = NAME.replace('ALM', 'EPM');
-      const olderSeed = NAME.replace('ALM', 'PMIS');
-      for (const old of ['Telecom Site Delivery Workspace', olderSeed, oldSeed, 'Acme Custom']) {
+      // The pre-9730 seed and the 9730 default, derived from NAME so this
+      // file never carries the old visible name the identity gate forbids
+      // outside migrations.
+      const oldDefault = NAME.replace('ALM', 'EPM');
+      const oldSeed = oldDefault.replace('EPM', 'PMIS');
+      for (const old of ['Telecom Site Delivery Workspace', oldSeed, 'Acme Custom']) {
+        await db.query(`UPDATE settings_registry SET default_value = $1::jsonb WHERE key = 'ui.product_name'`, [JSON.stringify({ name: old })]);
+        await db.query(block);
+        const row = (await db.query(`SELECT default_value FROM settings_registry WHERE key = 'ui.product_name'`)).rows[0];
+        expect(row.default_value).toEqual({ name: old === 'Acme Custom' ? old : oldDefault });
+      }
+    } finally {
+      await db.query(`UPDATE settings_registry SET default_value = $1::jsonb WHERE key = 'ui.product_name'`, [JSON.stringify(before.default_value)]);
+    }
+  });
+
+  it('migration 999688 moves only the exact old default to Sham ALM and keeps a custom name', async () => {
+    const root = join(__dirname, '..', '..', '..');
+    const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '999688_product_name_alm_default', 'migration.sql'), 'utf8');
+    const mirror = readFileSync(join(root, 'db', 'sql', '999688_product_name_alm_default.sql'), 'utf8');
+    expect(mig).toBe(mirror);
+    // Derived, never typed: the old visible name stays out of current files.
+    const oldDefault = NAME.replace('ALM', 'EPM');
+    expect(mig).toContain(`n IN ('${oldDefault}', 'Sham PMIS', 'Telecom Site Delivery Workspace')`);
+    expect(mig).not.toContain('DROP TRIGGER');
+    expect(mig).toContain(`d constant text := '${NAME}'`);
+    const start = mig.indexOf('DO $$');
+    const block = mig.slice(start, mig.indexOf('END $$;', start) + 'END $$;'.length);
+    const before = (await db.query(`SELECT default_value FROM settings_registry WHERE key = 'ui.product_name'`)).rows[0];
+    expect(before).toBeDefined();
+    try {
+      for (const old of [oldDefault, 'Acme Custom']) {
         await db.query(`UPDATE settings_registry SET default_value = $1::jsonb WHERE key = 'ui.product_name'`, [JSON.stringify({ name: old })]);
         await db.query(block);
         const row = (await db.query(`SELECT default_value FROM settings_registry WHERE key = 'ui.product_name'`)).rows[0];

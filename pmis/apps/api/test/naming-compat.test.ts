@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { readEnvWithFallback } from '../src/common/env-fallback';
 import { UI_BRANDS, normalizeUiBrand, uiBrandInput } from '../src/platform/ui-identity.service';
 import {
-  ALM_EXPANSION,
   DEFAULT_DISPLAY_NAME,
+  ALM_EXPANSION,
   EPM_EXPANSION,
   SYSTEM_COOKIE_PREFIX,
   SYSTEM_ENV_PREFIX,
@@ -32,7 +32,6 @@ describe('identifier family upgrade compatibility', () => {
     expect(SYSTEM_COOKIE_PREFIX).toBe('sham_');
     expect(DEFAULT_DISPLAY_NAME).toBe('Sham ALM');
     expect(ALM_EXPANSION).toBe('Asset Lifecycle Management (ALM)');
-    // Deprecated alias: existing imports keep compiling, ALM wording only.
     expect(EPM_EXPANSION).toBe(ALM_EXPANSION);
     expect(read('packages/contracts/src/shared/system-identifier.ts'))
       .toBe(read('apps/api/src/common/system-identifier.ts'));
@@ -81,16 +80,15 @@ describe('identifier family upgrade compatibility', () => {
     expect(read('apps/api/prisma/migrations/9731_ui_brand_sapphire/migration.sql')).toBe(brand);
     expect(brand).toContain("SET ui_brand = 'sapphire'");
     expect(brand).toContain("ARRAY['current', 'sapphire', 'executive', 'field', 'obsidian', 'sahara', 'primer']");
-    // 999688 moves the ui.product_name default to Sham ALM without touching
-    // 9730: former defaults read as the new default, a custom name is kept.
+    const registry = read('docs/reference/migration-reservations.md');
+    expect(registry).toContain('| 9730 | product_name_default |');
     const alm = read('db/sql/999688_product_name_alm_default.sql');
     expect(read('apps/api/prisma/migrations/999688_product_name_alm_default/migration.sql')).toBe(alm);
-    expect(alm).toContain("d constant text := 'Sham ALM'");
     expect(alm).toContain("n IN ('Sham EPM', 'Sham PMIS', 'Telecom Site Delivery Workspace')");
+    expect(alm).toContain("d constant text := 'Sham ALM'");
+    expect(alm).toContain("default_value ->> 'name' IN ('Sham EPM', 'Sham PMIS', 'Telecom Site Delivery Workspace')");
     expect(alm).not.toContain('DROP TRIGGER');
-    const registry = read('docs/reference/migration-reservations.md');
     expect(registry).toContain('| 999688 | product_name_alm_default |');
-    expect(registry).toContain('| 9730 | product_name_default |');
     expect(registry).toContain('| 9731 | ui_brand_sapphire |');
     const carbon = read('db/sql/9982_ui_brand_carbon.sql');
     expect(read('apps/api/prisma/migrations/9982_ui_brand_carbon/migration.sql')).toBe(carbon);

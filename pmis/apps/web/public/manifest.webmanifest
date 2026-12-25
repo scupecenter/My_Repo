@@ -1,7 +1,7 @@
 {
   "name": "Sham ALM",
   "short_name": "Sham ALM",
-  "description": "ALM platform combining PMO governance, PMIS delivery, Site Hub, and operations and maintenance across the full telecom asset lifecycle. Field mode: read your tasks, take snag photos and submit the fix, even without a connection.",
+  "description": "Asset Lifecycle Management (ALM) platform combining PMO governance and PMIS project execution for telecom delivery. Field mode: read your tasks, take snag photos and submit the fix, even without a connection.",
   "start_url": "/field",
   "scope": "/",
   "display": "standalone",
