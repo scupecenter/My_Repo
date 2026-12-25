@@ -508,3 +508,14 @@ BEGIN
 END $reader_retighten$;
 REVOKE ALL ON sso_identities, sso_auth_states, sso_signin_proofs, sso_scim_group_links, sso_oidc_group_links, sso_saml_group_links, sso_ldap_group_links, sso_used_assertions, saml_idps FROM sham_app, pmis_app;  -- 9632/9633: SSO identities, login states, sign-in proofs, SCIM group links and SAML IdPs only through the sso_* / scim_group_* / saml_idp_* definer doors
 REVOKE ALL ON erp_items FROM sham_app, pmis_app;  -- 99983: the ERP mirror is read and written only through its SECURITY DEFINER functions
+
+-- 12708: contractors/vendors gateway tables only through the definer doors; the blanket
+-- grant above must not reopen them (guarded: absent before 12708).
+DO $$ DECLARE t text; BEGIN
+  FOREACH t IN ARRAY ARRAY['external_identities','external_invitations',
+                           'external_assignments','external_submissions'] LOOP
+    IF to_regclass('public.' || t) IS NOT NULL THEN
+      EXECUTE format('REVOKE ALL ON public.%I FROM sham_app, pmis_app', t);
+    END IF;
+  END LOOP;
+END $$;
