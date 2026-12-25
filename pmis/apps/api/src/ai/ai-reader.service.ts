@@ -19,6 +19,13 @@ import { aiCostSnapshot, aiCostSpentThisMonth, aiCostSpentToday, aiPlatformCalle
  * not exist. No definer function and no bypass reads the row. Field codes listed in `privacy.masked_fields`
  * (scope ai or both, migration 1843) are omitted from the answer entirely - masked means omitted, never a placeholder.
  * The endpoint needs the `ai` view right and a mode that is not off (the kill switch closes every AI surface).
+ * On top of the ai_read scope, every record also needs the caller's own module
+ * permission for that record (999695): a register record needs view on its
+ * register_definitions.module_key, a task sites view, a document library view,
+ * a company contractors view and a warehouse item warehouse view, each inside
+ * the caller's regions where the record carries one. An ai_read scope alone
+ * never opens a record whose module the caller cannot use; the record simply
+ * does not exist for them (404 / absent from lists and counts).
  */
 
 export const AI_RECORD_KINDS = ["register-record", "task", "document", "company", "warehouse-item"] as const;
@@ -362,9 +369,12 @@ export class AiReaderService {
       SELECT r.id::text, r.register_key, r.record_type, r.state, r.version_no, s.site_code, rg.name_en AS region,
              r.source, r.updated_at, r.data
       FROM register_records r
+      JOIN register_definitions d ON d.register_key = r.register_key
       LEFT JOIN sites s ON s.id = r.site_id
       LEFT JOIN regions rg ON rg.id = r.region_id
-      WHERE r.id = ${id}::uuid`);
+      WHERE r.id = ${id}::uuid
+        AND app_region_read(r.is_global, r.region_id)
+        AND public.app_has_permission(public.app_actor(), d.module_key, 'view'::"PermissionAction")`);
     const r = rows[0];
     if (!r) return null;
     const fields = [
@@ -394,7 +404,8 @@ export class AiReaderService {
       JOIN sites s ON s.id = t.site_id
       LEFT JOIN regions rg ON rg.id = t.region_id
       LEFT JOIN external_parties ep ON ep.id = t.external_party_id
-      WHERE t.id = ${id}::uuid`);
+      WHERE t.id = ${id}::uuid
+        AND public.app_has_permission(public.app_actor(), 'sites', 'view'::"PermissionAction")`);
     const r = rows[0];
     if (!r) return null;
     const date = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
@@ -425,7 +436,8 @@ export class AiReaderService {
       JOIN document_slots sl ON sl.id = f.slot_id
       JOIN document_types dt ON dt.id = sl.doc_type_id
       LEFT JOIN sites s ON s.id = sl.site_id
-      WHERE f.id = ${id}::uuid AND f.is_current AND f.withdrawn_at IS NULL`);
+      WHERE f.id = ${id}::uuid AND f.is_current AND f.withdrawn_at IS NULL
+        AND public.app_has_permission(public.app_actor(), 'library', 'view'::"PermissionAction")`);
     const r = rows[0];
     if (!r) return null;
     const date = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
@@ -451,7 +463,8 @@ export class AiReaderService {
     >(Prisma.sql`
       SELECT p.id::text, p.name, p.type::text, p.company_type, p.contract_ref, p.contract_start, p.contract_end, p.is_active, p.custom
       FROM external_parties p
-      WHERE p.id = ${id}::uuid`);
+      WHERE p.id = ${id}::uuid
+        AND public.app_has_permission(public.app_actor(), 'contractors', 'view'::"PermissionAction")`);
     const r = rows[0];
     if (!r) return null;
     const date = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
@@ -476,7 +489,8 @@ export class AiReaderService {
     >(Prisma.sql`
       SELECT i.id::text, i.item_code, i.item_group, i.name, i.unit, i.serialised, i.expiry_date, i.custom
       FROM warehouse_items i
-      WHERE i.id = ${id}::uuid`);
+      WHERE i.id = ${id}::uuid
+        AND public.app_has_permission(public.app_actor(), 'warehouse', 'view'::"PermissionAction")`);
     const r = rows[0];
     if (!r) return null;
     const fields = [
@@ -497,7 +511,10 @@ export class AiReaderService {
     const items = await this.db.tx.$queryRaw<{ id: string; display: string }[]>(Prisma.sql`
       SELECT r.id::text AS id, (r.register_key || ' v' || r.version_no) AS display
       FROM register_records r
-      WHERE app_region_read(r.is_global, r.region_id) AND (${pat}::text IS NULL OR r.register_key ILIKE ${pat} OR coalesce(r.record_type, '') ILIKE ${pat})
+      JOIN register_definitions d ON d.register_key = r.register_key
+      WHERE app_region_read(r.is_global, r.region_id)
+        AND public.app_has_permission(public.app_actor(), d.module_key, 'view'::"PermissionAction")
+        AND (${pat}::text IS NULL OR r.register_key ILIKE ${pat} OR coalesce(r.record_type, '') ILIKE ${pat})
       ORDER BY r.register_key, r.id
       LIMIT ${take} OFFSET ${skip}`);
     return { items, total: await this.countRegisterRecords(pat) };
@@ -506,7 +523,10 @@ export class AiReaderService {
   private async countRegisterRecords(pat: string | null): Promise<number> {
     const rows = await this.db.tx.$queryRaw<{ n: bigint }[]>(Prisma.sql`
       SELECT count(*) AS n FROM register_records r
-      WHERE app_region_read(r.is_global, r.region_id) AND (${pat}::text IS NULL OR r.register_key ILIKE ${pat} OR coalesce(r.record_type, '') ILIKE ${pat})`);
+      JOIN register_definitions d ON d.register_key = r.register_key
+      WHERE app_region_read(r.is_global, r.region_id)
+        AND public.app_has_permission(public.app_actor(), d.module_key, 'view'::"PermissionAction")
+        AND (${pat}::text IS NULL OR r.register_key ILIKE ${pat} OR coalesce(r.record_type, '') ILIKE ${pat})`);
     return Number(rows[0]?.n ?? 0);
   }
 
@@ -516,7 +536,8 @@ export class AiReaderService {
       FROM task_instances t
       JOIN task_definitions d ON d.id = t.task_def_id
       JOIN sites s ON s.id = t.site_id
-      WHERE (${pat}::text IS NULL OR d.name_en ILIKE ${pat} OR d.name_ar ILIKE ${pat} OR s.site_code ILIKE ${pat})
+      WHERE public.app_has_permission(public.app_actor(), 'sites', 'view'::"PermissionAction")
+        AND (${pat}::text IS NULL OR d.name_en ILIKE ${pat} OR d.name_ar ILIKE ${pat} OR s.site_code ILIKE ${pat})
       ORDER BY d.name_en, t.id
       LIMIT ${take} OFFSET ${skip}`);
     return { items, total: await this.countTasks(pat) };
@@ -527,7 +548,8 @@ export class AiReaderService {
       SELECT count(*) AS n FROM task_instances t
       JOIN task_definitions d ON d.id = t.task_def_id
       JOIN sites s ON s.id = t.site_id
-      WHERE (${pat}::text IS NULL OR d.name_en ILIKE ${pat} OR d.name_ar ILIKE ${pat} OR s.site_code ILIKE ${pat})`);
+      WHERE public.app_has_permission(public.app_actor(), 'sites', 'view'::"PermissionAction")
+        AND (${pat}::text IS NULL OR d.name_en ILIKE ${pat} OR d.name_ar ILIKE ${pat} OR s.site_code ILIKE ${pat})`);
     return Number(rows[0]?.n ?? 0);
   }
 
@@ -538,6 +560,7 @@ export class AiReaderService {
       JOIN document_slots sl ON sl.id = f.slot_id
       JOIN document_types dt ON dt.id = sl.doc_type_id
       WHERE f.is_current AND f.withdrawn_at IS NULL
+        AND public.app_has_permission(public.app_actor(), 'library', 'view'::"PermissionAction")
         AND (${pat}::text IS NULL OR f.original_name ILIKE ${pat} OR dt.name_en ILIKE ${pat} OR dt.code ILIKE ${pat})
       ORDER BY f.original_name, f.id
       LIMIT ${take} OFFSET ${skip}`);
@@ -551,6 +574,7 @@ export class AiReaderService {
       JOIN document_slots sl ON sl.id = f.slot_id
       JOIN document_types dt ON dt.id = sl.doc_type_id
       WHERE f.is_current AND f.withdrawn_at IS NULL
+        AND public.app_has_permission(public.app_actor(), 'library', 'view'::"PermissionAction")
         AND (${pat}::text IS NULL OR f.original_name ILIKE ${pat} OR dt.name_en ILIKE ${pat} OR dt.code ILIKE ${pat})`);
     return Number(rows[0]?.n ?? 0);
   }
@@ -559,7 +583,8 @@ export class AiReaderService {
     const items = await this.db.tx.$queryRaw<{ id: string; display: string }[]>(Prisma.sql`
       SELECT p.id::text AS id, p.name AS display
       FROM external_parties p
-      WHERE (${pat}::text IS NULL OR p.name ILIKE ${pat} OR coalesce(p.contract_ref, '') ILIKE ${pat})
+      WHERE public.app_has_permission(public.app_actor(), 'contractors', 'view'::"PermissionAction")
+        AND (${pat}::text IS NULL OR p.name ILIKE ${pat} OR coalesce(p.contract_ref, '') ILIKE ${pat})
       ORDER BY p.name, p.id
       LIMIT ${take} OFFSET ${skip}`);
     return { items, total: await this.countCompanies(pat) };
@@ -568,7 +593,8 @@ export class AiReaderService {
   private async countCompanies(pat: string | null): Promise<number> {
     const rows = await this.db.tx.$queryRaw<{ n: bigint }[]>(Prisma.sql`
       SELECT count(*) AS n FROM external_parties p
-      WHERE (${pat}::text IS NULL OR p.name ILIKE ${pat} OR coalesce(p.contract_ref, '') ILIKE ${pat})`);
+      WHERE public.app_has_permission(public.app_actor(), 'contractors', 'view'::"PermissionAction")
+        AND (${pat}::text IS NULL OR p.name ILIKE ${pat} OR coalesce(p.contract_ref, '') ILIKE ${pat})`);
     return Number(rows[0]?.n ?? 0);
   }
 
@@ -576,7 +602,8 @@ export class AiReaderService {
     const items = await this.db.tx.$queryRaw<{ id: string; display: string }[]>(Prisma.sql`
       SELECT i.id::text AS id, (i.item_code || ' ' || i.name) AS display
       FROM warehouse_items i
-      WHERE (${pat}::text IS NULL OR i.item_code ILIKE ${pat} OR i.name ILIKE ${pat})
+      WHERE public.app_has_permission(public.app_actor(), 'warehouse', 'view'::"PermissionAction")
+        AND (${pat}::text IS NULL OR i.item_code ILIKE ${pat} OR i.name ILIKE ${pat})
       ORDER BY i.item_code, i.id
       LIMIT ${take} OFFSET ${skip}`);
     return { items, total: await this.countWarehouseItems(pat) };
@@ -585,7 +612,8 @@ export class AiReaderService {
   private async countWarehouseItems(pat: string | null): Promise<number> {
     const rows = await this.db.tx.$queryRaw<{ n: bigint }[]>(Prisma.sql`
       SELECT count(*) AS n FROM warehouse_items i
-      WHERE (${pat}::text IS NULL OR i.item_code ILIKE ${pat} OR i.name ILIKE ${pat})`);
+      WHERE public.app_has_permission(public.app_actor(), 'warehouse', 'view'::"PermissionAction")
+        AND (${pat}::text IS NULL OR i.item_code ILIKE ${pat} OR i.name ILIKE ${pat})`);
     return Number(rows[0]?.n ?? 0);
   }
 

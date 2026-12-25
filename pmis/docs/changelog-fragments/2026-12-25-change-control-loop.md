@@ -1,0 +1,8 @@
+## 2026-12-25: Change-control loop closed (gap 1 of 6, migration 999695)
+
+**Added**
+- Approved `change_control` register records now drive baseline/cost/EVM/risk automatically in the approval transaction: PMO projection folded onto the one register record, a draft baseline opened from the approved one (the steering path links the baseline the existing steering effect froze; the loop never approves a baseline itself), planned costs with the cost impact applied for EVM, one linked risks register entry, and one transactional Outbox event (`change_control:approved:<record>`) carrying every link. The register transition response carries `change_control_loop`.
+- Tolerance/CCB enforcement from the register approval path: submit/approve evaluates the Authority & Tolerance Matrix (`governance.authority_matrix`, kind `change`) in the database; inside tolerance the L2 approval stands, outside it a steering submission linked to the record opens at submit and final approval waits for the approved signed steering decision with its baseline effect delivered. Unconfigured committee/board/portfolio/baseline fails closed with a named error.
+
+**Security**
+- Four CCB holes closed: gate enforcement only on the project/gate the decided change names, by a board chair/member; the save door can no longer mint approved/rejected/implemented directly and deciding requires board chair/member membership (secretary records, never decides); What-If governance links require project/site belonging; AI record reads require the record's module permission on top of the `ai_read` scope, in read, list and count.
