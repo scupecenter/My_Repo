@@ -138,6 +138,7 @@ const ReconciliationPage = lazy(() => import('@/pages/Reconciliation').then((m) 
 const AsBuiltItems = lazy(() => import('@/pages/AsBuiltItems').then((m) => ({ default: m.AsBuiltItems })));
 const MenuGroup = lazy(() => import('./pages/MenuGroup').then((m) => ({ default: m.MenuGroup })));
 const Warehouse = lazy(() => import('@/pages/Warehouse').then((m) => ({ default: m.Warehouse })));
+const OmOperations = lazy(() => import('@/pages/OmOperations').then((m) => ({ default: m.OmOperations }))); // 999615 O&M 5/8
 const Site = lazy(() => import('@/pages/Site').then((m) => ({ default: m.Site })));
 const QrResolve = lazy(() => import('./pages/QrResolve').then((m) => ({ default: m.QrResolve })));
 const Sites = lazy(() => import('@/pages/Sites').then((m) => ({ default: m.Sites })));
@@ -393,6 +394,7 @@ function staffRoutes(me: Me) {
         {/* V5: a record on its own page (the person chose so in Settings > Screens > Records) */}
         <Route path="registers/:key/records/:id" element={<RegisterRecordPage />} />
         <Route path="warehouse" element={<Warehouse />} />
+        <Route path="warehouse/om" element={<OmOperations />} />
         <Route path="as-built/items" element={<AsBuiltItems />} />
         <Route path="registers/:key/batches/:batchId" element={<RegisterBatch />} />
         <Route path="data-hub" element={<DataHubPage />} />

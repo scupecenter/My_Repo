@@ -886,6 +886,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | wh_movements | Warehouse movements (DN, RN, PL, adjustments). |
 | wh_movement_lines | Movement lines. |
 | wh_movement_lots | Movement lots (lot number, expiry and quantity per line; FEFO option, off by default). |
+| wh_boms | O&M bills of materials inside Warehouse (migration 999615); project data, deleted with the warehouse part. |
+| wh_bom_lines | BOM lines over warehouse_items (migration 999615); deleted with wh_boms. |
 | qr_labels | QR labels (migration 999685): one active label per entity with its opaque token; project data, deleted by a data reset. |
 | qr_scan_log | QR scan attempts (migration 999685); deleted with qr_labels by a data reset. |
 | vehicle_reservations | Car Dispatcher bookings (the vehicles stay). |
