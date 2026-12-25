@@ -1714,6 +1714,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         payload: mapped,
       };
       return this.doorJob(Prisma.sql`SELECT jira_sync_inbound(${JSON.stringify(payload)}::jsonb, ${policy}::text) AS r`, 'sync_inbound');
+    }
     if (system === 'erp') {
       const s = await this.setting(system, true);
       const configured = typeof s.config.company_code === 'string' ? s.config.company_code : '';
