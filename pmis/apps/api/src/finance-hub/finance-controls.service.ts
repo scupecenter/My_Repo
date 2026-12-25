@@ -489,6 +489,69 @@ export class FinanceControlsService {
       }),
     };
   }
+
+  private uuid(value: string | undefined, path: string): string {
+    if (!value || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)) {
+      throw problems.validation([{ path, code: 'uuid_required', message: 'A UUID is required.' }]);
+    }
+    return value;
+  }
+
+  private reason(value: string | undefined): string {
+    if (!value?.trim()) {
+      throw problems.validation([{ path: '/reason', code: 'reason_required', message: 'A reason is required.' }]);
+    }
+    return value.trim();
+  }
+
+  async facRetentionStatus(contractId: string): Promise<Record<string, unknown>> {
+    const id = this.uuid(contractId, '/contractId');
+    const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(
+      Prisma.sql`SELECT public.om_fac_retention_status(${id}::uuid) AS j`);
+    return rows[0].j;
+  }
+
+  async facRecommend(
+    contractId: string,
+    reason: string | undefined,
+    exceptionRef?: string | null,
+  ): Promise<Record<string, unknown>> {
+    const id = this.uuid(contractId, '/contractId');
+    const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(
+      Prisma.sql`SELECT public.om_fac_recommend(${id}::uuid, ${this.reason(reason)}::text,
+        ${exceptionRef?.trim() || null}::text) AS j`);
+    return rows[0].j;
+  }
+
+  async facApprove(contractId: string, reason: string | undefined): Promise<Record<string, unknown>> {
+    const id = this.uuid(contractId, '/contractId');
+    const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(
+      Prisma.sql`SELECT public.om_fac_approve(${id}::uuid, ${this.reason(reason)}::text) AS j`);
+    return rows[0].j;
+  }
+
+  async retentionRelease(contractId: string, reason: string | undefined): Promise<Record<string, unknown>> {
+    const id = this.uuid(contractId, '/contractId');
+    const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(
+      Prisma.sql`SELECT public.om_retention_release(${id}::uuid, ${this.reason(reason)}::text) AS j`);
+    return rows[0].j;
+  }
+
+  async warrantyFaultRoute(
+    warrantyEntityId: string | undefined,
+    faultDate?: string,
+  ): Promise<Record<string, unknown>> {
+    const id = this.uuid(warrantyEntityId, '/warranty_entity_id');
+    if (faultDate && !/^\d{4}-\d{2}-\d{2}$/.test(faultDate)) {
+      throw problems.validation([{
+        path: '/fault_date', code: 'date_required', message: 'fault_date must be YYYY-MM-DD.',
+      }]);
+    }
+    const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(
+      Prisma.sql`SELECT public.om_warranty_fault_route(${id}::uuid,
+        coalesce(${faultDate ?? null}::date, CURRENT_DATE)) AS j`);
+    return rows[0].j;
+  }
 }
 
 function round(n: number): number { return Math.round(n * 100) / 100; }

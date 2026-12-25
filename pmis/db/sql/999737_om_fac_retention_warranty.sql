@@ -6,6 +6,9 @@
 -- finance or O&M table/engine. project_id and Site Hub rows never move.
 -- Settings om.fac_retention is OFF by default (activation only).
 -- Mirror: db/sql/999737_om_fac_retention_warranty.sql (byte-identical).
+-- Folded into #4475 with #4471/#4473: contract_role uses the 999727
+-- vocabulary ('delivery'|'om'|'supply'|'other', created by 999727 first)
+-- and retention_pct is coalesced (999727 leaves it nullable).
 
 SELECT set_config('app.region_ids', '*', true);
 
@@ -30,8 +33,8 @@ INSERT INTO public.settings_registry
 ON CONFLICT (key) DO NOTHING;
 
 ALTER TABLE public.pmo_contracts
-  ADD COLUMN IF NOT EXISTS contract_role text NOT NULL DEFAULT 'DELIVERY_EPC'
-    CHECK (contract_role IN ('DELIVERY_EPC','OM_SLA','WARRANTY_DLP')),
+  ADD COLUMN IF NOT EXISTS contract_role text NOT NULL DEFAULT 'delivery'
+    CHECK (contract_role IN ('delivery','om','supply','other')),
   ADD COLUMN IF NOT EXISTS retention_pct numeric(5,2) NOT NULL DEFAULT 0
     CHECK (retention_pct >= 0 AND retention_pct <= 100),
   ADD COLUMN IF NOT EXISTS retention_state text NOT NULL DEFAULT 'locked'
@@ -64,7 +67,7 @@ END $$;
 
 CREATE INDEX IF NOT EXISTS pmo_contracts_fac_retention_idx
   ON public.pmo_contracts (retention_state, site_id)
-  WHERE contract_role IN ('DELIVERY_EPC','WARRANTY_DLP');
+  WHERE contract_role IN ('delivery','supply');
 
 -- Link fields on the existing warranty register; no second warranty register.
 INSERT INTO public.register_fields
@@ -153,7 +156,7 @@ BEGIN
     'contract_id', c.id, 'contract_ref', c.contract_ref, 'contract_role', c.contract_role,
     'site_id', c.site_id, 'state', c.state, 'currency', c.currency,
     'contract_value', c.contract_value, 'retention_pct', c.retention_pct,
-    'retention_amount', round(c.contract_value * c.retention_pct / 100, 2),
+    'retention_amount', round(c.contract_value * coalesce(c.retention_pct, 0) / 100, 2),
     'retention_state', c.retention_state,
     'fac_recommended_by', c.fac_recommended_by, 'fac_recommended_at', c.fac_recommended_at,
     'fac_approved_by', c.fac_approved_by, 'fac_approved_at', c.fac_approved_at,
@@ -291,7 +294,7 @@ BEGIN
          retention_released_at = now(), updated_by = actor
    WHERE id = p_contract;
   PERFORM public.om_fac_emit(p_contract, 'retention_released', actor, p_reason,
-    jsonb_build_object('retention_amount', round(c.contract_value * c.retention_pct / 100, 2),
+    jsonb_build_object('retention_amount', round(c.contract_value * coalesce(c.retention_pct, 0) / 100, 2),
                        'currency', c.currency));
   RETURN public.om_fac_retention_status(p_contract);
 END $$;
