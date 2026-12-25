@@ -61,7 +61,8 @@ type Plan = { id: string; item_code: string; version: number; points: ManualPlan
 type MineTab = { order: string[]; hidden: string[]; half?: string[]; sections?: Record<string, string>; version: number };
 type Tpl = { id: string; name: string; layouts: Record<string, { order: string[]; hidden: string[] }>; created_at: string };
 type CheckItem = { id: string; position: number; label: string; done: boolean; done_by: { id: string; display_name: string } | null; done_at: string | null };
-type State = { checklists: Record<string, CheckItem[]>; values: Value[]; plans: Plan[]; periods: Record<string, DelayPeriod[]>; variant: PipelineVariant; mine: Record<string, Record<string, MineTab>>; tpls: Record<string, Tpl[]> };
+type OmSite = { site_id: string; site_code: string; name: string; name_ar: string | null; region_id: number; project_id: string | null; stage: string; spare_status: string | null; spare_ref: string | null; fault_ref: string | null; customer_site_ref: string | null; sub_wo_ref: string | null; evidence_ref: string | null; retention_percent: number | null; version: number; updated_at: string | null; site_path: string; hub_path: string };
+type State = { checklists: Record<string, CheckItem[]>; values: Value[]; plans: Plan[]; periods: Record<string, DelayPeriod[]>; variant: PipelineVariant; mine: Record<string, Record<string, MineTab>>; tpls: Record<string, Tpl[]>; omSites?: OmSite[] };
 const states = new WeakMap<Db, State>();
 const S = (): State => {
   const d = db();
@@ -173,7 +174,77 @@ const widgetHandlers = [
   }),
 ];
 
+const OM_STAGES = ['IN_EXECUTION', 'READINESS', 'PAC', 'HYPERCARE_DLP', 'FAULT', 'CUSTOMER_SITE', 'FAC', 'RETENTION'];
+const omSites = (): OmSite[] => (S().omSites ??= SITE_HEALTH.map((x, i) => ({
+  site_id: x.site_id, site_code: x.site_code, name: x.site_name, name_ar: null, region_id: x.region_id,
+  project_id: null, stage: OM_STAGES[i % OM_STAGES.length], spare_status: null, spare_ref: null,
+  fault_ref: null, customer_site_ref: null, sub_wo_ref: null, evidence_ref: null,
+  retention_percent: null, version: 1, updated_at: null,
+  site_path: `/sites/${x.site_id}?workspace=om&view=OM`, hub_path: '/sites?layout=hub&scope=om',
+})));
+const omWorkspaceBody = () => {
+  const sites = omSites();
+  const stages: Record<string, number> = {};
+  for (const site of sites) stages[site.stage] = (stages[site.stage] ?? 0) + 1;
+  return {
+    enabled: true,
+    settings: { enabled: true, hypercare_days: 30, dlp_months: 12, retention_percent: 5, require_spare_at_pac: true, require_customer_site_for_fault: true, customer_links_enabled: true, ask_can_execute: false },
+    external: false,
+    workspaces: [
+      { key: 'portfolio', allowed: true, path: '/portfolio' },
+      { key: 'delivery', allowed: true, path: '/sites?layout=hub' },
+      { key: 'om', allowed: true, path: '/dashboard?workspace=om' },
+    ],
+    default_workspace: 'om',
+    dashboard: {
+      stages,
+      registers: { readiness_handover: 2, acceptance_tests: 3, warranty_dlp: 4, issues: 1, corrective_work_orders: 2 },
+      sites, hypercare_days: 30, dlp_months: 12,
+    },
+    customer_links: [
+      { kind: 'portal', path: '/portal' },
+      { kind: 'dashboard_share', path: '/dashboard?workspace=om' },
+      { kind: 'site_hub', path: '/sites?layout=hub&scope=om' },
+    ],
+    ask: { can_execute: false, external_blocked: true, visible: true },
+    settings_visibility: { visible: canEdit(), path: '/admin/settings/screens/om-workspace' },
+  };
+};
+
 export const dashboardHandlers = [
+  // 0.15.999990: O&M workspace inside the Dashboard engine.
+  http.get(`${B}/dashboard/om-workspace`, () => { const g = guard(); if (g) return g; if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard'); return HttpResponse.json(omWorkspaceBody()); }),
+  http.post(`${B}/dashboard/om-workspace/sites/:site_id/lifecycle`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
+    const site = omSites().find((x) => x.site_id === params.site_id);
+    if (!site) return problem(404, 'not_found', 'Not found');
+    const b = (await request.json()) as Record<string, unknown>;
+    const to = String(b.to_stage ?? '');
+    const from = site.stage;
+    if (OM_STAGES.indexOf(to) !== OM_STAGES.indexOf(from) + 1 && !(site.version === 0 && to === 'IN_EXECUTION')) {
+      return problem(409, 'invalid_transition', 'The O&M lifecycle moves one step at a time.');
+    }
+    if (to === 'PAC' && (b.spare_status !== 'available' || !String(b.spare_ref ?? '').trim())) return fields('/spare_ref', 'required');
+    if (to === 'FAULT' && !String(b.fault_ref ?? '').trim()) return fields('/fault_ref', 'required');
+    if (to === 'CUSTOMER_SITE' && (!String(b.customer_site_ref ?? '').trim() || !String(b.sub_wo_ref ?? '').trim())) return fields('/customer_site_ref', 'required');
+    if (to === 'FAC' && !String(b.evidence_ref ?? '').trim()) return fields('/evidence_ref', 'required');
+    site.stage = to;
+    site.version += 1;
+    site.updated_at = new Date().toISOString();
+    if (typeof b.spare_status === 'string') site.spare_status = b.spare_status;
+    for (const k of ['spare_ref', 'fault_ref', 'customer_site_ref', 'sub_wo_ref', 'evidence_ref'] as const) {
+      if (typeof b[k] === 'string') site[k] = b[k] as string;
+    }
+    if (to === 'RETENTION') site.retention_percent = typeof b.retention_percent === 'number' ? b.retention_percent : 5;
+    return HttpResponse.json({
+      site_id: site.site_id, site_code: site.site_code, from_stage: from, stage: site.stage, version: site.version,
+      spare_status: site.spare_status, spare_ref: site.spare_ref, fault_ref: site.fault_ref,
+      customer_site_ref: site.customer_site_ref, sub_wo_ref: site.sub_wo_ref, evidence_ref: site.evidence_ref,
+      retention_percent: site.retention_percent, work_order_record_id: null,
+      ask: { can_execute: false, external_blocked: true },
+    }, { status: 201 });
+  }),
   // 0.15.402 (0561): dashboard share links (M9: the GET handler was missing; the list starts empty).
   http.get(`${B}/dashboard/share-links`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: [] }); }),
   http.get(`${B}/dashboard`, ({ request }) => {

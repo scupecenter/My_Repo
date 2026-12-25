@@ -7,7 +7,7 @@ import { useToast } from '@/components/Toast';
 import { Select } from '@/components/ui/Select';
 
 /** The GET /dashboard parameters a share link may carry (contract 0.15.402). */
-const SHARE_KEYS = ['ref_date', 'region_id', 'cluster_code', 'scenario', 'stream', 'view', 'exclude_overrides'] as const;
+const SHARE_KEYS = ['ref_date', 'region_id', 'cluster_code', 'scenario', 'stream', 'view', 'exclude_overrides', 'workspace'] as const; // 999990: customer links carry the workspace perspective
 
 export const shareParamsOf = (sp: URLSearchParams): Record<string, string> =>
   Object.fromEntries(SHARE_KEYS.map((k) => [k, sp.get(k) ?? '']).filter(([, v]) => v !== ''));

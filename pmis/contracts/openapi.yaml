@@ -5,6 +5,7 @@ info:
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.999997 (2026-12-25, migration 999997, mirror `db/sql/999997_payment_milestone_po_ipc.sql`): Payment Milestone linked to contract/PO/IPC over the existing Invoices register and the one Outbox, no new table, register, engine or permission. A tranche carries `milestone_code`, the existing order `procurement_record_id`, optional `contract_id` (pmo_contracts) and `payment_milestone_pct`; an IPC is the same record with `invoice_kind` IPC and `ipc_no`, emitted deduped as `finance/payment_milestone_ipc` through `automation_emit_event`. Optional from Settings: `finance_hub.payment_milestones` (default OFF, fields inert); when ON, saving a tranche with an unknown milestone (published workflow version), unknown order/contract, percent outside (0,100] or cumulative tranches over 100% for the milestone on the order is refused 422 and rolls back. New `GET /finance-hub/payment-milestones` (derived, read only, Invoices visibility; rows null when not viewable). The milestone weight counts computationally (`earned_weight_pct`) only while `finance_hub.payment_milestone_weight_computational` is ON; OFF it stays display only (10030) and task-weight progress math is unchanged. Folded from duplicate #4451: WBS-milestone payment leg (payment columns + CHECK, validate/transition doors requiring valid PO + approved IPC covering amount + independent approval, weighted progress null while unconfigured, CPM/predecessor/task auto-date), can_execute hard false.
+    - 0.15.999990 (2026-12-26, migration 999990, mirror `db/sql/999990_om_workspace_lifecycle.sql`): O&M workspace over the existing engines only, no parallel surface, register, dashboard or permission. Portfolio / Delivery / O&M switcher with role routing in the shell; the O&M dashboard lives inside the Dashboard engine (`/dashboard?workspace=om`, live stage and register counts in the caller's dashboard regions); Site Hub (scope=om) carries a per-site mobile QR; customer links are the existing portal, dashboard share links (the envelope may now carry `workspace`) and Site Hub; Ask stays `can_execute=false` hard and external accounts are blocked whatever the settings hold; Settings `dashboard.om_workspace` (Settings > Screens > O&M workspace, visible by `admin.settings` view, saved through the one settings engine door). New paths: `GET /dashboard/om-workspace`, `POST /dashboard/om-workspace/sites/{site_id}/lifecycle`. The site lifecycle moves one step at a time IN_EXECUTION -> READINESS -> PAC (+spare) -> HYPERCARE_DLP -> FAULT -> CUSTOMER_SITE (+SubWO) -> FAC -> RETENTION, gated by the owning register module in the site region, with an append-only event row and audit per step; FAULT opens one entry draft in the existing corrective_work_orders register and approves nothing. info.version stays 0.15.999997. Additive.
     - 0.15.999685 (2026-12-25, migration 999685, mirror `db/sql/999685_qr_labels.sql`, Master item 178, decision 601): QR labels over sites, warehouse lots/serials, tools_equipment, vehicles (car_dispatcher) and the as_built/deliverables registers, off by default (`qr.labels`, enabled=false, entities, label_size, include_name, allow_offline_scan_cache; Settings > Registers > QR labels, System Admin, reason, step-up, If-Match, audited). One active label per entity with an opaque non-sequential token, auto-generated, rotate/revoke immediate, scan log + audit + Outbox (source qr_labels, identifiers only, never the token). New paths: `GET /qr-labels`, `GET`/`PUT /settings/qr-labels`, `POST /qr-labels/ensure`, `POST /qr-labels/print-batch` (sheet/PDF/thermal_58/thermal_80), `POST /qr-labels/resolve`, `POST /qr-labels/{id}/rotate`, `POST /qr-labels/{id}/revoke`, `GET /qr-labels/{id}/scans`. Resolve grants nothing by itself: signed-in actor, matching project_id, project membership and the entity module right decide in the database (FORCE RLS, definer doors only); denied/revoked/unknown answer one uniform 403 with no name. Price and sensitive fields are never printed. New permission screen `qr.labels`; info.version stays 0.15.999711. Additive.
     - 0.15.99950 (2026-12-24, migration 99950, mirror `db/sql/99950_project_board_steering.sql`): optional Project Board over the one steering_committees table, no parallel module/table/route. scope_kind global/portfolio/project/party with project_id and parent_committee_id, indexes, scope consistency and cycle prevention; member roles widened with executive/senior_user/senior_supplier beside the seven original roles, members chosen by user_id only, at least one active executive before a board is enabled. Settings governance.project_board_enabled=false, governance.project_board_default_escalation_policy and governance.project_board_required_for_high_value=false through the one settings engine (where-used, audit, step-up, rollback to default), linked to governance.authority_matrix tolerance. Relations through entity_kinds/link_types/record_links for EntityRelatedService and Impact; six project_board_* events through the one automation_emit_event Outbox with echo guard; four escalation rules; optional Zero-Code template, PMO Command Center badge and proposal-only Copilot template; board hidden while off. PUT /steering-committee gains project_id and parent_committee_id; GET /steering-committee gains the project_board section. Additive.
     - 0.15.12711 (2026-12-24, migration 12711, mirror `db/sql/12711_governance_roles_seed.sql`): standard governance role templates. PMO_MANAGER and SPONSOR already existed (12311) and are not re-seeded; QA_ASSURANCE, BENEFIT_OWNER, RISK_MANAGER, CHANGE_MANAGER and SUPPLIER_VIEWER seeded least-privilege (no all-regions, no all-modules, narrow default modules, supplier viewer read-only isolated to named member projects). QA_ASSURANCE independent Read+Audit+Escalate only (assurance_reviewer, audit_full_reader, can_hold_matrix_levels=false, hide_messages_inbox default true admin-editable, presenter/observer without vote) with qa_assurance_escalate_critical Outbox escalation straight to Project Board or Steering Committee bypassing PM. No new roles table, no project_members change. Additive.
@@ -52883,6 +52884,44 @@ paths:
               schema: {$ref: '#/components/schemas/FinalClosureKpi'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /dashboard/om-workspace:
+    get:
+      tags: [dashboard]
+      operationId: getDashboardOmWorkspace
+      summary: '0.15.999990. The O&M workspace inside the Dashboard engine: Portfolio/Delivery/O&M options by role and permission, live lifecycle stage and register counts in the caller dashboard regions, sites with lifecycle state, customer links, Ask can_execute=false external-blocked, settings visibility by permission.'
+      description: '0.15.999990. The O&M workspace inside the Dashboard engine: Portfolio/Delivery/O&M options by role and permission, live lifecycle stage and register counts in the caller dashboard regions, sites with lifecycle state, customer links, Ask can_execute=false external-blocked, settings visibility by permission. No parallel surface: Site Hub scope=om, the existing registers, dashboard share links and the customer portal carry the rest.'
+      responses:
+        '200':
+          description: The O&M workspace.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OmWorkspace' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /dashboard/om-workspace/sites/{site_id}/lifecycle:
+    post:
+      tags: [dashboard]
+      operationId: createDashboardOmLifecycleTransition
+      summary: '0.15.999990. One O&M lifecycle step for a site: IN_EXECUTION, READINESS, PAC (+spare), HYPERCARE_DLP, FAULT, CUSTOMER_SITE (+SubWO), FAC, RETENTION. Sequential only; the owning register module in the site region decides; external accounts are refused; FAULT opens one entry draft in corrective_work_orders and approves nothing.'
+      description: '0.15.999990. One O&M lifecycle step for a site: IN_EXECUTION, READINESS, PAC (+spare), HYPERCARE_DLP, FAULT, CUSTOMER_SITE (+SubWO), FAC, RETENTION. Sequential only; the owning register module in the site region decides; external accounts are refused; FAULT opens one entry draft in corrective_work_orders and approves nothing. Reason required; audited as om_lifecycle_transition.'
+      parameters:
+        - { name: site_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OmLifecycleTransitionInput' }
+      responses:
+        '201':
+          description: The updated lifecycle state.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OmLifecycleTransition' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: 'The step is not the next lifecycle stage (invalid_transition).' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /dashboard/share-links:
     get:
       tags: [dashboard]
@@ -94551,6 +94590,116 @@ components:
               contractor: { type: [string, 'null'], format: uuid }
               scope: { type: [string, 'null'], minLength: 1, maxLength: 41 }
               months: { type: integer, minimum: 1, maximum: 240 }
+    OmWorkspace:
+      description: '0.15.999990. The O&M workspace read model inside the Dashboard engine.'
+      type: object
+      required: [enabled, settings, external, workspaces, default_workspace, dashboard, customer_links, ask, settings_visibility]
+      properties:
+        enabled: { type: boolean }
+        settings: { type: object, description: 'dashboard.om_workspace, normalised; ask_can_execute is always false.' }
+        external: { type: boolean, description: 'True for guest/external accounts; Ask is blocked and lifecycle writes are refused.' }
+        workspaces:
+          type: array
+          items:
+            type: object
+            required: [key, allowed, path]
+            properties:
+              key: { type: string, enum: [portfolio, delivery, om] }
+              allowed: { type: boolean }
+              path: { type: string }
+        default_workspace: { type: string, enum: [portfolio, delivery, om] }
+        dashboard:
+          type: object
+          required: [stages, registers, sites, hypercare_days, dlp_months]
+          properties:
+            stages: { type: object, description: 'Live counts by lifecycle stage in the caller regions.', additionalProperties: { type: integer } }
+            registers: { type: object, description: 'Live approved counts of the existing O&M registers.', additionalProperties: { type: integer } }
+            sites: { type: array, items: { $ref: '#/components/schemas/OmLifecycleSite' } }
+            hypercare_days: { type: integer }
+            dlp_months: { type: integer }
+        customer_links:
+          type: array
+          items:
+            type: object
+            required: [kind, path]
+            properties:
+              kind: { type: string, enum: [portal, dashboard_share, site_hub] }
+              path: { type: string }
+        ask:
+          type: object
+          required: [can_execute, external_blocked, visible]
+          properties:
+            can_execute: { type: boolean, enum: [false], description: 'Hard false; Ask never executes.' }
+            external_blocked: { type: boolean, enum: [true] }
+            visible: { type: boolean }
+        settings_visibility:
+          type: object
+          required: [visible, path]
+          properties:
+            visible: { type: boolean, description: 'Visible by admin.settings view permission or System Admin.' }
+            path: { type: string }
+    OmLifecycleSite:
+      description: '0.15.999990. One site with its O&M lifecycle state.'
+      type: object
+      required: [site_id, site_code, region_id, stage, version, site_path, hub_path]
+      properties:
+        site_id: { type: string, format: uuid }
+        site_code: { type: string }
+        name: { type: [string, 'null'] }
+        name_ar: { type: [string, 'null'] }
+        region_id: { type: integer }
+        project_id: { type: [string, 'null'], format: uuid }
+        stage: { type: string, enum: [IN_EXECUTION, READINESS, PAC, HYPERCARE_DLP, FAULT, CUSTOMER_SITE, FAC, RETENTION] }
+        spare_status: { type: [string, 'null'], enum: [available, reserved, missing, null] }
+        spare_ref: { type: [string, 'null'] }
+        fault_ref: { type: [string, 'null'] }
+        customer_site_ref: { type: [string, 'null'] }
+        sub_wo_ref: { type: [string, 'null'] }
+        evidence_ref: { type: [string, 'null'] }
+        retention_percent: { type: [number, 'null'] }
+        version: { type: integer, minimum: 0 }
+        updated_at: { type: [string, 'null'], format: date-time }
+        site_path: { type: string }
+        hub_path: { type: string }
+    OmLifecycleTransitionInput:
+      description: '0.15.999990. One lifecycle step; the database checks the same gates again.'
+      type: object
+      required: [to_stage, reason]
+      additionalProperties: false
+      properties:
+        to_stage: { type: string, enum: [IN_EXECUTION, READINESS, PAC, HYPERCARE_DLP, FAULT, CUSTOMER_SITE, FAC, RETENTION] }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+        spare_status: { type: string, enum: [available, reserved, missing] }
+        spare_ref: { type: string, minLength: 1, maxLength: 200 }
+        fault_ref: { type: string, minLength: 1, maxLength: 200 }
+        customer_site_ref: { type: string, minLength: 1, maxLength: 200 }
+        sub_wo_ref: { type: string, minLength: 1, maxLength: 200 }
+        evidence_ref: { type: string, minLength: 1, maxLength: 500 }
+        retention_percent: { type: number, exclusiveMinimum: 0, maximum: 100 }
+    OmLifecycleTransition:
+      description: '0.15.999990. The lifecycle state after one step.'
+      type: object
+      required: [site_id, site_code, stage, version, ask]
+      properties:
+        site_id: { type: string, format: uuid }
+        site_code: { type: string }
+        from_stage: { type: [string, 'null'] }
+        stage: { type: string, enum: [IN_EXECUTION, READINESS, PAC, HYPERCARE_DLP, FAULT, CUSTOMER_SITE, FAC, RETENTION] }
+        version: { type: integer, minimum: 1 }
+        spare_status: { type: [string, 'null'] }
+        spare_ref: { type: [string, 'null'] }
+        fault_ref: { type: [string, 'null'] }
+        customer_site_ref: { type: [string, 'null'] }
+        sub_wo_ref: { type: [string, 'null'] }
+        evidence_ref: { type: [string, 'null'] }
+        retention_percent: { type: [number, 'null'] }
+        work_order_record_id: { type: [string, 'null'], format: uuid, description: 'The corrective_work_orders entry draft a FAULT opened, when newly created.' }
+        ask:
+          type: object
+          required: [can_execute, external_blocked]
+          properties:
+            can_execute: { type: boolean, enum: [false] }
+            external_blocked: { type: boolean, enum: [true] }
     WarrantyDefaultMonths:
       description: '0.15.1366. The setting warranty.default_months (empty by default).'
       allOf:

@@ -245,6 +245,8 @@ import { WeatherService } from './weather/weather.service';
 import { WeatherSettingsController } from './settings/weather-settings.controller';
 import { WarrantyDefaultMonthsController } from './dashboard/warranty-default-months.controller';
 import { WarrantyDefaultMonthsService } from './dashboard/warranty-default-months.service';
+import { OmWorkspaceController } from './dashboard/om-workspace.controller';
+import { OmWorkspaceService } from './dashboard/om-workspace.service';
 import { FieldFormsController } from './field-forms/field-forms.controller';
 import { FieldFormsService } from './field-forms/field-forms.service';
 import { GoalsController } from './dashboard/goals.controller';
@@ -606,6 +608,7 @@ GuestAccessController,
       DashboardFlowController, ProgressCurveController, // 0.15.1190 (own line)
       // 0.15.431 (own line)
       WarrantyDefaultMonthsController, // 0.15.1366 (own line)
+      OmWorkspaceController, // 0.15.999990 (own line)
       FieldFormsController, // 0.15.1496
       SystemValuesController, // 0.15.2785 (own line)
       SteeringCommitteeController, // 12340 steering committee (item 11, own line)
@@ -747,6 +750,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       ProgressCurveService, // 0.15.1190 (own line)
       ForecastWindowService, // 0.15.431 (own line)
       WarrantyDefaultMonthsService, // 0.15.1366 (own line)
+      OmWorkspaceService, // 0.15.999990 (own line)
       FieldFormsService, // 0.15.1496
       SystemValuesService, // 0.15.2785 (own line)
       SteeringCommitteeService, // 12340 steering committee (item 11, own line)

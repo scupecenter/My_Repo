@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { useSecurityPagesAccess } from '@/api/settings';
 import { useMyProfile, useUpdateMyProfile } from '@/api/profile';
 import { useToast } from '@/components/Toast';
-import { SETTINGS_TABS, type SettingsTab } from './settingsTabs';
+import { SETTINGS_TABS, settingsSectionVisible, type SettingsTab, type SettingsViewer } from './settingsTabs';
 
 /** N-050: may the signed-in user open the security settings pages? Undefined (still loading) reads as visible, so the nav does not jump for admins; the API blocks either way. */
 export function useSecurityVisible(): boolean {
@@ -30,7 +30,7 @@ export function visibleSettingsTabs(mode: string, securityVisible: boolean): rea
 }
 
 /** Pages a tab holds for this person: its visible sections, or the tab itself when it has none (Access, Identity). */
-export function settingsTabPages(tab: SettingsTab, isAdmin: boolean): number {
-  const sections = tab.sections.filter((s) => !s.adminOnly || isAdmin).length;
+export function settingsTabPages(tab: SettingsTab, viewer: SettingsViewer | boolean | null | undefined): number {
+  const sections = tab.sections.filter((s) => settingsSectionVisible(s, viewer)).length;
   return sections > 0 ? sections : 1;
 }

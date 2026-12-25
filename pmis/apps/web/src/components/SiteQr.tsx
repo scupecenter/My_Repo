@@ -10,14 +10,14 @@ import { Tip } from '@/components/Tip';
 export interface SiteQrSite { id: string; site_code: string; name: string; name_ar?: string | null }
 
 /** The address a scan opens: the site page. A signed-out phone is sent to sign-in first and comes back to this page (?next=). */
-const siteLink = (siteId: string, origin = window.location.origin) => `${origin}/sites/${siteId}`;
+const siteLink = (siteId: string, query = '', origin = window.location.origin) => `${origin}/sites/${siteId}${query ? `?${query}` : ''}`;
 
 /**
  * QR code per site (printable). One icon button on the site header opens a sheet with the code, the site code and names in both languages
  * and the address in words, ready to print and stick on the site cabinet or gate. Nothing is stored or sent: the code is drawn in the browser
  * and the address is the ordinary site page, so scanning gives exactly the rights the person already has (no new door).
  */
-export function SiteQrButton({ site }: { site: SiteQrSite }) {
+export function SiteQrButton({ site, testIdSuffix, query }: { site: SiteQrSite; testIdSuffix?: string; query?: string }) {
   const { t } = useTranslation();
   const qr = useQrLabelsView();
   const [open, setOpen] = useState(false);
@@ -26,9 +26,9 @@ export function SiteQrButton({ site }: { site: SiteQrSite }) {
   // 999685: with QR labels on, the site label is the opaque-token label (rotate/revoke,
   // scan log); off, the legacy sheet below is unchanged.
   if (qr.data?.enabled && qr.data.entities.includes('site')) {
-    return <QrLabelButton entityType="site" entityId={site.id} code={site.site_code} />;
+    return <QrLabelButton entityType="site" entityId={site.id} code={site.site_code} testIdSuffix={testIdSuffix} />;
   }
-  const url = siteLink(site.id);
+  const url = siteLink(site.id, query);
   const copy = async () => {
     try { await navigator.clipboard.writeText(url); setCopied(true); setFailed(false); } catch { setFailed(true); }
   };
@@ -36,7 +36,7 @@ export function SiteQrButton({ site }: { site: SiteQrSite }) {
     <Dialog.Root open={open} onOpenChange={(o) => { setOpen(o); if (!o) { setCopied(false); setFailed(false); } }}>
       <Tip text={t('siteqr.button_hint')}>
         <Dialog.Trigger asChild>
-          <button type="button" className="btn px-2" data-testid="site-qr-open" aria-label={t('siteqr.button_hint')}><QrIcon size={16} /></button>
+          <button type="button" className="btn min-h-11 min-w-11 px-2" data-testid={testIdSuffix ? `site-qr-open-${testIdSuffix}` : "site-qr-open"} aria-label={`${t('siteqr.button_hint')}: ${site.site_code}`} onClick={(e) => e.stopPropagation()}><QrIcon size={16} /></button>
         </Dialog.Trigger>
       </Tip>
       <Dialog.Portal>
