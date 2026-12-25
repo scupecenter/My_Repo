@@ -185,7 +185,7 @@ describe('production caller wiring', () => {
     // Connect thread answering gates before the thread history is read.
     expect(engine).toContain("await this.assertCapabilityGate('connect-ask', null, roles)");
     expect(engine).toContain('await askCapabilityGateRefusal(door, context, roles, { raw: cfg?.governance })');
-    expect(engine).not.toMatch(/from ['\"]\.\.\/ai\//);
+    expect(engine).not.toMatch(/from ['"]\.\.\/ai\//);
     // POST /connect/ask/questions gates before queueing: the one 403,
     // never a queued question answered written:false.
     expect(connect).toContain("askCapabilityGateRefusal(null, 'connect-ask', null, roles)");
