@@ -200,8 +200,8 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 ## 5. Appendix: every foreign key (parent, then children)
 
 <!-- generated:fk-appendix:start -->
-Generated from the 1108 migration folders under `pmis/apps/api/prisma/migrations` on main
-(787 tables, 1194 foreign keys) by
+Generated from the 1120 migration folders under `pmis/apps/api/prisma/migrations` on main
+(790 tables, 1195 foreign keys) by
 `pmis/tools/quality/architecture/generate-diagrams.mjs`; CI regenerates it on
 every push to main and fails on drift. The part in brackets is the
 referencing column(s). Do not hand-edit between the markers.
@@ -339,7 +339,7 @@ referencing column(s). Do not hand-edit between the markers.
 - **register_definitions**: `import_batches` (register_key), `inbound_sources` (register_key), `intake_forms` (register_key), `matrix_cells` (register_key), `register_fields` (register_key), `register_links` (register_key), `register_links` (target_register), `register_records` (register_key), `register_sections` (register_key), `register_table_links` (register_key), `register_task_sources` (register_key), `structure_proposals` (register_key), `task_field_sources` (register_key), `template_definitions` (register_key), `template_parts` (register_key)
 - **register_fields**: `register_column_locks` (register_key,field_code)
 - **register_links**: `link_triggers` (register_key,field_code), `register_link_fills` (register_key,link_field)
-- **register_records**: `attendance_field_links` (ptw_record_id), `attendance_field_links` (team_record_id), `hlc_pr_links` (hlc_record_id), `intake_submissions` (record_id), `integration_attachments` (record_id), `integration_field_provenance` (record_id), `integration_record_refs` (record_id), `plc_risk_links` (register_record_id), `register_level_actors` (record_id), `register_level_voters` (record_id), `register_record_locks` (record_id), `register_records` (supersedes_id), `register_steps` (record_id), `team_scope_checks` (record_id)
+- **register_records**: `attendance_field_links` (ptw_record_id), `attendance_field_links` (team_record_id), `grid_power_pr_links` (grid_power_record_id), `hlc_pr_links` (hlc_record_id), `intake_submissions` (record_id), `integration_attachments` (record_id), `integration_field_provenance` (record_id), `integration_record_refs` (record_id), `plc_risk_links` (register_record_id), `register_level_actors` (record_id), `register_level_voters` (record_id), `register_record_locks` (record_id), `register_records` (supersedes_id), `register_steps` (record_id), `team_scope_checks` (record_id)
 - **releases**: `release_items` (release_id)
 - **report_custom_definitions**: `report_custom_snapshots` (definition_id), `report_custom_versions` (definition_id)
 - **report_data_change_proposals**: `report_data_change_proposals` (rollback_of)

@@ -44,6 +44,7 @@ const EXACT: Record<string, string> = {
   "Procurement approved: Optical fiber execution data can be entered": "t_procurement_approved_optical_fiber_execution_data_can_be_entered",
   // the title migration 0174 wrote before the rename (stored notifications and the old migration keep it): same translation
   "Procurement approved: HLC execution data can be entered": "t_procurement_approved_optical_fiber_execution_data_can_be_entered",
+  "Procurement approved: the linked order of the grid power record is approved": "t_procurement_approved_the_linked_order_of_the_grid_power_record_is_approved",
   "A task was returned to you": "t_a_task_was_returned_to_you",
   "A task was returned": "t_a_task_was_returned",
   "Review the type of a contractor": "t_review_the_type_of_a_contractor",

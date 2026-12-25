@@ -4,12 +4,12 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { allLocked, open, q, taskId, taskRow } from './calc-helpers';
 import { makeTask } from './wf-helpers';
 import { beginAs, ensureRole, makeUser, startApp, superDb } from './helpers';
-import { Grid Power, Optical Fiber, PERMIT_CW, PROC, G, Team, approveAll, createRec, otherSite, patch, post, recPath, regCell, team } from './reg-helpers';
+import { GRID_POWER, OPTICAL_FIBER, PERMIT_CW, PROC, G, Team, approveAll, createRec, otherSite, patch, post, recPath, regCell, team } from './reg-helpers';
 import { actor, groupWith, makeSite, plainAdmin, setCell } from './wf-helpers';
 import { partyWithContract } from './p4b-helpers';
 
 /**
- * Migration 0019: the register framework with Procurement, Grid Power, Optical Fiber and Permits & HSE. Each describe builds its own site and holders in
+ * Migration 0019: the register framework with Procurement, GRID_POWER, Optical Fiber and Permits & HSE. Each describe builds its own site and holders in
  * regions 6 and 7 (no other suite writes register cells), so the suites can run in parallel on one database. Dates are fixed past dates:
  * nothing here depends on the weekday.
  */
@@ -173,11 +173,11 @@ describe('submit validation (the register rules are blocking)', () => {
     const eg = await post(g.entry.api, 'grid_power', rg.id, 'submit', rg.version);
     expect(eg.body.errors.map((e: { path: string }) => e.path).sort()).toEqual(['/data/pr_no', '/data/request_date']);
     const g2 = await otherSite(db, g);
-    const rg2 = await createRec(g2, { ...Grid Power, installation_finish: '2026-01-01' });
+    const rg2 = await createRec(g2, { ...GRID_POWER, installation_finish: '2026-01-01' });
     const eg2 = await post(g.entry.api, 'grid_power', rg2.id, 'submit', rg2.version);
     expect(eg2.body.errors.map((e: { code: string }) => e.code)).toEqual(['negative_duration']);               // finish before the request (DQ10)
     const h = await team(app, db, 'optical_fiber', 'optical_fiber', R);
-    const rh = await createRec(h, { ...Optical Fiber, installation_date: '2026-02-10', tx_link_tested_date: '2026-02-01' });
+    const rh = await createRec(h, { ...OPTICAL_FIBER, installation_date: '2026-02-10', tx_link_tested_date: '2026-02-01' });
     const eh = await post(h.entry.api, 'optical_fiber', rh.id, 'submit', rh.version);
     // 0063 (Q148): an execution date also needs the approved Optical Fiber purchase request of the site
     expect(eh.body.errors.map((e: { code: string }) => e.code)).toEqual(['before_installation', 'no_approved_optical_fiber_pr']);
@@ -186,7 +186,7 @@ describe('submit validation (the register rules are blocking)', () => {
   it('refuses a Grid Power or Optical Fiber record for a site whose scope says N/A (DQ07)', async () => {
     const g = await team(app, db, 'grid_power', 'grid_power', R);
     await db.query(`UPDATE sites SET scope_grid_power = 'na' WHERE id = $1`, [g.site.id]);
-    const r = await g.entry.api.call('post', recPath('grid_power'), { site_id: g.site.id, data: Grid Power });
+    const r = await g.entry.api.call('post', recPath('grid_power'), { site_id: g.site.id, data: GRID_POWER });
     expect(r.status).toBe(422);
     expect(r.body.errors[0].code).toBe('scope_conflict');
   });
@@ -313,13 +313,13 @@ describe('the two levels: one person holding both (B5), and records already subm
 
   it('a record submitted on a 3-level snapshot runs entry, review, approve; a new record has 2 levels', async () => {
     const t = await team(app, db, 'optical_fiber', 'optical_fiber', R);
-    const rec = await createRec(t, Optical Fiber);
+    const rec = await createRec(t, OPTICAL_FIBER);
     await snapshot(rec.id, 3);
     let res = await post(t.entry.api, 'optical_fiber', rec.id, 'submit', rec.version);
     expect(res.body).toMatchObject({ state: 'in_review', levels_required: 3 });
     res = await post(t.review.api, 'optical_fiber', rec.id, 'review', res.body.version);
     expect(res.body).toMatchObject({ state: 'in_approval', levels_required: 3 });
-    const fresh = await createRec(await otherSite(db, t), { ...Optical Fiber, remark: 'HR-2' });
+    const fresh = await createRec(await otherSite(db, t), { ...OPTICAL_FIBER, remark: 'HR-2' });
     expect((await t.entry.api.call('get', recPath('optical_fiber', fresh.id))).body.levels_required).toBe(2);
   });
 
@@ -354,7 +354,7 @@ describe('group levels: claim, release, all members, no holder (B10)', () => {
     const m2 = await actor(app, db, { level: 'entry', grants: G('grid_power', 'view', 'create', 'edit'), regions: [R], modules: null });
     const g = await groupWith(db, [m1.user.id, m2.user.id]);
     await regCell(db, 'grid_power', R, 'entry', { group: [g] });
-    const rec = await createRec({ ...t, entry: m1 }, Grid Power);
+    const rec = await createRec({ ...t, entry: m1 }, GRID_POWER);
     expect(rec.ball_in_court.claimed_by.id).toBe(m1.user.id);                       // the first action claims
     const blocked = await patch(m2.api, 'grid_power', rec.id, rec.version, { data: { remark: 'mine' } });
     expect(blocked.status).toBe(409);
@@ -378,7 +378,7 @@ describe('group levels: claim, release, all members, no holder (B10)', () => {
     const a = await actor(app, db, { level: 'approve', grants: G('optical_fiber', 'view', 'approve'), regions: [R], modules: null });
     const b = await actor(app, db, { level: 'approve', grants: G('optical_fiber', 'view', 'approve'), regions: [R], modules: null });
     await regCell(db, 'optical_fiber', R, 'approve', { group: [await groupWith(db, [a.user.id, b.user.id])] }, 'all_members');
-    const rec = await createRec(t, Optical Fiber);
+    const rec = await createRec(t, OPTICAL_FIBER);
     let res = await post(t.entry.api, 'optical_fiber', rec.id, 'submit', rec.version);
     expect(res.body.ball_in_court).toMatchObject({ rule: 'all_members', votes_needed: 2, votes_done: 0 });
     await a.api.stepUp(a.user.password);
@@ -391,7 +391,7 @@ describe('group levels: claim, release, all members, no holder (B10)', () => {
     expect(res.body.state).toBe('approved');
 
     // B10: a level with nobody goes to the System Admins and is never skipped
-    const rec2 = await createRec(await otherSite(db, t), { ...Optical Fiber, remark: 'HR-3' });
+    const rec2 = await createRec(await otherSite(db, t), { ...OPTICAL_FIBER, remark: 'HR-3' });
     await regCell(db, 'optical_fiber', R, 'approve', {});
     const sub = await post(t.entry.api, 'optical_fiber', rec2.id, 'submit', rec2.version);
     expect(sub.body.state).toBe('in_approval');
@@ -628,7 +628,7 @@ describe('Q43: a record that is the source of a task is approved with the task\'
     const g = await team(app, db, 'grid_power', 'grid_power', R);
     const gs = await withTasks(g, ['C1', 'C2'], ['C1']);
     // 0061 (Q146): a Grid Power record is approved with its party and an active contract for Grid Power
-    const rec = await createRec(g, { ...Grid Power, installation_finish: '2026-02-01' }, { external_party_id: await partyWithContract(db, { type: 'grid_power', scopes: ['GRID_POWER'] }) });
+    const rec = await createRec(g, { ...GRID_POWER, installation_finish: '2026-02-01' }, { external_party_id: await partyWithContract(db, { type: 'grid_power', scopes: ['GRID_POWER'] }) });
     let res = (await post(g.entry.api, 'grid_power', rec.id, 'submit', rec.version)).body;      // the request: the source of C1 (Q91)
     expect(res.task.task_code).toBe('C1');
     await gs.stageApprove.api.stepUp(gs.stageApprove.user.password);
@@ -651,7 +651,7 @@ describe('Q43: a record that is the source of a task is approved with the task\'
     await db.query(`INSERT INTO register_records (entity_id, register_key, site_id, region_id, state, is_current, levels_required, current_level, submitted_at, approved_at, data)
       VALUES (gen_random_uuid(), 'procurement', $1, $2, 'approved', true, 2, 2, now(), now(),
               '{"scope": "OPTICAL_FIBER", "pr_no": "HPR-Q148", "pr_date": "2026-01-05", "optical_fiber_approval_date": "2026-01-12", "order_status": "Open"}')`, [h.site.id, h.region]);
-    const hrec = await createRec(h, { ...Optical Fiber, installation_date: '2026-02-10', tx_link_tested_date: '2026-02-15', in_service_date: '2026-02-20' });
+    const hrec = await createRec(h, { ...OPTICAL_FIBER, installation_date: '2026-02-10', tx_link_tested_date: '2026-02-15', in_service_date: '2026-02-20' });
     let hr = (await post(h.entry.api, 'optical_fiber', hrec.id, 'submit', hrec.version)).body;
     expect(hr.task.task_code).toBe('C4');
     await hs.stageApprove.api.stepUp(hs.stageApprove.user.password);
@@ -664,8 +664,8 @@ describe('Q43: a record that is the source of a task is approved with the task\'
 describe('Grid Power and Optical Fiber: one logical record per site, new requests are versions (Q55, Q56)', () => {
   it('refuses a second record for the site, versions the first, keeps the approved one in force until the new one is approved', async () => {
     const t = await team(app, db, 'grid_power', 'grid_power', R);
-    const rec = await createRec(t, Grid Power, { external_party_id: await partyWithContract(db, { type: 'grid_power', scopes: ['GRID_POWER'] }) });   // 0061 (Q146)
-    const dup = await t.entry.api.call('post', recPath('grid_power'), { site_id: t.site.id, data: Grid Power });
+    const rec = await createRec(t, GRID_POWER, { external_party_id: await partyWithContract(db, { type: 'grid_power', scopes: ['GRID_POWER'] }) });   // 0061 (Q146)
+    const dup = await t.entry.api.call('post', recPath('grid_power'), { site_id: t.site.id, data: GRID_POWER });
     expect(dup.status).toBe(409);
     expect(dup.body.code).toBe('duplicate');
     expect(dup.body.existing_id).toBe(rec.id);
@@ -703,14 +703,14 @@ describe('Grid Power and Optical Fiber: one logical record per site, new request
 
     // the Grid Power request counts as a purchase request (Q56); the Optical Fiber register holds execution only since 0042 (its request is a Procurement record)
     const h = await team(app, db, 'optical_fiber', 'optical_fiber', R);
-    await approveAll(h, (await createRec(h, Optical Fiber)).id, 1);
+    await approveAll(h, (await createRec(h, OPTICAL_FIBER)).id, 1);
     const prs = await q<{ register_key: string }>(db, `SELECT register_key FROM v_purchase_requests WHERE site_id = ANY($1::uuid[]) ORDER BY register_key`, [[t.site.id, h.site.id]]);
     expect(prs.map((p) => p.register_key)).toEqual(['grid_power']);
   });
 
   it('frees the slot of a site when the first version is voided, and lets only a holder of delete (with step-up) void', async () => {
     const t = await team(app, db, 'optical_fiber', 'optical_fiber', R);
-    const rec = await createRec(t, Optical Fiber);
+    const rec = await createRec(t, OPTICAL_FIBER);
     const noDelete = await post(t.entry.api, 'optical_fiber', rec.id, 'void', rec.version, { reason: 'wrong site' });
     expect(noDelete.status).toBe(403);
     const admin = await plainAdmin(app, db);
@@ -718,11 +718,11 @@ describe('Grid Power and Optical Fiber: one logical record per site, new request
     const voided = await post(admin.api, 'optical_fiber', rec.id, 'void', rec.version, { reason: 'wrong site' });
     expect(voided.status).toBe(200);
     expect(voided.body.state).toBe('voided');
-    expect((await createRec(t, Optical Fiber)).state).toBe('entry');                                           // the site can have a request again
-    const second = await t.entry.api.call('post', recPath('optical_fiber'), { site_id: t.site.id, data: { ...Optical Fiber, remark: 'HR-9' } });
+    expect((await createRec(t, OPTICAL_FIBER)).state).toBe('entry');                                           // the site can have a request again
+    const second = await t.entry.api.call('post', recPath('optical_fiber'), { site_id: t.site.id, data: { ...OPTICAL_FIBER, remark: 'HR-9' } });
     expect(second.status).toBe(409);                                                                 // but only one open request
     const other = await team(app, db, 'optical_fiber', 'optical_fiber', R);
-    const ap = await approveAll(other, (await createRec(other, Optical Fiber)).id, 1);
+    const ap = await approveAll(other, (await createRec(other, OPTICAL_FIBER)).id, 1);
     expect((await post(admin.api, 'optical_fiber', ap.id, 'void', ap.version, { reason: 'too late' })).status).toBe(409);   // an approved record is corrected by a version
   });
 });

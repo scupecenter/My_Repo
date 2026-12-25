@@ -44,7 +44,8 @@ describe('the layout model (lib/navLayout)', () => {
 
   it('the catalogue of the migration lists exactly the screens of the menu (so a saved layout is never refused for a real screen)', () => {
     const read = (m: string) => readFileSync(path(process.cwd(), `../api/prisma/migrations/${m}/migration.sql`), 'utf8');
-    const list = /unnest\(\s*ARRAY\[([^\]]+)\]/.exec(read('0081_nav_layout'))![1]!.match(/'([^']+)'/g)!.map((s) => s.slice(1, -1));
+    // 7500 renames the catalogue keys gecol/hlc to grid_power/optical_fiber in the data sweep, so the 0081 seed list is read through that rename.
+    const list = /unnest\(\s*ARRAY\[([^\]]+)\]/.exec(read('0081_nav_layout'))![1]!.match(/'([^']+)'/g)!.map((s) => s.slice(1, -1)).map((k) => ({ gecol: 'grid_power', hlc: 'optical_fiber' } as Record<string, string>)[k] ?? k);
     // Later releases add their screens in their own migration (0082: the System Log), one INSERT ... VALUES row per key: (key, default group, ord, added_in).
     // 0149: My Work > Daily Plan; 0151 (W5): Library > Forms and Archive (two rows of one INSERT)
 

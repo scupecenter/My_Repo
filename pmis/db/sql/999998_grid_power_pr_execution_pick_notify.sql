@@ -1,6 +1,6 @@
--- 999995_grid_power_pr_execution_pick_notify: the unique remainder of #3103 (4178/4179) folded into the
+-- 999998_grid_power_pr_execution_pick_notify: the unique remainder of #3103 (4178/4179) folded into the
 -- #2836 rename survivor under generic names, on top of the 999994 switch (registers.grid_power_parity,
--- seeded OFF). Mirror: apps/api/prisma/migrations/999995_grid_power_pr_execution_pick_notify/migration.sql
+-- seeded OFF). Mirror: apps/api/prisma/migrations/999998_grid_power_pr_execution_pick_notify/migration.sql
 -- (byte-identical). SAFE TO REPEAT. Additive; no new row trigger on register_records (the trigger budget
 -- is not raised): every rule folds into an existing trigger/validation function, patched in place with
 -- anchor checks.
@@ -163,7 +163,7 @@ BEGIN
     IF hits <> 1 THEN RAISE EXCEPTION 'optical_fiber_pr_links_copy: expected one anchor (begin), found %', hits; END IF;
     def := replace(def, anchor,
       'BEGIN' || chr(10) ||
-      '  -- adopted pick wins over the inherited set (999995)' || chr(10) ||
+      '  -- adopted pick wins over the inherited set (999998)' || chr(10) ||
       '  IF NEW.register_key = ''grid_power'' AND EXISTS (SELECT 1 FROM public.grid_power_pr_links l WHERE l.grid_power_record_id = NEW.id) THEN RETURN NULL; END IF;' || chr(10) ||
       '  IF NEW.register_key = ''optical_fiber'' AND EXISTS (SELECT 1 FROM public.optical_fiber_pr_links l WHERE l.optical_fiber_record_id = NEW.id) THEN RETURN NULL; END IF;' || chr(10) ||
       '  IF NEW.register_key = ''grid_power'' THEN');
@@ -221,4 +221,4 @@ VALUES ('grid_power_pr_execution_pick_notify_applied', 'workflow', NULL,
         jsonb_build_object('gate', 'named requests must be approved before execution (no_approved_grid_power_pr)',
                            'pick', 'a valid explicit procurement_record_id pick becomes the named set (optical_fiber and grid_power)',
                            'notify', 'an approved Procurement record notifies the entry holders of the grid power row that names it'),
-        'G-B13/G-B14 remainder of #3103 folded into #2836 (migration 999995): execution gate, pick adoption and ready-notify under generic names, switchable with grid power parity.');
+        'G-B13/G-B14 remainder of #3103 folded into #2836 (migration 999998): execution gate, pick adoption and ready-notify under generic names, switchable with grid power parity.');

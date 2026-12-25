@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router-dom';
@@ -8,7 +8,7 @@ import type { Matrix, RegisterDefinition, RegisterRecord } from '@/api/types';
 import { defaultsFor, forEntry, isHidden, sectionsFor, validateRecord } from '@/lib/registerForms';
 import { recId, REGISTER_DEFS } from '@/mocks/registersData';
 import { server } from '@/mocks/server';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect, readSelectOptions } from '@/test/utils';
 import { RegisterPage } from './Register';
 
 /**
@@ -18,7 +18,7 @@ import { RegisterPage } from './Register';
 const Routed = () => <Routes><Route path="/registers/:key" element={<RegisterPage />} /></Routes>;
 const at = (key: string, q = '') => ({ route: `/registers/${key}${q}` });
 const def = (key: string): RegisterDefinition => REGISTER_DEFS.find((d) => d.register_key === key)!;
-const scopeValues = () => within(screen.getByTestId('reg-field-scope')).getAllByRole('option').map((o) => (o as HTMLOptionElement).value).filter(Boolean);
+const scopeValues = async (u: Parameters<typeof readSelectOptions>[0]) => (await readSelectOptions(u, screen.getByTestId('reg-field-scope'))).map((o) => o.value).filter(Boolean);
 
 describe('form rules of the Optical fiber redesign', () => {
   it('shows the Optical fiber approval date only on scope Optical fiber, and hides the pointer of an Optical fiber record (shown as a link)', () => {
@@ -66,7 +66,7 @@ describe('the Procurement screen for the Optical fiber Team', () => {
     await u.click(screen.getByTestId('register-new'));
     await u.type(await screen.findByTestId('reg-site-search'), 'WM103');
     await u.click(await screen.findByTestId('reg-site-opt-WM103'));
-    expect(scopeValues()).toEqual(['OPTICAL_FIBER']);
+    expect(await scopeValues(u)).toEqual(['OPTICAL_FIBER']);
     expect(screen.getByTestId('reg-field-scope')).toHaveValue('OPTICAL_FIBER');
     expect(screen.getByTestId('reg-field-optical_fiber_approval_date')).toBeInTheDocument();
     await u.click(screen.getByTestId('reg-submit'));
@@ -87,9 +87,9 @@ describe('the Procurement screen for the Optical fiber Team', () => {
     const u = userEvent.setup();
     await u.click(await screen.findByTestId('register-new'));
     await screen.findByTestId('reg-field-scope');
-    expect(scopeValues()).toEqual(expect.arrayContaining(['CW', 'OPTICAL_FIBER']));
+    expect(await scopeValues(u)).toEqual(expect.arrayContaining(['CW', 'OPTICAL_FIBER']));
     expect(screen.queryByTestId('reg-field-optical_fiber_approval_date')).not.toBeInTheDocument();
-    await u.selectOptions(screen.getByTestId('reg-field-scope'), 'OPTICAL_FIBER');
+    await pickSelect(u, screen.getByTestId('reg-field-scope'), 'OPTICAL_FIBER');
     expect(screen.getByTestId('reg-field-optical_fiber_approval_date')).toBeInTheDocument();
   });
 
