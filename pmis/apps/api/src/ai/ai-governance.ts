@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { wrapContent, type ContentSource } from "./ai-tool-governance.rules";
-import { externalPartyRefusal } from "../ask/ask-contract";
+import { externalPartyRefusal } from "../common/ask-contract";
 
 /** Item 131: the one external-party rule lives in the Ask contract (every
  * door checks it at entry); re-exported here for the AI gateway callers. */

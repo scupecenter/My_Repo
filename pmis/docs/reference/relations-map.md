@@ -200,8 +200,8 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 ## 5. Appendix: every foreign key (parent, then children)
 
 <!-- generated:fk-appendix:start -->
-Generated from the 1100 migration folders under `pmis/apps/api/prisma/migrations` on main
-(786 tables, 1193 foreign keys) by
+Generated from the 1108 migration folders under `pmis/apps/api/prisma/migrations` on main
+(787 tables, 1194 foreign keys) by
 `pmis/tools/quality/architecture/generate-diagrams.mjs`; CI regenerates it on
 every push to main and fails on drift. The part in brackets is the
 referencing column(s). Do not hand-edit between the markers.
@@ -317,7 +317,7 @@ referencing column(s). Do not hand-edit between the markers.
 - **pmo_metric_definitions**: `pmo_metric_inputs` (metric_key), `pmo_metric_values` (metric_key)
 - **pmo_monte_carlo_runs**: `pmo_monte_carlo_inputs` (run_id), `pmo_monte_carlo_results` (run_id)
 - **pmo_portfolio_scenarios**: `pmo_optimization_runs` (scenario_id), `pmo_scenario_projects` (scenario_id)
-- **pmo_portfolios**: `pmo_metric_values` (portfolio_id), `pmo_portfolio_members` (portfolio_id), `pmo_portfolio_projects` (portfolio_id)
+- **pmo_portfolios**: `ai_calls` (portfolio_id), `pmo_metric_values` (portfolio_id), `pmo_portfolio_members` (portfolio_id), `pmo_portfolio_projects` (portfolio_id)
 - **pmo_programmes**: `pmo_programme_projects` (programme_id)
 - **pmo_project_dependencies**: `pmo_dependency_impacts` (dependency_id)
 - **pmo_rebalance_runs**: `pmo_rebalance_items` (run_id)
