@@ -110,7 +110,7 @@ interface SteeringReport {
     submission_id: string; submission_title: string;
     project_code: string | null; link: string }>;
 }
-export interface ProjectBoardSection {
+interface ProjectBoardSection {
   enabled: boolean; default_escalation_policy: string; required_for_high_value: boolean;
   authority_matrix_enabled: boolean; command_center_badge: number;
   standard_seats: string[]; optional_seats: string[]; escalation_rules: string[]; events: string[];
