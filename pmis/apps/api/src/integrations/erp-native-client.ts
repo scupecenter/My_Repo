@@ -15,7 +15,7 @@ import {
   sapDescriptionSetUrl, sapEntitySetUrl, sapServiceUrl, sapUpdatePayload, type ErpNativeConfig,
 } from "../common/erp-native-adapters";
 import type { ErpItem } from "../common/erp-providers";
-import { requestPinnedHttpsBody, resolveWebhookUrl } from "./outbound.service";
+import { requestPinnedHttpsBody, resolveWebhookUrl } from "./pinned-https";
 
 const TIMEOUT_MS = 10_000;
 const MAX_BODY_BYTES = 8 * 1024 * 1024;
