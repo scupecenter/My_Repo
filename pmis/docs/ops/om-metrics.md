@@ -1,4 +1,4 @@
-# O&M metrics and reports (999742, folded from #4467)
+# O&M metrics and reports (999748, folded from #4467)
 
 Uptime, MTTR, MTBF, SLA compliance (response + resolution, overall and per
 priority P1-P4) and DLP aging, computed once in `om_metrics_compute` from

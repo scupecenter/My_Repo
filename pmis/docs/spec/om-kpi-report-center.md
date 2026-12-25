@@ -70,7 +70,7 @@ read-only and adds no AI door.
 ## Consolidation (part C)
 
 This carrier is the survivor for O&M KPI/metrics. #4467 (migration
-999742, metrics/reports) is folded into it below; see
+999748, metrics/reports) is folded into it below; see
 `docs/ops/om-metrics.md`. The KPI report above and the metrics snapshot
 door share the exact approved formulas and the same source door tables
 (`om_noc_events`/`om_tickets`, union schema with the operations carrier

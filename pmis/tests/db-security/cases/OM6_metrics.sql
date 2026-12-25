@@ -1,4 +1,4 @@
--- O&M metrics (migration 999742, PR6): om_metric_snapshots is definer-only
+-- O&M metrics (migration 999748, PR6): om_metric_snapshots is definer-only
 -- with FORCE RLS; the computation helper is internal; reports fail closed
 -- while the switch is off. Every case is rolled back.
 

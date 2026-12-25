@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './client';
 
-/** O&M metrics (999742, PR6): Uptime/MTTR/MTBF/SLA/DLP aging. Off by default. */
+/** O&M metrics (999748, PR6): Uptime/MTTR/MTBF/SLA/DLP aging. Off by default. */
 export interface OmMetricsReport {
   project_id: string;
   period_from: string;

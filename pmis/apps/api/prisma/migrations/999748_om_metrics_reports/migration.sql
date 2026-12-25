@@ -1,4 +1,4 @@
--- 999742_om_metrics_reports: Uptime / MTTR / MTBF / SLA compliance
+-- 999748_om_metrics_reports: Uptime / MTTR / MTBF / SLA compliance
 -- (response + resolution, overall and per priority P1-P4) / DLP aging,
 -- folded into the KPI Report Center survivor from #4467. The original
 -- carrier was stacked on a superseded operations draft (om_faults /
@@ -8,7 +8,7 @@
 -- plus the existing warranty_dlp register. Every unique #4467 function is
 -- preserved: om.metrics settings + admin door, om_metric_snapshots with
 -- formula version, report/snapshot/list doors, data-reset classification.
--- Mirror: db/sql/999742_om_metrics_reports.sql (kept byte-identical).
+-- Mirror: db/sql/999748_om_metrics_reports.sql (kept byte-identical).
 --
 -- APPROVED FORMULAS (exact; one definition in om_metrics_compute, mirrored
 -- by om_kpi_json in 999725 and the API rules files; NULL when N=0):
@@ -31,14 +31,16 @@
 -- project/period with the formula version; recomputing the same period
 -- replaces the snapshot and is audited. AI can_execute hard false.
 -- On-premise; project_id NOT NULL; no tenant/SaaS; no trigger dropped.
--- 999742 sorts after 999725 (its source tables) and before the 9997 sweep.
+-- 999748 sorts after 999725 (its source tables) and before the 9997 sweep;
+-- renumbered off the om core custody handover number owned by #4481
+-- (one number one owner).
 
 SELECT set_config('app.region_ids', '*', true);
 
 INSERT INTO public.settings (key, value, description, updated_at)
 VALUES ('om.metrics',
         '{"version": 0, "enabled": false, "uptime_target_pct": 99.5, "dlp_aging_days": [30, 60, 90], "ai": {"can_execute": false}}'::jsonb,
-        'O&M metrics (999742): switch (off by default), uptime target percent and DLP aging bucket edges in days. AI can_execute stays false. Changed only through admin_save_om_metrics.',
+        'O&M metrics (999748): switch (off by default), uptime target percent and DLP aging bucket edges in days. AI can_execute stays false. Changed only through admin_save_om_metrics.',
         now())
 ON CONFLICT (key) DO NOTHING;
 
@@ -63,8 +65,8 @@ INSERT INTO public.settings_registry
   ('om.metrics', 'data', 'object',
    '{"version": 0, "enabled": false, "uptime_target_pct": 99.5, "dlp_aging_days": [30, 60, 90], "ai": {"can_execute": false}}'::jsonb,
    'admin_save_om_metrics', '/admin/settings/operations/om-metrics',
-   'O&M metrics (999742): switch (off by default), uptime target, DLP aging buckets; AI can_execute hard false.',
-   'om metrics (999742): key seeded and declared in the same carrier, after the 9639 settings registry', now(), ARRAY['global'],
+   'O&M metrics (999748): switch (off by default), uptime target, DLP aging buckets; AI can_execute hard false.',
+   'om metrics (999748): key seeded and declared in the same carrier, after the 9639 settings registry', now(), ARRAY['global'],
    '{"required_keys":["version","enabled","uptime_target_pct","dlp_aging_days","ai"]}'::jsonb,
    '{"control":"json","section":"operations/om-metrics","label_en":"O&M metrics","label_ar":"مؤشرات الصيانة","order":120}'::jsonb,
    '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
@@ -86,7 +88,7 @@ CREATE TABLE IF NOT EXISTS public.om_metric_snapshots (
 );
 CREATE INDEX IF NOT EXISTS om_metric_snapshots_project_idx
   ON public.om_metric_snapshots (project_id, period_to DESC);
-COMMENT ON TABLE public.om_metric_snapshots IS '999742: stored Uptime/MTTR/MTBF/SLA/DLP-aging snapshots per project and period; definer doors only.';
+COMMENT ON TABLE public.om_metric_snapshots IS '999748: stored Uptime/MTTR/MTBF/SLA/DLP-aging snapshots per project and period; definer doors only.';
 
 DO $$
 DECLARE r text;
@@ -438,6 +440,6 @@ END $$;
 
 INSERT INTO public.audit_log (action, entity_type, entity_id, after, reason)
 SELECT 'om_metrics_applied', 'setting', 'om.metrics',
-        jsonb_build_object('migration', 999742, 'enabled', false, 'ai_can_execute', false),
-        'Migration 999742: O&M Uptime/MTTR/MTBF/SLA compliance P1-P4/DLP aging with exact approved formulas (NULL when N=0) and reports, folded from #4467; off by default.'
+        jsonb_build_object('migration', 999748, 'enabled', false, 'ai_can_execute', false),
+        'Migration 999748: O&M Uptime/MTTR/MTBF/SLA compliance P1-P4/DLP aging with exact approved formulas (NULL when N=0) and reports, folded from #4467; off by default.'
 WHERE NOT EXISTS (SELECT 1 FROM public.audit_log WHERE action = 'om_metrics_applied');

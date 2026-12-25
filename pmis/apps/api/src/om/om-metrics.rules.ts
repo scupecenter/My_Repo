@@ -1,4 +1,4 @@
-/** O&M metrics (999742, folded from #4467): exact approved formulas,
+/** O&M metrics (999748, folded from #4467): exact approved formulas,
  * mirrored for display/tests. The database (om_metrics_compute) is the one
  * computation that stores numbers; om_kpi_json (999725) mirrors the same
  * arithmetic inside the Report Center. Every ratio is NULL when N=0. */

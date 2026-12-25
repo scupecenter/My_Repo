@@ -4,11 +4,11 @@ import { describe, expect, it } from 'vitest';
 import { dlpBucket, omMetrics } from '../src/om/om-metrics.rules';
 
 const sql = readFileSync(
-  resolve(__dirname, '../prisma/migrations/999742_om_metrics_reports/migration.sql'), 'utf8');
+  resolve(__dirname, '../prisma/migrations/999748_om_metrics_reports/migration.sql'), 'utf8');
 const mirror = readFileSync(
-  resolve(__dirname, '../../../db/sql/999742_om_metrics_reports.sql'), 'utf8');
+  resolve(__dirname, '../../../db/sql/999748_om_metrics_reports.sql'), 'utf8');
 
-describe('O&M metrics (999742, PR6): approved formulas', () => {
+describe('O&M metrics (999748, PR6): approved formulas', () => {
   it('uptime, MTTR, MTBF and SLA compliance from one worked example', () => {
     const m = omMetrics({
       periodHours: 720, approvedMaintenanceHours: 72, downtimeHours: 7.2, failures: 4,
