@@ -148,7 +148,9 @@ describe('plc event contract (intake proof)', () => {
       const first = await emit();
       const second = await emit();
       expect(first.status).toBe('queued');
-      expect(first.outbox.done).toBe(1);
+      // The drain is global: a parallel suite's queued event may ride the same
+      // batch, so the count is at least this event; its own row is exact below.
+      expect(first.outbox.done).toBeGreaterThanOrEqual(1);
       expect(second.status).toBe('duplicate');
 
       const notes = await db.query(
