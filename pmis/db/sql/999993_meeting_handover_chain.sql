@@ -1,0 +1,865 @@
+-- 999993_meeting_handover_chain: gaps 4+5 (Ahmed, Coding priority 1).
+-- Mirror: db/sql/999993_meeting_handover_chain.sql (kept byte-identical).
+-- Reservation: docs/reference/migration-reservations.md row 999993
+-- (verified free on main c33874e39105 and in the registry; sorts after
+-- 999992_ai_governed_actions (#4442) and before 99999 in lexicographic order).
+--
+-- WHAT. Two chains over the EXISTING engines only -- no parallel table,
+-- engine, register or outbox:
+--   (4) Meeting Action Items -> Tasks. A Connect action item that a HUMAN
+--       confirmed (meeting_action_confirm) or added by hand, and an open
+--       action row of an approved Meetings register record, enqueue ONE
+--       deduped event in the one automation_event_outbox (4297/4298/99958).
+--       The chain drain creates exactly one task_instances row (the Steering
+--       pattern of 12340), links it back (connect_meeting_action_items.task_id
+--       / record_links meeting_action_task) and stamps source, owner and due
+--       date on the task. AI-extracted items stay 'proposed' and create
+--       NOTHING until a human confirms them (HITL; can_execute=false stays
+--       hard in 999992/#4442 and ai-governance -- this migration never lets
+--       an AI proposal execute). Re-emitting the same event inserts no second
+--       outbox row and creates no second task. An action without owner, due
+--       date, site or a configured task definition never becomes an
+--       incomplete task: it escalates (notification + audit + visible
+--       pending/dead outbox row) under the admin policy below.
+--   (5) Readiness/Handover -> As-Built -> Warranty/DLP -> Lessons Learned.
+--       Approving a readiness_handover record generates/links the site
+--       As-Built entry; approving As-Built generates/links the Warranty/DLP
+--       entry; approving Warranty generates the Lessons Learned draft.
+--       Every step is one deduped Outbox event, the generated record is an
+--       ordinary entry record of its existing register (source='automation',
+--       provenance in custom.chain), and the links are the existing
+--       register_links declarations + record_links rows. Mandatory gates,
+--       all settings-driven: Warranty/DLP does not open while Handover is
+--       incomplete (or As-Built unapproved), and DLP does not close
+--       (fac_date) without the required Lessons record.
+-- SETTINGS. One key automation.meeting_handover_chain in the Settings Key
+-- Matrix (99960): one registry row, owner door admin_save_chain_settings
+-- (System Admin, reason, audited), shipped default OFF (safe: nothing
+-- changes until an admin enables it and sets task_def_code -- activation
+-- only, no code after). Inside the enabled chain the defaults are strict:
+-- owner required, handover completeness required, lessons required before
+-- DLP close. The daily automation_flows job drains the chain events with
+-- the existing outbox retry/backoff/dead-letter settings; a trigger also
+-- drains immediately in its own transaction, so the normal path is instant
+-- and a failure stays visible in the Outbox instead of failing the user.
+-- SECURITY. Every door is SECURITY DEFINER owned by pmis_definer with
+-- EXECUTE only where named; internal handlers are never granted to the app
+-- role. A non-participant / user without the register rights sees nothing:
+-- the status door re-checks participation / record visibility and answers
+-- not_found otherwise. No baseline, approval or permission is widened.
+
+SELECT set_config('app.region_ids', '*', true);
+
+-- ---------------------------------------------------------------------------
+-- 1. Settings: shipped OFF, strict inside once enabled.
+-- ---------------------------------------------------------------------------
+INSERT INTO public.settings (key, value, description, updated_at) VALUES
+  ('automation.meeting_handover_chain',
+   '{"enabled": false, "version": 0, "meeting_actions": {"enabled": true, "create_task_on_confirm": true, "create_task_on_manual_add": true, "register_meetings_enabled": true, "task_def_code": null, "require_owner": true, "require_due": false, "default_due_days": 7, "missing_owner_policy": "escalate", "missing_due_policy": "default", "missing_site_policy": "escalate", "notify_owner": true, "notify_organizer_on_escalation": true}, "handover_chain": {"enabled": true, "generate_as_built_on_handover_approved": true, "generate_warranty_on_as_built_approved": true, "generate_lessons_on_warranty_approved": true, "generate_lessons_on_dlp_close": false, "require_handover_complete_before_warranty": true, "handover_requires_om_acceptance": true, "handover_requires_hoto": true, "require_as_built_approved_before_warranty": true, "require_lessons_before_dlp_close": true, "lessons_must_be_approved": true, "warranty_months": 12, "warranty_start_basis": "PAC"}}'::jsonb,
+   'Meeting actions to tasks and the Readiness/Handover to As-Built to Warranty/DLP to Lessons chain (999993): OFF by default; strict gates inside once enabled.', now())
+ON CONFLICT (key) DO NOTHING;
+
+INSERT INTO public.settings_registry
+  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+  ('automation.meeting_handover_chain', 'automation', 'object',
+   '{"enabled": false, "version": 0, "meeting_actions": {"enabled": true, "create_task_on_confirm": true, "create_task_on_manual_add": true, "register_meetings_enabled": true, "task_def_code": null, "require_owner": true, "require_due": false, "default_due_days": 7, "missing_owner_policy": "escalate", "missing_due_policy": "default", "missing_site_policy": "escalate", "notify_owner": true, "notify_organizer_on_escalation": true}, "handover_chain": {"enabled": true, "generate_as_built_on_handover_approved": true, "generate_warranty_on_as_built_approved": true, "generate_lessons_on_warranty_approved": true, "generate_lessons_on_dlp_close": false, "require_handover_complete_before_warranty": true, "handover_requires_om_acceptance": true, "handover_requires_hoto": true, "require_as_built_approved_before_warranty": true, "require_lessons_before_dlp_close": true, "lessons_must_be_approved": true, "warranty_months": 12, "warranty_start_basis": "PAC"}}'::jsonb,
+   'admin_save_chain_settings', '/admin/settings/alerts/automation',
+   'Meeting Action Items become Tasks through the one Outbox (human-confirmed only; AI proposals never execute), and Readiness/Handover generates As-Built, then Warranty/DLP, then Lessons Learned with mandatory settings-driven gates (999993). OFF by default.',
+   'meeting handover chain (999993)', now(), ARRAY['global'],
+   '{"required_keys":["enabled","meeting_actions","handover_chain"]}'::jsonb,
+   '{"control":"json","section":"alerts/automations","label_en":"Meeting and handover chain","label_ar":"سلسلة الاجتماعات والتسليم","order":67}'::jsonb,
+   '{"reason_required":true,"step_up":false,"confirm":false}'::jsonb,
+   '[{"surface":"web","route":"/admin/settings/alerts/automation","en":"Automation centre","ar":"مركز الأتمتة"}]'::jsonb)
+ON CONFLICT (key) DO NOTHING;
+
+CREATE OR REPLACE FUNCTION public.chain_settings() RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT jsonb_build_object(
+    'enabled', coalesce((v ->> 'enabled')::boolean, false),
+    'version', coalesce((v ->> 'version')::int, 0),
+    'meeting_actions', '{"enabled": true, "create_task_on_confirm": true, "create_task_on_manual_add": true, "register_meetings_enabled": true, "task_def_code": null, "require_owner": true, "require_due": false, "default_due_days": 7, "missing_owner_policy": "escalate", "missing_due_policy": "default", "missing_site_policy": "escalate", "notify_owner": true, "notify_organizer_on_escalation": true}'::jsonb
+      || coalesce(v -> 'meeting_actions', '{}'::jsonb),
+    'handover_chain', '{"enabled": true, "generate_as_built_on_handover_approved": true, "generate_warranty_on_as_built_approved": true, "generate_lessons_on_warranty_approved": true, "generate_lessons_on_dlp_close": false, "require_handover_complete_before_warranty": true, "handover_requires_om_acceptance": true, "handover_requires_hoto": true, "require_as_built_approved_before_warranty": true, "require_lessons_before_dlp_close": true, "lessons_must_be_approved": true, "warranty_months": 12, "warranty_start_basis": "PAC"}'::jsonb
+      || coalesce(v -> 'handover_chain', '{}'::jsonb))
+  FROM (SELECT coalesce((SELECT value FROM public.settings WHERE key = 'automation.meeting_handover_chain'), '{}'::jsonb) AS v) s
+$$;
+
+CREATE OR REPLACE FUNCTION public.admin_chain_settings_json() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', false);
+  IF NOT public.app_user_is_system_admin(public.app_actor()) THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only a System Admin manages the meeting and handover chain settings.'));
+  END IF;
+  RETURN public.chain_settings() || jsonb_build_object('health', jsonb_build_object(
+    'pending', (SELECT count(*) FROM public.automation_event_outbox WHERE source IN ('meeting_chain', 'handover_chain') AND status = 'pending'),
+    'dead', (SELECT count(*) FROM public.automation_event_outbox WHERE source IN ('meeting_chain', 'handover_chain') AND status = 'dead'),
+    'done', (SELECT count(*) FROM public.automation_event_outbox WHERE source IN ('meeting_chain', 'handover_chain') AND status = 'done')));
+END $$;
+
+CREATE OR REPLACE FUNCTION public.admin_save_chain_settings(p_cfg jsonb, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE before jsonb; after jsonb; ma jsonb; hc jsonb; k text;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  IF NOT public.app_user_is_system_admin(public.app_actor()) THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only a System Admin manages the meeting and handover chain settings.'));
+  END IF;
+  PERFORM public.calc_require_reason(p_reason);
+  IF p_cfg IS NULL OR jsonb_typeof(p_cfg) <> 'object'
+     OR jsonb_typeof(p_cfg -> 'enabled') IS DISTINCT FROM 'boolean'
+     OR jsonb_typeof(p_cfg -> 'meeting_actions') IS DISTINCT FROM 'object'
+     OR jsonb_typeof(p_cfg -> 'handover_chain') IS DISTINCT FROM 'object' THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(
+      jsonb_build_object('path', '/', 'code', 'invalid', 'message', 'enabled, meeting_actions and handover_chain are required.'))));
+  END IF;
+  ma := public.chain_settings() -> 'meeting_actions' || (p_cfg -> 'meeting_actions');
+  hc := public.chain_settings() -> 'handover_chain' || (p_cfg -> 'handover_chain');
+  FOREACH k IN ARRAY ARRAY['enabled','create_task_on_confirm','create_task_on_manual_add','register_meetings_enabled','require_owner','require_due','notify_owner','notify_organizer_on_escalation'] LOOP
+    IF jsonb_typeof(ma -> k) IS DISTINCT FROM 'boolean' THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(
+        jsonb_build_object('path', '/meeting_actions/' || k, 'code', 'invalid', 'message', k || ' is true or false.'))));
+    END IF;
+  END LOOP;
+  FOREACH k IN ARRAY ARRAY['enabled','generate_as_built_on_handover_approved','generate_warranty_on_as_built_approved','generate_lessons_on_warranty_approved','generate_lessons_on_dlp_close','require_handover_complete_before_warranty','handover_requires_om_acceptance','handover_requires_hoto','require_as_built_approved_before_warranty','require_lessons_before_dlp_close','lessons_must_be_approved'] LOOP
+    IF jsonb_typeof(hc -> k) IS DISTINCT FROM 'boolean' THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(
+        jsonb_build_object('path', '/handover_chain/' || k, 'code', 'invalid', 'message', k || ' is true or false.'))));
+    END IF;
+  END LOOP;
+  IF coalesce(ma ->> 'missing_owner_policy', '') NOT IN ('escalate', 'block')
+     OR coalesce(ma ->> 'missing_due_policy', '') NOT IN ('default', 'escalate', 'block')
+     OR coalesce(ma ->> 'missing_site_policy', '') NOT IN ('escalate', 'block')
+     OR coalesce((ma ->> 'default_due_days')::int, 0) NOT BETWEEN 1 AND 365
+     OR coalesce((hc ->> 'warranty_months')::int, 0) NOT BETWEEN 1 AND 240
+     OR coalesce(hc ->> 'warranty_start_basis', '') NOT IN ('PAC', 'Install', 'OnAir')
+     OR (ma -> 'task_def_code' IS NOT NULL AND ma -> 'task_def_code' <> 'null'::jsonb
+         AND coalesce(ma ->> 'task_def_code', '') !~ '^[A-Za-z0-9][A-Za-z0-9_-]{0,60}$') THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(
+      jsonb_build_object('path', '/', 'code', 'invalid', 'message', 'A chain policy, day/month count, start basis or task definition code is not valid.'))));
+  END IF;
+  -- A gate that can never be satisfied is refused at save time, not discovered
+  -- at DLP close: approved lessons cannot be required before close while the
+  -- only generation point is the close itself.
+  IF (hc ->> 'require_lessons_before_dlp_close')::boolean
+     AND (hc ->> 'lessons_must_be_approved')::boolean
+     AND NOT (hc ->> 'generate_lessons_on_warranty_approved')::boolean
+     AND (hc ->> 'generate_lessons_on_dlp_close')::boolean THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(
+      jsonb_build_object('path', '/handover_chain/generate_lessons_on_dlp_close', 'code', 'invalid',
+        'message', 'Approved lessons are required before DLP close, so lessons must be generated at warranty approval, not only at close.'))));
+  END IF;
+  SELECT value INTO before FROM public.settings WHERE key = 'automation.meeting_handover_chain' FOR UPDATE;
+  after := jsonb_build_object('enabled', (p_cfg ->> 'enabled')::boolean,
+    'meeting_actions', ma, 'handover_chain', hc,
+    'version', coalesce((before ->> 'version')::int, 0) + 1);
+  INSERT INTO public.settings (key, value, description, updated_at)
+  VALUES ('automation.meeting_handover_chain', after,
+    'Meeting actions to tasks and the Readiness/Handover to As-Built to Warranty/DLP to Lessons chain (999993): OFF by default; strict gates inside once enabled.', now())
+  ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now();
+  PERFORM public.log_audit_write('chain_settings_update', 'setting', 'automation.meeting_handover_chain',
+    before, after, btrim(p_reason));
+  RETURN public.admin_chain_settings_json();
+END $$;
+
+-- ---------------------------------------------------------------------------
+-- 2. Link fields + declarations (existing register_links / record_links).
+-- ---------------------------------------------------------------------------
+INSERT INTO public.register_fields (register_key, code, label_en, label_ar, field_type, required, is_actual, derived, options, in_list, section, sort_order)
+SELECT v.register_key, v.code, v.label_en, v.label_ar, 'text', false, false, false, NULL::jsonb, false, 'Links',
+       coalesce((SELECT max(f.sort_order) FROM public.register_fields f WHERE f.register_key = v.register_key), 0) + 5
+  FROM (VALUES
+    ('as_built', 'readiness_record_id', 'Readiness / Handover Record', 'سجل الجاهزية والتسليم'),
+    ('warranty_dlp', 'readiness_record_id', 'Readiness / Handover Record', 'سجل الجاهزية والتسليم'),
+    ('lessons_learned', 'warranty_record_id', 'Warranty / DLP Record', 'سجل الضمان وفترة العيوب'),
+    ('lessons_learned', 'readiness_record_id', 'Readiness / Handover Record', 'سجل الجاهزية والتسليم')
+  ) v(register_key, code, label_en, label_ar)
+ WHERE EXISTS (SELECT 1 FROM public.register_definitions d WHERE d.register_key = v.register_key)
+ON CONFLICT (register_key, code) DO NOTHING;
+
+INSERT INTO public.register_links (register_key, field_code, target_register, target_record_type, same_site, label_fields, enforce, sort_order)
+SELECT v.* FROM (VALUES
+  ('as_built', 'readiness_record_id', 'readiness_handover', NULL::text, true, ARRAY['om_acceptance_date']::text[], false, 1260),
+  ('warranty_dlp', 'readiness_record_id', 'readiness_handover', NULL::text, true, ARRAY['om_acceptance_date']::text[], false, 1261),
+  ('lessons_learned', 'warranty_record_id', 'warranty_dlp', NULL::text, true, ARRAY['warranty_kind', 'serial_no']::text[], false, 1262),
+  ('lessons_learned', 'readiness_record_id', 'readiness_handover', NULL::text, true, ARRAY['om_acceptance_date']::text[], false, 1263)
+) AS v(register_key, field_code, target_register, target_record_type, same_site, label_fields, enforce, sort_order)
+ WHERE EXISTS (SELECT 1 FROM public.register_definitions d WHERE d.register_key = v.register_key)
+   AND EXISTS (SELECT 1 FROM public.register_definitions d WHERE d.register_key = v.target_register)
+ON CONFLICT (register_key, field_code) DO NOTHING;
+
+INSERT INTO public.link_types (code, name_en, name_ar, from_kind, to_kind, source, sort_order) VALUES
+  ('handover_chain', 'Handover chain', 'سلسلة التسليم', 'register_record', 'register_record', 'feature_table', 60),
+  ('meeting_action_task', 'Meeting action task', 'مهمة إجراء اجتماع', 'register_record', 'task', 'feature_table', 61)
+ON CONFLICT (code) DO NOTHING;
+
+-- ---------------------------------------------------------------------------
+-- 3. The one Outbox: enqueue (dedupe) + chain drain (retry/dead-letter).
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.chain_enqueue(p_source text, p_event text, p_subject jsonb, p_dedupe text)
+RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v_seq bigint;
+BEGIN
+  INSERT INTO public.automation_event_outbox
+    (dedupe_key, source, event, subject, subject_key, origin_actor, correlation_id, hop_depth, max_hop_depth)
+  VALUES (p_dedupe, p_source, p_event, coalesce(p_subject, '{}'::jsonb),
+          public.automation_event_subject_key(coalesce(p_subject, '{}'::jsonb), p_dedupe),
+          coalesce(public.app_actor()::text, p_source), gen_random_uuid(), 0, 8)
+  ON CONFLICT (dedupe_key) DO NOTHING
+  RETURNING seq INTO v_seq;
+  IF v_seq IS NULL THEN
+    SELECT seq INTO v_seq FROM public.automation_event_outbox WHERE dedupe_key = p_dedupe;
+    RETURN jsonb_build_object('status', 'duplicate', 'seq', v_seq, 'dedupe_key', p_dedupe);
+  END IF;
+  RETURN jsonb_build_object('status', 'queued', 'seq', v_seq, 'dedupe_key', p_dedupe);
+END $$;
+
+CREATE OR REPLACE FUNCTION public.chain_escalate(p_kind text, p_subject jsonb, p_reason text, p_recipients uuid[])
+RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE ids uuid[];
+BEGIN
+  -- grant-gate: internal-only chain function; never granted to the app role, called only by the chain triggers/drain/admin doors above.
+  SELECT array_agg(DISTINCT u) INTO ids FROM unnest(coalesce(p_recipients, '{}'::uuid[])) u
+   WHERE u IS NOT NULL AND EXISTS (SELECT 1 FROM public.users x
+     WHERE x.id = u AND x.status = 'active' AND x.deleted_at IS NULL AND NOT x.is_break_glass);
+  IF ids IS NOT NULL AND array_length(ids, 1) > 0 THEN
+    PERFORM public.notify_emit(ids, 'alert_rule',
+      'Automation chain needs attention',
+      left(p_reason, 500), '/admin/settings/alerts/automation', NULL,
+      nullif(p_subject ->> 'region_id', '')::int, 'sites', 'none', NULL);
+  END IF;
+  PERFORM public.log_audit_write('chain_escalation', p_kind,
+    coalesce(p_subject ->> 'subject_id', p_subject ->> 'record_id', p_subject ->> 'action_id'),
+    NULL, p_subject || jsonb_build_object('reason', p_reason), left(p_reason, 2000));
+  RETURN jsonb_build_object('status', 'escalated', 'reason', p_reason);
+END $$;
+
+-- One generated entry record of an existing register, or the one already
+-- generated/linked for this chain step (dedupe in custom.chain + link field).
+CREATE OR REPLACE FUNCTION public.chain_ensure_record(
+  p_register text, p_site uuid, p_region int, p_data jsonb, p_dedupe text, p_source_entity uuid)
+RETURNS uuid
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE d public.register_definitions%ROWTYPE; rid uuid; eid uuid; who uuid := public.system_user_id();
+BEGIN
+  -- grant-gate: internal-only chain function; never granted to the app role, called only by the chain triggers/drain/admin doors above.
+  SELECT * INTO d FROM public.register_definitions WHERE register_key = p_register AND is_active AND enabled;
+  IF NOT FOUND THEN RETURN NULL; END IF;
+  SELECT r.entity_id INTO eid FROM public.register_records r
+   WHERE r.register_key = p_register AND r.state <> 'voided'
+     AND r.custom -> 'chain' ->> 'dedupe' = p_dedupe
+   ORDER BY r.version_no DESC LIMIT 1;
+  IF eid IS NOT NULL THEN RETURN eid; END IF;
+  eid := gen_random_uuid();
+  INSERT INTO public.register_records
+    (entity_id, register_key, site_id, region_id, is_global, is_current, state,
+     levels_required, data, custom, created_by, level_opened_at, source)
+  VALUES (eid, p_register, p_site, p_region, false, false, 'entry',
+     d.approval_levels, coalesce(p_data, '{}'::jsonb),
+     jsonb_build_object('chain', jsonb_build_object('dedupe', p_dedupe,
+       'source_entity_id', p_source_entity, 'generated_at', now())),
+     who, now(), 'automation')
+  RETURNING id INTO rid;
+  PERFORM public.reg_step(rid, 1, 'create', who, NULL, NULL, 'entry', false, false);
+  PERFORM public.reg_audit('register_record_create', rid, NULL, public.reg_snap(rid), NULL);
+  RETURN eid;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.chain_link(p_from uuid, p_to uuid, p_step text)
+RETURNS void
+LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  -- grant-gate: internal-only chain function; never granted to the app role.
+  INSERT INTO public.record_links (link_type, from_kind, from_id, to_kind, to_id, source_ref)
+  VALUES ('handover_chain', 'register_record', p_from, 'register_record', p_to, p_step)
+  ON CONFLICT DO NOTHING
+$$;
+
+CREATE OR REPLACE FUNCTION public.chain_handover_complete(p_site uuid, p_cfg jsonb)
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.register_records r
+     WHERE r.register_key = 'readiness_handover' AND r.site_id = p_site
+       AND r.is_current AND r.state = 'approved'
+       AND (NOT coalesce((p_cfg ->> 'handover_requires_om_acceptance')::boolean, true)
+            OR coalesce(r.data ->> 'om_acceptance_date', '') ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+       AND (NOT coalesce((p_cfg ->> 'handover_requires_hoto')::boolean, true)
+            OR coalesce(r.data ->> 'hoto_package_actual_date', '') ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))
+$$;
+
+-- ---------------------------------------------------------------------------
+-- 4. Meeting action -> task (connect item or register meeting row).
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.chain_meeting_task(p_subject jsonb)
+RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE
+  cfg jsonb := public.chain_settings(); ma jsonb := cfg -> 'meeting_actions';
+  kind text := p_subject ->> 'kind';
+  title text; owner uuid; due timestamptz; site uuid; region int; organizer uuid;
+  def uuid; tid uuid; existing uuid; action_id uuid; meeting_id uuid;
+  rec public.register_records%ROWTYPE; rowj jsonb;
+BEGIN
+  -- grant-gate: internal-only chain function; never granted to the app role, called only by the chain triggers/drain/admin doors above.
+  IF NOT (cfg ->> 'enabled')::boolean OR NOT (ma ->> 'enabled')::boolean THEN
+    RETURN jsonb_build_object('status', 'off');
+  END IF;
+  IF kind = 'connect' THEN
+    action_id := (p_subject ->> 'action_id')::uuid;
+    SELECT x.title, x.owner_id, x.due_at, x.task_id, m.site_id, m.created_by, x.meeting_id
+      INTO title, owner, due, existing, site, organizer, meeting_id
+      FROM public.connect_meeting_action_items x
+      JOIN public.connect_meetings m ON m.id = x.meeting_id
+     WHERE x.id = action_id AND x.status = 'open' AND x.item_kind = 'action'
+       AND (NOT x.extracted OR x.confirmed_by IS NOT NULL);
+    IF NOT FOUND THEN
+      -- Proposed (AI), rejected, done or unconfirmed: a human decides first.
+      RETURN jsonb_build_object('status', 'done', 'skipped', 'not_confirmed_open_action');
+    END IF;
+    IF existing IS NOT NULL THEN
+      RETURN jsonb_build_object('status', 'done', 'task_id', existing, 'already_linked', true);
+    END IF;
+  ELSIF kind = 'register' THEN
+    SELECT * INTO rec FROM public.register_records
+     WHERE entity_id = (p_subject ->> 'record_id')::uuid AND register_key = 'meetings'
+       AND is_current AND state = 'approved';
+    IF NOT FOUND THEN RETURN jsonb_build_object('status', 'done', 'skipped', 'meeting_not_approved'); END IF;
+    SELECT x INTO rowj FROM jsonb_array_elements(coalesce(rec.data -> 'action_items_list', '[]'::jsonb)) x
+     WHERE x ->> 'id' = p_subject ->> 'row_id' LIMIT 1;
+    IF rowj IS NULL OR coalesce(rowj ->> 'task_id', '') <> ''
+       OR lower(coalesce(rowj ->> 'status', 'open')) IN ('closed', 'done', 'cancelled', 'rejected') THEN
+      RETURN jsonb_build_object('status', 'done', 'skipped', 'row_closed_or_linked');
+    END IF;
+    title := nullif(btrim(rowj ->> 'description'), '');
+    owner := CASE WHEN coalesce(rowj ->> 'owner', '') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+                  THEN (rowj ->> 'owner')::uuid END;
+    due := CASE WHEN coalesce(rowj ->> 'due_date', '') ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}'
+                THEN (rowj ->> 'due_date')::timestamptz END;
+    site := rec.site_id; region := rec.region_id; organizer := rec.created_by;
+    meeting_id := rec.entity_id;
+    SELECT t.id INTO existing FROM public.task_instances t
+     WHERE t.values -> 'meeting_action' ->> 'dedupe' = p_subject ->> 'dedupe' LIMIT 1;
+    IF existing IS NOT NULL THEN
+      RETURN jsonb_build_object('status', 'done', 'task_id', existing, 'already_created', true);
+    END IF;
+  ELSE
+    RETURN jsonb_build_object('status', 'done', 'skipped', 'unknown_kind');
+  END IF;
+
+  IF title IS NULL THEN
+    RETURN public.chain_escalate('meeting_action', p_subject,
+      'Meeting action has no title; no task was created.', ARRAY[organizer]);
+  END IF;
+  IF owner IS NULL OR NOT EXISTS (SELECT 1 FROM public.users u
+       WHERE u.id = owner AND u.status = 'active' AND u.deleted_at IS NULL AND NOT u.is_break_glass) THEN
+    IF (ma ->> 'require_owner')::boolean OR ma ->> 'missing_owner_policy' IN ('escalate', 'block') THEN
+      RETURN public.chain_escalate('meeting_action', p_subject,
+        'Meeting action "' || left(title, 120) || '" has no active owner; no incomplete task was created. Assign an owner and it will be created on retry.',
+        ARRAY[organizer]);
+    END IF;
+    owner := organizer;
+  END IF;
+  IF due IS NULL THEN
+    IF (ma ->> 'require_due')::boolean OR ma ->> 'missing_due_policy' IN ('escalate', 'block') THEN
+      RETURN public.chain_escalate('meeting_action', p_subject,
+        'Meeting action "' || left(title, 120) || '" has no due date; no incomplete task was created.',
+        ARRAY[organizer, owner]);
+    END IF;
+    due := now() + make_interval(days => coalesce((ma ->> 'default_due_days')::int, 7));
+  END IF;
+  IF site IS NULL THEN
+    RETURN public.chain_escalate('meeting_action', p_subject,
+      'Meeting action "' || left(title, 120) || '" has no site; tasks are site-scoped, so no task was created. Set the meeting site and it will be created on retry.',
+      ARRAY[organizer, owner]);
+  END IF;
+  SELECT s.region_id INTO region FROM public.sites s WHERE s.id = site;
+  IF region IS NULL THEN
+    RETURN public.chain_escalate('meeting_action', p_subject,
+      'Meeting action site was not found; no task was created.', ARRAY[organizer, owner]);
+  END IF;
+  IF nullif(ma ->> 'task_def_code', '') IS NOT NULL THEN
+    SELECT id INTO def FROM public.task_definitions
+     WHERE code = ma ->> 'task_def_code' AND is_active ORDER BY effective_from DESC LIMIT 1;
+  END IF;
+  IF def IS NULL THEN
+    RETURN public.chain_escalate('meeting_action', p_subject,
+      'No active task definition is configured for meeting actions (Settings > Automation centre > Meeting and handover chain: task_def_code); no task was created.',
+      ARRAY[organizer, owner]);
+  END IF;
+
+  INSERT INTO public.task_instances
+    (site_id, region_id, task_def_id, state, current_level, levels_required,
+     ball_in_court_user_id, planned_date, due_date, values)
+  VALUES (site, region, def, 'open', 1, 1, owner, due::date, due::date,
+    jsonb_build_object('meeting_action', jsonb_build_object(
+      'kind', kind, 'meeting_id', meeting_id, 'action_id', action_id,
+      'record_id', CASE WHEN kind = 'register' THEN meeting_id END,
+      'row_id', p_subject ->> 'row_id', 'dedupe', p_subject ->> 'dedupe',
+      'title', title, 'owner_id', owner, 'due_at', due,
+      'can_execute', false, 'source', 'human_confirmed_meeting_action')))
+  RETURNING id INTO tid;
+
+  IF kind = 'connect' THEN
+    UPDATE public.connect_meeting_action_items
+       SET task_id = tid, updated_at = now() WHERE id = action_id AND task_id IS NULL;
+  ELSE
+    INSERT INTO public.record_links (link_type, from_kind, from_id, to_kind, to_id, source_ref)
+    VALUES ('meeting_action_task', 'register_record', meeting_id, 'task', tid,
+            'meetings.action_items_list:' || (p_subject ->> 'row_id'))
+    ON CONFLICT DO NOTHING;
+  END IF;
+  IF (ma ->> 'notify_owner')::boolean AND owner IS NOT NULL THEN
+    PERFORM public.notify_emit(ARRAY[owner], 'alert_rule',
+      'Meeting action task created', left(title, 300),
+      '/sites/' || site::text || '?task=' || tid::text, NULL, region, 'sites', 'none', NULL);
+  END IF;
+  PERFORM public.log_audit_write('chain_meeting_task_created', 'task', tid::text, NULL,
+    jsonb_build_object('kind', kind, 'meeting_id', meeting_id, 'action_id', action_id,
+      'title', title, 'owner_id', owner, 'due_at', due, 'site_id', site),
+    'meeting action to task (999993)');
+  RETURN jsonb_build_object('status', 'done', 'task_id', tid, 'created', true);
+END $$;
+
+-- ---------------------------------------------------------------------------
+-- 5. Handover chain steps.
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.chain_handover_step(p_event text, p_subject jsonb)
+RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE
+  cfg jsonb := public.chain_settings(); hc jsonb := cfg -> 'handover_chain';
+  src public.register_records%ROWTYPE; child uuid; existing uuid; start_d date;
+BEGIN
+  -- grant-gate: internal-only chain function; never granted to the app role, called only by the chain triggers/drain/admin doors above.
+  IF NOT (cfg ->> 'enabled')::boolean OR NOT (hc ->> 'enabled')::boolean THEN
+    RETURN jsonb_build_object('status', 'off');
+  END IF;
+  SELECT * INTO src FROM public.register_records
+   WHERE entity_id = (p_subject ->> 'record_id')::uuid AND is_current AND state <> 'voided'
+   ORDER BY version_no DESC LIMIT 1;
+  IF NOT FOUND OR src.site_id IS NULL THEN
+    RETURN jsonb_build_object('status', 'done', 'skipped', 'source_missing');
+  END IF;
+
+  IF p_event = 'handover_approved' AND src.register_key = 'readiness_handover' THEN
+    IF NOT (hc ->> 'generate_as_built_on_handover_approved')::boolean THEN
+      RETURN jsonb_build_object('status', 'done', 'skipped', 'generate_as_built_off');
+    END IF;
+    IF src.state <> 'approved' THEN
+      RETURN jsonb_build_object('status', 'done', 'skipped', 'handover_not_approved');
+    END IF;
+    SELECT r.entity_id INTO existing FROM public.register_records r
+     WHERE r.register_key = 'as_built' AND r.site_id = src.site_id AND r.state <> 'voided'
+       AND (r.data ->> 'readiness_record_id' = src.entity_id::text
+            OR src.data ->> 'as_built_id' = r.entity_id::text)
+     ORDER BY r.version_no DESC LIMIT 1;
+    child := coalesce(existing, public.chain_ensure_record('as_built', src.site_id, src.region_id,
+      jsonb_build_object('readiness_record_id', src.entity_id::text),
+      'handover:' || src.entity_id::text || ':as_built', src.entity_id));
+    PERFORM public.chain_link(src.entity_id, child, 'readiness_handover->as_built');
+    RETURN jsonb_build_object('status', 'done', 'as_built_entity_id', child,
+      'created', existing IS NULL);
+
+  ELSIF p_event = 'as_built_approved' AND src.register_key = 'as_built' THEN
+    IF NOT (hc ->> 'generate_warranty_on_as_built_approved')::boolean THEN
+      RETURN jsonb_build_object('status', 'done', 'skipped', 'generate_warranty_off');
+    END IF;
+    IF src.state <> 'approved' THEN
+      RETURN jsonb_build_object('status', 'done', 'skipped', 'as_built_not_approved');
+    END IF;
+    IF (hc ->> 'require_handover_complete_before_warranty')::boolean
+       AND NOT public.chain_handover_complete(src.site_id, hc) THEN
+      RETURN public.chain_escalate('handover_chain', p_subject,
+        'Warranty/DLP was not opened: Readiness/Handover for this site is incomplete (approved record with O&M acceptance and HOTO dates is required by the chain settings).',
+        ARRAY[src.created_by]);
+    END IF;
+    SELECT r.entity_id INTO existing FROM public.register_records r
+     WHERE r.register_key = 'warranty_dlp' AND r.site_id = src.site_id AND r.state <> 'voided'
+       AND r.data ->> 'as_built_record_id' = src.entity_id::text
+     ORDER BY r.version_no DESC LIMIT 1;
+    SELECT coalesce(nullif(r.data ->> 'om_acceptance_date', '')::date, src.approved_at::date, public.cal_today())
+      INTO start_d FROM public.register_records r
+     WHERE r.register_key = 'readiness_handover' AND r.site_id = src.site_id
+       AND r.is_current AND r.state = 'approved' LIMIT 1;
+    child := coalesce(existing, public.chain_ensure_record('warranty_dlp', src.site_id, src.region_id,
+      jsonb_build_object('warranty_kind', 'SiteDlp',
+        'start_basis', hc ->> 'warranty_start_basis',
+        'start_date', coalesce(start_d, public.cal_today())::text,
+        'months', coalesce((hc ->> 'warranty_months')::int, 12),
+        'as_built_record_id', src.entity_id::text,
+        'readiness_record_id', src.data ->> 'readiness_record_id'),
+      'as_built:' || src.entity_id::text || ':warranty_dlp', src.entity_id));
+    PERFORM public.chain_link(src.entity_id, child, 'as_built->warranty_dlp');
+    RETURN jsonb_build_object('status', 'done', 'warranty_entity_id', child,
+      'created', existing IS NULL);
+
+  ELSIF p_event IN ('warranty_approved', 'dlp_closed') AND src.register_key = 'warranty_dlp' THEN
+    IF p_event = 'warranty_approved'
+       AND NOT (hc ->> 'generate_lessons_on_warranty_approved')::boolean THEN
+      RETURN jsonb_build_object('status', 'done', 'skipped', 'generate_lessons_off');
+    END IF;
+    IF p_event = 'dlp_closed'
+       AND NOT (hc ->> 'generate_lessons_on_dlp_close')::boolean THEN
+      RETURN jsonb_build_object('status', 'done', 'skipped', 'generate_lessons_on_close_off');
+    END IF;
+    SELECT r.entity_id INTO existing FROM public.register_records r
+     WHERE r.register_key = 'lessons_learned' AND r.site_id = src.site_id AND r.state <> 'voided'
+       AND r.data ->> 'warranty_record_id' = src.entity_id::text
+     ORDER BY r.version_no DESC LIMIT 1;
+    child := coalesce(existing, public.chain_ensure_record('lessons_learned', src.site_id, src.region_id,
+      jsonb_build_object('lesson_date', public.cal_today()::text,
+        'title', 'Lessons from warranty / DLP',
+        'category', 'Other',
+        'source', 'Warranty / DLP chain',
+        'lesson', 'To be completed by the responsible team before DLP closure.',
+        'warranty_record_id', src.entity_id::text,
+        'readiness_record_id', src.data ->> 'readiness_record_id'),
+      'warranty:' || src.entity_id::text || ':lessons_learned', src.entity_id));
+    PERFORM public.chain_link(src.entity_id, child, 'warranty_dlp->lessons_learned');
+    RETURN jsonb_build_object('status', 'done', 'lessons_entity_id', child,
+      'created', existing IS NULL);
+  END IF;
+  RETURN jsonb_build_object('status', 'done', 'skipped', 'unknown_step');
+END $$;
+
+CREATE OR REPLACE FUNCTION public.chain_handle(p_source text, p_event text, p_subject jsonb)
+RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  -- grant-gate: internal-only chain function; never granted to the app role, called only by the chain triggers/drain/admin doors above.
+  IF p_source = 'meeting_chain' THEN RETURN public.chain_meeting_task(p_subject); END IF;
+  IF p_source = 'handover_chain' THEN RETURN public.chain_handover_step(p_event, p_subject); END IF;
+  RETURN jsonb_build_object('status', 'done', 'skipped', 'unknown_source');
+END $$;
+
+-- Drain chain events from the one Outbox, in seq order with head-of-line per
+-- subject (4298 contract), retry/backoff/dead-letter from the existing
+-- orchestration settings. Callers: the emitting trigger (immediate), the
+-- daily automation_flows job, or a System Admin door. Never the app role alone.
+CREATE OR REPLACE FUNCTION public.chain_outbox_drain(p_limit integer DEFAULT NULL)
+RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE
+  cfg jsonb; ocfg jsonb; lim int; max_att int; retry_min int;
+  o public.automation_event_outbox; res jsonb;
+  seen int := 0; done_n int := 0; retry_n int := 0; dead_n int := 0;
+BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'automation_flows'
+     AND public.app_ctx_get('job_name') IS DISTINCT FROM 'automation_event_bus'
+     AND coalesce(current_setting('app.chain_emit', true), '') <> '1'
+     AND NOT public.app_user_is_system_admin(public.app_actor()) THEN
+    RAISE EXCEPTION 'chain_outbox_drain: the automation job, the chain intake or a System Admin required'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  cfg := public.chain_settings();
+  IF NOT (cfg ->> 'enabled')::boolean THEN
+    RETURN jsonb_build_object('status', 'off', 'seen', 0, 'done', 0, 'retry', 0, 'dead', 0);
+  END IF;
+  IF coalesce(current_setting('app.chain_draining', true), '') = '1' THEN
+    RETURN jsonb_build_object('status', 'already_draining', 'seen', 0, 'done', 0, 'retry', 0, 'dead', 0);
+  END IF;
+  PERFORM set_config('app.chain_draining', '1', true);
+  SELECT value INTO ocfg FROM public.settings WHERE key = 'automation.orchestration';
+  lim := least(greatest(coalesce(p_limit, (ocfg ->> 'outbox_batch')::int, 100), 1), 500);
+  max_att := least(greatest(coalesce((ocfg ->> 'outbox_max_attempts')::int, 5), 1), 20);
+  retry_min := least(greatest(coalesce((ocfg ->> 'outbox_retry_minutes')::int, 15), 1), 1440);
+  LOOP
+    EXIT WHEN seen >= lim;
+    SELECT x.* INTO o FROM public.automation_event_outbox x
+     WHERE x.source IN ('meeting_chain', 'handover_chain')
+       AND x.status = 'pending' AND x.available_at <= now()
+       AND NOT EXISTS (SELECT 1 FROM public.automation_event_outbox e
+                        WHERE e.subject_key = x.subject_key AND e.status = 'pending' AND e.seq < x.seq)
+     ORDER BY x.seq LIMIT 1 FOR UPDATE SKIP LOCKED;
+    EXIT WHEN NOT FOUND;
+    seen := seen + 1;
+    BEGIN
+      res := public.chain_handle(o.source, o.event, o.subject);
+    EXCEPTION WHEN OTHERS THEN
+      res := jsonb_build_object('status', 'escalated', 'reason', left(SQLERRM, 500));
+    END;
+    IF coalesce(res ->> 'status', '') IN ('done', 'off') THEN
+      UPDATE public.automation_event_outbox SET status = 'done', attempts = attempts + 1,
+        result = res, last_error = NULL, processed_at = now(), updated_at = now() WHERE id = o.id;
+      done_n := done_n + 1;
+    ELSIF o.attempts + 1 >= max_att THEN
+      UPDATE public.automation_event_outbox SET status = 'dead', attempts = attempts + 1,
+        result = res, last_error = left(coalesce(res ->> 'reason', 'escalated'), 500),
+        processed_at = now(), updated_at = now() WHERE id = o.id;
+      dead_n := dead_n + 1;
+    ELSE
+      UPDATE public.automation_event_outbox SET attempts = attempts + 1, result = res,
+        last_error = left(coalesce(res ->> 'reason', 'escalated'), 500),
+        available_at = now() + make_interval(mins => retry_min), updated_at = now() WHERE id = o.id;
+      retry_n := retry_n + 1;
+    END IF;
+  END LOOP;
+  PERFORM set_config('app.chain_draining', '', true);
+  RETURN jsonb_build_object('status', 'ok', 'seen', seen, 'done', done_n,
+    'retry', retry_n, 'dead', dead_n);
+END $$;
+
+-- Admin replay of one dead/escalated chain event (reason, audited, idempotent).
+CREATE OR REPLACE FUNCTION public.admin_chain_replay(p_seq bigint, p_reason text)
+RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE o public.automation_event_outbox;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  IF NOT public.app_user_is_system_admin(public.app_actor()) THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only a System Admin replays chain events.'));
+  END IF;
+  PERFORM public.calc_require_reason(p_reason);
+  SELECT * INTO o FROM public.automation_event_outbox
+   WHERE seq = p_seq AND source IN ('meeting_chain', 'handover_chain') FOR UPDATE;
+  IF NOT FOUND THEN RETURN jsonb_build_object('status', 'not_found', 'seq', p_seq); END IF;
+  IF o.status = 'done' THEN
+    RETURN jsonb_build_object('status', 'already_done', 'seq', p_seq, 'result', o.result);
+  END IF;
+  UPDATE public.automation_event_outbox
+     SET status = 'pending', attempts = 0, available_at = now(), processed_at = NULL, updated_at = now()
+   WHERE id = o.id;
+  PERFORM public.log_audit_write('chain_event_replay', 'automation_event_outbox', p_seq::text,
+    jsonb_build_object('status', o.status), jsonb_build_object('status', 'pending'), btrim(p_reason));
+  PERFORM set_config('app.chain_emit', '1', true);
+  RETURN jsonb_build_object('status', 'requeued', 'seq', p_seq,
+    'drain', public.chain_outbox_drain(50));
+END $$;
+
+-- Status for one meeting action / chain record. Visibility is re-checked:
+-- a non-participant or a user who cannot read the record gets not_found.
+CREATE OR REPLACE FUNCTION public.chain_status_json(p_kind text, p_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE x public.connect_meeting_action_items%ROWTYPE; r public.register_records%ROWTYPE;
+BEGIN
+  IF public.app_actor() IS NULL THEN
+    RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF p_kind = 'meeting_action' THEN
+    SELECT * INTO x FROM public.connect_meeting_action_items WHERE id = p_id;
+    IF NOT FOUND OR (NOT public.meeting_is_participant(x.meeting_id)
+                     AND x.owner_id IS DISTINCT FROM public.app_actor()) THEN
+      PERFORM public.wf_err('not_found');
+    END IF;
+    RETURN jsonb_build_object('kind', p_kind, 'action_id', x.id, 'status', x.status,
+      'extracted', x.extracted, 'confirmed_by', x.confirmed_by, 'task_id', x.task_id,
+      'can_execute', false,
+      'outbox', (SELECT jsonb_build_object('seq', o.seq, 'status', o.status,
+                    'attempts', o.attempts, 'last_error', o.last_error, 'result', o.result)
+                   FROM public.automation_event_outbox o
+                  WHERE o.dedupe_key = 'meeting-action:' || x.id::text));
+  ELSIF p_kind = 'record' THEN
+    SELECT * INTO r FROM public.register_records
+     WHERE entity_id = p_id AND is_current AND state <> 'voided'
+     ORDER BY version_no DESC LIMIT 1;
+    IF NOT FOUND OR NOT public.app_region_read(r.is_global, r.region_id) THEN
+      PERFORM public.wf_err('not_found');
+    END IF;
+    RETURN jsonb_build_object('kind', p_kind, 'record_id', r.entity_id,
+      'register_key', r.register_key, 'state', r.state,
+      'links', coalesce((SELECT jsonb_agg(jsonb_build_object(
+                    'link_type', l.link_type, 'from_id', l.from_id, 'to_kind', l.to_kind,
+                    'to_id', l.to_id, 'source_ref', l.source_ref) ORDER BY l.created_at)
+                   FROM public.record_links l
+                  WHERE (l.from_kind = 'register_record' AND l.from_id = r.entity_id)
+                     OR (l.to_kind = 'register_record' AND l.to_id = r.entity_id)), '[]'::jsonb),
+      'outbox', coalesce((SELECT jsonb_agg(jsonb_build_object('seq', o.seq, 'event', o.event,
+                    'status', o.status, 'attempts', o.attempts, 'last_error', o.last_error)
+                    ORDER BY o.seq)
+                   FROM public.automation_event_outbox o
+                  WHERE o.source IN ('meeting_chain', 'handover_chain')
+                    AND o.subject ->> 'record_id' = r.entity_id::text), '[]'::jsonb));
+  END IF;
+  PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(
+    jsonb_build_object('path', '/kind', 'code', 'invalid', 'message', 'kind is meeting_action or record.'))));
+  RETURN NULL;
+END $$;
+
+-- ---------------------------------------------------------------------------
+-- 6. Triggers: emit into the Outbox, then drain immediately (failure stays
+--    in the Outbox; it never fails the human's own write).
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.chain_connect_action_trg() RETURNS trigger
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cfg jsonb := public.chain_settings(); ma jsonb;
+BEGIN
+  -- grant-gate: internal-only chain function; never granted to the app role, called only by the chain triggers/drain/admin doors above.
+  ma := cfg -> 'meeting_actions';
+  IF public.app_is_seeding() OR NOT (cfg ->> 'enabled')::boolean
+     OR NOT (ma ->> 'enabled')::boolean THEN RETURN NEW; END IF;
+  IF NEW.status <> 'open' OR NEW.item_kind <> 'action' OR NEW.task_id IS NOT NULL THEN
+    RETURN NEW;
+  END IF;
+  IF NEW.extracted AND NEW.confirmed_by IS NULL THEN RETURN NEW; END IF;
+  IF NEW.extracted AND NOT (ma ->> 'create_task_on_confirm')::boolean THEN RETURN NEW; END IF;
+  IF NOT NEW.extracted AND NOT (ma ->> 'create_task_on_manual_add')::boolean THEN RETURN NEW; END IF;
+  PERFORM public.chain_enqueue('meeting_chain', 'meeting_action_confirmed',
+    jsonb_build_object('kind', 'connect', 'action_id', NEW.id, 'subject_id', NEW.id::text,
+      'meeting_id', NEW.meeting_id, 'dedupe', 'meeting-action:' || NEW.id::text),
+    'meeting-action:' || NEW.id::text);
+  BEGIN
+    PERFORM set_config('app.chain_emit', '1', true);
+    PERFORM public.chain_outbox_drain(50);
+  EXCEPTION WHEN OTHERS THEN
+    RAISE NOTICE 'chain drain deferred to the Outbox: %', SQLERRM;
+  END;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS z_chain_connect_action ON public.connect_meeting_action_items;
+CREATE TRIGGER z_chain_connect_action
+  AFTER INSERT OR UPDATE OF status, owner_id, due_at, task_id, confirmed_by
+  ON public.connect_meeting_action_items
+  FOR EACH ROW EXECUTE FUNCTION public.chain_connect_action_trg();
+
+CREATE OR REPLACE FUNCTION public.chain_register_trg() RETURNS trigger
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cfg jsonb := public.chain_settings(); hc jsonb; ma jsonb; rowj jsonb; ev text; dedupe text; enqueued boolean := false;
+BEGIN
+  -- grant-gate: internal-only chain function; never granted to the app role, called only by the chain triggers/drain/admin doors above.
+  hc := cfg -> 'handover_chain'; ma := cfg -> 'meeting_actions';
+  IF public.app_is_seeding() OR NOT (cfg ->> 'enabled')::boolean THEN RETURN NEW; END IF;
+  IF NEW.register_key = 'meetings' AND NEW.state = 'approved'
+     AND (TG_OP = 'INSERT' OR OLD.state IS DISTINCT FROM 'approved')
+     AND (ma ->> 'enabled')::boolean AND (ma ->> 'register_meetings_enabled')::boolean THEN
+    FOR rowj IN SELECT x FROM jsonb_array_elements(coalesce(NEW.data -> 'action_items_list', '[]'::jsonb)) x LOOP
+      IF coalesce(rowj ->> 'id', '') = '' OR coalesce(rowj ->> 'task_id', '') <> ''
+         OR lower(coalesce(rowj ->> 'status', 'open')) IN ('closed', 'done', 'cancelled', 'rejected') THEN
+        CONTINUE;
+      END IF;
+      dedupe := 'meeting-register-action:' || NEW.entity_id::text || ':' || (rowj ->> 'id');
+      PERFORM public.chain_enqueue('meeting_chain', 'meeting_action_confirmed',
+        jsonb_build_object('kind', 'register', 'record_id', NEW.entity_id,
+          'subject_id', NEW.entity_id::text, 'row_id', rowj ->> 'id', 'dedupe', dedupe),
+        dedupe);
+      enqueued := true;
+    END LOOP;
+  END IF;
+  IF (hc ->> 'enabled')::boolean AND NEW.state = 'approved'
+     AND (TG_OP = 'INSERT' OR OLD.state IS DISTINCT FROM 'approved') THEN
+    ev := CASE NEW.register_key
+      WHEN 'readiness_handover' THEN 'handover_approved'
+      WHEN 'as_built' THEN 'as_built_approved'
+      WHEN 'warranty_dlp' THEN 'warranty_approved'
+      ELSE NULL END;
+    IF ev IS NOT NULL THEN
+      dedupe := 'handover-chain:' || NEW.register_key || ':' || NEW.entity_id::text || ':' || ev;
+      PERFORM public.chain_enqueue('handover_chain', ev,
+        jsonb_build_object('record_id', NEW.entity_id, 'subject_id', NEW.entity_id::text,
+          'register_key', NEW.register_key, 'site_id', NEW.site_id,
+          'region_id', NEW.region_id, 'dedupe', dedupe),
+        dedupe);
+      enqueued := true;
+    END IF;
+  END IF;
+  IF (hc ->> 'enabled')::boolean AND NEW.register_key = 'warranty_dlp'
+     AND coalesce(NEW.data ->> 'fac_date', '') <> ''
+     AND (TG_OP = 'INSERT' OR coalesce(OLD.data ->> 'fac_date', '') = '') THEN
+    dedupe := 'handover-chain:warranty_dlp:' || NEW.entity_id::text || ':dlp_closed';
+    PERFORM public.chain_enqueue('handover_chain', 'dlp_closed',
+      jsonb_build_object('record_id', NEW.entity_id, 'subject_id', NEW.entity_id::text,
+        'register_key', NEW.register_key, 'site_id', NEW.site_id,
+        'region_id', NEW.region_id, 'dedupe', dedupe),
+      dedupe);
+    enqueued := true;
+  END IF;
+  IF enqueued THEN
+    BEGIN
+      PERFORM set_config('app.chain_emit', '1', true);
+      PERFORM public.chain_outbox_drain(50);
+    EXCEPTION WHEN OTHERS THEN
+      RAISE NOTICE 'chain drain deferred to the Outbox: %', SQLERRM;
+    END;
+  END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS z_chain_register ON public.register_records;
+CREATE TRIGGER z_chain_register
+  AFTER INSERT OR UPDATE OF state, data ON public.register_records
+  FOR EACH ROW EXECUTE FUNCTION public.chain_register_trg();
+
+-- Mandatory gates (settings-driven; only while the chain is enabled).
+CREATE OR REPLACE FUNCTION public.chain_gate_trg() RETURNS trigger
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cfg jsonb := public.chain_settings(); hc jsonb;
+BEGIN
+  -- grant-gate: internal-only chain function; never granted to the app role, called only by the chain triggers/drain/admin doors above.
+  hc := cfg -> 'handover_chain';
+  IF public.app_is_seeding() OR NOT (cfg ->> 'enabled')::boolean
+     OR NOT (hc ->> 'enabled')::boolean OR NEW.register_key <> 'warranty_dlp'
+     OR NEW.state = 'voided' OR NEW.site_id IS NULL THEN
+    RETURN NEW;
+  END IF;
+  -- Opening Warranty/DLP (a new record, or approval of an existing one).
+  IF TG_OP = 'INSERT' OR (OLD.state IS DISTINCT FROM 'approved' AND NEW.state = 'approved') THEN
+    IF (hc ->> 'require_handover_complete_before_warranty')::boolean
+       AND NOT public.chain_handover_complete(NEW.site_id, hc) THEN
+      RAISE EXCEPTION 'Warranty/DLP cannot open: Readiness/Handover for this site is incomplete (an approved handover with O&M acceptance and HOTO dates is required by Settings > Automation centre > Meeting and handover chain).'
+        USING ERRCODE = 'check_violation';
+    END IF;
+    IF (hc ->> 'require_as_built_approved_before_warranty')::boolean
+       AND NOT EXISTS (SELECT 1 FROM public.register_records r
+                        WHERE r.register_key = 'as_built' AND r.site_id = NEW.site_id
+                          AND r.is_current AND r.state = 'approved') THEN
+      RAISE EXCEPTION 'Warranty/DLP cannot open: no approved As-Built record exists for this site (required by Settings > Automation centre > Meeting and handover chain).'
+        USING ERRCODE = 'check_violation';
+    END IF;
+  END IF;
+  -- Closing DLP (fac_date first set) needs the Lessons record.
+  IF coalesce(NEW.data ->> 'fac_date', '') <> ''
+     AND (TG_OP = 'INSERT' OR coalesce(OLD.data ->> 'fac_date', '') = '')
+     AND (hc ->> 'require_lessons_before_dlp_close')::boolean
+     AND NOT EXISTS (SELECT 1 FROM public.register_records r
+                      WHERE r.register_key = 'lessons_learned' AND r.site_id = NEW.site_id
+                        AND r.state <> 'voided'
+                        AND r.data ->> 'warranty_record_id' = NEW.entity_id::text
+                        AND (NOT (hc ->> 'lessons_must_be_approved')::boolean
+                             OR (r.is_current AND r.state = 'approved'))) THEN
+    RAISE EXCEPTION 'DLP cannot close: the required Lessons Learned record for this warranty is missing or not approved (Settings > Automation centre > Meeting and handover chain).'
+      USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS a_chain_gate ON public.register_records;
+CREATE TRIGGER a_chain_gate
+  BEFORE INSERT OR UPDATE OF state, data ON public.register_records
+  FOR EACH ROW EXECUTE FUNCTION public.chain_gate_trg();
+
+-- ---------------------------------------------------------------------------
+-- 7. Grants: doors for the app role, handlers internal only.
+-- ---------------------------------------------------------------------------
+DO $$ DECLARE f text; r text; BEGIN
+  FOREACH f IN ARRAY ARRAY[
+    'chain_settings()', 'admin_chain_settings_json()',
+    'admin_save_chain_settings(jsonb,text)', 'chain_enqueue(text,text,jsonb,text)',
+    'chain_escalate(text,jsonb,text,uuid[])',
+    'chain_ensure_record(text,uuid,integer,jsonb,text,uuid)',
+    'chain_link(uuid,uuid,text)', 'chain_handover_complete(uuid,jsonb)',
+    'chain_meeting_task(jsonb)', 'chain_handover_step(text,jsonb)',
+    'chain_handle(text,text,jsonb)', 'chain_outbox_drain(integer)',
+    'admin_chain_replay(bigint,text)', 'chain_status_json(text,uuid)',
+    'chain_connect_action_trg()', 'chain_register_trg()', 'chain_gate_trg()'
+  ] LOOP
+    EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
+  END LOOP;
+  FOREACH f IN ARRAY ARRAY[
+    'admin_chain_settings_json()', 'admin_save_chain_settings(jsonb,text)',
+    'admin_chain_replay(bigint,text)', 'chain_status_json(text,uuid)'
+  ] LOOP
+    FOREACH r IN ARRAY ARRAY['sham_app', 'pmis_app'] LOOP
+      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+        EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO %I', f, r);
+      END IF;
+    END LOOP;
+  END LOOP;
+END $$;
+
+INSERT INTO public.audit_log (action, entity_type, entity_id, after, reason)
+SELECT 'meeting_handover_chain_applied', 'setting', 'automation.meeting_handover_chain',
+        jsonb_build_object('migration', 999993, 'enabled', false, 'can_execute', false),
+        'Migration 999993: meeting actions to tasks and handover chain over the one Outbox; OFF by default, human-confirmed only.'
+WHERE NOT EXISTS (SELECT 1 FROM public.audit_log WHERE action = 'meeting_handover_chain_applied');

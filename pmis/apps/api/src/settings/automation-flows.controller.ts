@@ -21,6 +21,32 @@ export class AutomationFlowsController extends RulesController<AutomationFlowsSe
     return this.svc.setGovernance(body);
   }
 
+  /** Gaps 4+5 (999993): meeting actions to tasks + handover chain settings (OFF by default). */
+  @Get('chain-settings')
+  chainSettings() {
+    return this.svc.chainSettings();
+  }
+
+  @Put('chain-settings')
+  saveChainSettings(@Body() body: unknown) {
+    return this.svc.saveChainSettings(body);
+  }
+
+  @Post('chain-drain')
+  chainDrain() {
+    return this.svc.chainDrain();
+  }
+
+  @Post('chain/:seq/replay')
+  chainReplay(@Param('seq') seq: string, @Body() body: unknown) {
+    return this.svc.chainReplay(seq, body);
+  }
+
+  @Get('chain-status/:kind/:id')
+  chainStatus(@Param('kind') kind: string, @Param('id') id: string) {
+    return this.svc.chainStatus(kind, id);
+  }
+
   @Get('governance-preview')
   governancePreview() {
     return this.svc.governancePreview();

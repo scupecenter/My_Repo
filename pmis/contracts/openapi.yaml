@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: Telecom Site Delivery Workspace EPM API
-  version: 0.15.999711
+  version: 0.15.999993
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.999993 (2026-12-25, migration 999993, mirror `db/sql/999993_meeting_handover_chain.sql`): gaps 4+5. Meeting Action Items become Tasks through the one automation_event_outbox with dedupe and source/owner/due link; AI-extracted items are proposals only and create nothing until a human confirms them (can_execute=false, HITL; #4442 meeting.extract_action_items stays proposal-only). Readiness/Handover approval generates/links As-Built, As-Built approval generates/links Warranty/DLP, warranty approval generates the Lessons Learned draft, all as deduped Outbox events over register_links/record_links with mandatory settings-driven gates (no Warranty while Handover is incomplete, no DLP close without the required Lessons record). Complete settings `automation.meeting_handover_chain` OFF by default on Settings > Alerts > Automation centre; new `GET`/`PUT /settings/automation-flows/chain-settings`, `POST /settings/automation-flows/chain-drain`, `POST /settings/automation-flows/chain/{seq}/replay`, `GET /settings/automation-flows/chain-status/{kind}/{id}`. No new table, engine, register or permission.
     - 0.15.999693 (2026-12-25, migration 999693, mirror `db/sql/999693_ai_registry_citations_eval.sql`): AI registry + citations + eval enforcement (item 81, decision 551) folded into the #4268 Single AI Gateway carrier, can_execute=false hard with no auto-execution (items 130-131), external parties refused on every Ask door, and portfolio scope on all three Ask doors (`context.portfolio_id` on POST /ask and POST /ai/ask, `portfolio_id` on POST /connect/ask/questions and POST /ai/ask/connect-thread): portfolio membership checked server-side before anything runs (403 for a non-member), only that portfolio projects records are read or cited, global kinds excluded, deterministic engines never run under the scope, and the ask_query audit row plus the ai_calls stamp carry portfolio_id. New paths: `GET /settings/ai/registry81`, `GET /settings/ai/runs/{id}/links`, `GET /settings/ai/review-flags`, `POST /settings/ai/review-flags/{id}/resolve`. Flag OFF by default, admin only, additive.
     - 0.15.999711 (2026-12-24, migration 999711): centralization items 66-68 de-mix, Field mode server validation, acceptance isolation. New `GET /registers/field_assignments/records/{record_id}/readiness` (the 999641 register's readiness; the Procurement route stays for legacy assignments).
     - 0.15.999641 (2026-12-24, migration 999641, mirror `db/sql/999641_field_assignments_centralization.sql`): field assignments separated from Procurement into site-scoped `field_assignments` register, bookings site/project-scoped vehicles global, custody by project, unified Outbox + lifecycle.
@@ -25115,6 +25116,79 @@ paths:
         '200': {description: The preview., content: {application/json: {schema: {$ref: '#/components/schemas/GovernanceAutomationPreview'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+
+  /settings/automation-flows/chain-settings:
+    get:
+      tags: [settings]
+      operationId: getMeetingHandoverChainSettings
+      summary: Meeting actions to tasks and handover chain settings with Outbox health (0.15.999993)
+      description: System Admin. Complete settings, OFF by default; strict gates inside once enabled.
+      x-db-path: admin_chain_settings_json
+      responses:
+        '200': {description: The settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setMeetingHandoverChainSettings
+      summary: Save meeting/handover chain settings, reason, audited (0.15.999993)
+      description: System Admin, a reason. Audited (`chain_settings_update`).
+      x-db-path: admin_save_chain_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: Saved., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/automation-flows/chain-drain:
+    post:
+      tags: [settings]
+      operationId: drainMeetingHandoverChain
+      summary: Drain due meeting/handover chain Outbox events now (0.15.999993)
+      description: System Admin. No-op while the chain settings are OFF.
+      x-db-path: chain_outbox_drain
+      responses:
+        '200': {description: Drain counts., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/automation-flows/chain/{seq}/replay:
+    post:
+      tags: [settings]
+      operationId: replayMeetingHandoverChainEvent
+      summary: Re-queue one dead chain Outbox event, reason, audited, idempotent (0.15.999993)
+      description: System Admin, a reason. Audited (`chain_event_replay`).
+      x-db-path: admin_chain_replay
+      parameters:
+        - {name: seq, in: path, required: true, schema: {type: integer, minimum: 1}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200': {description: The replay result., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/automation-flows/chain-status/{kind}/{id}:
+    get:
+      tags: [settings]
+      operationId: getMeetingHandoverChainStatus
+      summary: Chain status of one meeting action or register record (0.15.999993)
+      description: Visibility re-checked in the database; a non-participant or a user who cannot read the record answers 404.
+      x-db-path: chain_status_json
+      parameters:
+        - {name: kind, in: path, required: true, schema: {type: string, enum: [meeting_action, record]}}
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: The chain status., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
 
   /settings/automation-reliability:
     get:
