@@ -11,7 +11,7 @@ import { AiReaderService, kindParam, type AiRecordView } from "./ai-reader.servi
 import { redactText } from "./ai.client";
 import type { AiSource } from "./ai-features.service";
 import { applyContext, askContextBody, buildBundle, clarificationFor, type AskBundle, type AskContext } from "./ai-ask-bundle";
-import { ASK_MAX_QUESTION_CHARS, askAuditContext, assertAskEnabled, assertDailyCap, assertQuestionWithinCap, filterToAskPortfolioScope, filterToAskProjectScope, resolveAskCaps, type AskCaps } from "../ask/ask-contract";
+import { ASK_MAX_QUESTION_CHARS, askAuditContext, assertAskEnabled, assertDailyCap, assertQuestionWithinCap, filterToAskPortfolioScope, filterToAskProjectScope, resolveAskCaps, type AskCaps } from "../common/ask-contract";
 import { askPortfolioRecordKeys, askProjectRecordKeys, assertAskCallerInternal, assertAskProjectScope, resolveAskPortfolioId } from "../db/db-call.service";
 import { TRAINING_CATALOG, gradeTrainingQuiz, publicTrainingModule, trainingProgress, trainingServeGate } from "./training-sandbox";
 import { AiRegistry81Service } from "./ai-registry81.service";
