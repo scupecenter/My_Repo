@@ -116,7 +116,7 @@ BEGIN
     AND a.attname NOT IN ('id', 'site_code', 'name', 'name_ar', 'region_id', 'cluster_id', 'latitude', 'longitude',
                           'workflow_locks', 'workflow_locks_changed_at', 'workflow_locks_changed_by', 'workflow_locks_reason',  -- 0085: the locks change only through site_workflow_locks_set
                           'is_active', 'merged_into_site_id', 'merged_at', 'merged_by',  -- 0935/9342 (#3463): the merge state changes only through admin_merge_sites (owner sham_definer)
-                          'parent_site_id', 'root_site_id', 'node_class', 'customer_id',
+                          'parent_site_id', 'root_site_id', 'node_class', 'customer_id', 'acceptance_state',
                           'hierarchy_verification', 'om_custody_phase');  -- 999721 (O&M 2/8): hierarchy/custody change only through om_site_hierarchy_set / om_custody_transfer_record
   EXECUTE format('GRANT UPDATE (%s) ON sites TO sham_app', cols);
 END $$;
