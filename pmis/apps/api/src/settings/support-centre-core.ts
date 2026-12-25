@@ -152,12 +152,35 @@ export interface DeliveryAttachment {
  * with their bytes, and a non-clean attachment refuses the whole delivery
  * instead of being silently dropped or sent unscanned.
  */
-export function ticketDeliveryPayload(ticket: Record<string, unknown>, attachments: DeliveryAttachment[]): Record<string, unknown> {
+export function assertDeliverableAttachments(attachments: DeliveryAttachment[]): void {
   for (const a of attachments) {
     if (a.scan_state !== 'clean') throw new Error(`attachment ${a.name} is not virus-scan clean (${a.scan_state}); delivery refused`);
     if (!a.content_base64) throw new Error(`attachment ${a.name} has no content to deliver; delivery refused`);
   }
+}
+
+export function ticketDeliveryPayload(ticket: Record<string, unknown>, attachments: DeliveryAttachment[]): Record<string, unknown> {
+  assertDeliverableAttachments(attachments);
   return { event: 'support.ticket', ticket: { ...ticket, attachments } };
+}
+
+/**
+ * Deterministic mail dedup key (no timestamp, no randomness): the same ticket
+ * with the same attachment set queues one mail however often delivery is
+ * retried; adding an attachment changes the key, so the fuller ticket is
+ * delivered again with every attachment.
+ */
+export function ticketEmailDedupKey(ref: string, attachments: DeliveryAttachment[]): string {
+  const digest = createHash('sha256')
+    .update(attachments.map((a) => `${a.name}:${a.sha256}`).sort().join('|'))
+    .digest('hex').slice(0, 32);
+  return `support-ticket:${ref}:${digest}`;
+}
+
+/** Mail-engine attachment shape for a delivered ticket (clean-scan bytes only). */
+export function ticketMailAttachments(attachments: DeliveryAttachment[]): { name: string; contentType: string; contentBase64: string }[] {
+  assertDeliverableAttachments(attachments);
+  return attachments.map((a) => ({ name: a.name, contentType: a.content_type, contentBase64: a.content_base64 }));
 }
 
 const EICAR = 'X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*';

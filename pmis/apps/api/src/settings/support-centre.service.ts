@@ -14,7 +14,7 @@ import { parseEncKey } from '../common/totp';
 import { MailService } from '../mail/mail.service';
 import { SupportAccessService } from '../security/support-access.service';
 import {
-  assertAttachmentContent, assertBreakGlassRights, assertWebhookUrl, attachmentScanState, containsEicar, redactDiagnostics, redactText, sha256Hex, ticketDeliveryPayload, validateAttachment, webhookSignature,
+  assertAttachmentContent, assertBreakGlassRights, assertWebhookUrl, attachmentScanState, containsEicar, redactDiagnostics, redactText, sha256Hex, ticketDeliveryPayload, ticketEmailDedupKey, ticketMailAttachments, validateAttachment, webhookSignature,
   type DeliveryAttachment,
   DELIVERY_MODES, TICKET_CATEGORIES, TICKET_PRIORITIES,
 } from './support-centre-core';
@@ -222,9 +222,11 @@ export class SupportCentreService {
         if (channel === 'email') {
           const to = await this.str('support.company_email');
           if (!to) throw new Error('support.company_email is not configured');
+          const attachments = await this.attachmentsPayload(id);
           await this.mail.sendToAddress(to, {
             kind: 'support_ticket', subject: `[${String(t.ref)}] [${String(t.priority)}] ${String(t.title)}`.slice(0, 200),
-            text: this.ticketText(t), dedupKey: `support-ticket:${String(t.ref)}:${Date.now()}`,
+            text: this.ticketText(t), dedupKey: ticketEmailDedupKey(String(t.ref), attachments),
+            attachments: ticketMailAttachments(attachments),
           });
         } else if (channel === 'webhook') {
           const url = assertWebhookUrl(await this.str('support.webhook_url'));
@@ -247,10 +249,10 @@ export class SupportCentreService {
       }
     }
     const anySent = deliveries.some((d) => d.state === 'sent');
-    // The mail engine is text-only: with attachments, email carries the manifest
-    // (name/size/sha256/scan) and the file fallback carries the bytes.
-    const hasAttachments = ((t.attachments as Json[] | undefined) ?? []).length > 0;
-    return { ticket: await this.getTicket(id), deliveries, file_fallback: !anySent || mode === 'airgapped_file' || mode === 'multi' || (hasAttachments && mode === 'email') };
+    // Email, webhook and the air-gapped file all carry the attachment bytes;
+    // the file fallback is offered when nothing was sent, for the air-gapped
+    // mode itself, and beside multi delivery.
+    return { ticket: await this.getTicket(id), deliveries, file_fallback: !anySent || mode === 'airgapped_file' || mode === 'multi' };
   }
 
   /** Send = draft->sent transition + delivery. A failed delivery keeps the ticket sent with DLQ + file fallback. */
@@ -297,9 +299,16 @@ export class SupportCentreService {
         SELECT support_break_glass_open(${String(grant.id)}::uuid, ${b.ticket_ref ?? null}::text, ${expires}::timestamptz, ${b.reason}::text) AS r`);
       return { ...rows[0]!.r, grant };
     } catch (e) {
-      // Atomicity: a grant whose break-glass record failed must not stay live
-      // unrecorded; revoke it before surfacing the failure.
-      await this.supportAccess.revoke(auth, String(grant.id), { reason: `[break-glass] record failed, grant revoked: ${b.reason}` }).catch(() => undefined);
+      // Atomicity: grant and break-glass record live in the one request
+      // transaction, so rethrowing rolls the delegation back with the failed
+      // record — no live unrecorded grant can commit. The revoke attempt is
+      // the belt to that braces for a grant that somehow committed apart;
+      // its failure is surfaced, never swallowed.
+      try {
+        await this.supportAccess.revoke(auth, String(grant.id), { reason: `[break-glass] record failed, grant revoked: ${b.reason}` });
+      } catch (revokeError) {
+        throw new Error(`break-glass record failed and revoking the grant also failed (request transaction rollback is the atomicity guarantee): ${revokeError instanceof Error ? revokeError.message : 'revoke failed'}`, { cause: e });
+      }
       throw e;
     }
   }

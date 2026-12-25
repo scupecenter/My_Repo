@@ -134,3 +134,142 @@ describe('support centre negative: ticketing and break-glass off by default', ()
     expect(JSON.stringify(preview.body)).not.toContain('abcdefgh12345678');
   });
 });
+
+describe('carrier #4417 closure proofs: dedup, outbox consumer, scan fail-closed, break-glass atomicity', () => {
+  it('outbox consumer stamps processed_at once and never reprocesses (support + updater)', async () => {
+    await db.query(`DELETE FROM support_events WHERE dedupe_key = 'probe-4417-support'`);
+    await db.query(`DELETE FROM updater_events WHERE dedupe_key = 'probe-4417-updater'`);
+    await db.query(`INSERT INTO support_events (event, ticket_id, payload, dedupe_key) VALUES ('support.ticket_created', NULL, '{"probe":"4417"}'::jsonb, 'probe-4417-support')`);
+    await db.query(`INSERT INTO updater_events (event, payload, dedupe_key) VALUES ('updater.available', '{"probe":"4417"}'::jsonb, 'probe-4417-updater')`);
+    await db.query(`SELECT support_events_consume(100)`);
+    await db.query(`SELECT updater_events_consume(100)`);
+    const s1 = (await db.query(`SELECT processed_at, attempts FROM support_events WHERE dedupe_key = 'probe-4417-support'`)).rows[0];
+    const u1 = (await db.query(`SELECT processed_at, attempts FROM updater_events WHERE dedupe_key = 'probe-4417-updater'`)).rows[0];
+    expect(s1.processed_at).not.toBeNull();
+    expect(u1.processed_at).not.toBeNull();
+    expect(s1.attempts).toBe(1);
+    expect(u1.attempts).toBe(1);
+    await db.query(`SELECT support_events_consume(100)`);
+    await db.query(`SELECT updater_events_consume(100)`);
+    const s2 = (await db.query(`SELECT processed_at, attempts FROM support_events WHERE dedupe_key = 'probe-4417-support'`)).rows[0];
+    const u2 = (await db.query(`SELECT processed_at, attempts FROM updater_events WHERE dedupe_key = 'probe-4417-updater'`)).rows[0];
+    expect(s2.attempts).toBe(1);
+    expect(u2.attempts).toBe(1);
+    expect(String(s2.processed_at)).toBe(String(s1.processed_at));
+    expect(String(u2.processed_at)).toBe(String(u1.processed_at));
+    await db.query(`DELETE FROM support_events WHERE dedupe_key = 'probe-4417-support'`);
+    await db.query(`DELETE FROM updater_events WHERE dedupe_key = 'probe-4417-updater'`);
+  });
+
+  it('emit dedup is deterministic without a timestamp: the same event twice is one row', async () => {
+    await db.query(`DELETE FROM support_events WHERE payload ->> 'probe' = '4417-dedup'`);
+    await db.query(`DELETE FROM updater_events WHERE payload ->> 'probe' = '4417-dedup'`);
+    await db.query(`SELECT support_emit('support.ticket_created', NULL, '{"probe":"4417-dedup"}'::jsonb)`);
+    await db.query(`SELECT support_emit('support.ticket_created', NULL, '{"probe":"4417-dedup"}'::jsonb)`);
+    await db.query(`SELECT updater_emit('updater.available', NULL, '{"probe":"4417-dedup"}'::jsonb)`);
+    await db.query(`SELECT updater_emit('updater.available', NULL, '{"probe":"4417-dedup"}'::jsonb)`);
+    const s = (await db.query(`SELECT dedupe_key, processed_at FROM support_events WHERE payload ->> 'probe' = '4417-dedup'`)).rows;
+    const u = (await db.query(`SELECT dedupe_key, processed_at FROM updater_events WHERE payload ->> 'probe' = '4417-dedup'`)).rows;
+    expect(s).toHaveLength(1);
+    expect(u).toHaveLength(1);
+    expect(s[0].dedupe_key).toMatch(/^support\.ticket_created:-:[0-9a-f]{32}$/);
+    expect(u[0].dedupe_key).toMatch(/^updater\.available:-:[0-9a-f]{32}$/);
+    expect(s[0].processed_at).not.toBeNull();
+    expect(u[0].processed_at).not.toBeNull();
+    await db.query(`DELETE FROM support_events WHERE payload ->> 'probe' = '4417-dedup'`);
+    await db.query(`DELETE FROM updater_events WHERE payload ->> 'probe' = '4417-dedup'`);
+  });
+
+  it('the attachment table stores clean rows only: unscanned and infected cannot exist', async () => {
+    await db.query(`DELETE FROM support_tickets WHERE ref = 'TKT-2026-4417'`);
+    const t = (await db.query(
+      `INSERT INTO support_tickets (ref, title, body, category, priority, reporter_id)
+       VALUES ('TKT-2026-4417', 'Scan probe ticket', 'Scan probe body', 'other', 'P4', $1) RETURNING id`, [admin.user.id])).rows[0];
+    const insert = (state: string) => db.query(
+      `INSERT INTO support_ticket_attachments (ticket_id, name, content_type, size_bytes, sha256, scan_state, content)
+       VALUES ($1, 'a.txt', 'text/plain', 3, $2, $3, 'abc'::bytea)`, [t.id, 'a'.repeat(64), state]);
+    await expect(insert('unscanned')).rejects.toThrow(/check|scan_state/i);
+    await expect(insert('infected')).rejects.toThrow(/check|scan_state/i);
+    await insert('clean');
+    const n = (await db.query(`SELECT count(*)::int AS n FROM support_ticket_attachments WHERE ticket_id = $1`, [t.id])).rows[0].n;
+    expect(n).toBe(1);
+    await db.query(`DELETE FROM support_tickets WHERE id = $1`, [t.id]);
+  });
+
+  it('break-glass is atomic: a failed record rolls the delegation back, nothing stays live', async () => {
+    const readCfg = () => admin.api.call('get', '/settings/support-access');
+    const put = await admin.api.call('put', '/settings/support-access',
+      { enabled: true, max_hours: 72, default_hours: 24, reason: REASON },
+      { 'If-Match': String((await readCfg()).headers.etag) });
+    expect(put.status).toBe(200);
+    await db.query(`UPDATE settings SET value = 'true'::jsonb WHERE key = 'support.break_glass_enabled'`);
+    await db.query(`UPDATE settings SET value = '["templates.edit"]'::jsonb WHERE key = 'support.break_glass_allowed_rights'`);
+    await db.query(`CREATE OR REPLACE FUNCTION probe_4417_bg_fail() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'probe 4417 break-glass record failure'; END $$`);
+    await db.query(`DROP TRIGGER IF EXISTS probe_4417_bg ON support_break_glass`);
+    await db.query(`CREATE TRIGGER probe_4417_bg BEFORE INSERT ON support_break_glass FOR EACH ROW EXECUTE FUNCTION probe_4417_bg_fail()`);
+    try {
+      const before = (await db.query(
+        `SELECT count(*)::int AS n FROM delegations WHERE reason LIKE '[support-access] [break-glass %' AND NOT revoked`)).rows[0].n;
+      const r = await admin.api.call('post', '/support-access/break-glass', {
+        to_user_id: plain.user.id, rights: ['templates.edit'], hours: 1,
+        ticket_ref: 'TKT-2026-4417', reason: REASON,
+      });
+      expect(r.status).toBeGreaterThanOrEqual(400);
+      const after = (await db.query(
+        `SELECT count(*)::int AS n FROM delegations WHERE reason LIKE '[support-access] [break-glass %' AND NOT revoked`)).rows[0].n;
+      expect(after).toBe(before);
+      const rows = (await db.query(`SELECT count(*)::int AS n FROM support_break_glass WHERE ticket_ref = 'TKT-2026-4417'`)).rows[0].n;
+      expect(rows).toBe(0);
+    } finally {
+      await db.query(`DROP TRIGGER IF EXISTS probe_4417_bg ON support_break_glass`);
+      await db.query(`DROP FUNCTION IF EXISTS probe_4417_bg_fail()`);
+      await db.query(`UPDATE settings SET value = 'false'::jsonb WHERE key = 'support.break_glass_enabled'`);
+      await db.query(`UPDATE settings SET value = '[]'::jsonb WHERE key = 'support.break_glass_allowed_rights'`);
+      const off = await admin.api.call('put', '/settings/support-access',
+        { enabled: false, max_hours: 72, default_hours: 24, reason: REASON },
+        { 'If-Match': String((await readCfg()).headers.etag) });
+      expect([200, 409]).toContain(off.status);
+    }
+  });
+});
+
+describe('carrier #4417 closure proof: ticket email carries its attachments, deduped', () => {
+  it('send queues one mail with the attachment bytes; sending again queues no second mail', async () => {
+    await db.query(`UPDATE settings SET value = 'true'::jsonb WHERE key = 'support.ticketing_enabled'`);
+    await db.query(`UPDATE settings SET value = '"support@example.test"'::jsonb WHERE key = 'support.company_email'`);
+    await db.query(`UPDATE settings SET value = '"email"'::jsonb WHERE key = 'support.delivery_mode'`);
+    try {
+      const created = await admin.api.call('post', '/support-centre/tickets', {
+        title: 'Attachment delivery probe', body: 'The attached file must travel with this ticket',
+        category: 'other', priority: 'P3',
+      });
+      expect(created.status).toBe(201);
+      const ticket = created.body as { id: string; ref: string };
+      await db.query(
+        `INSERT INTO support_ticket_attachments (ticket_id, name, content_type, size_bytes, sha256, scan_state, content)
+         VALUES ($1, 'probe.txt', 'text/plain', 11, $2, 'clean', 'probe-bytes'::bytea)`,
+        [ticket.id, createHash('sha256').update('probe-bytes').digest('hex')]);
+      const sent = await admin.api.call('post', `/support-centre/tickets/${ticket.id}/send`, { reason: REASON });
+      expect(sent.status).toBe(200);
+      const mails = (await db.query(
+        `SELECT m.id, m.dedup_key FROM mail_outbox m WHERE m.kind = 'support_ticket' AND m.dedup_key LIKE $1`,
+        [`support-ticket:${ticket.ref}:%`])).rows;
+      expect(mails).toHaveLength(1);
+      expect(mails[0].dedup_key).toMatch(new RegExp(`^support-ticket:${ticket.ref}:[0-9a-f]{32}$`));
+      const atts = (await db.query(
+        `SELECT name, content_type, convert_from(content, 'UTF8') AS text FROM mail_outbox_attachments WHERE mail_id = $1`,
+        [mails[0].id])).rows;
+      expect(atts).toEqual([{ name: 'probe.txt', content_type: 'text/plain', text: 'probe-bytes' }]);
+      const again = await admin.api.call('post', `/support-centre/tickets/${ticket.id}/send`, { reason: REASON });
+      expect(again.status).toBe(200);
+      const recount = (await db.query(
+        `SELECT count(*)::int AS n FROM mail_outbox WHERE kind = 'support_ticket' AND dedup_key LIKE $1`,
+        [`support-ticket:${ticket.ref}:%`])).rows[0].n;
+      expect(recount).toBe(1);
+      await db.query(`DELETE FROM support_tickets WHERE id = $1`, [ticket.id]);
+    } finally {
+      await resetSwitches();
+      await db.query(`UPDATE settings SET value = '""'::jsonb WHERE key = 'support.company_email'`);
+    }
+  });
+});

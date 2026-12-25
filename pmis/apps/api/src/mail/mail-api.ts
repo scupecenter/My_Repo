@@ -39,30 +39,57 @@ export function mailApiHostProblem(cfg: MailApiConfig): string | null {
   return null;
 }
 
-export interface MailApiCall { base: string; path: string; headers: Record<string, string>; body: string }
+export interface MailApiAttachment { name: string; contentType: string; contentBase64: string }
+export interface MailApiCall { base: string; path: string; headers: Record<string, string>; body: string | Buffer }
 
 /** The provider's send call for one message (pure; proven in tests). */
 export function mailApiSendCall(cfg: MailApiConfig,
-  m: { to: string; subject: string; text: string }): MailApiCall {
+  m: { to: string; subject: string; text: string; attachments?: MailApiAttachment[] }): MailApiCall {
   const base = (cfg.apiBase || MAIL_API_DEFAULT_BASE[cfg.provider]).replace(/\/+$/, '');
   const from = cfg.fromName ? `${cfg.fromName} <${cfg.fromAddress}>` : cfg.fromAddress;
+  const attachments = m.attachments ?? [];
+  for (const a of attachments) {
+    if (/[\r\n\0"\\]/.test(a.name) || /[\r\n\0]/.test(a.contentType)) {
+      throw new MailApiError('attachment name or type with a line break or quote', true);
+    }
+  }
   if (cfg.provider === 'resend') {
     return { base, path: '/emails',
       headers: { authorization: `Bearer ${cfg.apiKey}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ from, to: [m.to], subject: m.subject, text: m.text }) };
+      body: JSON.stringify({ from, to: [m.to], subject: m.subject, text: m.text,
+        ...(attachments.length ? { attachments: attachments.map((a) => ({ filename: a.name, content: a.contentBase64 })) } : {}) }) };
   }
   if (cfg.provider === 'sendgrid') {
     return { base, path: '/v3/mail/send',
       headers: { authorization: `Bearer ${cfg.apiKey}`, 'content-type': 'application/json' },
       body: JSON.stringify({ personalizations: [{ to: [{ email: m.to }] }],
         from: { email: cfg.fromAddress, ...(cfg.fromName ? { name: cfg.fromName } : {}) },
-        subject: m.subject, content: [{ type: 'text/plain', value: m.text }] }) };
+        subject: m.subject, content: [{ type: 'text/plain', value: m.text }],
+        ...(attachments.length ? { attachments: attachments.map((a) => ({ content: a.contentBase64, filename: a.name, type: a.contentType, disposition: 'attachment' })) } : {}) }) };
   }
-  const form = new URLSearchParams({ from, to: m.to, subject: m.subject, text: m.text });
+  if (attachments.length === 0) {
+    const form = new URLSearchParams({ from, to: m.to, subject: m.subject, text: m.text });
+    return { base, path: `/v3/${encodeURIComponent(cfg.domain)}/messages`,
+      headers: { authorization: `Basic ${Buffer.from(`api:${cfg.apiKey}`).toString('base64')}`,
+        'content-type': 'application/x-www-form-urlencoded' },
+      body: form.toString() };
+  }
+  // Mailgun takes file parts: one multipart/form-data body, attachment bytes raw.
+  const boundary = `sham-${Buffer.from(`${m.to}:${m.subject}`).toString('hex').slice(0, 24)}-${attachments.length}`;
+  const chunks: Buffer[] = [];
+  for (const [k, v] of [['from', from], ['to', m.to], ['subject', m.subject], ['text', m.text]] as const) {
+    chunks.push(Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="${k}"\r\n\r\n${v}\r\n`, 'utf8'));
+  }
+  for (const a of attachments) {
+    chunks.push(Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="attachment"; filename="${a.name}"\r\nContent-Type: ${a.contentType}\r\n\r\n`, 'utf8'));
+    chunks.push(Buffer.from(a.contentBase64, 'base64'));
+    chunks.push(Buffer.from('\r\n', 'utf8'));
+  }
+  chunks.push(Buffer.from(`--${boundary}--\r\n`, 'utf8'));
   return { base, path: `/v3/${encodeURIComponent(cfg.domain)}/messages`,
     headers: { authorization: `Basic ${Buffer.from(`api:${cfg.apiKey}`).toString('base64')}`,
-      'content-type': 'application/x-www-form-urlencoded' },
-    body: form.toString() };
+      'content-type': `multipart/form-data; boundary=${boundary}` },
+    body: Buffer.concat(chunks) };
 }
 
 /** The provider's own key-check door for the connection test. */
@@ -97,7 +124,7 @@ async function call(cfg: MailApiConfig, c: MailApiCall, method: string): Promise
 
 /** Sends one mail through the provider API. Resolves with the provider message id when it gives one. */
 export async function mailApiSend(cfg: MailApiConfig,
-  m: { to: string; subject: string; text: string }): Promise<{ messageId: string | null }> {
+  m: { to: string; subject: string; text: string; attachments?: MailApiAttachment[] }): Promise<{ messageId: string | null }> {
   const r = await call(cfg, mailApiSendCall(cfg, m), 'POST');
   if (r.status < 200 || r.status >= 300) {
     throw new MailApiError(`${cfg.provider} answered ${r.status}: ${r.text.slice(0, 300)}`,

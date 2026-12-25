@@ -31,13 +31,22 @@ Loser-diff fold (#4418 into this carrier #4417): attachment virus scanning is
 fail-closed always (no scanner / scanner down / infected refuse the upload;
 `unscanned` is never stored, enforced in the API and the database door);
 break-glass rights must be in `support.break_glass_allowed_rights` (empty
-refuses every grant) and a grant whose break-glass record fails is revoked
-before the failure surfaces (no live unrecorded grant). Delivered tickets
-carry their attachments: webhook and air-gapped file include attachment
-bytes (`content_base64`, clean-scan only); email carries the manifest and the
-file fallback carries the bytes. `support_events` rows are delivered to the
-Automation intake with the correct jsonb-subject signature and stamped
-`processed_at` on success; `support_events_consume` retries the rest.
+refuses every grant); grant and break-glass record commit in the one request
+transaction, so a failed record rolls the delegation back (a revoke attempt
+whose failure is surfaced, never swallowed, backs that up) — no live
+unrecorded grant. Delivered tickets carry their attachments on every
+channel: webhook and air-gapped file include attachment bytes
+(`content_base64`, clean-scan only) and email carries them as real mail
+attachments (`mail_outbox_attachments` queued atomically with the mail,
+sent as MIME multipart or the provider attachment shape; a non-clean
+attachment refuses the whole delivery). The mail dedup key and both Outbox
+dedupe keys are deterministic (event + owner id + payload hash — no
+timestamp, no randomness), so a retry queues/emits once. `support_events`
+rows are delivered to the Automation intake with the correct jsonb-subject
+signature and stamped `processed_at` only on success (guarded
+`processed_at IS NULL`, so a processed row is never reprocessed);
+`support_events_consume` retries the rest. The attachment table itself
+accepts only `scan_state = 'clean'` rows.
 
 Gap-4 loser-diff fold (continued): from #4418, folded now — the top-level
 `AppErrorBoundary` (render crash lands on an error screen with the same

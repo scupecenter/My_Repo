@@ -540,6 +540,7 @@ export async function claimSettings(config, deps = {}) {
     autoRollback: s.auto_rollback !== false,
     healthUrl: s.health_url || config.healthUrl,
     approvedVersion: s.approved_version || config.approvedVersion,
+    currentVersion: s.current_version || config.currentVersion,
     reportUrl: config.reportUrl ?? `${String(config.apiUrl).replace(/\/$/, '')}/updater/report`,
   };
 }

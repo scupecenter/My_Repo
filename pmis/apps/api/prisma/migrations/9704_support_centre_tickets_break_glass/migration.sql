@@ -46,7 +46,7 @@ CREATE TABLE IF NOT EXISTS public.support_ticket_attachments (
   content_type text NOT NULL,
   size_bytes int NOT NULL CHECK (size_bytes > 0),
   sha256 text NOT NULL CHECK (sha256 ~ '^[0-9a-f]{64}$'),
-  scan_state text NOT NULL CHECK (scan_state IN ('clean','infected','unscanned')),
+  scan_state text NOT NULL CHECK (scan_state = 'clean'), -- fail closed: infected/unscanned rows cannot exist
   content bytea NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now()
 );
@@ -97,12 +97,28 @@ CREATE TABLE IF NOT EXISTS public.support_secrets (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
+
+-- Mail attachments (9704): the one mail engine carries real attachments.
+-- Rows are written only by mail_send_to_address_attachments in the same
+-- transaction that queues the mail, and read only by the mail worker door
+-- mail_outbox_attachments. Kept with mail_outbox in data reset (a log).
+CREATE TABLE IF NOT EXISTS public.mail_outbox_attachments (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  mail_id uuid NOT NULL REFERENCES public.mail_outbox(id) ON DELETE CASCADE,
+  name text NOT NULL CHECK (char_length(name) BETWEEN 1 AND 255 AND name !~ '[/\\"\r\n]'),
+  content_type text NOT NULL CHECK (content_type ~ '^[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+$'),
+  size_bytes int NOT NULL CHECK (size_bytes > 0),
+  content bytea NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS mail_outbox_attachments_mail ON public.mail_outbox_attachments (mail_id, created_at, id);
+
 -- Dual revoke (SWEEP-3490): app_grants.sql grants sham_app directly, so both app roles are
 -- named together; whichever of sham_app/pmis_app exists on this install is revoked.
 DO $$ DECLARE t text; app_roles text; BEGIN
   SELECT string_agg(quote_ident(rolname), ', ') INTO app_roles
     FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app');
-  FOREACH t IN ARRAY ARRAY['support_tickets','support_ticket_attachments','support_ticket_deliveries','support_events','support_break_glass','support_secrets'] LOOP
+  FOREACH t IN ARRAY ARRAY['support_tickets','support_ticket_attachments','support_ticket_deliveries','support_events','support_break_glass','support_secrets','mail_outbox_attachments'] LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO pmis_definer', t);
@@ -177,7 +193,7 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.support_emit(p_event text, p_ticket uuid, p_payload jsonb) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE v_dedupe text := p_event || ':' || coalesce(p_ticket::text, md5(p_payload::text)) || ':' || extract(epoch FROM clock_timestamp())::bigint::text || ':' || substr(md5(random()::text), 1, 8);
+DECLARE v_dedupe text := p_event || ':' || coalesce(p_ticket::text, '-') || ':' || md5(coalesce(p_payload, '{}'::jsonb)::text); -- deterministic dedup: no timestamp, no randomness; the same event for the same ticket with the same payload is one Outbox row
   v_id bigint;
 BEGIN
   INSERT INTO public.support_events (event, ticket_id, payload, dedupe_key) VALUES (p_event, p_ticket, coalesce(p_payload, '{}'::jsonb), v_dedupe)
@@ -189,7 +205,7 @@ BEGIN
     BEGIN
       PERFORM public.automation_emit_event('support', replace(p_event, '.', '_'),
         coalesce(p_payload, '{}'::jsonb) || jsonb_build_object('ticket_id', p_ticket, 'event', p_event), v_dedupe);
-      UPDATE public.support_events SET processed_at = now(), attempts = attempts + 1 WHERE id = v_id;
+      UPDATE public.support_events SET processed_at = now(), attempts = attempts + 1 WHERE id = v_id AND processed_at IS NULL;
     EXCEPTION WHEN OTHERS THEN
       UPDATE public.support_events SET attempts = attempts + 1, last_error = left(SQLERRM, 500) WHERE id = v_id;
     END;
@@ -209,7 +225,7 @@ BEGIN
     BEGIN
       PERFORM public.automation_emit_event('support', replace(r.event, '.', '_'),
         r.payload || jsonb_build_object('ticket_id', r.ticket_id, 'event', r.event), r.dedupe_key);
-      UPDATE public.support_events SET processed_at = now(), attempts = attempts + 1, last_error = NULL WHERE id = r.id;
+      UPDATE public.support_events SET processed_at = now(), attempts = attempts + 1, last_error = NULL WHERE id = r.id AND processed_at IS NULL;
       n := n + 1;
     EXCEPTION WHEN OTHERS THEN
       UPDATE public.support_events SET attempts = attempts + 1, last_error = left(SQLERRM, 500) WHERE id = r.id;
@@ -446,6 +462,48 @@ BEGIN
   RETURN v;
 END $$;
 
+
+-- Queue one mail with its attachments atomically: the existing
+-- mail_send_to_address door queues (dedup key honoured — a dedup hit queues
+-- nothing and keeps the first mail's attachments), then the attachment rows
+-- land in the same transaction, so a queued mail never lacks its files and a
+-- rolled-back caller queues neither.
+CREATE OR REPLACE FUNCTION public.mail_send_to_address_attachments(p_kind text, p_to text, p_subject text, p_body text,
+  p_dedup text, p_sensitive boolean, p_attachments jsonb) RETURNS uuid
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v_id uuid; a jsonb; v_content bytea;
+BEGIN
+  IF p_attachments IS NULL OR jsonb_typeof(p_attachments) <> 'array'
+     OR jsonb_array_length(p_attachments) < 1 OR jsonb_array_length(p_attachments) > 20 THEN
+    RAISE EXCEPTION 'mail attachments: 1 to 20 attachments are required' USING ERRCODE = 'check_violation';
+  END IF;
+  v_id := public.mail_send_to_address(p_kind, p_to, p_subject, p_body, p_dedup, p_sensitive);
+  IF v_id IS NULL THEN RETURN NULL; END IF; -- dedup hit: the first queued mail already carries them
+  FOR a IN SELECT value FROM jsonb_array_elements(p_attachments) LOOP
+    IF coalesce(a ->> 'name', '') = '' OR coalesce(a ->> 'content_type', '') = '' OR coalesce(a ->> 'content_base64', '') = '' THEN
+      RAISE EXCEPTION 'mail attachments: name, content_type and content_base64 are required' USING ERRCODE = 'check_violation';
+    END IF;
+    v_content := decode(a ->> 'content_base64', 'base64');
+    INSERT INTO public.mail_outbox_attachments (mail_id, name, content_type, size_bytes, content)
+    VALUES (v_id, a ->> 'name', lower(a ->> 'content_type'), octet_length(v_content), v_content);
+  END LOOP;
+  RETURN v_id;
+END $$;
+
+-- The mail worker's attachment read: no actor (the signed mail_send job) or a
+-- System Admin (the in-request test mail) only; a plain signed-in user can
+-- never read another mail's files by id.
+CREATE OR REPLACE FUNCTION public.mail_outbox_attachments(p_mail uuid) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NOT NULL AND NOT coalesce(public.app_actor_is_system_admin(), false) THEN
+    RAISE EXCEPTION 'mail attachments are read by the mail worker only' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN coalesce((SELECT jsonb_agg(jsonb_build_object('name', x.name, 'content_type', x.content_type,
+      'size_bytes', x.size_bytes, 'content_base64', encode(x.content, 'base64')) ORDER BY x.created_at, x.id)
+    FROM public.mail_outbox_attachments x WHERE x.mail_id = p_mail), '[]'::jsonb);
+END $$;
+
 DO $$ DECLARE f text; BEGIN
   FOREACH f IN ARRAY ARRAY[
     'public.support_setting(text)', 'public.support_actor_may_open()', 'public.support_emit(text, uuid, jsonb)',
@@ -455,7 +513,8 @@ DO $$ DECLARE f text; BEGIN
     'public.support_ticket_transition(uuid, text, text)', 'public.support_ticket_list(int)',
     'public.support_delivery_record(uuid, text, boolean, text)',
     'public.support_break_glass_check(int, text)', 'public.support_break_glass_open(uuid, text, timestamptz, text)',
-    'public.support_break_glass_sweep()', 'public.support_secret_set(text, text)', 'public.support_secret_get(text)'] LOOP
+    'public.support_break_glass_sweep()', 'public.support_secret_set(text, text)', 'public.support_secret_get(text)',
+    'public.mail_send_to_address_attachments(text, text, text, text, text, boolean, jsonb)', 'public.mail_outbox_attachments(uuid)'] LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO sham_app', f); END IF;
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f); END IF;
@@ -480,7 +539,7 @@ BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
   IF position('''support_tickets''' IN def) = 0 THEN
     IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the baseline_entries anchor was not found'; END IF;
-    EXECUTE replace(def, anchor, anchor || ', (''support_ticket_attachments'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''support_ticket_deliveries'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''support_events'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''support_tickets'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''support_break_glass'', ''keep'', NULL, ''''''{}''''::text[]''), (''support_secrets'', ''keep'', NULL, ''''''{}''''::text[]'')');
+    EXECUTE replace(def, anchor, anchor || ', (''support_ticket_attachments'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''support_ticket_deliveries'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''support_events'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''support_tickets'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''support_break_glass'', ''keep'', NULL, ''''''{}''''::text[]''), (''support_secrets'', ''keep'', NULL, ''''''{}''''::text[]''), (''mail_outbox_attachments'', ''keep'', NULL, ''''''{}''''::text[]'')');
   END IF;
 END $$;
 DO $$

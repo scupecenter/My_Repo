@@ -89,7 +89,7 @@ ON CONFLICT (key) DO NOTHING;
 -- One Outbox row + the Automation Tower intake (guarded: absent intake never fails the write).
 CREATE OR REPLACE FUNCTION public.updater_emit(p_event text, p_run uuid, p_payload jsonb) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE v_dedupe text := p_event || ':' || coalesce(p_run::text, md5(p_payload::text)) || ':' || extract(epoch FROM clock_timestamp())::bigint::text;
+DECLARE v_dedupe text := p_event || ':' || coalesce(p_run::text, '-') || ':' || md5(coalesce(p_payload, '{}'::jsonb)::text); -- deterministic dedup: no timestamp; the same event for the same run with the same payload is one Outbox row
   v_id bigint;
 BEGIN
   INSERT INTO public.updater_events (event, run_id, payload, dedupe_key) VALUES (p_event, p_run, coalesce(p_payload, '{}'::jsonb), v_dedupe)
@@ -101,7 +101,7 @@ BEGIN
     BEGIN
       PERFORM public.automation_emit_event('updater', replace(p_event, '.', '_'),
         coalesce(p_payload, '{}'::jsonb) || jsonb_build_object('run_id', p_run, 'event', p_event), v_dedupe);
-      UPDATE public.updater_events SET processed_at = now(), attempts = attempts + 1 WHERE id = v_id;
+      UPDATE public.updater_events SET processed_at = now(), attempts = attempts + 1 WHERE id = v_id AND processed_at IS NULL;
     EXCEPTION WHEN OTHERS THEN
       UPDATE public.updater_events SET attempts = attempts + 1, last_error = left(SQLERRM, 500) WHERE id = v_id;
     END;
@@ -121,7 +121,7 @@ BEGIN
     BEGIN
       PERFORM public.automation_emit_event('updater', replace(r.event, '.', '_'),
         r.payload || jsonb_build_object('run_id', r.run_id, 'event', r.event), r.dedupe_key);
-      UPDATE public.updater_events SET processed_at = now(), attempts = attempts + 1, last_error = NULL WHERE id = r.id;
+      UPDATE public.updater_events SET processed_at = now(), attempts = attempts + 1, last_error = NULL WHERE id = r.id AND processed_at IS NULL;
       n := n + 1;
     EXCEPTION WHEN OTHERS THEN
       UPDATE public.updater_events SET attempts = attempts + 1, last_error = left(SQLERRM, 500) WHERE id = r.id;

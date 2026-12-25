@@ -39,7 +39,11 @@ the screen is the source of truth and the host config carries only `apiUrl`,
 claims, decides and applies; activation is the host-side step in
 `tools/updater/README.md`. `updater_events` rows are delivered to the
 Automation intake with the correct jsonb-subject signature and stamped
-`processed_at` on success; `updater_events_consume` retries the rest.
+`processed_at` only on success (guarded `processed_at IS NULL`, never
+reprocessed); `updater_events_consume` retries the rest. The Outbox dedupe
+key is deterministic (event + run id + payload hash — no timestamp), and the
+claim also carries `current_version`, so anti-rollback on the host uses the
+screen value, not a stale host file.
 
 Gap-4 loser-diff fold (this carrier #4417 is the sole Support+Updater
 carrier; #4409/#4411/#4418 stay open, nothing closed here). Short diff:

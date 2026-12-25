@@ -145,6 +145,15 @@ test('acceptance 8: staged apply backs up, switches current, contracts after hea
   assert.equal(readFileSync(join(root2, 'current', 'app.txt'), 'utf8'), 'v1');
 });
 
+test('host claim: screen settings from the API drive the host, current_version included', async () => {
+  const claim = async () => ({ ok: true, json: async () => ({ settings: { mode: 'manual_approve', feed_url: 'https://updates.example.test/manifest.json', approved_version: '2.0.0', current_version: '1.5.0', signing_public_key: pub, require_backup: true, channel: 'stable' } }) });
+  const out = await claimSettings(config({ apiUrl: 'https://pmis.example.test', reportToken: 'host-token', currentVersion: '1.0.0' }), { fetch: claim });
+  assert.equal(out.mode, 'manual_approve');
+  assert.equal(out.approvedVersion, '2.0.0');
+  assert.equal(out.currentVersion, '1.5.0'); // claimed, not the stale host file value
+  assert.equal(out.feedUrl, 'https://updates.example.test/manifest.json');
+});
+
 test('negative: host claim refused (wrong token) and unconfigured host stop the poll', async () => {
   const refused = async () => ({ ok: false, status: 403, json: async () => ({}) });
   await assert.rejects(() => claimSettings(config({ apiUrl: 'https://pmis.example.test', reportToken: 'wrong' }), { fetch: refused }), /host claim refused/);

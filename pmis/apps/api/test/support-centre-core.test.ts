@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { assertAttachmentContent, assertBreakGlassRights, assertWebhookUrl, attachmentScanState, containsEicar, redactDiagnostics, redactText, sniffAttachment, ticketDeliveryPayload, validateAttachment, webhookSignature } from '../src/settings/support-centre-core';
+import { assertAttachmentContent, assertBreakGlassRights, assertWebhookUrl, attachmentScanState, containsEicar, redactDiagnostics, redactText, sniffAttachment, ticketDeliveryPayload, ticketEmailDedupKey, ticketMailAttachments, validateAttachment, webhookSignature } from '../src/settings/support-centre-core';
 
 describe('support centre core (9704)', () => {
   it('acceptance: diagnostics are secret-redacted, including nested and extra patterns', () => {
@@ -67,5 +67,18 @@ describe('support centre core (9704)', () => {
   expect(payload.ticket.attachments[0]!.content_base64).toBe('YWJj');
   expect(() => ticketDeliveryPayload({}, [{ ...clean, scan_state: 'unscanned' }])).toThrow(/not virus-scan clean/);
   expect(() => ticketDeliveryPayload({}, [{ ...clean, content_base64: '' }])).toThrow(/no content/);
+  });
+  it('email delivery carries attachment bytes; the dedup key is deterministic, never a timestamp', () => {
+    const clean = { name: 'a.txt', content_type: 'text/plain', size_bytes: 3, sha256: 'a'.repeat(64), scan_state: 'clean', content_base64: 'YWJj' };
+    const other = { ...clean, name: 'b.txt', sha256: 'b'.repeat(64), content_base64: 'ZGVm' };
+    expect(ticketMailAttachments([clean])).toEqual([{ name: 'a.txt', contentType: 'text/plain', contentBase64: 'YWJj' }]);
+    expect(() => ticketMailAttachments([{ ...clean, scan_state: 'unscanned' }])).toThrow(/not virus-scan clean/);
+    expect(() => ticketMailAttachments([{ ...clean, scan_state: 'infected' }])).toThrow(/not virus-scan clean/);
+    const key = ticketEmailDedupKey('TKT-2026-0001', [clean]);
+    expect(key).toBe(ticketEmailDedupKey('TKT-2026-0001', [clean])); // retry queues one mail
+    expect(key).toBe(ticketEmailDedupKey('TKT-2026-0001', [clean])); // order/time independent
+    expect(ticketEmailDedupKey('TKT-2026-0001', [other, clean])).toBe(ticketEmailDedupKey('TKT-2026-0001', [clean, other]));
+    expect(ticketEmailDedupKey('TKT-2026-0001', [clean, other])).not.toBe(key); // fuller ticket delivers again
+    expect(key).not.toMatch(/:\d{10,}$/); // no epoch timestamp tail
   });
 });

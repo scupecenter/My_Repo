@@ -94,6 +94,21 @@ describe('the SMTP client', () => {
     expect(() => buildMessage(mailCfg, { to: 'a@example.test\r\nBcc: b@example.test', subject: 'x', text: 'y' })).toThrow(SmtpError);
   });
 
+  it('builds a multipart/mixed message whose attachment part carries the exact bytes', () => {
+    const contentBase64 = Buffer.from('attachment-bytes').toString('base64');
+    const { data } = buildMessage(mailCfg, {
+      to: 'a@example.test', subject: 'Ticket', text: 'see attached',
+      attachments: [{ name: 'shot.txt', contentType: 'text/plain', contentBase64 }],
+    });
+    expect(data).toContain('Content-Type: multipart/mixed; boundary=');
+    expect(data).toContain('Content-Disposition: attachment; filename="shot.txt"');
+    expect(data).toContain(contentBase64);
+    expect(() => buildMessage(mailCfg, {
+      to: 'a@example.test', subject: 'x', text: 'y',
+      attachments: [{ name: 'a\r\nBcc: b@example.test', contentType: 'text/plain', contentBase64 }],
+    })).toThrow(SmtpError);
+  });
+
   it('sends one mail with AUTH PLAIN; the fake reads the body back', async () => {
     const r = await smtpSend(mailCfg, { to: 'reader@example.test', subject: 'رسالة اختبار', text: 'سطر أول\n.dot line', kind: 'mail.test' });
     expect(r.messageId).toMatch(/@sham\.test$/);
