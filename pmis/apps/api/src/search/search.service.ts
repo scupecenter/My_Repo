@@ -11,6 +11,7 @@ import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { limit as opsLimit } from '../common/ops-limits';
 import { matchRanges } from './search-text';
+import { custodyRecordSql } from '../common/custody-scope';
 
 const SEARCH_TYPES = ['sites', 'registers', 'documents', 'meetings', 'people', 'contractors', 'tasks', 'warehouse_items', 'snags', 'risks', 'issues', 'invoices', 'linked', 'knowledge'] as const;
 /** Registers that get their own group (so their hits are not crowded out by the others); the generic `registers` group leaves them out. */
@@ -210,7 +211,7 @@ export class SearchService {
       const reach = regions === null ? Prisma.empty : Prisma.sql`AND (m.is_global OR m.region_id = ANY(${regions}::int[]))`;
       return tx.$queryRaw<Row[]>(Prisma.sql`SELECT m.id::text AS id, m.title, to_char(m.meeting_date, 'YYYY-MM-DD') AS subtitle,
           m.region_id, '/registers/meetings' AS href, (COUNT(*) OVER())::int AS total
-        FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.site_id, r.region_id, r.is_global, r.id AS register_record_id, r.data ->> 'title' AS title, NULLIF(r.data ->> 'meeting_date', '')::date AS meeting_date, r.data FROM register_records r WHERE r.register_key = 'meetings' AND r.state = 'approved' ORDER BY r.entity_id, r.version_no DESC) m WHERE search_meeting_text(m.title) % ${norm} ${reach} ${await this.recordProjectReach('meetings', 'm')}
+        FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.site_id, r.region_id, r.is_global, r.id AS register_record_id, r.data ->> 'title' AS title, NULLIF(r.data ->> 'meeting_date', '')::date AS meeting_date, r.data FROM register_records r WHERE r.register_key = 'meetings' AND r.state = 'approved' AND om_custody_visible(r.owning_unit) ORDER BY r.entity_id, r.version_no DESC) m WHERE search_meeting_text(m.title) % ${norm} ${reach} ${await this.recordProjectReach('meetings', 'm')}
         ORDER BY similarity(search_meeting_text(m.title), ${norm}) DESC, m.meeting_date DESC LIMIT ${limit}`);
     }
     if (type === 'people') {
@@ -281,9 +282,12 @@ export class SearchService {
       const { regions, projs } = reach;
       const project = projs === null ? Prisma.sql`true`
         : Prisma.sql`(${col('site_id')} IS NULL OR NOT EXISTS (SELECT 1 FROM sites ps WHERE ps.id = ${col('site_id')} AND ps.project_id IS NOT NULL AND ps.project_id <> ALL(${projs}::uuid[])))`;
+      // Custody scope (999740): the one owning-unit rule; only the record alias carries owning_unit
+      // (the document-slot alias reaches records through their register door and is narrowed beneath by RLS).
+      const custody = alias === 'r' ? Prisma.sql` AND ${custodyRecordSql(alias)}` : Prisma.empty;
       clauses.push(regions === null
-        ? Prisma.sql`(${col('register_key')} = ${d.register_key} AND ${project})`
-        : Prisma.sql`(${col('register_key')} = ${d.register_key} AND (${col('is_global')} OR ${col('region_id')} = ANY(${regions}::int[])) AND ${project})`);
+        ? Prisma.sql`(${col('register_key')} = ${d.register_key} AND ${project}${custody})`
+        : Prisma.sql`(${col('register_key')} = ${d.register_key} AND (${col('is_global')} OR ${col('region_id')} = ANY(${regions}::int[])) AND ${project}${custody})`);
     }
     const result = clauses.length === 0 ? null : clauses;
     reachCache.set(cacheKey, result);
@@ -368,7 +372,7 @@ export class SearchService {
       const reach = regions === null ? Prisma.empty : Prisma.sql`AND (m.is_global OR m.region_id = ANY(${regions}::int[]))`;
       return tx.$queryRaw<Row[]>(Prisma.sql`SELECT m.id::text AS id, m.title, to_char(m.meeting_date, 'YYYY-MM-DD') AS subtitle,
           m.region_id, '/registers/meetings' AS href, (COUNT(*) OVER())::int AS total
-        FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.site_id, r.region_id, r.is_global, r.id AS register_record_id, r.data ->> 'title' AS title, NULLIF(r.data ->> 'meeting_date', '')::date AS meeting_date, r.data FROM register_records r WHERE r.register_key = 'meetings' AND r.state = 'approved' ORDER BY r.entity_id, r.version_no DESC) m WHERE search_meeting_text(m.title) LIKE ${pattern} ${reach} ${await this.recordProjectReach('meetings', 'm')}
+        FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.site_id, r.region_id, r.is_global, r.id AS register_record_id, r.data ->> 'title' AS title, NULLIF(r.data ->> 'meeting_date', '')::date AS meeting_date, r.data FROM register_records r WHERE r.register_key = 'meetings' AND r.state = 'approved' AND om_custody_visible(r.owning_unit) ORDER BY r.entity_id, r.version_no DESC) m WHERE search_meeting_text(m.title) LIKE ${pattern} ${reach} ${await this.recordProjectReach('meetings', 'm')}
         ORDER BY m.meeting_date DESC LIMIT ${limit}`);
     }
     if (type === 'people') {

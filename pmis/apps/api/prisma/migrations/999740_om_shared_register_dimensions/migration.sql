@@ -1,0 +1,534 @@
+-- 999740_om_shared_register_dimensions (O&M 4/8): shared-register dimensions and one custody scope for the whole platform.
+-- Mirror: apps/api/prisma/migrations/999740_om_shared_register_dimensions/migration.sql (kept byte-identical).
+--
+-- WHAT THIS ADDS, AND WHY THERE IS EXACTLY ONE OF EACH:
+--   * The shared registers already live in ONE table (register_records, one row per version of a logical record).
+--     This migration copies no register and creates no parallel register: it adds the shared dimensions
+--     owning_unit / work_type / cost_class and the work-order hierarchy parent_work_order_id as real columns on
+--     that one table, backfills them from the values already carried in data / register defaults / the creator's
+--     department, indexes them, and keeps them derived on every later write by one trigger.
+--   * Custody scope (which owning unit a row belongs to, and who may see it) is ONE rule, defined once here
+--     (om_custody_visible and friends) and applied as a RESTRICTIVE row-level-security policy to register_records
+--     and to every platform surface table that carries a custody unit or a link to a register record:
+--     notifications, reports / Report Center, export, automation rules and outbox, search, audit, documents,
+--     integrations, Connect, AI/Ask. No service keeps its own copy of the rule; the API reads the same rule
+--     through src/common/custody-scope.ts, which only builds the SQL call to these functions.
+--   * FORCE ROW LEVEL SECURITY is (re)asserted on every table the custody policy lands on, so the table owner
+--     is bound by the same rule as the application role.
+--
+-- ACTIVATION: off by default, like project isolation (9432). Nothing narrows until an admin turns on
+-- Settings > om.custody_scope ({"enabled": true}); "enforce": false is shadow mode (dimensions and backfill
+-- still apply, visibility does not narrow). A malformed enforce value fails closed (enforced), a malformed
+-- enabled value fails safe (off), so a bad manual edit can only tighten, never widen. While enforced, a row
+-- whose owning_unit is set is visible only to an actor of that unit (the actor's department code, plus any
+-- extra units an admin grants in om.custody_scope.user_units), to a System Admin, to a background job context
+-- (no person, via 'job' with a job name, as in 9432), and to the seed/migration path. A row with no owning
+-- unit is shared and stays visible: unassigned is not another unit's custody.
+--
+-- Additive and safe to repeat. Tables that do not exist yet, or that have no row-level security of their own
+-- (a restrictive policy alone would deny every read), are skipped by om_apply_custody_scope() and reported in
+-- its result; re-running that one function after such a table gains its own policies applies the custody rule.
+
+-- ---------------------------------------------------------------------------
+-- 1. Settings: the dimension catalogue and the custody switch (settings-driven, admin-editable, no code change)
+-- ---------------------------------------------------------------------------
+INSERT INTO public.settings (key, value, description, updated_at) VALUES
+  ('om.register_dimensions',
+   '{"owning_units": ["delivery", "om", "pmo", "project"], "work_types": ["construction", "corrective", "preventive", "inspection", "work_order"], "cost_classes": ["capex", "opex"], "register_defaults": {}}'::jsonb,
+   'Shared-register dimensions (999740): allowed owning_unit / work_type / cost_class values (empty list = any well-formed code) and per-register defaults used by backfill and derivation.', now()),
+  ('om.custody_scope',
+   '{"enabled": false, "enforce": true, "user_units": {}}'::jsonb,
+   'Custody scope (999740): when enabled and enforced, a row owned by a unit is visible only to actors of that unit (department code plus user_units grants), System Admins, job contexts and the seed path, on every platform surface.', now())
+ON CONFLICT (key) DO NOTHING;
+
+DO $$ BEGIN
+  IF to_regclass('public.settings_registry') IS NOT NULL THEN
+    INSERT INTO public.settings_registry
+      (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+      ('om.register_dimensions', 'om', 'object',
+       '{"owning_units": ["delivery", "om", "pmo", "project"], "work_types": ["construction", "corrective", "preventive", "inspection", "work_order"], "cost_classes": ["capex", "opex"], "register_defaults": {}}'::jsonb,
+       'admin_save_setting', '/settings/registers',
+       'Shared-register dimensions (999740): owning_unit, work_type, cost_class catalogues and per-register defaults.',
+       'om shared register dimensions (999740)', now(), ARRAY['global'],
+       '{"required_keys":["owning_units","work_types","cost_classes","register_defaults"]}'::jsonb,
+       '{"control":"json","section":"registers","label_en":"Shared register dimensions","label_ar":"أبعاد السجلات المشتركة","order":74}'::jsonb,
+       '{"reason_required":true,"step_up":false,"confirm":false}'::jsonb,
+       '[{"surface":"web","route":"/settings/registers","en":"Registers","ar":"السجلات"}]'::jsonb),
+      ('om.custody_scope', 'om', 'object',
+       '{"enabled": false, "enforce": true, "user_units": {}}'::jsonb,
+       'admin_save_setting', '/settings/registers',
+       'Custody scope (999740): one owning-unit visibility rule for registers, notifications, reports, export, automation, search, audit, documents, integrations, Connect and AI/Ask.',
+       'om shared register dimensions (999740)', now(), ARRAY['global'],
+       '{"required_keys":["enabled","enforce","user_units"]}'::jsonb,
+       '{"control":"json","section":"registers","label_en":"Custody scope","label_ar":"نطاق العهدة","order":75}'::jsonb,
+       '{"reason_required":true,"step_up":false,"confirm":false}'::jsonb,
+       '[{"surface":"web","route":"/settings/registers","en":"Registers","ar":"السجلات"}]'::jsonb)
+    ON CONFLICT (key) DO NOTHING;
+  END IF;
+END $$;
+
+-- ---------------------------------------------------------------------------
+-- 2. The shared dimensions on the one register table (no register is copied)
+-- ---------------------------------------------------------------------------
+ALTER TABLE public.register_records
+  ADD COLUMN IF NOT EXISTS owning_unit text,
+  ADD COLUMN IF NOT EXISTS work_type text,
+  ADD COLUMN IF NOT EXISTS cost_class text,
+  ADD COLUMN IF NOT EXISTS parent_work_order_id uuid;
+
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'register_records_owning_unit_check') THEN
+    ALTER TABLE public.register_records ADD CONSTRAINT register_records_owning_unit_check
+      CHECK (owning_unit IS NULL OR owning_unit ~ '^[a-z0-9][a-z0-9_-]{0,63}$');
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'register_records_work_type_check') THEN
+    ALTER TABLE public.register_records ADD CONSTRAINT register_records_work_type_check
+      CHECK (work_type IS NULL OR work_type ~ '^[a-z0-9][a-z0-9_-]{0,63}$');
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'register_records_cost_class_check') THEN
+    ALTER TABLE public.register_records ADD CONSTRAINT register_records_cost_class_check
+      CHECK (cost_class IS NULL OR cost_class ~ '^[a-z0-9][a-z0-9_-]{0,63}$');
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'register_records_parent_work_order_check') THEN
+    ALTER TABLE public.register_records ADD CONSTRAINT register_records_parent_work_order_check
+      CHECK (parent_work_order_id IS NULL OR parent_work_order_id <> entity_id);
+  END IF;
+END $$;
+
+COMMENT ON COLUMN public.register_records.owning_unit IS
+  'Custody dimension (999740): the unit that owns this record (department code or an om.register_dimensions owning_units code). NULL = shared/unassigned.';
+COMMENT ON COLUMN public.register_records.work_type IS
+  'Shared dimension (999740): construction / corrective / preventive / inspection / work_order, or an admin-added code.';
+COMMENT ON COLUMN public.register_records.cost_class IS
+  'Shared dimension (999740): capex / opex, or an admin-added code.';
+COMMENT ON COLUMN public.register_records.parent_work_order_id IS
+  'Work-order hierarchy (999740): entity_id of the parent work order (corrective_work_orders, procurement wo, or work_type work_order). Never the record itself, never a cycle.';
+
+CREATE INDEX IF NOT EXISTS register_records_owning_unit_idx
+  ON public.register_records (owning_unit, register_key, state) WHERE owning_unit IS NOT NULL;
+CREATE INDEX IF NOT EXISTS register_records_work_type_idx
+  ON public.register_records (work_type, register_key, state) WHERE work_type IS NOT NULL;
+CREATE INDEX IF NOT EXISTS register_records_cost_class_idx
+  ON public.register_records (cost_class, register_key, state) WHERE cost_class IS NOT NULL;
+CREATE INDEX IF NOT EXISTS register_records_custody_dimensions_idx
+  ON public.register_records (owning_unit, work_type, cost_class) WHERE owning_unit IS NOT NULL;
+CREATE INDEX IF NOT EXISTS register_records_parent_work_order_idx
+  ON public.register_records (parent_work_order_id) WHERE parent_work_order_id IS NOT NULL;
+
+-- Normalise a dimension code from free text; anything not well-formed becomes NULL (never a guessed value).
+CREATE OR REPLACE FUNCTION public.om_dimension_code(p_value text) RETURNS text
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, public AS $$
+  SELECT CASE WHEN lower(btrim(coalesce(p_value, ''))) ~ '^[a-z0-9][a-z0-9_-]{0,63}$'
+              THEN lower(btrim(p_value)) END
+$$;
+
+-- ---------------------------------------------------------------------------
+-- 3. Backfill: data values first, then the register default, then the creator's department. Nothing is invented:
+--    a record with no source for a dimension keeps NULL (shared) until an admin assigns it.
+-- ---------------------------------------------------------------------------
+UPDATE public.register_records r SET
+  owning_unit = coalesce(
+    r.owning_unit,
+    public.om_dimension_code(r.data ->> 'owning_unit'),
+    public.om_dimension_code(r.data ->> 'unit'),
+    public.om_dimension_code(r.data ->> 'department_code'),
+    public.om_dimension_code((SELECT s.value -> 'register_defaults' -> r.register_key ->> 'owning_unit'
+                                FROM public.settings s WHERE s.key = 'om.register_dimensions')),
+    public.om_dimension_code((SELECT d.code FROM public.users u
+                                JOIN public.departments d ON d.id = u.department_id
+                               WHERE u.id = r.created_by))),
+  work_type = coalesce(
+    r.work_type,
+    public.om_dimension_code(r.data ->> 'work_type'),
+    public.om_dimension_code((SELECT s.value -> 'register_defaults' -> r.register_key ->> 'work_type'
+                                FROM public.settings s WHERE s.key = 'om.register_dimensions')),
+    CASE WHEN r.register_key = 'corrective_work_orders' THEN 'corrective'
+         WHEN r.register_key = 'procurement' AND r.record_type = 'wo' THEN 'work_order' END),
+  cost_class = coalesce(
+    r.cost_class,
+    public.om_dimension_code(r.data ->> 'cost_class'),
+    public.om_dimension_code(r.data ->> 'cost_type'),
+    public.om_dimension_code((SELECT s.value -> 'register_defaults' -> r.register_key ->> 'cost_class'
+                                FROM public.settings s WHERE s.key = 'om.register_dimensions'))),
+  parent_work_order_id = coalesce(
+    r.parent_work_order_id,
+    CASE WHEN coalesce(r.data ->> 'parent_work_order_id', r.data ->> 'parent_wo_id', '')
+              ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+          AND coalesce(r.data ->> 'parent_work_order_id', r.data ->> 'parent_wo_id')::uuid <> r.entity_id
+          AND EXISTS (SELECT 1 FROM public.register_records p
+                       WHERE p.entity_id = coalesce(r.data ->> 'parent_work_order_id', r.data ->> 'parent_wo_id')::uuid
+                         AND (p.register_key = 'corrective_work_orders'
+                              OR (p.register_key = 'procurement' AND p.record_type = 'wo')
+                              OR p.work_type = 'work_order'))
+         THEN coalesce(r.data ->> 'parent_work_order_id', r.data ->> 'parent_wo_id')::uuid END)
+WHERE r.owning_unit IS NULL OR r.work_type IS NULL OR r.cost_class IS NULL OR r.parent_work_order_id IS NULL;
+
+-- ---------------------------------------------------------------------------
+-- 4. Derivation on every later write: the same sources as the backfill, plus parent validation
+--    (must be a work order, must not close a cycle). Explicit column values always win over derived ones.
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.om_register_dimensions_derive() RETURNS trigger
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE
+  defaults jsonb;
+  parent_text text;
+  cycle boolean;
+BEGIN
+  SELECT s.value -> 'register_defaults' -> NEW.register_key INTO defaults
+    FROM public.settings s WHERE s.key = 'om.register_dimensions';
+
+  NEW.owning_unit := coalesce(
+    public.om_dimension_code(NEW.owning_unit),
+    public.om_dimension_code(NEW.data ->> 'owning_unit'),
+    public.om_dimension_code(NEW.data ->> 'unit'),
+    public.om_dimension_code(NEW.data ->> 'department_code'),
+    public.om_dimension_code(defaults ->> 'owning_unit'),
+    public.om_dimension_code((SELECT d.code FROM public.users u
+                                JOIN public.departments d ON d.id = u.department_id
+                               WHERE u.id = NEW.created_by)));
+  NEW.work_type := coalesce(
+    public.om_dimension_code(NEW.work_type),
+    public.om_dimension_code(NEW.data ->> 'work_type'),
+    public.om_dimension_code(defaults ->> 'work_type'),
+    CASE WHEN NEW.register_key = 'corrective_work_orders' THEN 'corrective'
+         WHEN NEW.register_key = 'procurement' AND NEW.record_type = 'wo' THEN 'work_order' END);
+  NEW.cost_class := coalesce(
+    public.om_dimension_code(NEW.cost_class),
+    public.om_dimension_code(NEW.data ->> 'cost_class'),
+    public.om_dimension_code(NEW.data ->> 'cost_type'),
+    public.om_dimension_code(defaults ->> 'cost_class'));
+
+  IF NEW.parent_work_order_id IS NULL THEN
+    parent_text := coalesce(NEW.data ->> 'parent_work_order_id', NEW.data ->> 'parent_wo_id', '');
+    IF parent_text ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+       AND parent_text::uuid <> NEW.entity_id
+       AND EXISTS (SELECT 1 FROM public.register_records p
+                    WHERE p.entity_id = parent_text::uuid
+                      AND (p.register_key = 'corrective_work_orders'
+                           OR (p.register_key = 'procurement' AND p.record_type = 'wo')
+                           OR p.work_type = 'work_order')) THEN
+      NEW.parent_work_order_id := parent_text::uuid;
+    END IF;
+  END IF;
+
+  IF NEW.parent_work_order_id IS NOT NULL THEN
+    IF NEW.parent_work_order_id = NEW.entity_id THEN
+      RAISE EXCEPTION 'a work order cannot be its own parent' USING ERRCODE = 'check_violation';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM public.register_records p
+                    WHERE p.entity_id = NEW.parent_work_order_id
+                      AND (p.register_key = 'corrective_work_orders'
+                           OR (p.register_key = 'procurement' AND p.record_type = 'wo')
+                           OR p.work_type = 'work_order')) THEN
+      RAISE EXCEPTION 'parent_work_order_id must name an existing work order' USING ERRCODE = 'foreign_key_violation';
+    END IF;
+    -- Walk the parent chain over the latest version of each entity; reaching this entity closes a cycle.
+    WITH RECURSIVE latest AS (
+      SELECT DISTINCT ON (x.entity_id) x.entity_id, x.parent_work_order_id
+        FROM public.register_records x
+       WHERE x.entity_id <> NEW.entity_id
+       ORDER BY x.entity_id, x.version_no DESC
+    ), chain(entity_id, depth) AS (
+      SELECT NEW.parent_work_order_id, 1
+      UNION ALL
+      SELECT l.parent_work_order_id, c.depth + 1
+        FROM chain c JOIN latest l ON l.entity_id = c.entity_id
+       WHERE l.parent_work_order_id IS NOT NULL AND c.depth < 100
+    )
+    SELECT EXISTS (SELECT 1 FROM chain WHERE entity_id = NEW.entity_id) INTO cycle;
+    IF cycle THEN
+      RAISE EXCEPTION 'parent_work_order_id would close a work-order cycle' USING ERRCODE = 'check_violation';
+    END IF;
+  END IF;
+  RETURN NEW;
+END $$;
+
+DROP TRIGGER IF EXISTS z_om_register_dimensions_derive ON public.register_records;
+CREATE TRIGGER z_om_register_dimensions_derive
+  BEFORE INSERT OR UPDATE OF owning_unit, work_type, cost_class, parent_work_order_id, data, register_key, record_type, created_by
+  ON public.register_records FOR EACH ROW EXECUTE FUNCTION public.om_register_dimensions_derive();
+
+-- ---------------------------------------------------------------------------
+-- 5. The one custody rule. Helpers are SECURITY DEFINER (owner is the definer role, BYPASSRLS, as in 9432) so
+--    they can read settings / users / register_records without recursing into the policies that call them.
+--    The seed path is tested in the policy expression itself, where current_user is the caller.
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.om_custody_enforced() RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT coalesce((SELECT CASE WHEN jsonb_typeof(value -> 'enabled') = 'boolean'
+                                THEN (value ->> 'enabled')::boolean ELSE false END
+                          AND CASE WHEN NOT (value ? 'enforce') THEN true
+                                   WHEN jsonb_typeof(value -> 'enforce') = 'boolean'
+                                     THEN (value ->> 'enforce')::boolean
+                                   ELSE true END
+                     FROM public.settings WHERE key = 'om.custody_scope'), false)
+$$;
+
+CREATE OR REPLACE FUNCTION public.om_actor_units() RETURNS text[]
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT coalesce(array_agg(DISTINCT unit), ARRAY[]::text[])
+    FROM (
+      SELECT public.om_dimension_code(d.code) AS unit
+        FROM public.users u JOIN public.departments d ON d.id = u.department_id
+       WHERE u.id = public.app_actor()
+      UNION
+      SELECT public.om_dimension_code(g.value)
+        FROM public.settings s,
+             LATERAL jsonb_array_elements_text(
+               CASE WHEN jsonb_typeof(s.value -> 'user_units' -> public.app_actor()::text) = 'array'
+                    THEN s.value -> 'user_units' -> public.app_actor()::text
+                    ELSE '[]'::jsonb END) AS g(value)
+       WHERE s.key = 'om.custody_scope'
+    ) units
+   WHERE unit IS NOT NULL
+$$;
+
+CREATE OR REPLACE FUNCTION public.om_custody_job_context() RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT public.app_ctx_user() IS NULL AND public.app_ctx_via() = 'job'
+     AND nullif(public.app_ctx_get('job_name'), '') IS NOT NULL
+$$;
+
+CREATE OR REPLACE FUNCTION public.om_custody_visible(p_owning_unit text) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT p_owning_unit IS NULL
+      OR NOT (SELECT public.om_custody_enforced())
+      OR public.om_custody_job_context()
+      OR public.app_actor_is_system_admin()
+      OR public.om_dimension_code(p_owning_unit) = ANY (public.om_actor_units())
+$$;
+
+-- Visibility of a register entity (its latest version carries the custody unit). An id that names no register
+-- record is not register custody and stays governed by the surface's own policies.
+CREATE OR REPLACE FUNCTION public.om_custody_visible_entity(p_entity uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT p_entity IS NULL
+      OR NOT EXISTS (SELECT 1 FROM public.register_records r WHERE r.entity_id = p_entity)
+      OR public.om_custody_visible(
+           (SELECT r.owning_unit FROM public.register_records r
+             WHERE r.entity_id = p_entity ORDER BY r.version_no DESC LIMIT 1))
+$$;
+
+-- Same, for a link that may name either a record version id or an entity id.
+CREATE OR REPLACE FUNCTION public.om_custody_visible_record(p_record uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT p_record IS NULL
+      OR public.om_custody_visible_entity(p_record)
+      AND public.om_custody_visible(
+            (SELECT r.owning_unit FROM public.register_records r WHERE r.id = p_record))
+$$;
+
+CREATE OR REPLACE FUNCTION public.om_custody_visible_entity_text(p_entity text) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT CASE WHEN coalesce(p_entity, '') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+              THEN public.om_custody_visible_record(p_entity::uuid)
+              ELSE true END
+$$;
+
+-- Visibility of an Outbox / journal subject: every register id it names must be in the actor's custody.
+CREATE OR REPLACE FUNCTION public.om_custody_visible_subject(p_subject jsonb) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT p_subject IS NULL OR (
+    public.om_custody_visible_entity_text(p_subject ->> 'entity_id')
+    AND public.om_custody_visible_entity_text(p_subject ->> 'record_id')
+    AND public.om_custody_visible_entity_text(p_subject ->> 'register_record_id')
+    AND public.om_custody_visible(p_subject ->> 'owning_unit'))
+$$;
+
+SET check_function_bodies = off;
+-- Connect / Ask thread custody: every context (or the thread itself) must be in the actor's custody.
+-- SECURITY DEFINER, because a policy subquery on the context table would itself be filtered by that
+-- table's row security and an other-unit context would simply disappear instead of hiding the thread.
+CREATE OR REPLACE FUNCTION public.om_custody_visible_connect_thread(p_thread uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT p_thread IS NULL OR NOT EXISTS (
+    SELECT 1 FROM public.connect_thread_contexts c
+     WHERE c.thread_id = p_thread
+       AND NOT public.om_custody_visible(coalesce(c.owning_unit, NULL))
+       OR (c.thread_id = p_thread AND NOT public.om_custody_visible_entity(c.entity_id)))
+$$;
+
+CREATE OR REPLACE FUNCTION public.om_custody_visible_ask_thread(p_thread uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT p_thread IS NULL OR NOT EXISTS (
+    SELECT 1 FROM public.ask_threads t
+     WHERE t.id = p_thread AND NOT public.om_custody_visible(t.owning_unit))
+$$;
+
+SET check_function_bodies = on;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
+    ALTER FUNCTION public.om_register_dimensions_derive() OWNER TO pmis_definer;
+    ALTER FUNCTION public.om_custody_visible_connect_thread(uuid) OWNER TO pmis_definer;
+    ALTER FUNCTION public.om_custody_visible_ask_thread(uuid) OWNER TO pmis_definer;
+    ALTER FUNCTION public.om_custody_enforced() OWNER TO pmis_definer;
+    ALTER FUNCTION public.om_actor_units() OWNER TO pmis_definer;
+    ALTER FUNCTION public.om_custody_job_context() OWNER TO pmis_definer;
+    ALTER FUNCTION public.om_custody_visible(text) OWNER TO pmis_definer;
+    ALTER FUNCTION public.om_custody_visible_entity(uuid) OWNER TO pmis_definer;
+    ALTER FUNCTION public.om_custody_visible_record(uuid) OWNER TO pmis_definer;
+    ALTER FUNCTION public.om_custody_visible_entity_text(text) OWNER TO pmis_definer;
+    ALTER FUNCTION public.om_custody_visible_subject(jsonb) OWNER TO pmis_definer;
+    GRANT SELECT ON public.settings, public.users, public.departments, public.register_records TO pmis_definer;
+    IF to_regclass('public.connect_thread_contexts') IS NOT NULL THEN
+      GRANT SELECT ON public.connect_thread_contexts TO pmis_definer;
+    END IF;
+    IF to_regclass('public.ask_threads') IS NOT NULL THEN
+      GRANT SELECT ON public.ask_threads TO pmis_definer;
+    END IF;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+    GRANT SELECT ON public.settings, public.users, public.departments, public.register_records TO sham_definer;
+    IF to_regclass('public.connect_thread_contexts') IS NOT NULL THEN
+      GRANT SELECT ON public.connect_thread_contexts TO sham_definer;
+    END IF;
+    IF to_regclass('public.ask_threads') IS NOT NULL THEN
+      GRANT SELECT ON public.ask_threads TO sham_definer;
+    END IF;
+  END IF;
+END $$;
+
+-- ---------------------------------------------------------------------------
+-- 6. Apply the one rule to every platform surface. Each surface table either carries its own owning_unit
+--    (added here, backfilled from its creator's department, indexed) or links to a register record; the
+--    restrictive policy then calls the same om_custody_visible* functions. FORCE RLS is asserted wherever
+--    the policy lands. Re-runnable: om_apply_custody_scope() returns what it applied and what it skipped.
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.om_apply_custody_scope() RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE
+  surface record;
+  expr text;
+  creator text;
+  applied text[] := ARRAY[]::text[];
+  skipped text[] := ARRAY[]::text[];
+BEGIN
+  FOR surface IN
+    SELECT * FROM (VALUES
+      -- surface, table, custody link kind
+      ('registers',     'register_records',          'unit'),
+      ('notifications', 'notifications',             'unit'),
+      ('notifications', 'steering_notifications',    'unit'),
+      ('notifications', 'notification_decisions',    'unit'),
+      ('reports',       'pmo_report_runs',           'unit'),
+      ('reports',       'pmo_status_reports',        'unit'),
+      ('report_center', 'report_custom_definitions', 'unit'),
+      ('report_center', 'report_custom_snapshots',   'unit'),
+      ('report_center', 'report_run_cache',          'unit'),
+      ('report_center', 'report_catalogue_entries',  'unit'),
+      ('export',        'document_export_jobs',      'unit'),
+      ('export',        'connect_ediscovery_exports','unit'),
+      ('export',        'installation_audit_exports','unit'),
+      ('automation',    'automation_flows',          'unit'),
+      ('automation',    'automation_event_outbox',   'subject'),
+      ('automation',    'automation_event_journal',  'subject'),
+      ('automation',    'automation_flow_fires',     'unit'),
+      ('search',        'search_index_entries',      'entity_text'),
+      ('search',        'search_corpora',            'unit'),
+      ('search',        'ai_semantic_chunks',        'source_text'),
+      ('audit',         'audit_log',                 'entity_text'),
+      ('audit',         'audit_field_changes',       'entity_text'),
+      ('documents',     'company_documents',         'unit'),
+      ('documents',     'document_record_snapshots', 'entity'),
+      ('documents',     'document_texts',            'unit'),
+      ('integrations',  'integration_links',         'unit'),
+      ('integrations',  'integration_record_refs',   'record'),
+      ('integrations',  'integration_deliveries',    'unit'),
+      ('integrations',  'integration_outbox',        'subject'),
+      ('integrations',  'intfw_connections',         'unit'),
+      ('connect',       'connect_thread_contexts',   'unit'),
+      ('connect',       'connect_meetings',          'unit'),
+      ('connect',       'messages',                  'connect_thread'),
+      ('ai_ask',        'ai_ask_sessions',           'unit'),
+      ('ai_ask',        'ask_threads',               'unit'),
+      ('ai_ask',        'ask_messages',              'ask_thread'),
+      ('ai_ask',        'ai_cited_records',          'record'),
+      ('ai_ask',        'ai_saved_answers',          'unit')
+    ) AS v(surface_name, tbl, link_kind)
+  LOOP
+    IF to_regclass('public.' || surface.tbl) IS NULL THEN
+      skipped := skipped || (surface.tbl || ':missing');
+      CONTINUE;
+    END IF;
+
+    IF surface.link_kind = 'unit' AND surface.tbl <> 'register_records' THEN
+      EXECUTE format('ALTER TABLE public.%I ADD COLUMN IF NOT EXISTS owning_unit text', surface.tbl);
+      -- Backfill from the creator's department when the table names one; otherwise the row stays shared (NULL).
+      SELECT a.attname INTO creator
+        FROM pg_attribute a
+       WHERE a.attrelid = ('public.' || surface.tbl)::regclass AND NOT a.attisdropped
+         AND a.attname IN ('created_by', 'requested_by', 'owner_id', 'author_id')
+       ORDER BY array_position(ARRAY['created_by', 'requested_by', 'owner_id', 'author_id'], a.attname)
+       LIMIT 1;
+      IF creator IS NOT NULL THEN
+        EXECUTE format(
+          'UPDATE public.%I t SET owning_unit = public.om_dimension_code(d.code)
+             FROM public.users u JOIN public.departments d ON d.id = u.department_id
+            WHERE u.id = t.%I AND t.owning_unit IS NULL', surface.tbl, creator);
+      END IF;
+      EXECUTE format('CREATE INDEX IF NOT EXISTS %I ON public.%I (owning_unit) WHERE owning_unit IS NOT NULL',
+                     surface.tbl || '_owning_unit_idx', surface.tbl);
+    END IF;
+
+    -- A restrictive policy can only narrow. On a table with no row security of its own it would deny every
+    -- read, so such a table is reported and left for a re-run once its own policies exist.
+    IF NOT EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+                    WHERE n.nspname = 'public' AND c.relname = surface.tbl AND c.relrowsecurity) THEN
+      IF surface.tbl IN ('audit_log', 'audit_field_changes') THEN
+        -- Door-only audit tables (REVOKE ALL from the app role, definer doors read them): enabling FORCE RLS
+        -- with only the seed permissive policy changes no grant and no door, and the custody restrictive
+        -- policy below then binds every present and future read path.
+        EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', surface.tbl);
+        EXECUTE format('DROP POLICY IF EXISTS om_custody_seed_write ON public.%I', surface.tbl);
+        EXECUTE format('CREATE POLICY om_custody_seed_write ON public.%I FOR ALL
+                          USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding())', surface.tbl);
+      ELSE
+        skipped := skipped || (surface.tbl || ':no_rls');
+        CONTINUE;
+      END IF;
+    END IF;
+
+    expr := CASE surface.link_kind
+      WHEN 'unit' THEN 'public.om_custody_visible(owning_unit)'
+      WHEN 'entity' THEN 'public.om_custody_visible_entity(entity_id)'
+      WHEN 'source_text' THEN 'public.om_custody_visible_entity_text(source_id)'
+      WHEN 'record' THEN 'public.om_custody_visible_record(record_id)'
+      WHEN 'entity_text' THEN 'public.om_custody_visible_entity_text(entity_id)'
+      WHEN 'subject' THEN 'public.om_custody_visible_subject(subject)'
+      WHEN 'connect_thread' THEN 'public.om_custody_visible_connect_thread(thread_id)'
+      WHEN 'ask_thread' THEN 'public.om_custody_visible_ask_thread(thread_id)'
+    END;
+    -- Link columns that a given installation may not have yet: skip rather than fail the whole application.
+    IF surface.link_kind IN ('entity', 'source_text', 'record', 'entity_text', 'subject')
+       AND NOT EXISTS (SELECT 1 FROM pg_attribute a
+                        WHERE a.attrelid = ('public.' || surface.tbl)::regclass AND NOT a.attisdropped
+                          AND a.attname = CASE surface.link_kind
+                                            WHEN 'entity' THEN 'entity_id'
+                                            WHEN 'source_text' THEN 'source_id'
+                                            WHEN 'record' THEN 'record_id'
+                                            WHEN 'entity_text' THEN 'entity_id'
+                                            WHEN 'subject' THEN 'subject' END) THEN
+      skipped := skipped || (surface.tbl || ':no_link_column');
+      CONTINUE;
+    END IF;
+
+    EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', surface.tbl);
+    EXECUTE format('DROP POLICY IF EXISTS om_custody_scope ON public.%I', surface.tbl);
+    IF surface.link_kind IN ('subject', 'entity_text', 'source_text', 'entity') THEN
+      -- Derived / system-written surfaces (audit, search and semantic indexes, snapshots, Outbox subjects):
+      -- custody narrows reads; recording another unit's event must never fail the business action that caused it.
+      EXECUTE format(
+        'CREATE POLICY om_custody_scope ON public.%I AS RESTRICTIVE FOR SELECT
+           USING (public.app_is_seeding() OR %s)', surface.tbl, expr);
+    ELSE
+      EXECUTE format(
+        'CREATE POLICY om_custody_scope ON public.%I AS RESTRICTIVE FOR ALL
+           USING (public.app_is_seeding() OR %s)
+           WITH CHECK (public.app_is_seeding() OR %s)', surface.tbl, expr, expr);
+    END IF;
+    applied := applied || surface.tbl;
+  END LOOP;
+  RETURN jsonb_build_object('applied', to_jsonb(applied), 'skipped', to_jsonb(skipped));
+END $$;
+
+SELECT public.om_apply_custody_scope();
