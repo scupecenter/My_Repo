@@ -1,0 +1,275 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import {
+  AI_ACTION_CAPABILITIES,
+  AI_ACTION_REGISTRY,
+  aiActionHardDeny,
+  aiActionModeFromUi,
+  aiActionUiMode,
+  aiActionsEnvLock,
+  aiActionsSettingsPutBody,
+  aiActionsSettingsView,
+  normalizeAiActionsSettings,
+  parseAiActionPayload,
+  resolveAiActionMode,
+} from '../src/ai/ai-actions.rules';
+import { AI_CAPABILITY_REGISTRY, capabilityRefusal, normalizeGovernance } from '../src/ai/ai-governance';
+
+/**
+ * Governed AI actions backend acceptance (migration 999992): proposal-only
+ * AI with can_execute=false hard, per-capability execution modes defaulting
+ * to suggest_only, hard-deny surfaces, settings defaults, env lock, caps,
+ * typed payloads, and the executor/outbox wiring in source.
+ */
+const src = join(__dirname, '..', 'src');
+const read = (p: string) => readFileSync(join(src, p), 'utf8');
+const INTERNAL = ['project_manager'];
+
+describe('can_execute stays hard false', () => {
+  it('governance normalisation forces can_execute=false and refusal holds', () => {
+    const gov = normalizeGovernance({ capabilities: { switches: { qc: { can_execute: true } } } });
+    for (const sw of Object.values(gov.capabilities.switches)) expect(sw.can_execute).toBe(false);
+    expect(capabilityRefusal(gov, 'ask', 'can_execute')).toContain('always false');
+    for (const e of AI_CAPABILITY_REGISTRY) expect(e.can_execute).toBe(false);
+  });
+});
+
+describe('action registry', () => {
+  it('registers exactly the 4 low + 4 medium capabilities, all reversible', () => {
+    expect(AI_ACTION_CAPABILITIES).toEqual([
+      'ticket.classify', 'record.add_tag', 'draft.save_internal', 'reminder.create_self',
+      'task.create_draft', 'change_control.create_draft',
+      'meeting.extract_action_items', 'notification.send_internal_draft',
+    ]);
+    expect(AI_ACTION_REGISTRY.filter((e) => e.risk === 'low')).toHaveLength(4);
+    expect(AI_ACTION_REGISTRY.filter((e) => e.risk === 'medium')).toHaveLength(4);
+    for (const e of AI_ACTION_REGISTRY) expect(e.reversible).toBe(true);
+  });
+
+  it('typed payloads are strict and require the ETag version where relevant', () => {
+    expect(parseAiActionPayload('ticket.classify',
+      { record_id: '00000000-0000-4000-8000-000000000001', category: 'rf', expected_version: 3 }))
+      .toMatchObject({ register_key: 'issues', category: 'rf' });
+    expect(() => parseAiActionPayload('ticket.classify',
+      { record_id: '00000000-0000-4000-8000-000000000001', category: 'rf' })).toThrow();
+    expect(() => parseAiActionPayload('record.add_tag',
+      { register_key: 'issues', record_id: '00000000-0000-4000-8000-000000000001',
+        tag: 'x', expected_version: 1, delete: true })).toThrow();
+    expect(() => parseAiActionPayload('reminder.create_self',
+      { title: 'call', remind_at: 'not-a-date' })).toThrow();
+  });
+});
+
+describe('hard deny (403 + audit at the service door)', () => {
+  it.each([
+    'baseline.approve', 'schedule.reschedule_approved', 'approval.decide',
+    'steering.apply', 'what_if.apply', 'finance.pay', 'procurement.order',
+    'contract.sign', 'purchase_order.create', 'work_order.issue', 'ipc.certify',
+    'invoice.approve', 'role.assign', 'authority.grant', 'support_access.open',
+    'updater.run', 'record.delete', 'record.bulk_update', 'report.export',
+    'mail.external_send',
+  ])('denies %s', (capability) => {
+    expect(aiActionHardDeny({ capability, roles: INTERNAL })).not.toBeNull();
+  });
+
+  it('denies finance/procurement registers and smuggled payload fields', () => {
+    for (const register_key of ['procurement', 'financial_advances', 'invoices', 'contracts']) {
+      expect(aiActionHardDeny({ capability: 'record.add_tag', roles: INTERNAL,
+        payload: { register_key } })).not.toBeNull();
+    }
+    expect(aiActionHardDeny({ capability: 'draft.save_internal', roles: INTERNAL,
+      payload: { po_id: 'x' } })).not.toBeNull();
+    expect(aiActionHardDeny({ capability: 'record.add_tag', roles: INTERNAL,
+      payload: { register_key: 'issues' } })).toBeNull();
+  });
+
+  it('denies Guest and CONTRACTOR_TEAM_LEADER outright', () => {
+    expect(aiActionHardDeny({ capability: 'draft.save_internal', roles: INTERNAL, guest: true })).not.toBeNull();
+    for (const role of ['guest_access', 'contractor_team_leader', 'contractor', 'vendor']) {
+      expect(aiActionHardDeny({ capability: 'draft.save_internal', roles: [role] }), role).not.toBeNull();
+      expect(aiActionHardDeny({ capability: 'draft.save_internal', roles: [...INTERNAL, role] }), role).not.toBeNull();
+    }
+  });
+});
+
+describe('settings defaults and modes', () => {
+  it('ships disabled, suggest_only, empty allowlist, TTL 24h, undo 60m', () => {
+    const s = normalizeAiActionsSettings(null);
+    expect(s.enabled).toBe(false);
+    expect(s.auto_allowlist).toEqual([]);
+    expect(s.proposal_ttl_hours).toBe(24);
+    expect(s.undo_window_minutes).toBe(60);
+    const on = normalizeAiActionsSettings({ enabled: true });
+    for (const cap of AI_ACTION_CAPABILITIES) {
+      expect(resolveAiActionMode({ capability: cap, settings: on,
+        envLock: aiActionsEnvLock({}), auto_today: 0, auto_user_hour: 0 }).mode)
+        .toBe('suggest_only');
+    }
+  });
+
+  it('allowlist can only name low-risk reversible capabilities', () => {
+    const s = normalizeAiActionsSettings({ enabled: true,
+      auto_allowlist: ['ticket.classify', 'task.create_draft', 'nope'] });
+    expect(s.auto_allowlist).toEqual(['ticket.classify']);
+  });
+
+  it('medium auto_low_risk clamps to confirm_to_run, never auto', () => {
+    const s = normalizeAiActionsSettings({ enabled: true,
+      modes: { 'task.create_draft': 'auto_low_risk' },
+      auto_allowlist: ['task.create_draft'] });
+    const d = resolveAiActionMode({ capability: 'task.create_draft', settings: s,
+      envLock: aiActionsEnvLock({}), auto_today: 0, auto_user_hour: 0 });
+    expect(d).toMatchObject({ mode: 'confirm_to_run', auto: false });
+  });
+
+  it('auto needs allowlist + caps; env lock/cost/circuit stop it to suggest_only', () => {
+    const base = { enabled: true, modes: { 'ticket.classify': 'auto_low_risk' as const },
+      auto_allowlist: ['ticket.classify' as const], max_auto_per_day: 5, max_auto_per_user_hour: 2 };
+    const s = normalizeAiActionsSettings(base);
+    const ok = resolveAiActionMode({ capability: 'ticket.classify', settings: s,
+      envLock: aiActionsEnvLock({}), auto_today: 0, auto_user_hour: 0 });
+    expect(ok).toMatchObject({ mode: 'auto_low_risk', auto: true });
+    const stops = [
+      resolveAiActionMode({ capability: 'ticket.classify',
+        settings: normalizeAiActionsSettings({ ...base, auto_allowlist: [] }),
+        envLock: aiActionsEnvLock({}), auto_today: 0, auto_user_hour: 0 }),
+      resolveAiActionMode({ capability: 'ticket.classify', settings: s,
+        envLock: aiActionsEnvLock({ AI_ACTIONS_ENV_LOCK: 'restricted' }),
+        auto_today: 0, auto_user_hour: 0 }),
+      resolveAiActionMode({ capability: 'ticket.classify', settings: s,
+        envLock: aiActionsEnvLock({ AI_ACTIONS_CIRCUIT_BREAKER: 'open' }),
+        auto_today: 0, auto_user_hour: 0 }),
+      resolveAiActionMode({ capability: 'ticket.classify', settings: s,
+        envLock: aiActionsEnvLock({ AI_ACTIONS_COST_CAP_PER_DAY: '10' }),
+        auto_today: 0, auto_user_hour: 0, cost_today: 10 }),
+      resolveAiActionMode({ capability: 'ticket.classify', settings: s,
+        envLock: aiActionsEnvLock({}), auto_today: 5, auto_user_hour: 0 }),
+      resolveAiActionMode({ capability: 'ticket.classify', settings: s,
+        envLock: aiActionsEnvLock({}), auto_today: 0, auto_user_hour: 2 }),
+    ];
+    for (const d of stops) expect(d).toMatchObject({ mode: 'suggest_only', auto: false });
+  });
+});
+
+describe('production wiring', () => {
+  it('service hard-denies with audit, enqueues via the outbox, never executes inline', () => {
+    const svc = read('ai/ai-actions.service.ts');
+    expect(svc).toContain('ai_action_hard_deny_audit');
+    expect(svc).toContain('commit: true');
+    expect(svc).toContain('this.jobs.enqueue');
+    expect(svc).toContain('this.db.tx');
+    expect(svc).toContain('can_execute: false');
+    expect(svc).not.toContain('registers.update');
+  });
+
+  it('executor rechecks as acting user and registers the durable handler', () => {
+    const ex = read('ai/ai-actions-executor.service.ts');
+    expect(ex).toContain('this.jobs.register(AI_ACTION_JOB_KIND');
+    expect(ex).toContain('userId: actingUserId');
+    expect(ex).toContain('ai_action_claim');
+    expect(ex).toContain('ai_action_begin');
+    expect(ex).toContain('ai_action_release');
+    expect(ex).toContain('resolveAiActionMode');
+    expect(ex).toContain('aiActionHardDeny');
+  });
+
+  it('migration extends ai_write_requests, forces RLS, seeds settings keys', () => {
+    const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations',
+      '999992_ai_governed_actions', 'migration.sql'), 'utf8');
+    const mirror = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql',
+      '999992_ai_governed_actions.sql'), 'utf8');
+    expect(mirror).toBe(mig);
+    expect(mig).toContain('ALTER TABLE public.ai_write_requests FORCE ROW LEVEL SECURITY');
+    expect(mig).toContain('CHECK (can_execute = false)');
+    expect(mig).toContain("'ai.actions.enabled'");
+    expect(mig).toContain("'ai.actions.auto_allowlist'");
+    expect(mig).toContain('ai_action_immutable_guard');
+    expect(mig).not.toContain('CREATE TABLE IF NOT EXISTS ai_action');
+  });
+});
+
+describe('integrated web contract (edit / log / settings)', () => {
+  it('translates stored modes to the screen names and back', () => {
+    expect(aiActionUiMode('suggest_only')).toBe('propose');
+    expect(aiActionUiMode('confirm_to_run')).toBe('confirm');
+    expect(aiActionUiMode('auto_low_risk')).toBe('auto');
+    expect(aiActionModeFromUi('propose')).toBe('suggest_only');
+    expect(aiActionModeFromUi('confirm')).toBe('confirm_to_run');
+    expect(aiActionModeFromUi('auto')).toBe('auto_low_risk');
+    expect(aiActionModeFromUi('off')).toBe('off');
+    expect(aiActionModeFromUi('yolo')).toBeNull();
+  });
+
+  it('settings view carries caps, catalogue and screen modes; defaults off', () => {
+    const view = aiActionsSettingsView(normalizeAiActionsSettings(null)) as {
+      enabled: boolean; modes: Record<string, string>;
+      caps: { per_user_daily: number; global_daily: number; per_project_daily: number };
+      capabilities: { key: string; risk: string; reversible: boolean }[];
+      proposal_ttl_hours: number; undo_window_minutes: number;
+    };
+    expect(view.enabled).toBe(false);
+    expect(view.caps).toEqual({ per_user_daily: 20, global_daily: 50, per_project_daily: 100 });
+    expect(view.proposal_ttl_hours).toBe(24);
+    expect(view.undo_window_minutes).toBe(60);
+    expect(view.capabilities).toHaveLength(8);
+    expect(view.capabilities.filter((c) => c.risk === 'low')).toHaveLength(4);
+    for (const cap of AI_ACTION_CAPABILITIES) expect(view.modes[cap]).toBe('propose');
+  });
+
+  it('settings PUT body enforces bounds and a mandatory reason', () => {
+    const ok = {
+      enabled: true, modes: { 'ticket.classify': 'confirm' }, auto_allowlist: [],
+      caps: { per_user_daily: 20, global_daily: 50, per_project_daily: 100 },
+      proposal_ttl_hours: 24, undo_window_minutes: 60, reason: 'Enable governed actions',
+    };
+    expect(aiActionsSettingsPutBody.parse(ok).enabled).toBe(true);
+    expect(() => aiActionsSettingsPutBody.parse({ ...ok, enabled: 'yes' })).toThrow();
+    expect(() => aiActionsSettingsPutBody.parse({ ...ok, reason: '' })).toThrow();
+    expect(() => aiActionsSettingsPutBody.parse({
+      ...ok, caps: { ...ok.caps, per_user_daily: 501 } })).toThrow();
+    expect(() => aiActionsSettingsPutBody.parse({ ...ok, proposal_ttl_hours: 169 })).toThrow();
+    expect(() => aiActionsSettingsPutBody.parse({ ...ok, undo_window_minutes: 1441 })).toThrow();
+  });
+
+  it('daily per-user and per-project caps stop auto to suggest_only', () => {
+    const s = normalizeAiActionsSettings({
+      enabled: true, modes: { 'ticket.classify': 'auto_low_risk' },
+      auto_allowlist: ['ticket.classify'],
+      caps_per_user_daily: 3, caps_per_project_daily: 4,
+    });
+    const base = { capability: 'ticket.classify' as const, settings: s,
+      envLock: aiActionsEnvLock({}), auto_today: 0, auto_user_hour: 0 };
+    expect(resolveAiActionMode({ ...base, auto_user_day: 3, auto_project_day: 0 }))
+      .toMatchObject({ mode: 'suggest_only', auto: false });
+    expect(resolveAiActionMode({ ...base, auto_user_day: 0, auto_project_day: 4 }))
+      .toMatchObject({ mode: 'suggest_only', auto: false });
+    expect(resolveAiActionMode({ ...base, auto_user_day: 2, auto_project_day: 3 }))
+      .toMatchObject({ mode: 'auto_low_risk', auto: true });
+  });
+
+  it('controller and service expose edit, log and settings doors', () => {
+    const ctl = read('ai/ai-actions.controller.ts');
+    for (const route of ['ai/actions/proposals/:id/edit', 'ai/actions/log', 'ai/actions/settings']) {
+      expect(ctl).toContain(route);
+    }
+    const svc = read('ai/ai-actions.service.ts');
+    expect(svc).toContain('ai_action_edit');
+    expect(svc).toContain('ai_action_log');
+    expect(svc).toContain('admin_save_setting');
+    expect(svc).toContain('can_view_log');
+    // edit revalidates the typed payload and rechecks hard-deny
+    expect(svc).toContain('parseAiActionPayload(capability, merged)');
+  });
+
+  it('migration adds edit/log/settings doors and the daily cap keys', () => {
+    const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations',
+      '999992_ai_governed_actions', 'migration.sql'), 'utf8');
+    for (const needle of ['ai_action_edit', 'ai_action_log', 'ai_action_can_view_log',
+      'ai_actions_settings_state_json', 'edited_payload',
+      "'ai.actions.caps.per_user_daily'", "'ai.actions.caps.per_project_daily'",
+      'admin_delete_setting']) {
+      expect(mig).toContain(needle);
+    }
+  });
+});
