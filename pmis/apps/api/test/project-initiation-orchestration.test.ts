@@ -1,0 +1,192 @@
+import { randomBytes } from 'node:crypto';
+import type { Client as PgClient } from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { beginAs, grantProfile, makeAdmin, makeUser, superDb } from './helpers';
+
+/**
+ * 999715 (Master decision 585, items 162-169): the automatic
+ * project-founding chain. Creating a project through the direct PMO door
+ * (the old PLC bypass) or approving an initiation package founds, in the
+ * same transaction and on existing tables only: the PLC initiation
+ * package (12083), the four initiation plan drafts (12221-12224), the
+ * root WBS package + first stage (plc22_records), the bound stage gates
+ * (9795, no fabricated decision) and the Steering Committee shell
+ * (12083). Re-running creates nothing twice, and activation without the
+ * founded/approved chain is refused even with the activation flag set.
+ */
+let db: PgClient; let adminId: string;
+beforeAll(async () => { db = await superDb(); adminId = (await makeAdmin(db)).id; });
+afterAll(async () => { await db.end(); });
+
+async function chainCounts(projectId: string, code: string) {
+  const pkg = (await db.query(
+    'SELECT id, status, project_id, payload, deficiencies FROM plc22_initiation_packages WHERE code = $1',
+    [code])).rows;
+  const drafts = pkg.length ? (await db.query(
+    `SELECT domain, status, plc_gate_ref FROM initiation_ai_drafts
+      WHERE initiation_card_ref = $1 AND project_ref = $2 ORDER BY domain`,
+    [pkg[0].id, projectId])).rows : [];
+  const records = (await db.query(
+    `SELECT kind FROM plc22_records WHERE project_code = $1
+       AND kind IN ('wbs_package', 'stage') AND deleted_at IS NULL ORDER BY kind`,
+    [code])).rows;
+  const committees = pkg.length ? (await db.query(
+    'SELECT status, project_id FROM plc22_steering_committees WHERE package_id = $1',
+    [pkg[0].id])).rows : [];
+  return { pkg, drafts, records, committees };
+}
+
+describe('project initiation orchestration (999715)', () => {
+  it('founds the full chain on direct creation, refuses bypass activation, then approves and activates end to end', async () => {
+    await db.query('BEGIN');
+    const sponsor = await makeUser(db, { status: 'active' });
+    const pm = await makeUser(db, { status: 'active' });
+    for (const person of [sponsor, pm]) {
+      await grantProfile(db, person.id, [['deliverables', 'view'], ['deliverables', 'edit'],
+        ['deliverables', 'approve'], ['approvals', 'approve'], ['dashboard', 'view']]);
+    }
+    const code = `ORCH-${randomBytes(3).toString('hex').toUpperCase()}`;
+
+    // The direct door that used to bypass PLC entirely.
+    await beginAs(db, adminId);
+    const project = (await db.query(
+      `SELECT pmo_project_save(NULL, $1, 'Orchestrated project', NULL, 'draft', NULL,
+         'founding chain proof', NULL) AS j`, [code])).rows[0].j;
+    expect(project.status).toBe('draft');
+
+    const chain = await chainCounts(project.id, code);
+    expect(chain.pkg).toHaveLength(1);
+    expect(chain.pkg[0]).toMatchObject({ status: 'draft', project_id: project.id });
+    expect(chain.pkg[0].payload.orchestration.stage_gates).toContain('idea');
+    expect(chain.pkg[0].deficiencies.map((d: { key: string }) => d.key))
+      .toEqual(['executive_sponsor', 'steering_members', 'first_gate_entry_evidence']);
+    expect(chain.drafts.map((d: { domain: string }) => d.domain))
+      .toEqual(['communications', 'quality', 'resource', 'risk']);
+    expect(chain.drafts.every((d: { status: string; plc_gate_ref: string }) =>
+      d.status === 'draft' && d.plc_gate_ref === 'idea')).toBe(true);
+    expect(chain.records.map((r: { kind: string }) => r.kind)).toEqual(['stage', 'wbs_package']);
+    expect(chain.committees).toEqual([{ status: 'forming', project_id: project.id }]);
+
+    // Stage gates are bound live; no gate decision was fabricated.
+    const gateState = (await db.query(
+      `SELECT pmo_stage_gate_state('project', $1) AS j`, [project.id])).rows[0].j;
+    expect(gateState.current_gate_key).toBe('idea');
+    expect(gateState.gates.length).toBeGreaterThanOrEqual(5);
+    expect(gateState.gates.every((g: { latest_decision: unknown }) =>
+      g.latest_decision === null)).toBe(true);
+
+    // Idempotent: founding again creates nothing twice.
+    const again = (await db.query(
+      'SELECT project_initiation_orchestrate($1) AS j', [project.id])).rows[0].j;
+    expect(again.created).toMatchObject({ package: false, plans: [], wbs: false, stage: false });
+    const after = await chainCounts(project.id, code);
+    expect(after.pkg).toHaveLength(1);
+    expect(after.drafts).toHaveLength(4);
+    expect(after.records).toHaveLength(2);
+    expect(after.committees).toHaveLength(1);
+
+    // Negative: the general edit cannot activate, and setting the
+    // activation flag by hand cannot bypass the unapproved chain either.
+    await db.query('SAVEPOINT general_edit');
+    await expect(db.query('UPDATE projects SET status = $1 WHERE id = $2',
+      ['active', project.id])).rejects.toThrow(/general edit cannot activate|founded initiation chain/);
+    await db.query('ROLLBACK TO SAVEPOINT general_edit');
+    await db.query('SAVEPOINT flag_bypass');
+    await db.query(`SELECT set_config('app.project_activation', '1', true)`);
+    await expect(db.query('UPDATE projects SET status = $1 WHERE id = $2',
+      ['active', project.id])).rejects.toThrow(/founded initiation chain.*approved PLC initiation package/);
+    await db.query('ROLLBACK TO SAVEPOINT flag_bypass');
+    await db.query(`SELECT set_config('app.project_activation', '', true)`);
+
+    // Complete the founded package through its own doors: save the real
+    // sponsor/steering payload, submit, sponsor approves (small/low, no
+    // committee verdict required by stored policy), then activation.
+    const pkgId = chain.pkg[0].id;
+    const payload = {
+      identity: { code, nameEn: 'Orchestrated project', type: 'delivery', size: 'small', risk: 'low' },
+      assignments: [
+        { userId: sponsor.id, roleCode: 'executive_sponsor', isPrimary: true },
+        { userId: pm.id, roleCode: 'project_manager', isPrimary: true },
+      ],
+      steering: { required: false, chairUserId: sponsor.id, members: [
+        { userId: sponsor.id, interest: 'executive', voting: true },
+      ] },
+    };
+    await beginAs(db, adminId);
+    const saved = (await db.query(
+      'SELECT plc22_initiation_save($1, $2::jsonb, $3::jsonb, $4, $5) AS j',
+      [pkgId, JSON.stringify(payload), '[]', 'a'.repeat(64), `orch-${code}`])).rows[0].j;
+    expect(saved.id).toBe(pkgId);
+    const submitted = (await db.query(
+      'SELECT plc22_initiation_submit($1) AS j', [pkgId])).rows[0].j;
+    expect(submitted.status).toBe('in_review');
+    await beginAs(db, sponsor.id);
+    const approved = (await db.query(
+      'SELECT plc22_initiation_decide($1, $2, $3, $4::jsonb, $5::jsonb, $6) AS j',
+      [pkgId, 'approved', 'Sponsor approves the founded package', '[]', '[]',
+        `orch-decide-${code}`])).rows[0].j;
+    expect(approved.status).toBe('approved_inactive');
+    expect(approved.project_id).toBe(project.id);
+    expect(approved.steering_committee.status).toBe('formed');
+
+    const activated = (await db.query(
+      'SELECT plc22_initiation_activate($1, $2) AS j',
+      [pkgId, 'Sponsor activates after approval'])).rows[0].j;
+    expect(activated.status).toBe('active');
+    expect(activated.steering_committee.status).toBe('active');
+    const row = (await db.query('SELECT status, is_active FROM projects WHERE id = $1',
+      [project.id])).rows[0];
+    expect(row).toEqual({ status: 'active', is_active: true });
+    const final = await chainCounts(project.id, code);
+    expect(final.drafts).toHaveLength(4);
+    expect(final.records).toHaveLength(2);
+    expect(final.committees).toHaveLength(1);
+    await db.query('ROLLBACK');
+  });
+
+  it('founds the chain when approval creates the project (package-first path)', async () => {
+    await db.query('BEGIN');
+    const sponsor = await makeUser(db, { status: 'active' });
+    const pm = await makeUser(db, { status: 'active' });
+    for (const person of [sponsor, pm]) {
+      await grantProfile(db, person.id, [['deliverables', 'view'], ['deliverables', 'edit'],
+        ['deliverables', 'approve'], ['approvals', 'approve'], ['dashboard', 'view']]);
+    }
+    const code = `ORCH-${randomBytes(3).toString('hex').toUpperCase()}`;
+    const payload = {
+      identity: { code, nameEn: 'Package first project', type: 'delivery', size: 'small', risk: 'low' },
+      assignments: [
+        { userId: sponsor.id, roleCode: 'executive_sponsor', isPrimary: true },
+        { userId: pm.id, roleCode: 'project_manager', isPrimary: true },
+      ],
+      steering: { required: false, chairUserId: sponsor.id, members: [
+        { userId: sponsor.id, interest: 'executive', voting: true },
+      ] },
+    };
+    await beginAs(db, pm.id);
+    const saved = (await db.query(
+      'SELECT plc22_initiation_save(NULL, $1::jsonb, $2::jsonb, $3, $4) AS j',
+      [JSON.stringify(payload), '[]', 'b'.repeat(64), `orch2-${code}`])).rows[0].j;
+    await db.query('SELECT plc22_initiation_submit($1) AS j', [saved.id]);
+    await beginAs(db, sponsor.id);
+    const approved = (await db.query(
+      'SELECT plc22_initiation_decide($1, $2, $3, $4::jsonb, $5::jsonb, $6) AS j',
+      [saved.id, 'approved', 'Sponsor approves the package', '[]', '[]',
+        `orch2-decide-${code}`])).rows[0].j;
+    expect(approved.status).toBe('approved_inactive');
+    expect(approved.project_id).toBeTruthy();
+
+    const chain = await chainCounts(approved.project_id, code);
+    expect(chain.pkg).toHaveLength(1);
+    expect(chain.drafts.map((d: { domain: string }) => d.domain))
+      .toEqual(['communications', 'quality', 'resource', 'risk']);
+    expect(chain.records.map((r: { kind: string }) => r.kind)).toEqual(['stage', 'wbs_package']);
+    expect(chain.committees).toEqual([{ status: 'formed', project_id: approved.project_id }]);
+
+    const activated = (await db.query(
+      'SELECT plc22_initiation_activate($1, $2) AS j',
+      [saved.id, 'Sponsor activates after approval'])).rows[0].j;
+    expect(activated.status).toBe('active');
+    await db.query('ROLLBACK');
+  });
+});
