@@ -52,8 +52,11 @@ const readCfg = (who: Actor) => who.api.call('get', '/settings/external-gateway'
 const putCfg = (who: Actor, body: unknown, tag?: string) =>
   who.api.call('put', '/settings/external-gateway', body, tag === undefined ? {} : { 'If-Match': tag });
 const enable = async () => {
-  const r = await putCfg(admin, { enabled: true, invite_ttl_hours: 48, default_assignment_days: 90, max_assignment_days: 365, reason: REASON }, etag(await readCfg(admin)));
-  expect(r.status).toBe(200);
+  await admin.api.stepUp(admin.user.password);
+  const cur = await readCfg(admin);
+  if (cur.body.enabled === true && cur.body.invite_ttl_hours === 48 && cur.body.default_assignment_days === 90 && cur.body.max_assignment_days === 365) return;
+  const r = await putCfg(admin, { enabled: true, invite_ttl_hours: 48, default_assignment_days: 90, max_assignment_days: 365, reason: REASON }, etag(cur));
+  expect(r.status, JSON.stringify(r.body)).toBe(200);
 };
 const disable = async () => {
   const r = await putCfg(admin, { enabled: false, invite_ttl_hours: 48, default_assignment_days: 90, max_assignment_days: 365, reason: REASON }, etag(await readCfg(admin)));
@@ -74,7 +77,7 @@ const invite = (partyId: string, kind: 'contractor' | 'supplier', to = email()) 
 async function acceptedUser(partyId: string, kind: 'contractor' | 'supplier'): Promise<{ id: string; email: string; api: Api }> {
   const to = email();
   const inv = await invite(partyId, kind, to);
-  expect(inv.status).toBe(201);
+  expect(inv.status, JSON.stringify(inv.body)).toBe(201);
   const pub = new Api(app);
   const acc = await pub.call('post', '/external-gateway/invitations/accept', { token: signedTokenOf(to), password: PASSWORD });
   expect(acc.status).toBe(201);

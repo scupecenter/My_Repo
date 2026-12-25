@@ -47,11 +47,13 @@ afterAll(async () => {
 
 const etag = (res: { headers: Record<string, unknown> }): string => String(res.headers.etag);
 const enableGateway = async () => {
+  await admin.api.stepUp(admin.user.password);
   const read = await admin.api.call('get', '/settings/external-gateway');
+  if (read.body.enabled === true && read.body.invite_ttl_hours === 48 && read.body.default_assignment_days === 90 && read.body.max_assignment_days === 365) return;
   const r = await admin.api.call('put', '/settings/external-gateway',
     { enabled: true, invite_ttl_hours: 48, default_assignment_days: 90, max_assignment_days: 365, reason: REASON },
     { 'If-Match': etag(read) });
-  expect(r.status).toBe(200);
+  expect(r.status, JSON.stringify(r.body)).toBe(200);
 };
 const enablePortal = async () => {
   await db.query(
@@ -73,7 +75,7 @@ async function acceptedUser(partyId: string): Promise<{ id: string; api: Api }> 
   const to = email();
   const inv = await admin.api.call('post', '/external-gateway/invitations',
     { email: to, display_name: 'External Person', party_id: partyId, kind: 'contractor', reason: REASON });
-  expect(inv.status).toBe(201);
+  expect(inv.status, JSON.stringify(inv.body)).toBe(201);
   const pub = new Api(app);
   const acc = await pub.call('post', '/external-gateway/invitations/accept', { token: signedTokenOf(to), password: PASSWORD });
   expect(acc.status).toBe(201);
