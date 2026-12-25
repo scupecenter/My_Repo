@@ -586,18 +586,43 @@ export function retrievedContentRefusal(gov: AiGovernance, sourceKinds: string[]
 
 /** Items 132-136: the one capability registry, layer x capability x role. Every entry is
  * proposal/draft only (can_execute false, hard server policy); a human or committee
- * approves and the Outbox executes after approval. No parallel engine or folder. */
+ * approves and the Outbox executes after approval. No parallel engine or folder.
+ *
+ * Register review is enumerated explicitly, one entry per register: the 16 registers of
+ * pmis/docs/spec/registers-and-streams.md sections 3.1-3.16, plus fleet/custody as two
+ * separate entries of their own -- car_dispatcher (section 3.20) and financial_advances
+ * (section 3.21) -- for 16+2 register-review entries in total. There is no generic
+ * register_review or combined fleet_custody_review entry: an unlisted register key has
+ * no registered capability and is refused fail-closed by capabilityRegistryRefusal. */
 export const AI_CAPABILITY_REGISTRY = [
-  { layer: "steering", capability: "steering_report_audit", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "committee" },
-  { layer: "steering", capability: "change_control_draft", output: "draft", role_scope: "internal_only", can_execute: false, approval: "committee" },
-  { layer: "pmo", capability: "portfolio_evaluation", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
-  { layer: "pmo", capability: "what_if_compare_explain", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
-  { layer: "project", capability: "project_draft", output: "draft", role_scope: "internal_only", can_execute: false, approval: "human" },
-  { layer: "project", capability: "what_if_proposal", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
-  { layer: "registers", capability: "register_review", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
-  { layer: "registers", capability: "fleet_custody_review", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
-  { layer: "mobile_connect", capability: "connect_ask", output: "draft", role_scope: "internal_only", can_execute: false, approval: "human" },
-  { layer: "support", capability: "support_draft", output: "draft", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "steering", capability: "steering_report_audit", register_key: null, output: "proposal", role_scope: "internal_only", can_execute: false, approval: "committee" },
+  { layer: "steering", capability: "change_control_draft", register_key: null, output: "draft", role_scope: "internal_only", can_execute: false, approval: "committee" },
+  { layer: "pmo", capability: "portfolio_evaluation", register_key: null, output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "pmo", capability: "what_if_compare_explain", register_key: null, output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "project", capability: "project_draft", register_key: null, output: "draft", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "project", capability: "what_if_proposal", register_key: null, output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
+  // The 16 registers, sections 3.1-3.16, in spec order.
+  { layer: "registers", capability: "rf_design_review", register_key: "rf_design", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "registers", capability: "acquisition_review", register_key: "acquisition", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "registers", capability: "procurement_review", register_key: "procurement", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "registers", capability: "contractors_review", register_key: "contractors", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "registers", capability: "gecol_review", register_key: "gecol", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "registers", capability: "hlc_review", register_key: "hlc", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "registers", capability: "permits_hse_review", register_key: "permits_hse", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "registers", capability: "warehouse_review", register_key: "warehouse", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "registers", capability: "quality_review", register_key: "quality", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "registers", capability: "change_control_review", register_key: "change_control", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "registers", capability: "readiness_handover_review", register_key: "readiness_handover", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "registers", capability: "issues_review", register_key: "issues", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "registers", capability: "risks_review", register_key: "risks", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "registers", capability: "as_built_review", register_key: "as_built", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "registers", capability: "meetings_review", register_key: "meetings", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "registers", capability: "dismantle_review", register_key: "dismantle", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
+  // Fleet/custody: two separate entries, sections 3.20 and 3.21 (the +2 beside the 16).
+  { layer: "registers", capability: "car_dispatcher_review", register_key: "car_dispatcher", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "registers", capability: "financial_advances_review", register_key: "financial_advances", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "mobile_connect", capability: "connect_ask", register_key: null, output: "draft", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "support", capability: "support_draft", register_key: null, output: "draft", role_scope: "internal_only", can_execute: false, approval: "human" },
 ] as const;
 
 /** Layer x capability x role gate over the registry above: external roles are
@@ -613,6 +638,41 @@ export function capabilityRegistryRefusal(
   if (!entry) return `AI capability ${layer}/${capability} is not in the capability registry`;
   if (!roles?.length) return "AI capability requires an internal role (fail-closed)";
   return null;
+}
+
+/** Which registered capability one Ask request runs under, from its validated
+ * context envelope alone (the client grants nothing: the pair is then checked
+ * against the registry and the server-resolved roles by
+ * capabilityRegistryRefusal). A named register_key maps to that register's own
+ * review entry -- an unlisted key maps to a capability that is not registered
+ * and is refused fail-closed, never to a generic register entry. The register
+ * surface without a register_key likewise has no registered capability. Known
+ * non-register surfaces map to their layer's entry; an unknown surface maps to
+ * no registered pair at all. No context is the global Ask draft. */
+export function askCapabilityForContext(
+  context?: { surface?: string | null; filters?: { register_key?: unknown } | null } | null,
+): { layer: string; capability: string } {
+  const registerKey = context?.filters?.register_key;
+  if (typeof registerKey === "string" && registerKey.trim())
+    return { layer: "registers", capability: `${registerKey.trim()}_review` };
+  switch (context?.surface ?? "global") {
+    case "global": case "record": case "task": case "document": case "company":
+      return { layer: "project", capability: "project_draft" };
+    case "warehouse":
+      return { layer: "registers", capability: "warehouse_review" };
+    case "dashboard":
+      return { layer: "pmo", capability: "portfolio_evaluation" };
+    case "report":
+      return { layer: "steering", capability: "steering_report_audit" };
+    case "connect": case "mobile":
+      return { layer: "mobile_connect", capability: "connect_ask" };
+    case "register":
+      // No register_key named: no registered capability covers a generic
+      // register review, so the gate refuses this fail-closed.
+      return { layer: "registers", capability: "register_review" };
+    default:
+      return { layer: "unknown", capability: "unknown" };
+  }
 }
 
 /** Upload sniff (SEC-05): the decoded bytes must really be the declared image type. */

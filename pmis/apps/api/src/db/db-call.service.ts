@@ -278,12 +278,15 @@ export async function askProjectRecordKeys(
  * the session already proved. Every Ask door runs this FIRST -- before
  * queueing, clarification, deterministic engines, record reads or model
  * calls -- so a contractor/vendor/guest never reaches any of them.
- * Fail-closed: a caller with no resolvable actor is refused.
+ * Fail-closed: a caller with no resolvable actor is refused. Returns the
+ * server-resolved active role codes so the caller can run the AI capability
+ * registry gate (layer x capability x role) on the same resolution, with no
+ * second role query and never a role taken from the request body.
  */
 export async function assertAskCallerInternal(
   tx: AskProjectQueryTx,
   auth: AuthContext,
-): Promise<void> {
+): Promise<string[]> {
   if (auth.state?.guest || auth.state?.externalGuest) assertAskInternalCaller(['guest_access']);
   const rows = await tx.$queryRaw<{ roles: string[] | null; actor: string | null }[]>(Prisma.sql`
     SELECT public.app_actor()::text AS actor,
@@ -292,7 +295,9 @@ export async function assertAskCallerInternal(
         WHERE a.user_id = public.app_actor() AND a.valid_from <= now()
           AND (a.valid_to IS NULL OR a.valid_to > now()) ORDER BY 1) AS roles`);
   if (!rows[0]?.actor) assertAskInternalCaller(['external']);
-  assertAskInternalCaller(rows[0]?.roles ?? []);
+  const roles = rows[0]?.roles ?? [];
+  assertAskInternalCaller(roles);
+  return roles;
 }
 
 /**
