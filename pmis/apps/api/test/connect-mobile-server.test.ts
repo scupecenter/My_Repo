@@ -259,8 +259,8 @@ describe('connect mobile server (9732)', () => {
 
   // The sync door admits only a principal the server resolves to a
   // mobile role interface (items 105, 113); actor a's setup role is not
-  // one, so sync tests grant the field role for their duration and end
-  // the assignment after, whatever happens.
+  // one, so sync tests grant the field role for their duration and
+  // delete the assignment after, whatever happens.
   async function grantFieldRole(userId: string): Promise<string> {
     let siteRole = await db.query(
       `SELECT id FROM roles WHERE code = 'SITE_ENG' ORDER BY id LIMIT 1`);
@@ -279,8 +279,11 @@ describe('connect mobile server (9732)', () => {
   }
 
   async function endAssignment(assignmentId: string): Promise<void> {
+    // Delete, not end-date: seed-role-presets counts every assignment row
+    // of the seeded roles, so an ended SITE_ENG row left behind fails it
+    // (4 rows) whenever this file runs first on the shared database.
     await db.query(
-      `UPDATE user_role_assignments SET valid_to = now() WHERE id = $1`,
+      `DELETE FROM user_role_assignments WHERE id = $1`,
       [assignmentId]);
   }
 
@@ -345,8 +348,10 @@ describe('connect mobile server (9732)', () => {
       expect(fieldRead.body.interfaces.contractor).toBeUndefined();
       expect(JSON.stringify(fieldRead.body)).not.toContain('steering_committee');
     } finally {
+      // Delete, not end-date: see endAssignment (seed-role-presets counts
+      // every assignment row of the seeded roles).
       await db.query(
-        `UPDATE user_role_assignments SET valid_to = now() WHERE id = $1`,
+        `DELETE FROM user_role_assignments WHERE id = $1`,
         [assignmentId]);
     }
     // A System Admin with no narrower role is decided to executive and
