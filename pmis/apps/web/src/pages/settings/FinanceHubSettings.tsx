@@ -76,6 +76,12 @@ export function FinanceHubSettings() {
         </label>
         <p className="text-xs text-mute">{t('fhs.block_payment_hint')}</p>
         <FieldErr errs={errs} path="/sections/finance_hub/block_payment" />
+        <label className="flex items-center gap-2 text-sm" title={t('fhs.om_fac_retention_hint')}>
+          <input type="checkbox" disabled={!can} data-testid="fh-om-fac-retention" checked={v.om_fac_retention === true} onChange={(e) => setF({ ...v, om_fac_retention: e.target.checked })}  {...fieldAria(errs, '/sections/finance_hub/om_fac_retention')} />
+          {t('fhs.om_fac_retention')}
+        </label>
+        <p className="text-xs text-mute">{t('fhs.om_fac_retention_hint')}</p>
+        <FieldErr errs={errs} path="/sections/finance_hub/om_fac_retention" />
       </section>
       {q.data.updated_by && <p className="text-xs text-mute">{t('tstd.settings_updated', { name: q.data.updated_by.display_name, at: q.data.updated_at ?? '' })}</p>}
       {can ? (

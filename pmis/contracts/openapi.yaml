@@ -4,6 +4,7 @@ info:
   version: 0.15.999997
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.999727 (2026-12-26, migration 999727, mirror `db/sql/999727_om_fac_retention_final_account.sql`): O&M 7/8 over the existing tables/registers, no parallel table, register, engine or permission; info.version stays 0.15.999997. pmo_contracts gains contract_role (delivery/om/supply/other), cost_class (CAPEX/OPEX; delivery/supply default CAPEX, om default OPEX), retention_pct, fac_ref/fac_date, bond fields, final-account fields and om_contract_id. A retention release / final account is an Invoices record (invoice_kind RetentionRelease/FinalAccount) carrying contract_id + fac_ref/fac_date/cost_class, emitted deduped as finance/fac_retention_release / finance/fac_final_account through automation_emit_event; a DLP fault (warranty_dlp claim + contract_id, corrective work order + dlp_contract_id) routes to the executing contractor; warehouse_serials gains lifecycle_state, replaced_by_serial_id and capitalization fields. Optional from Settings: finance_hub.om_fac_retention (default OFF, fields inert); when ON, an O&M contract releasing alone, a delivery contract closing without an O&M contract, a release before FAC or above the retention held, a DLP fault routed away from the executing contractor, a final account before FAC/bond settlement and a broken serial lifecycle are refused 422 and roll back. New GET /finance-hub/om-fac-retention (derived, read only, Invoices visibility; summary null when not viewable). can_execute hard false.
     - 0.15.999997 (2026-12-25, migration 999997, mirror `db/sql/999997_payment_milestone_po_ipc.sql`): Payment Milestone linked to contract/PO/IPC over the existing Invoices register and the one Outbox, no new table, register, engine or permission. A tranche carries `milestone_code`, the existing order `procurement_record_id`, optional `contract_id` (pmo_contracts) and `payment_milestone_pct`; an IPC is the same record with `invoice_kind` IPC and `ipc_no`, emitted deduped as `finance/payment_milestone_ipc` through `automation_emit_event`. Optional from Settings: `finance_hub.payment_milestones` (default OFF, fields inert); when ON, saving a tranche with an unknown milestone (published workflow version), unknown order/contract, percent outside (0,100] or cumulative tranches over 100% for the milestone on the order is refused 422 and rolls back. New `GET /finance-hub/payment-milestones` (derived, read only, Invoices visibility; rows null when not viewable). The milestone weight counts computationally (`earned_weight_pct`) only while `finance_hub.payment_milestone_weight_computational` is ON; OFF it stays display only (10030) and task-weight progress math is unchanged. Folded from duplicate #4451: WBS-milestone payment leg (payment columns + CHECK, validate/transition doors requiring valid PO + approved IPC covering amount + independent approval, weighted progress null while unconfigured, CPM/predecessor/task auto-date), can_execute hard false.
     - 0.15.999685 (2026-12-25, migration 999685, mirror `db/sql/999685_qr_labels.sql`, Master item 178, decision 601): QR labels over sites, warehouse lots/serials, tools_equipment, vehicles (car_dispatcher) and the as_built/deliverables registers, off by default (`qr.labels`, enabled=false, entities, label_size, include_name, allow_offline_scan_cache; Settings > Registers > QR labels, System Admin, reason, step-up, If-Match, audited). One active label per entity with an opaque non-sequential token, auto-generated, rotate/revoke immediate, scan log + audit + Outbox (source qr_labels, identifiers only, never the token). New paths: `GET /qr-labels`, `GET`/`PUT /settings/qr-labels`, `POST /qr-labels/ensure`, `POST /qr-labels/print-batch` (sheet/PDF/thermal_58/thermal_80), `POST /qr-labels/resolve`, `POST /qr-labels/{id}/rotate`, `POST /qr-labels/{id}/revoke`, `GET /qr-labels/{id}/scans`. Resolve grants nothing by itself: signed-in actor, matching project_id, project membership and the entity module right decide in the database (FORCE RLS, definer doors only); denied/revoked/unknown answer one uniform 403 with no name. Price and sensitive fields are never printed. New permission screen `qr.labels`; info.version stays 0.15.999711. Additive.
     - 0.15.99950 (2026-12-24, migration 99950, mirror `db/sql/99950_project_board_steering.sql`): optional Project Board over the one steering_committees table, no parallel module/table/route. scope_kind global/portfolio/project/party with project_id and parent_committee_id, indexes, scope consistency and cycle prevention; member roles widened with executive/senior_user/senior_supplier beside the seven original roles, members chosen by user_id only, at least one active executive before a board is enabled. Settings governance.project_board_enabled=false, governance.project_board_default_escalation_policy and governance.project_board_required_for_high_value=false through the one settings engine (where-used, audit, step-up, rollback to default), linked to governance.authority_matrix tolerance. Relations through entity_kinds/link_types/record_links for EntityRelatedService and Impact; six project_board_* events through the one automation_emit_event Outbox with echo guard; four escalation rules; optional Zero-Code template, PMO Command Center badge and proposal-only Copilot template; board hidden while off. PUT /steering-committee gains project_id and parent_committee_id; GET /steering-committee gains the project_board section. Additive.
@@ -22017,6 +22018,20 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/FinancePaymentMilestones'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /finance-hub/om-fac-retention:
+    get:
+      tags: [finance]
+      operationId: getFinanceOmFacRetention
+      summary: O&M FAC retention, CAPEX/OPEX, bonds, final account and DLP routing (0.15.999727)
+      description: Derived and read only over pmo_contracts (contract_role/cost_class), the Invoices register (RetentionRelease records, its visibility; summary null when not viewable), warehouse_serials capitalization and warranty_dlp claims. The link itself is optional from Settings (finance_hub.om_fac_retention, default off).
+      responses:
+        '200':
+          description: The O&M FAC retention summary.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FinanceOmFacRetention'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
   /finance-hub/summary:
@@ -74301,6 +74316,18 @@ components:
         auto_renewal: {type: boolean}
         renewal_notice_days: {type: integer, minimum: 1, maximum: 365}
         renewal_terms: {type: string, minLength: 1, maxLength: 2000}
+        contract_role: {type: string, enum: [delivery, om, supply, other], description: '0.15.999727 (O&M 7/8), default delivery.'}
+        cost_class: {type: string, enum: [capex, opex]}
+        retention_pct: {type: number, minimum: 0, maximum: 100}
+        fac_ref: {type: string, maxLength: 120}
+        fac_date: {type: string, format: date}
+        bond_kind: {type: string, enum: [performance, advance_payment, retention, other]}
+        bond_amount: {type: number, minimum: 0}
+        bond_expiry_date: {type: string, format: date}
+        bond_released_date: {type: string, format: date}
+        final_account_amount: {type: number, minimum: 0}
+        final_account_date: {type: string, format: date}
+        om_contract_id: {type: string, format: uuid}
     ContractDetail:
       description: '0.15.9636. One contract with resolved links, amendments and append-only history.'
       type: object
@@ -74350,6 +74377,18 @@ components:
         days_to_renewal: {type: [integer, 'null']}
         created_at: {type: string, format: date-time}
         updated_at: {type: string, format: date-time}
+        contract_role: {type: string, enum: [delivery, om, supply, other], description: '0.15.999727 (O&M 7/8).'}
+        cost_class: {type: [string, 'null'], enum: [capex, opex, null]}
+        retention_pct: {type: [number, 'null']}
+        fac_ref: {type: [string, 'null']}
+        fac_date: {type: [string, 'null'], format: date}
+        bond_kind: {type: [string, 'null'], enum: [performance, advance_payment, retention, other, null]}
+        bond_amount: {type: [number, 'null']}
+        bond_expiry_date: {type: [string, 'null'], format: date}
+        bond_released_date: {type: [string, 'null'], format: date}
+        final_account_amount: {type: [number, 'null']}
+        final_account_date: {type: [string, 'null'], format: date}
+        om_contract_id: {type: [string, 'null'], format: uuid}
     ContractExpiryAlerts:
       type: object
       required: [items, settings]
@@ -74425,6 +74464,18 @@ components:
         days_to_renewal: {type: [integer, 'null']}
         created_at: {type: string, format: date-time}
         updated_at: {type: string, format: date-time}
+        contract_role: {type: string, enum: [delivery, om, supply, other], description: '0.15.999727 (O&M 7/8).'}
+        cost_class: {type: [string, 'null'], enum: [capex, opex, null]}
+        retention_pct: {type: [number, 'null']}
+        fac_ref: {type: [string, 'null']}
+        fac_date: {type: [string, 'null'], format: date}
+        bond_kind: {type: [string, 'null'], enum: [performance, advance_payment, retention, other, null]}
+        bond_amount: {type: [number, 'null']}
+        bond_expiry_date: {type: [string, 'null'], format: date}
+        bond_released_date: {type: [string, 'null'], format: date}
+        final_account_amount: {type: [number, 'null']}
+        final_account_date: {type: [string, 'null'], format: date}
+        om_contract_id: {type: [string, 'null'], format: uuid}
     ContractReasonInput:
       type: object
       additionalProperties: false
@@ -74455,6 +74506,18 @@ components:
         auto_renewal: {type: boolean}
         renewal_notice_days: {type: [integer, 'null'], minimum: 1, maximum: 365}
         renewal_terms: {type: [string, 'null'], maxLength: 2000}
+        contract_role: {type: string, enum: [delivery, om, supply, other], description: '0.15.999727 (O&M 7/8).'}
+        cost_class: {type: [string, 'null'], enum: [capex, opex, null]}
+        retention_pct: {type: [number, 'null']}
+        fac_ref: {type: [string, 'null']}
+        fac_date: {type: [string, 'null'], format: date}
+        bond_kind: {type: [string, 'null'], enum: [performance, advance_payment, retention, other, null]}
+        bond_amount: {type: [number, 'null']}
+        bond_expiry_date: {type: [string, 'null'], format: date}
+        bond_released_date: {type: [string, 'null'], format: date}
+        final_account_amount: {type: [number, 'null']}
+        final_account_date: {type: [string, 'null'], format: date}
+        om_contract_id: {type: [string, 'null'], format: uuid}
     ReadyReportLibrary:
       type: object
       required: [groups, items]
@@ -85643,6 +85706,36 @@ components:
         aging_days: { type: array, minItems: 2, maxItems: 6, items: { type: integer, minimum: 1, maximum: 365 } }
         match_tolerance_pct: { type: number, minimum: 0, maximum: 100, description: '0.15.1065 (GR-7): the tolerance of the 3-way match, in percent.' }
         block_payment: { type: boolean, description: '0.15.1065 (GR-7): default false, the match only warns. When true, saving an invoice as Paid is refused (422 `payment_blocked`) while the 3-way match flags its order.' }
+        om_fac_retention: { type: boolean, description: '0.15.999727 (O&M 7/8): default false, FAC/retention fields inert. When true, retention releases only against the delivery contract FAC (O&M never releases alone, delivery never closes without O&M), DLP faults route to the executing contractor, and bonds/final account settle after FAC.' }
+    FinanceOmFacRetention:
+      type: object
+      description: 0.15.999727. O&M FAC retention release, CAPEX/OPEX, bonds, final account, capitalized assets and DLP routing; derived, read only. Summary is null when the caller cannot view the Invoices register.
+      required: [enabled, currency, summary]
+      properties:
+        enabled: { type: boolean, description: 'finance_hub.om_fac_retention of ui.features (default false, fields inert).' }
+        currency: { type: string }
+        summary:
+          oneOf:
+          - type: 'null'
+          - type: object
+            required: [contracts, delivery_contracts, om_contracts, capex_value, opex_value, retention_held, retention_released, retention_remaining, bonds_held, bonds_released, final_accounts, final_account_value, capitalized_assets, capitalized_value, dlp_open_faults, dlp_routed_to_executing]
+            properties:
+              contracts: { type: integer }
+              delivery_contracts: { type: integer }
+              om_contracts: { type: integer }
+              capex_value: { type: number }
+              opex_value: { type: number }
+              retention_held: { type: number }
+              retention_released: { type: number }
+              retention_remaining: { type: number }
+              bonds_held: { type: number }
+              bonds_released: { type: number }
+              final_accounts: { type: integer }
+              final_account_value: { type: number }
+              capitalized_assets: { type: integer }
+              capitalized_value: { type: number }
+              dlp_open_faults: { type: integer }
+              dlp_routed_to_executing: { type: integer }
     FinancePaymentMilestones:
       type: object
       description: 0.15.999997. Payment Milestone linked to contract/PO/IPC; derived, read only. Rows are null when the caller cannot view the Invoices register.

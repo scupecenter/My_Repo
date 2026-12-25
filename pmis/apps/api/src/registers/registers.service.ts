@@ -240,10 +240,17 @@ export class RegistersService {
 
   /** GR-7: an invoice saved as Paid is refused while the payment switch is on and the 3-way match flags its order (the save is rolled back with the request). */
   private async paymentGuard(key: string, rec: Record<string, unknown>): Promise<void> {
+    // 999727 (O&M 7/8): a DLP fault (warranty_dlp claim / its corrective work
+    // order) routes to the executing contractor while its Settings switch is
+    // on (off: inert); a refusal rolls the save back.
+    await this.finance.assertDlpRouting(key, rec);
     if (key !== 'invoices') return;
     // 999997: a payment-milestone/IPC tranche is validated and emitted to the Outbox
     // while its Settings switch is on (off: inert); a refusal rolls the save back.
     await this.finance.assertPaymentMilestoneLink(rec);
+    // 999727: a FAC retention release / final account is validated against the
+    // delivery contract and emitted to the Outbox while its switch is on.
+    await this.finance.assertOmFacRetention(rec);
     const d = (rec.data ?? {}) as Record<string, unknown>;
     if (d.invoice_state !== 'Paid') return;
     await this.finance.assertPaymentAllowed(typeof d.procurement_record_id === 'string' ? d.procurement_record_id : null);

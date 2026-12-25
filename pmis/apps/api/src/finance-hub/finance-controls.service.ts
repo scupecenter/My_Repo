@@ -10,6 +10,11 @@ import {
   paymentMilestoneShapeErrors, summarizePaymentMilestones,
 } from './payment-milestone.rules';
 import type { PaymentMilestoneRow } from './payment-milestone.rules';
+import {
+  cumulativeRetentionError, dlpRoutingErrors, facContractErrors, facReleaseLink,
+  facReleaseShapeErrors, isFacRelease, omFacSettings, retentionHeld, summarizeOmFac,
+} from './om-fac-retention.rules';
+import type { OmFacSummary } from './om-fac-retention.rules';
 
 interface MatchRow {
   order_id: string; po_wo_no: string | null; ordered_qty: number; received_qty: number | null; ordered_value: number; received_value: number | null; invoiced: number | null;
@@ -261,6 +266,204 @@ export class FinanceControlsService {
         approved: r.approved, is_ipc: r.is_ipc,
         weight_value: r.weight_value == null ? null : Number(r.weight_value),
       })), cfg),
+    };
+  }
+
+  private async omFacCfg() {
+    const s = (await this.db.tx.$queryRaw<{ s: Record<string, unknown> | null }[]>(
+      Prisma.sql`SELECT ui_features_json() -> 'sections' -> 'finance_hub' AS s`))[0]?.s ?? null;
+    return omFacSettings(s);
+  }
+
+  private async omContract(contractId: string) {
+    return (await this.db.tx.$queryRaw<{
+      role: string | null; cost_class: string | null; contract_value: string;
+      retention_pct: string | null; fac_ref: string | null; fac_date: string | null;
+      bond_amount: string | null; bond_released_date: string | null;
+      final_account_amount: string | null; final_account_date: string | null;
+      contractor_record_id: string | null;
+    }[]>(Prisma.sql`
+      SELECT c.contract_role AS role, c.cost_class, c.contract_value::text AS contract_value,
+             c.retention_pct::text AS retention_pct, c.fac_ref, c.fac_date::text AS fac_date,
+             c.bond_amount::text AS bond_amount, c.bond_released_date::text AS bond_released_date,
+             c.final_account_amount::text AS final_account_amount,
+             c.final_account_date::text AS final_account_date,
+             c.contractor_record_id::text AS contractor_record_id
+        FROM public.pmo_contracts c WHERE c.id::text = ${contractId}`))[0];
+  }
+
+  /**
+   * O&M 7/8 (999727), optional from Settings (finance_hub.om_fac_retention,
+   * default OFF: fields inert, nothing validated or emitted). When ON, a saved
+   * invoice that claims a FAC retention release / final account
+   * (invoice_kind RetentionRelease / FinalAccount, the #4452 pattern over the
+   * existing Invoices register) is refused with 422 -- the save rolls back --
+   * unless it links to a delivery contract (contract_role delivery; an O&M
+   * contract never releases alone), names that contract's recorded FAC,
+   * follows its CAPEX/OPEX class, stays within the retention held
+   * (retention_pct of contract value, cumulative), and, for a final account,
+   * settles after the bond is released. A valid release emits one deduped
+   * event through the existing automation_emit_event Outbox; no parallel
+   * table, register or engine.
+   */
+  async assertOmFacRetention(rec: Record<string, unknown>): Promise<void> {
+    const cfg = await this.omFacCfg();
+    if (!cfg.enabled) return;
+    const data = (rec.data ?? {}) as Record<string, unknown>;
+    const link = facReleaseLink(data);
+    if (!isFacRelease(link)) return;
+    const errors = facReleaseShapeErrors(link);
+    if (errors.length) throw problems.validation(errors);
+    const contract = await this.omContract(link.contractId as string);
+    if (!contract) throw problems.validation([{ path: '/data/contract_id', code: 'fac_unknown_contract', message: 'The linked contract does not exist.' }]);
+    const held = retentionHeld(Number(contract.contract_value),
+      contract.retention_pct == null ? null : Number(contract.retention_pct));
+    const contractErrors = facContractErrors(link, {
+      role: contract.role, costClass: contract.cost_class,
+      contractValue: Number(contract.contract_value),
+      retentionPct: contract.retention_pct == null ? null : Number(contract.retention_pct),
+      facRef: contract.fac_ref, facDate: contract.fac_date,
+      bondAmount: contract.bond_amount == null ? null : Number(contract.bond_amount),
+      bondReleasedDate: contract.bond_released_date,
+      finalAccountAmount: contract.final_account_amount == null ? null : Number(contract.final_account_amount),
+      finalAccountDate: contract.final_account_date,
+    });
+    if (contractErrors.length) throw problems.validation(contractErrors);
+    if (link.kind === 'RetentionRelease' && !link.cancelled) {
+      const iv = await regionVisibility(this.access, 'invoices', 'r');
+      if (iv === null) throw problems.validation([{ path: '/data/amount', code: 'retention_unverifiable', message: 'The cumulative retention release cannot be verified without view access to the Invoices register.' }]);
+      const others = (await this.db.tx.$queryRaw<{ total: string }[]>(Prisma.sql`
+        SELECT coalesce(sum(CASE WHEN r.data ->> 'amount' ~ '^[0-9]+([.][0-9]+)?$'
+                                 THEN (r.data ->> 'amount')::numeric ELSE 0 END), 0)::text AS total
+          FROM public.register_records r
+         WHERE r.register_key = 'invoices' AND ${iv} AND r.entity_id::text <> ${String(rec.entity_id ?? '')}
+           AND r.data ->> 'invoice_kind' = 'RetentionRelease'
+           AND r.data ->> 'contract_id' = ${link.contractId}
+           AND coalesce(r.data ->> 'invoice_state', '') <> 'Cancelled'
+           AND NOT EXISTS (SELECT 1 FROM public.register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no)`))[0];
+      const over = cumulativeRetentionError(link, Number(others?.total ?? 0), held);
+      if (over) throw problems.validation([over]);
+    }
+    if (link.cancelled) return;
+    const subject = {
+      invoice_entity_id: rec.entity_id ?? null, invoice_id: rec.id ?? null,
+      invoice_kind: link.kind, contract_id: link.contractId,
+      contract_role: contract.role, fac_ref: link.facRef, fac_date: link.facDate,
+      cost_class: link.costClass, amount: link.amount,
+      retention_held: held, invoice_state: data.invoice_state ?? null,
+    };
+    await this.db.tx.$queryRaw(Prisma.sql`
+      SELECT public.automation_emit_event('finance',
+        ${link.kind === 'FinalAccount' ? 'fac_final_account' : 'fac_retention_release'}::text,
+        ${JSON.stringify(subject)}::jsonb,
+        ${`om-fac:${String(rec.entity_id ?? rec.id ?? '')}:v${String(rec.version_no ?? 1)}`}::text) AS j`);
+  }
+
+  /**
+   * O&M 7/8 (999727): DLP fault routing, same Settings switch. A warranty_dlp
+   * claim Raised/Accepted links to its delivery contract and carries that
+   * contract's executing contractor (never O&M); a corrective work order
+   * opened from a warranty claim (source_register warranty_dlp, the 999999
+   * register effect) or naming dlp_contract_id carries the same executing
+   * contractor. Refusal is 422 and rolls the save back.
+   */
+  async assertDlpRouting(key: string, rec: Record<string, unknown>): Promise<void> {
+    if (key !== 'warranty_dlp' && key !== 'corrective_work_orders') return;
+    const cfg = await this.omFacCfg();
+    if (!cfg.enabled) return;
+    const data = (rec.data ?? {}) as Record<string, unknown>;
+    const text = (v: unknown): string | null =>
+      typeof v === 'string' && v.trim() !== '' ? v.trim() : null;
+    if (key === 'warranty_dlp') {
+      const claimStatus = text(data.claim_status);
+      if (claimStatus !== 'Raised' && claimStatus !== 'Accepted') return;
+      const contractId = text(data.contract_id);
+      const contract = contractId ? await this.omContract(contractId) : undefined;
+      const errors = dlpRoutingErrors({
+        claimStatus,
+        contractorRecordId: text(data.contractor_record_id),
+        contractRole: contract?.role ?? null,
+        executingContractorId: contract?.contractor_record_id ?? null,
+        hasContract: contract !== undefined,
+      });
+      if (errors.length) throw problems.validation(errors);
+      return;
+    }
+    const fromWarranty = data.source_register === 'warranty_dlp';
+    const contractId = text(data.dlp_contract_id);
+    if (!fromWarranty && contractId === null) return;
+    if (contractId === null) {
+      throw problems.validation([{ path: '/data/dlp_contract_id', code: 'dlp_contract_required', message: 'A corrective work order from a DLP fault names its delivery contract (dlp_contract_id) so it routes to the executing contractor.' }]);
+    }
+    const contract = await this.omContract(contractId);
+    const errors = dlpRoutingErrors({
+      claimStatus: 'Raised',
+      contractorRecordId: text(data.contractor_record_id),
+      contractRole: contract?.role ?? null,
+      executingContractorId: contract?.contractor_record_id ?? null,
+      hasContract: contract !== undefined,
+    });
+    if (errors.length) throw problems.validation(errors);
+  }
+
+  /**
+   * The O&M FAC summary (999727), derived and read only: CAPEX/OPEX contract
+   * value by contract_role/cost_class, retention held/released/remaining
+   * against FAC, bonds held/released, final accounts, capitalized
+   * warehouse_serials assets and open DLP faults routed to the executing
+   * contractor. Null summary when the caller cannot view invoices.
+   */
+  async omFacSummary(): Promise<{ enabled: boolean; currency: string; summary: OmFacSummary | null }> {
+    const cfg = await this.omFacCfg();
+    const iv = await regionVisibility(this.access, 'invoices', 'r');
+    if (iv === null) return { enabled: cfg.enabled, currency: 'LYD', summary: null };
+    const contracts = await this.db.tx.$queryRaw<{
+      role: string | null; cost_class: string | null; contract_value: string;
+      retention_pct: string | null; bond_amount: string | null; bond_released: boolean;
+      fac_recorded: boolean; final_account_amount: string | null;
+    }[]>(Prisma.sql`
+      SELECT c.contract_role AS role, c.cost_class, c.contract_value::text AS contract_value,
+             c.retention_pct::text AS retention_pct, c.bond_amount::text AS bond_amount,
+             c.bond_released_date IS NOT NULL AS bond_released,
+             c.fac_date IS NOT NULL AS fac_recorded,
+             c.final_account_amount::text AS final_account_amount
+        FROM public.pmo_contracts c WHERE c.state <> 'terminated'`);
+    const released = (await this.db.tx.$queryRaw<{ total: string }[]>(Prisma.sql`
+      SELECT coalesce(sum(CASE WHEN r.data ->> 'amount' ~ '^[0-9]+([.][0-9]+)?$'
+                               THEN (r.data ->> 'amount')::numeric ELSE 0 END), 0)::text AS total
+        FROM public.register_records r
+       WHERE r.register_key = 'invoices' AND ${iv}
+         AND r.data ->> 'invoice_kind' = 'RetentionRelease'
+         AND coalesce(r.data ->> 'invoice_state', '') <> 'Cancelled'
+         AND NOT EXISTS (SELECT 1 FROM public.register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no)`))[0];
+    const assets = (await this.db.tx.$queryRaw<{ n: number; total: string }[]>(Prisma.sql`
+      SELECT count(*)::int AS n, coalesce(sum(capitalized_value), 0)::text AS total
+        FROM public.warehouse_serials WHERE capitalized_at IS NOT NULL`))[0];
+    const dlp = (await this.db.tx.$queryRaw<{ open: number; routed: number }[]>(Prisma.sql`
+      SELECT count(*)::int AS open,
+             count(*) FILTER (WHERE EXISTS (
+               SELECT 1 FROM public.pmo_contracts c
+                WHERE c.id::text = r.data ->> 'contract_id' AND c.contract_role = 'delivery'
+                  AND c.contractor_record_id::text = r.data ->> 'contractor_record_id'))::int AS routed
+        FROM public.register_records r
+       WHERE r.register_key = 'warranty_dlp' AND r.is_current AND r.state <> 'voided'
+         AND r.data ->> 'claim_status' IN ('Raised', 'Accepted')`))[0];
+    return {
+      enabled: cfg.enabled, currency: 'LYD',
+      summary: summarizeOmFac({
+        contracts: contracts.map((c) => ({
+          role: c.role, cost_class: c.cost_class, contract_value: Number(c.contract_value),
+          retention_pct: c.retention_pct == null ? null : Number(c.retention_pct),
+          bond_amount: c.bond_amount == null ? null : Number(c.bond_amount),
+          bond_released: c.bond_released, fac_recorded: c.fac_recorded,
+          final_account_amount: c.final_account_amount == null ? null : Number(c.final_account_amount),
+        })),
+        retentionReleased: Number(released?.total ?? 0),
+        capitalizedAssets: assets?.n ?? 0,
+        capitalizedValue: Number(assets?.total ?? 0),
+        dlpOpenFaults: dlp?.open ?? 0,
+        dlpRoutedToExecuting: dlp?.routed ?? 0,
+      }),
     };
   }
 }
