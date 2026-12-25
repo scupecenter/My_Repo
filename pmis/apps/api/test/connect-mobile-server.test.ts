@@ -4,7 +4,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startApp, superDb, TEST_TOTP_ENC_KEY } from './helpers';
 import { G } from './reg-helpers';
-import { Actor, actor, plainAdmin } from './wf-helpers';
+import { Actor, actor, addAssignment, plainAdmin } from './wf-helpers';
 import { MobilePushService } from '../src/connect-mobile/mobile-push.service';
 import { ConnectMobileService } from '../src/connect-mobile/connect-mobile.service';
 import {
@@ -280,16 +280,55 @@ describe('connect mobile server (9732)', () => {
         },
       },
     });
+    // The server decides the employee's interface from the active role
+    // assignments it reads itself (items 105, 113). Actor a holds no
+    // mobile role yet: no interface, and no interface configuration at
+    // all -- higher-role data is refused, not hidden by the shell.
     const read = await a.api.call('get', '/connect-mobile/interface');
     expect(read.status).toBe(200);
     expect(read.body.enabled).toBe(true);
-    expect(read.body.interfaces.field.enabled).toBe(true);
-    expect(read.body.interfaces.executive.startRoute).toBe('/dashboard');
-    expect(read.body.interfaces.contractor.enabled).toBe(false);
-    // Staff assignments resolve in the shell; the server projection
-    // itself is unlocked and widens nobody (items 105, 113).
     expect(read.body.interface).toBeNull();
+    expect(read.body.interfaces).toEqual({});
     expect(read.body.locked).toBe(false);
+    // Grant a the field role: the server now decides field_internal
+    // and answers with the field configuration only, even though the
+    // executive interface is enabled in settings.
+    let siteRole = await db.query(
+      `SELECT id FROM roles WHERE code = 'SITE_ENG' ORDER BY id LIMIT 1`);
+    if (!siteRole.rows[0]) {
+      siteRole = await db.query(
+        `INSERT INTO roles (code, name_en, can_hold_matrix_levels)
+         VALUES ('SITE_ENG', 'SITE_ENG', true) RETURNING id`);
+    }
+    const assignmentId = await addAssignment(db, a.user.id, {
+      roleId: siteRole.rows[0].id as string,
+      level: 'entry',
+      regions: [5],
+      modules: null,
+      grants: G('sites', 'view'),
+    });
+    try {
+      const fieldRead = await a.api.call('get', '/connect-mobile/interface');
+      expect(fieldRead.status).toBe(200);
+      expect(fieldRead.body.interface).toBe('field_internal');
+      expect(Object.keys(fieldRead.body.interfaces)).toEqual(['field']);
+      expect(fieldRead.body.interfaces.field.enabled).toBe(true);
+      expect(fieldRead.body.interfaces.executive).toBeUndefined();
+      expect(fieldRead.body.interfaces.reviewer).toBeUndefined();
+      expect(fieldRead.body.interfaces.contractor).toBeUndefined();
+      expect(JSON.stringify(fieldRead.body)).not.toContain('steering_committee');
+    } finally {
+      await db.query(
+        `UPDATE user_role_assignments SET valid_to = now() WHERE id = $1`,
+        [assignmentId]);
+    }
+    // A System Admin with no narrower role is decided to executive and
+    // receives that configuration only.
+    const adminRead = await admin.api.call('get', '/connect-mobile/interface');
+    expect(adminRead.status).toBe(200);
+    expect(adminRead.body.interface).toBe('executive');
+    expect(Object.keys(adminRead.body.interfaces)).toEqual(['executive']);
+    expect(adminRead.body.interfaces.executive.startRoute).toBe('/dashboard');
     // The narrow projection never carries release/signing/push-key metadata.
     expect(JSON.stringify(read.body)).not.toContain('signing');
     expect(JSON.stringify(read.body)).not.toContain('keystore');

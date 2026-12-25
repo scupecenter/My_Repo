@@ -127,6 +127,42 @@ describe('mobile role matrix', () => {
     expect(mobileRoleCandidates(fieldExec)).toEqual(['field', 'executive']);
   });
 
+  it('the server decision binds the shell: no wider interface, null means none', () => {
+    // Every interface enabled in settings, yet a field employee the
+    // server decided to field_internal never resolves executive, and a
+    // server null (no mobile role) resolves nothing at all.
+    expect(
+      resolveMobileInterface({
+        person: fieldPerson, settings: allOn(), surface: true,
+        serverInterface: 'field_internal',
+      })?.role,
+    ).toBe('field');
+    expect(
+      resolveMobileInterface({
+        person: executivePerson, settings: allOn(), surface: true,
+        serverInterface: 'field_internal',
+      })?.role,
+    ).toBe('field');
+    expect(
+      resolveMobileInterface({
+        person: executivePerson, settings: allOn(), surface: true,
+        serverInterface: null,
+      }),
+    ).toBeNull();
+    expect(
+      resolveMobileInterface({
+        person: executivePerson, settings: allOn(), surface: true,
+        serverInterface: 'not_a_role',
+      }),
+    ).toBeNull();
+    expect(
+      resolveMobileInterface({
+        person: executivePerson, settings: allOn(), surface: true,
+        serverInterface: 'executive',
+      })?.role,
+    ).toBe('executive');
+  });
+
   it('interfaces are off until enabled, and the desktop surface never resolves one', () => {
     expect(resolveMobileInterface({ person: fieldPerson, settings: settings(), surface: true })).toBeNull();
     expect(resolveMobileInterface({ person: fieldPerson, settings: allOn(), surface: false })).toBeNull();

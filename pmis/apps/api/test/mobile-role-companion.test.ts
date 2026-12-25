@@ -5,7 +5,7 @@ import {
   authorizeExecutiveDecision,
   authorizeMobileRecord,
   interfaceForPrincipal,
-  narrowInterfacesForExternal,
+  narrowInterfacesForPrincipal,
   outboxDedupeKey,
   sanitizePushPayload,
   withinQcGeofence,
@@ -209,18 +209,72 @@ test('QC geofence, push sanitization and Outbox dedupe (items 109, 110, 115)', (
   );
 });
 
-test('external interface read is narrowed to contractor only (items 105, 113)', () => {
+test('server decides the employee interface and refuses higher-role data (items 105, 113)', () => {
   const interfaces = {
-    field: { enabled: true },
+    field: { enabled: true, startRoute: '/field' },
     contractor: { enabled: true, startRoute: '/portal' },
-    reviewer: { enabled: true },
-    executive: { enabled: true },
+    reviewer: { enabled: true, startRoute: '/approvals' },
+    executive: { enabled: true, startRoute: '/dashboard' },
   };
-  assert.deepEqual(narrowInterfacesForExternal(interfaces, true), {
-    contractor: { enabled: true, startRoute: '/portal' },
+  // A field employee who also holds an executive role is decided by
+  // the server to the narrower field interface, and the answer carries
+  // the field configuration only: reviewer/executive data is refused,
+  // not merely hidden by the shell.
+  const fieldEmployee = principal({ roles: ['SITE_ENG', 'PM'] });
+  assert.equal(interfaceForPrincipal(fieldEmployee), 'field_internal');
+  assert.deepEqual(
+    narrowInterfacesForPrincipal(
+      interfaces,
+      interfaceForPrincipal(fieldEmployee),
+    ),
+    { field: { enabled: true, startRoute: '/field' } },
+  );
+  // A guest learns the contractor configuration and no staff one.
+  assert.deepEqual(
+    narrowInterfacesForPrincipal(
+      interfaces,
+      interfaceForPrincipal(principal({ roles: ['GUEST', 'PM'] })),
+    ),
+    { contractor: { enabled: true, startRoute: '/portal' } },
+  );
+  // No mobile role, or a revoked principal: no interface data at all.
+  assert.deepEqual(
+    narrowInterfacesForPrincipal(
+      interfaces,
+      interfaceForPrincipal(principal({ roles: ['WFR_UNKNOWN'] })),
+    ),
+    {},
+  );
+  assert.deepEqual(
+    narrowInterfacesForPrincipal(
+      interfaces,
+      interfaceForPrincipal(principal({ roles: ['PM'], revoked: true })),
+    ),
+    {},
+  );
+  // Role families outside the exact list resolve on the server too,
+  // and a System Admin reaches executive only with no narrower role.
+  assert.equal(
+    interfaceForPrincipal(principal({ roles: ['FIELD_TECHNICIAN'] })),
+    'field_internal',
+  );
+  assert.equal(
+    interfaceForPrincipal(principal({ roles: ['QC_REVIEWER'] })),
+    'leaders_reviewers',
+  );
+  assert.equal(
+    interfaceForPrincipal(principal({ roles: [], isSystemAdmin: true })),
+    'executive',
+  );
+  assert.equal(
+    interfaceForPrincipal(
+      principal({ roles: ['SITE_ENG'], isSystemAdmin: true }),
+    ),
+    'field_internal',
+  );
+  assert.deepEqual(narrowInterfacesForPrincipal({}, 'executive'), {
+    executive: {},
   });
-  assert.deepEqual(narrowInterfacesForExternal({}, true), { contractor: {} });
-  assert.equal(narrowInterfacesForExternal(interfaces, false), interfaces);
 });
 
 

@@ -23,3 +23,11 @@
   to their one interface before any heuristic, most restrictive first,
   and the native contract derives its gates from the one
   `settings.interfaces` contract instead of a second settings source.
+- Server-decided employee interface: `GET /connect-mobile/interface`
+  reads the caller's active role assignments itself, resolves the most
+  restrictive interface (guest/contractor, field, reviewer, executive;
+  System Admin to executive only with no narrower role), and answers
+  with that one interface's configuration only -- a field employee is
+  refused the reviewer/executive configuration and a principal with no
+  mobile role receives none. The web shell renders the server decision
+  and never resolves a wider interface locally.

@@ -188,21 +188,46 @@ function mobileTabPermitted(
   }
 }
 
+/** The server-resolved interface ids (GET /connect-mobile/interface) and their settings keys. */
+const SERVER_INTERFACE_ROLE: Readonly<Record<string, MobileRoleKey>> = {
+  field_internal: 'field',
+  contractor_external: 'contractor',
+  leaders_reviewers: 'reviewer',
+  executive: 'executive',
+};
+
 /**
  * Resolve the active interface, or null for the legacy shell. `surface` is
  * the caller's mobile surface decision (native app, or the phone tab bar on
  * the web); the desktop shell never resolves an interface.
+ *
+ * `serverInterface` is the server's decision from the caller's active
+ * role assignments: when present (including null for no interface) it is
+ * the only candidate, so the shell can never widen an employee into a
+ * higher role's interface than the server granted. The person slice is
+ * still read to filter that interface's tabs by permission. Only a
+ * caller with no server answer at all falls back to local candidates.
  */
 export function resolveMobileInterface(input: {
   person: MobileRolePerson | undefined;
   settings: MobileInterfaceSettings | undefined;
   surface: boolean;
+  serverInterface?: string | null;
 }): ResolvedMobileInterface | null {
-  const { person, settings, surface } = input;
+  const { person, settings, surface, serverInterface } = input;
   if (!surface || !person || !settings) return null;
   if (!settings.enabled || settings.killSwitch) return null;
   const interfaces = resolveMobileRoleInterfaces(settings.interfaces);
-  for (const role of mobileRoleCandidates(person)) {
+  const serverRole = serverInterface
+    ? SERVER_INTERFACE_ROLE[serverInterface]
+    : undefined;
+  const candidates: MobileRoleKey[] =
+    serverInterface === undefined
+      ? mobileRoleCandidates(person)
+      : serverRole
+        ? [serverRole]
+        : [];
+  for (const role of candidates) {
     const config = interfaces[role];
     if (!config.enabled) continue;
     const tabs = config.tabOrder.filter(

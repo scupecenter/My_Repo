@@ -22,6 +22,8 @@ export interface MobilePrincipal {
   assignedRecordIds: readonly string[];
   revoked: boolean;
   companySuspended: boolean;
+  /** A System Admin with no narrower mobile role resolves to executive. */
+  isSystemAdmin?: boolean;
 }
 
 const ROLE_TO_INTERFACE: Readonly<Record<string, MobileInterfaceId>> = {
@@ -30,6 +32,7 @@ const ROLE_TO_INTERFACE: Readonly<Record<string, MobileInterfaceId>> = {
   SITE_ENG_TE: 'field_internal',
   FIELD_TEAM_LEADER: 'field_internal',
   CONTRACTOR_TEAM_LEADER: 'contractor_external',
+  GUEST: 'contractor_external',
   CW_TL: 'leaders_reviewers',
   TE_TL: 'leaders_reviewers',
   QC_GENERAL: 'leaders_reviewers',
@@ -55,15 +58,45 @@ const RESTRICTIVENESS: readonly MobileInterfaceId[] = [
   'executive',
 ];
 
+/**
+ * Role codes outside the exact decision-557 list still resolve on the
+ * server, never in the shell alone: the same families the shell used to
+ * guess from (field trades, QC/QA reviewers, contractor/vendor, steering
+ * and executive titles), checked most-restrictive first inside one code
+ * so an ambiguous code can never widen its holder.
+ */
+function heuristicInterface(role: string): MobileInterfaceId | null {
+  const code = role.toUpperCase();
+  const has = (...needles: string[]) =>
+    needles.some((n) => code.includes(n));
+  if (has('CONTRACTOR', 'VENDOR', 'SUBCONTRACTOR')) {
+    return 'contractor_external';
+  }
+  if (has('FIELD', 'TECHNICIAN', 'RIGGER', 'INSTALLER', 'SITE_TEAM')) {
+    return 'field_internal';
+  }
+  if (has('REVIEWER', 'APPROVER', 'QC', 'QA_', 'QUALITY')) {
+    return 'leaders_reviewers';
+  }
+  if (
+    has('EXECUTIVE', 'STEERING', 'DIRECTOR', 'CEO', 'COO', 'PMO_HEAD', 'HEAD_OF_PMO')
+  ) {
+    return 'executive';
+  }
+  return null;
+}
+
 export function interfaceForPrincipal(
   principal: MobilePrincipal,
 ): MobileInterfaceId | null {
   if (principal.revoked || principal.companySuspended) return null;
   const held = new Set<MobileInterfaceId>();
   for (const role of principal.roles) {
-    const mapped = ROLE_TO_INTERFACE[role];
+    const mapped =
+      ROLE_TO_INTERFACE[role.toUpperCase()] ?? heuristicInterface(role);
     if (mapped) held.add(mapped);
   }
+  if (principal.isSystemAdmin) held.add('executive');
   for (const candidate of RESTRICTIVENESS) {
     if (held.has(candidate)) return candidate;
   }
@@ -221,24 +254,33 @@ export function sanitizePushPayload(payload: Record<string, unknown>): {
   };
 }
 
+/** The settings-contract key carrying each server-resolved interface. */
+export const MOBILE_INTERFACE_SETTINGS_KEY: Readonly<
+  Record<MobileInterfaceId, string>
+> = {
+  field_internal: 'field',
+  contractor_external: 'contractor',
+  leaders_reviewers: 'reviewer',
+  executive: 'executive',
+};
+
 /**
- * External isolation for the interface read (items 105, 113): a guest or
- * external-channel principal learns only the contractor interface that
- * applies to them, never the field/reviewer/executive configuration.
- * Staff principals keep the full narrow projection; their own interface
- * is still resolved from role assignments and permissions, and every
- * tab is re-checked against them in the shell.
+ * Enforcement for the interface read (items 105, 113): the server
+ * resolves the employee's interface from their active role assignments
+ * and answers with that one interface's configuration only. A field
+ * employee never receives the reviewer or executive configuration, a
+ * guest never receives a staff configuration, and a principal with no
+ * mobile interface receives none of them -- higher-role data is refused
+ * here, not merely hidden by the shell.
  */
-export function narrowInterfacesForExternal(
+export function narrowInterfacesForPrincipal(
   interfaces: Record<string, unknown>,
-  external: boolean,
+  interfaceId: MobileInterfaceId | null,
 ): Record<string, unknown> {
-  if (!external) return interfaces;
-  const contractor = interfaces.contractor;
+  if (!interfaceId) return {};
+  const key = MOBILE_INTERFACE_SETTINGS_KEY[interfaceId];
+  const value = interfaces[key];
   return {
-    contractor:
-      contractor !== null && typeof contractor === 'object'
-        ? contractor
-        : {},
+    [key]: value !== null && typeof value === 'object' ? value : {},
   };
 }

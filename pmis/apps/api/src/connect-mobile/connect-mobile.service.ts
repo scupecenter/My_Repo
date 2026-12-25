@@ -22,7 +22,7 @@ import { StorageService } from '../documents/storage.service';
 import { classifyBuildToken } from '../security-completion/build-dispatch-policy';
 import {
   interfaceForPrincipal,
-  narrowInterfacesForExternal,
+  narrowInterfacesForPrincipal,
   type MobileCompanionEvent,
   type MobilePrincipal,
 } from './mobile-role-companion.rules';
@@ -467,24 +467,27 @@ export class ConnectMobileService {
       const v = settings[name];
       return v !== null && typeof v === 'object' ? (v as Record<string, unknown>) : {};
     };
-    const principal = this.mobilePrincipal(auth);
+    const principal = await this.resolveMobilePrincipal(auth);
+    const interfaceId = interfaceForPrincipal(principal);
     const result: Record<string, unknown> = {
       enabled: settings.enabled === true || state.enabled === true,
       kill_switch: settings.killSwitch === true,
-      // Server-resolved interface for the identities the session itself
-      // proves (items 105, 113): a guest/external principal resolves to
-      // the isolated contractor interface and nothing wider, a revoked
-      // principal to none. Staff role codes live in assignments, so for
-      // staff this stays null and the shell resolves from them; every
-      // tab is still re-checked against permissions there.
-      interface: interfaceForPrincipal(principal),
+      // The server decides the employee's interface (items 105, 113)
+      // from the active role assignments it reads itself -- guest and
+      // external principals to the isolated contractor interface, staff
+      // to the most restrictive interface their roles allow, a revoked
+      // or unassigned principal to none. The shell only renders this
+      // decision; it never widens it.
+      interface: interfaceId,
       locked:
         settings.killSwitch === true || principal.revoked,
-      // External isolation: a guest/external principal only ever learns
-      // the contractor interface; staff keep the full narrow projection.
-      interfaces: narrowInterfacesForExternal(
+      // Enforcement, not hiding: the answer carries the resolved
+      // interface's configuration only, so a field employee is refused
+      // the reviewer/executive configuration and a guest every staff
+      // configuration, whatever the client asks for.
+      interfaces: narrowInterfacesForPrincipal(
         section('interfaces'),
-        !!auth.state.guest || auth.state.externalGuest,
+        interfaceId,
       ),
       employee: section('employee'),
       connect: section('connect'),
@@ -511,15 +514,16 @@ export class ConnectMobileService {
   /**
    * The mobile principal the authenticated session itself proves: guest
    * and external-channel accounts are the isolated contractor identity,
-   * an ended guest or a suspended/disabled account is revoked. Staff
-   * role codes, company and assignments are assignment data the shell
-   * and the database doors resolve; they are never guessed here.
+   * an ended guest or a suspended/disabled account is revoked.
    */
-  private mobilePrincipal(auth: AuthContext): MobilePrincipal {
+  private mobilePrincipal(
+    auth: AuthContext,
+    roles: readonly string[] = [],
+  ): MobilePrincipal {
     const external = !!auth.state.guest || auth.state.externalGuest;
     return {
       userId: auth.user.id,
-      roles: external ? ['CONTRACTOR_TEAM_LEADER'] : [],
+      roles: external ? ['CONTRACTOR_TEAM_LEADER'] : roles,
       companyId: null,
       assignedRecordIds: [],
       revoked:
@@ -527,7 +531,37 @@ export class ConnectMobileService {
         auth.user.status === 'suspended' ||
         auth.user.status === 'disabled',
       companySuspended: false,
+      isSystemAdmin: auth.state.isAdmin,
     };
+  }
+
+  /**
+   * The staff principal with the role codes the server itself reads
+   * from the caller's active assignments (valid now, the same window
+   * /me uses), inside the request transaction so row security applies
+   * beneath. Client-supplied role claims are never read: a tampered
+   * shell cannot promote a field employee to reviewer or executive.
+   */
+  private async resolveMobilePrincipal(
+    auth: AuthContext,
+  ): Promise<MobilePrincipal> {
+    const base = this.mobilePrincipal(auth);
+    // A pending-assignment account holds no interface yet, whatever a
+    // scheduled assignment will later grant it.
+    if (base.revoked || base.roles.length > 0 || auth.state.pending) {
+      return base;
+    }
+    const rows = await this.db.rows<{ roles: string[] | null }>(Prisma.sql`
+      SELECT ARRAY(
+        SELECT DISTINCT upper(r.code)
+        FROM public.user_role_assignments a
+        JOIN public.roles r ON r.id = a.role_id
+        WHERE a.user_id = ${auth.user.id}::uuid
+          AND a.valid_from <= now()
+          AND (a.valid_to IS NULL OR a.valid_to > now())
+        ORDER BY 1
+      ) AS roles`);
+    return this.mobilePrincipal(auth, rows[0]?.roles ?? []);
   }
 
   /**

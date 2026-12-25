@@ -17,6 +17,8 @@ import {
 interface MobileInterfaceState {
   enabled?: boolean;
   kill_switch?: boolean;
+  /** The interface the server resolved from the caller's active role assignments; null for none. */
+  interface?: string | null;
   interfaces?: unknown;
   employee?: unknown;
   connect?: unknown;
@@ -85,7 +87,14 @@ export function useMobileRole(surface: boolean): MobileRoleState {
   return {
     settings,
     pushEnabled: q.data?.notifications?.pushEnabled === true,
-    resolved: resolveMobileInterface({ person: me.data, settings, surface: on }),
+    // The server decides the employee's interface; the shell renders
+    // that decision and never resolves a wider one locally.
+    resolved: resolveMobileInterface({
+      person: me.data,
+      settings,
+      surface: on,
+      serverInterface: q.data ? (q.data.interface ?? null) : undefined,
+    }),
     native,
     loaded: q.isSuccess,
   };
