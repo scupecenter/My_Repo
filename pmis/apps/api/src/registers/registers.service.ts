@@ -1529,7 +1529,13 @@ export class RegistersService {
       raised_date: today, due_date: capaDueDate(settings, str('severity'), today),
     };
     for (const k of ['stage', 'activity', 'point_type', 'team_id']) if (d[k] !== undefined && d[k] !== null && d[k] !== '') data[k] = d[k];
-    return this.create(auth, 'quality', { site_id: row.site_id ?? undefined, record_type: 'ncr', data, external_party_id: row.external_party_id });
+    const created = await this.create(auth, 'quality', { site_id: row.site_id ?? undefined, record_type: 'ncr', data, external_party_id: row.external_party_id });
+    // 999696: a critical NCR escalates the moment it is raised -- one linked
+    // Corrective Work Order plus QA_ASSURANCE holder notification through
+    // the database door (idempotent; non-critical answers escalated=false).
+    const escalation = await this.call<Record<string, unknown>>(
+      auth, Prisma.sql`SELECT qa_escalate_record(${String(created.id)}::uuid) AS r`);
+    return { ...created, qa_escalation: escalation };
   }
 
   /**
