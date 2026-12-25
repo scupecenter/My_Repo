@@ -90,6 +90,13 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
   // 4296 + FT-14 (4263): rawBody (above) keeps the exact bytes next to the parsed body, so the HMAC-signed
   // integration webhooks (inbound sync, e-sign callback, GitHub, team/channel chat) verify over the bytes the provider sent.
   // Nest 12 owns the parser's verify hook when rawBody is on, so useBodyParser no longer accepts one.
+  app.useBodyParser('json', { limit: '100kb' });
+  // 99959: channel-chat interactions and slash commands arrive form-encoded; those paths only,
+  // keeping the exact bytes for the v0 signature check.
+  app.use([`/${API_PREFIX}/integrations/slack/interactions`, `/${API_PREFIX}/integrations/slack/commands`], urlencoded({
+    extended: false, limit: '100kb',
+    verify: (req, _res, buf) => { (req as unknown as { rawBody?: Buffer }).rawBody = Buffer.from(buf); },
+  }));
   // SEC-3: browsers send CSP reports as application/csp-report or application/reports+json. Parsed on that one path only; every other route keeps JSON only.
   app.use(`/${API_PREFIX}/csp-report`, json({ type: ['application/csp-report', 'application/reports+json'], limit: '16kb' }));
   // ARCH46-24: the general JSON ceiling is the upload.json_max_kb setting read
