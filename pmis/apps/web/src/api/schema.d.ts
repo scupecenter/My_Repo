@@ -15980,6 +15980,114 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/finance-hub/fac-retention/{contractId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * FAC recommendation, Delivery approval and retention state of one contract (0.15.999737)
+         * @description O&M pack 7/8 (999737), folded from #4471. Read only over pmo_contracts, quality critical snags and warranty_dlp open claims; missing lists what still blocks FAC (disabled, om_recommendation, delivery_approval, zero_critical_snags). Settings om.fac_retention off by default.
+         */
+        get: operations["getFacRetentionStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance-hub/fac-retention/{contractId}/recommend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * O&M recommends FAC for a contract (0.15.999737)
+         * @description O&M pack 7/8 (999737). Records the O&M technical recommendation with a reason; critical snags block unless an exception_ref is recorded. Refused 422 while om.fac_retention is off, without a reason, or when already recommended.
+         */
+        get?: never;
+        put?: never;
+        post: operations["recommendFacRetention"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance-hub/fac-retention/{contractId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Delivery financially approves FAC; retention becomes eligible (0.15.999737)
+         * @description O&M pack 7/8 (999737). The recommender never approves their own FAC. Approval makes the retention eligible; release stays a separate finance act.
+         */
+        get?: never;
+        put?: never;
+        post: operations["approveFacRetention"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance-hub/fac-retention/{contractId}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Release the retention of an eligible contract (0.15.999737)
+         * @description O&M pack 7/8 (999737). Only an eligible retention releases, and never by the O&M recommender. Audited and emitted deduped through the one Outbox.
+         */
+        get?: never;
+        put?: never;
+        post: operations["releaseFacRetention"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance-hub/warranty-fault-route": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Route a warranty fault to the executing contractor or O&M, with CAPEX/OPEX (0.15.999737)
+         * @description O&M pack 7/8 (999737). Inside DLP (and before FAC) the fault routes to the executing contractor as warranty cost; after DLP/FAC it routes to O&M; a capital replacement is CAPEX. can_execute hard false.
+         */
+        get?: never;
+        put?: never;
+        post: operations["routeWarrantyFault"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/finance-hub/summary": {
         parameters: {
             query?: never;
@@ -66552,6 +66660,83 @@ export interface components {
                 dlp_routed_to_executing: number;
             };
         };
+        /** @description 0.15.999737. FAC recommendation by O&M, financial approval by Delivery and retention state of one pmo_contracts row, with open critical snags, open warranty claims and what still blocks FAC. can_execute hard false. */
+        FacRetentionStatus: {
+            /** Format: uuid */
+            contract_id: string;
+            contract_ref: string | null;
+            contract_role: string;
+            /** Format: uuid */
+            site_id: string | null;
+            state: string;
+            currency: string;
+            contract_value: number;
+            retention_pct: number | null;
+            retention_amount: number | null;
+            /** @enum {string} */
+            retention_state: "locked" | "eligible" | "released";
+            /** Format: uuid */
+            fac_recommended_by: string | null;
+            /** Format: date-time */
+            fac_recommended_at: string | null;
+            /** Format: uuid */
+            fac_approved_by: string | null;
+            /** Format: date-time */
+            fac_approved_at: string | null;
+            fac_exception_ref: string | null;
+            /** Format: uuid */
+            retention_released_by: string | null;
+            /** Format: date-time */
+            retention_released_at: string | null;
+            critical_snags_open: number;
+            open_warranty_claims: number;
+            missing: ("disabled" | "om_recommendation" | "delivery_approval" | "independent_approval" | "zero_critical_snags")[];
+            /** @description om.fac_retention setting (default false). */
+            enabled: boolean;
+            /** @enum {boolean} */
+            can_execute: false;
+        };
+        FacRetentionRecommendInput: {
+            reason: string;
+            exception_ref?: string | null;
+        };
+        FacRetentionActionInput: {
+            reason: string;
+        };
+        WarrantyFaultRouteInput: {
+            /** Format: uuid */
+            warranty_entity_id: string;
+            /**
+             * Format: date
+             * @description Defaults to today.
+             */
+            fault_date?: string;
+        };
+        /** @description 0.15.999737. Warranty-fault routing decision with CAPEX/OPEX classification. can_execute hard false. */
+        WarrantyFaultRoute: {
+            /** Format: uuid */
+            warranty_entity_id: string;
+            /** Format: uuid */
+            site_id: string | null;
+            contract_id: string | null;
+            contractor_record_id: string | null;
+            discipline: string | null;
+            /** Format: date */
+            fault_date: string;
+            /** Format: date */
+            dlp_start_date: string | null;
+            /** Format: date */
+            dlp_end_date: string | null;
+            inside_dlp: boolean;
+            /** @enum {string} */
+            route_to: "EXECUTING_CONTRACTOR" | "OM";
+            /** @enum {string} */
+            owning_unit: "DELIVERY" | "OM";
+            /** @enum {string} */
+            cost_class: "CAPEX" | "OPEX";
+            /** @enum {boolean} */
+            can_execute: false;
+        };
         /** @description 0.15.999997. Payment Milestone linked to contract/PO/IPC; derived, read only. Rows are null when the caller cannot view the Invoices register. */
         FinancePaymentMilestones: {
             /** @description finance_hub.payment_milestones of ui.features (default false, fields inert). */
@@ -112354,6 +112539,150 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getFacRetentionStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The FAC retention status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FacRetentionStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    recommendFacRetention: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FacRetentionRecommendInput"];
+            };
+        };
+        responses: {
+            /** @description The FAC retention status after the recommendation. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FacRetentionStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    approveFacRetention: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FacRetentionActionInput"];
+            };
+        };
+        responses: {
+            /** @description The FAC retention status after the approval. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FacRetentionStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    releaseFacRetention: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FacRetentionActionInput"];
+            };
+        };
+        responses: {
+            /** @description The FAC retention status after the release. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FacRetentionStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    routeWarrantyFault: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WarrantyFaultRouteInput"];
+            };
+        };
+        responses: {
+            /** @description The routing decision. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarrantyFaultRoute"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getFinanceHubSummary: {
