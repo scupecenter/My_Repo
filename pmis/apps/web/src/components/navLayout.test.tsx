@@ -78,6 +78,7 @@ describe('the layout model (lib/navLayout)', () => {
     const doc = readFileSync(path(process.cwd(), '../../docs/changelog-fragments/2026-12-25-deferred-declarations.md'), 'utf8');
     for (const s of ['DEFERRED', 'Impact Evaluation', 'Risk Review', 'Governance Memo',
       'tenders -> contract', 'acceptance -> snag', 'warranty -> CWO', 'daily -> EVM',
+      'invoices -> 3-Way Match',
       'link_triggers', 'manual/suggestive', 'can_execute=false']) expect(doc).toContain(s);
   });
 
