@@ -115,7 +115,9 @@ BEGIN
   FROM pg_attribute a WHERE a.attrelid = 'public.sites'::regclass AND a.attnum > 0 AND NOT a.attisdropped
     AND a.attname NOT IN ('id', 'site_code', 'name', 'name_ar', 'region_id', 'cluster_id', 'latitude', 'longitude',
                           'workflow_locks', 'workflow_locks_changed_at', 'workflow_locks_changed_by', 'workflow_locks_reason',  -- 0085: the locks change only through site_workflow_locks_set
-                          'is_active', 'merged_into_site_id', 'merged_at', 'merged_by');  -- 0935/9342 (#3463): the merge state changes only through admin_merge_sites (owner sham_definer)
+                          'is_active', 'merged_into_site_id', 'merged_at', 'merged_by',  -- 0935/9342 (#3463): the merge state changes only through admin_merge_sites (owner sham_definer)
+                          'parent_site_id', 'root_site_id', 'node_class', 'customer_id',
+                          'hierarchy_verification', 'om_custody_phase');  -- 999721 (O&M 2/8): hierarchy/custody change only through om_site_hierarchy_set / om_custody_transfer_record
   EXECUTE format('GRANT UPDATE (%s) ON sites TO sham_app', cols);
 END $$;
 REVOKE ALL ON import_batch_jobs FROM sham_app, pmis_app;  -- 0074 / 0075: the background runs of a big batch (New sites, register, stream, Master apply) only through imp_async_start, imp_async_step, imp_async_chunk_tasks, imp_async_pending, imp_async_abandon and imp_batch_job_json (owner sham_definer)
@@ -496,3 +498,5 @@ BEGIN
 END $reader_retighten$;
 REVOKE ALL ON sso_identities, sso_auth_states, sso_signin_proofs, sso_scim_group_links, sso_oidc_group_links, sso_saml_group_links, sso_ldap_group_links, sso_used_assertions, saml_idps FROM sham_app, pmis_app;  -- 9632/9633: SSO identities, login states, sign-in proofs, SCIM group links and SAML IdPs only through the sso_* / scim_group_* / saml_idp_* definer doors
 REVOKE ALL ON erp_items FROM sham_app, pmis_app;  -- 99983: the ERP mirror is read and written only through its SECURITY DEFINER functions
+
+REVOKE ALL ON custody_transfers, custody_current FROM sham_app, pmis_app;  -- 999721 (O&M 2/8): append-only custody ledger, definer doors only, FORCE RLS

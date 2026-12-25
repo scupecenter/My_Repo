@@ -1,0 +1,1011 @@
+-- 999721_om_site_hierarchy_custody (O&M PR 2/8): Site Hub hierarchy and custody
+-- foundation over the existing sites / external_parties / roles / settings engines.
+-- Mirror: db/sql/999721_om_site_hierarchy_custody.sql (kept byte-identical).
+--
+-- WHAT THIS CHANGES
+--   * external_parties gains the 'customer' party type (enum value only; no new
+--     parties table). sites.customer_id references external_parties and a guard
+--     trigger refuses any party whose type is not 'customer' (or inactive), and
+--     refuses re-typing a party away from 'customer' while sites name it.
+--   * Site hierarchy on the existing sites table (no parallel site table, and
+--     sites.project_id is neither moved nor redefined): parent_site_id,
+--     root_site_id (derived by trigger, cascaded to descendants), node_class
+--     ('root' | 'branch' | 'site' | 'sub_site'; 'root' exactly when there is no
+--     parent), customer_id. The guard refuses self-parenting, cycles, a parent
+--     in another project (unless om.hierarchy.allow_cross_project is switched
+--     on), a customer that disagrees with the parent's effective customer, and
+--     depth beyond om.hierarchy.max_depth. The hierarchy columns are not
+--     writable by the app role (column grant revoked here and excluded in
+--     app_grants.sql); they change only through om_site_hierarchy_set.
+--   * Legacy default: every existing (and every new) site starts
+--     hierarchy_verification = 'LEGACY_UNVERIFIED' and om_custody_phase =
+--     'DELIVERY'. Nothing is silently treated as verified O&M custody: only the
+--     audited doors below move a site to 'VERIFIED' / another phase, and any
+--     hierarchy change outside the door drops verification back to
+--     'LEGACY_UNVERIFIED'.
+--   * custody_transfers: the one append-only custody ledger, keyed by
+--     (site_id, discipline). Each row records BOTH custody axes after the
+--     transfer -- contract_owner_party_id and operational_custody_party_id
+--     (external_parties) -- plus the previous holders, phase, verification,
+--     effective time, evidence reference, reason and actor. UPDATE and DELETE
+--     are refused by trigger (the data-reset owner alone may delete, as part of
+--     a reset); a correction is a new row naming supersedes_id. The latest
+--     state per (site_id, discipline) is the custody_current view and
+--     om_custody_state_json, which answers the LEGACY_UNVERIFIED / DELIVERY
+--     default when no transfer exists yet. ENABLE + FORCE row-level security,
+--     definer-only policy, restrictive project isolation (9432 pattern), no
+--     grant at all to PUBLIC / sham_app / pmis_app: doors only.
+--   * Settings om.* in the central settings_registry (9639), each guarded by
+--     settings_guarded_keys and changed only through admin_save_om_settings
+--     (System Admin, reason, step-up, If-Match, audited): om.enabled (off by
+--     default; the O&M doors fail closed while off), om.hierarchy, om.custody,
+--     om.roles.
+--   * O&M role seeds in the existing dynamic roles engine (no parallel roles
+--     table): OM_MANAGER, OM_CUSTODY_OFFICER, OM_ENGINEER, OM_VIEWER with
+--     narrow om_* permission profiles (sites module only), no all-regions /
+--     all-modules default, narrow role_default_modules. Dynamic-role guards:
+--     an OM_* role may not default to all regions/modules, may not point at
+--     the system_admin profile or any profile holding administer /
+--     manage_users / view_security_log, and an om_* profile may not gain those
+--     actions or an admin* module. Escalation guards: a break-glass account
+--     may hold no OM_* assignment and may not join System Admins; an OM_*
+--     holder may not join System Admins and a System Admin may not take an
+--     OM_* assignment (separation both ways); an OM_* assignment may not be
+--     all-regions / all-modules / all-projects; turning an OM_* holder or a
+--     System Admin into the break-glass account is refused.
+--
+-- GRANTS (complete and disclosed; nothing else is granted by this migration)
+--   * pmis_definer: SELECT, INSERT on custody_transfers; SELECT on
+--     custody_current; SELECT, UPDATE on sites (hierarchy/custody doors);
+--     SELECT, INSERT, UPDATE on settings (the om.* door); EXECUTE on every
+--     om_* / admin_save_om_settings function below (owner pmis_definer).
+--   * pmis_reset_owner: SELECT, DELETE on custody_transfers (project data,
+--     deleted with the sites part of a data reset; docs/ops/data-reset.md).
+--   * sham_app and pmis_app (when present): EXECUTE on the doors only, and
+--     the UPDATE column grant on the six hierarchy/custody columns of sites is
+--     revoked. No table grant on custody_transfers.
+-- 999721 verified free on main ea7bfb3e611b and in
+-- docs/reference/migration-reservations.md; it sorts after 9639 (settings
+-- registry) and before the 9997 policy sweep and the 9998 definer patch in
+-- lexicographic order, so both stay final. Additive and safe to repeat.
+
+SELECT set_config('app.region_ids', '*', true);
+
+-- ---------------------------------------------------------------- customer party type
+-- The new enum value is never used as an enum literal in this transaction
+-- (PostgreSQL forbids that); every comparison below goes through ::text.
+ALTER TYPE public."ExternalPartyType" ADD VALUE IF NOT EXISTS 'customer';
+
+-- ---------------------------------------------------------------- site hierarchy columns
+ALTER TABLE public.sites
+  ADD COLUMN IF NOT EXISTS parent_site_id uuid,
+  ADD COLUMN IF NOT EXISTS root_site_id uuid,
+  ADD COLUMN IF NOT EXISTS node_class text NOT NULL DEFAULT 'root',
+  ADD COLUMN IF NOT EXISTS customer_id uuid,
+  ADD COLUMN IF NOT EXISTS hierarchy_verification text NOT NULL DEFAULT 'LEGACY_UNVERIFIED',
+  ADD COLUMN IF NOT EXISTS om_custody_phase text NOT NULL DEFAULT 'DELIVERY';
+
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'sites_parent_site_fk') THEN
+    ALTER TABLE public.sites ADD CONSTRAINT sites_parent_site_fk
+      FOREIGN KEY (parent_site_id) REFERENCES public.sites (id) ON DELETE RESTRICT;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'sites_root_site_fk') THEN
+    ALTER TABLE public.sites ADD CONSTRAINT sites_root_site_fk
+      FOREIGN KEY (root_site_id) REFERENCES public.sites (id) ON DELETE RESTRICT;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'sites_customer_fk') THEN
+    ALTER TABLE public.sites ADD CONSTRAINT sites_customer_fk
+      FOREIGN KEY (customer_id) REFERENCES public.external_parties (id) ON DELETE RESTRICT;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'sites_node_class_check') THEN
+    ALTER TABLE public.sites ADD CONSTRAINT sites_node_class_check
+      CHECK (node_class IN ('root', 'branch', 'site', 'sub_site'));
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'sites_node_class_parent_check') THEN
+    ALTER TABLE public.sites ADD CONSTRAINT sites_node_class_parent_check
+      CHECK ((parent_site_id IS NULL AND node_class = 'root')
+          OR (parent_site_id IS NOT NULL AND node_class <> 'root'));
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'sites_hierarchy_verification_check') THEN
+    ALTER TABLE public.sites ADD CONSTRAINT sites_hierarchy_verification_check
+      CHECK (hierarchy_verification IN ('LEGACY_UNVERIFIED', 'VERIFIED'));
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'sites_om_custody_phase_check') THEN
+    ALTER TABLE public.sites ADD CONSTRAINT sites_om_custody_phase_check
+      CHECK (om_custody_phase IN ('DELIVERY', 'OM', 'HANDED_BACK'));
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'sites_parent_not_self_check') THEN
+    ALTER TABLE public.sites ADD CONSTRAINT sites_parent_not_self_check
+      CHECK (parent_site_id IS NULL OR parent_site_id <> id);
+  END IF;
+END $$;
+
+-- Legacy backfill: every pre-existing site is its own root, LEGACY_UNVERIFIED,
+-- phase DELIVERY, until the audited doors say otherwise.
+UPDATE public.sites SET root_site_id = id WHERE root_site_id IS NULL;
+ALTER TABLE public.sites ALTER COLUMN root_site_id SET NOT NULL;
+
+CREATE INDEX IF NOT EXISTS sites_parent_site_idx ON public.sites (parent_site_id) WHERE parent_site_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS sites_root_site_idx ON public.sites (root_site_id);
+CREATE INDEX IF NOT EXISTS sites_customer_idx ON public.sites (customer_id) WHERE customer_id IS NOT NULL;
+
+COMMENT ON COLUMN public.sites.parent_site_id IS '999721 (O&M 2/8): Site Hub hierarchy parent; NULL at a root. Changed only through om_site_hierarchy_set.';
+COMMENT ON COLUMN public.sites.root_site_id IS '999721 (O&M 2/8): derived hierarchy root, maintained by trigger and cascaded to descendants.';
+COMMENT ON COLUMN public.sites.node_class IS '999721 (O&M 2/8): root | branch | site | sub_site; root exactly when parent_site_id is NULL.';
+COMMENT ON COLUMN public.sites.customer_id IS '999721 (O&M 2/8): the customer external party (type customer) owning this hierarchy; children inherit the root customer when NULL.';
+COMMENT ON COLUMN public.sites.hierarchy_verification IS '999721 (O&M 2/8): LEGACY_UNVERIFIED by default; VERIFIED only through the audited O&M doors.';
+COMMENT ON COLUMN public.sites.om_custody_phase IS '999721 (O&M 2/8): DELIVERY by default; OM / HANDED_BACK only through an audited custody transfer (discipline all).';
+
+-- The hierarchy/custody columns are door-only for the app role.
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    REVOKE UPDATE (parent_site_id, root_site_id, node_class, customer_id,
+                   hierarchy_verification, om_custody_phase) ON public.sites FROM sham_app, pmis_app;
+  END IF;
+END $$;
+GRANT SELECT, UPDATE ON public.sites TO pmis_definer;
+
+-- ---------------------------------------------------------------- settings om.*
+INSERT INTO public.settings (key, value, description, updated_at) VALUES
+  ('om.enabled', '{"version": 0, "enabled": false}'::jsonb,
+   'O&M (999721): the master switch, off by default. While off, the O&M hierarchy and custody doors fail closed. Changed only through admin_save_om_settings.', now()),
+  ('om.hierarchy', '{"version": 0, "max_depth": 6, "require_customer_at_root": true, "allow_cross_project": false}'::jsonb,
+   'O&M (999721): Site Hub hierarchy limits -- maximum depth, a customer required at a verified root, cross-project parents refused by default. Changed only through admin_save_om_settings.', now()),
+  ('om.custody', '{"version": 0, "disciplines": ["all", "civil", "te", "power", "fiber", "rf", "mw", "ip", "facilities"], "require_evidence": true, "allow_backdating": false, "default_phase": "DELIVERY", "legacy_state": "LEGACY_UNVERIFIED"}'::jsonb,
+   'O&M (999721): custody disciplines, evidence required for an OM transfer, backdating refused by default, and the LEGACY_UNVERIFIED / DELIVERY default state. Changed only through admin_save_om_settings.', now()),
+  ('om.roles', '{"version": 0, "allow_dynamic": true, "forbid_admin_escalation": true, "forbid_break_glass": true}'::jsonb,
+   'O&M (999721): dynamic O&M roles stay allowed inside the guard triggers; admin and break-glass escalation stay forbidden (the guards do not read this switch off). Changed only through admin_save_om_settings.', now())
+ON CONFLICT (key) DO NOTHING;
+
+DO $$
+DECLARE k text;
+BEGIN
+  FOREACH k IN ARRAY ARRAY['om.enabled', 'om.hierarchy', 'om.custody', 'om.roles'] LOOP
+    IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'b_settings_' || replace(k, '.', '_') AND NOT tgisinternal) THEN
+      EXECUTE format('CREATE TRIGGER %I BEFORE INSERT ON public.settings FOR EACH ROW WHEN (NEW.key = %L) EXECUTE FUNCTION public.settings_guarded_keys()',
+                     'b_settings_' || replace(k, '.', '_'), k);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'b_settings_' || replace(k, '.', '_') || '_update' AND NOT tgisinternal) THEN
+      EXECUTE format('CREATE TRIGGER %I BEFORE UPDATE ON public.settings FOR EACH ROW WHEN (OLD.key = %L OR NEW.key = %L) EXECUTE FUNCTION public.settings_guarded_keys()',
+                     'b_settings_' || replace(k, '.', '_') || '_update', k, k);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'b_settings_' || replace(k, '.', '_') || '_delete' AND NOT tgisinternal) THEN
+      EXECUTE format('CREATE TRIGGER %I BEFORE DELETE ON public.settings FOR EACH ROW WHEN (OLD.key = %L) EXECUTE FUNCTION public.settings_guarded_keys()',
+                     'b_settings_' || replace(k, '.', '_') || '_delete', k);
+    END IF;
+  END LOOP;
+END $$;
+
+INSERT INTO public.settings_registry (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at) VALUES
+  ('om.enabled', 'om', 'object', '{"version": 0, "enabled": false}'::jsonb, 'admin_save_om_settings', 'no screen',
+   'O&M master switch, off by default; the hierarchy and custody doors fail closed while off.', '999721 O&M PR 2/8', now()),
+  ('om.hierarchy', 'om', 'object', '{"version": 0, "max_depth": 6, "require_customer_at_root": true, "allow_cross_project": false}'::jsonb, 'admin_save_om_settings', 'no screen',
+   'Site Hub hierarchy limits: max depth, customer at a verified root, cross-project parents.', '999721 O&M PR 2/8', now()),
+  ('om.custody', 'om', 'object', '{"version": 0, "disciplines": ["all", "civil", "te", "power", "fiber", "rf", "mw", "ip", "facilities"], "require_evidence": true, "allow_backdating": false, "default_phase": "DELIVERY", "legacy_state": "LEGACY_UNVERIFIED"}'::jsonb, 'admin_save_om_settings', 'no screen',
+   'Custody disciplines, evidence and backdating rules, LEGACY_UNVERIFIED / DELIVERY default.', '999721 O&M PR 2/8', now()),
+  ('om.roles', 'om', 'object', '{"version": 0, "allow_dynamic": true, "forbid_admin_escalation": true, "forbid_break_glass": true}'::jsonb, 'admin_save_om_settings', 'no screen',
+   'Dynamic O&M roles inside the guard triggers; admin / break-glass escalation forbidden.', '999721 O&M PR 2/8', now())
+ON CONFLICT (key) DO NOTHING;
+
+GRANT SELECT, INSERT, UPDATE ON public.settings TO pmis_definer;
+
+-- The om.* settings, normalised. Internal: no grant to the app role.
+CREATE OR REPLACE FUNCTION public.om_cfg() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE e jsonb; h jsonb; c jsonb; r jsonb;
+BEGIN
+  SELECT value INTO e FROM public.settings WHERE key = 'om.enabled';
+  SELECT value INTO h FROM public.settings WHERE key = 'om.hierarchy';
+  SELECT value INTO c FROM public.settings WHERE key = 'om.custody';
+  SELECT value INTO r FROM public.settings WHERE key = 'om.roles';
+  RETURN jsonb_build_object(
+    'enabled', coalesce((e ->> 'enabled')::boolean, false),
+    'version', coalesce((e ->> 'version')::int, 0),
+    'hierarchy', jsonb_build_object(
+      'max_depth', least(32, greatest(1, coalesce((h ->> 'max_depth')::int, 6))),
+      'require_customer_at_root', coalesce((h ->> 'require_customer_at_root')::boolean, true),
+      'allow_cross_project', coalesce((h ->> 'allow_cross_project')::boolean, false)),
+    'custody', jsonb_build_object(
+      'disciplines', coalesce(c -> 'disciplines',
+        '["all","civil","te","power","fiber","rf","mw","ip","facilities"]'::jsonb),
+      'require_evidence', coalesce((c ->> 'require_evidence')::boolean, true),
+      'allow_backdating', coalesce((c ->> 'allow_backdating')::boolean, false),
+      'default_phase', coalesce(c ->> 'default_phase', 'DELIVERY'),
+      'legacy_state', coalesce(c ->> 'legacy_state', 'LEGACY_UNVERIFIED')),
+    'roles', jsonb_build_object(
+      'allow_dynamic', coalesce((r ->> 'allow_dynamic')::boolean, true),
+      'forbid_admin_escalation', true,
+      'forbid_break_glass', true));
+END $$;
+
+-- ---------------------------------------------------------------- custody ledger
+CREATE TABLE IF NOT EXISTS public.custody_transfers (
+  id                            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  seq                           bigint GENERATED ALWAYS AS IDENTITY,
+  site_id                       uuid NOT NULL REFERENCES public.sites (id) ON DELETE RESTRICT,
+  discipline                    text NOT NULL CHECK (discipline ~ '^[a-z][a-z0-9_]{1,40}$'),
+  contract_owner_party_id       uuid REFERENCES public.external_parties (id) ON DELETE RESTRICT,
+  operational_custody_party_id  uuid REFERENCES public.external_parties (id) ON DELETE RESTRICT,
+  prev_contract_owner_party_id  uuid REFERENCES public.external_parties (id) ON DELETE RESTRICT,
+  prev_operational_custody_party_id uuid REFERENCES public.external_parties (id) ON DELETE RESTRICT,
+  custody_phase                 text NOT NULL DEFAULT 'DELIVERY'
+                                CHECK (custody_phase IN ('DELIVERY', 'OM', 'HANDED_BACK')),
+  verification                  text NOT NULL DEFAULT 'LEGACY_UNVERIFIED'
+                                CHECK (verification IN ('LEGACY_UNVERIFIED', 'VERIFIED', 'DISPUTED')),
+  supersedes_id                 uuid REFERENCES public.custody_transfers (id) ON DELETE RESTRICT,
+  evidence_ref                  text CHECK (evidence_ref IS NULL OR char_length(btrim(evidence_ref)) BETWEEN 1 AND 500),
+  reason                        text NOT NULL CHECK (char_length(btrim(reason)) BETWEEN 3 AND 2000),
+  effective_at                  timestamptz NOT NULL DEFAULT now(),
+  recorded_by                   uuid REFERENCES public.users (id) ON DELETE RESTRICT,
+  created_at                    timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS custody_transfers_key_idx
+  ON public.custody_transfers (site_id, discipline, effective_at DESC, seq DESC);
+CREATE INDEX IF NOT EXISTS custody_transfers_contract_owner_idx
+  ON public.custody_transfers (contract_owner_party_id) WHERE contract_owner_party_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS custody_transfers_operational_idx
+  ON public.custody_transfers (operational_custody_party_id) WHERE operational_custody_party_id IS NOT NULL;
+COMMENT ON TABLE public.custody_transfers IS '999721 (O&M 2/8): append-only custody ledger keyed by (site_id, discipline); both axes (contract owner, operational custody) per row; latest row per key is the current state.';
+
+-- Latest state per (site_id, discipline).
+CREATE OR REPLACE VIEW public.custody_current
+WITH (security_invoker = true) AS
+SELECT DISTINCT ON (t.site_id, t.discipline) t.*
+FROM public.custody_transfers t
+ORDER BY t.site_id, t.discipline, t.effective_at DESC, t.seq DESC;
+COMMENT ON VIEW public.custody_current IS '999721 (O&M 2/8): latest custody transfer per (site_id, discipline).';
+
+DO $$ BEGIN
+  EXECUTE 'ALTER TABLE public.custody_transfers ENABLE ROW LEVEL SECURITY';
+  EXECUTE 'ALTER TABLE public.custody_transfers FORCE ROW LEVEL SECURITY';
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
+                  AND tablename = 'custody_transfers' AND policyname = 'rls_definer') THEN
+    EXECUTE 'CREATE POLICY rls_definer ON public.custody_transfers TO pmis_definer USING (true) WITH CHECK (true)';
+  END IF;
+  EXECUTE 'REVOKE ALL ON public.custody_transfers FROM PUBLIC';
+  EXECUTE 'REVOKE ALL ON public.custody_current FROM PUBLIC';
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    EXECUTE 'REVOKE ALL ON public.custody_transfers FROM sham_app, pmis_app';
+    EXECUTE 'REVOKE ALL ON public.custody_current FROM sham_app, pmis_app';
+  END IF;
+END $$;
+-- Restrictive project isolation, the 9432 pattern (named roles only, never PUBLIC).
+DO $$
+DECLARE roles text;
+BEGIN
+  IF to_regprocedure('public.app_project_isolation_on()') IS NOT NULL
+     AND to_regprocedure('public.app_site_project_visible(uuid)') IS NOT NULL
+     AND to_regprocedure('public.app_is_seeding()') IS NOT NULL
+     AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
+                      AND tablename = 'custody_transfers' AND policyname = 'project_isolation') THEN
+    SELECT string_agg(quote_ident(rolname), ', ' ORDER BY ord) INTO roles
+      FROM unnest(ARRAY['sham_app', 'pmis_app', 'sham_migrator', 'pmis_migrator',
+                        'sham_reset_owner', 'pmis_reset_owner', 'sham_definer', 'pmis_definer',
+                        'sham_identity_owner', 'pmis_identity_owner']) WITH ORDINALITY AS want(rolname, ord)
+     WHERE EXISTS (SELECT 1 FROM pg_roles WHERE pg_roles.rolname = want.rolname);
+    IF roles IS NULL THEN
+      RAISE EXCEPTION '999721: no application/owner role exists; refusing to create the custody_transfers isolation policy';
+    END IF;
+    EXECUTE format('CREATE POLICY project_isolation ON public.custody_transfers AS RESTRICTIVE FOR ALL TO %s USING (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() OR public.app_site_project_visible(site_id)) WITH CHECK (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() OR public.app_site_project_visible(site_id))', roles);
+  END IF;
+END $$;
+GRANT SELECT, INSERT ON public.custody_transfers TO pmis_definer;
+GRANT SELECT ON public.custody_current TO pmis_definer;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
+    EXECUTE 'GRANT SELECT, DELETE ON public.custody_transfers TO pmis_reset_owner';
+  END IF;
+END $$;
+
+-- Append-only: no UPDATE ever; DELETE only for the data-reset owner / seeding.
+CREATE OR REPLACE FUNCTION public.om_custody_append_only() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF TG_OP = 'DELETE' AND (current_user IN ('pmis_reset_owner', 'sham_reset_owner')
+                           OR public.app_is_seeding()) THEN
+    RETURN OLD;
+  END IF;
+  RAISE EXCEPTION 'custody_transfers is append-only: record a correction as a new row (supersedes_id)'
+    USING ERRCODE = 'insufficient_privilege';
+END $$;
+DROP TRIGGER IF EXISTS b_custody_transfers_append_only ON public.custody_transfers;
+CREATE TRIGGER b_custody_transfers_append_only
+  BEFORE UPDATE OR DELETE ON public.custody_transfers
+  FOR EACH ROW EXECUTE FUNCTION public.om_custody_append_only();
+
+-- ---------------------------------------------------------------- hierarchy guard
+CREATE OR REPLACE FUNCTION public.om_site_effective_customer(p_site uuid) RETURNS uuid
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT coalesce(s.customer_id, r.customer_id)
+  FROM public.sites s LEFT JOIN public.sites r ON r.id = s.root_site_id
+  WHERE s.id = p_site
+$$;
+
+CREATE OR REPLACE FUNCTION public.om_site_hierarchy_guard() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE
+  parent public.sites%ROWTYPE;
+  cfg jsonb := public.om_cfg();
+  depth int := 1;
+  walk uuid;
+  seen uuid[] := ARRAY[NEW.id];
+  eff_customer uuid;
+BEGIN
+  -- The descendant root cascade writes root_site_id only, under its marker.
+  IF TG_OP = 'UPDATE'
+     AND coalesce(current_setting('app.om_cascade', true), '') = '1'
+     AND NEW.parent_site_id IS NOT DISTINCT FROM OLD.parent_site_id
+     AND NEW.customer_id IS NOT DISTINCT FROM OLD.customer_id THEN
+    RETURN NEW;
+  END IF;
+
+  IF NEW.customer_id IS NOT NULL
+     AND (TG_OP = 'INSERT' OR NEW.customer_id IS DISTINCT FROM OLD.customer_id)
+     AND NOT EXISTS (
+    SELECT 1 FROM public.external_parties p
+    WHERE p.id = NEW.customer_id AND p.type::text = 'customer' AND p.is_active
+  ) THEN
+    RAISE EXCEPTION 'sites.customer_id must name an active external party of type customer'
+      USING ERRCODE = 'check_violation';
+  END IF;
+
+  IF NEW.parent_site_id IS NULL THEN
+    IF NEW.node_class <> 'root' THEN
+      RAISE EXCEPTION 'a site without a parent is a hierarchy root (node_class root)'
+        USING ERRCODE = 'check_violation';
+    END IF;
+    NEW.root_site_id := NEW.id;
+  ELSE
+    IF NEW.node_class = 'root' THEN
+      RAISE EXCEPTION 'a site with a parent cannot be node_class root'
+        USING ERRCODE = 'check_violation';
+    END IF;
+    SELECT * INTO parent FROM public.sites WHERE id = NEW.parent_site_id;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'parent site not found' USING ERRCODE = 'foreign_key_violation';
+    END IF;
+    IF NOT coalesce((cfg -> 'hierarchy' ->> 'allow_cross_project')::boolean, false)
+       AND NEW.project_id IS DISTINCT FROM parent.project_id THEN
+      RAISE EXCEPTION 'a hierarchy parent must belong to the same project (project_id is unchanged by O&M)'
+        USING ERRCODE = 'check_violation';
+    END IF;
+    -- Cycle + depth walk up the ancestor chain.
+    walk := NEW.parent_site_id;
+    WHILE walk IS NOT NULL LOOP
+      IF walk = ANY (seen) THEN
+        RAISE EXCEPTION 'site hierarchy cycle refused' USING ERRCODE = 'check_violation';
+      END IF;
+      seen := seen || walk;
+      depth := depth + 1;
+      IF depth > coalesce((cfg -> 'hierarchy' ->> 'max_depth')::int, 6) THEN
+        RAISE EXCEPTION 'site hierarchy depth exceeds om.hierarchy.max_depth'
+          USING ERRCODE = 'check_violation';
+      END IF;
+      SELECT parent_site_id INTO walk FROM public.sites WHERE id = walk;
+    END LOOP;
+    NEW.root_site_id := coalesce(parent.root_site_id, parent.id);
+    eff_customer := public.om_site_effective_customer(parent.id);
+    IF NEW.customer_id IS NOT NULL AND eff_customer IS NOT NULL
+       AND NEW.customer_id <> eff_customer THEN
+      RAISE EXCEPTION 'a child site customer must match the hierarchy customer'
+        USING ERRCODE = 'check_violation';
+    END IF;
+  END IF;
+
+  -- Any hierarchy change outside the audited door loses verification.
+  IF TG_OP = 'UPDATE'
+     AND coalesce(current_setting('app.om_hierarchy_door', true), '') <> '1'
+     AND (NEW.parent_site_id IS DISTINCT FROM OLD.parent_site_id
+          OR NEW.customer_id IS DISTINCT FROM OLD.customer_id
+          OR NEW.node_class IS DISTINCT FROM OLD.node_class) THEN
+    NEW.hierarchy_verification := 'LEGACY_UNVERIFIED';
+  END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS b_sites_om_hierarchy_guard ON public.sites;
+CREATE TRIGGER b_sites_om_hierarchy_guard
+  BEFORE INSERT OR UPDATE OF parent_site_id, root_site_id, node_class, customer_id, project_id
+  ON public.sites FOR EACH ROW EXECUTE FUNCTION public.om_site_hierarchy_guard();
+
+-- Cascade a changed root to every descendant.
+CREATE OR REPLACE FUNCTION public.om_site_root_cascade() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF NEW.root_site_id IS DISTINCT FROM OLD.root_site_id THEN
+    PERFORM set_config('app.om_cascade', '1', true);
+    WITH RECURSIVE d(id) AS (
+      SELECT id FROM public.sites WHERE parent_site_id = NEW.id
+      UNION ALL
+      SELECT s.id FROM public.sites s JOIN d ON s.parent_site_id = d.id
+    )
+    UPDATE public.sites s SET root_site_id = NEW.root_site_id
+    FROM d WHERE s.id = d.id AND s.root_site_id IS DISTINCT FROM NEW.root_site_id;
+    PERFORM set_config('app.om_cascade', '', true);
+  END IF;
+  RETURN NULL;
+END $$;
+DROP TRIGGER IF EXISTS a_sites_om_root_cascade ON public.sites;
+CREATE TRIGGER a_sites_om_root_cascade
+  AFTER UPDATE OF root_site_id ON public.sites
+  FOR EACH ROW EXECUTE FUNCTION public.om_site_root_cascade();
+
+-- A party named as a site customer stays a customer.
+CREATE OR REPLACE FUNCTION public.om_customer_party_guard() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF NEW.type::text <> 'customer'
+     AND EXISTS (SELECT 1 FROM public.sites s WHERE s.customer_id = NEW.id) THEN
+    RAISE EXCEPTION 'an external party named as a site customer cannot be re-typed away from customer'
+      USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS b_external_parties_om_customer_guard ON public.external_parties;
+CREATE TRIGGER b_external_parties_om_customer_guard
+  BEFORE UPDATE OF type ON public.external_parties
+  FOR EACH ROW EXECUTE FUNCTION public.om_customer_party_guard();
+
+-- ---------------------------------------------------------------- O&M role seeds
+DROP TABLE IF EXISTS pg_temp._om_new_profile;
+CREATE TEMP TABLE _om_new_profile AS
+  WITH i AS (
+    INSERT INTO public.permission_profiles (code, name_en, name_ar, description, reason) VALUES
+      ('om_manager', 'O&M manager', 'مدير التشغيل والصيانة',
+       'O&M manager: view, enter, edit and approve site hierarchy and custody inside the named regions, modules and projects of the assignment. No administer, no user management, no security log.', 'seed'),
+      ('om_custody_officer', 'O&M custody officer', 'مسؤول عهدة التشغيل والصيانة',
+       'Records custody transfers and hierarchy verification (entry level, no approval) inside the assignment scope; may read the audit trail of those records.', 'seed'),
+      ('om_engineer', 'O&M engineer', 'مهندس تشغيل وصيانة',
+       'O&M field engineer: view and enter O&M site data inside the assignment scope; no approval.', 'seed'),
+      ('om_viewer', 'O&M viewer', 'مشاهد التشغيل والصيانة',
+       'Read-only O&M counterpart inside the assignment scope; no entry, no approval, no export by default.', 'seed')
+    ON CONFLICT (code) DO NOTHING RETURNING id, code)
+  SELECT id, code FROM i;
+INSERT INTO public.permission_grants (profile_id, module_key, action)
+SELECT p.id, 'sites', a.action::"PermissionAction"
+FROM pg_temp._om_new_profile p
+JOIN (VALUES
+  ('om_manager', 'view'), ('om_manager', 'create'), ('om_manager', 'edit'),
+  ('om_manager', 'approve'), ('om_manager', 'view_audit'),
+  ('om_custody_officer', 'view'), ('om_custody_officer', 'create'),
+  ('om_custody_officer', 'edit'), ('om_custody_officer', 'view_audit'),
+  ('om_engineer', 'view'), ('om_engineer', 'create'), ('om_engineer', 'edit'),
+  ('om_viewer', 'view')
+) AS a(code, action) ON a.code = p.code
+ON CONFLICT DO NOTHING;
+DROP TABLE pg_temp._om_new_profile;
+
+DROP TABLE IF EXISTS pg_temp._om_new_role;
+CREATE TEMP TABLE _om_new_role AS
+  WITH i AS (
+    INSERT INTO public.roles (code, name_en, name_ar, description_en, description_ar, team,
+                              default_profile_id, default_all_regions, default_all_modules,
+                              can_hold_matrix_levels, sort, dashboard_tabs, capabilities, hide_messages_inbox)
+    SELECT v.code, v.name_en, v.name_ar, v.desc_en, v.desc_ar, 'none'::"TeamKind",
+           (SELECT id FROM public.permission_profiles WHERE code = v.profile),
+           false, false, true, v.sort, ARRAY['cw', 'te'], ARRAY[]::text[], false
+    FROM (VALUES
+      ('OM_MANAGER', 'O&M Manager', 'مدير التشغيل والصيانة',
+       'Owns O&M site hierarchy and custody for the assigned scope: entry, review and approval inside named regions/modules/projects only; never a System Admin by this role.',
+       'يملك هرمية مواقع التشغيل والصيانة والعهدة ضمن النطاق المكلف به: إدخال ومراجعة واعتماد داخل المناطق والوحدات والمشاريع المسماة فقط دون صفة مسؤول نظام.',
+       'om_manager', 810),
+      ('OM_CUSTODY_OFFICER', 'O&M Custody Officer', 'مسؤول عهدة التشغيل والصيانة',
+       'Records append-only custody transfers on both axes (contract owner, operational custody) with evidence; no approval of own transfers.',
+       'يسجل تحويلات العهدة بالإضافة فقط على المحورين (مالك العقد والعهدة التشغيلية) مع الدليل دون اعتماد تحويلاته.',
+       'om_custody_officer', 820),
+      ('OM_ENGINEER', 'O&M Engineer', 'مهندس تشغيل وصيانة',
+       'O&M field work at entry level inside the assigned scope.',
+       'أعمال التشغيل والصيانة الميدانية بمستوى إدخال ضمن النطاق المكلف به.',
+       'om_engineer', 830),
+      ('OM_VIEWER', 'O&M Viewer', 'مشاهد التشغيل والصيانة',
+       'Read-only O&M visibility inside the assigned scope.',
+       'اطلاع للقراءة فقط على التشغيل والصيانة ضمن النطاق المكلف به.',
+       'om_viewer', 840)
+    ) AS v(code, name_en, name_ar, desc_en, desc_ar, profile, sort)
+    WHERE EXISTS (SELECT 1 FROM public.permission_profiles WHERE code = v.profile)
+    ON CONFLICT (code) DO NOTHING RETURNING id, code)
+  SELECT id, code FROM i;
+INSERT INTO public.role_default_modules (role_id, module_key)
+SELECT r.id, 'sites' FROM pg_temp._om_new_role r
+ON CONFLICT DO NOTHING;
+DROP TABLE pg_temp._om_new_role;
+
+-- ---------------------------------------------------------------- dynamic-role + escalation guards
+CREATE OR REPLACE FUNCTION public.om_profile_is_forbidden(p_profile uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.permission_profiles p
+    WHERE p.id = p_profile
+      AND (p.code = 'system_admin'
+           OR EXISTS (SELECT 1 FROM public.permission_grants g
+                      WHERE g.profile_id = p.id
+                        AND (g.action::text IN ('administer', 'manage_users', 'view_security_log')
+                             OR g.module_key LIKE 'admin%'))))
+$$;
+
+CREATE OR REPLACE FUNCTION public.om_role_guard() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF NEW.code LIKE 'OM\_%' THEN
+    IF NEW.default_all_regions OR NEW.default_all_modules THEN
+      RAISE EXCEPTION 'an OM_* role may not default to all regions or all modules'
+        USING ERRCODE = 'check_violation';
+    END IF;
+    IF NEW.default_profile_id IS NOT NULL AND public.om_profile_is_forbidden(NEW.default_profile_id) THEN
+      RAISE EXCEPTION 'an OM_* role may not use an admin profile (administer / manage_users / view_security_log / admin module)'
+        USING ERRCODE = 'check_violation';
+    END IF;
+    IF coalesce(NEW.capabilities, ARRAY[]::text[]) && ARRAY['system_admin', 'break_glass', 'admin'] THEN
+      RAISE EXCEPTION 'an OM_* role may not carry an admin or break-glass capability'
+        USING ERRCODE = 'check_violation';
+    END IF;
+  END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS b_roles_om_guard ON public.roles;
+CREATE TRIGGER b_roles_om_guard
+  BEFORE INSERT OR UPDATE ON public.roles
+  FOR EACH ROW EXECUTE FUNCTION public.om_role_guard();
+
+CREATE OR REPLACE FUNCTION public.om_permission_grant_guard() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF (NEW.action::text IN ('administer', 'manage_users', 'view_security_log')
+      OR NEW.module_key LIKE 'admin%')
+     AND EXISTS (SELECT 1 FROM public.permission_profiles p
+                 WHERE p.id = NEW.profile_id
+                   AND (p.code LIKE 'om\_%'
+                        OR EXISTS (SELECT 1 FROM public.roles r
+                                   WHERE r.default_profile_id = p.id AND r.code LIKE 'OM\_%'))) THEN
+    RAISE EXCEPTION 'an O&M profile may not gain administer / manage_users / view_security_log or an admin module'
+      USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS b_permission_grants_om_guard ON public.permission_grants;
+CREATE TRIGGER b_permission_grants_om_guard
+  BEFORE INSERT OR UPDATE ON public.permission_grants
+  FOR EACH ROW EXECUTE FUNCTION public.om_permission_grant_guard();
+
+CREATE OR REPLACE FUNCTION public.om_assignment_guard() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE role_code text; bg boolean;
+BEGIN
+  SELECT code INTO role_code FROM public.roles WHERE id = NEW.role_id;
+  IF role_code LIKE 'OM\_%' THEN
+    SELECT is_break_glass INTO bg FROM public.users WHERE id = NEW.user_id;
+    IF coalesce(bg, false) THEN
+      RAISE EXCEPTION 'the break-glass account may not hold an OM_* assignment'
+        USING ERRCODE = 'check_violation';
+    END IF;
+    IF NEW.all_regions OR NEW.all_modules OR NEW.all_projects THEN
+      RAISE EXCEPTION 'an OM_* assignment names its regions, modules and projects explicitly (no all-*)'
+        USING ERRCODE = 'check_violation';
+    END IF;
+    IF EXISTS (SELECT 1 FROM public.group_members gm
+               JOIN public.groups g ON g.id = gm.group_id AND g.is_system_admins AND g.is_active
+               WHERE gm.user_id = NEW.user_id) THEN
+      RAISE EXCEPTION 'a System Admin may not also hold an OM_* assignment (separation of duties)'
+        USING ERRCODE = 'check_violation';
+    END IF;
+  END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS b_user_role_assignments_om_guard ON public.user_role_assignments;
+CREATE TRIGGER b_user_role_assignments_om_guard
+  BEFORE INSERT OR UPDATE ON public.user_role_assignments
+  FOR EACH ROW EXECUTE FUNCTION public.om_assignment_guard();
+
+CREATE OR REPLACE FUNCTION public.om_group_member_guard() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM public.groups g WHERE g.id = NEW.group_id AND g.is_system_admins) THEN
+    IF EXISTS (SELECT 1 FROM public.users u WHERE u.id = NEW.user_id AND u.is_break_glass) THEN
+      RAISE EXCEPTION 'the break-glass account may not join System Admins'
+        USING ERRCODE = 'check_violation';
+    END IF;
+    IF EXISTS (SELECT 1 FROM public.user_role_assignments a
+               JOIN public.roles r ON r.id = a.role_id AND r.code LIKE 'OM\_%'
+               WHERE a.user_id = NEW.user_id
+                 AND a.valid_from <= now() AND (a.valid_to IS NULL OR a.valid_to > now())) THEN
+      RAISE EXCEPTION 'an OM_* holder may not join System Admins (separation of duties)'
+        USING ERRCODE = 'check_violation';
+    END IF;
+  END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS b_group_members_om_guard ON public.group_members;
+CREATE TRIGGER b_group_members_om_guard
+  BEFORE INSERT OR UPDATE ON public.group_members
+  FOR EACH ROW EXECUTE FUNCTION public.om_group_member_guard();
+
+CREATE OR REPLACE FUNCTION public.om_break_glass_guard() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF NEW.is_break_glass AND NOT coalesce(OLD.is_break_glass, false) THEN
+    IF EXISTS (SELECT 1 FROM public.user_role_assignments a
+               JOIN public.roles r ON r.id = a.role_id AND r.code LIKE 'OM\_%'
+               WHERE a.user_id = NEW.id
+                 AND a.valid_from <= now() AND (a.valid_to IS NULL OR a.valid_to > now()))
+       OR EXISTS (SELECT 1 FROM public.group_members gm
+                  JOIN public.groups g ON g.id = gm.group_id AND g.is_system_admins AND g.is_active
+                  WHERE gm.user_id = NEW.id) THEN
+      RAISE EXCEPTION 'an OM_* holder or System Admin cannot become the break-glass account'
+        USING ERRCODE = 'check_violation';
+    END IF;
+  END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS b_users_om_break_glass_guard ON public.users;
+CREATE TRIGGER b_users_om_break_glass_guard
+  BEFORE UPDATE OF is_break_glass ON public.users
+  FOR EACH ROW EXECUTE FUNCTION public.om_break_glass_guard();
+
+-- ---------------------------------------------------------------- doors
+-- May the signed-in actor act on this site? Never the break-glass account.
+CREATE OR REPLACE FUNCTION public.om_actor_can_site(p_site uuid, p_action text) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE a uuid := public.app_actor(); s public.sites%ROWTYPE; regs integer[];
+BEGIN
+  IF a IS NULL THEN RETURN false; END IF;
+  IF EXISTS (SELECT 1 FROM public.users u WHERE u.id = a AND u.is_break_glass) THEN
+    RETURN false;
+  END IF;
+  SELECT * INTO s FROM public.sites WHERE id = p_site;
+  IF NOT FOUND THEN RETURN false; END IF;
+  IF public.app_actor_is_system_admin() THEN RETURN true; END IF;
+  regs := public.wf_actor_regions('sites', p_action::"PermissionAction");
+  IF regs IS NULL OR NOT (s.region_id = ANY (regs)) THEN RETURN false; END IF;
+  IF s.project_id IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM public.project_members pm WHERE pm.project_id = s.project_id AND pm.user_id = a
+  ) THEN RETURN false; END IF;
+  RETURN true;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.om_require_enabled() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cfg jsonb := public.om_cfg();
+BEGIN
+  IF public.app_actor() IS NULL THEN
+    RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.users u WHERE u.id = public.app_actor() AND u.is_break_glass) THEN
+    RAISE EXCEPTION 'the break-glass account may not use the O&M doors'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF NOT (cfg ->> 'enabled')::boolean THEN
+    PERFORM public.wf_err('action_forbidden',
+      jsonb_build_object('detail', 'O&M is switched off in Settings (om.enabled).'));
+  END IF;
+  RETURN cfg;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.om_settings_json() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN
+    RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN public.om_cfg();
+END $$;
+
+CREATE OR REPLACE FUNCTION public.admin_save_om_settings(p_config jsonb, p_reason text, p_version integer)
+RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cur jsonb; v int; errs jsonb := '[]'::jsonb; kk text; before jsonb; after jsonb;
+BEGIN
+  IF NOT public.app_actor_is_system_admin() THEN
+    RAISE EXCEPTION 'om settings: System Admin only' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.users u WHERE u.id = public.app_actor() AND u.is_break_glass) THEN
+    RAISE EXCEPTION 'om settings: the break-glass account may not change O&M settings'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  PERFORM public.calc_require_reason(p_reason);
+  IF NOT public.app_ctx_stepup() THEN PERFORM public.wf_err('step_up_required'); END IF;
+  PERFORM 1 FROM public.settings WHERE key = 'om.enabled' FOR UPDATE;
+  cur := public.om_cfg();
+  v := (cur ->> 'version')::int;
+  IF p_version IS NOT NULL AND p_version <> v THEN PERFORM public.wf_err('precondition_failed'); END IF;
+  IF p_config IS NULL OR jsonb_typeof(p_config) <> 'object' THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/', 'invalid', 'An object.')));
+  END IF;
+  FOR kk IN SELECT jsonb_object_keys(p_config) LOOP
+    IF kk NOT IN ('enabled', 'hierarchy', 'custody', 'roles') THEN
+      errs := errs || public.reg_err_item('/' || kk, 'unknown_key', 'Unknown key.');
+    END IF;
+  END LOOP;
+  IF jsonb_typeof(p_config -> 'enabled') IS DISTINCT FROM 'boolean' THEN
+    errs := errs || public.reg_err_item('/enabled', 'required', 'true or false.');
+  END IF;
+  IF p_config ? 'hierarchy' AND jsonb_typeof(p_config -> 'hierarchy') <> 'object' THEN
+    errs := errs || public.reg_err_item('/hierarchy', 'invalid', 'An object.');
+  END IF;
+  IF p_config ? 'custody' AND jsonb_typeof(p_config -> 'custody') <> 'object' THEN
+    errs := errs || public.reg_err_item('/custody', 'invalid', 'An object.');
+  END IF;
+  IF p_config ? 'roles' AND jsonb_typeof(p_config -> 'roles') <> 'object' THEN
+    errs := errs || public.reg_err_item('/roles', 'invalid', 'An object.');
+  END IF;
+  -- The escalation guards are not switchable off from Settings.
+  IF coalesce((p_config -> 'roles' ->> 'forbid_admin_escalation')::boolean, true) = false
+     OR coalesce((p_config -> 'roles' ->> 'forbid_break_glass')::boolean, true) = false THEN
+    errs := errs || public.reg_err_item('/roles', 'forbidden',
+      'Admin and break-glass escalation guards cannot be switched off.');
+  END IF;
+  IF jsonb_array_length(errs) > 0 THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs));
+  END IF;
+  before := cur;
+  INSERT INTO public.settings (key, value, description, updated_by, updated_at) VALUES
+    ('om.enabled', jsonb_build_object('version', v + 1, 'enabled', p_config -> 'enabled'),
+     'O&M (999721): the master switch, off by default. Changed only through admin_save_om_settings.',
+     public.app_actor(), now()),
+    ('om.hierarchy', coalesce(p_config -> 'hierarchy', cur -> 'hierarchy') || jsonb_build_object('version', v + 1),
+     'O&M (999721): Site Hub hierarchy limits. Changed only through admin_save_om_settings.',
+     public.app_actor(), now()),
+    ('om.custody', coalesce(p_config -> 'custody', cur -> 'custody') || jsonb_build_object('version', v + 1),
+     'O&M (999721): custody disciplines and rules. Changed only through admin_save_om_settings.',
+     public.app_actor(), now()),
+    ('om.roles', coalesce(p_config -> 'roles', cur -> 'roles')
+       || jsonb_build_object('version', v + 1, 'forbid_admin_escalation', true, 'forbid_break_glass', true),
+     'O&M (999721): dynamic O&M roles inside the guard triggers. Changed only through admin_save_om_settings.',
+     public.app_actor(), now())
+  ON CONFLICT (key) DO UPDATE
+    SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at;
+  after := public.om_cfg();
+  PERFORM public.log_audit_write('om_settings_update', 'setting', 'om.enabled',
+                                 before, after, btrim(p_reason));
+  RETURN after;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.om_site_hierarchy_json(p_site uuid) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE s public.sites%ROWTYPE;
+BEGIN
+  IF NOT public.om_actor_can_site(p_site, 'view') THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'You may not see this site hierarchy.'));
+  END IF;
+  SELECT * INTO s FROM public.sites WHERE id = p_site;
+  RETURN jsonb_build_object(
+    'site_id', s.id, 'site_code', s.site_code, 'project_id', s.project_id,
+    'parent_site_id', s.parent_site_id, 'root_site_id', s.root_site_id,
+    'node_class', s.node_class, 'customer_id', s.customer_id,
+    'effective_customer_id', public.om_site_effective_customer(s.id),
+    'hierarchy_verification', s.hierarchy_verification,
+    'om_custody_phase', s.om_custody_phase,
+    'children', coalesce((SELECT jsonb_agg(jsonb_build_object(
+        'site_id', c.id, 'site_code', c.site_code, 'node_class', c.node_class,
+        'hierarchy_verification', c.hierarchy_verification) ORDER BY c.site_code)
+      FROM public.sites c WHERE c.parent_site_id = s.id), '[]'::jsonb));
+END $$;
+
+CREATE OR REPLACE FUNCTION public.om_site_hierarchy_set(
+  p_site uuid, p_parent uuid, p_node_class text, p_customer uuid,
+  p_verify boolean, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE s public.sites%ROWTYPE; cfg jsonb; before jsonb;
+BEGIN
+  cfg := public.om_require_enabled();
+  PERFORM public.calc_require_reason(p_reason);
+  IF NOT public.om_actor_can_site(p_site, 'edit') THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'You may not change this site hierarchy.'));
+  END IF;
+  IF p_parent IS NOT NULL AND NOT public.om_actor_can_site(p_parent, 'view') THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'You may not see the parent site.'));
+  END IF;
+  SELECT * INTO s FROM public.sites WHERE id = p_site FOR UPDATE;
+  IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+  IF coalesce(p_verify, false)
+     AND coalesce((cfg -> 'hierarchy' ->> 'require_customer_at_root')::boolean, true)
+     AND p_parent IS NULL AND p_customer IS NULL THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      public.reg_err_item('/customer_id', 'required',
+        'A verified hierarchy root names its customer (external party of type customer).')));
+  END IF;
+  before := public.om_site_hierarchy_json(p_site);
+  PERFORM set_config('app.om_hierarchy_door', '1', true);
+  UPDATE public.sites
+     SET parent_site_id = p_parent,
+         node_class = coalesce(nullif(btrim(p_node_class), ''),
+                               CASE WHEN p_parent IS NULL THEN 'root' ELSE 'site' END),
+         customer_id = p_customer,
+         hierarchy_verification = CASE WHEN coalesce(p_verify, false)
+                                       THEN 'VERIFIED' ELSE 'LEGACY_UNVERIFIED' END,
+         updated_at = now()
+   WHERE id = p_site;
+  PERFORM set_config('app.om_hierarchy_door', '', true);
+  PERFORM public.log_audit_write('om_site_hierarchy_set', 'site', p_site::text,
+                                 before, public.om_site_hierarchy_json(p_site), btrim(p_reason));
+  RETURN public.om_site_hierarchy_json(p_site);
+END $$;
+
+CREATE OR REPLACE FUNCTION public.om_custody_state_json(p_site uuid, p_discipline text)
+RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE t public.custody_transfers%ROWTYPE; s public.sites%ROWTYPE;
+BEGIN
+  IF NOT public.om_actor_can_site(p_site, 'view') THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'You may not see this site custody.'));
+  END IF;
+  SELECT * INTO s FROM public.sites WHERE id = p_site;
+  SELECT * INTO t FROM public.custody_current
+   WHERE site_id = p_site AND discipline = coalesce(nullif(btrim(p_discipline), ''), 'all');
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object(
+      'site_id', p_site, 'discipline', coalesce(nullif(btrim(p_discipline), ''), 'all'),
+      'contract_owner_party_id', NULL, 'operational_custody_party_id', NULL,
+      'custody_phase', 'DELIVERY', 'verification', 'LEGACY_UNVERIFIED',
+      'effective_at', NULL, 'transfer_id', NULL, 'is_default', true);
+  END IF;
+  RETURN jsonb_build_object(
+    'site_id', t.site_id, 'discipline', t.discipline,
+    'contract_owner_party_id', t.contract_owner_party_id,
+    'operational_custody_party_id', t.operational_custody_party_id,
+    'prev_contract_owner_party_id', t.prev_contract_owner_party_id,
+    'prev_operational_custody_party_id', t.prev_operational_custody_party_id,
+    'custody_phase', t.custody_phase, 'verification', t.verification,
+    'effective_at', t.effective_at, 'transfer_id', t.id, 'is_default', false);
+END $$;
+
+CREATE OR REPLACE FUNCTION public.om_custody_transfer_record(
+  p_site uuid, p_discipline text, p_contract_owner uuid, p_operational_custody uuid,
+  p_phase text, p_verification text, p_effective_at timestamptz,
+  p_evidence_ref text, p_supersedes uuid, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cfg jsonb; prev public.custody_transfers%ROWTYPE; t public.custody_transfers%ROWTYPE;
+  disc text := coalesce(nullif(btrim(p_discipline), ''), 'all');
+  phase text := coalesce(nullif(btrim(p_phase), ''), 'DELIVERY');
+  verif text := coalesce(nullif(btrim(p_verification), ''), 'LEGACY_UNVERIFIED');
+  eff timestamptz := coalesce(p_effective_at, now());
+BEGIN
+  cfg := public.om_require_enabled();
+  PERFORM public.calc_require_reason(p_reason);
+  IF NOT public.om_actor_can_site(p_site, 'edit') THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'You may not record custody for this site.'));
+  END IF;
+  IF NOT (cfg -> 'custody' -> 'disciplines' @> to_jsonb(disc)) THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      public.reg_err_item('/discipline', 'invalid', 'Unknown custody discipline: ' || disc)));
+  END IF;
+  IF phase NOT IN ('DELIVERY', 'OM', 'HANDED_BACK') THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      public.reg_err_item('/custody_phase', 'invalid', 'DELIVERY, OM or HANDED_BACK.')));
+  END IF;
+  IF verif NOT IN ('LEGACY_UNVERIFIED', 'VERIFIED', 'DISPUTED') THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      public.reg_err_item('/verification', 'invalid', 'LEGACY_UNVERIFIED, VERIFIED or DISPUTED.')));
+  END IF;
+  IF p_contract_owner IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM public.external_parties p WHERE p.id = p_contract_owner AND p.is_active) THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      public.reg_err_item('/contract_owner_party_id', 'invalid', 'An active external party.')));
+  END IF;
+  IF p_operational_custody IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM public.external_parties p WHERE p.id = p_operational_custody AND p.is_active) THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      public.reg_err_item('/operational_custody_party_id', 'invalid', 'An active external party.')));
+  END IF;
+  IF phase = 'OM' AND p_operational_custody IS NULL THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      public.reg_err_item('/operational_custody_party_id', 'required',
+        'An OM custody transfer names the operational custody party.')));
+  END IF;
+  IF phase = 'OM' AND coalesce((cfg -> 'custody' ->> 'require_evidence')::boolean, true)
+     AND nullif(btrim(coalesce(p_evidence_ref, '')), '') IS NULL THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      public.reg_err_item('/evidence_ref', 'required', 'Evidence is required for an OM custody transfer.')));
+  END IF;
+  IF eff > now() + interval '1 day' THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      public.reg_err_item('/effective_at', 'invalid', 'A custody transfer cannot take effect in the future.')));
+  END IF;
+  IF NOT coalesce((cfg -> 'custody' ->> 'allow_backdating')::boolean, false)
+     AND eff < now() - interval '1 day' AND p_supersedes IS NULL THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      public.reg_err_item('/effective_at', 'invalid',
+        'Backdating is off (om.custody.allow_backdating); a correction names supersedes_id.')));
+  END IF;
+  SELECT * INTO prev FROM public.custody_current WHERE site_id = p_site AND discipline = disc;
+  INSERT INTO public.custody_transfers (
+    site_id, discipline, contract_owner_party_id, operational_custody_party_id,
+    prev_contract_owner_party_id, prev_operational_custody_party_id,
+    custody_phase, verification, supersedes_id, evidence_ref, reason,
+    effective_at, recorded_by)
+  VALUES (
+    p_site, disc, p_contract_owner, p_operational_custody,
+    prev.contract_owner_party_id, prev.operational_custody_party_id,
+    phase, verif, p_supersedes, nullif(btrim(coalesce(p_evidence_ref, '')), ''),
+    btrim(p_reason), eff, public.app_actor())
+  RETURNING * INTO t;
+  IF disc = 'all' THEN
+    UPDATE public.sites
+       SET om_custody_phase = phase,
+           hierarchy_verification = CASE WHEN verif = 'VERIFIED'
+                                         THEN 'VERIFIED' ELSE hierarchy_verification END,
+           updated_at = now()
+     WHERE id = p_site;
+  END IF;
+  PERFORM public.log_audit_write('om_custody_transfer_record', 'site', p_site::text,
+    CASE WHEN prev.id IS NULL THEN NULL ELSE to_jsonb(prev) END, to_jsonb(t), btrim(p_reason));
+  RETURN public.om_custody_state_json(p_site, disc);
+END $$;
+
+CREATE OR REPLACE FUNCTION public.om_custody_history_json(p_site uuid, p_discipline text)
+RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF NOT public.om_actor_can_site(p_site, 'view_audit') THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'You may not see this custody history.'));
+  END IF;
+  RETURN jsonb_build_object('items', coalesce((
+    SELECT jsonb_agg(to_jsonb(x) ORDER BY x.effective_at DESC, x.seq DESC)
+    FROM (SELECT * FROM public.custody_transfers
+          WHERE site_id = p_site
+            AND (nullif(btrim(coalesce(p_discipline, '')), '') IS NULL
+                 OR discipline = btrim(p_discipline))
+          ORDER BY effective_at DESC, seq DESC LIMIT 200) x), '[]'::jsonb));
+END $$;
+
+-- ---------------------------------------------------------------- function grants
+DO $$
+DECLARE f text; r text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY[
+    'om_cfg()', 'om_site_effective_customer(uuid)', 'om_profile_is_forbidden(uuid)',
+    'om_actor_can_site(uuid,text)', 'om_require_enabled()',
+    'om_custody_append_only()', 'om_site_hierarchy_guard()', 'om_site_root_cascade()',
+    'om_customer_party_guard()', 'om_role_guard()', 'om_permission_grant_guard()',
+    'om_assignment_guard()', 'om_group_member_guard()', 'om_break_glass_guard()'] LOOP
+    EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
+  END LOOP;
+  FOREACH f IN ARRAY ARRAY[
+    'om_settings_json()', 'admin_save_om_settings(jsonb,text,integer)',
+    'om_site_hierarchy_json(uuid)',
+    'om_site_hierarchy_set(uuid,uuid,text,uuid,boolean,text)',
+    'om_custody_state_json(uuid,text)',
+    'om_custody_transfer_record(uuid,text,uuid,uuid,text,text,timestamptz,text,uuid,text)',
+    'om_custody_history_json(uuid,text)'] LOOP
+    EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
+    FOREACH r IN ARRAY ARRAY['sham_app', 'pmis_app'] LOOP
+      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+        EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO %I', f, r);
+      END IF;
+    END LOOP;
+  END LOOP;
+END $$;
+
+-- Data-reset decision (docs/ops/data-reset.md): custody_transfers is project
+-- data, deleted with the sites part; patched in place and idempotently.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''custody_transfers''' IN def) = 0 THEN
+    IF position('(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),' IN def) = 0 THEN
+      RAISE EXCEPTION 'data_reset_plan: the site_weather row was not found';
+    END IF;
+    def := replace(def, '(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),',
+      '(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''custody_transfers'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),');
+    EXECUTE def;
+  END IF;
+  def := pg_get_functiondef('public.data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[])'::regprocedure);
+  IF position('''custody_transfers''' IN def) = 0 THEN
+    IF position('''site_weather''' IN def) = 0 THEN
+      RAISE EXCEPTION 'data_reset_core: the site_weather anchor was not found';
+    END IF;
+    def := replace(def, '''site_weather'', ', '''site_weather'', ''custody_transfers'', ');
+    EXECUTE def;
+  END IF;
+END $$;
+
+INSERT INTO public.audit_log (action, entity_type, entity_id, after, reason)
+SELECT 'om_site_hierarchy_custody_applied', 'setting', 'om.enabled',
+        jsonb_build_object('migration', 999721, 'enabled', false,
+          'legacy_state', 'LEGACY_UNVERIFIED', 'default_phase', 'DELIVERY'),
+        'Migration 999721 (O&M PR 2/8): Site Hub hierarchy, append-only custody ledger, om.* settings, O&M role seeds and escalation guards; off by default.'
+WHERE NOT EXISTS (SELECT 1 FROM public.audit_log WHERE action = 'om_site_hierarchy_custody_applied');
