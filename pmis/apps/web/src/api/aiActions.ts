@@ -32,16 +32,16 @@ import { api, type ApiError } from './client';
  * gaps so either side can evolve without breaking the card.
  */
 
-export type AiActionRisk = 'low' | 'medium';
+type AiActionRisk = 'low' | 'medium';
 /** off: capability disabled. propose: card only, never auto. confirm: card + Approve & Execute. auto: allowlisted low+reversible only. */
 export type AiActionMode = 'off' | 'propose' | 'confirm' | 'auto';
 export const AI_ACTION_MODES = ['off', 'propose', 'confirm', 'auto'] as const;
 
-export type AiActionStatus =
+type AiActionStatus =
   | 'proposed' | 'executing' | 'executed' | 'applied' | 'failed'
   | 'rejected' | 'expired' | 'undone' | 'undo_failed';
 
-export interface AiActionSource {
+interface AiActionSource {
   entity: string;
   id: string;
   display: string;
@@ -131,7 +131,7 @@ export interface AiActionsSettings {
   capabilities?: AiActionCapability[];
 }
 
-export const AI_ACTIONS_DEFAULTS: AiActionsSettings = {
+const AI_ACTIONS_DEFAULTS: AiActionsSettings = {
   enabled: false,
   modes: {},
   auto_allowlist: [],
@@ -141,13 +141,13 @@ export const AI_ACTIONS_DEFAULTS: AiActionsSettings = {
   capabilities: [],
 };
 
-export interface AiActionsProposalsState {
+interface AiActionsProposalsState {
   items: AiActionProposal[];
   enabled?: boolean;
   can_view_log?: boolean;
 }
 
-export interface AiActionsSettingsState {
+interface AiActionsSettingsState {
   settings: AiActionsSettings;
   version?: number;
   can_edit?: boolean;
@@ -172,7 +172,7 @@ type RawRow = Record<string, unknown>;
 const str = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : undefined);
 
 /** Stored proposal row -> card proposal (see the contract note above). */
-export function normalizeAiActionProposal(raw: unknown): AiActionProposal {
+function normalizeAiActionProposal(raw: unknown): AiActionProposal {
   const r = (raw ?? {}) as RawRow;
   const capability = str(r.capability) ?? str(r.action_key) ?? '';
   const payload = (r.payload && typeof r.payload === 'object' && !Array.isArray(r.payload))
@@ -207,7 +207,7 @@ export function normalizeAiActionProposal(raw: unknown): AiActionProposal {
   };
 }
 
-export function normalizeAiActionLogRow(raw: unknown): AiActionLogRow {
+function normalizeAiActionLogRow(raw: unknown): AiActionLogRow {
   const r = (raw ?? {}) as RawRow;
   const p = normalizeAiActionProposal(r);
   return {
