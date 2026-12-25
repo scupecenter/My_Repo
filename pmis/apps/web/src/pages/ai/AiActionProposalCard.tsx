@@ -104,6 +104,7 @@ export function AiActionProposalCard({ proposal, onUpdated }: {
   const now = useNow((proposed && !Number.isNaN(expiresAt)) || (executed && deadline !== null));
   const expired = proposed && !Number.isNaN(expiresAt) && expiresAt <= now;
   const undoLeft = deadline === null ? null : deadline - now;
+  const proposalOnly = p.proposal_only === true;
   const canUndo = executed && p.reversible === true && p.undo_status !== 'undone' && undoLeft !== null && undoLeft > 0;
   const arrow = i18n.language === 'ar' ? '←' : '→';
   const busy = confirm.isPending || edit.isPending || reject.isPending || undo.isPending;
@@ -151,6 +152,9 @@ export function AiActionProposalCard({ proposal, onUpdated }: {
         <StatusChip tone={p.risk === 'low' ? 'done' : 'wait'} data-testid={`aiact-risk-${p.id}`}>
           {t(`aiactions.risk_${p.risk}`)}
         </StatusChip>
+        {proposalOnly && (
+          <StatusChip tone="wait" data-testid={`aiact-proposal-only-${p.id}`}>{t('aiactions.proposal_only')}</StatusChip>
+        )}
         <StatusChip tone={executed ? 'done' : p.status === 'failed' || p.status === 'undo_failed' ? 'late' : 'plain'} data-testid={`aiact-status-${p.id}`}>
           {expired ? t('aiactions.status_expired') : t(`aiactions.status_${p.status}`, { defaultValue: p.status })}
         </StatusChip>
@@ -231,14 +235,19 @@ export function AiActionProposalCard({ proposal, onUpdated }: {
       {p.error && <p className="text-sm text-danger" role="alert" data-testid={`aiact-error-${p.id}`}>{p.error}</p>}
       {actionError && <p className="text-sm text-danger" role="alert" data-testid={`aiact-action-error-${p.id}`}>{errText(actionError, t)}</p>}
 
+      {proposed && !expired && proposalOnly && (
+        <p className="text-sm text-mute" data-testid={`aiact-proposal-only-note-${p.id}`}>{t('aiactions.proposal_only_note')}</p>
+      )}
       {proposed && !expired && (
         <div className="space-y-2">
           <div className="flex flex-wrap gap-2">
+            {!proposalOnly && (
             <button type="button" className="btn btn-primary" data-testid={`aiact-approve-${p.id}`}
               disabled={executing || busy || editing}
               onClick={() => confirm.mutate({ id: p.id, idempotency_key: keyOf(confirmKey) }, { onSuccess: apply })}>
               {executing ? t('aiactions.executing') : t('aiactions.approve_execute')}
             </button>
+            )}
             {editing ? (
               <>
                 <button type="button" className="btn" data-testid={`aiact-edit-save-${p.id}`} disabled={busy} onClick={saveEdit}>

@@ -158,7 +158,17 @@ export const aiHandlers = [
   http.get(`${B}/ai/actions/proposals`, () => {
     const denied = guard();
     if (denied) return denied;
-    return HttpResponse.json({ items: [aiActionProposal()], enabled: true, can_view_log: true });
+    return HttpResponse.json({ items: [aiActionProposal(), aiActionProposal({
+      // Items 170-172: hard proposal-only, no Approve & Execute on the card.
+      id: '00000000-0000-4000-8000-0000000000a2',
+      title: 'Impact Evaluation: schedule and cost',
+      capability: 'change_control.impact_evaluation',
+      risk: 'medium', mode: 'propose', reversible: false,
+      can_execute: false, proposal_only: true,
+      source_record: { entity: 'change_control', id: 'cc-1', display: 'Change CC-1' },
+      citations: [{ entity: 'change_control', id: 'cc-1', display: 'Change CC-1' }],
+      changes: [{ field: 'summary', label: 'Summary', before: null, after: 'Schedule +5d per CPM.' }],
+    })], enabled: true, can_view_log: true });
   }),
   http.post(`${B}/ai/actions/proposals/:id/confirm`, async ({ params, request }) => {
     const denied = guard();

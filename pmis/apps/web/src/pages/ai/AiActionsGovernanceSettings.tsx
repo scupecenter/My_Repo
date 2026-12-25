@@ -68,7 +68,10 @@ function catalogue(s: AiActionsSettings): AiActionCapability[] {
   return keys.map((key) => ({ key, risk: 'medium' as const, reversible: false }));
 }
 
-const autoAllowed = (c: AiActionCapability) => c.risk === 'low' && c.reversible;
+const autoAllowed = (c: AiActionCapability) => c.risk === 'low' && c.reversible && !c.proposal_only;
+/** Proposal-only (170-172): off/propose are the only modes ever offered. */
+const modeAllowed = (c: AiActionCapability, m: AiActionMode) =>
+  !c.proposal_only || m === 'off' || m === 'propose';
 
 export function AiActionsGovernanceSettings() {
   const { t } = useTranslation();
@@ -97,9 +100,11 @@ export function AiActionsGovernanceSettings() {
   }) && cfg.auto_allowlist.every((key) => {
     const c = caps.find((x) => x.key === key);
     return !!c && autoAllowed(c);
-  }) && Object.entries(cfg.modes).every(([key, mode]) => mode !== 'auto' || cfg.auto_allowlist.includes(key));
+  }) && Object.entries(cfg.modes).every(([key, mode]) => mode !== 'auto' || cfg.auto_allowlist.includes(key))
+  && caps.every((c) => modeAllowed(c, cfg.modes[c.key] ?? 'propose'));
 
   const setMode = (c: AiActionCapability, mode: AiActionMode) => {
+    if (!modeAllowed(c, mode)) return;
     if (mode === 'auto' && !autoAllowed(c)) return;
     setDraft({
       ...cfg,
@@ -139,6 +144,9 @@ export function AiActionsGovernanceSettings() {
             <li key={c.key} className="flex flex-wrap items-center gap-3" data-testid={`aiactset-cap-${c.key}`}>
               <span className="min-w-40 font-medium">{c.label ?? c.key}</span>
               <StatusChip tone={c.risk === 'low' ? 'done' : 'wait'}>{t(`aiactions.risk_${c.risk}`)}</StatusChip>
+              {c.proposal_only && (
+                <StatusChip tone="wait" data-testid={`aiactset-proposal-only-${c.key}`}>{t('aiactions.proposal_only')}</StatusChip>
+              )}
               <span className="text-xs text-mute">{c.reversible ? t('aiactions.reversible') : t('aiactions.not_reversible')}</span>
               <label className="flex items-center gap-1 text-sm">{t('aiactions.mode')}
                 <Select className="input w-44" data-testid={`aiactset-mode-${c.key}`}
@@ -146,7 +154,7 @@ export function AiActionsGovernanceSettings() {
                   options={AI_ACTION_MODES.map((m) => ({
                     value: m,
                     label: t(`aiactions.mode_${m}`),
-                    disabled: m === 'auto' && !autoAllowed(c),
+                    disabled: !modeAllowed(c, m) || (m === 'auto' && !autoAllowed(c)),
                   }))}
                   onChange={(e) => setMode(c, e.target.value as AiActionMode)} />
               </label>

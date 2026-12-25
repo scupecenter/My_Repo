@@ -37,6 +37,18 @@ type AiActionRisk = 'low' | 'medium';
 export type AiActionMode = 'off' | 'propose' | 'confirm' | 'auto';
 export const AI_ACTION_MODES = ['off', 'propose', 'confirm', 'auto'] as const;
 
+/** Hard proposal-only capabilities (items 170-172): Impact Evaluation, Risk
+ * Review and Governance Memo on change_control. can_execute=false; the mode
+ * ceiling is propose, confirm/auto are refused by the server and never
+ * offered here, and the card carries no Approve & Execute. */
+const AI_ACTION_PROPOSAL_ONLY = [
+  'change_control.impact_evaluation',
+  'change_control.risk_review',
+  'change_control.governance_memo',
+] as const;
+const isAiActionProposalOnly = (capability: string): boolean =>
+  (AI_ACTION_PROPOSAL_ONLY as readonly string[]).includes(capability);
+
 type AiActionStatus =
   | 'proposed' | 'executing' | 'executed' | 'applied' | 'failed'
   | 'rejected' | 'expired' | 'undone' | 'undo_failed';
@@ -86,6 +98,8 @@ export interface AiActionProposal {
   /** Optimistic-concurrency version (ETag) of the proposal row. */
   version?: number;
   can_execute?: boolean;
+  /** Hard proposal-only (170-172): never confirmable into execution. */
+  proposal_only?: boolean;
 }
 
 export interface AiActionLogRow {
@@ -112,6 +126,9 @@ export interface AiActionCapability {
   label?: string;
   risk: AiActionRisk;
   reversible: boolean;
+  can_execute?: boolean;
+  /** Hard proposal-only (170-172): mode ceiling is propose. */
+  proposal_only?: boolean;
 }
 
 export interface AiActionsSettings {
@@ -191,6 +208,7 @@ function normalizeAiActionProposal(raw: unknown): AiActionProposal {
     id: String(r.id ?? ''),
     title: str(r.title) ?? capability,
     capability,
+    proposal_only: r.proposal_only === true || isAiActionProposalOnly(capability),
     risk: (str(r.risk) ?? str(r.risk_level)) === 'low' ? 'low' : 'medium',
     status: UI_STATUS[String(r.status ?? '')] ?? (r.status as AiActionStatus),
     mode: uiMode(r.mode) ?? uiMode(r.execution_mode),

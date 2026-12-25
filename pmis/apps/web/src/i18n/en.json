@@ -20328,6 +20328,8 @@
     "project": "Project",
     "reversible": "Reversible",
     "not_reversible": "Not reversible",
+    "proposal_only": "Proposal only",
+    "proposal_only_note": "Proposal only for human review: this can never be confirmed into execution (can_execute=false). Edit or reject it; any decision stays with a person.",
     "preview": "Before and after preview",
     "field": "Field",
     "before": "Before",

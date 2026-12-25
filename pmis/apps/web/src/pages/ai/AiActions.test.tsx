@@ -71,6 +71,17 @@ describe('AI actions proposal card', () => {
     await waitFor(() => expect(screen.getByTestId(`aiact-status-${ID}`)).toHaveTextContent('Rejected'));
   });
 
+  it('proposal-only Impact Evaluation (170-172) has no Approve & Execute', async () => {
+    await openActions();
+    const id2 = '00000000-0000-4000-8000-0000000000a2';
+    const card = await screen.findByTestId(`aiact-card-${id2}`);
+    expect(card).toHaveTextContent('Impact Evaluation');
+    expect(screen.getByTestId(`aiact-proposal-only-${id2}`)).toHaveTextContent('Proposal only');
+    expect(screen.getByTestId(`aiact-proposal-only-note-${id2}`)).toHaveTextContent('can_execute=false');
+    expect(screen.queryByTestId(`aiact-approve-${id2}`)).not.toBeInTheDocument();
+    expect(screen.getByTestId(`aiact-reject-${id2}`)).toBeEnabled();
+  });
+
   it('renders in Arabic RTL with the same card', async () => {
     await openActions('ar');
     expect(await screen.findByTestId(`aiact-approve-${ID}`)).toHaveTextContent('موافقة وتنفيذ');
@@ -104,6 +115,17 @@ describe('AI Actions Governance settings', () => {
     expect(enabled).not.toBeChecked();
     expect(screen.getByTestId('aiactset-proposal-ttl')).toHaveValue(24);
     expect(screen.getByTestId('aiactset-undo-window')).toHaveValue(60);
+    // Items 170-172: proposal-only rows are badged, auto closed, and
+    // confirm/auto modes are never offered (ceiling is propose).
+    for (const cap of ['change_control.impact_evaluation', 'change_control.risk_review', 'change_control.governance_memo']) {
+      expect(screen.getByTestId(`aiactset-proposal-only-${cap}`)).toHaveTextContent('Proposal only');
+      expect(screen.getByTestId(`aiactset-auto-${cap}`)).toBeDisabled();
+    }
+    await u.click(screen.getByTestId('aiactset-mode-change_control.impact_evaluation'));
+    expect(document.querySelector('[role="option"][data-value="confirm"]')).toHaveAttribute('aria-disabled', 'true');
+    expect(document.querySelector('[role="option"][data-value="auto"]')).toHaveAttribute('aria-disabled', 'true');
+    expect(document.querySelector('[role="option"][data-value="propose"]')).not.toHaveAttribute('aria-disabled', 'true');
+    await u.keyboard('{Escape}');
     expect(screen.getByTestId('aiactset-auto-ticket.classify')).toBeEnabled();
     expect(screen.getByTestId('aiactset-auto-task.create_draft')).toBeDisabled();
     await u.click(screen.getByTestId('aiactset-mode-task.create_draft'));
