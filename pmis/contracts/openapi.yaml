@@ -1,10 +1,12 @@
 openapi: 3.1.0
 info:
-  title: Telecom Site Delivery Workspace EPM API
+  title: Telecom Site Delivery Workspace ALM API
   version: 0.15.999997
-  summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
+  summary: Asset Lifecycle Management (ALM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.999997 (2026-12-25, migration 999997, mirror `db/sql/999997_payment_milestone_po_ipc.sql`): Payment Milestone linked to contract/PO/IPC over the existing Invoices register and the one Outbox, no new table, register, engine or permission. A tranche carries `milestone_code`, the existing order `procurement_record_id`, optional `contract_id` (pmo_contracts) and `payment_milestone_pct`; an IPC is the same record with `invoice_kind` IPC and `ipc_no`, emitted deduped as `finance/payment_milestone_ipc` through `automation_emit_event`. Optional from Settings: `finance_hub.payment_milestones` (default OFF, fields inert); when ON, saving a tranche with an unknown milestone (published workflow version), unknown order/contract, percent outside (0,100] or cumulative tranches over 100% for the milestone on the order is refused 422 and rolls back. New `GET /finance-hub/payment-milestones` (derived, read only, Invoices visibility; rows null when not viewable). The milestone weight counts computationally (`earned_weight_pct`) only while `finance_hub.payment_milestone_weight_computational` is ON; OFF it stays display only (10030) and task-weight progress math is unchanged. Folded from duplicate #4451: WBS-milestone payment leg (payment columns + CHECK, validate/transition doors requiring valid PO + approved IPC covering amount + independent approval, weighted progress null while unconfigured, CPM/predecessor/task auto-date), can_execute hard false.
+    - 0.15.999688 (2026-12-26, migration 999688, mirror `db/sql/999688_product_name_alm_default.sql`): the display-name default is Sham ALM (Asset Lifecycle Management (ALM)); a former default in `ui.product_name` reads as Sham ALM and the settings-registry default moves from a former seed only, a custom name an admin set is kept exactly, no trigger dropped. Non-additive. No route, schema, table or permission change; `info.version` stays 0.15.999997.
+    - 0.15.999686 (2026-12-25, migration 999686, mirror `db/sql/999686_public_share_links.sql`): public share links on the one dashboard_share_links engine (Master item 179). Public is OFF by default (share_links.public_enabled=false, allowed_targets=[dashboard], kill switch); target_kind dashboard/report/report_pack/board_pack, stored scrubbed read-only snapshot, 256-bit token stored as SHA-256 hash only, mandatory expiry (max_ttl_days default 30), passcode for sensitive targets, max_views, per-IP/token rate limit, FORCE RLS, revoke on project close/report deletion/creator withdrawal, expiry warning + stop on the hourly tick, immutable audit + Outbox. New paths: GET/PUT /dashboard/share-links/settings, POST /dashboard/share-links/kill-switch, GET/POST /public/share/{token} (noindex/nofollow, strict CSP/X-Frame-Options; 410 expired/revoked, 403 kill switch, 404 guessed/swapped target, 429 rate limit). Contacts/prices are dropped from snapshots unless an admin and the link both allow them. Additive.
     - 0.15.999685 (2026-12-25, migration 999685, mirror `db/sql/999685_qr_labels.sql`, Master item 178, decision 601): QR labels over sites, warehouse lots/serials, tools_equipment, vehicles (car_dispatcher) and the as_built/deliverables registers, off by default (`qr.labels`, enabled=false, entities, label_size, include_name, allow_offline_scan_cache; Settings > Registers > QR labels, System Admin, reason, step-up, If-Match, audited). One active label per entity with an opaque non-sequential token, auto-generated, rotate/revoke immediate, scan log + audit + Outbox (source qr_labels, identifiers only, never the token). New paths: `GET /qr-labels`, `GET`/`PUT /settings/qr-labels`, `POST /qr-labels/ensure`, `POST /qr-labels/print-batch` (sheet/PDF/thermal_58/thermal_80), `POST /qr-labels/resolve`, `POST /qr-labels/{id}/rotate`, `POST /qr-labels/{id}/revoke`, `GET /qr-labels/{id}/scans`. Resolve grants nothing by itself: signed-in actor, matching project_id, project membership and the entity module right decide in the database (FORCE RLS, definer doors only); denied/revoked/unknown answer one uniform 403 with no name. Price and sensitive fields are never printed. New permission screen `qr.labels`; info.version stays 0.15.999711. Additive.
     - 0.15.99950 (2026-12-24, migration 99950, mirror `db/sql/99950_project_board_steering.sql`): optional Project Board over the one steering_committees table, no parallel module/table/route. scope_kind global/portfolio/project/party with project_id and parent_committee_id, indexes, scope consistency and cycle prevention; member roles widened with executive/senior_user/senior_supplier beside the seven original roles, members chosen by user_id only, at least one active executive before a board is enabled. Settings governance.project_board_enabled=false, governance.project_board_default_escalation_policy and governance.project_board_required_for_high_value=false through the one settings engine (where-used, audit, step-up, rollback to default), linked to governance.authority_matrix tolerance. Relations through entity_kinds/link_types/record_links for EntityRelatedService and Impact; six project_board_* events through the one automation_emit_event Outbox with echo guard; four escalation rules; optional Zero-Code template, PMO Command Center badge and proposal-only Copilot template; board hidden while off. PUT /steering-committee gains project_id and parent_committee_id; GET /steering-committee gains the project_board section. Additive.
     - 0.15.12711 (2026-12-24, migration 12711, mirror `db/sql/12711_governance_roles_seed.sql`): standard governance role templates. PMO_MANAGER and SPONSOR already existed (12311) and are not re-seeded; QA_ASSURANCE, BENEFIT_OWNER, RISK_MANAGER, CHANGE_MANAGER and SUPPLIER_VIEWER seeded least-privilege (no all-regions, no all-modules, narrow default modules, supplier viewer read-only isolated to named member projects). QA_ASSURANCE independent Read+Audit+Escalate only (assurance_reviewer, audit_full_reader, can_hold_matrix_levels=false, hide_messages_inbox default true admin-editable, presenter/observer without vote) with qa_assurance_escalate_critical Outbox escalation straight to Project Board or Steering Committee bypassing PM. No new roles table, no project_members change. Additive.
@@ -903,7 +905,7 @@ info:
     name: Proprietary, Sham internal use
     url: https://pmis.sham.internal/license
   contact:
-    name: Sham EPM tech-lead
+    name: Sham ALM tech-lead
 servers:
   - url: https://pmis.sham.internal/api/v1
     description: Internal server (TLS from the internal CA)
@@ -1002,7 +1004,7 @@ tags:
   - name: reassignment
     description: "Lead decisions on tasks of absent or idle people: reassign, act on behalf, keep (B12b)."
   - name: mfa-exemption
-    description: "Per-user removal of Sham EPM MFA requirement (ADR 0002)."
+    description: "Per-user removal of Sham ALM MFA requirement (ADR 0002)."
   - name: calendar
     description: "Work calendar: holidays and weekend days (B12)."
   - name: registers
@@ -19151,7 +19153,7 @@ paths:
       operationId: addTaskSlot
       summary: Add a slot to the task (one more candidate, or a conditional document that applies)
       description: |
-        For a document type placed on the task: a document that is `conditional` and whose rule Sham EPM cannot evaluate yet (declare that it applies), or one more slot of the same type for another candidate
+        For a document type placed on the task: a document that is `conditional` and whose rule Sham ALM cannot evaluate yet (declare that it applies), or one more slot of the same type for another candidate
         (`candidate_label`, for example each SAR candidate of A1). Allowed to Data Entry (L1) while the task is pending or ongoing. 409 `duplicate` when a slot of that type and label exists already.
       parameters:
         - $ref: '#/components/parameters/TaskId'
@@ -21857,7 +21859,7 @@ paths:
       tags: [system]
       operationId: getHealth
       summary: Health for an external monitor (no session; words only)
-      description: 'For a monitor outside Sham EPM (owner answer Q167). No counts, names or addresses. 200 with `ok` or `degraded` (mail failing, an integrity break, a failed job in the last 24 hours, the document store not writable, or the database behind the code''s migration level); 503 `down` when the database does not answer. The API itself does not limit it; a reverse proxy in front may answer 429.'
+      description: 'For a monitor outside Sham ALM (owner answer Q167). No counts, names or addresses. 200 with `ok` or `degraded` (mail failing, an integrity break, a failed job in the last 24 hours, the document store not writable, or the database behind the code''s migration level); 503 `down` when the database does not answer. The API itself does not limit it; a reverse proxy in front may answer 429.'
       security: []
       responses:
         '200':
@@ -26635,7 +26637,7 @@ paths:
     get:
       tags: [settings]
       operationId: listSlaMasterColumns
-      summary: The 45 SLA sheet columns D:AV and Sham EPM task of each (Q14)
+      summary: The 45 SLA sheet columns D:AV and Sham ALM task of each (Q14)
       description: '0.12.0. Needs `admin.settings` view. B-10a and B-10b are both measured by B10 (flag `rt_or_gf`); B-6 is tagged `inherited` (Q13).'
       responses:
         '200':
@@ -29023,8 +29025,8 @@ paths:
     put:
       tags: [mfa-exemption]
       operationId: setMfaExemption
-      summary: Exempt a user from Sham EPM MFA requirement
-      description: Removes only Sham EPM `amr = mfa` check for sign-in and step-up of that user. MFA enforced by Entra Conditional Access is not affected. Needs a reason and the acting admin's own step-up. Nobody can exempt themselves (403 `self_beneficiary`).
+      summary: Exempt a user from Sham ALM MFA requirement
+      description: Removes only Sham ALM `amr = mfa` check for sign-in and step-up of that user. MFA enforced by Entra Conditional Access is not affected. Needs a reason and the acting admin's own step-up. Nobody can exempt themselves (403 `self_beneficiary`).
         The user is emailed and sees an "MFA exempt" badge on Users & Roles.
       x-step-up: true
       x-db-path: idm_set_mfa_exempt
@@ -47449,7 +47451,7 @@ paths:
         The first failure answers 422 `template_rejected` with `reason` = TemplateRejectReason, writes a System Log row (`source = template-check`, the reason, the file name and hash) and creates no batch.
         A file that passes is read as values (a formula or a text starting with `=` is a cell error), staged by the database and answered 202 with the batch in status `validated`: each row is resolved inside the caller's regions, matched to a record by `Record ID` or by the register's natural key, validated with the same rules as manual entry, and classified. Rows with errors stay in the batch as `error` and never go on. Nothing reaches the register until the uploader sends the batch and the rows are approved.
         **Big files (0.15.3).** A file with more data rows (all its sheets) than 4 times the setting `imports.async_rows` (default 200) passes every check above in the request, then answers 202 with the upload in status `parsing` (`id` = `upload_id`, `progress` of `kind` `upload`, `warnings`); its parts are staged in the background, each in a transaction of its own under the uploader's context, with the same functions and the same result as the synchronous staging. Poll `GET /import-batches/{id}`: once staged it answers the batch the file produced (TPL-MASTER: the first part with `group_id`, `parts`, `warnings`). The same file of the same person while it is parsed answers 409 `upload_processing`.
-        **Stream templates and TPL-MASTER (0.11.5).** A stream file is staged as one batch of task rows (`stream` set, `register_key` null): see the 0.11.3 line of the versions list for the checks. A TPL-MASTER file answers the first batch of its parts with `group_id`, `parts` (every batch, in the order Master sheet streams then register sheets) and `warnings`; 422 `validation_failed` when no cell can be entered (the values are only in columns Sham EPM does not read), 422 `template_rejected` (`checksum_mismatch`) when a sheet lost an issued header, and `import_not_allowed` only when no part may be imported. A task upload (`task_id`) accepts a stream template of the task's stream only.
+        **Stream templates and TPL-MASTER (0.11.5).** A stream file is staged as one batch of task rows (`stream` set, `register_key` null): see the 0.11.3 line of the versions list for the checks. A TPL-MASTER file answers the first batch of its parts with `group_id`, `parts` (every batch, in the order Master sheet streams then register sheets) and `warnings`; 422 `validation_failed` when no cell can be entered (the values are only in columns Sham ALM does not read), 422 `template_rejected` (`checksum_mismatch`) when a sheet lost an issued header, and `import_not_allowed` only when no part may be imported. A task upload (`task_id`) accepts a stream template of the task's stream only.
       x-db-path: imp_stage_batch (stream and register templates), imp_stage_master (TPL-MASTER), imp_upload_start / imp_upload_step (0.15.3, a big file)
       parameters:
       - {$ref: '#/components/parameters/IdempotencyKey'}
@@ -47765,7 +47767,7 @@ paths:
       description: |
         Admin-only path for the real Master (Q1): System Admin or a delegate of `administer` on `templates` (403 before the file is read). The package guard of the templates applies (size 5 MB, no macros, embedded objects, external links or zip bomb).
         The file is identified by its sheet names (`Master`) and the three Master header rows (group, sub-group, name), and its structure is checked against the 187 Master columns: a missing typed column refuses it (`structure_mismatch`); a moved or extra column is reported. A file with a `_tpl` sheet is a PMIS template (`is_pmis_template`: upload it on the Templates page).
-        The original is stored as uploaded with its SHA-256. Every Master row is compared with what Sham EPM holds for its site (`MasterImportDiff`); the role and region values go through the alias tables (Q8, Q10). Nothing else changes.
+        The original is stored as uploaded with its SHA-256. Every Master row is compared with what Sham ALM holds for its site (`MasterImportDiff`); the role and region values go through the alias tables (Q8, Q10). Nothing else changes.
         Each refusal answers 422 `template_rejected` with `reason` and writes a System Log row (`source = master-import`); each accepted upload is audited and logged.
         **Big files (0.15.3).** A Master with more data rows than 4 times `imports.async_rows` (default 200) passes the identification and structure checks in the request, then answers 202 with the run in status `staging` and `staging` (its progress); the rows are compared 100 at a time in the background under the same person, then the run is `previewed` with the same summary and differences as a comparison in the request. The same file of the same person while it is compared answers 409 `upload_processing`.
       x-db-path: mi_stage_run, mi_stage_start (0.15.3, a big file)
@@ -47930,7 +47932,7 @@ paths:
         **0.15.11:** `historical_load.approve_directly` (owner decision 2026-11-12) approves every submitted task of the historical load at once as an admin override (no L2 step); the batches and their rows read approved; it applies the same way in the background and in a chunked send.
         **0.15.11:** `historical_load.registers` (owner decision 2026-11-12) also loads the register sheets of the run's stored file (RF & Design, Acquisition, Permission Log, PR-PO, GECOL, HLC, As-Built, Risk Register) as register batches of the same group, after the Master batches; with `approve_directly` their rows are approved at once too. Personal columns are never read. 409 `invalid_transition` when the original file is not stored or does not match the run.
         **0.15.36:** `historical_load.reapply` (owner decision 2026-11-17) applies again a file another run already applied, with `approve_directly` only: the open Master import batches of earlier historical loads and of the same file are discarded first (audited per batch, their unsent rows never applied), then the file is loaded and approved directly. Without it, the 409 of a file already applied carries `already_applied` and `applied_run_id`.
-        **0.15.73:** `create_sites` (owner request 2026-11-25) first creates the sites of the file that are not in Sham EPM, by the path of an approved New sites row (a System Admin, or the holder of both L1 and L2 of the Matrix row `site_creation`; 403 `action_forbidden` otherwise; see `MasterImportRun.create_sites_offer`), then enters their task columns and register sheets. Existing Site IDs are never touched. The result is in `outcome.create_sites`; in the background the creation is the first phase of `applying`.
+        **0.15.73:** `create_sites` (owner request 2026-11-25) first creates the sites of the file that are not in Sham ALM, by the path of an approved New sites row (a System Admin, or the holder of both L1 and L2 of the Matrix row `site_creation`; 403 `action_forbidden` otherwise; see `MasterImportRun.create_sites_offer`), then enters their task columns and register sheets. Existing Site IDs are never touched. The result is in `outcome.create_sites`; in the background the creation is the first phase of `applying`.
       x-step-up: true
       x-db-path: mi_apply_run
       parameters:
@@ -48016,7 +48018,7 @@ paths:
       summary: Test (dry run) or save a change of the template mapping
       description: |
         System Admin or a delegate of `edit` on `templates` for all regions (403 otherwise). A reason is required. `dry_run: true` applies the change in a transaction that is rolled back and answers the impact per template (columns added, removed, changed; the version a save would issue; batches still in preview). A save issues the next versions of the templates whose columns change, with the reason, and is audited with before and after.
-        Field-level errors: `calculated_field` (a field the workflow sets, a calculated or register-owned field, or a task a template never writes, cannot become typed), `column_not_owned` (a Master column Sham EPM does not own), `unknown_task`.
+        Field-level errors: `calculated_field` (a field the workflow sets, a calculated or register-owned field, or a task a template never writes, cannot become typed), `column_not_owned` (a Master column Sham ALM does not own), `unknown_task`.
       x-db-path: tpl_mapping_save
       requestBody:
         required: true
@@ -52915,8 +52917,19 @@ paths:
               properties:
                 label: { type: string, maxLength: 120 }
                 params: { type: object, description: 'Only the GET /dashboard query parameters.' }
-                days: { type: integer, minimum: 1, maximum: 365, description: 'Days until the link expires (default 30).' }
+                days: { type: integer, minimum: 1, maximum: 365, description: 'Days until the link expires (default 30; public links are capped by share_links.max_ttl_days, default 30).' }
                 reason: { type: string }
+                is_public: { type: boolean, description: '999686: a no-sign-in snapshot link. Off unless an admin enabled public sharing for this target kind.' }
+                target_kind: { type: string, enum: [dashboard, report, report_pack, board_pack], description: '999686 target kind (default dashboard).' }
+                target_id: { type: string, description: '999686 report key or report-pack id.' }
+                project_id: { type: string, format: uuid, description: '999686 project the link is bound to; closing the project revokes it.' }
+                passcode: { type: string, description: '999686 passcode for a public link (stored only as a scrypt hash; required for sensitive targets).' }
+                sensitive: { type: boolean }
+                max_views: { type: integer, minimum: 1 }
+                rate_limit_per_min: { type: integer, minimum: 1, maximum: 600 }
+                allow_contacts: { type: boolean, description: 'Only effective when the admin setting also allows contacts (off by default).' }
+                allow_prices: { type: boolean, description: 'Only effective when the admin setting also allows prices (off by default).' }
+                report_params: { type: object, description: 'Report run parameters for the snapshot (region_id, from, to, company_id, group_by).' }
       responses:
         '200':
           description: The created link and its path.
@@ -52971,6 +52984,95 @@ paths:
               schema: { $ref: '#/components/schemas/DashboardShareResolve' }
         '404': { $ref: '#/components/responses/NotFound' }
         '410': { description: 'gone: the link expired or was revoked.' }
+  /dashboard/share-links/settings:
+    get:
+      tags: [dashboard]
+      operationId: getShareLinkSettings
+      summary: '0.15.999686 (999686). Share-link settings: public_enabled (off by default), allowed_targets (dashboard only by default), max_ttl_days, kill_switch, allow_contacts/allow_prices (off by default), passcode and rate-limit policy.'
+      responses:
+        '200':
+          description: The settings.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ShareLinkSettings' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [dashboard]
+      operationId: saveShareLinkSettings
+      summary: '0.15.999686 (999686). Save share-link settings (settings admin, reason, If-Match, audited as share_links_settings_update).'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ShareLinkSettingsInput' }
+      responses:
+        '200':
+          description: The saved settings.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ShareLinkSettings' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /dashboard/share-links/kill-switch:
+    post:
+      tags: [dashboard]
+      operationId: shareLinkKillSwitch
+      summary: '0.15.999686 (999686). Instant kill switch (settings admin, reason, audited): every public link answers 403 while it is on.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [on, reason]
+              properties:
+                on: { type: boolean }
+                reason: { type: string }
+      responses:
+        '200':
+          description: The settings after the toggle.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ShareLinkSettings' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /public/share/{token}:
+    get:
+      tags: [dashboard]
+      operationId: openPublicShareLink
+      summary: '0.15.999686 (999686). Public read-only snapshot page, no sign-in. noindex/nofollow, strict CSP and X-Frame-Options DENY. 410 expired/revoked/exhausted, 403 kill switch or public sharing off, 404 guessed or swapped target/project, 429 rate limit, 401 passcode required.'
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: string } }
+        - { name: target_kind, in: query, required: false, schema: { type: string } }
+        - { name: target_id, in: query, required: false, schema: { type: string } }
+        - { name: project_id, in: query, required: false, schema: { type: string } }
+      responses:
+        '200': { description: 'The snapshot page (text/html).', content: { text/html: { schema: { type: string } } } }
+        '401': { description: 'Passcode required (text/html form).' }
+        '403': { description: 'Kill switch on or public sharing disabled.' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '410': { description: 'gone: the link expired, was revoked or reached its view limit.' }
+        '429': { description: 'Rate limit per IP and token.' }
+    post:
+      tags: [dashboard]
+      operationId: openPublicShareLinkWithPasscode
+      summary: '0.15.999686 (999686). Passcode submission for a sensitive public link (passcode in the body, never the URL).'
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                passcode: { type: string }
+      responses:
+        '200': { description: 'The snapshot page (text/html).', content: { text/html: { schema: { type: string } } } }
+        '401': { description: 'Passcode required or wrong.' }
+        '403': { description: 'Kill switch on or public sharing disabled.' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '410': { description: 'gone: the link expired, was revoked or reached its view limit.' }
+        '429': { description: 'Rate limit per IP and token.' }
   /dashboard:
     get:
       tags: [dashboard]
@@ -53461,7 +53563,7 @@ paths:
       operationId: listManualProjectStatusItems
       summary: The central Project Status items with their manual percentage and its history (0.11.0, Q118)
       description: |
-        The central items of the Project Status weight set in force (project-wide items Sham EPM holds no data for), the value in force today and every entry, newest first. Needs `dashboard.view`. `can_edit` says whether the caller may add a value: the Project Manager (a role of the setting `dashboard.manual_items.roles`, default PM, on an all-regions assignment), a System Admin, or anyone holding `dashboard.project_status` edit for all regions.
+        The central items of the Project Status weight set in force (project-wide items Sham ALM holds no data for), the value in force today and every entry, newest first. Needs `dashboard.view`. `can_edit` says whether the caller may add a value: the Project Manager (a role of the setting `dashboard.manual_items.roles`, default PM, on an all-regions assignment), a System Admin, or anyone holding `dashboard.project_status` edit for all regions.
       responses:
         '200':
           description: The items.
@@ -73141,7 +73243,7 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: Reserved for the future mobile app (Entra access token for Sham EPM API scope). Not enabled in v0.1.
+      description: Reserved for the future mobile app (Entra access token for Sham ALM API scope). Not enabled in v0.1.
 
   headers:
     ETag:
@@ -80048,7 +80150,7 @@ components:
         camera_only: { type: boolean }
         blank_form_file_id: { type: [string, 'null'], format: uuid }
         valid_to: { type: [string, 'null'], format: date }
-        determination_pending: { type: boolean, description: '0.12.4 (Q226): the rule of this conditional document waits for data Sham EPM does not have yet (no approved Procurement order with a delivery). Shown as not required; the task cannot be approved until it is decided or Data Entry declares that the document applies.' }
+        determination_pending: { type: boolean, description: '0.12.4 (Q226): the rule of this conditional document waits for data Sham ALM does not have yet (no approved Procurement order with a delivery). Shown as not required; the task cannot be approved until it is decided or Data Entry declares that the document applies.' }
         inherited_approval: { type: boolean, description: '0.12.4 (Q229): the slot kept the approval of the previous version of its record; a replacement sends it back to L2.' }
         shared_with:
           type: [object, 'null']
@@ -80964,11 +81066,11 @@ components:
         entity: { type: string, enum: [task, site], description: '0.15.6: a task date override or a direct admin edit of a site.' }
         task_id: { type: [string, 'null'], format: uuid, description: 'Null for a site edit.' }
         site_id: { type: string, format: uuid }
-        kind: { type: string, description: '`edit_date` for a task, `site_edit` for a site. 0.15.38: `historical_no_source_na` for a task made N/A "historical load: no source" by the historical Master load (migration 0126); its revert restores the task. 0.15.39: `historical_gate_open` (entity `site`) for a phase gate opened because the site moved past it, and `historical_inferred_date` (entity `task`) for a milestone approved with the date of the earliest later task ("inferred date — historical load"), both by the historical Master load (migration 0127); their revert closes the gate again or reopens the milestone without a date. 0.15.40: `historical_manual_ms_approved` (entity `task`) for a manual milestone (Site RFI) the site moved past, approved directly with its pre-filled date (or the inferred one, `after.date_source`) by the historical Master load (migration 0129); its revert reopens it with its pre-filled date. 0.15.44: `gate_moved_past_open` (entity `site`) for a phase gate opened because the site moved past it, on any site, and `no_microwave_na` (entity `task`) for MW alignment (D8) made N/A because the approved TE installation (D6) has no MW antenna; both are made by a rule of Sham EPM (owner decisions 2026-11-22, migration 0134, no `acted_by`); their revert closes the gate again or restores D8. 0.15.52: `manual_ms_moved_past` (entity `task`) for a manual milestone (Site RFI) the site moved past, approved directly with its pre-filled date (or the inferred one, `after.date_source`) by a rule of Sham EPM on any site (owner decision 2026-11-22, migration 0136, no `acted_by`); its revert reopens it with its pre-filled date. 0.15.58: `master_na` (entity `task`) for a task made N/A because its actual date is N/A in the Master file (migration 0144, no `acted_by`); its revert restores the task and the rule never applies again.' }
+        kind: { type: string, description: '`edit_date` for a task, `site_edit` for a site. 0.15.38: `historical_no_source_na` for a task made N/A "historical load: no source" by the historical Master load (migration 0126); its revert restores the task. 0.15.39: `historical_gate_open` (entity `site`) for a phase gate opened because the site moved past it, and `historical_inferred_date` (entity `task`) for a milestone approved with the date of the earliest later task ("inferred date — historical load"), both by the historical Master load (migration 0127); their revert closes the gate again or reopens the milestone without a date. 0.15.40: `historical_manual_ms_approved` (entity `task`) for a manual milestone (Site RFI) the site moved past, approved directly with its pre-filled date (or the inferred one, `after.date_source`) by the historical Master load (migration 0129); its revert reopens it with its pre-filled date. 0.15.44: `gate_moved_past_open` (entity `site`) for a phase gate opened because the site moved past it, on any site, and `no_microwave_na` (entity `task`) for MW alignment (D8) made N/A because the approved TE installation (D6) has no MW antenna; both are made by a rule of Sham ALM (owner decisions 2026-11-22, migration 0134, no `acted_by`); their revert closes the gate again or restores D8. 0.15.52: `manual_ms_moved_past` (entity `task`) for a manual milestone (Site RFI) the site moved past, approved directly with its pre-filled date (or the inferred one, `after.date_source`) by a rule of Sham ALM on any site (owner decision 2026-11-22, migration 0136, no `acted_by`); its revert reopens it with its pre-filled date. 0.15.58: `master_na` (entity `task`) for a task made N/A because its actual date is N/A in the Master file (migration 0144, no `acted_by`); its revert restores the task and the rule never applies again.' }
         reason: { type: string }
         before: { type: object, additionalProperties: true }
         after: { type: object, additionalProperties: true }
-        acted_by: { $ref: '#/components/schemas/UserRef', description: '0.15.44: absent for an override made by a rule of Sham EPM (`gate_moved_past_open`, `no_microwave_na`; 0.15.52: `manual_ms_moved_past`; 0.15.58: `master_na`).' }
+        acted_by: { $ref: '#/components/schemas/UserRef', description: '0.15.44: absent for an override made by a rule of Sham ALM (`gate_moved_past_open`, `no_microwave_na`; 0.15.52: `manual_ms_moved_past`; 0.15.58: `master_na`).' }
         on_behalf_of: { $ref: '#/components/schemas/UserRef' }
         created_at: { type: string, format: date-time }
         reverted_at: { type: [string, 'null'], format: date-time }
@@ -81562,7 +81664,7 @@ components:
     SlaMasterColumn:
       type: object
       required: [seq, master_column, sla_code, name_en, from_to, applies_when, task_code, flag_condition, inherited]
-      description: '0.12.0 (Q14). One of the 45 step columns D:AV of the Master SLA sheet and Sham EPM task that measures it.'
+      description: '0.12.0 (Q14). One of the 45 step columns D:AV of the Master SLA sheet and Sham ALM task that measures it.'
       properties:
         seq: { type: integer, minimum: 1, maximum: 45 }
         master_column: { type: string, description: 'Column letter of the SLA sheet (D to AV).' }
@@ -81823,7 +81925,7 @@ components:
         name_ar: { type: [string, 'null'], maxLength: 200 }
         weight: { type: number, minimum: 0, maximum: 100, description: 'Percent inside the activity, at most 3 decimals. 0 means not weighted.' }
         unit: { type: [string, 'null'], maxLength: 40 }
-        measure_rule: { type: [string, 'null'], maxLength: 500, description: 'How the item is measured, as a JSON object in text (0.7.2): `{"method":"tasks","tasks":["A2"],"plan":"MS1"}` counts the approved and the applicable instances of those task codes (a milestone task has the code of its milestone, MS1 to MS10) and plans against the baseline of the milestone `plan`; `{"method":"none","central":true}` is a project-wide item with no data in Sham EPM yet: it is left out and its weight redistributed. Any other text is kept and measures nothing.' }
+        measure_rule: { type: [string, 'null'], maxLength: 500, description: 'How the item is measured, as a JSON object in text (0.7.2): `{"method":"tasks","tasks":["A2"],"plan":"MS1"}` counts the approved and the applicable instances of those task codes (a milestone task has the code of its milestone, MS1 to MS10) and plans against the baseline of the milestone `plan`; `{"method":"none","central":true}` is a project-wide item with no data in Sham ALM yet: it is left out and its weight redistributed. Any other text is kept and measures nothing.' }
         source: { type: [string, 'null'], maxLength: 200 }
     WeightActivityInput:
       type: object
@@ -83445,7 +83547,7 @@ components:
       required: [code, message]
       description: A note about a whole TPL-MASTER upload. Never blocking.
       properties:
-        code: { type: string, enum: [column_not_owned, extra_column, unknown_sheet, part_skipped], description: '`column_not_owned`: values were typed in a column Sham EPM calculates or another register owns (count given), `extra_column`: a column that is not in the issued template, `unknown_sheet`: a sheet that is not part of the template, `part_skipped`: a sheet or stream the caller may not import (the reason is in `message`).' }
+        code: { type: string, enum: [column_not_owned, extra_column, unknown_sheet, part_skipped], description: '`column_not_owned`: values were typed in a column Sham ALM calculates or another register owns (count given), `extra_column`: a column that is not in the issued template, `unknown_sheet`: a sheet that is not part of the template, `part_skipped`: a sheet or stream the caller may not import (the reason is in `message`).' }
         sheet: { type: string }
         column: { type: string }
         count: { type: integer }
@@ -83687,7 +83789,7 @@ components:
         version: { type: integer }
     MasterImportCreateSitesOffer:
       type: object
-      description: '0.15.73: the offer of the option "Create the sites that are not in Sham EPM from the Master": a System Admin, or a person who holds both L1 and L2 of the Matrix row `site_creation` (then only in those regions).'
+      description: '0.15.73: the offer of the option "Create the sites that are not in Sham ALM from the Master": a System Admin, or a person who holds both L1 and L2 of the Matrix row `site_creation` (then only in those regions).'
       required: [allowed, admin, regions]
       properties:
         allowed: { type: boolean }
@@ -83730,7 +83832,7 @@ components:
       properties:
         job_id: { type: string, format: uuid }
         state: { type: string, enum: [running, done, failed] }
-        sites_total: { type: integer, description: The sites of the file that Sham EPM knows. }
+        sites_total: { type: integer, description: The sites of the file that Sham ALM knows. }
         started_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
         finished_at: { type: [string, 'null'], format: date-time }
@@ -83849,7 +83951,7 @@ components:
         region_id: { type: [integer, 'null'] }
         master_col: { type: [string, 'null'], description: The Master column letter. }
         header: { type: [string, 'null'] }
-        field: { type: [string, 'null'], description: 'Where Sham EPM holds the value (`B4:actual_date`, a site field, the issue projection).' }
+        field: { type: [string, 'null'], description: 'Where Sham ALM holds the value (`B4:actual_date`, a site field, the issue projection).' }
         master_value: { type: [string, 'null'], description: The value of the file (the cached value of a formula cell). }
         sham_value: { type: [string, 'null'] }
         kind: { type: string, enum: [diff, missing_in_pmis, missing_in_master, exception] }
@@ -83888,7 +83990,7 @@ components:
         create_sites:
           type: boolean
           default: false
-          description: '0.15.73 (owner request 2026-11-25): first create the sites of the file that are not in Sham EPM (the New sites validation, defaults, applicability, workflow version and audit), then enter their task columns and register sheets. A System Admin, or a person who holds both L1 and L2 of the Matrix row `site_creation` (403 `action_forbidden` otherwise); a step-up. Independent of `historical_load`. An existing Site ID is never touched (skipped with the reason).'
+          description: '0.15.73 (owner request 2026-11-25): first create the sites of the file that are not in Sham ALM (the New sites validation, defaults, applicability, workflow version and audit), then enter their task columns and register sheets. A System Admin, or a person who holds both L1 and L2 of the Matrix row `site_creation` (403 `action_forbidden` otherwise); a step-up. Independent of `historical_load`. An existing Site ID is never touched (skipped with the reason).'
     MasterImportDiffResolve:
       type: object
       required: [resolution]
@@ -95489,7 +95591,7 @@ components:
     DispatchNeedStatus:
       type: string
       enum: [complete, short, pending_configuration, not_applicable]
-      description: 'D6: Sham EPM status against the approved need of the site. pending_configuration = a need the owner has not given, or a count that cannot be made yet (no WL vendor, no approved RF design): never complete.'
+      description: 'D6: Sham ALM status against the approved need of the site. pending_configuration = a need the owner has not given, or a count that cannot be made yet (no WL vendor, no approved RF design): never complete.'
     SiteDispatchLine:
       type: object
       required: [need_unit, need_group, rule_status, line_status, delivered, items]
@@ -98159,6 +98261,19 @@ components:
         last_opened_at: { type: [string, 'null'], format: date-time }
         created_by_name: { type: string }
         mine: { type: boolean, description: 'The caller created it (they may revoke it; a System Admin revokes any).' }
+        target_kind: { type: string, enum: [dashboard, report, report_pack, board_pack] }
+        target_id: { type: [string, 'null'] }
+        project_id: { type: [string, 'null'], format: uuid }
+        is_public: { type: boolean }
+        view_count: { type: integer }
+        max_views: { type: [integer, 'null'] }
+        rate_limit_per_min: { type: integer }
+        allow_contacts: { type: boolean }
+        allow_prices: { type: boolean }
+        sensitive: { type: boolean }
+        has_passcode: { type: boolean }
+        snapshot_as_of: { type: [string, 'null'], format: date-time }
+        state: { type: string, enum: [active, expired, revoked, exhausted] }
     DashboardShareResolve:
       type: object
       description: '0.15.402. The envelope of an opened share link; the web renders the dashboard with these params.'
@@ -98169,6 +98284,36 @@ components:
         params: { type: object }
         expires_at: { type: [string, 'null'], format: date-time }
         created_by: { type: string, description: 'Display name of the creator.' }
+    ShareLinkSettings:
+      type: object
+      description: '0.15.999686 (999686). Public share-link settings. Public sharing is off by default; only dashboard targets are allowed until an admin enables more.'
+      required: [public_enabled, allowed_targets, max_ttl_days, kill_switch, allow_contacts, allow_prices, passcode_required_sensitive, rate_limit_per_min, expiry_warning_days, version, can_edit]
+      properties:
+        public_enabled: { type: boolean }
+        allowed_targets: { type: array, items: { type: string, enum: [dashboard, report, report_pack, board_pack] } }
+        max_ttl_days: { type: integer, minimum: 1, maximum: 365 }
+        kill_switch: { type: boolean }
+        allow_contacts: { type: boolean }
+        allow_prices: { type: boolean }
+        passcode_required_sensitive: { type: boolean }
+        rate_limit_per_min: { type: integer, minimum: 1, maximum: 600 }
+        expiry_warning_days: { type: integer, minimum: 0, maximum: 30 }
+        version: { type: integer }
+        can_edit: { type: boolean }
+    ShareLinkSettingsInput:
+      type: object
+      required: [public_enabled, allowed_targets, max_ttl_days, kill_switch, allow_contacts, allow_prices, passcode_required_sensitive, rate_limit_per_min, expiry_warning_days, reason]
+      properties:
+        public_enabled: { type: boolean }
+        allowed_targets: { type: array, items: { type: string, enum: [dashboard, report, report_pack, board_pack] } }
+        max_ttl_days: { type: integer, minimum: 1, maximum: 365 }
+        kill_switch: { type: boolean }
+        allow_contacts: { type: boolean }
+        allow_prices: { type: boolean }
+        passcode_required_sensitive: { type: boolean }
+        rate_limit_per_min: { type: integer, minimum: 1, maximum: 600 }
+        expiry_warning_days: { type: integer, minimum: 0, maximum: 30 }
+        reason: { type: string }
     ProjectStatusSnapshot:
       type: object
       required: [id, taken_on, progress_pct, weight_set]
