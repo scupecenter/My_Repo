@@ -24,7 +24,7 @@ const programmeShape = {
   budget_amount: z.number().min(0).nullable().optional(),
   budget_currency: z.string().regex(/^[A-Za-z]{3}$/).nullable().optional(),
 };
-const programmeStatus = z.enum(["draft", "active", "on_hold", "closed"]);
+const programmeStatus = z.enum(["draft", "active", "on_hold", "completed", "closed"]);
 const programmeLifecycle = z.enum(["initiating", "planning", "executing", "closing", "closed"]);
 
 export const programmeCreateSchema = z
@@ -36,6 +36,15 @@ export const programmePutSchema = z
   .strict();
 
 export const programmeProjectSchema = z.object({ reason, project_id: uuidSchema }).strict();
+
+/** Programs part 1 (999770): program-scoped positions in the existing roles engine. */
+export const programmeRoleCodeSchema = z.enum([
+  "PROGRAM_MANAGER", "PROGRAM_DIRECTOR", "PROGRAM_SPONSOR", "PROGRAM_COORDINATOR",
+]);
+export const programmeAssignmentSchema = z
+  .object({ reason, user_id: uuidSchema, role_code: programmeRoleCodeSchema })
+  .strict();
+export const programmeBenefitSchema = z.object({ reason, benefit_id: uuidSchema }).strict();
 
 export const dependencyCreateSchema = z
   .object({

@@ -64,6 +64,53 @@ export class PmoFeaturesController {
     return this.svc.programmeRollup(auth, id);
   }
 
+  // Programs part 1 core/security (999770): scoped roles, benefits link,
+  // one platform scope, reconciled portfolio rollup. The SQL doors check
+  // the program scope; an invisible program answers 404.
+  @Get("programmes/:id/assignments")
+  async programmeAssignments(@Auth() auth: AuthContext, @Param("id") id: string) {
+    return this.svc.programmeAssignments(auth, id);
+  }
+
+  @Post("programmes/:id/assignments")
+  @HttpCode(200)
+  async saveProgrammeAssignment(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
+    return this.svc.saveProgrammeAssignment(auth, id, body);
+  }
+
+  @Post("programmes/:id/assignments/remove")
+  @HttpCode(200)
+  async removeProgrammeAssignment(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
+    return this.svc.removeProgrammeAssignment(auth, id, body);
+  }
+
+  @Get("programmes/:id/benefits")
+  async programmeBenefits(@Auth() auth: AuthContext, @Param("id") id: string) {
+    return this.svc.programmeBenefits(auth, id);
+  }
+
+  @Post("programmes/:id/benefits")
+  @HttpCode(200)
+  async attachProgrammeBenefit(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
+    return this.svc.attachProgrammeBenefit(auth, id, body);
+  }
+
+  @Post("programmes/:id/benefits/remove")
+  @HttpCode(200)
+  async detachProgrammeBenefit(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
+    return this.svc.detachProgrammeBenefit(auth, id, body);
+  }
+
+  @Get("programmes/:id/platform-scope")
+  async programmePlatformScope(@Auth() auth: AuthContext, @Param("id") id: string) {
+    return this.svc.programmePlatformScope(auth, id);
+  }
+
+  @Get("programmes/portfolio/:portfolioId/rollup")
+  async portfolioProgrammesRollup(@Auth() auth: AuthContext, @Param("portfolioId") portfolioId: string) {
+    return this.svc.portfolioProgrammesRollup(auth, portfolioId);
+  }
+
   @Get("dependencies")
   async dependencies(@Auth() auth: AuthContext, @Query("project_id") projectId: string | undefined) {
     return this.svc.dependencies(auth, projectId);

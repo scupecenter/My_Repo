@@ -101,6 +101,7 @@ const PmoProjectSites = lazy(() => import('@/pages/PmoProjectSites').then((m) =>
 const PmoRegionSites = lazy(() => import('@/pages/PmoRegionSites').then((m) => ({ default: m.PmoRegionSites })));
 const Portfolio = lazy(() => import('@/pages/Portfolio').then((m) => ({ default: m.Portfolio })));
 const ProjectPicker = lazy(() => import('@/pages/ProjectPicker').then((m) => ({ default: m.ProjectPicker })));
+const Programs = lazy(() => import('@/pages/Programs').then((m) => ({ default: m.Programs })));
 const PmoBenefits = lazy(() => import('@/pages/PmoBenefits').then((m) => ({ default: m.PmoBenefits })));
 const PmoBenefitsComplete = lazy(() => import('@/pages/PmoBenefitsComplete').then((m) => ({ default: m.PmoBenefitsComplete })));
 const PmoGates = lazy(() => import('@/pages/PmoGates').then((m) => ({ default: m.PmoGates })));
@@ -371,6 +372,7 @@ function staffRoutes(me: Me) {
         {/* 145: /portfolio is the leadership rollup; /portfolios are the named groupings — different screens, both kept. */}
         <Route path="portfolio" element={<Portfolio />} />
         <Route path="projects" element={<ProjectPicker />} />
+        <Route path="programs" element={<Programs />} />
         <Route path="pmo/benefits" element={<PmoBenefits />} />
         <Route path="pmo/benefits/complete" element={spec('/pmo/benefits', <PmoBenefitsComplete />)} />
         <Route path="pmo/gates" element={<PmoGates />} />
