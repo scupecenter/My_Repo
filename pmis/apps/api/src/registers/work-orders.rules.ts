@@ -9,6 +9,8 @@
  * rules shows it; lists are Settings > Dropdown lists), so a missing or
  * malformed value is the seed below and no gate silently opens.
  */
+import { OM_SEED, omSettings, omWorkOrderErrors, type OmSettings } from '../warehouse/om-operations.rules';
+
 export interface WorkOrderSettings {
   enabled: boolean;
   sla_hours: Record<string, number>;
@@ -29,6 +31,8 @@ export interface WorkOrderSettings {
   payment_requires_esar: boolean;
   budget_overrun_blocks_payment: boolean;
   ai_draft_enabled: boolean;
+  /** 999615 O&M PM/CM/EM dispatch/SLA policy (rules.work_orders.om). */
+  om: OmSettings;
 }
 
 export const WORK_ORDER_SEED: WorkOrderSettings = {
@@ -51,6 +55,7 @@ export const WORK_ORDER_SEED: WorkOrderSettings = {
   payment_requires_esar: true,
   budget_overrun_blocks_payment: true,
   ai_draft_enabled: false,
+  om: OM_SEED,
 };
 
 export function workOrderSettings(rules: unknown): WorkOrderSettings {
@@ -88,6 +93,7 @@ export function workOrderSettings(rules: unknown): WorkOrderSettings {
     payment_requires_esar: bool('payment_requires_esar'),
     budget_overrun_blocks_payment: bool('budget_overrun_blocks_payment'),
     ai_draft_enabled: bool('ai_draft_enabled'),
+    om: omSettings(rules),
   };
 }
 
@@ -303,6 +309,7 @@ export function workOrderErrors(s: WorkOrderSettings, data: Record<string, unkno
   const lat = num(data.gps_lat); const lng = num(data.gps_lng);
   if (lat !== null && (lat < -90 || lat > 90)) e.push('gps_lat_invalid');
   if (lng !== null && (lng < -180 || lng > 180)) e.push('gps_lng_invalid');
+  e.push(...omWorkOrderErrors(s.om ?? OM_SEED, data));
   return [...new Set(e)];
 }
 

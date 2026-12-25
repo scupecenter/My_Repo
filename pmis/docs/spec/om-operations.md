@@ -53,3 +53,36 @@ API: `GET /om/operations/board`, `POST /om/operations/faults`,
 `POST /om/operations/noc-events`, `POST /om/operations/oncall-shifts`,
 `POST /om/operations/oncall-shifts/{id}/ack`, `POST /om/operations/runbooks`,
 `POST /om/operations/skills`. Web: `/om/operations`.
+
+
+## Consolidation (part C)
+
+This carrier is the survivor for O&M operations. Folded into it, with no
+unique function dropped and no PR closed by this change:
+
+- #4477 (migration 999615, operations/warehouse): PM/CM/EM work-order
+  fields and register gates (`rules.work_orders.om`), warehouse dispatch
+  board and dispatch door, spare parts inside Warehouse
+  (`warehouse_items.is_spare_part`, min/max, reorder candidates topping up
+  to max), issue/return of work-order materials as ordinary warehouse
+  movements with contract/site/qty/serial/lot/work-order/disposition tags,
+  movement-tag material reconciliation, and BOMs (`wh_boms`/`wh_bom_lines`)
+  with explosion vs stock. Web surface `/warehouse/om`
+  (`OmWarehouse.tsx`, `omWarehouse.ts`) beside `/om/operations`; the two
+  same-named controllers/services are aliased in `app.module.ts`
+  (`OmWarehouseOperationsController/Service`).
+- #4465 (migration 999728, Operational Readiness/Hypercare/SLA): Go /
+  Conditional Go / No-Go gate per site/discipline/trigger, Hypercare
+  window opened at PAC/HOTO with exit criteria (extend, never silently
+  close), SLA clock P1-P4 tightened inside Hypercare, and readiness
+  indicators (`om_readiness_json`, NULL when N=0). Its API-static type
+  error is fixed and its four routes are now in the OpenAPI contract.
+
+Overlap adjudication: dispatch and SLA exist in three shapes and each is
+kept once in its own door — ticket dispatch gated by skills/safety/runbook
+(999724, P1-P4 minutes), register dispatch board by PM/CM/EM kind
+(999615, response/restore hours), and the Hypercare-tightened SLA clock
+(999728). Spare-part identity here is `is_spare_part` + min/max + reorder
+candidates and reconciliation derived from tagged movement lines; the
+allocation/custody/BOQ reconciliation with finalized snapshots from #4474
+is a different function and lands with #4470, not duplicated here.

@@ -65,7 +65,12 @@ ALTER TABLE public.om_noc_events ADD COLUMN IF NOT EXISTS alarm_code text CHECK 
 ALTER TABLE public.om_noc_events ADD COLUMN IF NOT EXISTS acknowledged_at timestamptz(6);
 ALTER TABLE public.om_noc_events ADD COLUMN IF NOT EXISTS acknowledged_by uuid;
 ALTER TABLE public.om_noc_events ADD COLUMN IF NOT EXISTS ticket_id uuid;
+ALTER TABLE public.om_noc_events ADD COLUMN IF NOT EXISTS approved_maintenance boolean NOT NULL DEFAULT false;
+ALTER TABLE public.om_noc_events ADD COLUMN IF NOT EXISTS documented_paused_minutes numeric NOT NULL DEFAULT 0 CHECK (documented_paused_minutes >= 0);
+ALTER TABLE public.om_noc_events ADD COLUMN IF NOT EXISTS owning_unit text CHECK (owning_unit IS NULL OR char_length(owning_unit) BETWEEN 1 AND 120);
+ALTER TABLE public.om_noc_events ADD COLUMN IF NOT EXISTS custody_holder text CHECK (custody_holder IS NULL OR char_length(custody_holder) BETWEEN 1 AND 120);
 CREATE INDEX IF NOT EXISTS om_noc_events_scope_idx ON public.om_noc_events (region_id, started_at);
+CREATE INDEX IF NOT EXISTS om_noc_events_unit_idx ON public.om_noc_events (owning_unit, custody_holder);
 
 -- Ticket envelope over one corrective_work_orders record.
 CREATE TABLE IF NOT EXISTS public.om_tickets (
@@ -74,7 +79,7 @@ CREATE TABLE IF NOT EXISTS public.om_tickets (
   region_id int NOT NULL,
   site_code text CHECK (site_code IS NULL OR char_length(site_code) <= 60),
   severity text NOT NULL DEFAULT 'medium' CHECK (severity IN ('critical','high','medium','low')),
-  status text NOT NULL DEFAULT 'open' CHECK (status IN ('open','in_progress','resolved','closed','cancelled')),
+  status text NOT NULL DEFAULT 'open' CHECK (status IN ('open','in_progress','paused','resolved','closed','cancelled')),
   dlp boolean NOT NULL DEFAULT false,
   opened_at timestamptz(6) NOT NULL,
   first_response_at timestamptz(6),
@@ -100,7 +105,11 @@ ALTER TABLE public.om_tickets ADD COLUMN IF NOT EXISTS paused_total_seconds bigi
 ALTER TABLE public.om_tickets ADD COLUMN IF NOT EXISTS sla_state text NOT NULL DEFAULT 'WITHIN' CHECK (sla_state IN ('WITHIN','AT_RISK','BREACHED','MET','PAUSED'));
 ALTER TABLE public.om_tickets ADD COLUMN IF NOT EXISTS breached_at timestamptz(6);
 ALTER TABLE public.om_tickets ADD COLUMN IF NOT EXISTS closed_at timestamptz(6);
+ALTER TABLE public.om_tickets ADD COLUMN IF NOT EXISTS documented_paused_minutes numeric NOT NULL DEFAULT 0 CHECK (documented_paused_minutes >= 0);
+ALTER TABLE public.om_tickets ADD COLUMN IF NOT EXISTS owning_unit text CHECK (owning_unit IS NULL OR char_length(owning_unit) BETWEEN 1 AND 120);
+ALTER TABLE public.om_tickets ADD COLUMN IF NOT EXISTS custody_holder text CHECK (custody_holder IS NULL OR char_length(custody_holder) BETWEEN 1 AND 120);
 CREATE INDEX IF NOT EXISTS om_tickets_scope_idx ON public.om_tickets (region_id, opened_at);
+CREATE INDEX IF NOT EXISTS om_tickets_unit_idx ON public.om_tickets (owning_unit, custody_holder);
 CREATE INDEX IF NOT EXISTS om_tickets_dlp_idx ON public.om_tickets (dlp, resolved_at) WHERE dlp;
 CREATE UNIQUE INDEX IF NOT EXISTS om_tickets_wo_uidx ON public.om_tickets (work_order_record_id) WHERE work_order_record_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS om_tickets_open_sla_idx ON public.om_tickets (status, priority) WHERE status IN ('open','in_progress');
@@ -121,7 +130,10 @@ CREATE TABLE IF NOT EXISTS public.om_oncall_shifts (
 ALTER TABLE public.om_oncall_shifts ADD COLUMN IF NOT EXISTS project_id uuid;
 ALTER TABLE public.om_oncall_shifts ADD COLUMN IF NOT EXISTS site_id uuid;
 ALTER TABLE public.om_oncall_shifts ADD COLUMN IF NOT EXISTS role text NOT NULL DEFAULT 'noc' CHECK (char_length(role) BETWEEN 1 AND 60);
+ALTER TABLE public.om_oncall_shifts ADD COLUMN IF NOT EXISTS owning_unit text CHECK (owning_unit IS NULL OR char_length(owning_unit) BETWEEN 1 AND 120);
+ALTER TABLE public.om_oncall_shifts ADD COLUMN IF NOT EXISTS custody_holder text CHECK (custody_holder IS NULL OR char_length(custody_holder) BETWEEN 1 AND 120);
 CREATE INDEX IF NOT EXISTS om_oncall_shifts_scope_idx ON public.om_oncall_shifts (region_id, starts_at);
+CREATE INDEX IF NOT EXISTS om_oncall_shifts_unit_idx ON public.om_oncall_shifts (owning_unit, custody_holder);
 
 -- Documented SLA pauses: reason + note are mandatory evidence.
 CREATE TABLE IF NOT EXISTS public.om_sla_pauses (

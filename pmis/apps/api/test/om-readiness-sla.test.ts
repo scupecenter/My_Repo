@@ -40,14 +40,14 @@ describe('om readiness gate (pure rules)', () => {
       { key: 'noc_alarm', severity: 'blocker', status: 'fail' }, ...base.slice(1),
     ]).decision).toBe('NO_GO');
     expect(evaluateReadiness([
-      base[0],
+      base[0]!,
       { key: 'spares', severity: 'conditional', status: 'fail', owner: 'OM', due_at: '2026-01-15' },
       ...Array.from({ length: 8 }, (_, i) => ({
         key: `c${i}`, severity: 'cosmetic' as const, status: 'pass' as const,
       })),
     ]).decision).toBe('CONDITIONAL_GO');
     expect(evaluateReadiness([
-      base[0], { key: 'spares', severity: 'conditional', status: 'fail' },
+      base[0]!, { key: 'spares', severity: 'conditional', status: 'fail' },
     ]).decision).toBe('NO_GO');
     expect(evaluateReadiness([
       { key: 'noc_alarm', severity: 'blocker', status: 'fail',

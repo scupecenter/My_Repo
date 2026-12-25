@@ -47,6 +47,8 @@ import { WarehouseLotsService } from './warehouse/warehouse-lots.service';
 import { QrLabelsService } from './qr/qr-labels.service'; // 999685
 import { OmReadinessController } from './om/om-readiness.controller'; // 999728 readiness/SLA
 import { OmReadinessService } from './om/om-readiness.service'; // 999728
+import { OmOperationsController as OmWarehouseOperationsController } from './warehouse/om-operations.controller'; // 999615 O&M warehouse (folded from #4477)
+import { OmOperationsService as OmWarehouseOperationsService } from './warehouse/om-operations.service'; // 999615
 import { MaterialsFlowService } from './warehouse/materials-flow.service';
 import { WarehouseConfigService } from './warehouse/warehouse-config.service';
 import { ImportService } from './templates/import.service';
@@ -548,6 +550,7 @@ export function appModuleFor(config: AppConfig) {
       WarehouseLotsController, // 3822 (own line)
       QrLabelsController, // 999685 QR labels (own line)
       OmReadinessController, // 999728 readiness/SLA (own line)
+      OmWarehouseOperationsController, // 999615 O&M warehouse (own line)
       // 0.15.2771 (own line)
       MeetingCarryController, // 0.15.6021 (own line)
       InvitationsController, PublicInvitationsController, // 0091: before UsersController, so /users/invitations is not read as /users/{user_id}
@@ -691,6 +694,7 @@ GuestAccessController,
       WarehouseLotsService, // 3822 (own line)
       QrLabelsService, // 999685 QR labels (own line)
       OmReadinessService, // 999728 readiness/SLA (own line)
+      OmWarehouseOperationsService, // 999615 O&M warehouse (own line)
       CustomRegistersService,
       IntakeFormsService,
       PublicIntakeService,
