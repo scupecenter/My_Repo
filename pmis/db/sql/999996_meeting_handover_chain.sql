@@ -213,8 +213,15 @@ END $$;
 -- ---------------------------------------------------------------------------
 -- 2. Link fields + declarations (existing register_links / record_links).
 -- ---------------------------------------------------------------------------
+-- The link field goes into the last existing section of its register,
+-- after the last field (the 1081 pattern): a new 'Links' section has no
+-- form part, so a generated record carrying the link fails validation.
 INSERT INTO public.register_fields (register_key, code, label_en, label_ar, field_type, required, is_actual, derived, options, in_list, section, sort_order)
-SELECT v.register_key, v.code, v.label_en, v.label_ar, 'text', false, false, false, NULL::jsonb, false, 'Links',
+SELECT v.register_key, v.code, v.label_en, v.label_ar, 'text', false, false, false, NULL::jsonb, false,
+       coalesce((SELECT f.section FROM public.register_fields f
+                  WHERE f.register_key = v.register_key
+                    AND f.code NOT IN ('readiness_record_id', 'warranty_record_id')
+                  ORDER BY f.sort_order DESC, f.code DESC LIMIT 1), 'Links'),
        coalesce((SELECT max(f.sort_order) FROM public.register_fields f WHERE f.register_key = v.register_key), 0) + 5
   FROM (VALUES
     ('as_built', 'readiness_record_id', 'Readiness / Handover Record', 'سجل الجاهزية والتسليم'),
@@ -224,6 +231,33 @@ SELECT v.register_key, v.code, v.label_en, v.label_ar, 'text', false, false, fal
   ) v(register_key, code, label_en, label_ar)
  WHERE EXISTS (SELECT 1 FROM public.register_definitions d WHERE d.register_key = v.register_key)
 ON CONFLICT (register_key, code) DO NOTHING;
+
+-- Rows an earlier run of this migration already placed in 'Links' move
+-- to the last existing section of their register the same way.
+UPDATE public.register_fields rf
+   SET section = coalesce((SELECT f.section FROM public.register_fields f
+                            WHERE f.register_key = rf.register_key
+                              AND f.code NOT IN ('readiness_record_id', 'warranty_record_id')
+                            ORDER BY f.sort_order DESC, f.code DESC LIMIT 1), rf.section)
+ WHERE (rf.register_key, rf.code) IN (VALUES
+         ('as_built', 'readiness_record_id'),
+         ('warranty_dlp', 'readiness_record_id'),
+         ('lessons_learned', 'warranty_record_id'),
+         ('lessons_learned', 'readiness_record_id'))
+   AND rf.section = 'Links';
+
+-- Q113: the readiness/handover link belongs to both As-Built parts
+-- (like part_not_applicable / na_reason), never to the TE part alone:
+-- the chain stamps it on the pre-existing record of either part and
+-- generates the entry carrying only this link.
+CREATE OR REPLACE FUNCTION public.p4a_as_built_part(p_code text) RETURNS text
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT CASE
+    WHEN p_code IN ('part_not_applicable', 'na_reason', 'readiness_record_id') THEN 'both'
+    WHEN p_code IN ('cw_as_built_submitted', 'cw_submitted_date') THEN 'cw_part'
+    WHEN p_code LIKE 'q\_%' THEN coalesce((SELECT CASE a.section WHEN 'cw' THEN 'cw_part' ELSE 'te_part' END FROM public.as_built_items a WHERE 'q_' || lower(a.code) = p_code), 'te_part')
+    ELSE 'te_part' END
+$$;
 
 INSERT INTO public.register_links (register_key, field_code, target_register, target_record_type, same_site, label_fields, enforce, sort_order)
 SELECT v.* FROM (VALUES

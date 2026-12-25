@@ -207,7 +207,8 @@ describe('meeting/handover chain in the database (999996)', () => {
       [action, userId]);
     const linked = (await db.query(
       `SELECT task_id FROM connect_meeting_action_items WHERE id = $1`, [action])).rows[0];
-    expect(linked.task_id).toBeTruthy();
+    expect(linked.task_id,
+      JSON.stringify(await outboxRow(`meeting-action:${action}`))).toBeTruthy();
     const task = (await db.query(
       `SELECT ball_in_court_user_id, due_date, values FROM task_instances WHERE id = $1`,
       [linked.task_id])).rows[0];
@@ -259,7 +260,9 @@ describe('meeting/handover chain in the database (999996)', () => {
       om_acceptance_date: '2026-12-20', hoto_package_actual_date: '2026-12-21',
     });
     const asBuilt = await generated('as_built', site.id);
-    expect(asBuilt).toHaveLength(1);
+    expect(asBuilt,
+      JSON.stringify(await outboxRow(
+        `handover-chain:readiness_handover:${handoverId}:handover_approved`))).toHaveLength(1);
     expect(asBuilt[0].state).toBe('entry');
     expect(asBuilt[0].data.readiness_record_id).toBe(handoverId);
     // Repeat approval event: no second As-Built.
