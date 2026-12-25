@@ -19,7 +19,7 @@ const READ_ONLY = ['view', 'export'];
 const CONFIG = ['view', 'create', 'edit', 'delete'];
 
 export const MODULES: ModuleDef[] = [
-  { key: 'sites', name_en: 'Sites', screens: [{ key: 'sites.documents', name_en: 'Site documents' }, { key: 'sites.gis', name_en: 'GIS network layer' }], actions: OPERATIONAL },
+  { key: 'sites', name_en: 'Sites', screens: [{ key: 'sites.documents', name_en: 'Site documents' }, { key: 'sites.gis', name_en: 'GIS network layer' }, { key: 'sites.om_custody', name_en: 'O&M hierarchy and custody' }], actions: OPERATIONAL }, // 999721 screen
   // W5 (0.15.70): Library > Forms. `create` on library.forms is "Documents: generate" (a filled document for a site of the region), besides the L1 holder of the task.
   { key: 'library', name_en: 'Library', screens: [{ key: 'library.forms', name_en: 'Forms (Documents: generate)' }, { key: 'library.archive', name_en: 'Archive' }, { key: 'library.wiki', name_en: 'Wiki' }, { key: 'library.docs', name_en: 'Collaborative docs' }], actions: ['view', 'create'] },
   { key: 'approvals', name_en: 'Approvals', actions: ['view', 'approve', 'comment', 'recommend', 'view_audit'] },
@@ -60,8 +60,6 @@ export const MODULES: ModuleDef[] = [
   { key: 'tools_equipment', name_en: 'Tools & Equipment', actions: OPERATIONAL },
   // 999685 (item 178): QR labels over sites, warehouse lots/serials, tools, vehicles, as-built and deliverables; the entity module right still decides each label.
   { key: 'qr', name_en: 'QR labels', screens: [{ key: 'qr.labels', name_en: 'QR labels' }], actions: ['view', 'create', 'edit', 'export', 'view_audit'] },
-  // 999742: O&M core dual custody + Batch Handover over Site Hub; the sites module right still decides each site.
-  { key: 'om', name_en: 'Operations & Maintenance', screens: [{ key: 'om.core', name_en: 'O&M core' }, { key: 'om.handover', name_en: 'Batch Handover' }], actions: ['view', 'create', 'edit', 'approve', 'export', 'view_audit'] },
   { key: 'sms_connectors', name_en: 'SMS Connectors', actions: OPERATIONAL },
   { key: 'calendar_connectors', name_en: 'Calendar Connectors', actions: OPERATIONAL },
   { key: 'permit_to_work', name_en: 'Permit to Work', actions: OPERATIONAL },

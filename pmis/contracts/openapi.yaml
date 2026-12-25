@@ -4,6 +4,7 @@ info:
   version: 0.15.999997
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.999721 (2026-12-26, migration 999721, mirror `db/sql/999721_om_site_hierarchy_custody.sql`, O&M PR 2/8): Site Hub hierarchy on the existing sites table (parent_site_id/root_site_id/node_class/customer_id to external_parties of type customer; project_id unchanged, no parallel table) and the append-only custody_transfers ledger keyed by (site_id, discipline) with contract-owner and operational-custody axes, latest row per key as current state and LEGACY_UNVERIFIED/DELIVERY default. Settings om.enabled (off by default)/om.hierarchy/om.custody/om.roles through GET/PUT /settings/om (System Admin, reason, step-up, If-Match, audited; escalation guards cannot be switched off), O&M role seeds with dynamic-role and admin/break-glass escalation guards, FORCE RLS, new paths GET /om/custody, GET/PUT /om/sites/{site_id}/hierarchy, GET /om/sites/{site_id}/custody, POST /om/sites/{site_id}/custody/transfers, GET /om/sites/{site_id}/custody/history, screen /om/custody (sites.om_custody), AI om_custody_review proposal-only can_execute=false. Additive.
     - 0.15.999997 (2026-12-25, migration 999997, mirror `db/sql/999997_payment_milestone_po_ipc.sql`): Payment Milestone linked to contract/PO/IPC over the existing Invoices register and the one Outbox, no new table, register, engine or permission. A tranche carries `milestone_code`, the existing order `procurement_record_id`, optional `contract_id` (pmo_contracts) and `payment_milestone_pct`; an IPC is the same record with `invoice_kind` IPC and `ipc_no`, emitted deduped as `finance/payment_milestone_ipc` through `automation_emit_event`. Optional from Settings: `finance_hub.payment_milestones` (default OFF, fields inert); when ON, saving a tranche with an unknown milestone (published workflow version), unknown order/contract, percent outside (0,100] or cumulative tranches over 100% for the milestone on the order is refused 422 and rolls back. New `GET /finance-hub/payment-milestones` (derived, read only, Invoices visibility; rows null when not viewable). The milestone weight counts computationally (`earned_weight_pct`) only while `finance_hub.payment_milestone_weight_computational` is ON; OFF it stays display only (10030) and task-weight progress math is unchanged. Folded from duplicate #4451: WBS-milestone payment leg (payment columns + CHECK, validate/transition doors requiring valid PO + approved IPC covering amount + independent approval, weighted progress null while unconfigured, CPM/predecessor/task auto-date), can_execute hard false.
     - 0.15.999685 (2026-12-25, migration 999685, mirror `db/sql/999685_qr_labels.sql`, Master item 178, decision 601): QR labels over sites, warehouse lots/serials, tools_equipment, vehicles (car_dispatcher) and the as_built/deliverables registers, off by default (`qr.labels`, enabled=false, entities, label_size, include_name, allow_offline_scan_cache; Settings > Registers > QR labels, System Admin, reason, step-up, If-Match, audited). One active label per entity with an opaque non-sequential token, auto-generated, rotate/revoke immediate, scan log + audit + Outbox (source qr_labels, identifiers only, never the token). New paths: `GET /qr-labels`, `GET`/`PUT /settings/qr-labels`, `POST /qr-labels/ensure`, `POST /qr-labels/print-batch` (sheet/PDF/thermal_58/thermal_80), `POST /qr-labels/resolve`, `POST /qr-labels/{id}/rotate`, `POST /qr-labels/{id}/revoke`, `GET /qr-labels/{id}/scans`. Resolve grants nothing by itself: signed-in actor, matching project_id, project membership and the entity module right decide in the database (FORCE RLS, definer doors only); denied/revoked/unknown answer one uniform 403 with no name. Price and sensitive fields are never printed. New permission screen `qr.labels`; info.version stays 0.15.999711. Additive.
     - 0.15.99950 (2026-12-24, migration 99950, mirror `db/sql/99950_project_board_steering.sql`): optional Project Board over the one steering_committees table, no parallel module/table/route. scope_kind global/portfolio/project/party with project_id and parent_committee_id, indexes, scope consistency and cycle prevention; member roles widened with executive/senior_user/senior_supplier beside the seven original roles, members chosen by user_id only, at least one active executive before a board is enabled. Settings governance.project_board_enabled=false, governance.project_board_default_escalation_policy and governance.project_board_required_for_high_value=false through the one settings engine (where-used, audit, step-up, rollback to default), linked to governance.authority_matrix tolerance. Relations through entity_kinds/link_types/record_links for EntityRelatedService and Impact; six project_board_* events through the one automation_emit_event Outbox with echo guard; four escalation rules; optional Zero-Code template, PMO Command Center badge and proposal-only Copilot template; board hidden while off. PUT /steering-committee gains project_id and parent_committee_id; GET /steering-committee gains the project_board section. Additive.
@@ -73125,6 +73126,152 @@ paths:
         '200': { description: Saved completion settings read back. }
         '403': { $ref: '#/components/responses/Forbidden' }
 
+  /om/custody:
+    get:
+      tags: [sites]
+      operationId: getOmCustodyView
+      summary: O&M hierarchy/custody view (om.* settings, off by default; 999721)
+      responses:
+        '200':
+          description: The om.* view.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmCustodyView'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/om:
+    get:
+      tags: [sites]
+      operationId: getOmSettings
+      summary: O&M settings om.enabled/om.hierarchy/om.custody/om.roles (System Admin; 999721)
+      responses:
+        '200':
+          description: The setting with version.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmCustodySettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [sites]
+      operationId: putOmSettings
+      summary: Save O&M settings (System Admin, reason, step-up, If-Match, audited; escalation guards cannot be switched off)
+      parameters:
+      - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OmCustodySettingsInput'}
+      responses:
+        '200':
+          description: The saved setting.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmCustodySettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/sites/{site_id}/hierarchy:
+    get:
+      tags: [sites]
+      operationId: getOmSiteHierarchy
+      summary: Site Hub hierarchy of one site (parent/root/node_class/customer; project_id unchanged)
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The hierarchy node with children and effective customer.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmSiteHierarchy'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [sites]
+      operationId: putOmSiteHierarchy
+      summary: Set hierarchy parent/node_class/customer (customer is an external party of type customer; cycle, cross-project and depth refused)
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OmSiteHierarchyInput'}
+      responses:
+        '200':
+          description: The saved hierarchy node.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmSiteHierarchy'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/sites/{site_id}/custody:
+    get:
+      tags: [sites]
+      operationId: getOmCustodyState
+      summary: Latest custody state per site and discipline (LEGACY_UNVERIFIED/DELIVERY default)
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: discipline, in: query, required: false, schema: {type: string, default: all}}
+      responses:
+        '200':
+          description: Both axes (contract owner, operational custody) of the latest transfer.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmCustodyState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /om/sites/{site_id}/custody/transfers:
+    post:
+      tags: [sites]
+      operationId: recordOmCustodyTransfer
+      summary: Append one custody transfer (append-only; correction names supersedes_id)
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OmCustodyTransferInput'}
+      responses:
+        '201':
+          description: The new latest custody state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmCustodyState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/sites/{site_id}/custody/history:
+    get:
+      tags: [sites]
+      operationId: getOmCustodyHistory
+      summary: Custody transfer history of one site (view_audit)
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: discipline, in: query, required: false, schema: {type: string}}
+      responses:
+        '200':
+          description: Append-only transfers, newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/OmCustodyTransfer'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
 components:
   securitySchemes:
     cookieAuth:
@@ -73497,6 +73644,123 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
+
+    OmCustodyView:
+      type: object
+      required: [enabled, hierarchy, custody, roles]
+      properties:
+        enabled: {type: boolean}
+        hierarchy:
+          type: object
+          required: [max_depth, require_customer_at_root, allow_cross_project]
+          properties:
+            max_depth: {type: integer, minimum: 1, maximum: 32}
+            require_customer_at_root: {type: boolean}
+            allow_cross_project: {type: boolean}
+        custody:
+          type: object
+          required: [disciplines, require_evidence, allow_backdating, default_phase, legacy_state]
+          properties:
+            disciplines: {type: array, items: {type: string}}
+            require_evidence: {type: boolean}
+            allow_backdating: {type: boolean}
+            default_phase: {type: string, enum: [DELIVERY, OM, HANDED_BACK]}
+            legacy_state: {type: string, enum: [LEGACY_UNVERIFIED, VERIFIED, DISPUTED]}
+        roles:
+          type: object
+          required: [allow_dynamic, forbid_admin_escalation, forbid_break_glass]
+          properties:
+            allow_dynamic: {type: boolean}
+            forbid_admin_escalation: {type: boolean, enum: [true]}
+            forbid_break_glass: {type: boolean, enum: [true]}
+    OmCustodySettings:
+      allOf:
+      - {$ref: '#/components/schemas/OmCustodyView'}
+      - type: object
+        required: [version]
+        properties:
+          version: {type: integer}
+    OmCustodySettingsInput:
+      allOf:
+      - {$ref: '#/components/schemas/OmCustodyView'}
+      - type: object
+        required: [reason]
+        properties:
+          reason: {type: string, minLength: 3, maxLength: 1000}
+    OmSiteHierarchy:
+      type: object
+      required: [site_id, site_code, parent_site_id, root_site_id, node_class, customer_id, effective_customer_id, hierarchy_verification, om_custody_phase, children]
+      properties:
+        site_id: {type: string, format: uuid}
+        site_code: {type: string}
+        project_id: {type: [string, 'null'], format: uuid}
+        parent_site_id: {type: [string, 'null'], format: uuid}
+        root_site_id: {type: string, format: uuid}
+        node_class: {type: string, enum: [root, branch, site, sub_site]}
+        customer_id: {type: [string, 'null'], format: uuid}
+        effective_customer_id: {type: [string, 'null'], format: uuid}
+        hierarchy_verification: {type: string, enum: [LEGACY_UNVERIFIED, VERIFIED, DISPUTED]}
+        om_custody_phase: {type: string, enum: [DELIVERY, OM, HANDED_BACK]}
+        children:
+          type: array
+          items:
+            type: object
+            required: [site_id, site_code, node_class, hierarchy_verification]
+            properties:
+              site_id: {type: string, format: uuid}
+              site_code: {type: string}
+              node_class: {type: string, enum: [root, branch, site, sub_site]}
+              hierarchy_verification: {type: string}
+    OmSiteHierarchyInput:
+      type: object
+      required: [reason]
+      properties:
+        parent_site_id: {type: [string, 'null'], format: uuid}
+        node_class: {type: [string, 'null'], enum: [root, branch, site, sub_site, null]}
+        customer_id: {type: [string, 'null'], format: uuid}
+        verify: {type: boolean, default: false}
+        reason: {type: string, minLength: 3, maxLength: 1000}
+    OmCustodyState:
+      type: object
+      required: [site_id, discipline, contract_owner_party_id, operational_custody_party_id, custody_phase, verification, effective_at, transfer_id, is_default]
+      properties:
+        site_id: {type: string, format: uuid}
+        discipline: {type: string}
+        contract_owner_party_id: {type: [string, 'null'], format: uuid}
+        operational_custody_party_id: {type: [string, 'null'], format: uuid}
+        prev_contract_owner_party_id: {type: [string, 'null'], format: uuid}
+        prev_operational_custody_party_id: {type: [string, 'null'], format: uuid}
+        custody_phase: {type: string, enum: [DELIVERY, OM, HANDED_BACK]}
+        verification: {type: string, enum: [LEGACY_UNVERIFIED, VERIFIED, DISPUTED]}
+        effective_at: {type: [string, 'null'], format: date-time}
+        transfer_id: {type: [string, 'null'], format: uuid}
+        is_default: {type: boolean}
+    OmCustodyTransferInput:
+      type: object
+      required: [reason]
+      properties:
+        discipline: {type: string, default: all}
+        contract_owner_party_id: {type: [string, 'null'], format: uuid}
+        operational_custody_party_id: {type: [string, 'null'], format: uuid}
+        custody_phase: {type: string, enum: [DELIVERY, OM, HANDED_BACK], default: DELIVERY}
+        verification: {type: string, enum: [LEGACY_UNVERIFIED, VERIFIED, DISPUTED], default: LEGACY_UNVERIFIED}
+        effective_at: {type: [string, 'null'], format: date-time}
+        evidence_ref: {type: [string, 'null'], maxLength: 500}
+        supersedes_id: {type: [string, 'null'], format: uuid}
+        reason: {type: string, minLength: 3, maxLength: 1000}
+    OmCustodyTransfer:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        site_id: {type: string, format: uuid}
+        discipline: {type: string}
+        contract_owner_party_id: {type: [string, 'null'], format: uuid}
+        operational_custody_party_id: {type: [string, 'null'], format: uuid}
+        custody_phase: {type: string}
+        verification: {type: string}
+        evidence_ref: {type: [string, 'null']}
+        reason: {type: string}
+        effective_at: {type: string, format: date-time}
     QrEntityType:
       type: string
       enum: [site, warehouse_lot, warehouse_serial, tools_equipment, vehicle, as_built, deliverables]
