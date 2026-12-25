@@ -39,9 +39,17 @@
 --     settings_guarded_keys and changed only through admin_save_om_settings
 --     (System Admin, reason, step-up, If-Match, audited): om.enabled (off by
 --     default; the O&M doors fail closed while off), om.hierarchy, om.custody,
---     om.roles.
+--     om.roles, om.default_transfer_trigger, om.default_dlp_months,
+--     om.dlp_expiry_alert_days, om.fac_requires_zero_critical_snags,
+--     om.auto_route_dlp_fault_to_contractor, om.work_types_catalog,
+--     om.cost_class_rules, om.workspace_default_by_role and
+--     om.enable_customer_sites_hierarchy. (om.sla_policies is registered by
+--     999728 in O&M carrier 5/8, not duplicated here.)
 --   * O&M role seeds in the existing dynamic roles engine (no parallel roles
---     table): OM_MANAGER, OM_CUSTODY_OFFICER, OM_ENGINEER, OM_VIEWER with
+--     table): OM_MANAGER, OM_CUSTODY_OFFICER, OM_ENGINEER, OM_VIEWER,
+--     OM_TECHNICIAN, OM_DISPATCHER, DLP_COORDINATOR, DELIVERY_PM,
+--     EXECUTING_CONTRACTOR (can_hold_matrix_levels=false, data-entry cap) and
+--     EXTERNAL_CUSTOMER (view only, can_hold_matrix_levels=false) with
 --     narrow om_* permission profiles (sites module only), no all-regions /
 --     all-modules default, narrow role_default_modules. Dynamic-role guards:
 --     an OM_* role may not default to all regions/modules, may not point at
@@ -539,13 +547,31 @@ INSERT INTO public.settings (key, value, description, updated_at) VALUES
   ('om.custody', '{"version": 0, "disciplines": ["all", "CW", "TE", "POWER", "FIBER", "FULL_SITE", "civil", "te", "power", "fiber", "rf", "mw", "ip", "facilities"], "require_evidence": true, "allow_backdating": false, "default_phase": "DELIVERY", "legacy_state": "LEGACY_UNVERIFIED"}'::jsonb,
    'O&M (999721): custody disciplines, evidence required for an OM transfer, backdating refused by default, and the LEGACY_UNVERIFIED / DELIVERY default state. Changed only through admin_save_om_settings.', now()),
   ('om.roles', '{"version": 0, "allow_dynamic": true, "forbid_admin_escalation": true, "forbid_break_glass": true}'::jsonb,
-   'O&M (999721): dynamic O&M roles stay allowed inside the guard triggers; admin and break-glass escalation stay forbidden (the guards do not read this switch off). Changed only through admin_save_om_settings.', now())
+   'O&M (999721): dynamic O&M roles stay allowed inside the guard triggers; admin and break-glass escalation stay forbidden (the guards do not read this switch off). Changed only through admin_save_om_settings.', now()),
+  ('om.default_transfer_trigger', '{"version": 0, "trigger": "PAC"}'::jsonb,
+   'O&M (999721): default custody transfer trigger (PAC, HOTO or FAC); a contract may override it. Changed only through admin_save_om_settings.', now()),
+  ('om.default_dlp_months', '{"version": 0, "months": 12}'::jsonb,
+   'O&M (999721): default DLP length in months when a contract does not state one. Changed only through admin_save_om_settings.', now()),
+  ('om.dlp_expiry_alert_days', '{"version": 0, "days": [60, 30, 7]}'::jsonb,
+   'O&M (999721): DLP expiry alert offsets in days before dlp_end_date. Changed only through admin_save_om_settings.', now()),
+  ('om.fac_requires_zero_critical_snags', '{"version": 0, "required": true}'::jsonb,
+   'O&M (999721): FAC requires zero open critical snags unless a steering exception is recorded. Changed only through admin_save_om_settings.', now()),
+  ('om.auto_route_dlp_fault_to_contractor', '{"version": 0, "enabled": true}'::jsonb,
+   'O&M (999721): a fault reported inside DLP routes to the executing contractor; after DLP it routes to O&M. Changed only through admin_save_om_settings.', now()),
+  ('om.work_types_catalog', '{"version": 0, "work_types": ["New Build", "Swap", "Expansion", "Relocation", "Dismantle", "PM", "CM", "EM", "CPE_INSTALL"]}'::jsonb,
+   'O&M (999721): the shared work_type catalogue for Delivery and O&M work orders. Changed only through admin_save_om_settings.', now()),
+  ('om.cost_class_rules', '{"version": 0, "DELIVERY": "CAPEX", "OM": "OPEX"}'::jsonb,
+   'O&M (999721): default cost class by owning unit. Changed only through admin_save_om_settings.', now()),
+  ('om.workspace_default_by_role', '{"version": 0, "OM_MANAGER": "OM", "OM_ENGINEER": "OM", "OM_TECHNICIAN": "OM", "OM_DISPATCHER": "OM", "DLP_COORDINATOR": "OM", "DELIVERY_PM": "DELIVERY", "EXECUTING_CONTRACTOR": "DELIVERY", "EXTERNAL_CUSTOMER": "OM"}'::jsonb,
+   'O&M (999721): default workspace by role; UX routing only, isolation stays FORCE RLS. Changed only through admin_save_om_settings.', now()),
+  ('om.enable_customer_sites_hierarchy', '{"version": 0, "enabled": false}'::jsonb,
+   'O&M (999721): CUSTOMER_SITE hierarchy under a HUB_SITE, off by default. Changed only through admin_save_om_settings.', now())
 ON CONFLICT (key) DO NOTHING;
 
 DO $$
 DECLARE k text;
 BEGIN
-  FOREACH k IN ARRAY ARRAY['om.enabled', 'om.hierarchy', 'om.custody', 'om.roles'] LOOP
+  FOREACH k IN ARRAY ARRAY['om.enabled', 'om.hierarchy', 'om.custody', 'om.roles', 'om.default_transfer_trigger', 'om.default_dlp_months', 'om.dlp_expiry_alert_days', 'om.fac_requires_zero_critical_snags', 'om.auto_route_dlp_fault_to_contractor', 'om.work_types_catalog', 'om.cost_class_rules', 'om.workspace_default_by_role', 'om.enable_customer_sites_hierarchy'] LOOP
     IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'b_settings_' || replace(k, '.', '_') AND NOT tgisinternal) THEN
       EXECUTE format('CREATE TRIGGER %I BEFORE INSERT ON public.settings FOR EACH ROW WHEN (NEW.key = %L) EXECUTE FUNCTION public.settings_guarded_keys()',
                      'b_settings_' || replace(k, '.', '_'), k);
@@ -569,7 +595,25 @@ INSERT INTO public.settings_registry (key, group_name, kind, default_value, owne
   ('om.custody', 'om', 'object', '{"version": 0, "disciplines": ["all", "CW", "TE", "POWER", "FIBER", "FULL_SITE", "civil", "te", "power", "fiber", "rf", "mw", "ip", "facilities"], "require_evidence": true, "allow_backdating": false, "default_phase": "DELIVERY", "legacy_state": "LEGACY_UNVERIFIED"}'::jsonb, 'admin_save_om_settings', 'no screen',
    'Custody disciplines, evidence and backdating rules, LEGACY_UNVERIFIED / DELIVERY default.', '999721 O&M PR 2/8', now()),
   ('om.roles', 'om', 'object', '{"version": 0, "allow_dynamic": true, "forbid_admin_escalation": true, "forbid_break_glass": true}'::jsonb, 'admin_save_om_settings', 'no screen',
-   'Dynamic O&M roles inside the guard triggers; admin / break-glass escalation forbidden.', '999721 O&M PR 2/8', now())
+   'Dynamic O&M roles inside the guard triggers; admin / break-glass escalation forbidden.', '999721 O&M PR 2/8', now()),
+  ('om.default_transfer_trigger', 'om', 'object', '{"version": 0, "trigger": "PAC"}'::jsonb, 'admin_save_om_settings', 'no screen',
+   'Default custody transfer trigger (PAC, HOTO or FAC); contract override allowed.', '999721 O&M PR 2/8', now()),
+  ('om.default_dlp_months', 'om', 'object', '{"version": 0, "months": 12}'::jsonb, 'admin_save_om_settings', 'no screen',
+   'Default DLP length in months.', '999721 O&M PR 2/8', now()),
+  ('om.dlp_expiry_alert_days', 'om', 'object', '{"version": 0, "days": [60, 30, 7]}'::jsonb, 'admin_save_om_settings', 'no screen',
+   'DLP expiry alert offsets in days.', '999721 O&M PR 2/8', now()),
+  ('om.fac_requires_zero_critical_snags', 'om', 'object', '{"version": 0, "required": true}'::jsonb, 'admin_save_om_settings', 'no screen',
+   'FAC requires zero open critical snags unless a steering exception is recorded.', '999721 O&M PR 2/8', now()),
+  ('om.auto_route_dlp_fault_to_contractor', 'om', 'object', '{"version": 0, "enabled": true}'::jsonb, 'admin_save_om_settings', 'no screen',
+   'Route a DLP fault to the executing contractor; after DLP route to O&M.', '999721 O&M PR 2/8', now()),
+  ('om.work_types_catalog', 'om', 'object', '{"version": 0, "work_types": ["New Build", "Swap", "Expansion", "Relocation", "Dismantle", "PM", "CM", "EM", "CPE_INSTALL"]}'::jsonb, 'admin_save_om_settings', 'no screen',
+   'Shared Delivery and O&M work_type catalogue.', '999721 O&M PR 2/8', now()),
+  ('om.cost_class_rules', 'om', 'object', '{"version": 0, "DELIVERY": "CAPEX", "OM": "OPEX"}'::jsonb, 'admin_save_om_settings', 'no screen',
+   'Default cost class by owning unit.', '999721 O&M PR 2/8', now()),
+  ('om.workspace_default_by_role', 'om', 'object', '{"version": 0, "OM_MANAGER": "OM", "OM_ENGINEER": "OM", "OM_TECHNICIAN": "OM", "OM_DISPATCHER": "OM", "DLP_COORDINATOR": "OM", "DELIVERY_PM": "DELIVERY", "EXECUTING_CONTRACTOR": "DELIVERY", "EXTERNAL_CUSTOMER": "OM"}'::jsonb, 'admin_save_om_settings', 'no screen',
+   'Default workspace by role; UX routing only, isolation stays FORCE RLS.', '999721 O&M PR 2/8', now()),
+  ('om.enable_customer_sites_hierarchy', 'om', 'object', '{"version": 0, "enabled": false}'::jsonb, 'admin_save_om_settings', 'no screen',
+   'CUSTOMER_SITE hierarchy under a HUB_SITE, off by default.', '999721 O&M PR 2/8', now())
 ON CONFLICT (key) DO NOTHING;
 
 GRANT SELECT, INSERT, UPDATE ON public.settings TO pmis_definer;
@@ -577,12 +621,21 @@ GRANT SELECT, INSERT, UPDATE ON public.settings TO pmis_definer;
 -- The om.* settings, normalised. Internal: no grant to the app role.
 CREATE OR REPLACE FUNCTION public.om_cfg() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE e jsonb; h jsonb; c jsonb; r jsonb;
+DECLARE e jsonb; h jsonb; c jsonb; r jsonb; tt jsonb; dm jsonb; da jsonb; fz jsonb; ar jsonb; wt jsonb; cr jsonb; ws jsonb; ch jsonb;
 BEGIN
   SELECT value INTO e FROM public.settings WHERE key = 'om.enabled';
   SELECT value INTO h FROM public.settings WHERE key = 'om.hierarchy';
   SELECT value INTO c FROM public.settings WHERE key = 'om.custody';
   SELECT value INTO r FROM public.settings WHERE key = 'om.roles';
+  SELECT value INTO tt FROM public.settings WHERE key = 'om.default_transfer_trigger';
+  SELECT value INTO dm FROM public.settings WHERE key = 'om.default_dlp_months';
+  SELECT value INTO da FROM public.settings WHERE key = 'om.dlp_expiry_alert_days';
+  SELECT value INTO fz FROM public.settings WHERE key = 'om.fac_requires_zero_critical_snags';
+  SELECT value INTO ar FROM public.settings WHERE key = 'om.auto_route_dlp_fault_to_contractor';
+  SELECT value INTO wt FROM public.settings WHERE key = 'om.work_types_catalog';
+  SELECT value INTO cr FROM public.settings WHERE key = 'om.cost_class_rules';
+  SELECT value INTO ws FROM public.settings WHERE key = 'om.workspace_default_by_role';
+  SELECT value INTO ch FROM public.settings WHERE key = 'om.enable_customer_sites_hierarchy';
   RETURN jsonb_build_object(
     'enabled', coalesce((e ->> 'enabled')::boolean, false),
     'version', coalesce((e ->> 'version')::int, 0),
@@ -600,7 +653,19 @@ BEGIN
     'roles', jsonb_build_object(
       'allow_dynamic', coalesce((r ->> 'allow_dynamic')::boolean, true),
       'forbid_admin_escalation', true,
-      'forbid_break_glass', true));
+      'forbid_break_glass', true),
+    'default_transfer_trigger',
+      CASE WHEN tt ->> 'trigger' IN ('PAC', 'HOTO', 'FAC') THEN tt ->> 'trigger' ELSE 'PAC' END,
+    'default_dlp_months', least(60, greatest(1, coalesce((dm ->> 'months')::int, 12))),
+    'dlp_expiry_alert_days', coalesce(da -> 'days', '[60, 30, 7]'::jsonb),
+    'fac_requires_zero_critical_snags', coalesce((fz ->> 'required')::boolean, true),
+    'auto_route_dlp_fault_to_contractor', coalesce((ar ->> 'enabled')::boolean, true),
+    'work_types_catalog', coalesce(wt -> 'work_types',
+      '["New Build", "Swap", "Expansion", "Relocation", "Dismantle", "PM", "CM", "EM", "CPE_INSTALL"]'::jsonb),
+    'cost_class_rules', coalesce(cr - 'version', '{"DELIVERY": "CAPEX", "OM": "OPEX"}'::jsonb),
+    'workspace_default_by_role', coalesce(ws - 'version',
+      '{"OM_MANAGER": "OM", "OM_ENGINEER": "OM", "OM_TECHNICIAN": "OM", "OM_DISPATCHER": "OM", "DLP_COORDINATOR": "OM", "DELIVERY_PM": "DELIVERY", "EXECUTING_CONTRACTOR": "DELIVERY", "EXTERNAL_CUSTOMER": "OM"}'::jsonb),
+    'enable_customer_sites_hierarchy', coalesce((ch ->> 'enabled')::boolean, false));
 END $$;
 
 -- ---------------------------------------------------------------- custody ledger
@@ -886,7 +951,19 @@ CREATE TEMP TABLE _om_new_profile AS
       ('om_engineer', 'O&M engineer', 'مهندس تشغيل وصيانة',
        'O&M field engineer: view and enter O&M site data inside the assignment scope; no approval.', 'seed'),
       ('om_viewer', 'O&M viewer', 'مشاهد التشغيل والصيانة',
-       'Read-only O&M counterpart inside the assignment scope; no entry, no approval, no export by default.', 'seed')
+       'Read-only O&M counterpart inside the assignment scope; no entry, no approval, no export by default.', 'seed'),
+      ('om_technician', 'O&M technician', 'فني التشغيل والصيانة',
+       'O&M field technician: view and enter work inside the assignment scope; no approval.', 'seed'),
+      ('om_dispatcher', 'O&M dispatcher', 'منسق إرسال التشغيل والصيانة',
+       'Dispatches O&M work inside the assignment scope; no approval of own dispatch.', 'seed'),
+      ('dlp_coordinator', 'DLP coordinator', 'منسق فترة الضمان',
+       'Coordinates DLP faults, FAC readiness and warranty evidence inside the assignment scope.', 'seed'),
+      ('delivery_pm', 'Delivery project manager', 'مدير مشروع التسليم',
+       'Delivery project manager: entry, review and approval inside the named assignment scope only.', 'seed'),
+      ('executing_contractor', 'Executing contractor', 'المقاول المنفذ',
+       'Executing contractor at data-entry level on assigned work only; never holds matrix levels.', 'seed'),
+      ('external_customer', 'External customer', 'العميل الخارجي',
+       'External customer, view only on own customer sites; no AI/Ask, no steering vote, no entry.', 'seed')
     ON CONFLICT (code) DO NOTHING RETURNING id, code)
   SELECT id, code FROM i;
 INSERT INTO public.permission_grants (profile_id, module_key, action)
@@ -898,7 +975,16 @@ JOIN (VALUES
   ('om_custody_officer', 'view'), ('om_custody_officer', 'create'),
   ('om_custody_officer', 'edit'), ('om_custody_officer', 'view_audit'),
   ('om_engineer', 'view'), ('om_engineer', 'create'), ('om_engineer', 'edit'),
-  ('om_viewer', 'view')
+  ('om_viewer', 'view'),
+  ('om_technician', 'view'), ('om_technician', 'create'), ('om_technician', 'edit'),
+  ('om_dispatcher', 'view'), ('om_dispatcher', 'create'), ('om_dispatcher', 'edit'),
+  ('dlp_coordinator', 'view'), ('dlp_coordinator', 'create'),
+  ('dlp_coordinator', 'edit'), ('dlp_coordinator', 'view_audit'),
+  ('delivery_pm', 'view'), ('delivery_pm', 'create'), ('delivery_pm', 'edit'),
+  ('delivery_pm', 'approve'), ('delivery_pm', 'view_audit'),
+  ('executing_contractor', 'view'), ('executing_contractor', 'create'),
+  ('executing_contractor', 'edit'),
+  ('external_customer', 'view')
 ) AS a(code, action) ON a.code = p.code
 ON CONFLICT DO NOTHING;
 DROP TABLE pg_temp._om_new_profile;
@@ -911,25 +997,49 @@ CREATE TEMP TABLE _om_new_role AS
                               can_hold_matrix_levels, sort, dashboard_tabs, capabilities, hide_messages_inbox)
     SELECT v.code, v.name_en, v.name_ar, v.desc_en, v.desc_ar, 'none'::"TeamKind",
            (SELECT id FROM public.permission_profiles WHERE code = v.profile),
-           false, false, true, v.sort, ARRAY['cw', 'te'], ARRAY[]::text[], false
+           false, false, v.can_hold, v.sort, ARRAY['cw', 'te'], ARRAY[]::text[], false
     FROM (VALUES
       ('OM_MANAGER', 'O&M Manager', 'مدير التشغيل والصيانة',
        'Owns O&M site hierarchy and custody for the assigned scope: entry, review and approval inside named regions/modules/projects only; never a System Admin by this role.',
        'يملك هرمية مواقع التشغيل والصيانة والعهدة ضمن النطاق المكلف به: إدخال ومراجعة واعتماد داخل المناطق والوحدات والمشاريع المسماة فقط دون صفة مسؤول نظام.',
-       'om_manager', 810),
+       'om_manager', 810, true),
       ('OM_CUSTODY_OFFICER', 'O&M Custody Officer', 'مسؤول عهدة التشغيل والصيانة',
        'Records append-only custody transfers on both axes (contract owner, operational custody) with evidence; no approval of own transfers.',
        'يسجل تحويلات العهدة بالإضافة فقط على المحورين (مالك العقد والعهدة التشغيلية) مع الدليل دون اعتماد تحويلاته.',
-       'om_custody_officer', 820),
+       'om_custody_officer', 820, true),
       ('OM_ENGINEER', 'O&M Engineer', 'مهندس تشغيل وصيانة',
        'O&M field work at entry level inside the assigned scope.',
        'أعمال التشغيل والصيانة الميدانية بمستوى إدخال ضمن النطاق المكلف به.',
-       'om_engineer', 830),
+       'om_engineer', 830, true),
       ('OM_VIEWER', 'O&M Viewer', 'مشاهد التشغيل والصيانة',
        'Read-only O&M visibility inside the assigned scope.',
        'اطلاع للقراءة فقط على التشغيل والصيانة ضمن النطاق المكلف به.',
-       'om_viewer', 840)
-    ) AS v(code, name_en, name_ar, desc_en, desc_ar, profile, sort)
+       'om_viewer', 840, true),
+      ('OM_TECHNICIAN', 'O&M Technician', 'فني التشغيل والصيانة',
+       'O&M field technician at entry level inside the assigned scope.',
+       'فني تشغيل وصيانة ميداني بمستوى إدخال ضمن النطاق المكلف به.',
+       'om_technician', 850, false),
+      ('OM_DISPATCHER', 'O&M Dispatcher', 'منسق إرسال التشغيل والصيانة',
+       'Dispatches O&M work orders inside the assigned scope.',
+       'ينسق إرسال أوامر عمل التشغيل والصيانة ضمن النطاق المكلف به.',
+       'om_dispatcher', 860, false),
+      ('DLP_COORDINATOR', 'DLP Coordinator', 'منسق فترة الضمان',
+       'Coordinates DLP faults and FAC readiness inside the assigned scope.',
+       'ينسق أعطال فترة الضمان وجاهزية الاستلام النهائي ضمن النطاق المكلف به.',
+       'dlp_coordinator', 870, true),
+      ('DELIVERY_PM', 'Delivery Project Manager', 'مدير مشروع التسليم',
+       'Delivery project manager inside the named assignment scope only.',
+       'مدير مشروع تسليم ضمن نطاق التكليف المسمى فقط.',
+       'delivery_pm', 880, true),
+      ('EXECUTING_CONTRACTOR', 'Executing Contractor', 'المقاول المنفذ',
+       'Executing contractor at data-entry level on assigned work only; can_hold_matrix_levels is false.',
+       'مقاول منفذ بمستوى إدخال بيانات على العمل المكلف به فقط دون مستويات مصفوفة.',
+       'executing_contractor', 890, false),
+      ('EXTERNAL_CUSTOMER', 'External Customer', 'العميل الخارجي',
+       'External customer, view only on own customer sites; no AI/Ask and no steering vote.',
+       'عميل خارجي للاطلاع فقط على مواقع عملائه دون ذكاء اصطناعي ودون تصويت لجنة.',
+       'external_customer', 900, false)
+    ) AS v(code, name_en, name_ar, desc_en, desc_ar, profile, sort, can_hold)
     WHERE EXISTS (SELECT 1 FROM public.permission_profiles WHERE code = v.profile)
     ON CONFLICT (code) DO NOTHING RETURNING id, code)
   SELECT id, code FROM i;
@@ -954,7 +1064,7 @@ $$;
 CREATE OR REPLACE FUNCTION public.om_role_guard() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
-  IF NEW.code LIKE 'OM\_%' THEN
+  IF NEW.code LIKE 'OM\_%' OR NEW.code IN ('DLP_COORDINATOR', 'DELIVERY_PM', 'EXECUTING_CONTRACTOR', 'EXTERNAL_CUSTOMER') THEN
     IF NEW.default_all_regions OR NEW.default_all_modules THEN
       RAISE EXCEPTION 'an OM_* role may not default to all regions or all modules'
         USING ERRCODE = 'check_violation';
@@ -1006,7 +1116,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp 
 DECLARE role_code text; bg boolean;
 BEGIN
   SELECT code INTO role_code FROM public.roles WHERE id = NEW.role_id;
-  IF role_code LIKE 'OM\_%' THEN
+  IF role_code LIKE 'OM\_%' OR role_code IN ('DLP_COORDINATOR', 'DELIVERY_PM', 'EXECUTING_CONTRACTOR', 'EXTERNAL_CUSTOMER') THEN
     SELECT is_break_glass INTO bg FROM public.users WHERE id = NEW.user_id;
     IF coalesce(bg, false) THEN
       RAISE EXCEPTION 'the break-glass account may not hold an OM_* assignment'
@@ -1042,7 +1152,7 @@ BEGIN
         USING ERRCODE = 'check_violation';
     END IF;
     IF EXISTS (SELECT 1 FROM public.user_role_assignments a
-               JOIN public.roles r ON r.id = a.role_id AND r.code LIKE 'OM\_%'
+               JOIN public.roles r ON r.id = a.role_id AND (r.code LIKE 'OM\_%' OR r.code IN ('DLP_COORDINATOR', 'DELIVERY_PM', 'EXECUTING_CONTRACTOR', 'EXTERNAL_CUSTOMER'))
                WHERE a.user_id = NEW.user_id
                  AND a.valid_from <= now() AND (a.valid_to IS NULL OR a.valid_to > now())) THEN
       RAISE EXCEPTION 'an OM_* holder may not join System Admins (separation of duties)'
@@ -1064,7 +1174,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp 
 BEGIN
   IF NEW.is_break_glass AND NOT coalesce(OLD.is_break_glass, false) THEN
     IF EXISTS (SELECT 1 FROM public.user_role_assignments a
-               JOIN public.roles r ON r.id = a.role_id AND r.code LIKE 'OM\_%'
+               JOIN public.roles r ON r.id = a.role_id AND (r.code LIKE 'OM\_%' OR r.code IN ('DLP_COORDINATOR', 'DELIVERY_PM', 'EXECUTING_CONTRACTOR', 'EXTERNAL_CUSTOMER'))
                WHERE a.user_id = NEW.id
                  AND a.valid_from <= now() AND (a.valid_to IS NULL OR a.valid_to > now()))
        OR EXISTS (SELECT 1 FROM public.group_members gm
@@ -1154,7 +1264,7 @@ BEGIN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/', 'invalid', 'An object.')));
   END IF;
   FOR kk IN SELECT jsonb_object_keys(p_config) LOOP
-    IF kk NOT IN ('enabled', 'hierarchy', 'custody', 'roles') THEN
+    IF kk NOT IN ('enabled', 'hierarchy', 'custody', 'roles', 'default_transfer_trigger', 'default_dlp_months', 'dlp_expiry_alert_days', 'fac_requires_zero_critical_snags', 'auto_route_dlp_fault_to_contractor', 'work_types_catalog', 'cost_class_rules', 'workspace_default_by_role', 'enable_customer_sites_hierarchy') THEN
       errs := errs || public.reg_err_item('/' || kk, 'unknown_key', 'Unknown key.');
     END IF;
   END LOOP;
@@ -1169,6 +1279,37 @@ BEGIN
   END IF;
   IF p_config ? 'roles' AND jsonb_typeof(p_config -> 'roles') <> 'object' THEN
     errs := errs || public.reg_err_item('/roles', 'invalid', 'An object.');
+  END IF;
+  IF p_config ? 'default_transfer_trigger'
+     AND coalesce(p_config ->> 'default_transfer_trigger', '') NOT IN ('PAC', 'HOTO', 'FAC') THEN
+    errs := errs || public.reg_err_item('/default_transfer_trigger', 'invalid', 'PAC, HOTO or FAC.');
+  END IF;
+  IF p_config ? 'default_dlp_months' AND jsonb_typeof(p_config -> 'default_dlp_months') <> 'number' THEN
+    errs := errs || public.reg_err_item('/default_dlp_months', 'invalid', 'A number of months.');
+  END IF;
+  IF p_config ? 'dlp_expiry_alert_days' AND jsonb_typeof(p_config -> 'dlp_expiry_alert_days') <> 'array' THEN
+    errs := errs || public.reg_err_item('/dlp_expiry_alert_days', 'invalid', 'An array of day offsets.');
+  END IF;
+  IF p_config ? 'fac_requires_zero_critical_snags'
+     AND jsonb_typeof(p_config -> 'fac_requires_zero_critical_snags') <> 'boolean' THEN
+    errs := errs || public.reg_err_item('/fac_requires_zero_critical_snags', 'invalid', 'true or false.');
+  END IF;
+  IF p_config ? 'auto_route_dlp_fault_to_contractor'
+     AND jsonb_typeof(p_config -> 'auto_route_dlp_fault_to_contractor') <> 'boolean' THEN
+    errs := errs || public.reg_err_item('/auto_route_dlp_fault_to_contractor', 'invalid', 'true or false.');
+  END IF;
+  IF p_config ? 'work_types_catalog' AND jsonb_typeof(p_config -> 'work_types_catalog') <> 'array' THEN
+    errs := errs || public.reg_err_item('/work_types_catalog', 'invalid', 'An array of work types.');
+  END IF;
+  IF p_config ? 'cost_class_rules' AND jsonb_typeof(p_config -> 'cost_class_rules') <> 'object' THEN
+    errs := errs || public.reg_err_item('/cost_class_rules', 'invalid', 'An object.');
+  END IF;
+  IF p_config ? 'workspace_default_by_role' AND jsonb_typeof(p_config -> 'workspace_default_by_role') <> 'object' THEN
+    errs := errs || public.reg_err_item('/workspace_default_by_role', 'invalid', 'An object.');
+  END IF;
+  IF p_config ? 'enable_customer_sites_hierarchy'
+     AND jsonb_typeof(p_config -> 'enable_customer_sites_hierarchy') <> 'boolean' THEN
+    errs := errs || public.reg_err_item('/enable_customer_sites_hierarchy', 'invalid', 'true or false.');
   END IF;
   -- The escalation guards are not switchable off from Settings.
   IF coalesce((p_config -> 'roles' ->> 'forbid_admin_escalation')::boolean, true) = false
@@ -1193,6 +1334,54 @@ BEGIN
     ('om.roles', coalesce(p_config -> 'roles', cur -> 'roles')
        || jsonb_build_object('version', v + 1, 'forbid_admin_escalation', true, 'forbid_break_glass', true),
      'O&M (999721): dynamic O&M roles inside the guard triggers. Changed only through admin_save_om_settings.',
+     public.app_actor(), now()),
+    ('om.default_transfer_trigger',
+     jsonb_build_object('version', v + 1, 'trigger',
+       coalesce(p_config ->> 'default_transfer_trigger', cur ->> 'default_transfer_trigger')),
+     'O&M (999721): default custody transfer trigger. Changed only through admin_save_om_settings.',
+     public.app_actor(), now()),
+    ('om.default_dlp_months',
+     jsonb_build_object('version', v + 1, 'months',
+       coalesce((p_config ->> 'default_dlp_months')::int, (cur ->> 'default_dlp_months')::int)),
+     'O&M (999721): default DLP length in months. Changed only through admin_save_om_settings.',
+     public.app_actor(), now()),
+    ('om.dlp_expiry_alert_days',
+     jsonb_build_object('version', v + 1, 'days',
+       coalesce(p_config -> 'dlp_expiry_alert_days', cur -> 'dlp_expiry_alert_days')),
+     'O&M (999721): DLP expiry alert offsets. Changed only through admin_save_om_settings.',
+     public.app_actor(), now()),
+    ('om.fac_requires_zero_critical_snags',
+     jsonb_build_object('version', v + 1, 'required',
+       coalesce((p_config ->> 'fac_requires_zero_critical_snags')::boolean,
+                (cur ->> 'fac_requires_zero_critical_snags')::boolean)),
+     'O&M (999721): FAC zero critical snags rule. Changed only through admin_save_om_settings.',
+     public.app_actor(), now()),
+    ('om.auto_route_dlp_fault_to_contractor',
+     jsonb_build_object('version', v + 1, 'enabled',
+       coalesce((p_config ->> 'auto_route_dlp_fault_to_contractor')::boolean,
+                (cur ->> 'auto_route_dlp_fault_to_contractor')::boolean)),
+     'O&M (999721): DLP fault routing. Changed only through admin_save_om_settings.',
+     public.app_actor(), now()),
+    ('om.work_types_catalog',
+     jsonb_build_object('version', v + 1, 'work_types',
+       coalesce(p_config -> 'work_types_catalog', cur -> 'work_types_catalog')),
+     'O&M (999721): shared work_type catalogue. Changed only through admin_save_om_settings.',
+     public.app_actor(), now()),
+    ('om.cost_class_rules',
+     coalesce(p_config -> 'cost_class_rules', cur -> 'cost_class_rules')
+       || jsonb_build_object('version', v + 1),
+     'O&M (999721): cost class rules. Changed only through admin_save_om_settings.',
+     public.app_actor(), now()),
+    ('om.workspace_default_by_role',
+     coalesce(p_config -> 'workspace_default_by_role', cur -> 'workspace_default_by_role')
+       || jsonb_build_object('version', v + 1),
+     'O&M (999721): default workspace by role. Changed only through admin_save_om_settings.',
+     public.app_actor(), now()),
+    ('om.enable_customer_sites_hierarchy',
+     jsonb_build_object('version', v + 1, 'enabled',
+       coalesce((p_config ->> 'enable_customer_sites_hierarchy')::boolean,
+                (cur ->> 'enable_customer_sites_hierarchy')::boolean)),
+     'O&M (999721): CUSTOMER_SITE hierarchy switch. Changed only through admin_save_om_settings.',
      public.app_actor(), now())
   ON CONFLICT (key) DO UPDATE
     SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at;

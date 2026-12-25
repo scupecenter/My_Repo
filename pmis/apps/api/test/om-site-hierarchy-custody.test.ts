@@ -92,8 +92,19 @@ describe('om site hierarchy (999721)', () => {
     const reg = await db.query(
       "SELECT key, owner_door FROM settings_registry WHERE key LIKE 'om.%' ORDER BY key");
     expect(reg.rows.map((r: { key: string }) => r.key)).toEqual(expect.arrayContaining(
-      ['om.custody', 'om.enabled', 'om.hierarchy', 'om.roles']));
-    for (const r of reg.rows) expect(r.owner_door).toBe('admin_save_om_settings');
+      ['om.auto_route_dlp_fault_to_contractor', 'om.cost_class_rules', 'om.custody',
+       'om.default_dlp_months', 'om.default_transfer_trigger', 'om.dlp_expiry_alert_days',
+       'om.enable_customer_sites_hierarchy', 'om.enabled',
+       'om.fac_requires_zero_critical_snags', 'om.hierarchy', 'om.roles',
+       'om.work_types_catalog', 'om.workspace_default_by_role']));
+    for (const r of reg.rows.filter((x: { key: string }) => [
+      'om.auto_route_dlp_fault_to_contractor', 'om.cost_class_rules', 'om.custody',
+      'om.default_dlp_months', 'om.default_transfer_trigger', 'om.dlp_expiry_alert_days',
+      'om.enable_customer_sites_hierarchy', 'om.enabled',
+      'om.fac_requires_zero_critical_snags', 'om.hierarchy', 'om.roles',
+      'om.work_types_catalog', 'om.workspace_default_by_role'].includes(x.key))) {
+      expect(r.owner_door).toBe('admin_save_om_settings');
+    }
     const en = await db.query("SELECT value ->> 'enabled' AS e FROM settings WHERE key = 'om.enabled'");
     expect(en.rows[0].e).toBe('false');
   });
@@ -213,7 +224,7 @@ describe('om roles and escalation guards (999721)', () => {
          FROM roles r LEFT JOIN permission_profiles p ON p.id = r.default_profile_id
         WHERE r.code LIKE 'OM\\_%' ORDER BY r.code`);
     expect(roles.rows.map((r: { code: string }) => r.code)).toEqual(
-      ['OM_CUSTODY_OFFICER', 'OM_ENGINEER', 'OM_MANAGER', 'OM_VIEWER']);
+      ['OM_CUSTODY_OFFICER', 'OM_DISPATCHER', 'OM_ENGINEER', 'OM_MANAGER', 'OM_TECHNICIAN', 'OM_VIEWER']);
     for (const r of roles.rows) {
       expect(r.default_all_regions).toBe(false);
       expect(r.default_all_modules).toBe(false);
@@ -285,7 +296,7 @@ describe('om roles and escalation guards (999721)', () => {
   });
 });
 
-describe('om hub/customer classes and eight seeds (999721)', () => {
+describe('om hub/customer classes and position seeds (999721)', () => {
   it('HUB_SITE root with a CUSTOMER_SITE child keeps root/customer/project', async () => {
     await db.query("SELECT set_config('app.user_id', $1, false)", [adminId]);
     const hub = (await db.query(
@@ -301,10 +312,20 @@ describe('om hub/customer classes and eight seeds (999721)', () => {
     expect(cust.effective_customer_id).toBe(customerId);
     expect(cust.project_id).toBe(hub.project_id);
   });
-  it('the eight seeds exist: four OM roles and four om profiles', async () => {
+  it('the position seeds exist: six OM roles, six om profiles, four named positions', async () => {
     const roles = await db.query("SELECT count(*)::int AS n FROM roles WHERE code LIKE 'OM\\_%'");
     const profiles = await db.query("SELECT count(*)::int AS n FROM permission_profiles WHERE code LIKE 'om\\_%'");
-    expect(roles.rows[0].n).toBe(4);
-    expect(profiles.rows[0].n).toBe(4);
+    expect(roles.rows[0].n).toBe(6);
+    expect(profiles.rows[0].n).toBe(6);
+    const named = await db.query(
+      `SELECT code, can_hold_matrix_levels FROM roles
+        WHERE code IN ('DLP_COORDINATOR', 'DELIVERY_PM', 'EXECUTING_CONTRACTOR', 'EXTERNAL_CUSTOMER')
+        ORDER BY code`);
+    expect(named.rows.map((r: { code: string }) => r.code)).toEqual(
+      ['DELIVERY_PM', 'DLP_COORDINATOR', 'EXECUTING_CONTRACTOR', 'EXTERNAL_CUSTOMER']);
+    for (const r of named.rows.filter((x: { code: string }) =>
+      ['EXECUTING_CONTRACTOR', 'EXTERNAL_CUSTOMER'].includes(x.code))) {
+      expect(r.can_hold_matrix_levels).toBe(false);
+    }
   });
 });

@@ -1,7 +1,13 @@
 # O&M Site Hub hierarchy and custody ledger (999721, O&M PR 2/8)
 
 Off by default. A System Admin enables O&M in Settings (`om.enabled`, with
-`om.hierarchy`, `om.custody`, `om.roles`) through `PUT /settings/om`
+`om.hierarchy`, `om.custody`, `om.roles`, `om.default_transfer_trigger`,
+`om.default_dlp_months`, `om.dlp_expiry_alert_days`,
+`om.fac_requires_zero_critical_snags`,
+`om.auto_route_dlp_fault_to_contractor`, `om.work_types_catalog`,
+`om.cost_class_rules`, `om.workspace_default_by_role`,
+`om.enable_customer_sites_hierarchy`; `om.sla_policies` is registered by
+999728 in O&M carrier 5/8) through `PUT /settings/om`
 (reason, step-up, If-Match, audited); the admin/break-glass escalation
 guards cannot be switched off.
 
@@ -23,9 +29,13 @@ guards cannot be switched off.
   `GET|PUT /om/sites/{id}/hierarchy`, `GET /om/sites/{id}/custody`,
   `POST /om/sites/{id}/custody/transfers`,
   `GET /om/sites/{id}/custody/history` (view_audit). Screen: `/om/custody`.
-- Roles `OM_MANAGER`, `OM_CUSTODY_OFFICER`, `OM_ENGINEER`, `OM_VIEWER` are
-  seeded least-privilege (sites only, no all-regions/all-modules). Dynamic
-  `OM_*` roles/profiles cannot gain administer/manage_users/
+- Roles `OM_MANAGER`, `OM_CUSTODY_OFFICER`, `OM_ENGINEER`, `OM_VIEWER`,
+  `OM_TECHNICIAN`, `OM_DISPATCHER`, `DLP_COORDINATOR`, `DELIVERY_PM`,
+  `EXECUTING_CONTRACTOR` and `EXTERNAL_CUSTOMER` are seeded least-privilege
+  (sites only, no all-regions/all-modules;
+  `EXECUTING_CONTRACTOR`/`EXTERNAL_CUSTOMER` have
+  `can_hold_matrix_levels=false`). Dynamic `OM_*` and named-position
+  roles/profiles cannot gain administer/manage_users/
   view_security_log or admin modules; break-glass and System Admin
   separation is enforced both ways.
 - `custody_transfers` has FORCE RLS (definer-only policy plus restrictive
