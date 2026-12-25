@@ -1,5 +1,5 @@
 {
-  "totalFiles": 9541,
+  "totalFiles": 9540,
   "apiModules": [
     "acceptance",
     "access",
@@ -143,7 +143,7 @@
   "apiModuleCount": 138,
   "apiControllers": 375,
   "apiServices": 363,
-  "webPageFiles": 946,
+  "webPageFiles": 945,
   "webApiClientFiles": 228,
   "connectMobileFiles": 30,
   "docsFiles": 2176,
