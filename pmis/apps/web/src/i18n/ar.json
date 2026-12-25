@@ -1,4 +1,11 @@
 {
+  "projectBoard.title": "مجلس المشروع",
+  "projectBoard.seat_executive": "الرئيس التنفيذي للمشروع",
+  "projectBoard.seat_senior_user": "المستخدم الأعلى",
+  "projectBoard.seat_senior_supplier": "المورّد الأعلى",
+  "projectBoard.seat_pmo_secretary": "أمين PMO (اختياري)",
+  "projectBoard.badge": "ملفات المجلس المعلقة",
+  "projectBoard.escalation_policy": "سياسة التصعيد",
   "ask.title": "اسأل",
   "ask.conversations": "محادثات اسأل",
   "ask.new": "سؤال جديد",

@@ -89,7 +89,7 @@ export function cumulativePctError(link: PaymentMilestoneLink, otherPct: number)
   };
 }
 
-export const round3 = (v: number): number => Math.round(v * 1000) / 1000;
+const round3 = (v: number): number => Math.round(v * 1000) / 1000;
 
 export interface PaymentMilestoneRow {
   milestone_code: string;
@@ -215,4 +215,3 @@ export function milestoneAutoDate(dates: {
   return { date, source };
 }
 
-export const CAN_EXECUTE = false as const;

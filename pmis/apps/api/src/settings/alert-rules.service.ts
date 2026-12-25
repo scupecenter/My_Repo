@@ -108,15 +108,15 @@ export class AlertRulesService extends RuleSaveService<typeof bodySchema> {
     });
   }
 
-  /** GET /settings/alert-rules: the rules plus the closed catalogues the form offers (kinds, audiences, registers, modules). */
+  /** GET /settings/alert-rules: the rules plus the closed catalogues the form offers (kinds, audiences, registers, modules). Registers: enabled definitions only, never the 7 matrix-only rows. */
   async get() {
     await this.requireAdmin();
     const rules = (await this.db.tx.$queryRaw<{ j: RuleRow[] }[]>(Prisma.sql`SELECT alert_rules_json() AS j`))[0]!.j;
     const registers = await this.db.tx.$queryRaw<{ register_key: string; name_en: string; name_ar: string | null; module_key: string }[]>(Prisma.sql`
-      SELECT register_key, name_en, name_ar, module_key FROM register_definitions WHERE is_active ORDER BY sort_order`);
+      SELECT register_key, name_en, name_ar, module_key FROM register_definitions WHERE is_active AND enabled ORDER BY sort_order`);
     const date_fields = await this.db.tx.$queryRaw<{ register_key: string; code: string; label_en: string; label_ar: string | null }[]>(Prisma.sql`
       SELECT f.register_key, f.code, f.label_en, f.label_ar FROM register_fields f JOIN register_definitions d ON d.register_key = f.register_key
-       WHERE d.is_active AND f.field_type = 'date' ORDER BY d.sort_order, f.sort_order`);
+       WHERE d.is_active AND d.enabled AND f.field_type = 'date' ORDER BY d.sort_order, f.sort_order`);
     const kpis = (await this.db.tx.$queryRaw<{ k: { code: string; label_en: string; label_ar: string; unit: string; direction: string }[] }[]>(Prisma.sql`
       SELECT dashboard_settings_catalogue() -> 'kpis' AS k`))[0]!.k;
     // ISO-DEEP-E-PROB-03: per-kind source state, so a PMO rule waiting for its dictionary is visible.

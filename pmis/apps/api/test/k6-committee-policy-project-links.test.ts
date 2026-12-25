@@ -26,7 +26,7 @@ async function testRegister(): Promise<{ key: string; module: string; recordId: 
   const rec = await db.query('SELECT id FROM register_records WHERE register_key = $1 AND is_current ORDER BY id LIMIT 1', [key]);
   if (rec.rows.length) return { key, module, recordId: rec.rows[0].id as string };
   const id = randomUUID();
-  await db.query("INSERT INTO register_records (id, entity_id, register_key, state, is_current) VALUES ($1, $2, $3, 'entry', true)", [id, randomUUID(), key]);
+  await db.query("INSERT INTO register_records (id, entity_id, register_key, state, is_current, is_global) VALUES ($1, $2, $3, 'entry', true, true)", [id, randomUUID(), key]);
   return { key, module, recordId: id };
 }
 

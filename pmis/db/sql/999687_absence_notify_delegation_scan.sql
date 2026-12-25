@@ -1,4 +1,4 @@
--- 999685_absence_notify_delegation_scan: recording an absence timed out
+-- 999687_absence_notify_delegation_scan: recording an absence timed out
 -- deterministically on a populated database (PR #4417 API check, head
 -- 6ba9d21b326d: both absence-delegation tests answered 500 internal_error
 -- after every bounded retry, the request transaction hitting its 30 s
@@ -22,9 +22,13 @@
 -- Together: rsn_notify_absence 163 s+ -> 0.2 s on the measured data.
 -- Sorts after 074 (app_user_delegations), 3032 (rsn_notify_absence) and
 -- 9919, and before the 9997 RLS sweep and the 9998 definer patch, so both
--- sweeps stay final. 999685 verified free on main e7fc77780e5b, on this
--- branch and in the reservations registry. Additive, SAFE TO REPEAT.
--- Mirror: db/sql/999685_absence_notify_delegation_scan.sql (byte-identical).
+-- sweeps stay final. Renumbered 999685 -> 999687 on 2026-12-25 (wave 1
+-- union with main f86a6c403213): 999685 keeper is qr_labels in #4456 (one
+-- number one owner); 999687 verified free on main f86a6c403213, in the
+-- reservations registry, in recent open carriers #4407-#4456 and in
+-- open-PR/code search; sorts after 999685/999686 and before 999691.
+-- Additive, SAFE TO REPEAT.
+-- Mirror: db/sql/999687_absence_notify_delegation_scan.sql (byte-identical).
 SELECT set_config('app.region_ids', '*', true);
 
 CREATE OR REPLACE FUNCTION public.app_user_delegations(p_user uuid) RETURNS SETOF uuid

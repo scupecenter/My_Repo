@@ -264,7 +264,7 @@ export function sanitizePushPayload(payload: Record<string, unknown>): {
 }
 
 /** The settings-contract key carrying each server-resolved interface. */
-export const MOBILE_INTERFACE_SETTINGS_KEY: Readonly<
+const MOBILE_INTERFACE_SETTINGS_KEY: Readonly<
   Record<MobileInterfaceId, string>
 > = {
   field_internal: 'field',

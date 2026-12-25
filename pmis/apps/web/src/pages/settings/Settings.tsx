@@ -272,6 +272,11 @@ export const LEGACY_SETTINGS_PATHS: Readonly<Record<string, string>> = {
   // Site Hub slice 1 (decision 450): the Master column menus and the Site Hub lists are defined in Settings > Registers alone.
   site360: 'registers/columns?register=stream:design_acq',
   'site360-columns': 'registers/columns?register=stream:design_acq',
+  // 141 (Coding 2): the two old Settings doors whose links were corrected in #4426 keep working as redirects
+  // to the one canonical Settings door, like /perf/settings and /settings/engines-hub in App.tsx. The short
+  // forms (/settings/automation, /settings/ai/write) reach these through the SettingsAlias in App.tsx.
+  automation: 'alerts/automation',
+  'ai/write': 'ai/config',
 };
 
 /** N-050: a security settings page for a role that may not see it. The API answers 403 the same way; this is the UI half of the same rule. */
