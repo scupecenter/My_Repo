@@ -73,6 +73,62 @@ test('routing: CW/TE/QC leaders, executive, contractor (items 105, 114)', () => 
   );
 });
 
+test('negative: an employee is never widened by higher-role data (items 105, 114)', () => {
+  // A narrower held role wins over every wider one on the same account:
+  // the server decides the interface, the phone cannot claim a higher one.
+  assert.equal(
+    interfaceForPrincipal(principal({ roles: ['SITE_ENG', 'PM', 'STEERING_CHAIR'] })),
+    'field_internal',
+  );
+  assert.equal(
+    interfaceForPrincipal(principal({ roles: ['FIELD_TEAM_LEADER', 'PMO_MANAGER'] })),
+    'field_internal',
+  );
+  assert.equal(
+    interfaceForPrincipal(principal({ roles: ['CW_TL', 'PM'] })),
+    'leaders_reviewers',
+  );
+  assert.equal(
+    interfaceForPrincipal(principal({ roles: ['CONTRACTOR_TEAM_LEADER', 'STEERING'] })),
+    'contractor_external',
+  );
+  // Unknown role codes the server does not recognise resolve to no
+  // interface at all, and every door behind them stays shut. (Role
+  // codes here are the ones the server read from assignments, never a
+  // client claim, so case alone neither widens nor narrows anyone.)
+  const record = { id: 'task-1', companyId: null, workOrderClosed: false };
+  for (const roles of [['ADMIN'], ['WFR_UNKNOWN'], ['PMO_MANAGER '], []]) {
+    const forged = principal({ roles });
+    assert.equal(interfaceForPrincipal(forged), null, roles.join(','));
+    assert.deepEqual(authorizeMobileRecord(forged, record, 'read'), {
+      allowed: false,
+      reason: 'no_mobile_interface',
+    });
+  }
+  // Fresh step-up never substitutes for the executive role itself:
+  // field and reviewer principals cannot decide executive actions.
+  for (const roles of [['SITE_ENG'], ['CW_TL'], ['CONTRACTOR_TEAM_LEADER']]) {
+    for (const action of ['approve', 'reject', 'override']) {
+      assert.equal(
+        authorizeExecutiveDecision({
+          principal: principal({ roles }),
+          action,
+          stepUpVerifiedAt: '2026-12-25T00:09:00.000Z',
+          now: '2026-12-25T00:10:00.000Z',
+          stepUpMaxAgeMinutes: 5,
+        }),
+        false,
+        `${roles[0]} ${action}`,
+      );
+    }
+  }
+  // A suspended company locks even an executive principal out.
+  assert.equal(
+    interfaceForPrincipal(principal({ roles: ['PM'], companySuspended: true })),
+    null,
+  );
+});
+
 test('contractor A/B isolation on company and assignment (item 113)', () => {
   const a = principal({
     roles: ['CONTRACTOR_TEAM_LEADER'],

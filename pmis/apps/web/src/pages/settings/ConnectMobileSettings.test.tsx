@@ -82,6 +82,11 @@ describe('Connect Mobile settings', () => {
     expect(screen.getByTestId('cmset-f-interfaces-executive-startRoute')).toHaveValue('/dashboard');
     expect(screen.getByTestId('cmset-f-interfaces-field-tabOrder')).toHaveValue('field, my_work, sites, inbox');
     expect(screen.getByTestId('cmset-f-interfaces-executive-executivePulse')).toBeChecked();
+    // Higher-role data is locked off on every lower interface.
+    for (const role of ['field', 'contractor', 'reviewer']) {
+      expect(screen.getByTestId(`cmset-f-interfaces-${role}-executivePulse`)).not.toBeChecked();
+      expect(screen.getByTestId(`cmset-f-interfaces-${role}-executivePulse`)).toBeDisabled();
+    }
     expect(screen.getByTestId('cmset-f-interfaces-field-geofenceQcEnabled')).toBeChecked();
     expect(screen.getByTestId('cmset-f-interfaces-field-offlineEnabled')).toBeChecked();
     expect(screen.getByTestId('cmset-f-interfaces-reviewer-offlineEnabled')).not.toBeChecked();

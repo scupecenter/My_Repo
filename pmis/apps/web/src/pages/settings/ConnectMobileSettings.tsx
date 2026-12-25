@@ -401,7 +401,7 @@ const SECTIONS: SectionDef[] = [
       },
       {
         "path": "interfaces.field.executivePulse",
-        "kind": "bool"
+        "kind": "locked-bool"
       },
       {
         "path": "interfaces.field.geofenceQcEnabled",
@@ -430,7 +430,7 @@ const SECTIONS: SectionDef[] = [
       },
       {
         "path": "interfaces.contractor.executivePulse",
-        "kind": "bool"
+        "kind": "locked-bool"
       },
       {
         "path": "interfaces.contractor.geofenceQcEnabled",
@@ -461,7 +461,7 @@ const SECTIONS: SectionDef[] = [
       },
       {
         "path": "interfaces.reviewer.executivePulse",
-        "kind": "bool"
+        "kind": "locked-bool"
       },
       {
         "path": "interfaces.reviewer.geofenceQcEnabled",

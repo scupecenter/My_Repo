@@ -348,6 +348,40 @@ describe('connect mobile server (9732)', () => {
       { reason: 'connect mobile role interface refusal test', value: { settings: badSettings } },
       { 'If-Match': `"${curBad.body.version}"` });
     expect(bad.status).toBe(422);
+    // Negative: higher-role data inside a lower interface is refused by
+    // the server, never stored - the Executive Pulse on the field
+    // interface, and an offline queue on the reviewer interface.
+    const baseInterfaces = {
+      field: { enabled: true, tabOrder: ['field', 'my_work', 'sites', 'inbox'], startRoute: '/field', executivePulse: false, geofenceQcEnabled: true, offlineEnabled: true },
+      contractor: { enabled: false, tabOrder: ['portal', 'sites', 'inbox'], startRoute: '/portal', executivePulse: false, geofenceQcEnabled: false, offlineEnabled: false },
+      reviewer: { enabled: false, tabOrder: ['approvals', 'inbox', 'my_work', 'dashboard'], startRoute: '/approvals', executivePulse: false, geofenceQcEnabled: false, offlineEnabled: false },
+      executive: { enabled: true, tabOrder: ['dashboard', 'steering_committee', 'approvals', 'inbox'], startRoute: '/dashboard', executivePulse: true, geofenceQcEnabled: false, offlineEnabled: false },
+    };
+    for (const interfaces of [
+      { ...baseInterfaces, field: { ...baseInterfaces.field, executivePulse: true } },
+      { ...baseInterfaces, contractor: { ...baseInterfaces.contractor, executivePulse: true } },
+      { ...baseInterfaces, reviewer: { ...baseInterfaces.reviewer, offlineEnabled: true } },
+      { ...baseInterfaces, executive: { ...baseInterfaces.executive, offlineEnabled: true } },
+    ]) {
+      const cur = await admin.api.call('get', '/settings/connect-mobile-features');
+      const refused = await admin.api.call('put', '/settings/connect-mobile-features',
+        { reason: 'connect mobile higher-role data refusal test',
+          value: { settings: { ...(cur.body.settings as Record<string, unknown>), interfaces } } },
+        { 'If-Match': `"${cur.body.version}"` });
+      expect(refused.status).toBe(422);
+    }
+    // Negative: a client claiming a higher role in the query or headers
+    // changes nothing - the server resolves the interface from the
+    // authenticated session's assignments alone, never from claimed
+    // role data. Actor a's field assignment has ended above, so the
+    // claim is refused with no interface and no configuration at all.
+    const claimed = await a.api.call('get',
+      '/connect-mobile/interface?interface=executive&role=PMO_MANAGER',
+      undefined, { 'x-mobile-role': 'executive', 'x-role': 'STEERING_CHAIR' });
+    expect(claimed.status).toBe(200);
+    expect(claimed.body.interface).not.toBe('executive');
+    expect(claimed.body.interface).toBeNull();
+    expect(claimed.body.interfaces).toEqual({});
     await setMobile({ settings: { interfaces: undefined } });
   });
 

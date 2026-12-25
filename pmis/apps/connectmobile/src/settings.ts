@@ -134,7 +134,9 @@ export function resolveMobileRoleInterfaces(stored: unknown): MobileRoleInterfac
       enabled: bool(s.enabled, d.enabled),
       tabOrder,
       startRoute,
-      executivePulse: bool(s.executivePulse, d.executivePulse),
+      // The Executive Pulse is executive-interface data only: a stored
+      // value can never widen a lower role interface with it.
+      executivePulse: role === 'executive' ? bool(s.executivePulse, d.executivePulse) : false,
       geofenceQcEnabled: bool(s.geofenceQcEnabled, d.geofenceQcEnabled),
       // Approvals deciding is online-only and the executive pulse is live-only:
       // those interfaces can never be given an offline queue by a stored value.

@@ -206,6 +206,23 @@ describe('mobile role matrix', () => {
     expect(r?.startRoute).toBe('/field');
   });
 
+  it('negative: the Executive Pulse can never widen a lower role interface', () => {
+    const s = settings({
+      interfaces: {
+        field: { enabled: true, executivePulse: true },
+        contractor: { enabled: true, executivePulse: true },
+        reviewer: { enabled: true, executivePulse: true },
+        executive: { enabled: true, executivePulse: true },
+      },
+    });
+    expect(s.interfaces.field.executivePulse).toBe(false);
+    expect(s.interfaces.contractor.executivePulse).toBe(false);
+    expect(s.interfaces.reviewer.executivePulse).toBe(false);
+    expect(s.interfaces.executive.executivePulse).toBe(true);
+    expect(resolveMobileInterface({ person: fieldPerson, settings: s, surface: true })?.config.executivePulse)
+      .toBe(false);
+  });
+
   it('reviewer and executive can never be given an offline queue', () => {
     const s = settings({
       interfaces: { reviewer: { enabled: true, offlineEnabled: true }, executive: { enabled: true, offlineEnabled: true } },

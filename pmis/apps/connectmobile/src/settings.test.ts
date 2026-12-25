@@ -292,13 +292,18 @@ test('role interfaces: all four off by default, tabs and start routes confined t
   assert.equal(s.interfaces.field.geofenceQcEnabled, true);
   assert.equal(s.interfaces.field.offlineEnabled, true);
   const bad = resolveMobileRoleInterfaces({
-    field: { enabled: true, tabOrder: ['approvals', 'inbox', 'inbox', 'bogus'], startRoute: '/admin/settings', offlineEnabled: true },
-    reviewer: { enabled: true, offlineEnabled: true },
+    field: { enabled: true, tabOrder: ['approvals', 'inbox', 'inbox', 'bogus'], startRoute: '/admin/settings', offlineEnabled: true, executivePulse: true },
+    contractor: { enabled: true, executivePulse: true },
+    reviewer: { enabled: true, offlineEnabled: true, executivePulse: true },
     executive: { enabled: true, offlineEnabled: true },
     bogusRole: { enabled: true },
   });
   assert.deepEqual(bad.field.tabOrder, ['inbox']);
   assert.equal(bad.field.startRoute, '/field');
+  // Higher-role data never widens a lower interface.
+  assert.equal(bad.field.executivePulse, false);
+  assert.equal(bad.contractor.executivePulse, false);
+  assert.equal(bad.reviewer.executivePulse, false);
   assert.equal(bad.reviewer.offlineEnabled, false);
   assert.equal(bad.executive.offlineEnabled, false);
   assert.equal('bogusRole' in bad, false);

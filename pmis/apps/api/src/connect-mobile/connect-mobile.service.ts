@@ -48,6 +48,7 @@ const MOBILE_TAB_ROUTES: Record<string, string> = {
   connect: '/connect/chat', attendance: '/attendance',
 };
 function mobileRoleInterface(
+  role: 'field' | 'contractor' | 'reviewer' | 'executive',
   tabs: readonly string[],
   defaults: { enabled: boolean; tabOrder: string[]; startRoute: string; executivePulse: boolean; geofenceQcEnabled: boolean; offlineEnabled: boolean },
 ) {
@@ -56,9 +57,13 @@ function mobileRoleInterface(
     tabOrder: z.array(z.enum(tabs as [string, ...string[]])).min(1).max(tabs.length)
       .refine((v) => new Set(v).size === v.length, 'tab order must not repeat a tab'),
     startRoute: z.enum(tabs.map((t) => MOBILE_TAB_ROUTES[t]) as [string, ...string[]]),
-    executivePulse: z.boolean(),
+    // Higher-role data is refused, never stored: the Executive Pulse
+    // belongs to the executive interface only, and approvals deciding /
+    // the live pulse are online-only, so reviewer and executive can
+    // never be given an offline queue (items 105, 114).
+    executivePulse: role === 'executive' ? z.boolean() : z.literal(false),
     geofenceQcEnabled: z.boolean(),
-    offlineEnabled: z.boolean(),
+    offlineEnabled: role === 'reviewer' || role === 'executive' ? z.literal(false) : z.boolean(),
   }).strict().default(defaults as never);
 }
 
@@ -149,19 +154,19 @@ const settingsContract = z.object({
   // Optional with defaults so a stored value from before this section still
   // saves; every interface stays off until an admin enables it.
   interfaces: z.object({
-    field: mobileRoleInterface(['field', 'my_work', 'sites', 'inbox', 'connect', 'attendance'], {
+    field: mobileRoleInterface('field', ['field', 'my_work', 'sites', 'inbox', 'connect', 'attendance'], {
       enabled: false, tabOrder: ['field', 'my_work', 'sites', 'inbox'], startRoute: '/field',
       executivePulse: false, geofenceQcEnabled: true, offlineEnabled: true,
     }),
-    contractor: mobileRoleInterface(['portal', 'sites', 'inbox'], {
+    contractor: mobileRoleInterface('contractor', ['portal', 'sites', 'inbox'], {
       enabled: false, tabOrder: ['portal', 'sites', 'inbox'], startRoute: '/portal',
       executivePulse: false, geofenceQcEnabled: false, offlineEnabled: false,
     }),
-    reviewer: mobileRoleInterface(['approvals', 'inbox', 'my_work', 'dashboard', 'sites'], {
+    reviewer: mobileRoleInterface('reviewer', ['approvals', 'inbox', 'my_work', 'dashboard', 'sites'], {
       enabled: false, tabOrder: ['approvals', 'inbox', 'my_work', 'dashboard'], startRoute: '/approvals',
       executivePulse: false, geofenceQcEnabled: false, offlineEnabled: false,
     }),
-    executive: mobileRoleInterface(['dashboard', 'steering_committee', 'approvals', 'inbox', 'my_work'], {
+    executive: mobileRoleInterface('executive', ['dashboard', 'steering_committee', 'approvals', 'inbox', 'my_work'], {
       enabled: false, tabOrder: ['dashboard', 'steering_committee', 'approvals', 'inbox'], startRoute: '/dashboard',
       executivePulse: true, geofenceQcEnabled: false, offlineEnabled: false,
     }),
