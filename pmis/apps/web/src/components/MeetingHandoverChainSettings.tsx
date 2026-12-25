@@ -38,7 +38,7 @@ export function MeetingHandoverChainSettings() {
   );
   const submit = () => {
     if (reason.trim().length < 3) { toast(t('automation.chain_reason')); return; }
-    const { version: _v, health: _h, ...cfg } = draft;
+    const cfg = { enabled: draft.enabled, meeting_actions: ma, handover_chain: hc };
     save.mutate({ ...cfg, reason: reason.trim() }, {
       onSuccess: (next) => { setDraft(next); setReason(''); toast(t('automation.chain_saved')); },
       onError: (e) => toast(errText(e, t), 'err'),

@@ -198,10 +198,10 @@ ON CONFLICT (register_key, code) DO NOTHING;
 
 INSERT INTO public.register_links (register_key, field_code, target_register, target_record_type, same_site, label_fields, enforce, sort_order)
 SELECT v.* FROM (VALUES
-  ('as_built', 'readiness_record_id', 'readiness_handover', NULL::text, true, ARRAY['om_acceptance_date']::text[], false, 1260),
-  ('warranty_dlp', 'readiness_record_id', 'readiness_handover', NULL::text, true, ARRAY['om_acceptance_date']::text[], false, 1261),
-  ('lessons_learned', 'warranty_record_id', 'warranty_dlp', NULL::text, true, ARRAY['warranty_kind', 'serial_no']::text[], false, 1262),
-  ('lessons_learned', 'readiness_record_id', 'readiness_handover', NULL::text, true, ARRAY['om_acceptance_date']::text[], false, 1263)
+  ('as_built', 'readiness_record_id', 'readiness_handover', NULL::text, true, ARRAY['om_acceptance_date']::text[], false, 1311),
+  ('warranty_dlp', 'readiness_record_id', 'readiness_handover', NULL::text, true, ARRAY['om_acceptance_date']::text[], false, 1312),
+  ('lessons_learned', 'warranty_record_id', 'warranty_dlp', NULL::text, true, ARRAY['warranty_kind', 'serial_no']::text[], false, 1313),
+  ('lessons_learned', 'readiness_record_id', 'readiness_handover', NULL::text, true, ARRAY['om_acceptance_date']::text[], false, 1314)
 ) AS v(register_key, field_code, target_register, target_record_type, same_site, label_fields, enforce, sort_order)
  WHERE EXISTS (SELECT 1 FROM public.register_definitions d WHERE d.register_key = v.register_key)
    AND EXISTS (SELECT 1 FROM public.register_definitions d WHERE d.register_key = v.target_register)

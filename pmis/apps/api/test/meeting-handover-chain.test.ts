@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { superDb } from './helpers';
+import { beginAs, superDb } from './helpers';
 import { makeSite } from './wf-helpers';
 import {
   CHAIN_SETTINGS_DEFAULT, chainDedupe, chainSettingsProblem, dlpMayClose,
@@ -81,6 +81,7 @@ describe('meeting/handover chain policy (999996)', () => {
     const bad = on();
     bad.handover_chain.generate_lessons_on_warranty_approved = false;
     bad.handover_chain.generate_lessons_on_dlp_close = true;
+    bad.handover_chain.lessons_mandatory = false;
     expect(chainSettingsProblem(bad)).toContain('generated at warranty approval');
   });
 
@@ -125,6 +126,21 @@ describe('meeting/handover chain in the database (999996)', () => {
         WHERE register_key = $1 AND site_id = $2 AND state <> 'voided' ORDER BY created_at`,
       [register, siteId])).rows;
 
+  const expectReject = async (run: () => Promise<unknown>, pattern: RegExp) => {
+    await db.query('SAVEPOINT chain_expect_reject');
+    await expect(run()).rejects.toThrow(pattern);
+    await db.query('ROLLBACK TO SAVEPOINT chain_expect_reject');
+  };
+  const inTx = async (run: () => Promise<void>) => {
+    await db.query('BEGIN');
+    try {
+      await beginAs(db, userId);
+      await run();
+    } finally {
+      await db.query('ROLLBACK');
+    }
+  };
+
   beforeAll(async () => {
     db = await superDb();
     await db.query(`SELECT set_config('app.region_ids', '*', false)`);
@@ -144,7 +160,7 @@ describe('meeting/handover chain in the database (999996)', () => {
     await db.end();
   });
 
-  it('confirmed action creates exactly one linked task; repeat event creates none', async () => {
+  it('confirmed action creates exactly one linked task; repeat event creates none', () => inTx(async () => {
     const site = await makeSite(db, 5, { prefix: 'CHN' });
     const meeting = (await db.query(
       `INSERT INTO connect_meetings (title, site_id, starts_at, ends_at, created_by)
@@ -181,9 +197,9 @@ describe('meeting/handover chain in the database (999996)', () => {
     expect((await db.query(`SELECT count(*)::int AS n FROM task_instances
                              WHERE values -> 'meeting_action' ->> 'action_id' = $1`,
       [action])).rows[0].n).toBe(1);
-  });
+  }));
 
-  it('action without owner escalates in the Outbox and creates no task', async () => {
+  it('action without owner escalates in the Outbox and creates no task', () => inTx(async () => {
     const site = await makeSite(db, 5, { prefix: 'CHN' });
     const meeting = (await db.query(
       `INSERT INTO connect_meetings (title, site_id, starts_at, ends_at, created_by)
@@ -202,14 +218,14 @@ describe('meeting/handover chain in the database (999996)', () => {
       [`meeting-action:${action}`])).rows[0];
     expect(['pending', 'dead']).toContain(outbox.status);
     expect(outbox.last_error).toContain('no active owner');
-  });
+  }));
 
-  it('handover -> as-built -> warranty -> lessons, with both mandatory gates', async () => {
+  it('handover -> as-built -> warranty -> lessons, with both mandatory gates', () => inTx(async () => {
     const site = await makeSite(db, 5, { prefix: 'CHN' });
     // Gate 1: Warranty/DLP cannot open while Handover is incomplete.
-    await expect(rec('warranty_dlp', site, 'entry', {
+    await expectReject(() => rec('warranty_dlp', site, 'entry', {
       warranty_kind: 'SiteDlp', start_basis: 'PAC', start_date: '2026-12-20', months: 12,
-    })).rejects.toThrow(/Warranty\/DLP cannot open/);
+    }), /Warranty\/DLP cannot open/);
 
     const handoverId = await rec('readiness_handover', site, 'approved', {
       om_acceptance_date: '2026-12-20', hoto_package_actual_date: '2026-12-21',
@@ -238,10 +254,9 @@ describe('meeting/handover chain in the database (999996)', () => {
     expect(lessons[0].data.warranty_record_id).toBe(warranty[0].entity_id);
 
     // Gate 2: DLP cannot close while the Lessons draft is unapproved.
-    await expect(db.query(
+    await expectReject(() => db.query(
       `UPDATE register_records SET data = data || '{"fac_date": "2027-12-20"}'::jsonb
-        WHERE entity_id = $1`, [warranty[0].entity_id]))
-      .rejects.toThrow(/DLP cannot close/);
+        WHERE entity_id = $1`, [warranty[0].entity_id]), /DLP cannot close/);
     await db.query(`UPDATE register_records SET state = 'approved', is_current = true,
                       approved_at = now() WHERE entity_id = $1`, [lessons[0].entity_id]);
     await db.query(`UPDATE register_records SET data = data || '{"fac_date": "2027-12-20"}'::jsonb
@@ -250,7 +265,7 @@ describe('meeting/handover chain in the database (999996)', () => {
       `SELECT count(*)::int AS n FROM record_links WHERE link_type = 'handover_chain'
         AND (from_id = $1 OR to_id = $1)`, [handoverId])).rows[0].n;
     expect(links).toBeGreaterThanOrEqual(1);
-  });
+  }));
 
   it('folded #4446: Handover gate reasons and mandatory lessons', () => {
     const on = structuredClone(CHAIN_SETTINGS_DEFAULT);

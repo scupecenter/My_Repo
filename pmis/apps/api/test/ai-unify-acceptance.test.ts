@@ -293,7 +293,7 @@ describe('door behaviour: POST /ai/ask deterministic fallback while the model ga
       askRecords: async () => { throw new Error('reader reached'); },
       openRecords: async () => { throw new Error('reader reached'); },
     };
-    const svc = new AiAskService(reader as never, {} as never, db as never, { get: () => engine } as never);
+    const svc = new AiAskService(reader as never, { governanceSettings: async () => normalizeGovernance(undefined) } as never, db as never, { get: () => engine } as never);
     return { svc, engineCalls };
   };
   const auth = { user: { id: 'u1' }, state: {} } as never;
@@ -347,6 +347,8 @@ describe('door behaviour: the one engine converts model-gate refusals to the det
         $queryRaw: async (arg: unknown) => {
           const sql = sqlText(arg);
           if (sql.includes('user_role_assignments')) return [{ actor: 'u1', roles: opts.roles ?? ['project_manager'] }];
+          // Band 2 capability gate: governance defaults (writing on) pass.
+          if (sql.includes('ai_cfg()')) return [{ r: {} }];
           throw new Error(`unexpected query: ${sql}`);
         },
       },
