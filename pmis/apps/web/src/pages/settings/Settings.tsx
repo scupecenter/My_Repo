@@ -471,7 +471,6 @@ function SettingsIndex({ matchCounts }: { matchCounts?: SettingsSearchMatchCount
   const collapsed = sidebar.collapsed ?? [];
   const read = sidebar.read ?? [];
   const visible = visibleSettingsTabs(mode, secVisible);
-  const isAdmin = !!me.data?.is_system_admin;
   // All settings, grouped by the functional hubs (Core, Experience, Administration, PMO): every tab card keeps its
   // sections, deep links, live group value and fold state, listed under the one hub it belongs to.
   return (

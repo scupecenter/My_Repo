@@ -86,7 +86,7 @@ export function SiteHub({ projectId: projectProp }: { projectId?: string } = {})
     return {
       id: `c${c.ord}`, label: (ar && c.name_ar) || c.header, w: c.ord <= 4 ? 140 : 150, pinned: i < pinned,
       text,
-      cell: (r) => {
+      cell: (r: HubRow) => {
         if (c.ord === 2) return <Link className="mono font-semibold text-accentText hover:underline" to={siteHref(r.site_id)}>{text(r) || r.site_code}</Link>;
         const target = r.cells?.[String(c.ord)];
         if (target?.editable) {
