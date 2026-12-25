@@ -887,6 +887,10 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | warehouse_spare_transfers | Append-only spare custody history (999726); project data. |
 | warehouse_material_reconciliations | Final material reconciliation snapshots (999726); project data. |
 | warehouse_material_reconciliation_lines | Reconciliation snapshot lines (999726); project data. |
+| om_custody_transfers | Append-only dual-custody transfers (999726); project data. |
+| om_fac_certificates | FAC certificates (999726); project data. |
+| om_retention_releases | Retention releases against issued FAC (999726); project data. |
+| om_cost_lines | CAPEX/OPEX cost lines and material variance (999726); project data. |
 | wh_movements | Warehouse movements (DN, RN, PL, adjustments). |
 | wh_movement_lines | Movement lines. |
 | wh_movement_lots | Movement lots (lot number, expiry and quantity per line; FEFO option, off by default). |

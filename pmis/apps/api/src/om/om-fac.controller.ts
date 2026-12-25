@@ -9,7 +9,7 @@ import { problems } from '../common/problem';
 import { uuidSchema } from '../common/zod';
 import { OmFacService } from './om-fac.service';
 
-/** O&M FAC/costs (999743, PR7): FAC, retention, warranty routing, CAPEX/OPEX. */
+/** O&M FAC/costs (999726, PR7): FAC, retention, warranty routing, CAPEX/OPEX. */
 @Controller()
 export class OmFacController {
   constructor(private readonly svc: OmFacService) {}

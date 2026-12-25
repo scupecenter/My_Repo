@@ -25,7 +25,7 @@ export class FinanceHubController {
     return this.controls.omFacSummary();
   }
 
-  /** O&M pack 7/8 (999737): FAC recommendation, Delivery approval, retention release and warranty routing over existing contracts/registers. */
+  /** O&M pack 7/8 (999726): FAC recommendation, Delivery approval, retention release and warranty routing over existing contracts/registers. */
   @Get('fac-retention/:contractId')
   facRetention(@Param('contractId') contractId: string) {
     return this.controls.facRetentionStatus(contractId);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { spareAllocationErrors, spareBelowReorder, spareReconciliation } from '../src/warehouse/spare-parts.rules';
 
-/** 999812: spare parts inside Warehouse — contract allocation, reorder, reconciliation. */
+/** 999726: spare parts inside Warehouse — contract allocation, reorder, reconciliation. */
 describe('spare part contract allocation', () => {
   it('accepts a spare with an allocated quantity under a named contract', () => {
     expect(spareAllocationErrors({ is_spare: true, contract_allocation_qty: 40, contract_ref: 'CT-2026-7' })).toEqual([]);

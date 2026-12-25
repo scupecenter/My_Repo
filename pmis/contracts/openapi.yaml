@@ -1,12 +1,10 @@
 openapi: 3.1.0
 info:
   title: Telecom Site Delivery Workspace EPM API
-  version: 0.15.999812
+  version: 0.15.999726
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
-    - 0.15.999737 (2026-12-26, migration 999737, mirror `db/sql/999737_om_fac_retention_warranty.sql`): O&M pack 7/8 folded from duplicate #4471 into survivor #4482. FAC recommendation by O&M, financial approval by Delivery (recommender never approves), retention eligibility/release as a separate finance act, and warranty-fault routing (inside DLP to the executing contractor, after DLP/FAC to O&M) with CAPEX/OPEX classification, over pmo_contracts + warranty_dlp + quality; no parallel contract, warranty, finance or O&M table/engine. Settings om.fac_retention off by default. New GET /finance-hub/fac-retention/{contractId}, POST /finance-hub/fac-retention/{contractId}/recommend, POST /finance-hub/fac-retention/{contractId}/approve, POST /finance-hub/fac-retention/{contractId}/release and POST /finance-hub/warranty-fault-route. can_execute hard false.
-    - 0.15.999726 (2026-12-26, migration 999726, mirror `db/sql/999726_om_fac_retention_final_account.sql`): O&M 7/8 over the existing tables/registers, no parallel table, register, engine or permission; info.version stays 0.15.999997. pmo_contracts gains contract_role (delivery/om/supply/other), cost_class (CAPEX/OPEX; delivery/supply default CAPEX, om default OPEX), retention_pct, fac_ref/fac_date, bond fields, final-account fields and om_contract_id. A retention release / final account is an Invoices record (invoice_kind RetentionRelease/FinalAccount) carrying contract_id + fac_ref/fac_date/cost_class, emitted deduped as finance/fac_retention_release / finance/fac_final_account through automation_emit_event; a DLP fault (warranty_dlp claim + contract_id, corrective work order + dlp_contract_id) routes to the executing contractor; warehouse_serials gains lifecycle_state, replaced_by_serial_id and capitalization fields. Optional from Settings: finance_hub.om_fac_retention (default OFF, fields inert); when ON, an O&M contract releasing alone, a delivery contract closing without an O&M contract, a release before FAC or above the retention held, a DLP fault routed away from the executing contractor, a final account before FAC/bond settlement and a broken serial lifecycle are refused 422 and roll back. New GET /finance-hub/om-fac-retention (derived, read only, Invoices visibility; summary null when not viewable). can_execute hard false.
-    - 0.15.999812 (2026-12-26, migration 999812, mirror `db/sql/999812_warehouse_spare_parts.sql`): spare parts and material reconciliation inside the existing Warehouse, no parallel table. WarehouseItem gains `is_spare`, `contract_allocation_qty` and `contract_ref` (a contract allocation belongs to a spare only and names its contract; refused 422 otherwise, CHECK in the database too); `GET /warehouse/items?is_spare=true` filters spares. MaterialsFlow rows gain the spare fields, the existing reorder limit (`reorder_level`, `reorder_qty`, `below_reorder` from warehouse_reorder_limits) and the reconciliation `remaining` (= issued - installed - returned, null while installed is unknown) with `reconciliation_status`. New `GET /warehouse/spare-parts/reconciliation` (spare items only, derived, read only, null without the Warehouse view). Handover: readiness_handover gains the SPARE_PART fields (`spare_part_handover` SPARE_PART/SPARE_PART_PENDING/SPARE_PART_NA, date, receiver) in the HOTO package section. Additive.
+    - 0.15.999726 (2026-12-26, migration 999726, mirror `db/sql/999726_om_fac_spare_reconciliation.sql`): O&M 7/8 over the existing tables/registers, no parallel table, register, engine or permission; pmo_contracts gains contract_role (delivery/om/supply/other), cost_class (CAPEX/OPEX; delivery/supply default CAPEX, om default OPEX), retention_pct, fac_ref/fac_date, bond fields, final-account fields and om_contract_id. A retention release / final account is an Invoices record (invoice_kind RetentionRelease/FinalAccount) carrying contract_id + fac_ref/fac_date/cost_class, emitted deduped as finance/fac_retention_release / finance/fac_final_account through automation_emit_event; a DLP fault (warranty_dlp claim + contract_id, corrective work order + dlp_contract_id) routes to the executing contractor; warehouse_serials gains lifecycle_state, replaced_by_serial_id and capitalization fields. Optional from Settings: finance_hub.om_fac_retention (default OFF, fields inert); when ON, an O&M contract releasing alone, a delivery contract closing without an O&M contract, a release before FAC or above the retention held, a DLP fault routed away from the executing contractor, a final account before FAC/bond settlement and a broken serial lifecycle are refused 422 and roll back. New GET /finance-hub/om-fac-retention (derived, read only, Invoices visibility; summary null when not viewable). can_execute hard false. Folded duplicates #4471/#4473/#4474/#4475/#4480 into this ONE migration (999726, mirror byte-identical): FAC O&M recommendation then independent Delivery approval then retention release (GET/POST /finance-hub/fac-retention/{contractId}[/recommend|/approve|/release], POST /finance-hub/warranty-fault-route; Settings om.fac_retention default OFF, zero-critical-snags gate), FAC certificates with append-only dual custody, retention releases over PO/IPC and CAPEX/OPEX cost lines with generated material variance (Settings om.fac default OFF, ai.can_execute hard false), contractual spare allocation/custody/material reconciliation in the one Warehouse, and warehouse_items is_spare + contract_allocation_qty + contract_ref (allocation on a non-spare item or without its contract refused 422 and by CHECK) with GET /warehouse/spare-parts/reconciliation and SPARE_PART handover fields. FORCE RLS on every new table, no DROP TRIGGER, no parallel register/engine.
     - 0.15.999997 (2026-12-25, migration 999997, mirror `db/sql/999997_payment_milestone_po_ipc.sql`): Payment Milestone linked to contract/PO/IPC over the existing Invoices register and the one Outbox, no new table, register, engine or permission. A tranche carries `milestone_code`, the existing order `procurement_record_id`, optional `contract_id` (pmo_contracts) and `payment_milestone_pct`; an IPC is the same record with `invoice_kind` IPC and `ipc_no`, emitted deduped as `finance/payment_milestone_ipc` through `automation_emit_event`. Optional from Settings: `finance_hub.payment_milestones` (default OFF, fields inert); when ON, saving a tranche with an unknown milestone (published workflow version), unknown order/contract, percent outside (0,100] or cumulative tranches over 100% for the milestone on the order is refused 422 and rolls back. New `GET /finance-hub/payment-milestones` (derived, read only, Invoices visibility; rows null when not viewable). The milestone weight counts computationally (`earned_weight_pct`) only while `finance_hub.payment_milestone_weight_computational` is ON; OFF it stays display only (10030) and task-weight progress math is unchanged. Folded from duplicate #4451: WBS-milestone payment leg (payment columns + CHECK, validate/transition doors requiring valid PO + approved IPC covering amount + independent approval, weighted progress null while unconfigured, CPM/predecessor/task auto-date), can_execute hard false.
     - 0.15.999685 (2026-12-25, migration 999685, mirror `db/sql/999685_qr_labels.sql`, Master item 178, decision 601): QR labels over sites, warehouse lots/serials, tools_equipment, vehicles (car_dispatcher) and the as_built/deliverables registers, off by default (`qr.labels`, enabled=false, entities, label_size, include_name, allow_offline_scan_cache; Settings > Registers > QR labels, System Admin, reason, step-up, If-Match, audited). One active label per entity with an opaque non-sequential token, auto-generated, rotate/revoke immediate, scan log + audit + Outbox (source qr_labels, identifiers only, never the token). New paths: `GET /qr-labels`, `GET`/`PUT /settings/qr-labels`, `POST /qr-labels/ensure`, `POST /qr-labels/print-batch` (sheet/PDF/thermal_58/thermal_80), `POST /qr-labels/resolve`, `POST /qr-labels/{id}/rotate`, `POST /qr-labels/{id}/revoke`, `GET /qr-labels/{id}/scans`. Resolve grants nothing by itself: signed-in actor, matching project_id, project membership and the entity module right decide in the database (FORCE RLS, definer doors only); denied/revoked/unknown answer one uniform 403 with no name. Price and sensitive fields are never printed. New permission screen `qr.labels`; info.version stays 0.15.999711. Additive.
     - 0.15.99950 (2026-12-24, migration 99950, mirror `db/sql/99950_project_board_steering.sql`): optional Project Board over the one steering_committees table, no parallel module/table/route. scope_kind global/portfolio/project/party with project_id and parent_committee_id, indexes, scope consistency and cycle prevention; member roles widened with executive/senior_user/senior_supplier beside the seven original roles, members chosen by user_id only, at least one active executive before a board is enabled. Settings governance.project_board_enabled=false, governance.project_board_default_escalation_policy and governance.project_board_required_for_high_value=false through the one settings engine (where-used, audit, step-up, rollback to default), linked to governance.authority_matrix tolerance. Relations through entity_kinds/link_types/record_links for EntityRelatedService and Impact; six project_board_* events through the one automation_emit_event Outbox with echo guard; four escalation rules; optional Zero-Code template, PMO Command Center badge and proposal-only Copilot template; board hidden while off. PUT /steering-committee gains project_id and parent_committee_id; GET /steering-committee gains the project_board section. Additive.
@@ -22040,8 +22038,8 @@ paths:
     get:
       tags: [finance]
       operationId: getFacRetentionStatus
-      summary: FAC recommendation, Delivery approval and retention state of one contract (0.15.999737)
-      description: O&M pack 7/8 (999737), folded from #4471. Read only over pmo_contracts, quality critical snags and warranty_dlp open claims; missing lists what still blocks FAC (disabled, om_recommendation, delivery_approval, zero_critical_snags). Settings om.fac_retention off by default.
+      summary: FAC recommendation, Delivery approval and retention state of one contract (0.15.999726)
+      description: O&M pack 7/8 (999726), folded from #4471. Read only over pmo_contracts, quality critical snags and warranty_dlp open claims; missing lists what still blocks FAC (disabled, om_recommendation, delivery_approval, zero_critical_snags). Settings om.fac_retention off by default.
       parameters:
       - {name: contractId, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
@@ -22058,8 +22056,8 @@ paths:
     post:
       tags: [finance]
       operationId: recommendFacRetention
-      summary: O&M recommends FAC for a contract (0.15.999737)
-      description: O&M pack 7/8 (999737). Records the O&M technical recommendation with a reason; critical snags block unless an exception_ref is recorded. Refused 422 while om.fac_retention is off, without a reason, or when already recommended.
+      summary: O&M recommends FAC for a contract (0.15.999726)
+      description: O&M pack 7/8 (999726). Records the O&M technical recommendation with a reason; critical snags block unless an exception_ref is recorded. Refused 422 while om.fac_retention is off, without a reason, or when already recommended.
       parameters:
       - {name: contractId, in: path, required: true, schema: {type: string, format: uuid}}
       requestBody:
@@ -22081,8 +22079,8 @@ paths:
     post:
       tags: [finance]
       operationId: approveFacRetention
-      summary: Delivery financially approves FAC; retention becomes eligible (0.15.999737)
-      description: O&M pack 7/8 (999737). The recommender never approves their own FAC. Approval makes the retention eligible; release stays a separate finance act.
+      summary: Delivery financially approves FAC; retention becomes eligible (0.15.999726)
+      description: O&M pack 7/8 (999726). The recommender never approves their own FAC. Approval makes the retention eligible; release stays a separate finance act.
       parameters:
       - {name: contractId, in: path, required: true, schema: {type: string, format: uuid}}
       requestBody:
@@ -22104,8 +22102,8 @@ paths:
     post:
       tags: [finance]
       operationId: releaseFacRetention
-      summary: Release the retention of an eligible contract (0.15.999737)
-      description: O&M pack 7/8 (999737). Only an eligible retention releases, and never by the O&M recommender. Audited and emitted deduped through the one Outbox.
+      summary: Release the retention of an eligible contract (0.15.999726)
+      description: O&M pack 7/8 (999726). Only an eligible retention releases, and never by the O&M recommender. Audited and emitted deduped through the one Outbox.
       parameters:
       - {name: contractId, in: path, required: true, schema: {type: string, format: uuid}}
       requestBody:
@@ -22127,8 +22125,8 @@ paths:
     post:
       tags: [finance]
       operationId: routeWarrantyFault
-      summary: Route a warranty fault to the executing contractor or O&M, with CAPEX/OPEX (0.15.999737)
-      description: O&M pack 7/8 (999737). Inside DLP (and before FAC) the fault routes to the executing contractor as warranty cost; after DLP/FAC it routes to O&M; a capital replacement is CAPEX. can_execute hard false.
+      summary: Route a warranty fault to the executing contractor or O&M, with CAPEX/OPEX (0.15.999726)
+      description: O&M pack 7/8 (999726). Inside DLP (and before FAC) the fault routes to the executing contractor as warranty cost; after DLP/FAC it routes to O&M; a capital replacement is CAPEX. can_execute hard false.
       requestBody:
         required: true
         content:
@@ -48992,7 +48990,7 @@ paths:
     get:
       tags: [warehouse]
       operationId: getSparePartsSettings
-      summary: Contractual spare parts settings (999730, off by default)
+      summary: Contractual spare parts settings (999726, off by default)
       responses:
         '200': {description: Settings., content: {application/json: {schema: {$ref: '#/components/schemas/SparePartsSettings'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -49133,7 +49131,7 @@ paths:
     get:
       tags: [warehouse]
       operationId: getSparePartsReconciliation
-      summary: Spare-parts material reconciliation (999812)
+      summary: Spare-parts material reconciliation (999726)
       description: Spare items only (is_spare), derived and read only from the existing posted movements, installed quantities, contract allocation on the item and the existing reorder limits. Remaining = issued - installed - returned, null while installed is unknown. Null when the caller cannot view the Warehouse register.
       responses:
         '200':
@@ -79612,20 +79610,20 @@ components:
         returned: { type: number }
         installed: { type: [number, 'null'] }
         on_hand_site: { type: number, description: Issued minus returned. }
-        is_spare: { type: boolean, description: '999812: spare part.' }
-        contract_allocation_qty: { type: [number, 'null'], description: '999812: allocated quantity under contract_ref.' }
+        is_spare: { type: boolean, description: '999726: spare part.' }
+        contract_allocation_qty: { type: [number, 'null'], description: '999726: allocated quantity under contract_ref.' }
         contract_ref: { type: [string, 'null'] }
-        reorder_level: { type: [number, 'null'], description: '999812: the existing reorder limit of the item, null when none is set.' }
+        reorder_level: { type: [number, 'null'], description: '999726: the existing reorder limit of the item, null when none is set.' }
         reorder_qty: { type: [number, 'null'] }
-        below_reorder: { type: boolean, description: '999812: available stock at or under the reorder level.' }
-        remaining: { type: [number, 'null'], description: '999812: issued - installed - returned; null while the installed quantity is unknown.' }
+        below_reorder: { type: boolean, description: '999726: available stock at or under the reorder level.' }
+        remaining: { type: [number, 'null'], description: '999726: issued - installed - returned; null while the installed quantity is unknown.' }
         reconciliation_status: { type: string, enum: [balanced, remaining_on_site, over_installed, installed_unknown] }
         flags:
           type: array
           items: { type: string, enum: [received_over_boq, received_over_ordered, received_short, issued_over_received, installed_over_issued, not_installed] }
     SparePartsReconciliation:
       type: object
-      description: '999812. Spare parts only (is_spare), derived from the materials flow: contract allocation, reorder state and issued - installed - returned = remaining per spare part.'
+      description: '999726. Spare parts only (is_spare), derived from the materials flow: contract allocation, reorder state and issued - installed - returned = remaining per spare part.'
       required: [installed_included, items, unaccounted, below_reorder, rows, truncated]
       properties:
         installed_included: { type: boolean }
@@ -86427,7 +86425,7 @@ components:
               dlp_routed_to_executing: { type: integer }
     FacRetentionStatus:
       type: object
-      description: 0.15.999737. FAC recommendation by O&M, financial approval by Delivery and retention state of one pmo_contracts row, with open critical snags, open warranty claims and what still blocks FAC. can_execute hard false.
+      description: 0.15.999726. FAC recommendation by O&M, financial approval by Delivery and retention state of one pmo_contracts row, with open critical snags, open warranty claims and what still blocks FAC. can_execute hard false.
       required: [contract_id, contract_ref, contract_role, site_id, state, currency, contract_value, retention_pct, retention_amount, retention_state, fac_recommended_by, fac_recommended_at, fac_approved_by, fac_approved_at, fac_exception_ref, retention_released_by, retention_released_at, critical_snags_open, open_warranty_claims, missing, enabled, can_execute]
       properties:
         contract_id: {type: string, format: uuid}
@@ -86473,7 +86471,7 @@ components:
         fault_date: {type: string, format: date, description: 'Defaults to today.'}
     WarrantyFaultRoute:
       type: object
-      description: 0.15.999737. Warranty-fault routing decision with CAPEX/OPEX classification. can_execute hard false.
+      description: 0.15.999726. Warranty-fault routing decision with CAPEX/OPEX classification. can_execute hard false.
       required: [warranty_entity_id, site_id, contract_id, contractor_record_id, discipline, fault_date, dlp_start_date, dlp_end_date, inside_dlp, route_to, owning_unit, cost_class, can_execute]
       properties:
         warranty_entity_id: {type: string, format: uuid}
@@ -96248,9 +96246,9 @@ components:
         need_rules: { type: array, items: { $ref: '#/components/schemas/NeedRule' } }
         code_source: { type: string, enum: [master, internal_provisional], description: 'Q107: master = the code of the Master WH sheet; internal_provisional = an internal code (CW-01..28, generated TE codes), not a confirmed manufacturer code.' }
         is_active: { type: boolean }
-        is_spare: { type: boolean, description: '999812: the item is a spare part; only spares carry a contract allocation and appear in the spare-parts reconciliation.' }
-        contract_allocation_qty: { type: [number, 'null'], minimum: 0, description: '999812: quantity of this spare allocated under contract_ref; null = no allocation. Refused on a non-spare item.' }
-        contract_ref: { type: [string, 'null'], maxLength: 120, description: '999812: contract of the spare allocation; required when contract_allocation_qty is set.' }
+        is_spare: { type: boolean, description: '999726: the item is a spare part; only spares carry a contract allocation and appear in the spare-parts reconciliation.' }
+        contract_allocation_qty: { type: [number, 'null'], minimum: 0, description: '999726: quantity of this spare allocated under contract_ref; null = no allocation. Refused on a non-spare item.' }
+        contract_ref: { type: [string, 'null'], maxLength: 120, description: '999726: contract of the spare allocation; required when contract_allocation_qty is set.' }
         custom: { type: object, additionalProperties: { type: [string, number, boolean, 'null'] }, description: 'Values of the extra columns of the item master, by column code (P6). Send only the codes that change; null clears one.' }
     WarehouseItemColumn:
       type: object

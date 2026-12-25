@@ -6,11 +6,11 @@ import {
 } from '../src/om/om-fac.rules';
 
 const sql = readFileSync(
-  resolve(__dirname, '../prisma/migrations/999743_om_fac_retention_costs/migration.sql'), 'utf8');
+  resolve(__dirname, '../prisma/migrations/999726_om_fac_spare_reconciliation/migration.sql'), 'utf8');
 const mirror = readFileSync(
-  resolve(__dirname, '../../../db/sql/999743_om_fac_retention_costs.sql'), 'utf8');
+  resolve(__dirname, '../../../db/sql/999726_om_fac_spare_reconciliation.sql'), 'utf8');
 
-describe('O&M FAC/costs (999743, PR7): rules', () => {
+describe('O&M FAC/costs (999726, PR7): rules', () => {
   it('retention lifecycle and self-approval ban are in the door', () => {
     expect(retentionNext('approve', 'requested')).toBe('approved');
     expect(retentionNext('release', 'approved')).toBe('released');

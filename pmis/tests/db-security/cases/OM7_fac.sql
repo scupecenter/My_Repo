@@ -1,4 +1,4 @@
--- O&M FAC/costs (migration 999743, PR7): FAC, retention, cost lines and
+-- O&M FAC/costs (migration 999726, PR7): FAC, retention, cost lines and
 -- custody transfers are definer-only with FORCE RLS; internal helpers are
 -- not callable; doors fail closed while the switch is off. Rolled back.
 

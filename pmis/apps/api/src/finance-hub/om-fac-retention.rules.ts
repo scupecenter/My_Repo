@@ -539,9 +539,9 @@ export function summarizeOmFac(input: {
 }
 
 // ---------------------------------------------------------------------------
-// Folded from #4471 (999737) into #4482: FAC gate, retention amount and
+// Folded from #4471 (999726) into #4482: FAC gate, retention amount and
 // warranty fault routing mirrors. Export names are disjoint from the
-// 999726 rules above; SQL doors in migration 999737 stay authoritative.
+// 999726 rules above; SQL doors in migration 999726 stay authoritative.
 
 export interface OmFacRetentionSettings {
   enabled: boolean;

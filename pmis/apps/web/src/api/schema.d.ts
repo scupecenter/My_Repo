@@ -15990,8 +15990,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * FAC recommendation, Delivery approval and retention state of one contract (0.15.999737)
-         * @description O&M pack 7/8 (999737), folded from #4471. Read only over pmo_contracts, quality critical snags and warranty_dlp open claims; missing lists what still blocks FAC (disabled, om_recommendation, delivery_approval, zero_critical_snags). Settings om.fac_retention off by default.
+         * FAC recommendation, Delivery approval and retention state of one contract (0.15.999726)
+         * @description O&M pack 7/8 (999726), folded from #4471. Read only over pmo_contracts, quality critical snags and warranty_dlp open claims; missing lists what still blocks FAC (disabled, om_recommendation, delivery_approval, zero_critical_snags). Settings om.fac_retention off by default.
          */
         get: operations["getFacRetentionStatus"];
         put?: never;
@@ -16012,8 +16012,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * O&M recommends FAC for a contract (0.15.999737)
-         * @description O&M pack 7/8 (999737). Records the O&M technical recommendation with a reason; critical snags block unless an exception_ref is recorded. Refused 422 while om.fac_retention is off, without a reason, or when already recommended.
+         * O&M recommends FAC for a contract (0.15.999726)
+         * @description O&M pack 7/8 (999726). Records the O&M technical recommendation with a reason; critical snags block unless an exception_ref is recorded. Refused 422 while om.fac_retention is off, without a reason, or when already recommended.
          */
         get?: never;
         put?: never;
@@ -16034,8 +16034,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Delivery financially approves FAC; retention becomes eligible (0.15.999737)
-         * @description O&M pack 7/8 (999737). The recommender never approves their own FAC. Approval makes the retention eligible; release stays a separate finance act.
+         * Delivery financially approves FAC; retention becomes eligible (0.15.999726)
+         * @description O&M pack 7/8 (999726). The recommender never approves their own FAC. Approval makes the retention eligible; release stays a separate finance act.
          */
         get?: never;
         put?: never;
@@ -16056,8 +16056,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Release the retention of an eligible contract (0.15.999737)
-         * @description O&M pack 7/8 (999737). Only an eligible retention releases, and never by the O&M recommender. Audited and emitted deduped through the one Outbox.
+         * Release the retention of an eligible contract (0.15.999726)
+         * @description O&M pack 7/8 (999726). Only an eligible retention releases, and never by the O&M recommender. Audited and emitted deduped through the one Outbox.
          */
         get?: never;
         put?: never;
@@ -16076,8 +16076,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Route a warranty fault to the executing contractor or O&M, with CAPEX/OPEX (0.15.999737)
-         * @description O&M pack 7/8 (999737). Inside DLP (and before FAC) the fault routes to the executing contractor as warranty cost; after DLP/FAC it routes to O&M; a capital replacement is CAPEX. can_execute hard false.
+         * Route a warranty fault to the executing contractor or O&M, with CAPEX/OPEX (0.15.999726)
+         * @description O&M pack 7/8 (999726). Inside DLP (and before FAC) the fault routes to the executing contractor as warranty cost; after DLP/FAC it routes to O&M; a capital replacement is CAPEX. can_execute hard false.
          */
         get?: never;
         put?: never;
@@ -36586,7 +36586,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Spare-parts material reconciliation (999812)
+         * Spare-parts material reconciliation (999726)
          * @description Spare items only (is_spare), derived and read only from the existing posted movements, installed quantities, contract allocation on the item and the existing reorder limits. Remaining = issued - installed - returned, null while installed is unknown. Null when the caller cannot view the Warehouse register.
          */
         get: operations["getSparePartsReconciliation"];
@@ -59569,23 +59569,23 @@ export interface components {
             installed: number | null;
             /** @description Issued minus returned. */
             on_hand_site: number;
-            /** @description 999812: spare part. */
+            /** @description 999726: spare part. */
             is_spare: boolean;
-            /** @description 999812: allocated quantity under contract_ref. */
+            /** @description 999726: allocated quantity under contract_ref. */
             contract_allocation_qty: number | null;
             contract_ref: string | null;
-            /** @description 999812: the existing reorder limit of the item, null when none is set. */
+            /** @description 999726: the existing reorder limit of the item, null when none is set. */
             reorder_level: number | null;
             reorder_qty: number | null;
-            /** @description 999812: available stock at or under the reorder level. */
+            /** @description 999726: available stock at or under the reorder level. */
             below_reorder: boolean;
-            /** @description 999812: issued - installed - returned; null while the installed quantity is unknown. */
+            /** @description 999726: issued - installed - returned; null while the installed quantity is unknown. */
             remaining: number | null;
             /** @enum {string} */
             reconciliation_status: "balanced" | "remaining_on_site" | "over_installed" | "installed_unknown";
             flags: ("received_over_boq" | "received_over_ordered" | "received_short" | "issued_over_received" | "installed_over_issued" | "not_installed")[];
         };
-        /** @description 999812. Spare parts only (is_spare), derived from the materials flow: contract allocation, reorder state and issued - installed - returned = remaining per spare part. */
+        /** @description 999726. Spare parts only (is_spare), derived from the materials flow: contract allocation, reorder state and issued - installed - returned = remaining per spare part. */
         SparePartsReconciliation: {
             installed_included: boolean;
             items: number;
@@ -66660,7 +66660,7 @@ export interface components {
                 dlp_routed_to_executing: number;
             };
         };
-        /** @description 0.15.999737. FAC recommendation by O&M, financial approval by Delivery and retention state of one pmo_contracts row, with open critical snags, open warranty claims and what still blocks FAC. can_execute hard false. */
+        /** @description 0.15.999726. FAC recommendation by O&M, financial approval by Delivery and retention state of one pmo_contracts row, with open critical snags, open warranty claims and what still blocks FAC. can_execute hard false. */
         FacRetentionStatus: {
             /** Format: uuid */
             contract_id: string;
@@ -66712,7 +66712,7 @@ export interface components {
              */
             fault_date?: string;
         };
-        /** @description 0.15.999737. Warranty-fault routing decision with CAPEX/OPEX classification. can_execute hard false. */
+        /** @description 0.15.999726. Warranty-fault routing decision with CAPEX/OPEX classification. can_execute hard false. */
         WarrantyFaultRoute: {
             /** Format: uuid */
             warranty_entity_id: string;
@@ -76191,11 +76191,11 @@ export interface components {
              */
             code_source?: "master" | "internal_provisional";
             is_active?: boolean;
-            /** @description 999812: the item is a spare part; only spares carry a contract allocation and appear in the spare-parts reconciliation. */
+            /** @description 999726: the item is a spare part; only spares carry a contract allocation and appear in the spare-parts reconciliation. */
             is_spare?: boolean;
-            /** @description 999812: quantity of this spare allocated under contract_ref; null = no allocation. Refused on a non-spare item. */
+            /** @description 999726: quantity of this spare allocated under contract_ref; null = no allocation. Refused on a non-spare item. */
             contract_allocation_qty?: number | null;
-            /** @description 999812: contract of the spare allocation; required when contract_allocation_qty is set. */
+            /** @description 999726: contract of the spare allocation; required when contract_allocation_qty is set. */
             contract_ref?: string | null;
             /** @description Values of the extra columns of the item master, by column code (P6). Send only the codes that change; null clears one. */
             custom?: {

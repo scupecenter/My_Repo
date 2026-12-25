@@ -1,5 +1,5 @@
 /**
- * 999812: spare parts inside the existing Warehouse. Pure rules shared by the
+ * 999726: spare parts inside the existing Warehouse. Pure rules shared by the
  * item writer validation and the reconciliation read; the database CHECK
  * (warehouse_items_spare_allocation_check) enforces the same allocation rule
  * for every writer. No parallel table: reorder stays warehouse_reorder_limits,

@@ -357,8 +357,8 @@ describe("fac sequence, spare custody and reconciliation (999726)", () => {
   });
 });
 
-// Folded from #4471 (999737) into #4482.
-describe('O&M FAC retention settings (999737)', () => {
+// Folded from #4471 (999726) into #4482.
+describe('O&M FAC retention settings (999726)', () => {
   it('defaults OFF with zero-critical and contractor routing guards on', () => {
     expect(omFacRetentionSettings(null)).toEqual({
       enabled: false,
@@ -376,7 +376,7 @@ describe('O&M FAC retention settings (999737)', () => {
   });
 });
 
-describe('O&M FAC gate (999737)', () => {
+describe('O&M FAC gate (999726)', () => {
   const ready = {
     enabled: true,
     recommendedBy: 'om-user',
@@ -400,7 +400,7 @@ describe('O&M FAC gate (999737)', () => {
   });
 });
 
-describe('warranty fault routing (999737)', () => {
+describe('warranty fault routing (999726)', () => {
   const settings = omFacRetentionSettings({ enabled: true });
 
   it('routes inside DLP to the executing contractor as OPEX', () => {

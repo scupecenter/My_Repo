@@ -7,13 +7,13 @@ import { PASSWORD, loggedIn, makeAdmin, startApp, superDb } from "./helpers";
 import { actor } from "./wf-helpers";
 
 const sql = readFileSync(
-  resolve(__dirname, "../../../db/sql/999726_spare_parts_material_reconciliation.sql"),
+  resolve(__dirname, "../../../db/sql/999726_om_fac_spare_reconciliation.sql"),
   "utf8",
 );
 const mirror = readFileSync(
   resolve(
     __dirname,
-    "../prisma/migrations/999726_spare_parts_material_reconciliation/migration.sql",
+    "../prisma/migrations/999726_om_fac_spare_reconciliation/migration.sql",
   ),
   "utf8",
 );

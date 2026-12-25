@@ -53,7 +53,7 @@ const costLine = z.object({
 const costClose = z.object({ variance_reason: z.string().trim().min(3).max(1000).nullish() }).strict();
 const projectOnly = z.object({ project_id: uuidSchema }).strict();
 
-/** O&M FAC/costs (999743, PR7). Off by default. Database doors decide FAC
+/** O&M FAC/costs (999726, PR7). Off by default. Database doors decide FAC
  * gates, retention ceilings, self-approval bans, warranty routing and
  * material variance; this service only validates shapes. */
 @Injectable()

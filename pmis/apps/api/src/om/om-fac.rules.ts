@@ -1,4 +1,4 @@
-/** O&M FAC/costs (999743, PR7): pure rules mirrored from the database doors. */
+/** O&M FAC/costs (999726, PR7): pure rules mirrored from the database doors. */
 
 export const OM_COST_CLASSES = ['CAPEX', 'OPEX'] as const;
 export const OM_RETENTION_ACTIONS = ['approve', 'release', 'reject'] as const;
