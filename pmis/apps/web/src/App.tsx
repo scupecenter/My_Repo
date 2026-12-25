@@ -7,7 +7,7 @@ import { setPasswordChangeHandler } from '@/api/client';
 import { currentLocale, ensureLocale } from '@/i18n';
 import { loadPerfSettingsOnce } from '@/api/perfSettings';
 import { useMe, useSession } from '@/api/hooks';
-import type { Session } from '@/api/types';
+import type { Me, Session } from '@/api/types';
 import { safeNext } from '@/lib/nextPath';
 import { guestAssignment } from '@/lib/guestAssignment';
 import { canViewModule } from '@/lib/perm';
@@ -42,6 +42,12 @@ const ResetPassword = lazy(() => import('@/pages/ResetPassword').then((m) => ({ 
 const Pending = lazy(() => import('@/pages/Pending').then((m) => ({ default: m.Pending })));
 // The signed-in shell (and its palette/panels/sidebar) loads only after sign-in, never on /login.
 const Shell = lazy(() => import('@/components/Shell').then((m) => ({ default: m.Shell })));
+const FieldCompanionInterface = lazy(() => import('@/components/mobile/MobileRoleInterfaces').then((m) => ({ default: m.FieldCompanionInterface })));
+const ContractorCompanionInterface = lazy(() => import('@/components/mobile/MobileRoleInterfaces').then((m) => ({ default: m.ContractorCompanionInterface })));
+const ContractorOnly = lazy(() => import('@/components/mobile/MobileRoleInterfaces').then((m) => ({ default: m.ContractorOnly })));
+const ReviewerCompanionInterface = lazy(() => import('@/components/mobile/MobileRoleInterfaces').then((m) => ({ default: m.ReviewerCompanionInterface })));
+const ExecutiveCompanionInterface = lazy(() => import('@/components/mobile/MobileRoleInterfaces').then((m) => ({ default: m.ExecutiveCompanionInterface })));
+const MobileStartRedirect = lazy(() => import('@/components/mobile/MobileRoleInterfaces').then((m) => ({ default: m.MobileStartRedirect })));
 const MockM365 = lazy(() => import('@/pages/MockM365').then((m) => ({ default: m.MockM365 })));
 const MockStepUp = lazy(() => import('@/pages/MockM365').then((m) => ({ default: m.MockStepUp })));
 const StepUpDone = lazy(() => import('@/pages/MockM365').then((m) => ({ default: m.StepUpDone })));
@@ -286,22 +292,22 @@ function GuestOrStaff() {
     return (
       <RouteErrorBoundary><Suspense fallback={<ScreenSkeleton />}>
       <Routes>
-        <Route path="portal" element={<Portal me={me.data} />} />
+        <Route path="portal" element={<ContractorCompanionInterface><Portal me={me.data} /></ContractorCompanionInterface>} />
         {changePasswordRoute}
         {wildcardRoute(<Navigate to="/portal" replace />)}
       </Routes>
       </Suspense></RouteErrorBoundary>
     );
   }
-  return staffRoutes();
+  return staffRoutes(me.data);
 }
 
-function staffRoutes() {
+function staffRoutes(me: Me) {
   return (
     <RouteErrorBoundary><Suspense fallback={<ScreenSkeleton />}>
     <Routes>
       <Route element={<Shell />}>
-        <Route index element={<Home />} />
+        <Route index element={<MobileStartRedirect><Home /></MobileStartRedirect>} />
         <Route path="ai/design48/ask29" element={spec('/ask', <AiDesign48Ask29 />)} />
         {changePasswordRoute}
         <Route path="profile" element={<Profile />} />
@@ -322,12 +328,12 @@ function staffRoutes() {
         <Route path="my-work/daily-plan" element={<DailyPlan />} />
         <Route path="mail" element={<Mail />} />
         <Route path="my-work/timesheet" element={<Timesheet />} />
-        <Route path="approvals" element={<Approvals />} />
+        <Route path="approvals" element={<ReviewerCompanionInterface><Approvals /></ReviewerCompanionInterface>} />
         <Route path="automation-suite/approve" element={<AutomationApprove />} />
         <Route path="approvals/requests" element={<PendingDecisions />} />
         <Route path="inbox" element={<Inbox />} />
         <Route path="link-proposals" element={<LinkProposals />} />
-        <Route path="field" element={<Field />} />
+        <Route path="field" element={<FieldCompanionInterface><Field /></FieldCompanionInterface>} />
         <Route path="attendance" element={<Attendance />} />
         <Route path="workload" element={<Workload />} />
         <Route path="pmo-wbs" element={<PmoWbsPage />} />
@@ -341,7 +347,8 @@ function staffRoutes() {
         <Route path="companies/:id" element={<CompanyPage />} />
         <Route path="reports/contractors" element={<Navigate to="/companies?tab=ranking" replace />} />
         <Route path="status-updates" element={<StatusUpdates />} />
-        <Route path="dashboard" element={<Dashboard />} />
+        <Route path="dashboard" element={<ExecutiveCompanionInterface><Dashboard /></ExecutiveCompanionInterface>} />
+        <Route path="portal" element={<ContractorOnly me={me} fallback={<Soon />}><ContractorCompanionInterface><Portal me={me} /></ContractorCompanionInterface></ContractorOnly>} />
         <Route path="dashboard/pmo-settings-digest" element={<PmoSettingsDigest />} />
         <Route path="pmo/dashboards" element={<PmoDashboardsPage />} />
         <Route path="pmo/risks" element={<PmoRiskPage />} />
