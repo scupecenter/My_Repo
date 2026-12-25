@@ -1,5 +1,6 @@
 import { SETTINGS_CONTROLLERS } from './settings/settings-controllers.providers';
-import { CLIENT_SETUP_CONTROLLERS, CLIENT_SETUP_PROVIDERS, PERF_UI_CONTROLLERS, PERF_UI_PROVIDERS } from './perf/perf-ui.providers';
+import { PERF_UI_CONTROLLERS, PERF_UI_PROVIDERS } from './perf/perf-ui.providers';
+import { CLIENT_SETUP_CONTROLLERS, CLIENT_SETUP_PROVIDERS } from './settings/client-setup.providers';
 import { Design48ConnectController } from './ai-design48/connect.controller';
 import { Design48ConnectService } from './ai-design48/connect.service';
 import { Design48DomainController } from './ai-design48/domain.controller';
@@ -211,7 +212,7 @@ import { SystemValuesService } from './settings/system-values.service';
 import { LicenseModuleGuard } from './sales-readiness/license-module.guard';
 import { ScopedSettingsController } from './settings/scoped-settings.controller';
 import { SettingsEngineController } from './settings/settings-engine.controller';
-import { SettingsEngineService } from './settings/settings-engine.service';
+import { SettingsEngineService } from './platform/settings-engine.service';
 import { ScopedSettingsService } from './settings/scoped-settings.service';
 import { StateKindColoursController } from './settings/state-kind-colours.controller'; // 0.15.99996 (own line)
 import { StateKindColoursService } from './settings/state-kind-colours.service'; // 0.15.99996 (own line)
@@ -230,6 +231,12 @@ import { PmoSettingsDigestService } from './settings/pmo-settings-digest.service
 import { SettingsSystemController } from './settings/settings-system.controller';
 import { SettingsSystemService } from './settings/settings-system.service';
 import { GIS_AREA_CONTROLLERS, GIS_AREA_PROVIDERS } from './gis/gis-area.providers';
+import { MapsGoogleController } from './maps/maps-google.controller';
+import { MapsGoogleService } from './maps/maps-google.service';
+import { MapsGoogleSettingsController } from './settings/maps-google-settings.controller';
+import { WeatherController } from './weather/weather.controller';
+import { WeatherService } from './weather/weather.service';
+import { WeatherSettingsController } from './settings/weather-settings.controller';
 import { WarrantyDefaultMonthsController } from './dashboard/warranty-default-months.controller';
 import { WarrantyDefaultMonthsService } from './dashboard/warranty-default-months.service';
 import { FieldFormsController } from './field-forms/field-forms.controller';
@@ -603,7 +610,7 @@ GuestAccessController,
       SettingsSystemController, SettingsChangesController, PmoSettingsDigestController, // C2-6 (own line)
       // 0.15.10182 (own line)
       SettingsLiveValuesController, // C2-7 (own line; after SETTINGS_CONTROLLERS literal where-used routes)
-      ...GIS_AREA_CONTROLLERS, // 2770 + 9635 + 12308 ISDP-08 (gis-area.providers)
+      ...GIS_AREA_CONTROLLERS, WeatherSettingsController, WeatherController, MapsGoogleSettingsController, MapsGoogleController, // 2770 + 9635 + 12308 ISDP-08
       // 0.15.2772 (own line)
       PasskeyController, // S4
       // 0.15.893 (own line: N-050 security settings role access)
@@ -740,7 +747,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       SettingsDefaultsService, // 0.15.10181 (own line)
       SettingsSystemService, SettingsChangesService, PmoSettingsDigestService, // C2-6 (own line)
       // 0.15.10182 (own line)
-      ...GIS_AREA_PROVIDERS, // 2770 + 9635 + 12308 (gis-area.providers)
+      ...GIS_AREA_PROVIDERS, WeatherService, MapsGoogleService, // 2770 + 9635 + 12308
       SchedulesService, // 0.15.2772 (own line)
       FileLimitsService, // 0.15.2771 (own line)
       MeetingCarryService, // 0.15.6021 (own line)
