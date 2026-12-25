@@ -3,7 +3,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
-import { adminApi, API, externalIntegrationsLock, grantProfile, loggedIn, makeUser, releaseExtSettingsLock, startApp, superDb, Api, TEST_TOTP_ENC_KEY } from './helpers';
+import { adminApi, API, externalIntegrationsLock, grantProfile, loggedIn, makeUser, releaseExternalIntegrationsLock, startApp, superDb, Api, TEST_TOTP_ENC_KEY } from './helpers';
 import { integrationEncKeys, jiraActivationProof, JIRA_ACTIVATION_PROOF_KEY, JIRA_ACTIVATION_PROOF_TTL_MS } from '../src/integrations/external-integrations.service';
 
 /** FT-42 (migration 9625): Jira issue-type/status mapping and the scheduled sync tick that consumes
@@ -26,7 +26,7 @@ afterAll(async () => {
   }
   await app.close();
   await db.end();
-  await releaseExtSettingsLock(lock);
+  await releaseExternalIntegrationsLock(lock);
 });
 
 const SECRET = 'test-integration-secret-0123456789';
