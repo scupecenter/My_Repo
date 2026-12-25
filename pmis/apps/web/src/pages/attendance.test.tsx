@@ -2,8 +2,8 @@ import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/App';
-import { MOCK_ATT_SITE, plan } from '@/mocks/handlers.attendance';
-import { renderApp, signIn } from '@/test/utils';
+import { MOCK_ATT_SITE, plan, seedPending } from '@/mocks/handlers.attendance';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 
 const at = (lat: number, lon: number, accuracy = 8) =>
   vi.stubGlobal('navigator', { ...navigator, geolocation: { getCurrentPosition: (ok: (p: unknown) => void) => ok({ coords: { latitude: lat, longitude: lon, accuracy } }) } });
@@ -145,5 +145,32 @@ describe('M4 Attendance', () => {
     renderApp(<App />, { route: '/admin/settings/screens/attendance' });
     const box = await screen.findByTestId('atts-exceptions');
     await waitFor(() => expect(box.textContent).toMatch(/Out of range/));
+  });
+
+  it('assigns and clears the PMO linkage of a register row from the admin screen', async () => {
+    await signIn('pm');
+    const [id] = seedPending(1);
+    renderApp(<App />, { route: '/admin/settings/screens/attendance' });
+    const u = userEvent.setup();
+    await u.click(await screen.findByTestId(`atts-linkage-open-attendance-${id}`));
+    const assign = screen.getByTestId('atts-linkage-assign') as HTMLButtonElement;
+    expect(assign.disabled).toBe(true);
+    const project = screen.getByTestId('atts-linkage-project');
+    if (project.getAttribute('role') === 'combobox') await pickSelect(u, project, { firstNonEmpty: true });
+    else await u.type(project, '00000000-0000-4000-8000-000000000101');
+    const planItem = screen.getByTestId('atts-linkage-plan');
+    if (planItem.getAttribute('role') === 'combobox') await pickSelect(u, planItem, { firstNonEmpty: true });
+    else await u.type(planItem, '00000000-0000-4000-8000-000000000102');
+    await u.type(screen.getByTestId('atts-linkage-request'), 'REQ-2499');
+    fireEvent.change(screen.getByTestId('atts-linkage-due'), { target: { value: '2027-01-15' } });
+    await waitFor(() => expect(assign.disabled).toBe(false));
+    await u.click(assign);
+    await waitFor(() => expect(screen.queryByTestId('atts-linkage-form')).toBeNull());
+    await waitFor(() => expect(screen.getByTestId(`atts-register-row-attendance-${id}`).textContent).toMatch(/Linked/));
+    await u.click(screen.getByTestId(`atts-linkage-open-attendance-${id}`));
+    await u.click(await screen.findByTestId('atts-linkage-clear'));
+    await u.click(await screen.findByTestId('atts-linkage-clear-confirm'));
+    await waitFor(() => expect(screen.queryByTestId('atts-linkage-form')).toBeNull());
+    await waitFor(() => expect(screen.getByTestId(`atts-register-row-attendance-${id}`).textContent).toMatch(/Not linked/));
   });
 });

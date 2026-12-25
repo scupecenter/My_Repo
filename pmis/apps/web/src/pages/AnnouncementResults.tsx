@@ -8,6 +8,7 @@ import { PersonTag } from '@/components/PersonTag';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { LoadingSkeleton } from '@/components/States';
+import { Select } from '@/components/ui/Select';
 
 const TONE: Record<string, string> = { agree: 'bg-doneBg text-doneInk', disagree: 'bg-lateBg text-lateInk', pending: 'bg-waitBg text-waitInk' };
 
@@ -50,15 +51,16 @@ export function AnnouncementResults() {
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <label className="flex items-center gap-2 text-sm font-semibold">{t('ann.decision')}
-          <select className="input w-auto font-normal" data-testid="ann-filter" value={decision} onChange={(e) => setDecision(e.target.value)}>
+          <Select className="input w-auto font-normal" data-testid="ann-filter" value={decision} onChange={(e) => setDecision(e.target.value)}>
             <option value="">{t('ann.all')}</option>
             {(['agree', 'disagree', 'pending'] as const).map((k) => <option key={k} value={k}>{t(`ann.dec_${k}`)}</option>)}
-          </select></label>
+          </Select></label>
         <span className="flex-1" />
         <button className="btn" data-testid="ann-export" disabled={busy} onClick={() => { setBusy(true); exportAnnouncement(id).then((n) => toast(t('ann.exported', { name: n })), (e) => toast(errText(e, t), 'err')).finally(() => setBusy(false)); }}><Download size={16} />{t('ann.export')}</button>
       </div>
       <div className="card overflow-x-auto">
         <table className="w-full text-sm">
+          <caption className="sr-only">{t('ann.audience')}</caption>
           <thead className="border-b border-line bg-card2 text-mute"><tr>
             <th className="p-2 text-start">{t('ann.col_person')}</th><th className="p-2 text-start">{t('ann.col_department')}</th><th className="p-2 text-start">{t('ann.decision')}</th><th className="p-2 text-start">{t('ann.note')}</th><th className="p-2 text-start">{t('ann.answered_at')}</th>
           </tr></thead>

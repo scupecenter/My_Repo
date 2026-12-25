@@ -6,6 +6,7 @@ import { errText } from '@/components/FormDialog';
 import { PageHeader } from '@/components/PageHeader';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { Select } from '@/components/ui/Select';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -70,10 +71,10 @@ export function Timesheet() {
               </>
             ) : (
               <>
-                <select className="input w-56" aria-label={t('tt.task')} data-testid="tt-timer-task" value={task} onChange={(e) => setTask(e.target.value)}>
+                <Select className="input w-56" aria-label={t('tt.task')} data-testid="tt-timer-task" value={task} onChange={(e) => setTask(e.target.value)}>
                   <option value="">{t('tt.pick_task')}</option>
                   {w.tasks.map((x) => <option key={x.id} value={x.id}>{x.code} {x.title}</option>)}
-                </select>
+                </Select>
                 <button type="button" className="btn" data-testid="tt-timer-start" disabled={!task || startT.isPending} onClick={() => run(startT.mutateAsync({ task_id: task, note: note || undefined }))}><Play size={14} aria-hidden /> {t('tt.start')}</button>
               </>
             )}
@@ -87,6 +88,7 @@ export function Timesheet() {
         {w.tasks.length === 0 ? <EmptyState title={t('tt.no_tasks')} testid="tt-empty" /> : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm" data-testid="tt-grid">
+              <caption className="sr-only">{t('tt.subtitle')}</caption>
               <thead><tr><th scope="col" className="p-2 text-start">{t('tt.task')}</th>{days.map((d) => <th key={d} scope="col" className="p-2 text-center">{dayName(d)}</th>)}</tr></thead>
               <tbody>
                 {w.tasks.map((x) => (

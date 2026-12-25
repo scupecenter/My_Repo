@@ -11,7 +11,7 @@ import { useMe, useSession } from '@/api/hooks';
 import { useRegions } from '@/api/sites';
 import type { TwoFactorEnrolment } from '@/api/types';
 import {
-  type MyProfile, useCancelEmailChange, useCancelPhoneChange, useChangeMyPassword, useEndMyOtherSessions, useEndMySession, useMyProfile, useMySessions, useRequestEmailChange, useRequestPhoneChange,
+  type MyProfile, useCancelEmailChange, useCancelPhoneChange, useChangeMyPassword, useEndMyOtherSessions, useEndMySession, useForgetAllMyTrustedDevices, useForgetMyTrustedDevice, useMyTrustedDevices, useMyProfile, useMySessions, useRequestEmailChange, useRequestPhoneChange,
   useResendEmailCode, useSelfDisableTwoFactor, useSelfEnrolConfirm, useSelfEnrolStart, useUpdateMyProfile, useVerifyEmailChange,
 } from '@/api/profile';
 import { errText } from '@/components/FormDialog';
@@ -35,6 +35,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { Me } from '@/api/types';
 import { applyTheme, currentTheme, setThemeFollowsDevice, themeFollowsDevice } from '@/i18n';
 import { loadPref, savePref as storePref } from '@/lib/localPref';
+import { Select } from '@/components/ui/Select';
 
 const E164 = /^\+[1-9][0-9]{7,14}$/;
 const EMAIL = /^[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+$/;
@@ -117,7 +118,45 @@ function MySessionsSection() {
         <div className="flex justify-end"><button type="button" className="btn" data-testid="my-sessions-end-others" disabled={endOthers.isPending}
           onClick={() => endOthers.mutate(undefined, { onSuccess: () => toast(t('mySessions.ended')) })}>{t('mySessions.sign_out_others')}</button></div>
       ) : null}
+      <TrustedDevicesList />
     </Section>
+  );
+}
+
+/** 9632 (card 16): browsers this account trusts (known devices); forgetting one challenges it again at sign-in. */
+function TrustedDevicesList() {
+  const { t, i18n } = useTranslation();
+  const toast = useToast();
+  const q = useMyTrustedDevices();
+  const forget = useForgetMyTrustedDevice();
+  const forgetAll = useForgetAllMyTrustedDevices();
+  const items = q.data ?? [];
+  if (!q.isLoading && !q.isError && items.length === 0) return null;
+  return (
+    <div className="mt-4">
+      <h3 className="text-sm font-semibold">{t('mySessions.trusted_title')}</h3>
+      <p className="text-sm text-mute">{t('mySessions.trusted_note')}</p>
+      {q.isLoading ? <LoadingSkeleton /> : q.isError ? <ErrorState onRetry={() => void q.refetch()} /> : (
+        <ul className="space-y-2" data-testid="my-trusted-devices">
+          {items.map((d) => (
+            <li key={d.device_id} className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-card2 p-3 text-sm" data-testid={`my-trusted-device-${d.device_id.slice(0, 12)}`}>
+              <span>
+                <span className="font-semibold">{d.ip ?? t('mySessions.unknown_device')}</span>
+                {d.expired ? <span className="ms-2 text-mute">{t('mySessions.trusted_expired')}</span> : null}
+                <span className="block text-xs text-mute">{t('mySessions.trusted_first_seen')}: {fmtDateTime(d.first_seen_at, i18n.language)} · {t('mySessions.last_active')}: {fmtDateTime(d.last_seen_at, i18n.language)}{d.expires_at ? ` · ${t('mySessions.trusted_expires')}: ${fmtDateTime(d.expires_at, i18n.language)}` : ''}</span>
+              </span>
+              <button type="button" className="btn" data-testid={`my-trusted-device-forget-${d.device_id.slice(0, 12)}`} disabled={forget.isPending}
+                onClick={() => forget.mutate(d.device_id, { onSuccess: () => toast(t('mySessions.trusted_forgotten')) })}>{t('mySessions.trusted_forget')}</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Err id="my-trusted-devices-error" msg={forget.isError ? errText(forget.error, t) : forgetAll.isError ? errText(forgetAll.error, t) : null} />
+      {items.length > 0 ? (
+        <div className="flex justify-end"><button type="button" className="btn" data-testid="my-trusted-devices-forget-all" disabled={forgetAll.isPending}
+          onClick={() => forgetAll.mutate(undefined, { onSuccess: () => toast(t('mySessions.trusted_forgotten')) })}>{t('mySessions.trusted_forget_all')}</button></div>
+      ) : null}
+    </div>
   );
 }
 
@@ -153,27 +192,27 @@ function Details({ p }: { p: MyProfile }) {
       <form onSubmit={submit} className="space-y-3" noValidate data-testid="profile-details-form">
         <div>
           <label className="block text-sm font-semibold" htmlFor="pf-name">{t('profile.display_name')}</label>
-          <input id="pf-name" data-testid="pf-name" className="input mt-1" value={f.name} maxLength={200} onChange={(e) => setF({ ...f, name: e.target.value })} aria-invalid={bad.name} />
+          <input id="pf-name" data-testid="pf-name" className="input mt-1" value={f.name} maxLength={200} onChange={(e) => setF({ ...f, name: e.target.value })} aria-invalid={bad.name} aria-describedby={bad.name ? 'pf-name-error' : undefined} />
           <Err id="pf-name-error" msg={bad.name ? t('profile.err_name') : null} />
         </div>
         <div className="grid grid-cols-2 gap-3">
           <label className="block text-sm font-semibold">{t('profile.locale')}
-            <select className="input mt-1 font-normal" data-testid="pf-locale" value={f.locale} onChange={(e) => setF({ ...f, locale: e.target.value as 'en' | 'ar' })}>
+            <Select className="input mt-1 font-normal" data-testid="pf-locale" value={f.locale} onChange={(e) => setF({ ...f, locale: e.target.value as 'en' | 'ar' })}>
               <option value="en">English</option><option value="ar">العربية</option>
-            </select></label>
+            </Select></label>
           <label className="block text-sm font-semibold">{t('profile.theme')}
-            <select className="input mt-1 font-normal" data-testid="pf-theme" value={follow ? 'system' : f.theme}
+            <Select className="input mt-1 font-normal" data-testid="pf-theme" value={follow ? 'system' : f.theme}
               onChange={(e) => { if (e.target.value === 'system') { setThemeFollowsDevice(true); setFollow(true); } else { setThemeFollowsDevice(false); setFollow(false); setF({ ...f, theme: e.target.value as 'light' | 'dark' }); } }}>
               <option value="light">{t('profile.theme_light')}</option><option value="dark">{t('profile.theme_dark')}</option><option value="system">{t('profile.theme_system')}</option>
-            </select></label>
+            </Select></label>
         </div>
         <div>
           <label className="block text-sm font-semibold" htmlFor="pf-brand">{t('profile.appearance')}</label>
-          <select id="pf-brand" className="input mt-1 font-normal" data-testid="pf-brand" value={choice ? f.brand : ''} disabled={!choice}
+          <Select id="pf-brand" className="input mt-1 font-normal" data-testid="pf-brand" value={choice ? f.brand : ''} disabled={!choice}
             aria-describedby="pf-brand-note" onChange={(e) => setF({ ...f, brand: e.target.value as Brand | '' })}>
             <option value="">{t('profile.appearance_default', { name: t(`brand.${p.identity.default_brand}`) })}</option>
             {BRANDS.map((b) => <option key={b} value={b}>{t(`brand.${b}`)}</option>)}
-          </select>
+          </Select>
           <p id="pf-brand-note" className="mt-1 text-xs text-mute" data-testid="pf-brand-note">
             {choice ? t('profile.appearance_note') : t('profile.appearance_locked', { name: t(`brand.${p.identity.default_brand}`) })}
           </p>
@@ -218,7 +257,7 @@ function AppearanceSection({ p }: { p: MyProfile }) {
     paint(shown);
     paintTheme(theme);
     return () => { paint(p.appearance); paintTheme(currentTheme()); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- preview paint keyed by the shown values and theme; cleanup restores the saved appearance
   }, [JSON.stringify(shown), theme]);
   const patch: { ui_prefs?: Appearance; theme?: 'light' | 'dark' } = {
     ...(JSON.stringify(draft) !== JSON.stringify(sanitizeAppearance(p.ui_prefs)) ? { ui_prefs: draft } : {}),
@@ -261,12 +300,12 @@ function AppearanceSection({ p }: { p: MyProfile }) {
         <div className="grid grid-cols-2 gap-3">
           {(Object.keys(APPEARANCE_OPTIONS) as AppearanceKey[]).map((k) => (
             <label key={k} className="block text-sm font-semibold">{dimLabel(k)}
-              <select className="input mt-1 font-normal" data-testid={`pf-ap-${k}`} disabled={!choice}
+              <Select className="input mt-1 font-normal" data-testid={`pf-ap-${k}`} disabled={!choice}
                 value={draft[k] ?? ''} onChange={(e) => setDraft({ ...draft, [k]: e.target.value === '' ? undefined : e.target.value })}>
                 {/* the org default of a dimension without a saved org value is the dimension's built-in standard (APPEARANCE_DEFAULTS), not a literal 'standard' that some dimensions do not have */}
                 <option value="">{t('appearance.org_default', { name: t(`appearance.opt.${k}.${p.identity.defaults?.[k] ?? APPEARANCE_DEFAULTS[k]}`) })}</option>
                 {APPEARANCE_OPTIONS[k].map((v) => <option key={v} value={v}>{t(`appearance.opt.${k}.${v}`)}</option>)}
-              </select>
+              </Select>
             </label>
           ))}
         </div>
@@ -315,11 +354,11 @@ function SidebarSection({ p }: { p: MyProfile }) {
   // the live preview: the cached /me carries the draft, so the menu draws it at once; on leave without Apply the saved set comes back
   useEffect(() => {
     qc.setQueryData<Me | undefined>(['me'], (d) => (d ? { ...d, user: { ...d.user, ui_prefs: { ...d.user.ui_prefs, sidebar: draft } } } : d));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- live sidebar preview keyed by draftKey; qc/draft identity must not retrigger the cache write
   }, [draftKey]);
   useEffect(() => () => {
     qc.setQueryData<Me | undefined>(['me'], (d) => (d ? { ...d, user: { ...d.user, ui_prefs: { ...d.user.ui_prefs, sidebar: saved } } } : d));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- unmount-only restore of the saved sidebar prefs
   }, []);
 
   const libTemplates = useLibraryForms().data?.can_configure === true;
@@ -376,16 +415,16 @@ function SidebarSection({ p }: { p: MyProfile }) {
       <UnsavedGuard scope="inline" dirty={dirty} label={t('nav_side.title')} onSave={() => new Promise<boolean>((res) => { if (!dirty) { res(false); return; } save.mutate({ version: p.version, patch: { ui_prefs: { sidebar: tidy(draft) } } }, { onSuccess: () => { toast(t('profile.saved')); res(true); }, onError: () => res(false) }); })} />
       <form onSubmit={submit} className="space-y-3" noValidate data-testid="profile-sidebar-form">
         <label className="block text-sm font-semibold">{t('nav_side.mode')}
-          <select className="input mt-1 font-normal" data-testid="pf-sb-mode" value={draft.mode ?? 'pinned'} onChange={(e) => setDraft({ ...draft, mode: e.target.value === 'autohide' ? 'autohide' : undefined })} aria-describedby="pf-sb-mode-hint">
+          <Select className="input mt-1 font-normal" data-testid="pf-sb-mode" value={draft.mode ?? 'pinned'} onChange={(e) => setDraft({ ...draft, mode: e.target.value === 'autohide' ? 'autohide' : undefined })} aria-describedby="pf-sb-mode-hint">
             <option value="pinned">{t('nav_side.mode_pinned')}</option>
             <option value="autohide">{t('nav_side.mode_autohide')}</option>
-          </select>
+          </Select>
           <span id="pf-sb-mode-hint" className="mt-1 block text-xs font-normal text-mute">{t('nav_side.mode_hint')}</span>
         </label>
         <label className="block text-sm font-semibold">{t('nav_side.badges')}
-          <select className="input mt-1 font-normal" data-testid="pf-sb-badge" value={draft.badge_style ?? 'full'} onChange={(e) => setDraft({ ...draft, badge_style: e.target.value === 'full' ? undefined : (e.target.value as UiNav['badge_style']) })}>
+          <Select className="input mt-1 font-normal" data-testid="pf-sb-badge" value={draft.badge_style ?? 'full'} onChange={(e) => setDraft({ ...draft, badge_style: e.target.value === 'full' ? undefined : (e.target.value as UiNav['badge_style']) })}>
             {BADGE_STYLES.map((b) => <option key={b} value={b}>{t(`nav_side.badge_${b}`)}</option>)}
-          </select>
+          </Select>
         </label>
         <div className="space-y-3">
           {grouped.headings.map((h) => {
@@ -407,10 +446,10 @@ function SidebarSection({ p }: { p: MyProfile }) {
                       <li key={k} className={`flex items-center gap-1 px-2 py-1.5 text-sm ${off ? 'text-faint' : ''}`} data-testid={`pf-sb-item-${k}`}>
                         <span className={`flex-1 truncate ${off ? 'line-through' : ''}`}>{label(k)}</span>
                         {isMovable(k) && (
-                          <select className="input h-7 w-32 py-0 text-xs" data-testid={`pf-sb-move-${k}`} aria-label={`${t('nav_side.move_to')}: ${label(k)}`} value={h.id} onChange={(e) => moveTo(k, e.target.value)}>
+                          <Select className="input h-7 w-32 py-0 text-xs" data-testid={`pf-sb-move-${k}`} aria-label={`${t('nav_side.move_to')}: ${label(k)}`} value={h.id} onChange={(e) => moveTo(k, e.target.value)}>
                             {headChoices.map((x) => <option key={x.id} value={x.id}>{groupName(x.id, x.name_en, x.name_ar)}</option>)}
                             {!headChoices.some((x) => x.id === h.id) && <option value={h.id}>{groupName(h.id, h.name_en, h.name_ar)}</option>}
-                          </select>
+                          </Select>
                         )}
                         <button type="button" data-testid={`pf-sb-up-${k}`} disabled={i === 0} aria-label={`${t('nav.move_up')}: ${label(k)}`} onClick={() => move(keys, k, -1)} className="rounded-md p-1 text-faint hover:bg-hover hover:text-ink disabled:opacity-30"><ChevronUp size={14} aria-hidden /></button>
                         <button type="button" data-testid={`pf-sb-down-${k}`} disabled={i === keys.length - 1} aria-label={`${t('nav.move_down')}: ${label(k)}`} onClick={() => move(keys, k, 1)} className="rounded-md p-1 text-faint hover:bg-hover hover:text-ink disabled:opacity-30"><ChevronDown size={14} aria-hidden /></button>
@@ -483,7 +522,7 @@ function EmailSection({ p }: { p: MyProfile }) {
           <form onSubmit={submit} className="space-y-3" noValidate data-testid="pf-email-form">
             <div>
               <label className="block text-sm font-semibold" htmlFor="pf-new-email">{t('profile.email_new')}</label>
-              <input id="pf-new-email" data-testid="pf-new-email" className="input mt-1" dir="ltr" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} aria-invalid={badEmail} />
+              <input id="pf-new-email" data-testid="pf-new-email" className="input mt-1" dir="ltr" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} aria-invalid={badEmail} aria-describedby={badEmail ? 'pf-new-email-error' : undefined} />
               <Err id="pf-new-email-error" msg={badEmail ? t('profile.err_email') : null} />
             </div>
             <div>
@@ -574,7 +613,7 @@ function PhoneSection({ p }: { p: MyProfile }) {
           <form onSubmit={submit} className="space-y-3" noValidate data-testid="pf-phone-form">
             <div>
               <label className="block text-sm font-semibold" htmlFor="pf-new-phone">{t('profile.phone_new')}</label>
-              <input id="pf-new-phone" data-testid="pf-new-phone" className="input mt-1" dir="ltr" type="tel" placeholder="+218911234567" value={phone} onChange={(e) => setPhone(e.target.value)} aria-invalid={bad} />
+              <input id="pf-new-phone" data-testid="pf-new-phone" className="input mt-1" dir="ltr" type="tel" placeholder="+218911234567" value={phone} onChange={(e) => setPhone(e.target.value)} aria-invalid={bad} aria-describedby={bad ? 'pf-new-phone-error' : undefined} />
               <p className="mt-1 text-xs text-mute">{t('profile.phone_hint')}</p>
               <Err id="pf-new-phone-error" msg={bad ? t('profile.err_phone') : null} />
             </div>

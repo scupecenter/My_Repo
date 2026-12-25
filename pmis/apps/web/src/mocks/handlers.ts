@@ -241,6 +241,15 @@ let CUSTOM: ReportCustomSettings = { custom_enabled: true, ask_visible: true, as
 let BOARD_PACK = { enabled: false, max_sections: 12, require_decisions_section: true, require_exceptions_section: true, version: 1, can_edit: true };
 
 export const reportsHandlers = [
+  // R1-8 (0.15.10140): role visibility + PMO-type depth + single-engine reconciliation
+  http.get(`${B}/reports/visibility`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ pmo_type: { type: 'controlling', max_drill_depth: 3, show_variances: true, show_audit: false, allow_record_drill: true, compliance_mandatory: false, direct_management: false }, memberships: [], role_depth: { executive: { domains: [], max_drill_depth: 1, show_variances: true, show_audit: false, allow_record_drill: false }, pmo: { domains: [], max_drill_depth: 3, show_variances: true, show_audit: true, allow_record_drill: true }, delivery: { domains: [], max_drill_depth: 2, show_variances: false, show_audit: false, allow_record_drill: true } }, viewer_regions: null }); }),
+  http.get(`${B}/reports/visibility/depth`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ type: 'controlling', max_drill_depth: 3, show_variances: true, show_audit: false, allow_record_drill: true, compliance_mandatory: false, direct_management: false }); }),
+  http.get(`${B}/reports/visibility/reconciliation`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: [] }); }),
+  http.post(`${B}/reports/visibility/reconciliation/runs`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ status: 'ok', checked_at: '2026-12-22T00:00:00Z', missing_metric: [], unregistered_metric: [], stale: 0 }); }),
+  http.post(`${B}/reports/visibility/reconciliation/register`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ registered: true }); }),
+  http.put(`${B}/reports/visibility/roles/:level`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ saved: true }); }),
+  http.post(`${B}/reports/visibility/members`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ saved: true }); }),
+  http.get(`${B}/reports/visibility/metrics/:key/value`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ value: null }); }),
   http.get(`${B}/reports/ready`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ groups: GROUPS, items: ITEMS } satisfies ReportLibrary); }),
   http.post(`${B}/reports/ready/:key/run`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
@@ -471,4 +480,23 @@ export const reportsHandlers = [
         supplier_coverage: 1, escalation_required: false, auditable: true, declarations_total: 1,
         declarations_complete: 1, supplier_total: 1, supplier_assessed: 1, code_version: 'v3',
         by_category: { environmental: 1 } } : null }); }),
+];
+
+// MSW handler of GET /me/pending-decisions (contract 0.15.4385): administrators (pm) see the admin kinds, everyone else sees none, like the real API. Folded into this file so the mocks file count does not grow past its baseline.
+const PENDING_DECISION_ROWS = [
+  { kind: 'access_request', ref: '00000000-0000-4000-8000-0000000007a1', title: 'sites / procurement', requester_id: null as string | null, requester_name: 'Sami Nuri', requested_at: '2026-11-30T08:00:00.000Z', door: '/admin/profiles' },
+  { kind: 'email_change', ref: '00000000-0000-4000-8000-0000000007a2', title: 'new.address@example.com', requester_id: null as string | null, requester_name: 'Wael Saadi', requested_at: '2026-12-01T08:00:00.000Z', door: '/admin/users' },
+  { kind: 'site_draft', ref: '00000000-0000-4000-8000-0000000007a3', title: 'TRP0001', requester_id: null as string | null, requester_name: 'Sami Nuri', requested_at: '2026-12-02T08:00:00.000Z', door: '/sites/new/00000000-0000-4000-8000-0000000007a3' },
+];
+
+export const pendingDecisionsHandlers = [
+  http.get(`${B}/me/pending-decisions`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const kinds = (new URL(request.url).searchParams.get('kind') ?? '').split(',').filter(Boolean);
+    const admin = viewer()?.key === 'pm';
+    const items = admin ? PENDING_DECISION_ROWS.filter((r) => kinds.length === 0 || kinds.includes(r.kind)) : [];
+    const counts: Record<string, number> = {};
+    for (const i of items) counts[i.kind] = (counts[i.kind] ?? 0) + 1;
+    return HttpResponse.json({ items, counts, unavailable: admin && kinds.includes('data_reset') ? ['data_reset'] : [] });
+  }),
 ];

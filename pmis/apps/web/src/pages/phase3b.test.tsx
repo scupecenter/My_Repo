@@ -8,7 +8,7 @@ import { HolderChip } from '@/components/HolderChip';
 import { PersonTag } from '@/components/PersonTag';
 import { server } from '@/mocks/server';
 import { uid } from '@/mocks/ids';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect, readSelectOptions } from '@/test/utils';
 import { Absence } from './Absence';
 import { Delegation } from './Delegation';
 import { OnlineNow } from './OnlineNow';
@@ -208,7 +208,7 @@ describe('security log', () => {
     expect(await screen.findByTestId('seclog-ip-col')).toBeInTheDocument();
     const masked = (await screen.findAllByTestId(/^seclog-masked-/))[0];
     expect(masked.textContent).toMatch(/^\?a\*\*\*#[0-9a-f]{12}$/);
-    await u.selectOptions(screen.getByTestId('seclog-outcome'), 'failure');
+    await pickSelect(u, screen.getByTestId('seclog-outcome'), 'failure');
     await waitFor(() => expect(screen.getAllByTestId(/^seclog-row-/).every((r) => /Failed|mismatch/i.test(r.textContent ?? ''))).toBe(true));
     await u.type(screen.getByTestId('seclog-q'), 'zzzz-no-match');
     expect(await screen.findByTestId('seclog-empty')).toBeInTheDocument();
@@ -301,7 +301,7 @@ describe('users: deactivate, delete, restore', () => {
     await u.click(await screen.findByTestId('user-delete-1305'));
     await reasonAndSave(u, 'user-act-dialog', 'Duplicate account');
     await waitFor(() => expect(screen.queryByTestId('user-row-1305')).toBeNull());
-    await u.selectOptions(screen.getByTestId('users-filter-status'), 'deleted');
+    await pickSelect(u, screen.getByTestId('users-filter-status'), 'deleted');
     const row = await screen.findByTestId('deleted-row-1305');
     expect(within(row).getByText('Duplicate account')).toBeInTheDocument();
     expect(screen.getByTestId('user-restore-9001')).toBeDisabled();
@@ -346,8 +346,8 @@ describe('delegation targets', () => {
     renderApp(<Delegation />);
     await u.click(await screen.findByTestId('deleg-new'));
     await u.click(screen.getByTestId('deleg-kind-role'));
-    await waitFor(() => expect(within(screen.getByTestId('deleg-target')).getAllByRole('option').length).toBeGreaterThan(2));
-    await u.selectOptions(screen.getByTestId('deleg-target'), within(screen.getByTestId('deleg-target')).getAllByRole('option')[1] as HTMLOptionElement);
+    await waitFor(async () => expect((await readSelectOptions(u, screen.getByTestId('deleg-target'))).length).toBeGreaterThan(2));
+    await pickSelect(u, screen.getByTestId('deleg-target'), 1);
     await u.click(screen.getByTestId('deleg-right-reassign'));
     await u.click(screen.getByTestId('deleg-regions-all'));
     await u.click(await screen.findByTestId('deleg-regions-1'));
@@ -366,8 +366,8 @@ describe('delegation targets', () => {
     await u.click(await screen.findByTestId('deleg-new'));
     expect(screen.queryByTestId('deleg-modules')).toBeNull();
     await u.click(screen.getByTestId('deleg-kind-role'));
-    await waitFor(() => expect(within(screen.getByTestId('deleg-target')).getAllByRole('option').length).toBeGreaterThan(2));
-    await u.selectOptions(screen.getByTestId('deleg-target'), within(screen.getByTestId('deleg-target')).getAllByRole('option')[1] as HTMLOptionElement);
+    await waitFor(async () => expect((await readSelectOptions(u, screen.getByTestId('deleg-target'))).length).toBeGreaterThan(2));
+    await pickSelect(u, screen.getByTestId('deleg-target'), 1);
     await u.click(screen.getByTestId('deleg-scope-full'));
     await u.click(await screen.findByTestId('deleg-module-sites'));
     await reasonAndSave(u, 'delegation-dialog', 'Cover for sites only');
@@ -407,7 +407,7 @@ describe('act on behalf', () => {
     await u.click(screen.getByTestId('cover-dialog-submit'));
     expect(await screen.findByTestId('cover-dialog-reason-error')).toBeInTheDocument();
     expect(hit).toBeNull();
-    await u.selectOptions(screen.getByTestId('cover-action'), 'reject');
+    await pickSelect(u, screen.getByTestId('cover-action'), 'reject');
     expect(screen.getByTestId('cover-dialog-submit')).toBeDisabled(); // reject needs a note
     await u.type(screen.getByTestId('cover-note'), 'Date is before the permit');
     await stepUpDone();
@@ -459,8 +459,10 @@ describe('SLA rule sets', () => {
     await reasonAndSave(u, 'sla-create-dialog', 'Tighten A2');
     expect(await screen.findByTestId('sla-editor-status')).toHaveTextContent('Draft');
     // The start event is a picker of the workflow's task, milestone and gate codes.
-    const start = (await screen.findByTestId('sla-start-A2')) as HTMLSelectElement;
-    await waitFor(() => expect(within(start).getAllByRole('group').map((g) => g.getAttribute('label'))).toEqual(['Tasks', 'Milestones', 'Gates']));
+    const start = await screen.findByTestId('sla-start-A2');
+    await u.click(start);
+    await waitFor(() => expect([...document.querySelectorAll('.ui-select-group-label')].map((g) => g.textContent)).toEqual(['Tasks', 'Milestones', 'Gates']));
+    await u.keyboard('{Escape}');
     await setNum(u, 'sla-min-D14', '9');
     expect(screen.getByTestId('sla-err-D14')).toHaveTextContent('minimum must not exceed');
     expect(screen.getByTestId('sla-save')).toBeDisabled();
@@ -514,7 +516,7 @@ describe('weight sets', () => {
     await signIn('pm'); await stepUpDone();
     const u = userEvent.setup();
     settings('weights');
-    await u.selectOptions(await screen.findByTestId('weights-code'), 'health_index');
+    await pickSelect(u, await screen.findByTestId('weights-code'), 'health_index');
     expect(await screen.findByTestId('weights-sum-activities')).toHaveTextContent('90%');
     expect(screen.getByTestId('weights-sum-activities')).toHaveAttribute('data-ok', 'false');
     expect(screen.getByTestId('weights-error-health_index')).toHaveTextContent('90%');
@@ -543,7 +545,7 @@ describe('weight sets', () => {
     const u = userEvent.setup();
     settings('weights');
     await u.click(await screen.findByTestId('weights-create-draft'));
-    expect(within(screen.getByTestId('weights-base')).getByText(/v2/)).toBeInTheDocument();
+    expect((await readSelectOptions(u, screen.getByTestId('weights-base'))).some((o) => /v2/.test(o.label))).toBe(true);
     await reasonAndSave(u, 'weights-create-dialog', 'Shift 1 point to CW');
     await setNum(u, 'weights-weight-a3', '6');
     expect(await screen.findByTestId('weights-sum-activities')).toHaveTextContent('101%');

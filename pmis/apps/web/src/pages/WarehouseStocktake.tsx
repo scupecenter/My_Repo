@@ -9,6 +9,7 @@ import { useCreateMovement, useStock } from '@/api/warehouse';
 import { useToast } from '@/components/Toast';
 import { hasGrant, isAdmin } from '@/lib/perm';
 import { registerErrorMessage } from '@/lib/registerErrors';
+import { Select } from '@/components/ui/Select';
 
 const rowKey = (s: StockLevel) => `${s.item_id}:${s.site_id ?? ''}`;
 
@@ -66,16 +67,17 @@ export function Stocktake() {
       <div className="flex flex-wrap items-center gap-2">
         <input className="input w-64" data-testid="wh-st-search" placeholder={t('wh.st_search')} value={q} onChange={(e) => setQ(e.target.value)} />
         {siteIds.length > 0 && (
-          <select className="input" aria-label={t('wh.st_scope')} data-testid="wh-st-scope" value={scope} onChange={(e) => { setScope(e.target.value); setCounts({}); }}>
+          <Select className="input" aria-label={t('wh.st_scope')} data-testid="wh-st-scope" value={scope} onChange={(e) => { setScope(e.target.value); setCounts({}); }}>
             <option value="">{t('wh.st_central')}</option>
             {siteIds.map((id) => <option key={id} value={id}>{siteNames.data?.get(id) ?? id.slice(0, 8)}</option>)}
-          </select>
+          </Select>
         )}
         <span className="chip bg-card text-ink" data-testid="wh-st-progress">{t('wh.st_progress', { counted: counted.length, total: scoped.length })}</span>
       </div>
       {list.isError && <p role="alert" className="text-lateInk">{t('wh.st_failed')}</p>}
       <div className="card overflow-x-auto p-0">
         <table className="w-full text-sm" data-testid="wh-st-table">
+          <caption className="sr-only">{t('wh.title')}</caption>
           <thead className="border-b border-line text-start text-mute">
             <tr><th className="p-2 text-start">{t('wh.code')}</th><th className="p-2 text-start">{t('wh.uom')}</th><th className="p-2 text-end">{t('wh.on_hand')}</th><th className="p-2 text-end">{t('wh.st_counted')}</th><th className="p-2 text-end">{t('wh.st_variance')}</th></tr>
           </thead>

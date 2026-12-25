@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { SYSTEM_IDENTIFIER } from '../src/settings/system-identifier';
+import { SYSTEM_IDENTIFIER } from '../src/common/system-identifier';
 
 /**
  * Owner decision 2026-12-16 (decision 341): the standard footer notice reads
@@ -14,10 +14,10 @@ const read = (p: string) => readFileSync(join(root, p), 'utf8');
 describe('internal code identifier single source', () => {
   it('is defined once in the canonical source, with a byte-identical web twin', () => {
     expect(SYSTEM_IDENTIFIER).toBe('Sham');
-    const source = read('apps/api/src/settings/system-identifier.ts');
+    const source = read('apps/api/src/common/system-identifier.ts');
     expect(read('packages/contracts/src/shared/system-identifier.ts')).toBe(source);
     const baseline = JSON.parse(read('tools/quality/architecture/baseline.json')) as { sharedTwins: Record<string, string> };
-    expect(baseline.sharedTwins['pmis/apps/api/src/settings/system-identifier.ts'])
+    expect(baseline.sharedTwins['pmis/apps/api/src/common/system-identifier.ts'])
       .toBe('pmis/packages/contracts/src/shared/system-identifier.ts');
   });
 
@@ -25,7 +25,7 @@ describe('internal code identifier single source', () => {
     for (const file of [
       'apps/api/src/settings/client-setup.service.ts',
       'apps/web/src/lib/systemFooter.ts',
-      'apps/web/src/mocks/handlers.settings.ts',
+      'apps/web/src/mocks/handlers.settings.state.ts', // the footer state split out of handlers.settings.ts
     ]) {
       const text = read(file);
       expect(text, file).toContain('SYSTEM_IDENTIFIER');

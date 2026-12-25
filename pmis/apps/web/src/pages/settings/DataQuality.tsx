@@ -8,7 +8,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
-import { Switch } from '@/components/ui';
+import { Switch, Select } from '@/components/ui';
 
 type Draft = Omit<DataQualityInput, 'reason'>;
 const cell = (v: unknown): string => (Array.isArray(v) ? v.join(', ') : v === null || v === undefined ? '' : String(v));
@@ -67,11 +67,11 @@ export function DataQualityScreen() {
         <div className="flex flex-wrap items-end gap-3">
           <h2 className="me-auto font-bold">{t('dq.report')}</h2>
           <label className="text-xs font-semibold text-mute">{t('dq.pick_check')}
-            <select className="input mt-1 block" data-testid="dq-check" value={check} onChange={(e) => setCheck(e.target.value)}>
-              <option value="">{t('dq.all_checks')}</option>{DQ_ALL_CHECKS.map((k) => <option key={k} value={k}>{t(`dq.check_${k}`)}</option>)}</select></label>
+            <Select className="input mt-1 block" data-testid="dq-check" value={check} onChange={(e) => setCheck(e.target.value)}>
+              <option value="">{t('dq.all_checks')}</option>{DQ_ALL_CHECKS.map((k) => <option key={k} value={k}>{t(`dq.check_${k}`)}</option>)}</Select></label>
           <label className="text-xs font-semibold text-mute">{t('dq.pick_region')}
-            <select className="input mt-1 block" data-testid="dq-region" value={region} onChange={(e) => setRegion(e.target.value)}>
-              <option value="">{t('dq.all_regions')}</option>{regs.map((r) => <option key={r.id} value={String(r.id)}>{i18n.language === 'ar' && r.name_ar ? r.name_ar : r.name_en}</option>)}</select></label>
+            <Select className="input mt-1 block" data-testid="dq-region" value={region} onChange={(e) => setRegion(e.target.value)}>
+              <option value="">{t('dq.all_regions')}</option>{regs.map((r) => <option key={r.id} value={String(r.id)}>{i18n.language === 'ar' && r.name_ar ? r.name_ar : r.name_en}</option>)}</Select></label>
         </div>
         {!cur.enabled ? <p className="text-sm text-mute" data-testid="dq-off">{t('dq.off')}</p>
           : !rep.data ? <QueryFallback queries={[rep]} testid="dq-report-loading" />
@@ -82,7 +82,8 @@ export function DataQualityScreen() {
               <AnomalyBadge check={c.check} anomalies={rep.data.anomalies ?? []} />
               <p className="text-xs text-mute">{t(`dq.check_${c.check}_help`)}</p>
               {c.count === 0 ? <p className="text-sm text-mute">{t('dq.clean')}</p> : (
-                <div className="overflow-x-auto"><table className="mt-1 w-full text-sm"><tbody>
+                <div className="overflow-x-auto"><table className="mt-1 w-full text-sm">
+  <caption className="sr-only">{t('dq.report')}</caption><tbody>
                   {c.rows.map((r, i) => (
                     <tr key={i} className="border-t border-line" data-testid={`dq-row-${c.check}`}>
                       {Object.entries(r).filter(([k]) => !k.endsWith('_id') || k === 'region_id').map(([k, val]) => <td key={k} className="p-1"><span className="text-xs text-mute">{k}</span> <span className="mono">{cell(val)}</span></td>)}
@@ -165,8 +166,8 @@ function TrendsSettings() {
       <div className="flex flex-wrap gap-3">
         <label className="block w-40 text-xs font-semibold text-mute">{t('dq.trends_warn_pct')}<input type="number" min={1} max={99} className="input mt-1 w-full" data-testid="dq-trends-warn" value={v.threshold_warn_pct} disabled={ro} onChange={(e) => patch({ threshold_warn_pct: Number(e.target.value) })} /></label>
         <label className="block w-40 text-xs font-semibold text-mute">{t('dq.trends_summary')}
-          <select className="input mt-1 block w-full" data-testid="dq-trends-summary" value={v.summary_frequency} disabled={ro} onChange={(e) => patch({ summary_frequency: e.target.value as 'daily' | 'weekly' })}>
-            <option value="daily">{t('dq.trends_summary_daily')}</option><option value="weekly">{t('dq.trends_summary_weekly')}</option></select></label>
+          <Select className="input mt-1 block w-full" data-testid="dq-trends-summary" value={v.summary_frequency} disabled={ro} onChange={(e) => patch({ summary_frequency: e.target.value as 'daily' | 'weekly' })}>
+            <option value="daily">{t('dq.trends_summary_daily')}</option><option value="weekly">{t('dq.trends_summary_weekly')}</option></Select></label>
         <label className="block w-40 text-xs font-semibold text-mute">{t('dq.trends_retention')}<input type="number" min={30} max={1825} className="input mt-1 w-full" data-testid="dq-trends-retention" value={v.snapshot_retention_days} disabled={ro} onChange={(e) => patch({ snapshot_retention_days: Number(e.target.value) })} /></label>
       </div>
       <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" data-testid="dq-trends-notify" checked={v.threshold_notify} disabled={ro} onChange={(e) => patch({ threshold_notify: e.target.checked })} />
@@ -342,12 +343,12 @@ function AnomalyList({ enabled }: { enabled: boolean }) {
       <div className="flex flex-wrap items-end gap-3">
         <h2 className="me-auto font-bold">{t('dq.anomaly_list_title')}</h2>
         <label className="text-xs font-semibold text-mute">{t('dq.anomaly_status')}
-          <select className="input mt-1 block" data-testid="dq-anomalies-status" value={status} onChange={(e) => setStatus(e.target.value)}>
+          <Select className="input mt-1 block" data-testid="dq-anomalies-status" value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="">{t('common.all')}</option>
             <option value="open">{t('dq.anomaly_status_open')}</option>
             <option value="acknowledged">{t('dq.anomaly_status_acknowledged')}</option>
             <option value="muted">{t('dq.anomaly_status_muted')}</option>
-          </select></label>
+          </Select></label>
       </div>
       {!enabled ? <p className="text-sm text-mute" data-testid="dq-anomalies-off">{t('dq.off')}</p>
         : !list.data ? <QueryFallback queries={[list]} testid="dq-anomalies-loading" />

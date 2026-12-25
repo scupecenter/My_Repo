@@ -6,10 +6,15 @@ import { describe, expect, it } from 'vitest';
 // (lib/unsavedGuard or useReportDirty in a drawer), or be listed here with the reason it needs none. A new screen with an unsaved draft fails this test until it
 // is wired or listed, so the guard cannot silently miss a screen.
 const EXCLUDED: Record<string, string> = {
+  'pages/Assignments.tsx': 'row selector for the edit-projects FormDialog, which guards its own typed input',
+  'pages/CommitteePolicyReport.tsx': 'row selector for a FormDialog; the review draft lives inside the dialog, which guards its own typed input',
+  'pages/ProjectLinks.tsx': 'row selector for FormDialogs (add, remove); the form drafts live inside the dialogs, which are guarded',
+  'pages/logs/JobRuns.tsx': 'durable job settings draft saved explicitly with a reason; defaults are one click away and nothing typed is long-lived',
   'pages/PerfSettings.tsx': 'performance settings draft saved explicitly with a reason and step-up; defaults are one click away and nothing typed is long-lived',
   // the edit state only selects the row whose edit dialog is open: the dialog is a FormDialog, which guards its own typed input
   'components/AnnotatePhoto.tsx': 'arrows and circles drawn on a photo in a short in-memory step with explicit Use and Cancel buttons; nothing typed, redrawn in seconds (follow-up if wanted)',
   'pages/settings/SiteMasterColumns.tsx': 'row selector for a FormDialog',
+  'components/SiteHub.tsx': 'single cell edit, commits on blur or change',
   'components/FieldRegistersPanel.tsx': 'the Field mode entry form: a short step on a narrow screen with explicit Queue and Cancel buttons; the entry is queued on the device, nothing is typed into a long-lived draft',
   'pages/Field.tsx': 'the Field mode register entry/edit form: a short step on a narrow screen with explicit Queue and Cancel buttons; the entry is queued on the device, nothing is typed into a long-lived draft',
   'pages/DailyPlan.tsx': 'row selector for a FormDialog',

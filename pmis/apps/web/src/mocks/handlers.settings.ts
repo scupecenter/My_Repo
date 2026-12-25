@@ -1,1493 +1,414 @@
-import type { FlowSettings } from '@/api/dashboardFlow';
 import { threadCfg } from './commentThreads';
-// MSW handlers for phase 3b: work calendar, rules, freeze, DLP, idle days, notification policy, log retention,
-// staff visibility, security log, integrity, online now. Synthetic data; validation mirrors the contract.
 import { isSafeTileTemplate } from '@/lib/tileMap';
 import { isFooterContactEmail } from '@/lib/systemFooter';
-import { DEFAULT_DISPLAY_NAME, SYSTEM_IDENTIFIER } from '@/lib/engines';
-import { sblock } from './signinBlock';
+/** SSO (migration 9632): single sign-on with Microsoft 365 / Entra ID, in memory, off by default. Secrets are write-only and never stored here. */
+export const sso: {
+  enabled: boolean; tenant_id: string; oidc_enabled: boolean; saml_enabled: boolean; jit_provision: boolean;
+  allowed_domains: string[]; oidc_client_id: string; oidc_scopes: string; client_secret_set: boolean;
+  saml_entity_id: string; saml_idp_sso_url: string; saml_idp_entity_id: string; saml_nameid_format: string; saml_idp_cert_set: boolean;
+  saml_available: boolean; saml_idp_metadata_url: string; saml_idp_metadata_xml_set: boolean; saml_acs_url: string;
+  saml_require_signed_assertions: boolean; saml_clock_skew_seconds: number; saml_email_attribute: string;
+  saml_display_name_attribute: string; saml_groups_attribute: string; saml_group_sync_enabled: boolean;
+  saml_group_mapping: Array<{ idp_group: string; local_group: string }>; saml_jit_enabled: boolean;
+  oidc_group_sync_enabled: boolean; oidc_group_mapping: Array<{ idp_group: string; local_group: string }>;
+  oidc_client_secret_expires_at: string; oidc_issuer_url: string; saml_idp_slo_url: string;
+  saml_jit_require_allowed_domain: boolean; saml_button_text_en: string; saml_button_text_ar: string;
+  ldap_enabled: boolean; ldap_url: string; ldap_start_tls: boolean; ldap_bind_dn: string; ldap_bind_password_set: boolean;
+  ldap_ca_certificate_set: boolean; ldap_ca_certificate_expires_at: string | null;
+  ldap_base_dn: string; ldap_user_filter: string; ldap_username_attribute: string; ldap_email_attribute: string;
+  ldap_display_name_attribute: string; ldap_group_base_dn: string; ldap_group_filter: string;
+  ldap_timeout_ms: number; ldap_tls_reject_unauthorized: boolean;
+  ldap_bind_mode: 'search' | 'direct'; ldap_direct_bind_dn: string;
+  ldap_group_sync_enabled: boolean; ldap_group_name_attribute: string;
+  enforce_sso: boolean; link_consent_required: boolean; scim_enabled: boolean;
+  is_set: boolean;
+  version: number; updated_at: string | null;
+  updated_by: { id: string; display_name: string; employee_id: string | null } | null;
+} = {
+  enabled: false, tenant_id: '', oidc_enabled: false, saml_enabled: false, jit_provision: false,
+  allowed_domains: [], oidc_client_id: '', oidc_scopes: 'openid profile email offline_access', client_secret_set: false,
+  saml_entity_id: '', saml_idp_sso_url: '', saml_idp_entity_id: '',
+  saml_nameid_format: 'urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress', saml_idp_cert_set: false,
+  saml_available: true, saml_idp_metadata_url: '', saml_idp_metadata_xml_set: false, saml_acs_url: '',
+  saml_require_signed_assertions: true, saml_clock_skew_seconds: 300, saml_email_attribute: 'email',
+  saml_display_name_attribute: 'displayName', saml_groups_attribute: 'groups', saml_group_sync_enabled: false,
+  saml_group_mapping: [], saml_jit_enabled: false, saml_jit_require_allowed_domain: true,
+  oidc_group_sync_enabled: false, oidc_group_mapping: [], oidc_client_secret_expires_at: '', oidc_issuer_url: '', saml_idp_slo_url: '',
+  saml_button_text_en: 'Sign in with SAML', saml_button_text_ar: 'تسجيل الدخول عبر SAML',
+  ldap_enabled: false, ldap_url: '', ldap_start_tls: true, ldap_bind_dn: '', ldap_bind_password_set: false, ldap_ca_certificate_set: false, ldap_ca_certificate_expires_at: null,
+  ldap_base_dn: '', ldap_user_filter: '(sAMAccountName={username})', ldap_username_attribute: 'sAMAccountName',
+  ldap_email_attribute: 'mail', ldap_display_name_attribute: 'displayName', ldap_group_base_dn: '',
+  ldap_group_filter: '(member={dn})', ldap_timeout_ms: 5000, ldap_tls_reject_unauthorized: true,
+  ldap_bind_mode: 'search', ldap_direct_bind_dn: '', ldap_group_sync_enabled: false, ldap_group_name_attribute: 'cn',
+  enforce_sso: false, link_consent_required: true, scim_enabled: false,
+  is_set: false,
+  version: 1, updated_at: null, updated_by: null,
+};
+/** The off-by-default SSO preset the delete returns to (nothing deleted revives). */
+const SSO_DEFAULTS = JSON.parse(JSON.stringify(sso)) as typeof sso;
+/** Identity completion (9633) mock state: SAML IdPs and link consent, in memory. */
+export const samlIdps: Array<Record<string, unknown> & { id: string; label: string; entity_id: string; enabled: boolean; version: number; button_text_en: string; button_text_ar: string }> = [];
+const ssoLinkAllowed = new Map<string, { oidc: boolean; saml: boolean; ldap: boolean }>();
+const ssoLinked = new Map<string, Array<{ provider: string; saml_idp_id: string | null; external_id: string }>>();
+const m365View = () => ({
+  config: {
+    enabled: sso.enabled, tenant_id: sso.tenant_id,
+    issuer_template: 'https://login.microsoftonline.com/{tenant}/v2.0',
+    oidc_enabled: sso.oidc_enabled, saml_enabled: sso.saml_enabled, scim_enabled: sso.scim_enabled,
+    jit_provision: sso.jit_provision, allowed_domains: sso.allowed_domains,
+  },
+  version: sso.version, updated_at: sso.updated_at, can_edit: true,
+});
 import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
-import type { ContractorRulesInput, Holiday, NotificationPolicyInput, SecurityLogEntry, SlaPublishPreview, SlaRuleSet, SlaTaskRule, TeamScopeMatch, TeamScopeMatchInput, TeamSpecialization, WeightSet } from '@/api/types';
+import type { ContractorRulesInput, Holiday, NotificationPolicyInput, SecurityLogEntry, SlaTaskRule, TeamScopeMatch, TeamScopeMatchInput } from '@/api/types';
 import { tripoliToday } from '@/lib/today';
-import { weightIssues } from '@/lib/weights';
-import { NAV_SIDE } from '@/lib/navLayout';
-import { accountKeyOf, capacityPlan, fieldFormRows, fieldForms, CARD_KEYS, cred, db, identity, loginBgSlots, loginPage, loginPagePublic, putUiAssetBytes, save, stepUpValid, uiAssetBytesOf, viewer, aiConfig, aiCalls, aiAskSessions, aiSemantic, aiSemanticState, aiVisual, aiVisualRows, type AiAskSessionRec, type FieldFormQcPointRec, type FieldFormRow } from './db';
-import { BRANDS, isBrand } from '@/lib/brands';
+import { sblock, accountKeyOf, capacityPlan, fieldFormRows, fieldForms, cred, db, identity, loginBgSlots, loginPage, loginPagePublic, putUiAssetBytes, save, stepUpValid, uiAssetBytesOf, viewer, aiConfig, aiCalls, aiAskSessions, aiSemantic, aiSemanticState, aiVisual, aiVisualRows, type AiAskSessionRec, type FieldFormQcPointRec, type FieldFormRow } from './db';
+import { isBrand } from '@/lib/brands';
 import { APPEARANCE_OPTIONS } from '../lib/appearance';
 import { guard, page, problem, stepUp } from './handlers';
-import { byId, staffRef, uid } from './ids';
+import { byId, uid } from './ids';
 import { STAFF } from './staff';
 import { SITE_COUNT, mapItem, siteIdOf, siteIndex, siteMeta } from './sites';
 import type { TableDisplaySetting } from '@/api/display';
-import { UI_FEATURES_SEED, type UiFeaturesSetting } from '@/api/uiFeatures';
-import { CONNECT_MOBILE_SEED, connectMobileValue, resolveConnectMobileSettings } from '@/api/connectMobile';
-import { CALENDAR_CODES, CATALOGUE, COMPLETENESS, MAIL_KIND_CATALOGUE, MISMATCH, initCfg, GATES, MILESTONES, OPEN_TASKS, SCENARIOS, START_EVENT_CODES, TASK_DEFS, type SlaSetRec, type WeightRec } from './settingsData';
+import { type UiFeaturesSetting } from '@/api/uiFeatures';
+import { connectMobileValue, resolveConnectMobileSettings } from '@/api/connectMobile';
+import { CATALOGUE, COMPLETENESS, MAIL_KIND_CATALOGUE, MISMATCH, GATES, MILESTONES, OPEN_TASKS, TASK_DEFS, type SlaSetRec, type WeightRec } from './settingsData';
+import type { SettingsSystem } from '@/api/settingsSystem';
 import { newDeviceState } from './newDevice';
 import { passkeyDto, passkeyState, type MockPasskey } from './passkeys';
+import {
+  settingsState,
+  B,
+  DdeState,
+  DDE,
+  TODAY,
+  C,
+  flowConfig,
+  TD,
+  UF,
+  pmoAllocSettings,
+  SM,
+  PTM,
+  CR,
+  PERF_DEFAULT,
+  ALERT_RULES,
+  AutomationFlowRow,
+  AUTOMATION_FLOWS,
+  AUTOMATION_CATALOGUE,
+  pmfSettingsView,
+  PmfSource,
+  PmfEntry,
+  pmfEntryStatus,
+  pmfRecon,
+  notificationIntelligence,
+  CF,
+  MEASURES,
+  scoreOf,
+  FL_RANGES,
+  flEnv,
+  SC_DEFAULTS,
+  SC_RUN,
+  scOut,
+  PERF_ROWS,
+  GRID_POWER_OPTICAL_FIBER_COUNTS,
+  validateContractorRules,
+  isAdmin,
+  targetPolicy,
+  targetPolicyView,
+  FieldFormsBody,
+  formKindOk,
+  QcKind,
+  qcQuality,
+  qcFailed,
+  buildQcPoints,
+  qcPointsOf,
+  qcStateOf,
+  needAdmin,
+  fields,
+  reasonErr,
+  tag,
+  SV_CATALOGUE,
+  svState,
+  svOut,
+  ver,
+  SC_SCOPES,
+  scRows,
+  regItems,
+  regBody,
+  scOwner,
+  PMO_TYPE_VALUES,
+  PmoType,
+  PMO_TYPE_GOV,
+  pmoTypeView,
+  ref,
+  me,
+  int,
+  headerAliases,
+  body,
+  slaOut,
+  slaSummary,
+  wOut,
+  canon,
+  wCanon,
+  dateErrs,
+  calEngine,
+  Cat,
+  validateScopeMatch,
+  matchRules,
+  validateSlaRules,
+  slaPreview,
+  WeightInput,
+  validateWeightInput,
+  weightErrors,
+  contrib,
+  progress,
+  CC,
+  AL,
+  MP,
+  MK,
+  locks,
+  OPS_CATALOGUE,
+  opsLimits,
+  opsView,
+  training,
+  trainingView,
+  whLots,
+  whLotsView,
+  locksView,
+  sblockView,
+  viewLog,
+  viewLogView,
+  secPages,
+  secPagesView,
+  emailIn,
+  emailInView,
+  emailInDrafts,
+  dlocks,
+  dlocksView,
+  support,
+  SupportGrant,
+  supportGrants,
+  SUPPORT_RIGHTS,
+  guestCfg,
+  GuestRow,
+  guestRows,
+  GUEST_MODULES,
+  guestView,
+  guestDto,
+  newDeviceView,
+  passkeyView,
+  supportView,
+  supportDto,
+  FIN_ROLES,
+  finReaders,
+  financeReadersView,
+  productName,
+  productNameView,
+  identityView,
+  clientBranding,
+  clientTrial,
+  trialDerived,
+  clientSetupView,
+  FOOTER_KEYS,
+  systemFooter,
+  systemFooterView,
+  CARD_FIELDS,
+  loginPageView,
+  NL,
+  navView,
+  cleanNavLayout,
+  IM,
+  TN,
+  tplNoticeView,
+  importsView,
+  MERGE,
+  mergeView,
+  MATCH,
+  EXCEL_SEC,
+  excelSecView,
+  matchView,
+  policyView,
+  confirmation,
+  summary,
+  changed,
+  validatePolicy,
+  CwItem,
+  dashView,
+  snapView,
+  tabView,
+  cxView,
+  RAG_CAT,
+  mpProjects,
+  mpView,
+  mpDirectory,
+  ragView,
+  RAG2_CAT,
+  rag2View,
+  fcView,
+  WdmRow,
+  WxCfg,
+  wxDays,
+  csView,
+  askPublic,
+  askView,
+  fmView,
+  portfolioSettingsView,
+  exceptionSettingsView,
+  insightView,
+  insightGate,
+  PMO_ROLLUP,
+  PMO_PORTFOLIOS_ROLLUP,
+  bandsView,
+  inView,
+  ObDest,
+  obView,
+  chView,
+  MockGoal,
+  goalsView,
+  goalsProgress,
+  SLA_TASKS,
+  slaCounts,
+  BIN,
+  MATRIX_COVERAGE,
+  MockPm,
+  pmView,
+  DR,
+  dupRowsView,
+  tokCfg,
+  TOKEN_SCOPES,
+  TokRow,
+  tokRows,
+  tokView,
+  tokDto,
+  BI,
+  BI_DATASETS,
+  MaskedField,
+  MASK,
+  maskView,
+  biView,
+  BIO,
+  biOdataView,
+  coverageDoors,
+  coverageView,
+  MpaReq,
+  MpaRel,
+  mpaCompat,
+  mpaRelView,
+  mpaMe,
+  mpaExpire,
+  PmoPathFlowRow,
+  PP,
+  ppTicks,
+  ppFlows,
+  ppKinds,
+  ppGovernance,
+  ppAreas,
+  PmoMockConnector,
+  pmoConnectors,
+  pmoConnectorView,
+  pmoConnectorsView,
+  PMO_WIRING_MODULES,
+  PMO_WIRING_LINKS,
+  pmoWiringChecks,
+  pmoWiringView,
+  pmoErrorStatesView,
+  PmoBaselineVersionRow,
+  PmoFinancialPeriodRow,
+  PmoScenarioRefRow,
+  PmoScenarioRow,
+  PmoPersonRateRow,
+  PmoCostMatchRow,
+  PB,
+  pbCounters,
+  pbStatus,
+  savedAiAnswers,
+  PF,
+  apiPerfState,
+  apiPerfView,
+  SalesReadinessRun,
+  SalesReadinessStep,
+  SalesReadinessBackupRow,
+  SalesReadinessRestoreRow,
+  SalesReadinessSlaHours,
+  SalesReadinessCaseRow,
+  SR,
+  srStatus,
+  setORCHESTRATION,
+  setGOVERNANCE,
+  setPmfSettings,
+  setPmfSources,
+  setPmfRates,
+  setPmfClasses,
+  setPmfEntries,
+  setFbud,
+  setPerf,
+  setMapGoogleKey,
+  setMapGoogleKeyVersion,
+  setPC,
+  setScoreCfg,
+  setScoreAdj,
+  setCustomF,
+  setFrozen,
+  setEnginesState,
+  setFlState,
+  setCmPushKeys,
+  setMcState,
+  setScState,
+  setPmoTypeState,
+  setPmoLimitsState,
+  setReminderDays,
+  setSecPagesBy,
+  setDashState,
+  setCwState,
+  setFileSources,
+  setLinkTypes,
+  setEntityKinds,
+  setSnapState,
+  setTabState,
+  setCxState,
+  setRagState,
+  setMultiProject,
+  setPortfolioState,
+  setRag2State,
+  setFcState,
+  setWdmState,
+  setWxState,
+  setCsState,
+  setFmState,
+  setExceptionState,
+  setInsightState,
+  setBandsState,
+  setShwState,
+  setInState,
+  setObState,
+  setChState,
+  setGoalsState,
+  setPmState,
+  setMpaSettings,
+  setCmState,
+  setAskState,
+} from './handlers.settings.state';
+export { cleanNavLayout, customWidgetItems, flowConfig, getUiFeaturesSection, outboundRecipientChannels, resetMarketplaceApprovalsMock, resetRegItems, resolveSpec, validateContractorRules, validatePolicy, validateScopeMatch, whLotsEnabled } from './handlers.settings.state';
 
-const B = API_BASE;
-// 9886: the due-date overdue escalation policy (off by default; email/push stay off)
-interface DdeState { enabled: boolean; overdue_days: number[]; escalate_after_days: number; quiet_start: number; quiet_end: number; channels: { in_app: boolean; email: boolean; push: boolean }; version: number }
-const DDE = (): DdeState => { const c = C() as ReturnType<typeof C> & { dueDateEscalation?: DdeState }; return (c.dueDateEscalation ??= { enabled: false, overdue_days: [1, 3, 7], escalate_after_days: 3, quiet_start: 22, quiet_end: 7, channels: { in_app: true, email: false, push: false }, version: 0 }); };
-const TODAY = '2026-10-25';
-const C = () => db().cfg;
-export const flowConfig = (): FlowSettings => { const c = C() as ReturnType<typeof C> & { flow?: FlowSettings }; return c.flow ??= { enabled: true, weeks: 12, task_series: true, version: 0 }; };
+/** SSO (migration 9632): the read view of the SSO settings; the callback paths are fixed, the full redirect URIs need the app URL (null in the mock). */
+const ssoView = () => ({ ...sso, saml_available: true,
+  callback_paths: { oidc: '/api/v1/auth/sso/oidc/callback', saml_acs: '/api/v1/auth/sso/saml/acs', saml_metadata: '/api/v1/auth/sso/saml/metadata', saml_login: '/api/v1/auth/sso/saml/sign-in', saml_logout: '/api/v1/auth/sso/saml/sign-out', scim_users: '/api/v1/scim/v2/Users', scim_groups: '/api/v1/scim/v2/Groups', ldap_login: '/api/v1/auth/sso/ldap/sign-in', oidc_logout: '/api/v1/auth/sso/oidc/sign-out', saml_slo: '/api/v1/auth/sso/saml/slo' },
+  scim: { enabled: false, has_token: false }, redirect_uris: null, can_edit: isAdmin() });
+/** DIRECT-ACT-48: the PMO export settings with the PDF engine activation, kept like the API door. */
+let pmoExportState = { default_format: 'pdf', pdf_orientation: 'portrait', site_row_cap: 1500, bulk_max_sites: 50, include_cover: true, notify_on_done: false, pdf_engine_enabled: true, pdf_chromium_path: null as string | null, pdf_no_sandbox: false, updated_at: null as string | null, updated_by: null as { id: string; display_name: string; employee_id: string | null } | null, version: 1, can_edit: true };
+const pmoExportView = () => ({ ...pmoExportState });
+/** 0.15.10182 (migration 10182): the settings of the Settings; the seed until an admin saves. */
+const sysStore: SettingsSystem = { notify: { enabled: false, channel: 'in_app', sensitive: ['security', 'identity', 'mail-policy', 'retention', 'pmo'] }, version: 1 };
+const SYS = () => sysStore;
 
-/** W8 (0.15.64): the defaults of the Display menu, the seed look until an admin saves them. */
-const TD = () => (C().tableDisplay ??= { defaults: { size: 'md', align: 'start', density: 'comfortable', wrap: false, zebra: true, groupbar: true, select_all_max: 2000, rangeedit: true }, version: 0 } as TableDisplaySetting);
-/** 0.15.102: the interface features, the seed until an admin saves them. */
-/** One saved ui.features section (for the handlers of other screens that read a setting). */
-export const getUiFeaturesSection = (name: string): unknown => (UF().sections as unknown as Record<string, unknown>)[name];
-const UF = () => (C().uiFeatures ??= { sections: structuredClone(UI_FEATURES_SEED), version: 0 } as UiFeaturesSetting);
-/** 0.15.9669 (migration 9669): the PMO allocation settings (the PMO type is a setting; it gates no feature). */
-const pmoAllocSettings = { pmo_type: null as string | null, default_mode: 'hours', default_weekly_hours: 40, over_allocation_pct: 100, request_ttl_days: 7, simulation_weeks: 8, notify_decisions: false, reallocation_enabled: false, reallocation_go_live_weight: 60, reallocation_capacity_weight: 40, reallocation_min_score: 50, reallocation_horizon_weeks: 8, qualification_guard_enabled: false, qualification_warn_only: false, qualification_mode: 'off', qualification_min_levels: {} as Record<string, string>, qualification_proof_required_skills: [] as string[], qualification_certificate_codes: {} as Record<string, string>, critical_skill_codes: [] as string[], critical_skill_requirements: [] as { skill_code: string; min_level?: string | null; mandatory_certificate?: boolean; certificate_code?: string | null; require_evidence?: boolean; require_expiry?: boolean }[], qualification_warn_days: 30, qualification_waiver_enabled: true, qualification_waiver_max_days: 366, qualification_notify_enabled: false, initiation_ai_draft_enabled: false, version: 1, updated_at: null as string | null, updated_by: null as { id: string; display_name: string; employee_id: string | null } | null };
-/** A mock store saved before 0.9.1 has no match table, one saved before 0.12.9 no catalogue: start it from the seed. */
-const SM = () => (C().scopeMatch?.catalogue ? C().scopeMatch : (C().scopeMatch = initCfg().scopeMatch));
-interface PtmState { map: { source: string; party_type: string }[]; party_types: string[]; company_types: string[]; version: number; can_edit: boolean }
-const PTM = (): PtmState => { const c = C() as ReturnType<typeof C> & { partyTypeMap?: PtmState }; return (c.partyTypeMap ??= { map: [{ source: 'cwcontractor', party_type: 'cw_contractor' }, { source: 'tevendor', party_type: 'te_vendor' }, { source: 'grid_power', party_type: 'grid_power' }, { source: 'grid_powercontractor', party_type: 'grid_power' }, { source: 'optical_fiber', party_type: 'optical_fiber' }, { source: 'supplier', party_type: 'supplier' }, { source: 'landlord', party_type: 'landlord' }, { source: 'other', party_type: 'other' }], party_types: ['cw_contractor', 'te_vendor', 'grid_power', 'optical_fiber', 'supplier', 'landlord', 'other'], company_types: ['CW Contractor', 'TE Vendor', 'Grid power Contractor', 'Dismantle Contractor', 'In-House', 'Other'], version: 8, can_edit: isAdmin() }); };
-const CR = () => (C().contractorRules ??= initCfg().contractorRules);
-/** Contractor performance (contract 0.15.89): demo thresholds, kept in memory; the report is computed from them in the mock like the API does. */
-const PERF_DEFAULT = { min_sample: 3, snag_overdue_pct: { amber: 10, red: 25 }, snag_return_pct: { amber: 20, red: 40 }, quality_fail_pct: { amber: 10, red: 20 }, contract_expiry_days: { amber: 60, red: 15 } };
-interface AlertRuleRow {
-  id: string; code: string; kind: 'weekly_status_missing' | 'record_idle' | 'task_overdue' | 'kpi_threshold' | 'advance_unsettled' | 'invoice_due_soon' | 'link_orphans' | 'sla_breach' | 'link_empty' | 'dlp_ending' | 'result_failed' | 'date_approaching' | 'stock_below_reorder' | 'region_progress_drop' | 'stuck_site' | 'contractor_rejection_spike' | 'link_conflict' | 'company_doc_expiry'; params: Record<string, unknown>; audience: Record<string, unknown>;
-  title_en: string; title_ar: string; body_en: string; body_ar: string; link: string | null; enabled: boolean; locked: boolean; version: number;
-  created_at: string; updated_at: string;
-}
-const ALERT_RULES: AlertRuleRow[] = [
-  {
-    id: '00000000-0000-4000-8000-000000000001', code: 'weekly-status-missing', kind: 'weekly_status_missing', params: {}, audience: { type: 'system_admin' },
-    title_en: 'Weekly status missing: {{region}}', title_ar: 'تحديث أسبوعي مفقود: {{region}}',
-    body_en: 'No Weekly status update was filed for {{region}} this working week.', body_ar: 'لم يُقدَّم تحديث الحالة الأسبوعي لمنطقة {{region}} هذا الأسبوع.',
-    link: '/project-status', enabled: true, locked: false, version: 1, created_at: '2026-11-27T00:00:00.000Z', updated_at: '2026-11-27T00:00:00.000Z',
-  },
-];
+// C2-9: the settings sidebar state of the signed-in user (mock of GET/PUT /settings/ui-prefs).
+let settingsSidebarState: { settings_sidebar: Record<string, unknown>; version: number } = { settings_sidebar: {}, version: 1 };
 
-/** Automation rules (I-1 stage 1, contract 0.15.4297, migration 4297): trigger + conditions + actions, kept in memory like ALERT_RULES. */
-interface AutomationFlowRow {
-  id: string; code: string; name_en: string; name_ar: string; trigger: Record<string, unknown>; conditions: Record<string, unknown> | null;
-  actions: Record<string, unknown>[]; enabled: boolean; version: number; created_at: string; updated_at: string;
-}
-const AUTOMATION_FLOWS: AutomationFlowRow[] = [
-  {
-    id: '00000000-0000-4000-8000-000000000002', code: 'issue-approved-notify', name_en: 'Issue approved', name_ar: 'اعتماد مشكلة',
-    trigger: { kind: 'state_changed', register_key: 'issues', to: ['approved'] }, conditions: null,
-    actions: [{ type: 'notify', audience: { type: 'system_admin' }, title_en: 'Issue approved: {{record}}', title_ar: 'تم اعتماد مشكلة: {{record}}', body_en: '{{record}} was approved.', body_ar: 'تم اعتماد {{record}}.' }],
-    enabled: false, version: 1, created_at: '2026-12-07T00:00:00.000Z', updated_at: '2026-12-07T00:00:00.000Z',
-  },
-];
-let ORCHESTRATION = { enabled: false, assign: false, transition: false, create: false, fill: false, comment: false, escalate: false, email: false, webhook: false, event_intake: false, outbox: false, outbox_max_attempts: 5, outbox_retry_minutes: 15, outbox_batch: 100, version: 0 };
-let GOVERNANCE = {
-  enabled: false, notify_admins: true, max_actions_per_run: 100, version: 0,
-  approval: { enabled: false, escalate_after_days: 3, auto_approve_after_days: 0, allow_final: false, registers: [] as string[], max_level: 9, exclude_returned: true, notify_ball_holder: true, max_per_run: 50 },
-  duplicate: { enabled: false, min_confidence: 100, party_types: [] as string[], max_per_run: 20 },
-  data_quality: { enabled: false, registers: [] as string[], states: ['entry', 'in_review'] as string[], trim: true, collapse_spaces: true, empty_to_null: true, lower_email: true, max_per_run: 100 },
-  quarantine: { enabled: false, min_age_hours: 24, profiles: [] as string[], allow_skipped: false, max_per_run: 100 },
-  permission: { enabled: false, renew_within_days: 7, extend_days: 30, max_renewals: 3, include_assignments: true, include_delegations: true, exclude_system_admins: true, max_per_run: 100 },
-  recent_runs: [] as unknown[], doors: { contractor_merge: false, attachment_status: false, attachments_table: false },
-};
-const AUTOMATION_CATALOGUE = {
-  triggers: [{ kind: 'state_changed', params: ['register_key', 'to'] }, { kind: 'date_reached', params: ['register_key', 'date_field', 'days_before', 'days_after'] }, { kind: 'record_idle', params: ['register_key', 'state', 'days'] }, { kind: 'weekly_status_missing', params: [] }, { kind: 'pmo_event', params: ['event'] }, { kind: 'engine_event', params: ['source', 'event'] }, { kind: 'record_event', params: ['register_key', 'event', 'field'] }, { kind: 'scheduled', params: ['every_hours'] }],
-  pmo_events: ['gate_decided', 'demand_accepted'],
-  record_events: ['created', 'updated', 'field_changed'],
-  engine_sources: ['pmo', 'approval', 'task', 'register', 'finance', 'integration', 'notification', 'report', 'document', 'calendar'],
-  states: ['submitted', 'in_review', 'approved', 'returned'],
-  record_states: ['entry', 'in_review', 'in_approval', 'approved'],
-  audiences: ['system_admin', 'module', 'group', 'role', 'ball_holder', 'explicit'],
-  action_types: ['notify', 'escalate', 'email', 'webhook', 'assign', 'transition', 'create', 'fill', 'comment', 'link_proposal', 'pm_draft'],
-  registers: [{ register_key: 'issues', name_en: 'Issue Log', name_ar: 'سجل البلاغات', module_key: 'sites' }],
-  date_fields: [{ register_key: 'issues', code: 'target_date', label_en: 'Target Date', label_ar: 'التاريخ المستهدف' }],
-  groups: [{ id: '00000000-0000-4000-8000-000000000003', name: 'Site managers' }],
-  roles: [{ code: 'site_manager', name_en: 'Site Manager' }],
-  schedules: [{ id: '00000000-0000-4000-8000-000000000004', name_en: 'Weekly site check', name_ar: 'الفحص الأسبوعي للموقع', register_key: 'issues', active: true }],
-  fields: [{ register_key: 'issues', code: 'priority', label_en: 'Priority', label_ar: 'الأولوية' }],
-  users: [{ id: '00000000-0000-4000-8000-000000000007', name: 'Site Manager' }],
-  modules: [{ key: 'sites', name_en: 'Sites' }],
-};
-/** PMO-07 (0.15.9613, migration 9613): PMO finance — funding, FX rates, cost classes, ledger (in-memory; disbursement sums are same-currency only; the mock entry status ignores the tolerance). */
-let pmfSettings: { base_currency: string; match_tolerance_pct: number; require_invoice_match: boolean; version: number } = { base_currency: 'LYD', match_tolerance_pct: 5, require_invoice_match: true, version: 1 };
-const pmfSettingsView = () => ({ base_currency: pmfSettings.base_currency, match_tolerance_pct: pmfSettings.match_tolerance_pct, require_invoice_match: pmfSettings.require_invoice_match, pmo_type: 'controlling', updated_at: null, updated_by: null, version: pmfSettings.version, can_edit: isAdmin() });
-type PmfSource = { id: string; name: string; funder_party_id: string | null; funder_name: string | null; site_id: string | null; site_code: string | null; site_name: string | null; contract_ref: string | null; currency: string; committed_amount: number; committed_base: number | null; disbursed: number | null; disbursed_base: number | null; remaining: number | null; remaining_base: number | null; rates_missing: boolean; disbursements: number; status: 'active' | 'closed'; notes: string | null; created_at: string; updated_at: string };
-let pmfSources: PmfSource[] = [];
-let pmfRates: { id: string; from_currency: string; to_currency: string; rate: number; effective_date: string; source: string | null; created_at: string }[] = [];
-let pmfClasses: { scope: 'site' | 'party'; ref: string; cost_class: 'capex' | 'opex'; updated_at: string; updated_by: null }[] = [];
-type PmfMatch = { id: string; invoice_entity_id: string; matched_amount: number; currency: string; note: string | null; created_at: string };
-type PmfEntry = { id: string; source: 'invoice' | 'advance' | 'manual'; entry_ref: string; entry_date: string; amount: number; currency: string; description: string | null; matched_total: number; matched_count: number; status: 'matched' | 'partial' | 'unmatched'; matches: PmfMatch[]; created_at: string };
-let pmfEntries: PmfEntry[] = [];
-const pmfEntryStatus = (e: PmfEntry): PmfEntry['status'] => (e.matched_total === 0 ? 'unmatched' : Math.abs(e.matched_total) >= Math.abs(e.amount) ? 'matched' : 'partial');
-const pmfRecon = () => {
-  const by: Record<string, { currency: string; entries: number; matched: number; partial: number; unmatched: number; total_amount: number; matched_amount: number; unmatched_amount: number }> = {};
-  for (const e of pmfEntries) {
-    const r = (by[e.currency] ??= { currency: e.currency, entries: 0, matched: 0, partial: 0, unmatched: 0, total_amount: 0, matched_amount: 0, unmatched_amount: 0 });
-    r.entries += 1; r[e.status] += 1; r.total_amount += e.amount; r.matched_amount += e.matched_total; r.unmatched_amount += e.amount - e.matched_total;
-  }
-  const totals = { entries: pmfEntries.length, matched: pmfEntries.filter((e) => e.status === 'matched').length, partial: pmfEntries.filter((e) => e.status === 'partial').length, unmatched: pmfEntries.filter((e) => e.status === 'unmatched').length };
-  return { available: true, as_of: null, base_currency: pmfSettings.base_currency, match_tolerance_pct: pmfSettings.match_tolerance_pct, require_invoice_match: pmfSettings.require_invoice_match, by_currency: Object.values(by), totals, unmatched_entries: pmfEntries.filter((e) => e.status === 'unmatched').slice(0, 50).map((e) => ({ id: e.id, entry_ref: e.entry_ref, entry_date: e.entry_date, amount: e.amount, currency: e.currency })) };
-};
-let fbud: { budgets: { currency: string; lines: { scope: 'site' | 'party'; ref: string; planned: number; note?: string }[] }; version: number } = { budgets: { currency: 'LYD', lines: [] }, version: 1 };
-let perf = { thresholds: structuredClone(PERF_DEFAULT), version: 1 };
-/** 0.15.9635 (migration 9635): whether a Google Maps API key is stored (the key itself is never kept here, only the flag). */
-let mapGoogleKey = false;
-let mapGoogleKeyVersion = 0;
-const notificationIntelligence = { enabled: false, fatigue_cap_per_day: 50, collapse_window_minutes: 60, urgent_score_floor: 80, kind_weights: { security_alert: 90, approval_due: 70, task_rejected: 60, no_holder: 65, sla_negative_duration: 75 } as Record<string, number>, role_weights: { admin: 5, member: 0 } as Record<string, number>, deadline_window_hours: 72, deadline_boost: 20, fatigue_cap_by_role: {} as Record<string, number>, smart_send_time_enabled: false, quiet_start_hour: 22, quiet_end_hour: 7, send_step_minutes: 30, max_defer_hours: 12, conflict_notify_owner: false, conflict_dedupe_window_hours: 24, version: 1, updated_at: null as string | null };
-let PC = { enabled: false, version: 1, updated_at: null as string | null, updated_by: null as { id: string; display_name: string; employee_id: string | null } | null };
-let scoreCfg = { weights: { schedule: 25, quality: 25, snags: 10, delays: 10, cost_of_delay: 10, completed_work: 10, compliance: 5, responsiveness: 5 } as Record<string, number>, adjust_bound: 10 as number, delay_ceiling: 30, grace_days: 7, cost_ceiling_pct: 10, version: 1 };
-let scoreAdj: { points: number; reason: string } | null = null;
-// K8 custom factors and K7 frozen months (migrations 1180, 1181)
-interface CF { code: string; label_en: string; label_ar: string; measure: string; good: number; bad: number; weight: number; party_types: string[]; enabled: boolean }
-const MEASURES = ['snags_overdue_pct', 'snags_returned_pct', 'quality_fail_pct', 'orders_open_pct', 'tasks_late_pct', 'late_days', 'issue_delay_days', 'sites_started_in_time_pct', 'avg_days_access_to_start', 'avg_days_assigned_to_access'];
-let customF: { factors: CF[]; version: number } = { factors: [], version: 1 };
-let frozen: { period: string; total: number; rank: number; rank_of: number }[] = [{ period: '2026-10', total: 70, rank: 1, rank_of: 1 }];
-const scoreOf = () => {
-  const values: Record<string, number | null> = { schedule: 80, quality: 90, snags: 100, delays: 80, cost_of_delay: null, completed_work: 100, compliance: 100, responsiveness: 75 };
-  const used = Object.entries(values).filter(([, x]) => x !== null);
-  const sum = used.reduce((a, [k]) => a + (scoreCfg.weights[k] ?? 0), 0);
-  const base = Math.round(used.reduce((a, [k, x]) => a + (x as number) * (scoreCfg.weights[k] ?? 0), 0) / sum);
-  return {
-    party_id: '11111111-1111-4111-8111-111111111101', name: 'Delta Build', total: Math.max(0, Math.min(100, base + (scoreAdj?.points ?? 0))), base, manual: !!scoreAdj, adjustment: scoreAdj,
-    factors: [...(Object.entries(values).map(([factor, value]) => ({ factor, weight: scoreCfg.weights[factor] ?? 0, value, source: value === null ? 'none' : 'computed', used_weight: value === null ? 0 : Math.round(((scoreCfg.weights[factor] ?? 0) * 1000) / sum) / 10 }))), ...customF.factors.filter((c) => c.enabled).map((c) => ({ factor: c.code, weight: c.weight, value: 60, source: 'custom', used_weight: c.weight, label_en: c.label_en, label_ar: c.label_ar }))],
-    flow: { tasks: 10, late_tasks: 2, late_days: 6, sites: 4, started_in_time: 3, avg_days_access_to_start: 4.5, avg_days_assigned_to_access: 9, po_value: null, rate_per_day: null, currency: null, delay_cost: null },
-  };
-};
-/** The files and exports limits (contract 0.15.2771): the setting files.limits; the defaults are the former code values. */
-const FL_RANGES = { company_file_max_mb: { default: 25, min: 1, max: 200 }, media_export_max_items: { default: 1000, min: 10, max: 5000 }, presence_minutes: { default: 5, min: 1, max: 60 }, finance_scan_max_rows: { default: 200, min: 50, max: 5000 } };
-let enginesState = { import: { enabled: true, paste_max_rows: 5000, inbox_enabled: true }, export: { enabled: true, notify_on_done: true, retention_days: 7 }, templates: { enabled: true, render_preview: true, sanitize_html: true }, version: 0, can_edit: true };
-let flState = { company_file_max_mb: 25, media_export_max_items: 1000, presence_minutes: 5, finance_scan_max_rows: 200, version: 0, updated_at: null as string | null, updated_by: null };
-let cmPushKeys = { apns_configured: false, fcm_configured: false, apns_env_configured: false, fcm_env_configured: false, updated_at: null as string | null, can_edit: true }; // 9732 push keys, write-only
-let cmState = { ...structuredClone(CONNECT_MOBILE_SEED), kill_switch: false, offline_enabled: true, offline_conflict_rule: { rule: 'manual_review', autoResolve: false, keepBothVersions: true, notifyOnConflict: true }, bearer_write_enabled: false, max_devices_per_user: 3, push_enabled: true, push_bundle_id: 'app.sham.connect', push_apns_enabled: false, push_fcm_enabled: false, push_apns_sandbox: false, push_apns_team_id: '', push_apns_key_id: '', push_fcm_project_id: '', version: 0, updated_at: null as string | null, updated_by: null as { id: string; display_name: string; employee_id: string | null } | null }; // 9732 Connect Mobile full contract
-let mcState = { enabled: false, version: 0, updated_at: null as string | null, updated_by: null as unknown };
-const flEnv = [{ key: 'SHAM_IMPORT_MAX_BYTES', value: 5242880, source: 'default' }, { key: 'SHAM_IMPORT_MAX_UNCOMPRESSED_BYTES', value: 52428800, source: 'default' }, { key: 'SHAM_IMPORT_MAX_ROWS', value: 2000, source: 'default' }];
-
-/** The schedules (contract 0.15.2772): the setting jobs.hours; the defaults are the former code hours. */
-const SC_DEFAULTS = { daily: 2, storage_purge: 3, malware_rescan: 4, integrity: 3 };
-const SC_RUN = ['daily', 'notification_policy', 'storage_purge', 'malware_rescan', 'integrity'];
-let scState = { ...SC_DEFAULTS, version: 0, updated_at: null as string | null, updated_by: null };
-const scOut = () => ({ ...scState, defaults: SC_DEFAULTS, run_now: SC_RUN, enabled: true });
-
-const PERF_ROWS = [
-  { party_id: '11111111-1111-4111-8111-111111111101', name: 'Delta Build', type: 'cw_contractor', delay_days: 42, issues_total: 5, issues_open: 2,
-    snags: { total: 10, open: 4, overdue: 3, overdue_pct: 30, overdue_level: 'red' as const, returned: 2, returned_pct: 20, returned_level: 'amber' as const },
-    quality: { total: 8, failed: 1, fail_pct: 12.5, fail_level: 'amber' as const }, orders: { total: 6, open: 3 },
-    contract: { active: 1, end_date: '2027-01-10', days_left: 45, level: 'amber' as const }, level: 'red' as const },
-  { party_id: '11111111-1111-4111-8111-111111111102', name: 'Omega Works', type: 'cw_contractor', delay_days: 0, issues_total: 1, issues_open: 0,
-    snags: { total: 2, open: 0, overdue: 0, overdue_pct: 0, overdue_level: 'insufficient' as const, returned: 0, returned_pct: 0, returned_level: 'insufficient' as const },
-    quality: { total: 0, failed: 0, fail_pct: null, fail_level: 'insufficient' as const }, orders: { total: 1, open: 0 },
-    contract: { active: 1, end_date: '2027-09-01', days_left: 279, level: 'ok' as const }, level: 'ok' as const },
-];
-
-/** GET /reports/grid-power-optical-fiber-counts (contract 0.15.84): demo numbers only. */
-const GRID_POWER_OPTICAL_FIBER_COUNTS = {
-  as_of: '2026-11-26T12:00:00.000Z',
-  grid_power: { total: 5, with_pr_no: 3, with_request_date: 4, by_state: [{ state: 'approved', count: 3 }, { state: 'entry', count: 2 }] },
-  optical_fiber: { total: 4, linked_to_procurement: 2, not_linked: 2, by_state: [{ state: 'approved', count: 2 }, { state: 'entry', count: 2 }] },
-  procurement: { total: 6, by_scope_state: [{ scope: 'CW', state: 'approved', count: 3 }, { scope: 'OPTICAL_FIBER', state: 'approved', count: 2 }, { scope: null, state: 'entry', count: 1 }] },
-  sites: { with_grid_power_scope: 5, with_optical_fiber_scope: 4 },
-};
-
-/** The field rules of PUT /settings/contractor-rules (admin_save_contractor_rules of migration 0061). Exported for unit tests. */
-export function validateContractorRules(b: Record<string, unknown>) {
-  const errs: { path: string; code: string }[] = [];
-  const LISTS = ['recipient_roles', 'cw_delivery_scopes', 'internal_team_types', 'closed_order_statuses'];
-  for (const k of Object.keys(b)) if (![...LISTS, 'safety_cert_lead_days', 'reason'].includes(k)) errs.push({ path: `/${k}`, code: 'unknown_key' });
-  if (!int(b.safety_cert_lead_days, 0, 365)) errs.push({ path: '/safety_cert_lead_days', code: 'out_of_range' });
-  for (const k of LISTS) {
-    const v = b[k];
-    if (!Array.isArray(v) || v.length > 30 || v.some((x) => typeof x !== 'string' || !x.trim() || x.length > 60)) errs.push({ path: `/${k}`, code: 'invalid' });
-  }
-  const scopes = new Set(SM().scopes.map((s) => s.scope));
-  if (Array.isArray(b.cw_delivery_scopes) && (b.cw_delivery_scopes as string[]).some((s) => !scopes.has(String(s).trim()))) errs.push({ path: '/cw_delivery_scopes', code: 'unknown_scope' });
-  return errs;
-}
-const isAdmin = () => viewer()?.key === 'pm';
-const targetPolicy: { manual_override: boolean; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
-  { manual_override: false, version: 1, updated_at: null, updated_by: null };
-const targetPolicyView = () => ({ ...targetPolicy, can_edit: isAdmin() });
-type FieldFormsBody = { code: string; name_en: string; name_ar: string; enabled: boolean; signature: boolean; quality?: Record<string, unknown>; fields: { key: string; label_en: string; label_ar: string; type: string; required: boolean; options: string[]; photo?: string; qc?: { kind: string; severity: string; on_fail: string; blocking: boolean; optional?: boolean; measurement?: { unit: string; min?: number | null; max?: number | null; required: boolean } | null; comment_required_on_fail?: boolean; snag_type_code?: string; snag_scope?: string; ncr_stage?: string; ncr_target_days?: number } }[] }[];
-const qcQualityOk = (q: Record<string, unknown> | undefined): boolean => q === undefined || (typeof q === 'object' && q !== null && !Array.isArray(q)
-  && Object.keys(q).every((k) => ['enabled', 'independent_approver', 'require_task', 'require_work_order', 'require_acceptance', 'decision_sla_days', 'sample_rate_pct', 'min_pass_rate_pct', 'max_critical_failed', 'ai_draft_enabled', 'notify_on_submit', 'notify_on_decision'].includes(k))
-  && ['enabled', 'independent_approver', 'require_task', 'require_work_order', 'require_acceptance', 'ai_draft_enabled', 'notify_on_submit', 'notify_on_decision'].every((k) => q[k] === undefined || typeof q[k] === 'boolean')
-  && (q.decision_sla_days === undefined || (Number.isInteger(q.decision_sla_days) && (q.decision_sla_days as number) >= 0 && (q.decision_sla_days as number) <= 365))
-  && ['sample_rate_pct', 'min_pass_rate_pct', 'max_critical_failed'].every((k) => q[k] === undefined || (Number.isInteger(q[k]) && (q[k] as number) >= 0 && (q[k] as number) <= 100)));
-const formKindOk = (f: FieldFormsBody[number]): boolean => /^[a-z0-9_]{2,30}$/.test(f.code) && !!f.name_en?.trim() && typeof f.enabled === 'boolean' && typeof f.signature === 'boolean' && qcQualityOk(f.quality) && Array.isArray(f.fields) && f.fields.length <= 30
-  && new Set(f.fields.map((x) => x.key)).size === f.fields.length
-  && f.fields.every((x) => /^[a-z0-9_]{2,30}$/.test(x.key) && !!x.label_en?.trim() && ['text', 'longtext', 'number', 'yesno', 'choice', 'check'].includes(x.type) && typeof x.required === 'boolean' && (x.photo === undefined || (['none', 'optional', 'required'].includes(x.photo) && (x.photo === 'none' || x.type === 'check'))) && (x.qc === undefined || (x.type === 'check' && (x.required || x.qc.optional === true) && !(x.qc.optional && x.qc.severity === 'critical') && x.photo === 'required' && ['kcp', 'smart_qc'].includes(x.qc.kind) && ['critical', 'major', 'minor'].includes(x.qc.severity) && ['none', 'snag', 'ncr', 'snag_ncr'].includes(x.qc.on_fail) && typeof x.qc.blocking === 'boolean' && (!['snag', 'snag_ncr'].includes(x.qc.on_fail) || (/^[A-Z][A-Z0-9_]{1,30}$/.test(x.qc.snag_type_code ?? '') && ['CW', 'TE'].includes(x.qc.snag_scope ?? ''))) && (!['ncr', 'snag_ncr'].includes(x.qc.on_fail) || (['CW QC', 'TE QC', 'CW PAC', 'CW FAC', 'TE PAC', 'TE FAC'].includes(x.qc.ncr_stage ?? '') && Number.isInteger(x.qc.ncr_target_days) && (x.qc.ncr_target_days ?? -1) >= 0 && (x.qc.ncr_target_days ?? 366) <= 365)))) && Array.isArray(x.options) && (x.type === 'choice' ? x.options.length >= 2 && x.options.length <= 20 : x.options.length === 0));
-
-/** ISDP-05 mock QC: the points of a submission are pinned on the row at
- *  submit (like field_form_qc_points), so a decision persists and a later
- *  template edit never rewrites a submitted point. */
-type QcKind = FieldFormsBody[number];
-const qcQuality = (kind: QcKind | undefined): Record<string, unknown> => ({
-  enabled: true, independent_approver: true, require_task: false, require_work_order: false,
-  require_acceptance: false, decision_sla_days: 3, sample_rate_pct: 100, min_pass_rate_pct: 0,
-  max_critical_failed: 0, ai_draft_enabled: false, notify_on_submit: true, notify_on_decision: true,
-  ...(kind?.quality ?? {}),
-});
-const qcBucket = (seed: string, key: string): number => {
-  let h = 0; const text = `${seed}:${key}`;
-  for (let i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) % 100;
-  return h;
-};
-const qcFailed = (f: QcKind['fields'][number], answers: Record<string, unknown>): boolean => {
-  const mv = answers[`${f.key}__measurement`];
-  const m = f.qc?.measurement;
-  return answers[f.key] === false || (!!m && typeof mv === 'number'
-    && ((m.min != null && mv < m.min) || (m.max != null && mv > m.max)));
-};
-function buildQcPoints(kind: QcKind, row: Pick<FieldFormRow, 'answers' | 'links' | 'client_id' | 'submitted_at'>): FieldFormQcPointRec[] {
-  const q = qcQuality(kind);
-  const rate = typeof q.sample_rate_pct === 'number' ? q.sample_rate_pct : 100;
-  return kind.fields.filter((f) => f.qc).map((f) => {
-    const v = row.answers[f.key];
-    const sampled = typeof v === 'boolean' || rate >= 100 || f.qc!.severity === 'critical' || f.qc!.blocking
-      || (rate > 0 && qcBucket(row.client_id, f.key) < rate);
-    const skipped = !sampled || (typeof v !== 'boolean' && f.qc!.optional === true);
-    const mv = row.answers[`${f.key}__measurement`];
-    const cv = row.answers[`${f.key}__comment`];
-    const result = skipped ? 'skipped' as const : (qcFailed(f, row.answers) ? 'fail' as const : 'pass' as const);
-    return {
-      key: f.key, kind: f.qc!.kind, severity: f.qc!.severity, blocking: f.qc!.blocking,
-      result, status: skipped ? 'skipped' as const : 'pending' as const,
-      followup: result === 'fail' ? f.qc!.on_fail : 'none',
-      measurement: typeof mv === 'number' && Number.isFinite(mv) ? mv : null,
-      measurement_unit: f.qc!.measurement?.unit ?? null,
-      comment: typeof cv === 'string' && cv.trim() ? cv.trim().slice(0, 1000) : null,
-      sampled,
-      task_id: row.links?.task_id ?? null, work_order_ref: row.links?.work_order_ref ?? null,
-      acceptance_record_id: row.links?.acceptance_record_id ?? null,
-      rework_of_submission_id: row.links?.rework_of_submission_id ?? null,
-      snag_id: null, ncr_record_id: null,
-      decided_by: null, decided_at: null, decision_note: null, submitted_at: row.submitted_at,
-    };
-  });
-}
-function qcPointsOf(row: FieldFormRow): FieldFormQcPointRec[] {
-  if (!row.qc_points) {
-    const kind = fieldForms().forms.find((f) => f.code === row.form_code) as QcKind | undefined;
-    row.qc_points = kind ? buildQcPoints(kind, row) : [];
-  }
-  return row.qc_points;
-}
-function qcOverallOf(points: FieldFormQcPointRec[], kind: QcKind | undefined): { state: string; acceptance_blocked: boolean } {
-  const q = qcQuality(kind);
-  const seen = points.filter((x) => x.result !== 'skipped' && x.status !== 'skipped');
-  const passRate = seen.length ? (seen.filter((x) => x.result === 'pass').length / seen.length) * 100 : 100;
-  const limits = passRate < (typeof q.min_pass_rate_pct === 'number' ? q.min_pass_rate_pct : 0)
-    || seen.filter((x) => x.severity === 'critical' && x.result === 'fail').length
-      > (typeof q.max_critical_failed === 'number' ? q.max_critical_failed : 0);
-  const blockingOpen = seen.some((x) => x.blocking && x.status !== 'approved');
-  if (seen.some((x) => x.status === 'rework')) return { state: 'rework', acceptance_blocked: true };
-  if (seen.some((x) => x.status === 'rejected' || x.result === 'fail')) {
-    return { state: seen.some((x) => x.status === 'pending') ? 'pending' : 'rejected', acceptance_blocked: blockingOpen || limits };
-  }
-  if (seen.length && seen.every((x) => x.status === 'approved')) return { state: 'approved', acceptance_blocked: limits };
-  return { state: 'pending', acceptance_blocked: blockingOpen || limits };
-}
-function qcStateOf(row: FieldFormRow) {
-  const kind = fieldForms().forms.find((f) => f.code === row.form_code) as QcKind | undefined;
-  const points = qcPointsOf(row);
-  return {
-    id: row.id, form_code: row.form_code, site_id: row.site_id,
-    executor_id: row.submitted_by?.id ?? null, submitted_at: row.submitted_at,
-    quality: kind?.quality ?? {}, points, overall: qcOverallOf(points, kind),
-  };
-}
-const needAdmin = () => guard() ?? (isAdmin() ? null : problem(403, 'action_forbidden', 'Administrators only'));
-const fields = (...errors: { path: string; code: string }[]) => problem(422, 'validation_failed', 'Validation failed', { errors });
-const reasonErr = (r?: string) => ((r ?? '').trim().length < 3 || (r ?? '').length > 1000 ? fields({ path: '/reason', code: 'required' }) : null);
-const tag = (n: number) => ({ headers: { ETag: `"${n}"` } });
-type SvItem = { group: string; key: string; kind: 'int' | 'int_list' | 'bool' | 'enum'; min?: number; max?: number; min_items?: number; max_items?: number; values?: string[]; default: number | number[] | boolean | string };
-const SV_CATALOGUE: SvItem[] = [
-  { group: 'timing', key: 'invitations.expiry_hours', kind: 'int', min: 1, max: 720, default: 72 },
-  { group: 'timing', key: 'drafts.retention_days', kind: 'int', min: 1, max: 365, default: 30 },
-  { group: 'timing', key: 'dashboard.snapshot_catchup_days', kind: 'int', min: 1, max: 31, default: 7 },
-  { group: 'timing', key: 'mail.retry_minutes', kind: 'int_list', min: 1, max: 1440, min_items: 1, max_items: 10, default: [1, 5, 15, 60, 240] },
-  { group: 'knowledge', key: 'knowledge.page_size', kind: 'int', min: 5, max: 50, default: 20 },
-  { group: 'knowledge', key: 'knowledge.only_approved', kind: 'bool', default: true },
-  { group: 'backup', key: 'backup.drive_upload_enabled', kind: 'bool', default: false },
-  { group: 'backup', key: 'backup.drive_keep_copies', kind: 'int', min: 1, max: 60, default: 7 },
-  { group: 'pmo', key: 'pmo.benefit_review_cadence_months', kind: 'int', min: 1, max: 36, default: 3 },
-  { group: 'pmo', key: 'pmo.benefit_plan_required', kind: 'bool', default: false },
-  { group: 'pmo', key: 'pmo.negative_benefits_enabled', kind: 'bool', default: false },
-  { group: 'pmo', key: 'pmo.negative_benefit_mitigation_required', kind: 'bool', default: false },
-  { group: 'pmo', key: 'pmo.benefit_owner_after_closure_required', kind: 'bool', default: false },
-  { group: 'pmo', key: 'pmo.benefit_post_closure_review_months', kind: 'int', min: 1, max: 120, default: 24 },
-  { group: 'search_engine', key: 'search_engine.enabled', kind: 'bool', default: false },
-  { group: 'search_engine', key: 'search_engine.fuzzy_enabled', kind: 'bool', default: true },
-  { group: 'search_engine', key: 'search_engine.max_results', kind: 'int', min: 1, max: 200, default: 50 },
-  { group: 'search_engine', key: 'search_engine.min_query_length', kind: 'int', min: 1, max: 20, default: 2 },
-  { group: 'scoring_engine', key: 'scoring_engine.enabled', kind: 'bool', default: false },
-  { group: 'scoring_engine', key: 'scoring_engine.min_coverage_pct', kind: 'int', min: 0, max: 100, default: 0 },
-  { group: 'scoring_engine', key: 'scoring_engine.history_retention_days', kind: 'int', min: 0, max: 3650, default: 0 },
-  { group: 'contract_engine', key: 'contract_engine.enabled', kind: 'bool', default: false },
-  { group: 'contract_engine', key: 'contract_engine.strict_unknown_fields', kind: 'bool', default: true },
-  { group: 'label_engine', key: 'label_engine.enabled', kind: 'bool', default: false },
-  { group: 'label_engine', key: 'label_engine.require_arabic', kind: 'bool', default: false },
-  { group: 'attachment_engine', key: 'attachment_engine.enabled', kind: 'bool', default: false },
-  { group: 'attachment_engine', key: 'attachment_engine.quarantine_until_scan', kind: 'bool', default: false },
-  { group: 'attachment_engine', key: 'attachment_engine.default_retention_days', kind: 'int', min: 0, max: 36500, default: 0 },
-];
-const svState = { version: 0, values: {} as Record<string, unknown> };
-const svOut = (group: string) => {
-  const items = SV_CATALOGUE.filter((c) => c.group === group);
-  if (!items.length) return null;
-  return { group, version: svState.version, items: items.map((c) => ({ ...c, group: undefined, value: svState.values[c.key] ?? c.default, is_set: c.key in svState.values })), updated_at: null, updated_by: null };
-};
-const ver = (req: Request, v: number) => { const h = req.headers.get('If-Match'); return h && Number(h.replace(/"/g, '')) !== v ? problem(412, 'precondition_failed', 'Changed by someone else; reload') : null; };
-const SC_SCOPES = ['system', 'global', 'project', 'user', 'device'];
-const scRows: { key: string; scope: string; owner: string | null; value: unknown; updated_at: string }[] = [];
-
-/** Settings registry mock (9642): the three cards' keys with their declarations, defaults unchanged. */
-interface RegItem { key: string; group: string; kind: string; default: unknown; value: string; current_value: unknown; is_set: boolean; value_version: number; owner_door: string; screen: string; description: string; scopes: string[]; validation: Record<string, unknown>; editor: { control: string; section: string; label_en: string; label_ar: string; order: number }; audit_policy: { reason_required: boolean; step_up: boolean; confirm: boolean }; consumers: { surface: string; route: string; en: string; ar: string }[]; sensitive: boolean; layers: unknown[]; updated_at: string | null; updated_by_name: string | null }
-const regSeed = (): RegItem[] => [
-  { key: 'require_mfa', group: 'security', kind: 'bool', default: false, value: 'false', current_value: false, is_set: false, value_version: 0, owner_door: 'auth_mfa_required', screen: '/settings/passkeys', description: 'MFA is required at sign-in and step-up. Off until IT enables MFA.', scopes: ['global'], validation: {}, editor: { control: 'switch', section: 'security/passkeys', label_en: 'Require MFA at sign-in', label_ar: 'اشتراط التحقق بخطوتين عند تسجيل الدخول', order: 90 }, audit_policy: { reason_required: true, step_up: true, confirm: true }, consumers: [{ surface: 'web', route: '/admin/settings/security/passkeys', en: 'Sign-in MFA requirement', ar: 'اشتراط التحقق بخطوتين عند الدخول' }], sensitive: false, layers: [], updated_at: null, updated_by_name: null },
-  { key: 'notify_admins.cooldown_minutes', group: 'notifications', kind: 'int', default: 60, value: '60', current_value: 60, is_set: false, value_version: 0, owner_door: 'me_notify_admins', screen: '/settings/notification-policy', description: 'Minutes between two notify-admins requests of one user (1 to 1440).', scopes: ['global'], validation: { min: 1, max: 1440 }, editor: { control: 'number', section: 'alerts/policy', label_en: 'Notify-admins cooldown (minutes)', label_ar: 'فترة انتظار إشعار المسؤولين (دقائق)', order: 90 }, audit_policy: { reason_required: true, step_up: false, confirm: false }, consumers: [{ surface: 'web', route: '/admin/settings/alerts/policy', en: 'Notify-admins cooldown', ar: 'فترة انتظار إشعار المسؤولين' }], sensitive: false, layers: [], updated_at: null, updated_by_name: null },
-  { key: 'imports.master_order_status_derived', group: 'imports', kind: 'object', default: { open: 'Active', completed: 'Completed', completion_field: null }, value: '{"open":"Active","completed":"Completed","completion_field":null}', current_value: { open: 'Active', completed: 'Completed', completion_field: null }, is_set: false, value_version: 0, owner_door: 'settings_guarded_keys', screen: '/settings/imports', description: 'The derived order status of a master import (open/completed).', scopes: ['global'], validation: { required_keys: ['open', 'completed', 'completion_field'] }, editor: { control: 'json', section: 'data/imports', label_en: 'Master import derived order status', label_ar: 'حالة الطلب المشتقة في استيراد الماستر', order: 90 }, audit_policy: { reason_required: true, step_up: false, confirm: true }, consumers: [{ surface: 'web', route: '/admin/settings/data/imports', en: 'Master import derivation', ar: 'اشتقاق استيراد الماستر' }], sensitive: false, layers: [], updated_at: null, updated_by_name: null },
-];
-const regItems: RegItem[] = regSeed();
-export const resetRegItems = () => { regItems.splice(0, regItems.length, ...regSeed()); };
-const regBody = () => ({ items: regItems, version: 1, total: regItems.length, no_screen: 0, unverified: 0 });
-const scOwner = (scope: string, project?: string | null, user?: string | null, device?: string | null) => (scope === 'project' ? project || null : scope === 'user' ? user || null : scope === 'device' ? device || null : null);
-/** PMO-13 (decision PMO-D01): the PMO type, starting in controlling, with the governance of each type. */
-const PMO_TYPE_VALUES = ['supportive', 'controlling', 'directive', 'strategic'];
-type PmoType = 'supportive' | 'controlling' | 'directive' | 'strategic';
-const PMO_TYPE_GOV: Record<PmoType, { type: PmoType; approval_routing: string; compliance_mandatory: boolean; direct_management: boolean; decision_rights: string; gates_features: boolean; gates_settings: boolean }> = {
-  supportive: { type: 'supportive', approval_routing: 'project', compliance_mandatory: false, direct_management: false, decision_rights: 'project', gates_features: false, gates_settings: false },
-  controlling: { type: 'controlling', approval_routing: 'pmo_approval', compliance_mandatory: true, direct_management: false, decision_rights: 'pmo', gates_features: false, gates_settings: false },
-  directive: { type: 'directive', approval_routing: 'pmo_decides', compliance_mandatory: true, direct_management: true, decision_rights: 'pmo', gates_features: false, gates_settings: false },
-  strategic: { type: 'strategic', approval_routing: 'portfolio_board', compliance_mandatory: true, direct_management: false, decision_rights: 'portfolio_board', gates_features: false, gates_settings: false },
-};
-let pmoTypeState: { type: PmoType; version: number; source: 'global' | 'default' } = { type: 'controlling', version: 0, source: 'default' };
-let pmoLimitsState = { version: 0, enabled: false,
-  financial_delegation: { enabled: false, currency: 'LYD', bands: { project_manager: 0, programme_manager: 0, pmo: 0, portfolio_board: 0 }, require_second_approver_above: null as number | null },
-  tolerances: { enabled: false, cost_pct: 10, schedule_days: 30, scope_pct: 5, benefit_pct: 10, escalate_to: 'pmo' },
-  risk: { enabled: false, appetite: 'low', max_single_exposure: 0, reserve_pct: 0, reserve_release_requires: 'pmo' } };
-const pmoTypeView = () => ({ type: pmoTypeState.type, governance: PMO_TYPE_GOV[pmoTypeState.type], source: pmoTypeState.source, types: PMO_TYPE_VALUES.map((v) => PMO_TYPE_GOV[v as PmoType]), can_edit: isAdmin(), governance_limits: pmoLimitsState });
-const ref = (e: string) => ({ id: uid(e), display_name: byId(e).name_en, employee_id: e });
-const me = () => ref(viewer()!.employee_id!);
-const day = (d: string) => Date.parse(`${d}T00:00:00Z`);
-const int = (v: unknown, min: number, max: number) => typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max;
-const headerAliases: { register: string; template_header: string; alias: string; label: string; is_active: boolean }[] = [{ register: 'acquisition', template_header: 'Candidate', alias: 'candidate name', label: 'Candidate Name', is_active: true }];
-const body = async <T,>(r: Request) => ((await r.json().catch(() => ({}))) ?? {}) as T;
-
-// ---- 0.2.6 helpers: rule sets and weight sets
-const slaOut = ({ _rev, ...x }: SlaSetRec): SlaRuleSet => (void _rev, x);
-const slaSummary = ({ rules, ...x }: SlaRuleSet) => (void rules, ((s) => { delete (s as { _rev?: number })._rev; return s; })({ ...x }));
-const wOut = ({ _rev, ...x }: WeightRec): WeightSet => (void _rev, x);
-const canon = (rules: SlaTaskRule[]) => [...rules].sort((a, b) => a.task_code.localeCompare(b.task_code)).map((r) => ({ ...r, overrides: r.overrides ?? [] }));
-const wCanon = (w: WeightSet) => w.activities.map((a) => ({ c: a.code, w: a.weight, n: a.name_en, na: a.name_ar ?? null, i: a.items.map((i) => [i.code, i.weight, i.name_en, i.name_ar ?? null, i.unit ?? null, i.measure_rule ?? null]) }));
-
-/** Effective date rules shared by the previews and the publishes: required, not in the past (Africa/Tripoli), after the latest published version. */
-function dateErrs(d: string | undefined, kind: 'sla' | 'weights', code?: string) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(d ?? '')) return [{ path: '/effective_date', code: 'required' }];
-  if (d! < tripoliToday()) return [{ path: '/effective_date', code: 'effective_date_in_past' }];
-  const last = (kind === 'sla' ? C().slaSets : C().weightSets.filter((w) => w.code === code)).filter((s) => s.status === 'published').map((s) => s.effective_from!).sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)).pop();
-  return last && d! <= last ? [{ path: '/effective_date', code: 'effective_date_not_after_current' }] : [];
-}
-
-/** The comparison form of a name (p4b_norm of migration 0061): lower case, spaces and punctuation removed. */
-let reminderDays = 14;
-const calEngine = { enabled: false, version: 1 };
-const specNorm = (s: string) => s.trim().toLowerCase().replace(/[\s\p{P}]+/gu, '');
-type Cat = TeamSpecialization & { is_active?: boolean };
-/** A name (code, label or alias) as its catalogue code. */
-export function resolveSpec(catalogue: Cat[], name: string): string | null {
-  const n = specNorm(name);
-  if (!n) return null;
-  return catalogue.find((c) => [c.code, c.label_en, c.label_ar ?? '', ...(c.aliases ?? [])].some((x) => x && specNorm(x) === n))?.code ?? null;
-}
-/** A new code from a new name (as admin_save_team_scope_match). */
-const newSpecCode = (name: string) => name.toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+/, '').replace(/([^_])_+$/, '$1').slice(0, 30);
-
-/**
- * The field rules of PUT /settings/team-scope-match (admin_save_team_scope_match of migrations 0043 and 0061). Exported for unit tests.
- * Returns the errors and, when there are none, the resulting catalogue and rows.
- */
-export function validateScopeMatch(b: Partial<TeamScopeMatchInput> & Record<string, unknown>, current: Cat[] = SM().catalogue as Cat[]) {
-  const errs: { path: string; code: string }[] = [];
-  for (const k of Object.keys(b)) if (!['reason', 'specializations', 'scopes', 'catalogue'].includes(k)) errs.push({ path: `/${k}`, code: 'unknown_key' });
-  const cat: Cat[] = current.map((c) => ({ ...c, aliases: [...(c.aliases ?? [])] }));
-  const codes: string[] = [];
-  if (!Array.isArray(b.specializations)) errs.push({ path: '/specializations', code: 'required' });
-  else b.specializations.forEach((x, i) => {
-    const v = typeof x === 'string' ? x.trim() : '';
-    if (!v || v.length > 60) { errs.push({ path: `/specializations/${i}`, code: 'invalid' }); return; }
-    let code = resolveSpec(cat, v);
-    if (!code && ['CW', 'TE'].includes(v.toUpperCase())) { errs.push({ path: `/specializations/${i}`, code: 'is_a_group' }); return; }
-    if (!code) { code = newSpecCode(v) || `SPEC_${cat.length + 1}`; cat.push({ code, label_en: v, label_ar: null, group: null, groups: [], aliases: [], is_active: true }); }
-    if (codes.includes(code)) errs.push({ path: `/specializations/${i}`, code: 'duplicate' });
-    else codes.push(code);
-  });
-  (Array.isArray(b.catalogue) ? b.catalogue : []).forEach((e, i) => {
-    const c = cat.find((x) => x.code === e.code);
-    if (!c) { errs.push({ path: `/catalogue/${i}/code`, code: 'not_a_column' }); return; }
-    c.label_en = e.label_en; if (e.label_ar !== undefined) c.label_ar = e.label_ar; if (e.groups !== undefined) { c.groups = [...new Set(e.groups)]; c.group = c.groups[0] ?? null; } else if (e.group !== undefined) { c.group = e.group; c.groups = e.group ? [e.group] : []; } if (e.aliases) c.aliases = e.aliases;
-  });
-  const owner = new Map<string, string>();
-  for (const c of cat) for (const n of [c.code, c.label_en, c.label_ar ?? '', ...(c.aliases ?? [])].map(specNorm).filter(Boolean)) {
-    if (owner.has(n) && owner.get(n) !== c.code) { errs.push({ path: '/catalogue', code: 'name_clash' }); break; }
-    owner.set(n, c.code);
-  }
-  const seen = new Set<string>();
-  const scopes: { scope: string; exempt: boolean; allowed: string[]; allowed_groups: ('CW' | 'TE')[] }[] = [];
-  if (!Array.isArray(b.scopes)) errs.push({ path: '/scopes', code: 'required' });
-  else b.scopes.forEach((row, i) => {
-    const v = typeof row?.scope === 'string' ? row.scope.trim() : '';
-    if (!v || v.length > 60) errs.push({ path: `/scopes/${i}/scope`, code: 'invalid' });
-    else if (seen.has(v)) errs.push({ path: `/scopes/${i}/scope`, code: 'duplicate' });
-    seen.add(v);
-    const allowed: string[] = [];
-    if (!Array.isArray(row?.allowed)) errs.push({ path: `/scopes/${i}/allowed`, code: 'required' });
-    else row.allowed.forEach((a, j) => {
-      const c = typeof a === 'string' ? resolveSpec(cat, a) : null;
-      if (!c || !codes.includes(c)) errs.push({ path: `/scopes/${i}/allowed/${j}`, code: 'unknown_specialization' });
-      else allowed.push(c);
-    });
-    const groups = row?.allowed_groups ?? [];
-    if (!Array.isArray(groups) || groups.some((g) => g !== 'CW' && g !== 'TE')) errs.push({ path: `/scopes/${i}/allowed_groups`, code: 'invalid' });
-    scopes.push({ scope: v, exempt: row?.exempt ?? false, allowed: codes.filter((c) => allowed.includes(c)), allowed_groups: [...new Set(groups)].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)) as ('CW' | 'TE')[] });
-  });
-  cat.forEach((c) => { c.is_active = codes.includes(c.code); });
-  const ordered = [...codes.map((c) => cat.find((x) => x.code === c)!), ...cat.filter((c) => !codes.includes(c.code))];
-  return Object.assign(errs, { result: { codes, catalogue: ordered, scopes } });
-}
-/** What decides eligibility (Q147): a change of it needs a step-up; labels do not. */
-const matchRules = (m: { catalogue: Cat[]; scopes: unknown[] }) => JSON.stringify({ s: m.scopes, c: m.catalogue.filter((c) => c.is_active).map((c) => [c.code, c.group, c.aliases]).sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)) });
-
-/** Closed-schema validation of SLA rule items; `min_exceeds_max` sits on the max_working_days path. Exported for unit tests. */
-function validateSlaRules(rules: (SlaTaskRule & { __i?: number })[]) {
-  const errs: { path: string; code: string }[] = [], seen = new Set<string>();
-  const KEYS = ['task_code', 'min_working_days', 'max_working_days', 'start_event', 'calendar_code', 'overrides'], OKEYS = ['scenario', 'region_id', 'min_working_days', 'max_working_days'];
-  rules.forEach((r, n) => {
-    const i = r.__i ?? n, P = `/rules/${i}`;
-    for (const k of Object.keys(r)) if (k !== '__i' && !KEYS.includes(k)) errs.push({ path: `${P}/${k}`, code: 'unknown_key' });
-    if (!TASK_DEFS.some((t) => t.code === r.task_code)) errs.push({ path: `${P}/task_code`, code: 'unknown_task_code' });
-    else if (seen.has(r.task_code)) errs.push({ path: `${P}/task_code`, code: 'duplicate_task_code' });
-    seen.add(r.task_code);
-    for (const k of ['min_working_days', 'max_working_days'] as const) if (!int(r[k], 0, 365)) errs.push({ path: `${P}/${k}`, code: 'out_of_range' });
-    if (int(r.min_working_days, 0, 365) && int(r.max_working_days, 0, 365) && r.min_working_days > r.max_working_days) errs.push({ path: `${P}/max_working_days`, code: 'min_exceeds_max' });
-    if (!START_EVENT_CODES.has(r.start_event)) errs.push({ path: `${P}/start_event`, code: 'unknown_start_event' });
-    if (!CALENDAR_CODES.includes(r.calendar_code)) errs.push({ path: `${P}/calendar_code`, code: 'unknown_calendar' });
-    const keys = new Set<string>();
-    (r.overrides ?? []).forEach((o, j) => {
-      const O = `${P}/overrides/${j}`;
-      for (const k of Object.keys(o)) if (!OKEYS.includes(k)) errs.push({ path: `${O}/${k}`, code: 'unknown_key' });
-      if (o.scenario === undefined && o.region_id === undefined) errs.push({ path: `${O}/scenario`, code: 'required' });
-      if (o.scenario !== undefined && !SCENARIOS.includes(o.scenario)) errs.push({ path: `${O}/scenario`, code: 'invalid' });
-      if (o.region_id !== undefined && !int(o.region_id, 1, 7)) errs.push({ path: `${O}/region_id`, code: 'invalid' });
-      for (const k of ['min_working_days', 'max_working_days'] as const) if (!int(o[k], 0, 365)) errs.push({ path: `${O}/${k}`, code: 'out_of_range' });
-      if (int(o.min_working_days, 0, 365) && int(o.max_working_days, 0, 365) && o.min_working_days > o.max_working_days) errs.push({ path: `${O}/max_working_days`, code: 'min_exceeds_max' });
-      const key = `${o.scenario ?? ''}|${o.region_id ?? ''}`;
-      if (keys.has(key)) errs.push({ path: `${O}/scenario`, code: 'duplicate_override' });
-      keys.add(key);
-    });
-  });
-  return errs;
-}
-
-/** Counts how many open tasks change when the draft is applied to them (rules that differ from the version in force). */
-function slaPreview(x: SlaRuleSet, effective_date: string): SlaPublishPreview {
-  const cur = C().slaSets.find((s) => s.is_active)!, SITES = ['TR204', 'MI129', 'WM105', 'ZW310', 'BG220', 'SB121'];
-  const by = x.rules.map((r) => {
-    const o = cur.rules.find((c) => c.task_code === r.task_code), open = OPEN_TASKS[r.task_code] ?? 0;
-    const diff = JSON.stringify(canon(o ? [o] : [])) !== JSON.stringify(canon([r]));
-    return { r, o, open, changed: diff ? open : 0 };
-  });
-  const samples: SlaPublishPreview['samples'] = [];
-  by.forEach(({ r, o, changed }) => { for (let k = 0; k < changed && samples.length < 20; k++) { const delta = r.max_working_days - (o?.max_working_days ?? r.max_working_days); samples.push({ task_id: crypto.randomUUID(), site_code: SITES[(samples.length) % SITES.length], task_code: r.task_code, due_date_before: `2026-11-${String(2 + k).padStart(2, '0')}`, due_date_after: `2026-11-${String(Math.max(1, 2 + k + delta)).padStart(2, '0')}` }); } });
-  const late = (f: (d: number) => boolean) => by.reduce((n, { r, o, changed }) => n + (o && f(r.max_working_days - o.max_working_days) ? Math.ceil(changed * 0.3) : 0), 0);
-  return {
-    set_id: x.id, effective_date, open_tasks_total: Object.values(OPEN_TASKS).reduce((a, b) => a + b, 0), changed_due_date_count: by.reduce((n, b) => n + b.changed, 0),
-    became_late_count: late((d) => d < 0), no_longer_late_count: late((d) => d > 0), by_task: by.map(({ r, open, changed }) => ({ task_code: r.task_code, open_tasks: open, changed })), samples,
-  };
-}
-
-type WeightInput = { reason: string; activities: { code: string; name_en: string; name_ar?: string | null; weight: number; items?: { code: string; name_en: string; name_ar?: string | null; weight: number; unit?: string | null; measure_rule?: string | null; source?: string | null }[] }[] } & Record<string, unknown>;
-const w3 = (n: unknown) => typeof n === 'number' && n >= 0 && n <= 100 && Math.abs(Math.round(n * 1000) - n * 1000) < 1e-6;
-const CODE = /^[A-Za-z0-9._-]{1,20}$/;
-/** Closed-schema checks of a weight set body (not the 100% rule, which the preview and publish apply). */
-function validateWeightInput(b: WeightInput) {
-  const errs: { path: string; code: string }[] = [];
-  for (const k of Object.keys(b)) if (!['reason', 'activities'].includes(k)) errs.push({ path: `/${k}`, code: 'unknown_key' });
-  if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
-  if (!Array.isArray(b.activities) || !b.activities.length || b.activities.length > 50) return [...errs, { path: '/activities', code: 'required' }];
-  const AK = ['code', 'name_en', 'name_ar', 'weight', 'items'], IK = ['code', 'name_en', 'name_ar', 'weight', 'unit', 'measure_rule', 'source'], codes = new Set<string>();
-  b.activities.forEach((a, i) => {
-    const P = `/activities/${i}`;
-    for (const k of Object.keys(a)) if (!AK.includes(k)) errs.push({ path: `${P}/${k}`, code: 'unknown_key' });
-    if (!CODE.test(a.code ?? '')) errs.push({ path: `${P}/code`, code: 'invalid' }); else if (codes.has(a.code)) errs.push({ path: `${P}/code`, code: 'duplicate' });
-    codes.add(a.code);
-    if (!(a.name_en ?? '').trim()) errs.push({ path: `${P}/name_en`, code: 'required' });
-    if (!w3(a.weight)) errs.push({ path: `${P}/weight`, code: 'out_of_range' });
-    const ic = new Set<string>();
-    (a.items ?? []).forEach((it, j) => {
-      const Q = `${P}/items/${j}`;
-      for (const k of Object.keys(it)) if (!IK.includes(k)) errs.push({ path: `${Q}/${k}`, code: 'unknown_key' });
-      if (!CODE.test(it.code ?? '')) errs.push({ path: `${Q}/code`, code: 'invalid' }); else if (ic.has(it.code)) errs.push({ path: `${Q}/code`, code: 'duplicate' });
-      ic.add(it.code);
-      if (!(it.name_en ?? '').trim()) errs.push({ path: `${Q}/name_en`, code: 'required' });
-      if (!w3(it.weight)) errs.push({ path: `${Q}/weight`, code: 'out_of_range' });
-    });
-  });
-  return errs;
-}
-/** The 100% rule per level, with the paths of the contract. Reuses the screen's weightIssues. */
-function weightErrors(set: Pick<WeightSet, 'activities'>) {
-  return weightIssues(set).map((i) => ({ path: i.level === 'activities' ? '/activities' : `/activities/${set.activities.findIndex((a) => a.code === i.activity)}/items`, code: 'weights_must_total_100', message: `Total is ${i.sum}, not 100` }));
-}
-const DONE: Record<string, number> = { a1: 100, a2: 90, a3: 70, a4: 55, a5: 40, a6: 20, a7: 10, a8: 0 };
-const contrib = (a?: { code: string; weight: number }) => (a ? Math.round(a.weight * (DONE[a.code] ?? 50)) / 100 : 0);
-const progress = (s: Pick<WeightSet, 'activities'>) => Math.round(s.activities.reduce((n, a) => n + contrib(a), 0) * 10) / 10;
-
-/** Q440: the confirmation state, with what stops a confirmation (the current and the next year need holidays, none tentative). A store saved before 0.14.2 starts from the seed. */
-const CC = () => (C().calConfirm ??= initCfg().calConfirm);
-const AL = () => (C().approvalLimits ??= initCfg().approvalLimits);
-const MP = () => (C().mailPolicy ??= initCfg().mailPolicy);
-const MK = () => (C().mailKinds ??= initCfg().mailKinds);
-/** 0.15.1: nav.layout (a store saved before 0.15.1 starts from the seed). */
-/** 0.15.190: the admin lock keys, kept in memory like the other small settings of the mock (both off by default). */
-const locks: { block_public_sharing: boolean; disable_export: boolean; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
-  { block_public_sharing: false, disable_export: false, version: 1, updated_at: null, updated_by: null };
-/** 0.15.312: the operational limits (catalogue and defaults as ops_limits_catalogue() in migration 0402); a limit that was never saved reads as its default. */
-const OPS_CATALOGUE: { key: string; group: string; unit: string; default: number; min: number; max: number }[] = [
-  { key: 'users.return_claims_on_deactivation', group: 'sessions', unit: 'switch', default: 1, min: 0, max: 1 },
-  { key: 'session.idle_hours', group: 'sessions', unit: 'hours', default: 8, min: 1, max: 24 },
-  { key: 'session.absolute_hours', group: 'sessions', unit: 'hours', default: 12, min: 1, max: 72 },
-  { key: 'stepup.seconds', group: 'sessions', unit: 'seconds', default: 300, min: 30, max: 3600 },
-  { key: 'assignments.max_rows', group: 'rows', unit: 'rows', default: 2000, min: 100, max: 50000 },
-  { key: 'import.max_rows', group: 'rows', unit: 'rows', default: 2000, min: 100, max: 50000 },
-  { key: 'master_import.max_rows', group: 'rows', unit: 'rows', default: 5000, min: 100, max: 50000 },
-  { key: 'register_import.max_rows', group: 'rows', unit: 'rows', default: 5000, min: 100, max: 50000 },
-  { key: 'prefill.max_rows', group: 'rows', unit: 'rows', default: 5000, min: 100, max: 50000 },
-  { key: 'prefill.max_sites', group: 'rows', unit: 'sites', default: 5000, min: 100, max: 50000 },
-  { key: 'export.max_rows', group: 'exports', unit: 'rows', default: 100000, min: 1000, max: 1000000 },
-  { key: 'idempotency.retention_hours', group: 'exports', unit: 'hours', default: 24, min: 1, max: 168 },
-  { key: 'idempotency.max_entries', group: 'exports', unit: 'entries', default: 5000, min: 500, max: 100000 },
-  { key: 'login.ip_attempts', group: 'sessions', unit: 'attempts', default: 10, min: 3, max: 100 },
-  { key: 'login.ip_window_seconds', group: 'sessions', unit: 'seconds', default: 900, min: 60, max: 86400 },
-  { key: 'login.ip_base_seconds', group: 'sessions', unit: 'seconds', default: 2, min: 1, max: 60 },
-  { key: 'login.ip_max_seconds', group: 'sessions', unit: 'seconds', default: 60, min: 5, max: 3600 },
-  { key: 'login.identifier_attempts', group: 'sessions', unit: 'attempts', default: 5, min: 3, max: 50 },
-  { key: 'media.thumbnails_per_minute', group: 'media', unit: 'per_minute', default: 120, min: 0, max: 6000 },
-  { key: 'rate.export_per_minute', group: 'rates', unit: 'per_minute', default: 10, min: 0, max: 600 },
-  { key: 'rate.import_per_minute', group: 'rates', unit: 'per_minute', default: 10, min: 0, max: 600 },
-  { key: 'rate.search_per_minute', group: 'rates', unit: 'per_minute', default: 60, min: 0, max: 6000 },
-  { key: 'registers.custom_max', group: 'registers', unit: 'registers', default: 20, min: 1, max: 100 },
-  { key: 'jobs.alert_lookback_hours', group: 'system', unit: 'hours', default: 24, min: 1, max: 168 },
-];
-const opsLimits: { stored: Record<string, number>; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
-  { stored: {}, version: 1, updated_at: null, updated_by: null };
-const opsView = () => ({
-  items: OPS_CATALOGUE.map((c) => ({ ...c, value: opsLimits.stored[c.key] ?? c.default, is_default: !(c.key in opsLimits.stored) })),
-  updated_at: opsLimits.updated_at, updated_by: opsLimits.updated_by, version: opsLimits.version, can_edit: isAdmin(),
-});
-/** 0.15.829: the training mode banner, in memory, off by default. */
-const training: { on: boolean; text_en: string; text_ar: string; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
-  { on: false, text_en: '', text_ar: '', version: 1, updated_at: null, updated_by: null };
-const trainingView = () => ({ ...training, can_edit: isAdmin() });
-/** 0.15.3822: the warehouse lots option, in memory, off by default. The warehouse mock reads it (`whLotsEnabled`). */
-const whLots: { enabled: boolean; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } = { enabled: false, version: 1, updated_at: null, updated_by: null };
-export const whLotsEnabled = () => whLots.enabled;
-const whLotsView = () => ({ ...whLots, can_edit: isAdmin() });
-const locksView = () => ({ ...locks, can_edit: isAdmin() });
-const sblockView = () => ({ ...sblock, can_edit: isAdmin() });
-/** 0.15.899 (N-092): the who-viewed log setting, in memory, everything off by default. */
-const viewLog: { entity_types: string[]; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
-  { entity_types: [], version: 1, updated_at: null, updated_by: null };
-const viewLogView = () => ({ entity_types: viewLog.entity_types, allowed_types: ['staff', 'site', 'audit'], updated_at: viewLog.updated_at, updated_by: viewLog.updated_by, version: viewLog.version, can_edit: true });
-/** 0.15.893 (N-050): the security pages role allowlist, in memory, empty by default. */
-const secPages: { allowed: string[]; version: number; updated_at: string | null } = { allowed: [], version: 1, updated_at: null };
-let secPagesBy: { id: string; display_name: string; employee_id: string | null } | null = null;
-const secPagesView = () => ({
-  roles: [
-    { id: '11111111-1111-4111-8111-111111111111', code: 'PM', name_en: 'Project Manager', name_ar: 'مدير المشروع', allowed: secPages.allowed.includes('11111111-1111-4111-8111-111111111111') },
-    { id: '22222222-2222-4222-8222-222222222222', code: 'MGMT', name_en: 'Management', name_ar: 'الإدارة', allowed: secPages.allowed.includes('22222222-2222-4222-8222-222222222222') },
-  ],
-  updated_at: secPages.updated_at, updated_by: secPagesBy, version: secPages.version, can_edit: isAdmin(),
-});
-/** 0.15.901 (migration 0901): the inbound-mail door (off by default) and its review drafts, in memory. */
-interface EmailInDraftMock { id: string; received_at: string; message_id: string | null; from: string; to: string; subject: string; body: string; spf: string | null; dkim: string | null;
-  status: 'pending' | 'converted' | 'discarded'; review: { at: string; by: { id: string; display_name: string; employee_id: string | null } | null; note: string; record_id: string | null } | null }
-const emailIn: { enabled: boolean; token: string; allowlist: string[]; require_auth_results: boolean; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
-  { enabled: false, token: '', allowlist: [], require_auth_results: true, version: 1, updated_at: null, updated_by: null };
-const emailInView = () => ({ enabled: emailIn.enabled, has_token: emailIn.token !== '', allowlist: emailIn.allowlist, require_auth_results: emailIn.require_auth_results,
-  updated_at: emailIn.updated_at, updated_by: emailIn.updated_by, version: emailIn.version, can_edit: isAdmin() });
-const emailInDrafts: EmailInDraftMock[] = [
-  { id: uid('e1'), received_at: '2026-11-28T09:15:00.000Z', message_id: '<m1@gw>', from: 'site.agent@example.com', to: 'inbound@workspace.example.com',
-    subject: 'Pump station access blocked', body: 'The access road to the pump station is closed since Tuesday. The crew cannot reach the site.', spf: 'pass', dkim: 'pass', status: 'pending', review: null },
-  { id: uid('e2'), received_at: '2026-11-27T14:02:00.000Z', message_id: '<m2@gw>', from: 'unknown@elsewhere.example', to: 'inbound@workspace.example.com',
-    subject: 'Old note', body: 'An old note, already handled.', spf: 'pass', dkim: 'pass', status: 'discarded',
-    review: { at: '2026-11-27T15:00:00.000Z', by: { id: uid('9999'), display_name: 'Admin', employee_id: '9999' }, note: 'Handled outside the workspace.', record_id: null } },
-];
-/** 0.15.193: the download lock categories (templates, uploaded files, generated documents), in memory, all off by default. */
-const dlocks: { templates: boolean; uploaded_files: boolean; generated_documents: boolean; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
-  { templates: false, uploaded_files: false, generated_documents: false, version: 1, updated_at: null, updated_by: null };
-const dlocksView = () => ({ ...dlocks, can_edit: isAdmin() });
-
-/** 0.15.191: support access (off by default) and the support grants, kept in memory like the lock keys. A grant is a time-limited delegation. */
-const support: { enabled: boolean; max_hours: number; default_hours: number; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
-  { enabled: false, max_hours: 72, default_hours: 24, version: 1, updated_at: null, updated_by: null };
-type SupportGrant = { id: string; to: { id: string; display_name: string; employee_id: string | null }; from: { id: string; display_name: string; employee_id: string | null }; rights: string[]; valid_from: string; valid_to: string; revoked: boolean; revoked_at: string | null; reason: string };
-const supportGrants: SupportGrant[] = [];
-const SUPPORT_RIGHTS = ['templates.edit', 'fields.edit', 'documents.edit', 'warehouse.items.edit'];
-/** 0.15.730: guest access (off by default) and the guests, kept in memory. A guest is a view-only account with an end date. */
-const guestCfg: { enabled: boolean; max_days: number; default_days: number; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
-  { enabled: false, max_days: 30, default_days: 7, version: 1, updated_at: null, updated_by: null };
-type GuestRow = { user_id: string; display_name: string; email: string; note: string | null; expires_at: string; created_at: string; ended_at: string | null; end_reason: string | null; regions: number[]; modules: string[] };
-const guestRows: GuestRow[] = [];
-const GUEST_MODULES = ['sites', 'dashboard', 'reports', 'procurement', 'contractors', 'rf_design', 'acquisition', 'grid_power', 'optical_fiber', 'permits_hse', 'warehouse', 'quality', 'issues', 'risks', 'change_control', 'readiness', 'as_built', 'meetings'];
-const guestView = () => ({ ...guestCfg, modules: GUEST_MODULES, can_edit: true });
-const guestDto = (g: GuestRow) => ({ ...g, created_by: null, state: g.ended_at ? 'ended' : new Date(g.expires_at) <= new Date() ? 'expired' : 'active' });
-const newDeviceView = () => ({ enabled: newDeviceState.enabled, code_minutes: newDeviceState.code_minutes, include_admins: newDeviceState.include_admins, mail_ready: true, updated_at: newDeviceState.updated_at, updated_by: newDeviceState.updated_by, version: newDeviceState.version, can_edit: true });
-const passkeyView = () => ({ enabled: passkeyState.enabled, ready: passkeyState.ready, updated_at: passkeyState.updated_at, updated_by: passkeyState.updated_by, version: passkeyState.version, can_edit: true });
-const supportView = () => ({ ...support, modules: ['templates', 'fields', 'lists', 'document_types', 'warehouse_items'], can_edit: true });
-const supportDto = (g: SupportGrant) => ({
-  id: g.id, from_user: g.from, to_user: g.to, target_kind: 'user', target: { kind: 'user', id: g.to.id, label: g.to.display_name }, scope: 'partial', rights: g.rights, region_codes: [], module_codes: [],
-  allow_redelegate: false, valid_from: g.valid_from, valid_to: g.valid_to, state: g.revoked ? 'revoked' : new Date(g.valid_to) <= new Date() ? 'expired' : 'active', reason: g.reason, revoked_at: g.revoked_at,
-});
-const FIN_ROLES = [
-  { code: 'PM', name_en: 'Project Manager', name_ar: 'مدير المشروع' },
-  { code: 'FIN_OFFICER', name_en: 'Finance Officer', name_ar: 'مسؤول المالية' },
-  { code: 'MANAGEMENT', name_en: 'Management', name_ar: 'الإدارة' },
-];
-const finReaders: { enabled: boolean; role_codes: string[]; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
-  { enabled: false, role_codes: ['FIN_OFFICER', 'PM'], version: 1, updated_at: null, updated_by: null };
-const financeReadersView = () => ({ ...finReaders, roles: FIN_ROLES, can_edit: isAdmin() });
-// 0920: the product name (setting ui.product_name): the default until an admin edits it
-const DEFAULT_PRODUCT_NAME = DEFAULT_DISPLAY_NAME;
-const productName: { name: string; version: number } = { name: DEFAULT_PRODUCT_NAME, version: 1 };
-const productNameView = () => ({ name: productName.name, is_default: productName.name === DEFAULT_PRODUCT_NAME, version: productName.version });
-const identityView = () => ({ ...identity(), brands: [...BRANDS], can_edit: isAdmin() });
-// 10860: Client Setup (client branding + trial period), off by default, in-memory like the product name above.
-const clientBranding = { enabled: false, client_name: '', short_name: '', primary_color: '', accent_color: '', show_on_login: true, show_in_app: true, show_in_reports: true, show_in_emails: true, footer_text: '', support_email: '', website: '', version: 1, updated_at: null as string | null, updated_by: null as { id: string; display_name: string; employee_id: string | null } | null };
-const clientTrial = { enabled: false, duration_days: 30, started_at: null as string | null, demo_data: 'none', demo_seeded_at: null as string | null, show_banner: true, banner_text: '', warn_days: 7, expiry_behaviour: 'notify_only', visible_to: 'all', version: 1, updated_at: null as string | null, updated_by: null as { id: string; display_name: string; employee_id: string | null } | null };
-const trialDerived = () => {
-  if (!clientTrial.enabled) return { status: 'disabled', ends_at: null, days_remaining: null };
-  if (!clientTrial.started_at) return { status: 'not_started', ends_at: null, days_remaining: null };
-  const ends = new Date(new Date(clientTrial.started_at).getTime() + clientTrial.duration_days * 86400000);
-  const days = Math.ceil((ends.getTime() - Date.now()) / 86400000);
-  if (days <= 0) return { status: 'expired', ends_at: ends.toISOString(), days_remaining: 0 };
-  return { status: days <= clientTrial.warn_days ? 'expiring' : 'active', ends_at: ends.toISOString(), days_remaining: days };
-};
-const clientSetupView = () => ({
-  branding: { ...clientBranding, logo: identity().logo ?? null },
-  trial: { ...clientTrial, ...trialDerived() },
-  can_edit: isAdmin(),
-});
-
-// 12230: standard system footer. The internal code identifier/year are derived, never stored in the mock state.
-const FOOTER_KEYS = ['terms', 'privacy', 'security', 'support', 'documentation', 'status', 'cookies', 'do_not_share'] as const;
-const footerLink = () => ({ visible: true, url: '', title_en: '', title_ar: '', body_en: '', body_ar: '' });
-const systemFooter = {
-  responsible_entity_en: '', responsible_entity_ar: '', contact_email: '', contact_url: '',
-  jurisdiction_en: '', jurisdiction_ar: '', effective_date: '',
-  show_on_login: true, show_in_settings: true, show_in_reports: true,
-  links: Object.fromEntries(FOOTER_KEYS.map((k) => [k, footerLink()])) as Record<string, ReturnType<typeof footerLink>>,
-  version: 1, updated_at: null as string | null,
-  updated_by: null as { id: string; display_name: string; employee_id: string | null } | null,
-};
-const systemFooterView = (publicOnly = false) => ({
-  identifier: SYSTEM_IDENTIFIER, year: new Date().getFullYear(), system_version: '0.15.12230',
-  responsible_entity_en: systemFooter.responsible_entity_en, responsible_entity_ar: systemFooter.responsible_entity_ar,
-  contact_email: systemFooter.contact_email, contact_url: systemFooter.contact_url,
-  jurisdiction_en: systemFooter.jurisdiction_en, jurisdiction_ar: systemFooter.jurisdiction_ar, effective_date: systemFooter.effective_date,
-  show_on_login: systemFooter.show_on_login, show_in_settings: systemFooter.show_in_settings, show_in_reports: systemFooter.show_in_reports,
-  links: Object.fromEntries(FOOTER_KEYS.filter((k) => !publicOnly || systemFooter.links[k]!.visible).map((k) => [k, { ...systemFooter.links[k] }])),
-  ...(publicOnly ? {} : { updated_at: systemFooter.updated_at, updated_by: systemFooter.updated_by, can_edit: isAdmin() }),
-  version: systemFooter.version,
-});
-
-/** 0.15.97: the login page settings with the system version (shown to signed-in users only). */
-const CARD_FIELDS = CARD_KEYS;
-const loginPageView = () => ({ ...loginPage(), bg_slots: loginBgSlots(), server_version: '0.15.12230', can_edit: isAdmin() });
-const NL = () => (C().navLayout ??= initCfg().navLayout);
-const navView = () => {
-  const c = NL();
-  return { layout: c.layout ?? null, is_default: c.layout == null, catalogue: NAV_SIDE.map((n) => n.key), updated_at: c.updated_at, updated_by: c.updated_by ? ref(c.updated_by) : null, version: c.version, can_edit: isAdmin() };
-};
-/** The rules of admin_set_nav_layout (migration 0081): the clean layout or the field errors. Exported for unit tests. */
-export function cleanNavLayout(raw: unknown): { layout: unknown; errors: { path: string; code: string }[] } {
-  const errs: { path: string; code: string }[] = [];
-  const known = new Set(NAV_SIDE.map((n) => n.key));
-  const keys = new Set<string>(); const ids = new Set<string>();
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { layout: null, errors: [{ path: '/layout', code: 'invalid' }] };
-  for (const k of Object.keys(raw)) if (k !== 'headings') errs.push({ path: `/layout/${k}`, code: 'unknown_field' });
-  const hs = (raw as { headings?: unknown }).headings;
-  if (!Array.isArray(hs)) return { layout: null, errors: [...errs, { path: '/layout/headings', code: 'required' }] };
-  if (hs.length < 1 || hs.length > 30) return { layout: null, errors: [...errs, { path: '/layout/headings', code: 'too_many' }] };
-  let n = 0;
-  const head = (h: unknown, p: string, depth: 1 | 2): unknown => {
-    n++;
-    if (!h || typeof h !== 'object' || Array.isArray(h)) { errs.push({ path: p, code: 'invalid' }); return null; }
-    const o = h as Record<string, unknown>;
-    for (const k of Object.keys(o)) if (!['id', 'name_en', 'name_ar', 'icon', 'children'].includes(k)) errs.push({ path: `${p}/${k}`, code: 'unknown_field' });
-    if (typeof o.id !== 'string' || !/^[a-z][a-z0-9_-]{0,39}$/.test(o.id)) errs.push({ path: `${p}/id`, code: 'invalid' });
-    else if (ids.has(o.id)) errs.push({ path: `${p}/id`, code: 'duplicate_id' }); else ids.add(o.id);
-    for (const f of ['name_en', 'name_ar']) {
-      const v = typeof o[f] === 'string' ? (o[f] as string).trim() : '';
-      if (!v) errs.push({ path: `${p}/${f}`, code: 'required' }); else if (v.length > 60) errs.push({ path: `${p}/${f}`, code: 'too_long' });
-    }
-    if (o.icon != null && (typeof o.icon !== 'string' || !/^[a-zA-Z][a-zA-Z0-9]{0,39}$/.test(o.icon))) errs.push({ path: `${p}/icon`, code: 'invalid' });
-    if (!Array.isArray(o.children)) { errs.push({ path: `${p}/children`, code: 'required' }); return null; }
-    if (o.children.length > 200) errs.push({ path: `${p}/children`, code: 'too_many' });
-    const kids = o.children.map((c: unknown, i: number) => {
-      const cp = `${p}/children/${i}`;
-      if (typeof c === 'string') {
-        if (!known.has(c)) errs.push({ path: cp, code: 'unknown_item' }); else if (keys.has(c)) errs.push({ path: cp, code: 'duplicate_item' }); else keys.add(c);
-        return c;
-      }
-      if (c && typeof c === 'object' && !Array.isArray(c)) { if (depth === 2) { errs.push({ path: cp, code: 'too_deep' }); return null; } return head(c, cp, 2); }
-      errs.push({ path: cp, code: 'invalid' }); return null;
-    });
-    return { id: o.id, name_en: String(o.name_en ?? '').trim(), name_ar: String(o.name_ar ?? '').trim(), icon: typeof o.icon === 'string' ? o.icon : null, children: kids };
-  };
-  const out = hs.map((h, i) => head(h, `/layout/headings/${i}`, 1));
-  if (n > 100) errs.push({ path: '/layout/headings', code: 'too_many' });
-  return errs.length ? { layout: null, errors: errs } : { layout: { headings: out }, errors: [] };
-}
-/** 0.14.6: imports.async_rows (a store saved before 0.14.6 starts from the seed). */
-const IM = () => (C().imports ??= initCfg().imports);
-const TN = { enabled: true, days: 14, version: 1, updated_at: null as string | null };
-const tplNoticeView = () => ({ enabled: TN.enabled, days: TN.days, default_days: 14, min: 1, max: 365, updated_at: TN.updated_at, updated_by: null, version: TN.version, can_edit: viewer()?.key === 'admin' || !!viewer()?.nav.includes('settings') });
-const importsView = () => {
-  const c = IM();
-  return { async_rows: c.async_rows, default_async_rows: 50, min: 10, max: 500, updated_at: c.updated_at, updated_by: c.updated_by ? ref(c.updated_by) : null, version: c.version, can_edit: isAdmin() };
-};
-/** D49 part 3 (0.15.322): imports.upload_policy. */
-const MERGE = { templates_owner: false, version: 1, updated_at: null as string | null };
-const mergeView = () => ({ templates_owner: MERGE.templates_owner, default: false, updated_at: MERGE.updated_at, updated_by: null, version: MERGE.version, can_edit: isAdmin(), can_merge: isAdmin() });
-const MATCH = { auto: 90, review: 60, gap: 10, version: 1, updated_at: null as string | null };
-// 10910: Excel security settings (defaults mirror imports/excel-security.ts)
-const EXCEL_SEC = {
-  enabled: true, require_signed_template: false, allow_legacy_unsigned: true,
-  accept_compatible_versions: true, compatible_version_lag: 5,
-  max_file_bytes: 5242880, max_uncompressed_bytes: 41943040, max_entries: 500, max_sheets: 128,
-  max_rows_per_sheet: 100000, max_columns_per_sheet: 512, max_cell_chars: 32767, max_cells_total: 2000000,
-  worker_enabled: true, worker_timeout_ms: 15000, worker_cpu_ms: 10000, worker_memory_mb: 256, worker_rss_mb: 512, worker_max_concurrent: 2, worker_queue_max: 32, worker_queue_timeout_ms: 15000,
-  virus_scan_required: true, scan_failure: 'fail_closed' as 'fail_closed' | 'fail_open',
-  rate_limit_per_minute: 10, download_rate_limit_per_minute: 10, retention_days: 30, audit_rejections: true, audit_acceptances: true,
-  version: 1, updated_at: null as string | null,
-};
-const excelSecView = () => ({ ...EXCEL_SEC, updated_by: null, can_edit: isAdmin() });
-const matchView = () => ({ auto: MATCH.auto, review: MATCH.review, gap: MATCH.gap, defaults: { auto: 90, review: 60, gap: 10 }, updated_at: MATCH.updated_at, updated_by: null, version: MATCH.version, can_edit: isAdmin() });
-const policyView = () => {
-  const c = IM();
-  return { policy: c.upload_policy ?? 'enforce', default_policy: 'enforce', policies: ['enforce', 'accept_incomplete'], updated_at: c.policy_updated_at ?? null,
-    updated_by: c.policy_updated_by ? ref(c.policy_updated_by) : null, version: c.policy_version ?? 1, can_edit: isAdmin() };
-};
-const confirmation = () => {
-  const c = CC(), h = C().holidays, y = Number(TODAY.slice(0, 4));
-  const blockers = [y, y + 1].flatMap((yr): { code: 'no_holidays' | 'tentative_remaining'; year: number; count: number }[] => {
-    const rows = h.filter((x) => x.date.startsWith(String(yr)));
-    return !rows.length ? [{ code: 'no_holidays', year: yr, count: 0 }] : rows.some((x) => x.tentative) ? [{ code: 'tentative_remaining', year: yr, count: rows.filter((x) => x.tentative).length }] : [];
-  });
-  return { confirmed: c.confirmed, confirmed_at: c.confirmed ? c.at : null, confirmed_by: c.confirmed && c.by ? ref(c.by) : null, version: c.version, can_edit: isAdmin(), blockers };
-};
-const summary = () => {
-  const h = C().holidays, tent = h.filter((x) => x.tentative && x.date >= TODAY).sort((a, b) => a.date.localeCompare(b.date));
-  return { tentative_count: h.filter((x) => x.tentative).length, next_tentative_date: tent[0]?.date ?? null, tentative_reminder_due: !!tent[0] && day(tent[0].date) - day(TODAY) <= 14 * 864e5, next_year: 2027, next_year_table_empty: !h.some((x) => x.date.startsWith('2027')),
-    // contract 0.12.0 (Q4, D4b): the official calendar is pending owner data; tentative dates count now
-    official_calendar_pending: !CC().confirmed, tentative_counted: true,
-    official_confirmed_at: CC().confirmed ? CC().at : null, official_confirmed_by: CC().confirmed && CC().by ? ref(CC().by!) : null };
-};
-const changed = (holiday: Holiday) => HttpResponse.json({ holiday, affected_open_tasks: 12, recalculation_job_id: null });
-
-const POLICY_KEYS = ['reason', 'enabled', 'timezone', 'digest_hour', 'work_days_follow_calendar', 'work_days', 'thresholds', 'columns', 'matrix'];
-const TH: Record<string, [number, number]> = { approval_remind_hours: [4, 168], approval_escalate_days: [1, 30], sla_warning_days_before_max: [0, 30], rate_cap_per_hour: [5, 500], retention_days: [30, 730] };
-
-/** Pure validation of a notification policy body (also unit-tested). */
-export function validatePolicy(b: NotificationPolicyInput & Record<string, unknown>, tzOk = (z: string) => { try { new Intl.DateTimeFormat('en', { timeZone: z }); return true; } catch { return false; } }) {
-  const errs: { path: string; code: string }[] = [];
-  for (const k of Object.keys(b)) if (!POLICY_KEYS.includes(k)) errs.push({ path: `/${k}`, code: 'unknown_key' });
-  if (!tzOk(b.timezone ?? '')) errs.push({ path: '/timezone', code: 'invalid_timezone' });
-  if (!int(b.digest_hour, 0, 23)) errs.push({ path: '/digest_hour', code: 'out_of_range' });
-  const t = (b.thresholds ?? {}) as Record<string, number>;
-  for (const k of Object.keys(t)) if (!TH[k]) errs.push({ path: `/thresholds/${k}`, code: 'unknown_key' });
-  for (const [k, [lo, hi]] of Object.entries(TH)) if (!int(t[k], lo, hi)) errs.push({ path: `/thresholds/${k}`, code: t[k] === undefined ? 'required' : 'out_of_range' });
-  if (!errs.some((e) => e.path.startsWith('/thresholds/approval_')) && t.approval_escalate_days * 24 <= t.approval_remind_hours)
-    errs.push({ path: '/thresholds/approval_escalate_days', code: 'must_exceed_remind_hours' }, { path: '/thresholds/approval_remind_hours', code: 'must_exceed_remind_hours' });
-  if (!b.work_days_follow_calendar && !(b.work_days ?? []).length) errs.push({ path: '/work_days', code: 'required' });
-  (b.matrix ?? []).forEach((row, i) => {
-    const def = CATALOGUE.find((c) => c.code === row.type_code);
-    if (!def) return void errs.push({ path: `/matrix/${i}/type_code`, code: 'unknown_type' });
-    if (def.mandatory) {
-      (['in_app', 'email'] as const).forEach((ch) => { if (def.default_channels[ch] && !row.channels[ch]) errs.push({ path: `/matrix/${i}/channels/${ch}`, code: 'mandatory_locked' }); });
-      row.cells.forEach((c, j) => { if (!c.on) errs.push({ path: `/matrix/${i}/cells/${j}`, code: 'mandatory_locked' }); });
-    }
-  });
-  return errs;
-}
-
-/** F20 (contract 0.15.24): the dashboard settings in memory. The catalogue mirrors migration 0108; the values are the seed. */
-const DASH_CATALOGUE = {
-  kpis: [
-    { code: 'sla_breach', label_en: 'SLA breaches (open tasks past the maximum)', label_ar: 'تجاوزات SLA', unit: 'pct', direction: 'lower', default_green: 5, default_amber: 10 },
-    { code: 'sla_at_risk', label_en: 'SLA at risk (past the warning share)', label_ar: 'SLA معرّض للخطر', unit: 'pct', direction: 'lower', default_green: 10, default_amber: 20 },
-    { code: 'data_quality_gap', label_en: 'Empty mandatory cells', label_ar: 'خلايا إلزامية فارغة', unit: 'pct', direction: 'lower', default_green: 2, default_amber: 5 },
-    { code: 'vehicle_ready', label_en: 'Vehicle-ready rate of assignments', label_ar: 'نسبة جاهزية المركبة', unit: 'pct', direction: 'higher', default_green: 90, default_amber: 75 },
-    { code: 'advances_open_after_close', label_en: 'Advances open after the work closed', label_ar: 'سلفيات مفتوحة بعد إغلاق العمل', unit: 'count', direction: 'lower', default_green: 0, default_amber: 3 },
-    { code: 'dismantle_pending', label_en: 'Dismantle CW and TE pending', label_ar: 'تفكيك CW وTE المعلّق', unit: 'count', direction: 'lower', default_green: 0, default_amber: 5 },
-    { code: 'as_built_submitted', label_en: 'As-Built submitted against PAC', label_ar: 'As-Built المقدَّم مقابل PAC', unit: 'pct', direction: 'higher', default_green: 90, default_amber: 70 },
-    { code: 'time_in_state_p85', label_en: 'Time in state, 85th percentile', label_ar: 'الزمن في الحالة، المئين 85', unit: 'days', direction: 'lower', default_green: 10, default_amber: 20 },
-    { code: 'stale_tasks', label_en: 'Stale tasks (idle for N working days)', label_ar: 'مهام راكدة', unit: 'pct', direction: 'lower', default_green: 5, default_amber: 10 },
-    { code: 'on_air_vs_target', label_en: 'On-Air against the monthly target', label_ar: 'الربط On-Air مقابل الهدف', unit: 'pct', direction: 'higher', default_green: 100, default_amber: 80 },
-  ],
-  cards: [
-    { code: 'site_map', label_en: 'Site map', label_ar: 'خريطة المواقع' },
-    { code: 'f13', label_en: 'Risk matrix, data quality, decisions, swap and relocation', label_ar: 'مصفوفة المخاطر وجودة البيانات والقرارات والاستبدال والنقل' },
-    { code: 'headline', label_en: 'Headline KPIs', label_ar: 'المؤشرات الرئيسية' },
-    { code: 'pipeline', label_en: 'Milestone pipeline', label_ar: 'مسار المعالم' },
-    { code: 'health_ps', label_en: 'Health index and Project Status', label_ar: 'مؤشر الصحة وحالة المشروع' },
-    { code: 'streams', label_en: 'Streams', label_ar: 'المسارات' },
-    { code: 'sla', label_en: 'SLA per stage and top late tasks', label_ar: 'SLA لكل مرحلة' },
-    { code: 'gates_issues_delay', label_en: 'Blocked gates, issues and delay attribution', label_ar: 'البوابات المعطلة والقضايا والتأخير' },
-    { code: 'goals', label_en: 'Goals', label_ar: 'الأهداف' },
-    { code: 'regions', label_en: 'Regions', label_ar: 'المناطق' },
-    { code: 'ps_detail', label_en: 'Project Status detail: activities A1..A8 with their items', label_ar: 'تفصيل حالة المشروع: الأنشطة A1..A8 وبنودها' },
-    { code: 'region_health', label_en: 'Region health', label_ar: 'صحة المناطق' },
-    { code: 'ops_procurement', label_en: 'Procurement and materials', label_ar: 'المشتريات والمواد' },
-    { code: 'pinned_views', label_en: 'Pinned views', label_ar: 'العروض المثبتة' },
-    { code: 'pinned_cards', label_en: 'Pinned cards', label_ar: 'البطاقات المثبتة' },
-    { code: 'warehouse_stock', label_en: 'Warehouse stock: received, issued, returned, on hand and available per item group', label_ar: 'مخزون المستودع: المستلم والمصروف والمرتجع والمتوفر لكل مجموعة أصناف' },
-    { code: 'site_health', label_en: 'Site health: one colour per site', label_ar: 'صحة المواقع: لون لكل موقع' },
-    { code: 'ops_scurve', label_en: 'Progress curve: planned vs actual, velocity and forecast', label_ar: 'منحنى التقدم: المخطط مقابل الفعلي والسرعة والتوقع' },
-    { code: 'ehs_ptw', label_en: 'EHS / Permit to Work: active permits, stop-work, expiring certificates and PPE inspection due', label_ar: 'السلامة وتصاريح العمل: التصاريح السارية وإيقاف العمل والشهادات المنتهية وفحص مهمات الوقاية' },
-    { code: 'ops_permits_hse', label_en: 'Permits and HSE: status, validity, stop-work and PTW checks', label_ar: 'التصاريح والسلامة: الحالة والصلاحية وإيقاف العمل وفحوصات تصاريح العمل' },
-    { code: 'ops_grid_power_optical_fiber', label_en: 'Power and fiber readiness: Grid power and Optical fiber waiting sites by age', label_ar: 'جاهزية الكهرباء والألياف: مواقع الشبكة الكهربائية والألياف الضوئية المنتظرة حسب العمر' },
-    { code: 'ops_contractors', label_en: 'Contractor and supplier scorecard: levels, delay and quality', label_ar: 'بطاقة أداء المقاولين والموردين: المستويات والتأخير والجودة' },
-    { code: 'ops_quality', label_en: 'Quality: open snags and NCR, closure age, first-time acceptance', label_ar: 'الجودة: الـSnag والـNCR المفتوحة وعمر الإغلاق والقبول من أول مرة' },
-    { code: 'ops_approvals', label_en: 'Pending approvals: waiting review or approval, ages per role', label_ar: 'الموافقات المعلقة: بانتظار المراجعة أو الاعتماد، الأعمار حسب الدور' },
-    { code: 'activity_calendar', label_en: 'Activity heat calendar: deliveries, approvals and issues per day', label_ar: 'تقويم النشاط الحراري: التسليمات والموافقات والقضايا يوميًا' },
-    { code: 'hub_cards', label_en: 'Hub tiles: open work, stock, quality, safety, test pass rate, contractors, finance', label_ar: 'بطاقات المراكز: العمل المفتوح والمخزون والجودة والسلامة ونسبة نجاح الاختبار والمقاولون والمالية' },
-    { code: 'attendance', label_en: 'Attendance today: punches, on-site rate, open and waiting for a decision', label_ar: 'الحضور اليوم: التسجيلات ونسبة الحضور في الموقع والمفتوح وبانتظار القرار' },
-    { code: 'kpi_disciplines', label_en: 'KPI tiles per discipline: design, procurement, civil, TE, handover, power and fiber', label_ar: 'مؤشرات لكل تخصص: التصميم والمشتريات والمدني والتركيبات والتسليم والكهرباء والألياف' },
-    { code: 'ops_phase', label_en: 'Phase scope: sites per project phase, progress and derived targets', label_ar: 'نطاق المراحل: المواقع لكل مرحلة والتقدم والمستهدفات المشتقة' },
-    { code: 'ops_invoices', label_en: 'Invoices: ages, due dates and overdue', label_ar: 'الفواتير: الأعمار وتواريخ الاستحقاق والمتأخر' },
-    { code: 'ops_warehouse', label_en: 'Warehouse: movements waiting for entry, review or approval', label_ar: 'المخازن: الحركات بانتظار الإدخال أو المراجعة أو الاعتماد' },
-    { code: 'ops_stale', label_en: 'Stale open risks and issues', label_ar: 'المخاطر والمشكلات المفتوحة الراكدة' },
-    { code: 'ops_changes', label_en: 'Change requests and overdue meeting actions', label_ar: 'طلبات التغيير وبنود الاجتماعات المتأخرة' },
-    { code: 'ops_finance', label_en: 'Restricted financial summary: advances and disbursed against completion', label_ar: 'ملخص مالي مقيّد: السلف والمنصرف مقابل الإنجاز' },
-    { code: 'ops_compare', label_en: 'Comparison: regions and contractors side by side', label_ar: 'مقارنة المناطق والمقاولين جنباً إلى جنب' },
-  ],
-};
-const dashSeedThresholds = Object.fromEntries(DASH_CATALOGUE.kpis.map((k) => [k.code, { green: k.default_green, amber: k.default_amber }]));
-let dashState = {
-  version: 0,
-  targets: { sites_per_batch: null as number | null, monthly_on_air: null as number | null },
-  thresholds: dashSeedThresholds as Record<string, { green: number; amber: number }>,
-  tabs: { pmo: { order: [] as string[], hidden: [] as string[] }, cw: { order: [] as string[], hidden: [] as string[] }, te: { order: [] as string[], hidden: [] as string[] } },
-  updated_at: null as string | null,
-  updated_by: null as null | { id: string; display_name: string; employee_id: string | null },
-};
-/** Custom metric widgets (contract 0.15.594): the setting dashboard.custom_widgets, version 0 until the first save. Each one is also a card of the catalogue. */
-type CwItem = { code: string; name_en: string; name_ar?: string; register_key: string; filter?: unknown; measure: string; date_from?: string | null; date_to?: string | null; chart?: string };
-let cwState = { version: 0, items: [] as CwItem[], updated_at: null as string | null, updated_by: null as null };
-export const customWidgetItems = (): CwItem[] => cwState.items;
-const dashView = () => ({
-  ...dashState,
-  catalogue: { ...DASH_CATALOGUE, cards: [...cwState.items.map((w) => ({ code: w.code, label_en: w.name_en, label_ar: w.name_ar || w.name_en })), ...DASH_CATALOGUE.cards] },
-});
-/** The weekday of the weekly dashboard snapshot (contract 0.15.430): the setting dashboard.snapshot_weekday, default 4 (Thursday), version 0 until the first save. */
-let fileSources: { source: string; name_en: string; name_ar: string | null; owner_kind: string; module_key: string; is_active: boolean; sort_order: number; version: number }[] = [
-  { source: 'document_file', name_en: 'Document file', name_ar: 'ملف مستند', owner_kind: 'document', module_key: 'sites', is_active: true, sort_order: 10, version: 1 },
-  { source: 'snag_photo', name_en: 'Snag photo', name_ar: 'صورة ملاحظة', owner_kind: 'snag', module_key: 'quality', is_active: true, sort_order: 20, version: 1 },
-  { source: 'company_document', name_en: 'Company document', name_ar: 'مستند شركة', owner_kind: 'company', module_key: 'contractors', is_active: true, sort_order: 30, version: 1 },
-];
-let linkTypes: { code: string; name_en: string; name_ar: string | null; from_kind: string; to_kind: string; source: string; is_active: boolean; sort_order: number; version: number; link_count: number }[] = [
-  { code: 'register_field', name_en: 'Register link field', name_ar: 'حقل ربط سجل', from_kind: 'register_record', to_kind: 'register_record', source: 'register_field', is_active: true, sort_order: 10, version: 1, link_count: 12 },
-];
-let entityKinds: { kind: string; name_en: string; name_ar: string | null; module_key: string; has_related: boolean; is_active: boolean; sort_order: number; version: number; href_template: string }[] = [
-  { kind: 'site', name_en: 'Site', name_ar: 'موقع', module_key: 'sites', has_related: true, is_active: true, sort_order: 10, version: 1, href_template: '/sites/{id}' },
-  { kind: 'company', name_en: 'Company', name_ar: 'شركة', module_key: 'contractors', has_related: true, is_active: true, sort_order: 20, version: 1, href_template: '/companies/{id}' },
-  { kind: 'task', name_en: 'Task', name_ar: 'مهمة', module_key: 'sites', has_related: true, is_active: true, sort_order: 30, version: 1, href_template: '/sites/{site_id}?task={id}' },
-  { kind: 'register_record', name_en: 'Register record', name_ar: 'سجل في سجل', module_key: 'registers', has_related: false, is_active: true, sort_order: 70, version: 1, href_template: '/registers/{register_key}?record={id}' },
-];
-let snapState = { version: 0, weekday: 4, updated_at: null as string | null, updated_by: null as null };
-const snapView = () => ({ ...snapState });
-let tabState = { version: 0, cw: ['A2', 'A4'], te: ['A5', 'A6', 'A7'], updated_at: null as string | null, updated_by: null as null };
-const tabView = () => ({ ...tabState });
-/** The site-complexity weighting switch (contract 0.15.4682): on until saved off. */
-let cxState = { version: 0, enabled: true, min_coefficient: 0.25, max_coefficient: 4, updated_at: null as string | null, updated_by: null as null };
-const cxView = () => ({ ...cxState });
-/** The colours of the progress figures (contract 0.15.432): nothing enabled until saved, the suggested numbers shown. */
-const RAG_CAT = [
-  { code: 'spi', label_en: 'Progress vs plan index (SPI)', label_ar: 'مؤشر التقدم مقابل الخطة (SPI)', unit: 'index', min: 0, max: 5, default_green: 0.95, default_amber: 0.85 },
-  { code: 'progress_gap', label_en: 'Progress against plan (points)', label_ar: 'التقدم مقابل الخطة (نقاط)', unit: 'points', min: -100, max: 100, default_green: -2, default_amber: -5 },
-  { code: 'velocity', label_en: 'Weekly velocity (points per week)', label_ar: 'السرعة الأسبوعية (نقاط في الأسبوع)', unit: 'points_per_week', min: -100, max: 100, default_green: 1.5, default_amber: 0.75 },
-];
-let ragState: { version: number; saved: Record<string, { enabled: boolean; green: number; amber: number }>; updated_at: string | null } = { version: 0, saved: {}, updated_at: null };
-// Multi Project (0.15.7226): the switch set, the directory and the own default project. Off by default.
-let multiProject = { enabled: false, picker_after_login: false, switcher_visible: false, default_project_code: 'program', allow_cross_project_links: false, portfolio_readonly: false, isolation: false, version: 0, updated_at: null as string | null };
-const mpProjects = [
-  { id: '00000000-0000-0000-0000-0000000000aa', code: 'program', name_en: 'Program', name_ar: 'البرنامج', is_active: true, is_member: true, is_default: true, site_count: 12 },
-  { id: '00000000-0000-0000-0000-0000000000ab', code: 'north', name_en: 'North', name_ar: 'الشمال', is_active: true, is_member: true, is_default: false, site_count: 4 },
-];
-const mpView = () => ({ ...multiProject, updated_by: null });
-const mpDirectory = () => ({
-  settings: { ...multiProject },
-  current_project_code: multiProject.default_project_code,
-  projects: mpProjects.map((p) => ({ ...p, is_default: p.code === multiProject.default_project_code })),
-});
-// N-133 (0.15.2003): the portfolio rollup switch and its figures.
-let portfolioState: { enabled: boolean; version: number; updated_at: string | null; updated_by: null } = { enabled: false, version: 0, updated_at: null, updated_by: null };
-const ragView = () => ({
-  items: RAG_CAT.map((c) => ({ ...c, enabled: ragState.saved[c.code]?.enabled ?? false, green: ragState.saved[c.code]?.green ?? c.default_green, amber: ragState.saved[c.code]?.amber ?? c.default_amber })),
-  version: ragState.version, updated_at: ragState.updated_at, updated_by: null,
-});
-/** ENG-19 (contract 0.15.4918): the one thresholds store. The catalogue mirrors migration 4918 (the kpi contexts derive from the F20 catalogue). */
-const RAG2_CAT = [
-  ...DASH_CATALOGUE.kpis.map((k) => ({ code: `kpi_${k.code}`, grp: 'kpi', label_en: k.label_en, label_ar: k.label_ar, unit: k.unit, min: 0, max: 100000, direction: k.direction, default_green: k.default_green, default_amber: k.default_amber })),
-  { code: 'progress_spi', grp: 'progress', label_en: 'Progress vs plan index (SPI)', label_ar: 'مؤشر التقدم مقابل الخطة (SPI)', unit: 'index', min: 0, max: 5, direction: 'higher', default_green: 0.95, default_amber: 0.85 },
-  { code: 'progress_gap', grp: 'progress', label_en: 'Progress against plan (points)', label_ar: 'التقدم مقابل الخطة (نقاط)', unit: 'points', min: -100, max: 100, direction: 'higher', default_green: -2, default_amber: -5 },
-  { code: 'progress_velocity', grp: 'progress', label_en: 'Weekly velocity (points per week)', label_ar: 'السرعة الأسبوعية (نقاط في الأسبوع)', unit: 'points_per_week', min: -100, max: 100, direction: 'higher', default_green: 1.5, default_amber: 0.75 },
-  { code: 'contractor_snag_overdue_pct', grp: 'contractors', label_en: 'Contractors: overdue snags', label_ar: 'المقاولون: الملاحظات المتأخرة', unit: 'pct', min: 0, max: 100, direction: 'lower', default_green: 10, default_amber: 25 },
-  { code: 'contractor_snag_return_pct', grp: 'contractors', label_en: 'Contractors: returned snags', label_ar: 'المقاولون: الملاحظات المعادة', unit: 'pct', min: 0, max: 100, direction: 'lower', default_green: 20, default_amber: 40 },
-  { code: 'contractor_quality_fail_pct', grp: 'contractors', label_en: 'Contractors: failed quality inspections', label_ar: 'المقاولون: فحوص الجودة الراسبة', unit: 'pct', min: 0, max: 100, direction: 'lower', default_green: 10, default_amber: 20 },
-  { code: 'contractor_contract_expiry_days', grp: 'contractors', label_en: 'Contractors: days left to the contract end', label_ar: 'المقاولون: الأيام المتبقية لنهاية العقد', unit: 'days', min: 0, max: 365, direction: 'higher', default_green: 60, default_amber: 15 },
-  { code: 'risk_matrix', grp: 'risk', label_en: 'Risk matrix bands (low and medium edges)', label_ar: 'نطاقات مصفوفة المخاطر (حدا المنخفض والمتوسط)', unit: 'score', min: 1, max: 16, direction: 'lower', default_green: 4, default_amber: 9 },
-  { code: 'site_tasks_late_pct', grp: 'site', label_en: 'Site health: late tasks', label_ar: 'صحة الموقع: المهام المتأخرة', unit: 'pct', min: 0, max: 100, direction: 'lower', default_green: 5, default_amber: 10 },
-  { code: 'site_open_snags', grp: 'site', label_en: 'Site health: open snags', label_ar: 'صحة الموقع: الملاحظات المفتوحة', unit: 'count', min: 0, max: 100000, direction: 'lower', default_green: 0, default_amber: 3 },
-  { code: 'site_docs_missing_pct', grp: 'site', label_en: 'Site health: missing required documents', label_ar: 'صحة الموقع: المستندات المطلوبة الناقصة', unit: 'pct', min: 0, max: 100, direction: 'lower', default_green: 2, default_amber: 5 },
-  { code: 'site_sla_breach_pct', grp: 'site', label_en: 'Site health: SLA breaches of open tasks', label_ar: 'صحة الموقع: تجاوزات SLA للمهام المفتوحة', unit: 'pct', min: 0, max: 100, direction: 'lower', default_green: 5, default_amber: 10 },
-  { code: 'delay_risk', grp: 'site', label_en: 'Site delay risk score', label_ar: 'درجة خطر التأخير في الموقع', unit: 'score', min: 1, max: 100, direction: 'lower', default_green: 29, default_amber: 59 },
-  { code: 'milestone_late_days', grp: 'milestone', label_en: 'Milestone: days past the planned date', label_ar: 'المعلم: الأيام بعد التاريخ المخطط', unit: 'days', min: 0, max: 3650, direction: 'lower', default_green: 0, default_amber: 7 },
-  { code: 'warehouse_receive_rate', grp: 'warehouse', label_en: 'Warehouse: receipts naming a Procurement order', label_ar: 'المستودع: سندات الاستلام المرتبطة بأمر مشتريات', unit: 'pct', min: 0, max: 100, direction: 'higher', default_green: 90, default_amber: 75 },
-  { code: 'warehouse_stock_shortage_pct', grp: 'warehouse', label_en: 'Warehouse: items under the reorder point', label_ar: 'المستودع: الأصناف تحت نقطة إعادة الطلب', unit: 'pct', min: 0, max: 100, direction: 'lower', default_green: 2, default_amber: 5 },
-  { code: 'health_score', grp: 'site', label_en: 'Health score bands', label_ar: 'نطاقات درجة الصحة', unit: 'score', min: 0, max: 100, direction: 'higher', default_green: 85, default_amber: 70 },
-  { code: 'contractor_ranking', grp: 'contractors', label_en: 'Contractor ranking bands', label_ar: 'نطاقات ترتيب المقاولين', unit: 'score', min: 0, max: 100, direction: 'higher', default_green: 80, default_amber: 60 },
-];
-let rag2State: { version: number; saved: Record<string, { enabled: boolean; green: number; amber: number }>; updated_at: string | null } = { version: 0, saved: {}, updated_at: null };
-const rag2View = () => ({
-  items: RAG2_CAT.map((c) => ({ ...c, enabled: rag2State.saved[c.code]?.enabled ?? false, green: rag2State.saved[c.code]?.green ?? c.default_green, amber: rag2State.saved[c.code]?.amber ?? c.default_amber })),
-  version: rag2State.version, updated_at: rag2State.updated_at, updated_by: null,
-});
-/** The number of weeks the dashboard forecast averages (contract 0.15.431): the setting dashboard.forecast_window_weeks, default 4, version 0 until the first save. */
-let fcState = { version: 0, weeks: 4, updated_at: null as string | null, updated_by: null as null };
-const fcView = () => ({ ...fcState });
-/** The default warranty months by contractor and scope (contract 0.15.1366, GR-4): the setting warranty.default_months, empty until the first save. */
-type WdmRow = { contractor: string | null; scope: string | null; months: number };
-let wdmState = { version: 0, rows: [] as WdmRow[], updated_at: null as string | null, updated_by: null as null };
-/** The weather overlay (contract 0.15.2770, N-136): the setting weather.config, OFF until an admin saves it. */
-type WxCfg = { enabled: boolean; provider: 'open_meteo' | 'met_no'; days: number; refresh_minutes: number; rain_mm: number; wind_kmh: number; heat_c: number };
-let wxState: WxCfg & { version: number; updated_at: string | null; updated_by: null } = { enabled: false, provider: 'open_meteo', days: 3, refresh_minutes: 180, rain_mm: 10, wind_kmh: 40, heat_c: 42, version: 0, updated_at: null, updated_by: null };
-/** A forecast for the mock sites: every seventh site has a rainy and windy second day, every eleventh a hot first day, the rest is fair. */
-const wxDays = (i: number) => Array.from({ length: wxState.days }, (_, k) => {
-  const d = new Date(`${tripoliToday()}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + k);
-  const rainy = i % 7 === 0 && k === 1, hot = i % 11 === 0 && k === 0;
-  return { date: d.toISOString().slice(0, 10), cond: rainy ? 'rain' : hot ? 'clear' : k % 2 ? 'partly' : 'clear', tmax: hot ? 44 : 24 + (i % 5), tmin: 14 + (i % 4), rain_mm: rainy ? 18.5 : 0, rain_prob: wxState.provider === 'met_no' ? null : rainy ? 85 : 5, wind_kmh: rainy ? 52 : 14 + (i % 9), gust_kmh: rainy ? 70 : 22 };
-});
-/** The health index bands (contract 0.15.435): the setting dashboard.health_bands, default 85 and 70, version 0 until the first save. */
-/** The method of the dashboard forecast (contract 0.15.474): the setting dashboard.forecast_method, default mean, version 0 until the first save. */
-let csState = { version: 0, source: 'snapshots', updated_at: null as string | null, updated_by: null as null };
-const csView = () => ({ ...csState });
-/** N-140 Ask (migration 3210, contract 0.15.3210): off by default; the door needs If-Match and a reason, like the API. */
-let askState = { version: 0, enabled: false, tier: 'deterministic' as 'deterministic' | 'local_model', audit_all: true, confirm_query: true, max_question_chars: 2000, daily_questions_per_user: 100, require_citations: true, answer_language: 'auto' as 'auto' | 'ar' | 'en', extensions: { multi_step: { enabled: false, max_steps: 5, pause_after_steps: 0, require_confirm_before_write: true }, compare: { enabled: false, max_items: 4, allow_export: true, delta_threshold_pct: 0 }, report_from_chat: { enabled: false, formats: ['markdown'] as ('markdown' | 'text')[] }, convert: { enabled: false, targets: ['task', 'issue', 'decision'] as ('task' | 'issue' | 'decision')[], duplicate_check: true, default_due_days: 7 }, glossary: { enabled: false, version: 1, custom_terms: [] as { term: string; ar: string; en: string; synonyms?: string[] }[] }, save_share: { enabled: false, allow_share: false, allow_external_share: false, retention_days: 90, share_expiry_days: 30, max_shares_per_chat: 20 }, research: { enabled: false, max_subquestions: 5, require_sources: true, allow_external: false, max_sources: 20 }, writing: { enabled: false, modes: ['draft', 'rewrite', 'summarize', 'translate'] as ('draft' | 'rewrite' | 'summarize' | 'translate')[], max_chars: 20000 }, voice: { enabled: false, input: true, output: true } }, experience: { header: true, command_palette: true, contextual: true, connect: true, reports: true, records: true, tables: true, centres: true, mobile_entry: true, quick_actions: true, feedback: true, visibility: { show: true, position: 'header_end' as const, size: 'md' as const, shortcut: 'ctrl+shift+k' as const, excluded_surfaces: [] as string[] } }, updated_at: null as string | null };
-const askPublic = () => ({ enabled: askState.enabled, tier: askState.tier, confirm_query: askState.confirm_query, max_question_chars: askState.max_question_chars, daily_questions_per_user: askState.daily_questions_per_user, require_citations: askState.require_citations, answer_language: askState.answer_language, extensions: askState.extensions, experience: askState.experience });
-const askView = () => ({ ...askPublic(), audit_all: askState.audit_all, updated_at: askState.updated_at, updated_by: null, version: askState.version, can_edit: isAdmin() });
-let fmState = { version: 0, method: 'mean', updated_at: null as string | null, updated_by: null as null };
-const fmView = () => ({ ...fmState });
-/** The portfolio rollup (PMO-01, reusing the portfolio layer of #1938/#1945/#2488/#3488/#3096): the setting dashboard.portfolio, off until an admin saves it on; the rollup is the two demo projects below, whose best/worst sites are real mock site codes (TR101, BG105, TR108, TR115). */
-const portfolioSettingsView = () => ({ ...portfolioState });
-/** Exception-first settings (dashboard.portfolio_exceptions): same audited pattern as dashboard.portfolio — admin PUT, reason, If-Match version, updated_at/updated_by. Defaults match PMO_EXCEPTION_DEFAULTS in api/pmo.ts. */
-let exceptionState = { enabled: false, spi_threshold: 0.9, lag_pp_threshold: 10, site_lag_pp_threshold: 25, decision_window_days: 7, max_items: 10, ordering: 'severity' as 'severity' | 'next_date' | 'lag', include_regions: true, include_unassigned: true, freshness_warn_days: 7, perf_p95_budget_ms: 300, version: 0, updated_at: null as string | null, updated_by: null as null };
-const exceptionSettingsView = () => ({ ...exceptionState });
-// Portfolio insight (10947): off by default; data doors answer 404 not_found while off, like the database gate.
-let insightState = { settings: { enabled: false, benchmark_min_sample: 3, capability_target_maturity: 3, coverage_default_radius_km: 5, engagement_overdue_days: 7, contractor360_min_sample: 3, notify_admins: true }, version: 0, updated_at: null as string | null };
-const insightView = () => ({ settings: { ...insightState.settings }, version: insightState.version, updated_at: insightState.updated_at });
-const insightGate = () => (insightState.settings.enabled ? null : problem(404, 'not_found', 'Portfolio insight is off.'));
-const PMO_ROLLUP = {
-  ref_date: '2026-11-19',
-  projects: [
-    { project: { id: '00000000-0000-0000-0000-0000000000aa', code: 'program', name_en: 'Program', name_ar: 'البرنامج' }, sites: 12, progress_pct: 55.2, planned_pct: 60.1, spi: 0.918, rag: 'amber' as const, regions: [
-      { region_id: 1, code: 'TR', name_en: 'Tripoli', name_ar: 'طرابلس', sites: 7, progress_pct: 58.0, planned_pct: 60.0, spi: 0.967 },
-      { region_id: 5, code: 'BG', name_en: 'Benghazi', name_ar: 'بنغازي', sites: 5, progress_pct: 51.3, planned_pct: 60.3, spi: 0.851 },
-    ], best_site: { site_code: 'TR101', progress_pct: 88.5 }, worst_site: { site_code: 'BG105', progress_pct: 21.0 } },
-    { project: { id: '00000000-0000-0000-0000-0000000000ab', code: 'north', name_en: 'North', name_ar: 'الشمال' }, sites: 4, progress_pct: 41.0, planned_pct: 55.0, spi: 0.745, rag: 'red' as const, regions: [
-      { region_id: 1, code: 'TR', name_en: 'Tripoli', name_ar: 'طرابلس', sites: 4, progress_pct: 41.0, planned_pct: 55.0, spi: 0.745 },
-    ], best_site: { site_code: 'TR108', progress_pct: 63.0 }, worst_site: { site_code: 'TR115', progress_pct: 18.0 }, owner: { id: '00000000-0000-4000-8000-0000000000a1', display_name: 'Demo Admin' }, team_code: 'CW-NORTH', go_live_date: '2026-12-20' },
-  ],
-};
-const PMO_PORTFOLIOS_ROLLUP = {
-  ref_date: '2026-11-19',
-  portfolios: [
-    { portfolio: { id: '00000000-0000-0000-0000-0000000000ac', code: 'prog-portfolio', name_en: 'Programme portfolio', name_ar: 'محفظة البرنامج' }, sites: 12, progress_pct: 55.2, planned_pct: 60.1, spi: 0.918, rag: 'amber' as const, projects: [PMO_ROLLUP.projects[0]], best_project: { code: 'program', progress_pct: 55.2 }, worst_project: { code: 'program', progress_pct: 55.2 } },
-  ],
-  unassigned: { sites: 4, progress_pct: 41.0, planned_pct: 55.0, spi: 0.745, projects: [PMO_ROLLUP.projects[1]] },
-};
-let bandsState = { version: 0, green: 85, amber: 70, updated_at: null as string | null, updated_by: null as null };
-const bandsView = () => ({ ...bandsState });
-/** Outbound notifications (contract 0.15.475): the switch is OFF by default, no destination, version 0 until the first save. */
-type InSrc = import('@/api/inbound').InboundSource;
-let inState = { sources: [] as InSrc[] };
-const inView = () => ({ sources: inState.sources });
-type ObDest = { id: string; kind: string; label: string; target: string; has_secret: boolean; events: string[]; registers: string[]; active: boolean; archived_at: string | null; updated_at: string; queued: number; dead: number };
-let obState = { version: 0, enabled: false, destinations: [] as ObDest[] };
-const obView = () => ({ enabled: obState.enabled, locked: false, version: obState.version, event_kinds: ['task_assigned', 'task_rejected', 'reassigned', 'assignment_request', 'followed_change', 'site_draft_assigned', 'site_draft_approved', 'site_draft_returned', 'absence_alert', 'import_batch', 'record_created', 'record_status_changed', 'record_approved', 'record_deleted', 'bi_dataset_changed', 'approval_due', 'sla_escalation', 'record_rejected', 'gate_passed', 'record_cancelled', 'sla_not_started', 'sla_missing_attachment', 'sla_near_max', 'sla_exceeded', 'sla_record_breach', 'sla_record_warning', 'sla_record_overdue', 'sla_task_warning', 'sla_task_overdue', 'due_date', 'due_date_overdue', 'due_date_escalation', 'expiry_radar', 'team_safety_cert', 'alert_rule', 'snag_raised', 'snag_closed', 'risk_raised', 'risk_changed', 'attendance_punched'], register_keys: ['issues', 'risks', 'permits'], destinations: obState.destinations });
-type ObChannel = { channel: string; enabled: boolean; provider: 'default' | 'custom'; definition?: Record<string, unknown>; sender: string; has_key: boolean; to_recipient: boolean; templates: Record<string, string>; max_attempts: number; backoff_minutes: number[]; version: number; updated_at: string; queued: number; held: number; sent_24h: number; dead_24h: number; last_error: string | null };
-const chInit = (): ObChannel[] => (['whatsapp', 'sms', 'telegram', 'mock'] as const).map((channel) => ({ channel, enabled: false, provider: 'default', sender: '', has_key: false, to_recipient: false, templates: {}, max_attempts: 3, backoff_minutes: [1, 5, 30], version: 1, updated_at: '2026-12-01T09:00:00Z', queued: 0, held: 0, sent_24h: 0, dead_24h: 0, last_error: null }));
-let chState = chInit();
-/** The channels the organisation sends to the recipient on (the person's own phone): on, with the switch on. Read by the personal notification mock. */
-export const outboundRecipientChannels = (): ('whatsapp' | 'sms')[] => chState.filter((c) => c.enabled && c.to_recipient && (c.channel === 'whatsapp' || c.channel === 'sms')).map((c) => c.channel as 'whatsapp' | 'sms');
-const chView = () => ({ master_enabled: obState.enabled, locked: false, channels: chState });
-
-/** Goals (contract 0.15.160): the list in memory; the progress is a fixed demo count against each goal. */
-const GOALS_CATALOGUE = {
-  metrics: [{ code: 'MS1', label_en: 'Site acceptance', label_ar: 'قبول الموقع' }, { code: 'MS6', label_en: 'On-Air', label_ar: 'الربط On-Air' }],
-  regions: [{ id: 1, code: 'R1', name_en: 'Region 1', name_ar: 'منطقة 1' }, { id: 5, code: 'R5', name_en: 'Region 5', name_ar: 'منطقة 5' }],
-  periods: ['month', 'quarter', 'year'],
-};
-type MockGoal = { id: string; name_en: string; name_ar?: string | null; metric: string; region_id?: number | null; period: 'month' | 'quarter' | 'year'; target: number; active?: boolean };
-let goalsState = { version: 0, goals: [] as MockGoal[], updated_at: null as string | null, updated_by: null as null | { id: string; display_name: string } };
-const goalsView = () => ({ ...goalsState, catalogue: GOALS_CATALOGUE });
-const goalsProgress = () => goalsState.goals.filter((g) => g.active !== false).map((g) => {
-  const actual = Math.min(g.target, 3), percent = Math.round((1000 * actual) / g.target) / 10;
-  return { id: g.id, name_en: g.name_en, name_ar: g.name_ar ?? null, metric: g.metric, region_id: g.region_id ?? null, period: g.period, period_start: '2026-11-01', period_end: '2026-11-30', target: g.target, actual, percent, expected_percent: 90, status: (percent >= 100 ? 'achieved' : percent >= 90 ? 'on_track' : percent >= 75 ? 'at_risk' : 'behind') as 'achieved' | 'on_track' | 'at_risk' | 'behind' };
-});
-
-/** GET /settings/sla-tasks and PUT /settings/sla-tasks/:task/no-sla (contract 0.15.85): demo tasks, one per status, one in the open draft. */
-type MockSlaTask = { task_code: string; name_en: string; name_ar: string | null; stage_code: string; workflow_version: number; in_draft: boolean; mode: 'set' | 'none' | 'undecided'; none_reason: string | null; min_working_days: number | null; max_working_days: number | null; start_event: string | null; unit: string | null };
-const SLA_TASKS: MockSlaTask[] = [
-  { task_code: 'A1', name_en: 'Site survey', name_ar: null, stage_code: 'MS1', workflow_version: 1, in_draft: false, mode: 'set', none_reason: null, min_working_days: 2, max_working_days: 4, start_event: 'PRED', unit: 'working' },
-  { task_code: 'A2', name_en: 'TSSR approval', name_ar: null, stage_code: 'MS1', workflow_version: 1, in_draft: false, mode: 'undecided', none_reason: null, min_working_days: null, max_working_days: null, start_event: null, unit: null },
-  { task_code: 'B1', name_en: 'Information step', name_ar: null, stage_code: 'MS2', workflow_version: 1, in_draft: false, mode: 'none', none_reason: 'Information only', min_working_days: null, max_working_days: null, start_event: null, unit: null },
-  { task_code: 'NEW9', name_en: 'Draft task', name_ar: null, stage_code: 'MS2', workflow_version: 2, in_draft: true, mode: 'undecided', none_reason: null, min_working_days: null, max_working_days: null, start_event: null, unit: null },
-];
-const slaCounts = () => ({ total: SLA_TASKS.length, set: SLA_TASKS.filter((x) => x.mode === 'set').length, none: SLA_TASKS.filter((x) => x.mode === 'none').length, undecided: SLA_TASKS.filter((x) => x.mode === 'undecided').length, in_draft: SLA_TASKS.filter((x) => x.in_draft).length });
-
-/** GET/PUT/POST /recycle-bin (contract 0.15.98): demo voided records. */
-const BIN = {
-  retention_days: 90, version: 1,
-  items: [
-    { id: '00000000-0000-4000-8000-0000000000a1', register_key: 'procurement', register_name_en: 'Procurement', register_name_ar: null, label: 'GN-0012 / Procurement v1', site_id: null, site_code: 'GN-0012', version: 4, version_no: 1, voided_at: '2026-11-20T09:00:00.000Z', voided_by: null, voided_by_name: 'Demo Admin', void_reason: 'Entered on the wrong site', restorable_until: '2027-02-18T09:00:00.000Z', blocked: null as string | null },
-    { id: '00000000-0000-4000-8000-0000000000a2', register_key: 'grid_power', register_name_en: 'Grid power', register_name_ar: null, label: 'GN-0031 / Grid power v1', site_id: null, site_code: 'GN-0031', version: 3, version_no: 1, voided_at: '2026-11-22T09:00:00.000Z', voided_by: null, voided_by_name: 'Demo Admin', void_reason: 'Duplicate', restorable_until: '2027-02-20T09:00:00.000Z', blocked: 'site_slot_taken' },
-  ],
-};
-
-/** GET /matrix/coverage (contract 0.15.94): demo numbers only. */
-const MATRIX_COVERAGE = {
-  workflow_version: 1,
-  as_of: '2026-11-27T12:00:00.000Z',
-  regions: [{ id: 1, code: 'R1', name_en: 'Region 1', name_ar: null }, { id: 2, code: 'R2', name_en: 'Region 2', name_ar: null }],
-  summary: { cells: 8, ok: 5, empty: 2, no_active_holder: 1 },
-  modules_without_grants: [{ module_key: 'invoices', name_en: 'Invoices', registers: [{ register_key: 'invoices', name_en: 'Invoices', name_ar: 'الفواتير' }] }],
-  rows: [
-    { kind: 'stage', code: 'MS1', name_en: 'Site acquisition', name_ar: null, module: 'sites', gaps: 1, cells: [
-      { region_id: 1, level_code: 'L1', source: 'default', assignees: 1, holders: 2, status: 'ok' }, { region_id: 1, level_code: 'L2', source: 'default', assignees: 1, holders: 1, status: 'ok' },
-      { region_id: 2, level_code: 'L1', source: 'region', assignees: 1, holders: 1, status: 'ok' }, { region_id: 2, level_code: 'L2', source: 'none', assignees: 0, holders: 0, status: 'empty' } ] },
-    { kind: 'register', code: 'grid_power', name_en: 'GRID_POWER', name_ar: null, module: 'grid_power', gaps: 2, cells: [
-      { region_id: 1, level_code: 'L1', source: 'default', assignees: 1, holders: 0, status: 'no_active_holder' }, { region_id: 1, level_code: 'L2', source: 'default', assignees: 1, holders: 1, status: 'ok' },
-      { region_id: 2, level_code: 'L1', source: 'none', assignees: 0, holders: 0, status: 'empty' }, { region_id: 2, level_code: 'L2', source: 'default', assignees: 1, holders: 1, status: 'ok' } ] },
-  ],
-};
-
-/** Preventive-maintenance schedules (contract 0.15.161): the list in memory; "Create draft" only moves the next due date (the mock saves no record). */
-type MockPm = { id: string; name_en: string; name_ar?: string | null; register_key: string; site_id?: string | null; record_type?: string | null; data: Record<string, unknown>; every: number; unit: 'week' | 'month'; next_due: string; active?: boolean; last_generated_at?: string; last_record_id?: string };
-let pmState = { version: 0, schedules: [] as MockPm[], updated_at: null as string | null, updated_by: null as null | { id: string; display_name: string } };
-const PM_CATALOGUE = { registers: [{ key: 'procurement', name_en: 'Procurement', name_ar: 'المشتريات', site_scoped: false }], units: ['week', 'month'] };
-const pmView = () => ({ ...pmState, today: tripoliToday(), catalogue: PM_CATALOGUE });
-
-const DR = { default: 'first' as 'first' | 'last', registers: {} as Record<string, 'first' | 'last'>, version: 1, updated_at: null as string | null };
-const dupRowsView = () => ({ default: DR.default, registers: DR.registers, updated_at: DR.updated_at, updated_by: null, version: DR.version, can_edit: viewer()?.key === 'admin' || !!viewer()?.nav.includes('settings') });
-/** 0.15.731: API tokens (off by default) and the tokens, kept in memory. A token is read-only with an end date; the secret is shown once. */
-const tokCfg: { enabled: boolean; max_days: number; max_per_user: number; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
-  { enabled: false, max_days: 90, max_per_user: 5, version: 1, updated_at: null, updated_by: null };
-const TOKEN_SCOPES = ['sites:read', 'registers:read', 'dashboard:read', 'reports:read', 'warehouse:read', 'as_built:read'];
-type TokRow = { id: string; owner_id: string; name: string; prefix: string; scopes: string[]; expires_at: string; created_at: string; last_used_at: string | null; revoked_at: string | null; revoke_reason: string | null };
-const tokRows: TokRow[] = [];
-const tokView = () => ({ ...tokCfg, scopes: TOKEN_SCOPES, can_edit: true });
-const tokDto = (k: TokRow) => ({ id: k.id, name: k.name, prefix: k.prefix, scopes: k.scopes, expires_at: k.expires_at, created_at: k.created_at, last_used_at: k.last_used_at, revoked_at: k.revoked_at,
-  revoke_reason: k.revoke_reason, owner: { id: k.owner_id, display_name: viewer()?.name ?? '', employee_id: viewer()?.employee_id ?? null }, state: k.revoked_at ? 'revoked' : new Date(k.expires_at) <= new Date() ? 'expired' : 'active' });
-/** Migration 1701: the BI feed (off by default). The setting is System-Admin-only; only a named owner may list the datasets while the feed is on. Kept in db().cfg so resetDb clears it. */
-interface BiCfg { enabled: boolean; row_cap: number; daily_calls: number; owner_ids: string[]; version: number; updated_at: string | null; updated_by: { id: string; display_name: string } | null }
-const BI = (): BiCfg => { const c = C() as ReturnType<typeof C> & { biFeed?: BiCfg }; return (c.biFeed ??= { enabled: false, row_cap: 1000, daily_calls: 0, owner_ids: [], version: 1, updated_at: null, updated_by: null }); };
-const BI_DATASETS = [
-  { key: 'reports.weekly_status', group: 'reports', title_en: 'Weekly status', title_ar: 'الحالة الأسبوعية' },
-  { key: 'reports.contractor_performance', group: 'reports', title_en: 'Contractor performance', title_ar: 'أداء المقاولين' },
-];
-// ------------------------------------------------------------------ migration 1843: the masking list
-interface MaskedField { field: string; scope: 'ai' | 'feed' | 'both'; note_en: string; note_ar: string }
-interface MaskCfg { fields: MaskedField[]; version: number; updated_at: string | null; updated_by: { id: string; display_name: string } | null }
-const MASK_SEED: MaskedField[] = [
-  { field: 'national_id', scope: 'both', note_en: 'National id number', note_ar: 'الرقم الوطني' },
-  { field: 'phone', scope: 'both', note_en: 'Phone number', note_ar: 'رقم الهاتف' },
-  { field: 'email', scope: 'both', note_en: 'Email address', note_ar: 'البريد الإلكتروني' },
-];
-const MASK = (): MaskCfg => { const c = C() as ReturnType<typeof C> & { maskedFields?: MaskCfg }; return (c.maskedFields ??= { fields: MASK_SEED.map((f) => ({ ...f })), version: 1, updated_at: null, updated_by: null }); };
-const maskView = () => ({ ...MASK(), can_edit: isAdmin() });
-
-const biView = () => ({ ...BI(), owners: BI().owner_ids.map((id) => { const s = STAFF.find((x) => uid(x.employee_id) === id); return s ? staffRef(s) : { id, display_name: id, employee_id: null }; }), can_edit: isAdmin() });
-
-// N-062 (0833): the switch of comment replies and field comments (on by default); handlers.sites.ts and handlers.x.ts read it through commentThreadsOn()
-// N-062 (0833): the switch of comment replies and field comments (on by default), kept in commentThreads.ts for the comment handlers
-
-// Report2 F5/F6/F7 coverage mock: badges, SQL-only keys and backend doors without UI.
-const coverageDoors = [
-  { door: 'delivery_retry', kind: 'sql', ui_route: null, label_en: 'Delivery retry', label_ar: 'إعادة محاولة التسليم' },
-  { door: 'automation_health_json', kind: 'sql', ui_route: '/settings/data/health', label_en: 'Automation health', label_ar: 'صحة الأتمتة' },
-];
-const coverageView = () => ({
-  switches: { items: [
-    { key: 'observability.client_errors', description: 'Client error receiver', on: true, badge_en: 'On', badge_ar: 'مفعّل', default: 'off' },
-    { key: 'mail.enabled', description: 'Mail sending', on: false, badge_en: 'Off', badge_ar: 'معطّل', default: 'off' },
-  ] },
-  settings: { total: 2, sql_only: 1, items: [
-    { key: 'legacy.sql_only_key', description: 'SQL-only example', page_route: null, sql_only: true },
-    { key: 'mail.enabled', description: 'Mail sending', page_route: '/settings/alerts/mail', sql_only: false },
-  ] },
-  backend: { total: coverageDoors.length, without_ui: coverageDoors.filter((d) => !d.ui_route).length, items: coverageDoors },
-});
-/** 0.15.5073 (FT-32 PART 2): the App Marketplace approval workflow and the release records. State persists across tests of one file; the seeded rows belong to other people. */
-type MpaReq = { id: string; card_key: string; action: string; release_id: string | null; requested_by: string; requester_name: string; note: string | null; status: string; created_at: string; expires_at: string; decided_by: string | null; decider_name: string | null; decided_at: string | null; decision_reason: string | null; applied_by: string | null; applier_name: string | null; applied_at: string | null; row_version: number };
-type MpaRel = { id: string; card_key: string; version: string; fingerprint: string | null; compat_min: string | null; compat_max: string | null; changelog_en: string | null; changelog_ar: string | null; scan_status: string; scan_result: string | null; scanned_at: string | null; depends_on: string[]; conflicts: string[]; enabled: boolean; released_by_name: string | null; released_at: string; row_version: number };
-const MPA_SYSTEM_CONTRACT = 5072;
-let mpaSettings = { request_ttl_days: 30, alerts: true, retention_days: 365, version: 1 };
-let mpaReqs: MpaReq[] = [];
-let mpaRels: MpaRel[] = [];
-export const resetMarketplaceApprovalsMock = () => {
-  mpaSettings = { request_ttl_days: 30, alerts: true, retention_days: 365, version: 1 };
-  const iso = '2026-12-06T06:00:00.000Z';
-  mpaReqs = [{ id: uid('7301'), card_key: 'switch:weather', action: 'install', release_id: null, requested_by: uid('7001'), requester_name: 'Sara', note: 'Needed for the site map', status: 'open', created_at: iso, expires_at: '2027-01-05T06:00:00.000Z', decided_by: null, decider_name: null, decided_at: null, decision_reason: null, applied_by: null, applier_name: null, applied_at: null, row_version: 1 }];
-  mpaRels = [
-    { id: uid('7401'), card_key: 'switch:weather', version: '1.0.0', fingerprint: 'sha256:aaaa1111bbbb2222', compat_min: '0.15.5000', compat_max: '0.15.5999', changelog_en: 'First release.', changelog_ar: 'الإصدار الأول.', scan_status: 'scan_pass', scan_result: 'gitleaks, semgrep and grype clean', scanned_at: iso, depends_on: [], conflicts: [], enabled: false, released_by_name: 'System Admin', released_at: iso, row_version: 1 },
-    { id: uid('7402'), card_key: 'switch:outbound', version: '2.0.0', fingerprint: 'sha256:cccc3333dddd4444', compat_min: '0.15.6000', compat_max: null, changelog_en: null, changelog_ar: null, scan_status: 'scan_fail', scan_result: 'one high finding', scanned_at: iso, depends_on: [], conflicts: [], enabled: false, released_by_name: 'System Admin', released_at: iso, row_version: 1 },
-  ];
-};
-resetMarketplaceApprovalsMock();
-const mpaCompat = (r: MpaRel): string[] => {
-  const why: string[] = [];
-  const num = (v: string | null) => (v ? Number(v.split('.')[2]) : null);
-  const lo = num(r.compat_min); const hi = num(r.compat_max);
-  if (lo !== null && MPA_SYSTEM_CONTRACT < lo) why.push(`The system contract is below the minimum ${r.compat_min}.`);
-  if (hi !== null && MPA_SYSTEM_CONTRACT > hi) why.push(`The system contract is above the maximum ${r.compat_max}.`);
-  if (r.scan_status !== 'scan_pass') why.push('The security scan of this release has not passed.');
-  if (r.scan_status === 'scan_pass' && (!r.fingerprint || !r.scan_result || !r.scanned_at)) why.push('The security scan record has no evidence (fingerprint, result, date).');
-  for (const d of r.depends_on) if (!mpaRels.some((x) => x.card_key === d && x.enabled && x.scan_status === 'scan_pass')) why.push(`Dependency ${d} has no enabled, scanned release.`);
-  return why;
-};
-const mpaRelView = (r: MpaRel) => { const why = mpaCompat(r); return { ...r, compatible: why.length === 0, compat_reasons: why }; };
-const mpaMe = () => uid(viewer()?.employee_id ?? '9999');
-const mpaExpire = () => { const now = Date.now(); for (const r of mpaReqs) if (r.status === 'open' && Date.parse(r.expires_at) < now) { r.status = 'expired'; r.decided_at = new Date().toISOString(); r.row_version += 1; } };
-
-/** PMO bundle J-2 (contracts 0.15.9670-0.15.9677): the path and automation mock state (one on-prem installation). */
-interface PmoPathTickRow { code: string; name_en: string; name_ar: string; enabled: boolean; schedule: string; last_run_at: string | null; last_result: Record<string, unknown> | null }
-interface PmoPathFlowRow { id: string; code: string; name_en: string; name_ar: string; kind: string; trigger: Record<string, unknown>; actions: Record<string, unknown>[]; enabled: boolean; version: number; created_at: string; updated_at: string }
-const PP = () => (C() as ReturnType<typeof C> & { pmoPath?: {
-  settings: { version: number; demand: { intake_max_open_per_site: number; auto_create: boolean; dedup_window_days: number }; gates: { notify_on_decision: boolean; due_default_days: number; late_threshold_days: number; kill_requires_manual_execution: boolean }; automation: { enabled: boolean }; ticks: { contract: { notice_days: number; auto_terminate_expired: boolean }; portfolio_review: { cadence_days: number; notice_days: number; escalation_days: number; notify_board: boolean; include_benefits: boolean; include_gates: boolean; include_finance: boolean; include_demands: boolean } }; governance: { board_seat_default: string }; approvals: { pmo_areas_enabled: boolean } };
-  metrics: { demands_by_status: Record<string, number>; demands_total: number; projects_from_demands: number; gate_decisions_total: number; gate_deliveries: Record<string, number>; gate_kill_recorded: number; gate_hold_recorded: number; automation_flows: number; automation_flows_enabled: number; automation_fires: number; tick_runs_24h: Record<string, number>; settlements_by_status: Record<string, number>; last_reconciliation: Record<string, unknown> | null; measured_at: string };
-  ticks: PmoPathTickRow[];
-  flows: PmoPathFlowRow[];
-  settlements: { id: string; allocation_id: string; site_id: string; status: string; amount: number | null; currency: string; settled_at: string | null; void_reason: string | null; version: number; created_at: string; allocation_status: string; allocation_skill: string }[];
-  dues: { id: string; gate_key: string; subject_kind: string; subject_id: string; due_date: string; status: string; computed_status: string; days_until: number }[];
-  reviews: { id: string; portfolio_id: string | null; cycle_key: string; period_start: string; period_end: string; due_date: string; status: string; scope: Record<string, unknown>; outcome: string | null; rationale: string | null; conditions: string | null; decided_by: string | null; decided_at: string | null }[];
-  recRuns: { id: string; run_date: string; entries_total: number; matched_total: number; unmatched_total: number; overrun_checked: boolean; overrun_reason: string | null; result: Record<string, unknown>; created_at: string }[];
-} }).pmoPath ??= {
-  settings: { version: 1, demand: { intake_max_open_per_site: 5, auto_create: true, dedup_window_days: 90 }, gates: { notify_on_decision: true, due_default_days: 14, late_threshold_days: 7, kill_requires_manual_execution: true }, automation: { enabled: false }, ticks: { contract: { notice_days: 30, auto_terminate_expired: false }, portfolio_review: { cadence_days: 90, notice_days: 14, escalation_days: 7, notify_board: true, include_benefits: true, include_gates: true, include_finance: true, include_demands: true } }, governance: { board_seat_default: "member" }, approvals: { pmo_areas_enabled: true } },
-  metrics: { demands_by_status: { submitted: 1, accepted: 1 }, demands_total: 2, projects_from_demands: 1, gate_decisions_total: 1, gate_deliveries: { delivered: 1 }, gate_kill_recorded: 0, gate_hold_recorded: 0, automation_flows: 1, automation_flows_enabled: 0, automation_fires: 0, tick_runs_24h: {}, settlements_by_status: { pending: 1 }, last_reconciliation: null, measured_at: "2026-12-11T00:00:00.000Z" },
-  ticks: ([
-    ["risk_snapshot", "Risk snapshot", "لقطة المخاطر"],
-    ["contract_expiry", "Contract expiry", "انتهاء العقود"],
-    ["allocation_expiry", "Allocation expiry", "انتهاء التخصيصات"],
-    ["finance_overrun", "Financial overrun", "تجاوز مالي"],
-    ["benefit_review_due", "Benefit review due", "مراجعة المنافع المستحقة"],
-    ["gate_due", "Gate due", "استحقاق البوابات"],
-    ["portfolio_review", "Portfolio review cycle", "دورة مراجعة المحفظة"],
-  ] as const).map(([code, name_en, name_ar]) => ({ code, name_en, name_ar, enabled: false, schedule: "daily", last_run_at: null, last_result: null })),
-  flows: [{ id: "00000000-0000-0000-0000-000000000001", code: "pmo-demand-accepted-demo", name_en: "Demo demand accepted", name_ar: "قبول طلب تجريبي", kind: "demand_accepted", trigger: { kind: "pmo_event", event: "demand_accepted" }, actions: [{ type: "notify", audience: { type: "explicit" }, title_en: "Demand accepted", title_ar: "قُبل الطلب", body_en: "The demand was accepted.", body_ar: "قُبل الطلب." }], enabled: false, version: 1, created_at: "2026-12-11T00:00:00.000Z", updated_at: "2026-12-11T00:00:00.000Z" }],
-  settlements: [{ id: "00000000-0000-0000-0000-000000000002", allocation_id: "00000000-0000-0000-0000-000000000003", site_id: "00000000-0000-0000-0000-000000000004", status: "pending", amount: null, currency: "LYD", settled_at: null, void_reason: null, version: 1, created_at: "2026-12-11T00:00:00.000Z", allocation_status: "committed", allocation_skill: "pm" }],
-  dues: [{ id: "00000000-0000-0000-0000-000000000005", gate_key: "plan", subject_kind: "site", subject_id: "00000000-0000-0000-0000-000000000004", due_date: "2026-12-14", status: "at_risk", computed_status: "at_risk", days_until: 3 }],
-  recRuns: [],
-  reviews: [{ id: "00000000-0000-0000-0000-000000000006", portfolio_id: null, cycle_key: "estate:2026-10-01:90", period_start: "2026-10-01", period_end: "2026-12-29", due_date: "2026-12-29", status: "open", scope: { benefits: { basis: "live", due: 1 }, gates: { basis: "live", due_or_late: 1 } }, outcome: null, rationale: null, conditions: null, decided_by: null, decided_at: null }],
-};
-const ppTicks = () => ({ ticks: PP().ticks, runs_24h: PP().ticks.reduce((n, t) => n + (t.last_run_at ? 1 : 0), 0) });
-const ppFlows = () => ({ flows: PP().flows, kinds: ppKinds() });
-const ppKinds = () => ([
-  { kind: "gate_decided", name_en: "Gate decided", name_ar: "صدر قرار بوابة", event: "gate_decided", subject: "stage_gate_decision", dedupe: "decision", notify_kind: "pmo_gate_decision", description_en: "A stage gate decision was recorded for a project or a site.", description_ar: "سُجِّل قرار بوابة مرحلة لمشروع أو موقع." },
-  { kind: "demand_accepted", name_en: "Demand accepted", name_ar: "قُبل طلب", event: "demand_accepted", subject: "pmo_demand", dedupe: "demand", notify_kind: "pmo_demand_accepted", description_en: "A demand was accepted and exactly one project was created for it.", description_ar: "قُبل طلب وأُنشئ له مشروع واحد بالضبط." },
-] as const);
-const ppGovernance = () => ({
-  current: "controlling",
-  types: ([
-    ["supportive", "project", false, false, "project", "The project decides; the PMO advises and supports.", "المشروع يقرر؛ ومكتب إدارة المشاريع يرشد ويدعم."],
-    ["controlling", "pmo_approval", true, false, "pmo", "The PMO members approve; the project executes.", "أعضاء مكتب إدارة المشاريع يعتمدون؛ والمشروع ينفذ."],
-    ["directive", "pmo_decides", true, true, "pmo", "The PMO office decides and manages directly.", "مكتب إدارة المشاريع يقرر ويدير مباشرة."],
-    ["strategic", "portfolio_board", true, false, "portfolio_board", "The named portfolio-board members decide; the PMO coordinates.", "أعضاء مجلس المحفظة المسمّون يقررون؛ ومكتب إدارة المشاريع ينسق."],
-  ] as const).map(([type, approval_routing, compliance_mandatory, direct_management, decision_rights, description_en, description_ar]) => ({ type, approval_routing, compliance_mandatory, direct_management, decision_rights, description_en, description_ar })),
-});
-const ppAreas = () => {
-  const rows = ([
-    ["workflow_task", "workflow_steps", "action", "level", "Workflow tasks", "مهام سير العمل"],
-    ["register_record", "register_records", "state", "level", "Register records", "سجلات السجلات"],
-    ["snag", "snags", "status", "level", "Snags", "الملاحظات"],
-    ["snag_evidence", "snag_photos", "evidence_status", "single", "Snag evidence", "أدلة الملاحظات"],
-    ["document_slot", "document_slots", "status", "single", "Document slots", "مستندات"],
-    ["site_draft", "site_drafts", "status", "single", "Site drafts", "مسودات المواقع"],
-    ["form_template", "library_form_templates", "status", "single", "Library form templates", "قوالب النماذج"],
-    ["data_reset", "data_reset_requests", "status", "single", "Data reset requests", "طلبات إعادة ضبط البيانات"],
-    ["access_request", "access_requests", "status", "single", "Access requests", "طلبات الوصول"],
-    ["delay_period", "task_delay_periods", "status", "single", "Delay periods", "فترات التأخير"],
-    ["structure_proposal", "structure_proposals", "status", "single", "Structure proposals", "مقترحات الهيكل"],
-    ["import_intake", "intake_staged", "status", "single", "Master import intake", "استلام الاستيراد"],
-    ["import_batch", "import_batches", "status", "level", "Template import batches", "دفعات استيراد القوالب"],
-    ["email_change", "email_change_requests", "status", "single", "Email change requests", "طلبات تغيير البريد"],
-    ["phone_change", "phone_change_requests", "status", "single", "Phone change requests", "طلبات تغيير الهاتف"],
-    ["admin_override", "admin_overrides", "kind", "bypass", "Direct and historical approval", "الاعتماد المباشر والتاريخي"],
-    ["pmo_demand", "pmo_demands", "status", "level", "PMO demands", "طلبات مكتب إدارة المشاريع"],
-    ["pmo_stage_gate", "pmo_stage_gate_decisions", "decision", "single", "PMO stage gates", "بوابات مراحل مكتب إدارة المشاريع"],
-    ["pmo_allocation", "pmo_allocations", "status", "single", "PMO allocations", "تخصيصات مكتب إدارة المشاريع"],
-    ["pmo_contract", "pmo_contracts", "state", "single", "PMO contracts", "عقود مكتب إدارة المشاريع"],
-  ] as const).map(([key, table, state_col, kind, name_en, name_ar]) => ({ key, table, state_col, kind, name_en, name_ar }));
-  return { areas: rows, pmo_areas: rows.filter((r) => r.key.startsWith("pmo_")) };
-};
-
-/** PMO-15 (migration 9614): the connector registry mock. Same contract as the API: each
- * connector carries a live probe; the effective state is probe-derived until an admin
- * sets one explicitly (admin_set), and a capability absent from the database stays
- * pending/unmerged_dependency even if an admin stored another state (the stored state
- * takes effect once the capability is present). */
-type PmoMockConnector = { key: string; kind: string; display_name_en: string; display_name_ar: string; source_pr: number | null; source_ref: string | null; state: string; health: string; error_code: string | null; error_message: string | null; error_since: string | null; last_seen_at: string | null; sort_order: number; updated_at: string; probe_present: boolean; admin_set?: boolean };
-const pmoConnectors: PmoMockConnector[] = [
-  { key: 'erp', kind: 'erp', display_name_en: 'ERP', display_name_ar: 'نظام تخطيط الموارد', source_pr: 3862, source_ref: 'integration_links (#3862)', state: 'pending', health: 'unknown', error_code: 'unmerged_dependency', error_message: 'The ERP integration capability is not present in this database yet.', error_since: '2026-12-15T00:00:00.000Z', last_seen_at: null, sort_order: 10, updated_at: '2026-12-15T00:00:00.000Z', probe_present: true },
-  { key: 'dashboard', kind: 'erp_screens', display_name_en: 'Dashboard (ERP screens)', display_name_ar: 'لوحة التحكم (شاشات النظام)', source_pr: 3784, source_ref: 'ERP screens (#3784), web-only; state set by a settings admin', state: 'pending', health: 'unknown', error_code: 'unmerged_dependency', error_message: 'The ERP screens are not confirmed present yet; a settings admin confirms them here.', error_since: '2026-12-15T00:00:00.000Z', last_seen_at: null, sort_order: 20, updated_at: '2026-12-15T00:00:00.000Z', probe_present: false },
-  { key: 'connect', kind: 'connect', display_name_en: 'Connect', display_name_ar: 'الاتصال', source_pr: 3813, source_ref: 'Connect (#3812, #3813, #3814)', state: 'pending', health: 'unknown', error_code: 'unmerged_dependency', error_message: 'The Connect capability is not present in this database yet.', error_since: '2026-12-15T00:00:00.000Z', last_seen_at: null, sort_order: 30, updated_at: '2026-12-15T00:00:00.000Z', probe_present: true },
-  { key: 'mobile', kind: 'mobile', display_name_en: 'Mobile', display_name_ar: 'الجوال', source_pr: 3856, source_ref: 'Mobile (#3856); connect-mobile devices/push/sync', state: 'pending', health: 'unknown', error_code: 'unmerged_dependency', error_message: 'The mobile capability is not present in this database yet.', error_since: '2026-12-15T00:00:00.000Z', last_seen_at: null, sort_order: 40, updated_at: '2026-12-15T00:00:00.000Z', probe_present: true },
-  { key: 'odata_bi', kind: 'odata', display_name_en: 'OData / BI feed', display_name_ar: 'تغذية البيانات', source_pr: 3849, source_ref: 'OData/BI feed (#3849)', state: 'pending', health: 'unknown', error_code: 'unmerged_dependency', error_message: 'The OData/BI feed capability is not present in this database yet.', error_since: '2026-12-15T00:00:00.000Z', last_seen_at: null, sort_order: 50, updated_at: '2026-12-15T00:00:00.000Z', probe_present: false },
-];
-const pmoConnectorView = (c: PmoMockConnector) => {
-  const { admin_set, ...rest } = c;
-  if (c.key === 'dashboard') return rest.state === 'pending' && rest.error_code === 'unmerged_dependency' ? { ...rest, error_code: 'missing_erp_contract' } : rest;
-  if (!c.probe_present) return { ...rest, state: 'pending', health: 'unknown', error_code: 'unmerged_dependency', error_message: `The ${c.display_name_en} capability is not present in this database yet.` };
-  if (admin_set) return rest;
-  if (c.key === 'erp') return { ...rest, state: 'not_configured', health: 'unknown', error_code: 'not_configured', error_message: 'ERP integration is present but no integration link is configured.' };
-  return { ...rest, state: 'active', health: 'ok', error_code: null, error_message: null, error_since: null, last_seen_at: new Date().toISOString() };
-};
-const pmoConnectorsView = () => pmoConnectors.map(pmoConnectorView);
-const PMO_WIRING_MODULES = [
-  { key: 'entry', title: 'PMO entry + portfolio dashboard', pr: 3870, migration: 11614, status: 'verified', detail: 'All 2 probes exist in this database.', evidence: 'portfolio_insight_json(), portfolio_exceptions_json()' },
-  { key: 'demand', title: 'Intake + scoring + funding + scenarios', pr: 3863, migration: 9612, status: 'pending', detail: 'None of its 3 probes exist in this database yet.', evidence: 'Missing: pmo_demands, pmo_demand_scores, pmo_funding_scenarios' },
-  { key: 'gates', title: 'Stage gates + decision rights + maturity ladder', pr: 3871, migration: 9795, status: 'pending', detail: 'None of its 2 probes exist in this database yet.', evidence: 'Missing: pmo_stage_gate_definitions, pmo_stage_gate_decisions' },
-  { key: 'allocation', title: 'Allocation + skills + levelling + request-and-commit', pr: 3868, migration: 9647, status: 'pending', detail: 'None of its 2 probes exist in this database yet.', evidence: 'Missing: pmo_allocations, pmo_allocation_simulations' },
-  { key: 'risk', title: 'Cross-project risk response + aggregation', pr: 3869, migration: 9794, status: 'pending', detail: 'None of its 2 probes exist in this database yet.', evidence: 'Missing: pmo_risk_responses, pmo_risk_exposure_snapshots' },
-  { key: 'wbs', title: 'WBS + what-if + resource-levelled scheduling', pr: 3873, migration: 9648, status: 'pending', detail: 'None of its 3 probes exist in this database yet.', evidence: 'Missing: pmo_wbs_nodes, pmo_wbs_dependencies, pmo_schedule_runs' },
-  { key: 'finance', title: 'Finance (funding + currencies + CapEx/OpEx + ledger)', pr: 3872, migration: 9613, status: 'pending', detail: 'None of its 3 probes exist in this database yet.', evidence: 'Missing: pmo_funding_sources, pmo_ledger_entries, pmo_fx_rates' },
-  { key: 'reports', title: 'Reports (metrics dictionary + OData v4 + scheduled)', pr: 3874, migration: 9649, status: 'pending', detail: 'None of its 2 probes exist in this database yet.', evidence: 'Missing: pmo_report_runs, pmo_reports_state()' },
-  { key: 'exports', title: 'Export (site PDF package + bulk export)', pr: 3866, migration: 9630, status: 'pending', detail: 'None of its 1 probes exist in this database yet.', evidence: 'Missing: pmo_export_settings_json()' },
-  { key: 'benefits', title: 'Benefits realization (BRM)', pr: 3864, migration: 9628, status: 'pending', detail: 'None of its 1 probes exist in this database yet.', evidence: 'Missing: benefits_realization_rules()' },
-  { key: 'contracts', title: 'Contract lifecycle', pr: 3867, migration: 9636, status: 'pending', detail: 'None of its 2 probes exist in this database yet.', evidence: 'Missing: pmo_contracts, pmo_contract_events' },
-  { key: 'pmo_type', title: 'PMO type + admin settings', pr: 3865, migration: 9629, status: 'pending', detail: 'None of its 2 probes exist in this database yet.', evidence: 'Missing: pmo_type_get(), pmo_types_all()' },
-  { key: 'erp_silence', title: 'ERP verification fixes (alert muting)', pr: 3862, migration: 9793, status: 'verified', detail: 'All 2 probes exist in this database.', evidence: 'integration_links, integration_links_json()' },
-];
-const PMO_WIRING_LINKS = [
-  { key: 'entry->demand', from: 'entry', to: 'demand', via: 'The entry page opens the intake of the picked project/site.', status: 'pending', detail: 'Waiting on the unverified end (entry: verified, demand: pending).', evidence: 'entry: verified; demand: pending', flow_proven: false, flow_rows: null as number | null },
-  { key: 'demand->gates', from: 'demand', to: 'gates', via: 'An approved demand enters the first stage gate (idea) of the same site.', status: 'pending', detail: 'Waiting on the unverified end (demand: pending, gates: pending).', evidence: 'demand: pending; gates: pending', flow_proven: false, flow_rows: null as number | null },
-  { key: 'gates->allocation', from: 'gates', to: 'allocation', via: 'A gate decision to go releases the allocation request of the same site.', status: 'pending', detail: 'Waiting on the unverified end (gates: pending, allocation: pending).', evidence: 'gates: pending; allocation: pending', flow_proven: false, flow_rows: null as number | null },
-  { key: 'allocation->wbs', from: 'allocation', to: 'wbs', via: 'Committed allocations feed the WBS effort and skill of the same site.', status: 'pending', detail: 'Waiting on the unverified end (allocation: pending, wbs: pending).', evidence: 'allocation: pending; wbs: pending', flow_proven: false, flow_rows: null as number | null },
-  { key: 'wbs->finance', from: 'wbs', to: 'finance', via: 'WBS work packages carry the cost class the finance ledger reconciles.', status: 'pending', detail: 'Waiting on the unverified end (wbs: pending, finance: pending).', evidence: 'wbs: pending; finance: pending', flow_proven: false, flow_rows: null as number | null },
-  { key: 'finance->risk', from: 'finance', to: 'risk', via: 'Funding and ledger gaps surface as cross-project risk exposure.', status: 'pending', detail: 'Waiting on the unverified end (finance: pending, risk: pending).', evidence: 'finance: pending; risk: pending', flow_proven: false, flow_rows: null as number | null },
-  { key: 'risk->reports', from: 'risk', to: 'reports', via: 'Risk exposure snapshots feed the metrics dictionary and the scheduled reports.', status: 'pending', detail: 'Waiting on the unverified end (risk: pending, reports: pending).', evidence: 'risk: pending; reports: pending', flow_proven: false, flow_rows: null as number | null },
-  { key: 'reports->exports', from: 'reports', to: 'exports', via: 'A scheduled report run is what the site PDF package exports.', status: 'pending', detail: 'Waiting on the unverified end (reports: pending, exports: pending).', evidence: 'reports: pending; exports: pending', flow_proven: false, flow_rows: null as number | null },
-  { key: 'exports->contracts', from: 'exports', to: 'contracts', via: 'The exported package carries the contract state (expiry, renewal) of the site.', status: 'pending', detail: 'Waiting on the unverified end (exports: pending, contracts: pending).', evidence: 'exports: pending; contracts: pending', flow_proven: false, flow_rows: null as number | null },
-  { key: 'contracts->benefits', from: 'contracts', to: 'benefits', via: 'A contract delivers the benefits registered against the same site.', status: 'pending', detail: 'Waiting on the unverified end (contracts: pending, benefits: pending).', evidence: 'contracts: pending; benefits: pending', flow_proven: false, flow_rows: null as number | null },
-  { key: 'benefits->pmo_type', from: 'benefits', to: 'pmo_type', via: 'Benefit reviews follow the governance of the current PMO type setting.', status: 'pending', detail: 'Waiting on the unverified end (benefits: pending, pmo_type: pending).', evidence: 'benefits: pending; pmo_type: pending', flow_proven: false, flow_rows: null as number | null },
-];
-const pmoConnectorIsGap = (c: { state: string; health: string; error_code: string | null }) =>
-  Boolean(c.error_code) || c.state === 'paused' || c.state === 'down' || c.health !== 'ok';
-const pmoGaps = () => PMO_WIRING_MODULES.filter((m) => m.status !== 'verified').length
-  + PMO_WIRING_LINKS.filter((l) => l.status !== 'verified').length
-  + pmoConnectorsView().filter(pmoConnectorIsGap).length;
-const pmoWiringChecks: { id: string; checked_at: string; checked_by: string | null; kind: string; item_key: string; status: string; detail: string; evidence: string }[] = [];
-const pmoWiringView = () => ({ checked_at: new Date().toISOString(), modules: PMO_WIRING_MODULES, links: PMO_WIRING_LINKS, connectors: pmoConnectorsView(), gaps: pmoGaps() });
-const pmoErrorStatesView = () => {
-  const errors = [
-    ...PMO_WIRING_MODULES.filter((m) => m.status !== 'verified').map((m) => ({ scope: 'module', key: m.key, title: m.title, code: m.status === 'pending' ? 'unmerged_dependency' : 'data_unavailable', message: m.detail, pr: m.pr })),
-    ...PMO_WIRING_LINKS.filter((l) => l.status !== 'verified').map((l) => ({ scope: 'link', key: l.key, title: l.key, code: l.status === 'pending' ? 'unmerged_dependency' : 'data_unavailable', message: l.detail, pr: null })),
-    ...pmoConnectorsView().filter(pmoConnectorIsGap).map((c) => ({ scope: 'connector', key: c.key, title: c.display_name_en, title_ar: c.display_name_ar, code: c.error_code ?? (c.state === 'down' || c.health === 'down' ? 'connector_down' : 'data_unavailable'), message: c.error_message ?? `Connector is ${c.state} with health ${c.health}.`, pr: null })),
-  ];
-  return {
-    unavailable: errors.length > 0,
-    dashboard_rule: 'Show data-unavailable, never zero, for any module, link or connector that is not verified.',
-    gaps: pmoGaps(),
-    errors,
-  };
-};
-/** PMO bundle J-3 (contracts 0.15.9680-0.15.9686): the baseline and measurement mock state. */
-interface PmoBaselineEntry { site_id: string; milestone_code: string; baseline_date: string | null }
-interface PmoBaselineCostRow { site_id: string; currency: string; planned_cost: number }
-interface PmoBaselineVersionRow { id: string; version: number; label: string; status: 'draft' | 'approved' | 'superseded'; cut_off_date: string | null; approved_at: string | null; approved_by: string | null; project_id: string | null; entries: PmoBaselineEntry[]; costs: PmoBaselineCostRow[] }
-interface PmoFinancialPeriodRow { id: string; code: string; label: string; start_date: string; end_date: string; currency: string; status: 'open' | 'closed'; created_at: string }
-interface PmoScenarioRefRow { id: string; source_kind: 'funding' | 'capacity' | 'schedule' | 'simulation' | 'monte_carlo' | 'portfolio' | 'roadmap'; source_id: string; created_at: string }
-interface PmoScenarioRow { id: string; code: string; kind: 'funding' | 'capacity' | 'schedule' | 'combined' | 'monte_carlo'; label: string; status: 'draft' | 'active' | 'archived'; refs: PmoScenarioRefRow[]; created_at: string }
-interface PmoPersonRateRow { person_id: string; hourly_rate: number; currency: string; updated_at: string }
-interface PmoCostMatchRow { version_id: string; site_id: string; currency: string; planned_cost: number; actual_invoices: number; actual_labour: number | null; labour_hours: number; labour_cost_complete: boolean; actual_cost: number | null; variance: number | null; period_id: string | null }
-const PB = () => (C() as ReturnType<typeof C> & { pmoBaseline?: {
-  versions: PmoBaselineVersionRow[]; periods: PmoFinancialPeriodRow[]; scenarios: PmoScenarioRow[]; rates: PmoPersonRateRow[]; matches: PmoCostMatchRow[];
-} }).pmoBaseline ??= {
-  versions: [
-    { id: '11111111-1111-4111-8111-111111111111', version: 1, label: 'Baseline Q1 2026', status: 'approved', cut_off_date: '2026-03-01', approved_at: '2026-03-01T09:00:00.000Z', approved_by: 'pm', project_id: null, entries: [{ site_id: '22222222-2222-4222-8222-222222222222', milestone_code: 'MS1', baseline_date: '2026-01-10' }, { site_id: '22222222-2222-4222-8222-222222222222', milestone_code: 'MS2', baseline_date: '2026-02-01' }], costs: [{ site_id: '22222222-2222-4222-8222-222222222222', currency: 'LYD', planned_cost: 100000 }] },
-    { id: '33333333-3333-4333-8333-333333333333', version: 2, label: 'Baseline Q2 2026', status: 'draft', cut_off_date: null, approved_at: null, approved_by: null, project_id: null, entries: [{ site_id: '22222222-2222-4222-8222-222222222222', milestone_code: 'MS1', baseline_date: '2026-01-10' }, { site_id: '22222222-2222-4222-8222-222222222222', milestone_code: 'MS2', baseline_date: '2026-02-01' }], costs: [] },
-  ],
-  periods: [
-    { id: '44444444-4444-4444-8444-444444444444', code: '2026Q1', label: 'Q1 2026', start_date: '2026-01-01', end_date: '2026-03-31', currency: 'LYD', status: 'open', created_at: '2026-01-01T00:00:00.000Z' },
-  ],
-  scenarios: [
-    { id: '55555555-5555-4555-8555-555555555555', code: 'q1-combined', kind: 'combined', label: 'Q1 combined scenario', status: 'active', refs: [{ id: '66666666-6666-4666-8666-666666666666', source_kind: 'funding', source_id: 'fund-1', created_at: '2026-01-05T00:00:00.000Z' }, { id: '77777777-7777-4777-8777-777777777777', source_kind: 'simulation', source_id: 'sim-1', created_at: '2026-01-05T00:00:00.000Z' }], created_at: '2026-01-05T00:00:00.000Z' },
-  ],
-  rates: [
-    { person_id: '88888888-8888-4888-8888-888888888888', hourly_rate: 50, currency: 'LYD', updated_at: '2026-01-05T00:00:00.000Z' },
-  ],
-  matches: [
-    { version_id: '11111111-1111-4111-8111-111111111111', site_id: '22222222-2222-4222-8222-222222222222', currency: 'LYD', planned_cost: 100000, actual_invoices: 40000, actual_labour: null, labour_hours: 0, labour_cost_complete: true, actual_cost: 40000, variance: -60000, period_id: '44444444-4444-4444-8444-444444444444' },
-  ],
-};
-const pbCounters = () => {
-  const s = PB();
-  return {
-    versions: { total: s.versions.length, draft: s.versions.filter((v) => v.status === 'draft').length, approved: s.versions.filter((v) => v.status === 'approved').length, superseded: s.versions.filter((v) => v.status === 'superseded').length },
-    sites_with_approved_baseline: new Set(s.versions.filter((v) => v.status === 'approved').flatMap((v) => v.entries.map((e) => e.site_id))).size,
-    cost_matches: s.matches.length,
-    periods: { total: s.periods.length, open: s.periods.filter((p) => p.status === 'open').length, closed: s.periods.filter((p) => p.status === 'closed').length },
-    scenarios: { total: s.scenarios.length, draft: s.scenarios.filter((x) => x.status === 'draft').length, active: s.scenarios.filter((x) => x.status === 'active').length, archived: s.scenarios.filter((x) => x.status === 'archived').length },
-    scenario_refs: s.scenarios.reduce((n, x) => n + x.refs.length, 0),
-    person_rates: s.rates.length,
-  };
-};
-const pbStatus = () => ({
-  counters: pbCounters(),
-  pmo_baseline_settings: {
-    version: 1,
-    items: [
-      { key: 'pmo_baseline.require_cut_off', value: true, type: 'bool', description: 'A cut-off date is required before approval.' },
-      { key: 'pmo_baseline.require_cost_match', value: true, type: 'bool', description: 'Earned value is not valid until an approved baseline and a matching exist.' },
-      { key: 'pmo_baseline.default_hourly_rate', value: 0, type: 'int', description: 'Default hourly rate in the person currency; 0 means unset.' },
-      { key: 'pmo_baseline.require_approved_weeks', value: true, type: 'bool', description: 'Only approved timesheet weeks feed labour actuals.' },
-      { key: 'pmo_baseline.include_unbillable', value: true, type: 'bool', description: 'Unbillable time counts toward labour actuals.' },
-    ],
-  },
-  can_write: true,
-});
-
-const savedAiAnswers: { id: string; title: string; question: string; answer: string; sources: { entity: string; id: string; display: string }[]; ai_call_id: string | null; created_at: string }[] = [];
-/**
- * PMO bundle J-4 (contracts 0.15.9690-0.15.9699): the PMO-features mock state.
- * The settings document, the live dependency record, and the programmes.
- */
-const PF = () => (C() as ReturnType<typeof C> & { pmoFeatures?: {
-  settings: {
-    version: number; programmes: { enabled: boolean; rollup_enabled: boolean; require_sponsor_on_active: boolean; require_benefits_owner_on_close: boolean }; dependencies: { board_enabled: boolean };
-    change_control: { require_ccb_decision: boolean; enforcement_enabled: boolean; plc_change_enabled: boolean; plc_kill_switch: boolean; plc_require_all_impacts: boolean; plc_new_baseline_on_approval: boolean; plc_retain_previous_baseline: boolean; plc_requester_cannot_approve: boolean; plc_mandatory_gate_feasibility: boolean; plc_feasibility_evidence_required: boolean; plc_updated_rationale_required: boolean; plc_stop_blocks_gate: boolean };
-    monte_carlo: { enabled: boolean; iterations: number; confidence_pct: number };
-    optimization: { enabled: boolean }; capacity: { heatmap_enabled: boolean; forecast_horizon_weeks: number };
-    ai: { forecast_enabled: boolean; assistant_enabled: boolean }; stakeholders: { enabled: boolean };
-    audit: { packages_enabled: boolean }; roadmap: { enabled: boolean };
-    lessons: { mandatory_at_gate: boolean; mandatory_at_closure: boolean; auto_suggest_enabled: boolean };
-    benefits: { rollup_enabled: boolean }; comments: { enabled: boolean };
-    documents: { controlled_enabled: boolean }; portal: { enabled: boolean };
-    updated_at: string | null; updated_by: string | null;
-  };
-  refs: { key: string; carrier: string; present: boolean; note: string }[];
-  programmes: { id: string; portfolio_id: string; code: string; name_en: string; name_ar: string | null; status: string; project_count: number; created_at: string }[];
-} }).pmoFeatures ??= {
-  settings: {
-    version: 0, programmes: { enabled: false, rollup_enabled: false, require_sponsor_on_active: false, require_benefits_owner_on_close: false }, dependencies: { board_enabled: false },
-    change_control: { require_ccb_decision: true, enforcement_enabled: false, plc_change_enabled: false, plc_kill_switch: false, plc_require_all_impacts: true, plc_new_baseline_on_approval: true, plc_retain_previous_baseline: true, plc_requester_cannot_approve: true, plc_mandatory_gate_feasibility: true, plc_feasibility_evidence_required: true, plc_updated_rationale_required: true, plc_stop_blocks_gate: true },
-    monte_carlo: { enabled: false, iterations: 2000, confidence_pct: 80 },
-    optimization: { enabled: false }, capacity: { heatmap_enabled: false, forecast_horizon_weeks: 8 },
-    ai: { forecast_enabled: false, assistant_enabled: false }, stakeholders: { enabled: false },
-    audit: { packages_enabled: false }, roadmap: { enabled: false },
-    lessons: { mandatory_at_gate: false, mandatory_at_closure: false, auto_suggest_enabled: true },
-    benefits: { rollup_enabled: false }, comments: { enabled: false },
-    documents: { controlled_enabled: false }, portal: { enabled: false },
-    updated_at: null, updated_by: null,
-  },
-  refs: [
-    { key: "j1_projects", carrier: "J-1 projects", present: false, note: "The project object lives in bundle J-1; before it merges, programme rollups record unavailable_until_j1." },
-    { key: "j1_portfolios", carrier: "J-1 portfolios", present: false, note: "The portfolio object lives in bundle J-1." },
-    { key: "j1_benefit_reviews", carrier: "J-1 benefit reviews", present: false, note: "Benefit reviews live in bundle J-1; the benefits rollup aggregates them." },
-    { key: "j1_benefit_goal_links", carrier: "J-1 benefit-goal links", present: false, note: "Benefit-to-goal links live in bundle J-1." },
-    { key: "dep_links_3722", carrier: "PR #3722 task links", present: false, note: "Typed task links; the dependency vocabulary (FS/SS/FF/SF) reuses it." },
-    { key: "schedule_risk_feed", carrier: "PR #3393 per-site Monte Carlo", present: false, note: "The per-site Monte Carlo feed for portfolio-level runs." },
-    { key: "capacity_plan_1550", carrier: "PR #1550 person capacity", present: false, note: "The capacity plan that feeds heatmaps and forecasts." },
-    { key: "ai_ask_3799", carrier: "PR #3799 AI ask", present: false, note: "The AI ask endpoint the PMO assistant links to." },
-    { key: "retention_2928", carrier: "PR #2928 retention", present: false, note: "The audit-log archive that retention packages cite." },
-    { key: "what_if_1933", carrier: "PR #1933 what-if", present: false, note: "What-if scenarios that portfolio scenarios link to." },
-    { key: "benefits_register_3864", carrier: "PR #3864 benefits register", present: false, note: "The benefits register the rollup reads." },
-    { key: "bundle_j2", carrier: "Bundle J-2", present: false, note: "Audit and gates, built in parallel." },
-    { key: "bundle_j3", carrier: "Bundle J-3", present: false, note: "Baselines and actuals (H-08), built in parallel." }
-  ],
-  programmes: [],
-};
-
-
-// API performance measurement (9612): settings, per-route percentiles and one open N+1 alert.
-const apiPerfState = {
-  settings: {
-    enabled: true, sample_rate_percent: 10, retention_days: 30, flush_interval_seconds: 15,
-    max_buffer_samples: 5000, config_refresh_seconds: 30, budget_mode: 'warn', budget_max_queries: 50,
-    budget_max_db_ms: 1000, budget_max_total_ms: 3000, nplus1_enabled: true, nplus1_threshold: 8,
-    alerts_enabled: true, alert_window_minutes: 15, alert_min_occurrences: 3, alert_channels: ['in_app'],
-    regression_enabled: true, regression_recent_minutes: 60, regression_baseline_hours: 24,
-    regression_min_samples: 30, regression_ratio_percent: 150, regression_min_delta_ms: 100,
-    regression_cooldown_minutes: 240, excluded_routes: ['/health', '/settings/api-perf'],
-    can_edit: true, badge_en: 'On', badge_ar: 'مفعّل',
-  } as Record<string, unknown>,
-  alerts: [{
-    id: '00000000-0000-4000-8000-000000000961', created_at: '2026-12-13T20:00:00.000Z', kind: 'nplus1',
-    method: 'GET', route: '/sites', fingerprint: 'site.findMany', occurrences: 5, window_minutes: 15,
-    notified: true, status: 'open',
-  }],
-};
-const apiPerfView = () => ({
-  settings: apiPerfState.settings, window_hours: 24,
-  routes: [{ method: 'GET', route: '/sites', samples: 120, p50_ms: 80, p95_ms: 240, p99_ms: 400,
-    db_p95_ms: 150, app_p95_ms: 90, avg_queries: 6.5, max_queries: 21, nplus1_requests: 3, budget_breaches: 1 }],
-  alerts: apiPerfState.alerts,
-});
-/** PMO bundle J-5 (contracts 0.15.9960-0.15.9965): the sales-readiness mock state (one on-prem installation). */
-interface SalesReadinessRun { id: string; kind: 'upgrade' | 'rollback'; from_version: string; to_version: string; status: 'ok' | 'failed' | 'rolled_back'; backup_ref: string | null; reason: string; recorded_at: string; recorded_by: string | null }
-interface SalesReadinessStep { step: 'domain' | 'branding' | 'identity' | 'mfa' | 'license' | 'backup'; status: 'pending' | 'done' | 'skipped'; choice: string | null; detail: string | null; updated_at: string; updated_by: string | null }
-interface SalesReadinessBackupRow { id: string; kind: 'full' | 'incremental'; location: string; size_bytes: number | null; checksum: string | null; status: 'ok' | 'failed' | 'running'; started_at: string; finished_at: string | null; recorded_at: string; recorded_by: string | null }
-interface SalesReadinessRestoreRow { id: string; backup_id: string; kind: 'drill' | 'restore'; status: 'requested' | 'ok' | 'failed'; requested_at: string; finished_at: string | null; note: string | null; requested_by: string | null }
-interface SalesReadinessSlaHours { critical: number; high: number; medium: number; low: number }
-interface SalesReadinessSlaPlan { plan: 'standard' | 'premium'; response_hours: SalesReadinessSlaHours; resolution_hours: SalesReadinessSlaHours; business_hours: string; channels: string[] }
-interface SalesReadinessCaseRow { id: string; title: string; severity: 'critical' | 'high' | 'medium' | 'low'; status: 'open' | 'in_progress' | 'waiting' | 'resolved' | 'closed'; description: string | null; response_due_at: string; resolution_due_at: string; opened_at: string; opened_by: string | null; resolved_at: string | null; breached: boolean }
-const SR = () => (C() as ReturnType<typeof C> & { salesReadiness?: {
-  installed_version: string; runs: SalesReadinessRun[];
-  license: { activated: boolean; status: string; issued_to: string | null; expires_at: string | null; activated_at: string | null; fingerprint_prefix: string | null; expiry_reminder_days: number };
-  steps: SalesReadinessStep[]; completed_at: string | null;
-  backups: SalesReadinessBackupRow[]; drills: SalesReadinessRestoreRow[]; restores: SalesReadinessRestoreRow[];
-  exports: { id: string; since: string; until: string; format: 'json' | 'csv'; first_id: number; last_id: number; row_count: number; sha256: string; exported_at: string; exported_by: string | null }[];
-  seals: { id: string; sealed_from: string; sealed_to: string; first_id: number; last_id: number; row_count: number; sha256: string; sealed_at: string; sealed_by: string | null }[];
-  sla_default: 'standard' | 'premium'; sla: SalesReadinessSlaPlan[]; cases: SalesReadinessCaseRow[];
-} }).salesReadiness ??= {
-  installed_version: '0.15.9965', runs: [],
-  license: { activated: false, status: 'not_activated', issued_to: null, expires_at: null, activated_at: null, fingerprint_prefix: null, expiry_reminder_days: 30 },
-  steps: (['domain', 'branding', 'identity', 'mfa', 'license', 'backup'] as const).map((s) => ({ step: s, status: 'pending' as const, choice: null, detail: null, updated_at: '2026-12-11T00:00:00.000Z', updated_by: null })),
-  completed_at: null, backups: [], drills: [], restores: [], exports: [], seals: [],
-  sla_default: 'standard',
-  sla: [
-    { plan: 'standard', response_hours: { critical: 4, high: 8, medium: 24, low: 72 }, resolution_hours: { critical: 24, high: 72, medium: 120, low: 240 }, business_hours: 'Sun-Thu 08:00-17:00', channels: ['in_app', 'email'] },
-    { plan: 'premium', response_hours: { critical: 1, high: 2, medium: 8, low: 24 }, resolution_hours: { critical: 8, high: 24, medium: 72, low: 120 }, business_hours: 'Sun-Sat 08:00-20:00', channels: ['in_app', 'email', 'phone'] },
-  ],
-  cases: [],
-};
-const srStatus = () => {
-  const s = SR();
-  const lastOk = [...s.backups].reverse().find((b) => b.status === 'ok');
-  const lastRun = s.runs[s.runs.length - 1];
-  return {
-    installation: { installed_version: s.installed_version, installed_at: '2026-12-11T00:00:00.000Z', runs: s.runs.length,
-      last_run: lastRun ? { kind: lastRun.kind, from_version: lastRun.from_version, to_version: lastRun.to_version, status: lastRun.status, backup_ref: lastRun.backup_ref, recorded_at: lastRun.recorded_at } : null,
-      upgrade_script: 'tools/install/update.sh', rollback_script: 'tools/install/rollback.sh', pre_update_backup_script: 'tools/install/backup.sh' },
-    license: s.license,
-    setup: { steps: s.steps.map(({ updated_by: _u, ...rest }) => rest), completed_at: s.completed_at,
-      required_done: (['domain', 'branding', 'identity', 'mfa'] as const).every((st) => s.steps.find((x) => x.step === st)?.status === 'done'),
-      required_steps: ['domain', 'branding', 'identity', 'mfa'], consumed_settings: {}, project_limit: null },
-    backups: { last_success: lastOk ? { at: lastOk.finished_at ?? lastOk.recorded_at, mode: lastOk.kind, type: lastOk.kind } : null,
-      runs: s.backups.length, restores: s.restores.length, drills: s.drills.length, retention_days: 365, require_before_restore: true },
-    audit: { exports: s.exports.length, seals: s.seals.length, last_seal_at: s.seals[s.seals.length - 1]?.sealed_at ?? null },
-    support: { default_plan: s.sla_default, open_cases: s.cases.filter((c) => c.status !== 'closed' && c.status !== 'resolved').length,
-      breached_cases: s.cases.filter((c) => c.breached).length },
-    sales_settings: { version: 1, items: [] },
-  };
-};
+/** 9985 Connect Mobile activation mock state (google-services.json, iOS signing, release build), write-only like the API door. */
+let cmActivation = { google_services_configured: false, ios_certificate_configured: false, ios_profile_configured: false, build_token_configured: false };
+let cmBuild = { enabled: false, owner: '', repo: '', ref: 'main', server_url: '', android_workflow: 'mobile-android.yml', ios_workflow: 'mobile-ios.yml', token_configured: false, can_edit: true };
+const cmPushKeysView = () => ({ ...settingsState.cmPushKeys, ...cmActivation });
 
 export const settingsHandlers = [
   // Engine package H (9930-9934): settings screen status and registries, off by default.
@@ -1634,6 +555,24 @@ export const settingsHandlers = [
     const j = biView();
     return HttpResponse.json(j, tag(j.version));
   }),
+  // ------------------------------------------------------------------ migration 9789: the per-dataset OData allowlist of the BI feed (ERP-SET-Odata-001)
+  http.get(`${B}/settings/bi-odata`, () => { const g = needAdmin(); if (g) return g; const j = biOdataView(); return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/bi-odata`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const b = await body<{ datasets?: unknown; reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['datasets', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    if (!Array.isArray(b.datasets) || b.datasets.length > 200 || !b.datasets.every((x) => typeof x === 'string' && (x as string).trim() !== '' && (x as string).length <= 100) || new Set(b.datasets as string[]).size !== (b.datasets as string[]).length) errs.push({ path: '/datasets', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 900) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, BIO().version); if (p) return p;
+    const v = viewer()!;
+    Object.assign(BIO(), { datasets: b.datasets, version: BIO().version + 1, updated_at: new Date().toISOString(),
+      updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name } });
+    const j = biOdataView();
+    return HttpResponse.json(j, tag(j.version));
+  }),
   http.get(`${B}/bi/datasets`, () => {
     const g = guard(); if (g) return g;
     if (!BI().enabled) return problem(409, 'invalid_transition', 'The BI feed is switched off (Settings > Data > BI feed).');
@@ -1692,23 +631,23 @@ export const settingsHandlers = [
   }),
   http.get(`${B}/matrix/coverage`, () => { const g = guard(); if (g) return g; return HttpResponse.json(MATRIX_COVERAGE); }),
   // ------------------------------------------------------------------ preventive-maintenance schedules (contract 0.15.161)
-  http.get(`${B}/settings/pm-schedules`, () => { const g = guard(); if (g) return g; return HttpResponse.json(pmView(), tag(pmState.version)); }),
+  http.get(`${B}/settings/pm-schedules`, () => { const g = guard(); if (g) return g; return HttpResponse.json(pmView(), tag(settingsState.pmState.version)); }),
   http.put(`${B}/settings/pm-schedules`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const b = (await request.json()) as { schedules: MockPm[] };
-    pmState = { ...pmState, version: pmState.version + 1, schedules: b.schedules.map((x) => ({ ...x, last_generated_at: pmState.schedules.find((o) => o.id === x.id)?.last_generated_at, last_record_id: pmState.schedules.find((o) => o.id === x.id)?.last_record_id })), updated_at: new Date().toISOString() };
-    return HttpResponse.json(pmView(), tag(pmState.version));
+    setPmState({ ...settingsState.pmState, version: settingsState.pmState.version + 1, schedules: b.schedules.map((x) => ({ ...x, last_generated_at: settingsState.pmState.schedules.find((o) => o.id === x.id)?.last_generated_at, last_record_id: settingsState.pmState.schedules.find((o) => o.id === x.id)?.last_record_id })), updated_at: new Date().toISOString() });
+    return HttpResponse.json(pmView(), tag(settingsState.pmState.version));
   }),
   http.post(`${B}/pm-schedules/:id/generate`, ({ params }) => {
     const g = guard(); if (g) return g;
-    const x = pmState.schedules.find((o) => o.id === params.id);
+    const x = settingsState.pmState.schedules.find((o) => o.id === params.id);
     if (!x) return problem(404, 'not_found', 'Schedule not found');
     const today = tripoliToday();
     if (x.active === false || x.next_due > today) return problem(409, 'invalid_transition', 'This schedule is not due.');
     let d = new Date(`${x.next_due}T00:00:00Z`);
     while (d.toISOString().slice(0, 10) <= today) { if (x.unit === 'week') d = new Date(d.getTime() + 7 * x.every * 86400000); else d.setUTCMonth(d.getUTCMonth() + x.every); }
     x.next_due = d.toISOString().slice(0, 10); x.last_generated_at = new Date().toISOString(); x.last_record_id = crypto.randomUUID();
-    pmState = { ...pmState, version: pmState.version + 1 };
+    setPmState({ ...settingsState.pmState, version: settingsState.pmState.version + 1 });
     return HttpResponse.json({ record_id: x.last_record_id, register_key: x.register_key, next_due: x.next_due }, { status: 201 });
   }),
   // ------------------------------------------------------------------ dashboard settings (F20, contract 0.15.24)
@@ -1741,19 +680,19 @@ export const settingsHandlers = [
     Object.assign(cur, { enabled: b.enabled, weeks: b.weeks, task_series: b.task_series, version: cur.version + 1 });
     return HttpResponse.json(cur, tag(cur.version));
   }),
-  http.get(`${B}/settings/dashboard`, () => { const g = guard(); if (g) return g; return HttpResponse.json(dashView(), tag(dashState.version)); }),
+  http.get(`${B}/settings/dashboard`, () => { const g = guard(); if (g) return g; return HttpResponse.json(dashView(), tag(settingsState.dashState.version)); }),
   http.put(`${B}/settings/dashboard`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
-    const b = (await request.json()) as { targets: typeof dashState.targets; thresholds: typeof dashState.thresholds; tabs: typeof dashState.tabs };
-    dashState = { ...dashState, version: dashState.version + 1, targets: b.targets, thresholds: b.thresholds, tabs: b.tabs, updated_at: new Date().toISOString() };
-    return HttpResponse.json(dashView(), tag(dashState.version));
+    const b = (await request.json()) as { targets: typeof settingsState.dashState.targets; thresholds: typeof settingsState.dashState.thresholds; tabs: typeof settingsState.dashState.tabs };
+    setDashState({ ...settingsState.dashState, version: settingsState.dashState.version + 1, targets: b.targets, thresholds: b.thresholds, tabs: b.tabs, updated_at: new Date().toISOString() });
+    return HttpResponse.json(dashView(), tag(settingsState.dashState.version));
   }),
   // ------------------------------------------------------------------ link types and record links (FR-2, contract 0.15.922)
-  http.get(`${B}/link-types`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: linkTypes }); }),
+  http.get(`${B}/link-types`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: settingsState.linkTypes }); }),
   http.patch(`${B}/settings/link-types/:code`, async ({ params, request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const cur = linkTypes.find((k) => k.code === params.code);
+    const cur = settingsState.linkTypes.find((k) => k.code === params.code);
     if (!cur) return problem(404, 'not_found', 'Unknown link type');
     const p = ver(request, cur.version); if (p) return p;
     const b = (await request.json()) as { reason?: string; name_en?: string; name_ar?: string | null; is_active?: boolean; sort_order?: number };
@@ -1762,16 +701,16 @@ export const settingsHandlers = [
     if (b.name_en !== undefined && b.name_en.trim().length < 2) errs.push({ path: '/name_en', code: 'invalid' });
     if (errs.length) return fields(...errs);
     const next = { ...cur, name_en: b.name_en?.trim() ?? cur.name_en, name_ar: b.name_ar === undefined ? cur.name_ar : (b.name_ar?.trim() || null), is_active: b.is_active ?? cur.is_active, sort_order: b.sort_order ?? cur.sort_order, version: cur.version + 1 };
-    linkTypes = linkTypes.map((k) => (k.code === cur.code ? next : k));
+    setLinkTypes(settingsState.linkTypes.map((k) => (k.code === cur.code ? next : k)));
     return HttpResponse.json(next, tag(next.version));
   }),
   http.get(`${B}/record-links`, ({ request }) => { const g = guard(); if (g) return g; const u = new URL(request.url); return HttpResponse.json({ kind: u.searchParams.get('kind') ?? '', id: u.searchParams.get('id') ?? '', items: [], hidden: 0 }); }),
   // ------------------------------------------------------------------ file sources and record files (FR-4, contract 0.15.923)
-  http.get(`${B}/file-sources`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: fileSources }); }),
+  http.get(`${B}/file-sources`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: settingsState.fileSources }); }),
   http.patch(`${B}/settings/file-sources/:source`, async ({ params, request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const cur = fileSources.find((k) => k.source === params.source);
+    const cur = settingsState.fileSources.find((k) => k.source === params.source);
     if (!cur) return problem(404, 'not_found', 'Unknown file source');
     const p = ver(request, cur.version); if (p) return p;
     const b = (await request.json()) as { reason?: string; name_en?: string; name_ar?: string | null; is_active?: boolean; sort_order?: number };
@@ -1780,16 +719,16 @@ export const settingsHandlers = [
     if (b.name_en !== undefined && b.name_en.trim().length < 2) errs.push({ path: '/name_en', code: 'invalid' });
     if (errs.length) return fields(...errs);
     const next = { ...cur, name_en: b.name_en?.trim() ?? cur.name_en, name_ar: b.name_ar === undefined ? cur.name_ar : (b.name_ar?.trim() || null), is_active: b.is_active ?? cur.is_active, sort_order: b.sort_order ?? cur.sort_order, version: cur.version + 1 };
-    fileSources = fileSources.map((k) => (k.source === cur.source ? next : k));
+    setFileSources(settingsState.fileSources.map((k) => (k.source === cur.source ? next : k)));
     return HttpResponse.json(next, tag(next.version));
   }),
   http.get(`${B}/files`, ({ request }) => { const g = guard(); if (g) return g; const u = new URL(request.url); return HttpResponse.json({ kind: u.searchParams.get('kind') ?? '', id: u.searchParams.get('id') ?? '', items: [], hidden: 0 }); }),
   // ------------------------------------------------------------------ entity kinds (FR-1, contract 0.15.921)
-  http.get(`${B}/entity-kinds`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: entityKinds }); }),
+  http.get(`${B}/entity-kinds`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: settingsState.entityKinds }); }),
   http.patch(`${B}/settings/entity-kinds/:kind`, async ({ params, request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const cur = entityKinds.find((k) => k.kind === params.kind);
+    const cur = settingsState.entityKinds.find((k) => k.kind === params.kind);
     if (!cur) return problem(404, 'not_found', 'Unknown entity kind');
     const p = ver(request, cur.version); if (p) return p;
     const b = (await request.json()) as { reason?: string; name_en?: string; name_ar?: string | null; is_active?: boolean; sort_order?: number };
@@ -1798,43 +737,43 @@ export const settingsHandlers = [
     if (b.name_en !== undefined && b.name_en.trim().length < 2) errs.push({ path: '/name_en', code: 'invalid' });
     if (errs.length) return fields(...errs);
     const next = { ...cur, name_en: b.name_en?.trim() ?? cur.name_en, name_ar: b.name_ar === undefined ? cur.name_ar : (b.name_ar?.trim() || null), is_active: b.is_active ?? cur.is_active, sort_order: b.sort_order ?? cur.sort_order, version: cur.version + 1 };
-    entityKinds = entityKinds.map((k) => (k.kind === cur.kind ? next : k));
+    setEntityKinds(settingsState.entityKinds.map((k) => (k.kind === cur.kind ? next : k)));
     return HttpResponse.json(next, tag(next.version));
   }),
-  http.get(`${B}/settings/dashboard/custom-widgets`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...cwState }, tag(cwState.version)); }),
+  http.get(`${B}/settings/dashboard/custom-widgets`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...settingsState.cwState }, tag(settingsState.cwState.version)); }),
   http.put(`${B}/settings/dashboard/custom-widgets`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const p = ver(request, cwState.version); if (p) return p;
+    const p = ver(request, settingsState.cwState.version); if (p) return p;
     const b = (await request.json()) as { items?: CwItem[]; reason?: string };
     const errs: { path: string; code: string }[] = [];
     if (String(b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (!Array.isArray(b.items) || b.items.length > 30) errs.push({ path: '/items', code: 'invalid' });
     (b.items ?? []).forEach((w, i) => { if (!/^custom_[0-9]{1,6}$/.test(w.code) || !w.name_en?.trim()) errs.push({ path: `/items/${i}`, code: 'invalid' }); });
     if (errs.length) return fields(...errs);
-    cwState = { ...cwState, version: cwState.version + 1, items: b.items!, updated_at: new Date().toISOString() };
-    return HttpResponse.json({ ...cwState }, tag(cwState.version));
+    setCwState({ ...settingsState.cwState, version: settingsState.cwState.version + 1, items: b.items!, updated_at: new Date().toISOString() });
+    return HttpResponse.json({ ...settingsState.cwState }, tag(settingsState.cwState.version));
   }),
   // ------------------------------------------------------------------ weekly snapshot day (contract 0.15.430, settings review gap 3)
-  http.get(`${B}/settings/dashboard/snapshot-schedule`, () => { const g = guard(); if (g) return g; return HttpResponse.json(snapView(), tag(snapState.version)); }),
+  http.get(`${B}/settings/dashboard/snapshot-schedule`, () => { const g = guard(); if (g) return g; return HttpResponse.json(snapView(), tag(settingsState.snapState.version)); }),
   http.put(`${B}/settings/dashboard/snapshot-schedule`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const p = ver(request, snapState.version); if (p) return p;
+    const p = ver(request, settingsState.snapState.version); if (p) return p;
     const b = (await request.json()) as { weekday?: number; reason?: string };
     const errs: { path: string; code: string }[] = [];
     if (!Number.isInteger(b.weekday) || b.weekday! < 0 || b.weekday! > 6) errs.push({ path: '/weekday', code: 'invalid' });
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
-    snapState = { ...snapState, version: snapState.version + 1, weekday: b.weekday!, updated_at: new Date().toISOString() };
-    return HttpResponse.json(snapView(), tag(snapState.version));
+    setSnapState({ ...settingsState.snapState, version: settingsState.snapState.version + 1, weekday: b.weekday!, updated_at: new Date().toISOString() });
+    return HttpResponse.json(snapView(), tag(settingsState.snapState.version));
   }),
   // ------------------------------------------------------------------ CW and TE tab activities (contract 0.15.1220)
-  http.get(`${B}/settings/dashboard/tab-activities`, () => { const g = guard(); if (g) return g; return HttpResponse.json(tabView(), tag(tabState.version)); }),
+  http.get(`${B}/settings/dashboard/tab-activities`, () => { const g = guard(); if (g) return g; return HttpResponse.json(tabView(), tag(settingsState.tabState.version)); }),
   http.put(`${B}/settings/dashboard/tab-activities`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const p = ver(request, tabState.version); if (p) return p;
+    const p = ver(request, settingsState.tabState.version); if (p) return p;
     const b = (await request.json()) as { cw?: string[]; te?: string[]; reason?: string };
     const ok = (a?: string[]) => Array.isArray(a) && a.length >= 1 && a.length <= 30 && new Set(a).size === a.length && a.every((c) => /^[A-Z][0-9]{1,3}$/.test(c));
     const errs: { path: string; code: string }[] = [];
@@ -1842,15 +781,15 @@ export const settingsHandlers = [
     if (!ok(b.te)) errs.push({ path: '/te', code: 'invalid' });
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
-    tabState = { ...tabState, version: tabState.version + 1, cw: b.cw!, te: b.te!, updated_at: new Date().toISOString() };
-    return HttpResponse.json(tabView(), tag(tabState.version));
+    setTabState({ ...settingsState.tabState, version: settingsState.tabState.version + 1, cw: b.cw!, te: b.te!, updated_at: new Date().toISOString() });
+    return HttpResponse.json(tabView(), tag(settingsState.tabState.version));
   }),
   // ------------------------------------------------------------------ site-complexity weighting switch (contract 0.15.4682)
-  http.get(`${B}/settings/dashboard/site-complexity-weighting`, () => { const g = guard(); if (g) return g; return HttpResponse.json(cxView(), tag(cxState.version)); }),
+  http.get(`${B}/settings/dashboard/site-complexity-weighting`, () => { const g = guard(); if (g) return g; return HttpResponse.json(cxView(), tag(settingsState.cxState.version)); }),
   http.put(`${B}/settings/dashboard/site-complexity-weighting`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const p = ver(request, cxState.version); if (p) return p;
+    const p = ver(request, settingsState.cxState.version); if (p) return p;
     const b = (await request.json()) as { enabled?: boolean; min_coefficient?: number; max_coefficient?: number; reason?: string };
     const errs: { path: string; code: string }[] = [];
     if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
@@ -1858,8 +797,8 @@ export const settingsHandlers = [
     if (b.max_coefficient !== undefined && !(b.max_coefficient >= 1 && b.max_coefficient <= 20)) errs.push({ path: '/max_coefficient', code: 'out_of_range' });
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
-    cxState = { ...cxState, version: cxState.version + 1, enabled: b.enabled!, min_coefficient: b.min_coefficient ?? cxState.min_coefficient, max_coefficient: b.max_coefficient ?? cxState.max_coefficient, updated_at: new Date().toISOString() };
-    return HttpResponse.json(cxView(), tag(cxState.version));
+    setCxState({ ...settingsState.cxState, version: settingsState.cxState.version + 1, enabled: b.enabled!, min_coefficient: b.min_coefficient ?? settingsState.cxState.min_coefficient, max_coefficient: b.max_coefficient ?? settingsState.cxState.max_coefficient, updated_at: new Date().toISOString() });
+    return HttpResponse.json(cxView(), tag(settingsState.cxState.version));
   }),
   // ------------------------------------------------------------------ progress figure colours (contract 0.15.432, settings review gap 5)
   // ------------------------------------------------------------------ inbound integrations (contract 0.15.4084, gap 12): off by default
@@ -1869,30 +808,30 @@ export const settingsHandlers = [
     const b = (await request.json()) as Record<string, unknown> & { code?: string; label?: string; register_key?: string; reason?: string };
     if (!/^[a-z][a-z0-9_-]{2,39}$/.test(b.code ?? '')) return fields({ path: '/code', code: 'invalid' });
     if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
-    inState = { sources: [...inState.sources, { id: `e0000000-0000-4000-8000-00000000000${inState.sources.length + 1}`, code: b.code!, label: b.label ?? '', register_key: b.register_key ?? '', record_type: null, site_id: null, field_map: (b.field_map as { from: string; to: string }[]) ?? [], enabled: false, dry_run: true, daily_cap: 200, rate_per_min: 60, ip_allowlist: [], pull_url: null, pull_interval_min: 60, pull_last_at: null, pull_token: false, archived: false, mode: 'create_draft', match_field: null, pending_proposals: 0, rev: 1, keys: [], today: { accepted: 0, dry_run: 0, rejected: 0, retry: 0 } }] };
+    setInState({ sources: [...settingsState.inState.sources, { id: `e0000000-0000-4000-8000-00000000000${settingsState.inState.sources.length + 1}`, code: b.code!, label: b.label ?? '', register_key: b.register_key ?? '', record_type: null, site_id: null, field_map: (b.field_map as { from: string; to: string }[]) ?? [], enabled: false, dry_run: true, daily_cap: 200, rate_per_min: 60, ip_allowlist: [], pull_url: null, pull_interval_min: 60, pull_last_at: null, pull_token: false, archived: false, mode: 'create_draft', match_field: null, pending_proposals: 0, rev: 1, keys: [], today: { accepted: 0, dry_run: 0, rejected: 0, retry: 0 } }] });
     return HttpResponse.json(inView());
   }),
   http.put(`${B}/settings/integrations/inbound/sources/:id`, async ({ request, params }) => {
     const g = needAdmin(); if (g) return g;
     const b = (await request.json()) as Record<string, unknown> & { reason?: string };
     if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
-    inState = { sources: inState.sources.map((x) => (x.id === params.id ? { ...x, enabled: b.enabled === true, dry_run: b.dry_run !== false, label: (b.label as string) ?? x.label, rev: x.rev + 1 } : x)) };
+    setInState({ sources: settingsState.inState.sources.map((x) => (x.id === params.id ? { ...x, enabled: b.enabled === true, dry_run: b.dry_run !== false, label: (b.label as string) ?? x.label, rev: x.rev + 1 } : x)) });
     return HttpResponse.json(inView());
   }),
   http.post(`${B}/settings/integrations/inbound/sources/:id/archive`, async ({ params }) => {
     const g = needAdmin(); if (g) return g;
-    inState = { sources: inState.sources.map((x) => (x.id === params.id ? { ...x, archived: true } : x)) };
+    setInState({ sources: settingsState.inState.sources.map((x) => (x.id === params.id ? { ...x, archived: true } : x)) });
     return HttpResponse.json(inView());
   }),
   http.post(`${B}/settings/integrations/inbound/sources/:id/keys`, async ({ params }) => {
     const g = needAdmin(); if (g) return g;
-    const keyId = `ik_${String(inState.sources.reduce((n, x) => n + x.keys.length, 1)).padStart(16, '0')}`;
-    inState = { sources: inState.sources.map((x) => (x.id === params.id ? { ...x, keys: [...x.keys, { key_id: keyId, status: 'active' as const, created_at: new Date().toISOString(), expires_at: null, last_used_at: null }] } : x)) };
+    const keyId = `ik_${String(settingsState.inState.sources.reduce((n, x) => n + x.keys.length, 1)).padStart(16, '0')}`;
+    setInState({ sources: settingsState.inState.sources.map((x) => (x.id === params.id ? { ...x, keys: [...x.keys, { key_id: keyId, status: 'active' as const, created_at: new Date().toISOString(), expires_at: null, last_used_at: null }] } : x)) });
     return HttpResponse.json({ key_id: keyId, secret: 'demo-secret-shown-once', overview: inView() });
   }),
   http.post(`${B}/settings/integrations/inbound/keys/:keyId/revoke`, async ({ params }) => {
     const g = needAdmin(); if (g) return g;
-    inState = { sources: inState.sources.map((x) => ({ ...x, keys: x.keys.map((k) => (k.key_id === params.keyId ? { ...k, status: 'revoked' as const } : k)) })) };
+    setInState({ sources: settingsState.inState.sources.map((x) => ({ ...x, keys: x.keys.map((k) => (k.key_id === params.keyId ? { ...k, status: 'revoked' as const } : k)) })) });
     return HttpResponse.json(inView());
   }),
   http.put(`${B}/settings/integrations/inbound/sources/:id/pull`, async ({ request, params }) => {
@@ -1900,7 +839,24 @@ export const settingsHandlers = [
     const b = (await request.json()) as { pull_url?: string | null; pull_interval_min?: number; pull_token?: string | null; clear_token?: boolean; reason?: string };
     if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
     if (b.pull_url !== null && b.pull_url !== undefined && !/^https:\/\//.test(b.pull_url)) return fields({ path: '/pull_url', code: 'invalid' });
-    inState = { sources: inState.sources.map((x) => (x.id === params.id ? { ...x, pull_url: b.pull_url ?? null, pull_interval_min: b.pull_interval_min ?? x.pull_interval_min, pull_token: b.clear_token ? false : b.pull_token ? true : x.pull_token, rev: x.rev + 1 } : x)) };
+    setInState({ sources: settingsState.inState.sources.map((x) => (x.id === params.id ? { ...x, pull_url: b.pull_url ?? null, pull_interval_min: b.pull_interval_min ?? x.pull_interval_min, pull_token: b.clear_token ? false : b.pull_token ? true : x.pull_token, rev: x.rev + 1 } : x)) });
+    return HttpResponse.json(inView());
+  }),
+  http.put(`${B}/settings/integrations/inbound/sources/:id/retry-policy`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as Record<string, unknown> & { reason?: string };
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    setInState({ sources: settingsState.inState.sources.map((x) => (x.id === params.id ? { ...x,
+      retry_policy_enabled: b.retry_policy_enabled === true,
+      retry_max_attempts: (b.retry_max_attempts as number) ?? x.retry_max_attempts ?? 5,
+      retry_backoff_base_seconds: (b.retry_backoff_base_seconds as number) ?? x.retry_backoff_base_seconds ?? 60,
+      retry_backoff_multiplier: (b.retry_backoff_multiplier as number) ?? x.retry_backoff_multiplier ?? 3,
+      retry_backoff_max_seconds: (b.retry_backoff_max_seconds as number) ?? x.retry_backoff_max_seconds ?? 1620,
+      retry_jitter_percent: (b.retry_jitter_percent as number) ?? x.retry_jitter_percent ?? 0,
+      retry_dead_letter_enabled: b.retry_dead_letter_enabled !== false,
+      retry_alert_enabled: b.retry_alert_enabled === true,
+      retry_alert_on: (b.retry_alert_on as 'dead' | 'retry' | 'both') ?? x.retry_alert_on ?? 'dead',
+      rev: x.rev + 1 } : x)) });
     return HttpResponse.json(inView());
   }),
   http.post(`${B}/settings/integrations/inbound/sources/:id/mode`, async ({ request, params }) => {
@@ -1908,7 +864,7 @@ export const settingsHandlers = [
     const b = (await request.json()) as { mode?: string; match_field?: string | null; reason?: string };
     if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
     if (b.mode === 'propose_change' && !b.match_field) return fields({ path: '/match_field', code: 'invalid' });
-    inState = { sources: inState.sources.map((x) => (x.id === params.id ? { ...x, mode: b.mode === 'propose_change' ? 'propose_change' as const : 'create_draft' as const, match_field: b.mode === 'propose_change' ? b.match_field ?? null : null } : x)) };
+    setInState({ sources: settingsState.inState.sources.map((x) => (x.id === params.id ? { ...x, mode: b.mode === 'propose_change' ? 'propose_change' as const : 'create_draft' as const, match_field: b.mode === 'propose_change' ? b.match_field ?? null : null } : x)) });
     return HttpResponse.json(inView());
   }),
   http.get(`${B}/settings/integrations/inbound/sources/:id/proposals`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: [] }); }),
@@ -1923,19 +879,19 @@ export const settingsHandlers = [
     return HttpResponse.json({ mapped: b.body ?? {}, errors: [], register_key: 'issues' });
   }),
   // ------------------------------------------------------------------ outbound notifications (contract 0.15.475, D8): off by default
-  http.get(`${B}/settings/integrations/outbound`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(obView(), tag(obState.version)); }),
+  http.get(`${B}/settings/integrations/outbound`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(obView(), tag(settingsState.obState.version)); }),
   http.put(`${B}/settings/integrations/outbound/enabled`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const p = ver(request, obState.version); if (p) return p;
+    const p = ver(request, settingsState.obState.version); if (p) return p;
     const b = (await request.json()) as { enabled?: boolean; reason?: string };
     if (typeof b.enabled !== 'boolean' || (b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
-    obState = { ...obState, version: obState.version + 1, enabled: b.enabled };
-    return HttpResponse.json(obView(), tag(obState.version));
+    setObState({ ...settingsState.obState, version: settingsState.obState.version + 1, enabled: b.enabled });
+    return HttpResponse.json(obView(), tag(settingsState.obState.version));
   }),
   http.post(`${B}/settings/integrations/outbound/destinations`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
-    const b = (await request.json()) as { kind?: string; label?: string; target?: string; secret?: string; events?: string[]; registers?: string[]; active?: boolean; reason?: string };
+    const b = (await request.json()) as { kind?: string; label?: string; target?: string; secret?: string; format?: string; events?: string[]; registers?: string[]; active?: boolean; reason?: string };
     const errs: { path: string; code: string }[] = [];
     if (b.kind === 'webhook' && !(b.target ?? '').startsWith('https://')) errs.push({ path: '/target', code: 'invalid' });
     if (b.kind === 'webhook' && (b.secret ?? '').length < 16) errs.push({ path: '/secret', code: 'required' });
@@ -1943,22 +899,29 @@ export const settingsHandlers = [
     if (b.kind === 'chat' && (b.events ?? []).some((e) => e !== 'approval_due' && e !== 'sla_escalation')) errs.push({ path: '/events', code: 'invalid' });
     if (!(b.events ?? []).length) errs.push({ path: '/events', code: 'invalid' });
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (b.kind === 'chat') {
+      const host = (() => { try { const u = new URL(b.target ?? ''); return u.protocol === 'https:' && !u.username && !u.password && !u.port ? u.hostname : ''; } catch { return ''; } })();
+      const slack = host === 'hooks.slack.com';
+      const teams = /(\.webhook\.office\.com|\.logic\.azure\.com|\.environment\.api\.powerplatform\.com)$/.test(host);
+      if (!slack && !teams) errs.push({ path: '/target', code: 'invalid' });
+      else if (b.format && b.format !== (slack ? 'slack' : 'teams')) errs.push({ path: '/target', code: 'invalid' });
+    }
     if (errs.length) return fields(...errs);
-    obState = { ...obState, destinations: [...obState.destinations, { id: `d0000000-0000-4000-8000-00000000000${obState.destinations.length + 1}`, kind: b.kind as ObDest['kind'], label: b.label ?? '', target: b.kind === 'chat' ? `https://${new URL(b.target ?? 'https://x').hostname}/\u2026` : (b.target ?? ''), has_secret: b.kind === 'webhook' || b.kind === 'chat', events: b.events ?? [], registers: b.registers ?? [], active: b.active !== false, archived_at: null, updated_at: new Date().toISOString(), queued: 0, dead: 0 }] };
+    setObState({ ...settingsState.obState, destinations: [...settingsState.obState.destinations, { id: `d0000000-0000-4000-8000-00000000000${settingsState.obState.destinations.length + 1}`, kind: b.kind as ObDest['kind'], label: b.label ?? '', format: b.kind === 'chat' ? (new URL(b.target ?? 'https://x').hostname === 'hooks.slack.com' ? 'slack' : 'teams') : 'signed', target: b.kind === 'chat' ? `https://${new URL(b.target ?? 'https://x').hostname}/\u2026` : (b.target ?? ''), has_secret: b.kind === 'webhook' || b.kind === 'chat', events: b.events ?? [], registers: b.registers ?? [], active: b.active !== false, archived_at: null, updated_at: new Date().toISOString(), queued: 0, dead: 0 }] });
     return HttpResponse.json(obView());
   }),
   http.put(`${B}/settings/integrations/outbound/destinations/:id`, async ({ request, params }) => {
     const g = needAdmin(); if (g) return g;
     const b = (await request.json()) as { label?: string; target?: string; events?: string[]; registers?: string[]; active?: boolean; reason?: string };
     if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
-    obState = { ...obState, destinations: obState.destinations.map((d) => (d.id === params.id ? { ...d, registers: b.registers ?? d.registers, label: b.label ?? d.label, target: b.target ?? d.target, events: b.events ?? d.events, active: b.active ?? d.active } : d)) };
+    setObState({ ...settingsState.obState, destinations: settingsState.obState.destinations.map((d) => (d.id === params.id ? { ...d, registers: b.registers ?? d.registers, label: b.label ?? d.label, target: b.target ?? d.target, events: b.events ?? d.events, active: b.active ?? d.active } : d)) });
     return HttpResponse.json(obView());
   }),
   http.post(`${B}/settings/integrations/outbound/destinations/:id/archive`, async ({ request, params }) => {
     const g = needAdmin(); if (g) return g;
     const b = (await request.json()) as { reason?: string };
     if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
-    obState = { ...obState, destinations: obState.destinations.map((d) => (d.id === params.id ? { ...d, active: false, archived_at: new Date().toISOString() } : d)) };
+    setObState({ ...settingsState.obState, destinations: settingsState.obState.destinations.map((d) => (d.id === params.id ? { ...d, active: false, archived_at: new Date().toISOString() } : d)) });
     return HttpResponse.json(obView());
   }),
   http.get(`${B}/settings/integrations/outbound/channels`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(chView()); }),
@@ -1967,15 +930,15 @@ export const settingsHandlers = [
     const b = (await request.json()) as { reason?: string; secret?: string; definition?: Record<string, unknown> & { key?: string; sender?: string; templates?: Record<string, string>; max_attempts?: number; backoff_minutes?: number[]; auth?: string } };
     if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
     const def = b.definition ?? {};
-    if (!/^custom_[a-z][a-z0-9_]{1,39}$/.test(def.key ?? '') || chState.some((c) => c.channel === def.key)) return fields({ path: '/key', code: 'invalid' });
+    if (!/^custom_[a-z][a-z0-9_]{1,39}$/.test(def.key ?? '') || settingsState.chState.some((c) => c.channel === def.key)) return fields({ path: '/key', code: 'invalid' });
     if (def.auth !== 'none' && !b.secret) return fields({ path: '/secret', code: 'required' });
-    chState = [...chState, { channel: def.key!, enabled: false, provider: 'custom', definition: def, sender: def.sender ?? '', has_key: !!b.secret, to_recipient: false, templates: def.templates ?? {}, max_attempts: def.max_attempts ?? 3, backoff_minutes: def.backoff_minutes ?? [1, 5, 30], version: 1, updated_at: new Date().toISOString(), queued: 0, held: 0, sent_24h: 0, dead_24h: 0, last_error: null }];
+    setChState([...settingsState.chState, { channel: def.key!, enabled: false, provider: 'custom', definition: def, sender: def.sender ?? '', has_key: !!b.secret, to_recipient: false, templates: def.templates ?? {}, max_attempts: def.max_attempts ?? 3, backoff_minutes: def.backoff_minutes ?? [1, 5, 30], version: 1, updated_at: new Date().toISOString(), queued: 0, held: 0, sent_24h: 0, dead_24h: 0, last_error: null }]);
     return HttpResponse.json(chView());
   }),
   http.put(`${B}/settings/integrations/outbound/channels/:key`, async ({ request, params }) => {
     const g = needAdmin(); if (g) return g;
     const b = (await request.json()) as { enabled?: boolean; sender?: string; secret?: string; clear_key?: boolean; to_recipient?: boolean; templates?: Record<string, string>; max_attempts?: number; backoff_minutes?: number[]; reason?: string };
-    const cur = chState.find((c) => c.channel === params.key);
+    const cur = settingsState.chState.find((c) => c.channel === params.key);
     if (!cur) return problem(404, 'not_found', 'No such channel');
     const errs: { path: string; code: string }[] = [];
     const hasKey = b.clear_key ? false : cur.has_key || !!b.secret;
@@ -1983,17 +946,17 @@ export const settingsHandlers = [
     if (b.enabled && (cur.channel === 'whatsapp' || cur.channel === 'sms') && !(b.sender ?? '').trim()) errs.push({ path: '/sender', code: 'required' });
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
-    chState = chState.map((c) => (c.channel === params.key ? { ...c, enabled: !!b.enabled, sender: (b.sender ?? '').trim(), has_key: hasKey, to_recipient: typeof b.to_recipient === "boolean" ? b.to_recipient : c.to_recipient, templates: b.templates ?? {}, max_attempts: b.max_attempts ?? c.max_attempts, backoff_minutes: b.backoff_minutes ?? c.backoff_minutes, version: c.version + 1 } : c));
+    setChState(settingsState.chState.map((c) => (c.channel === params.key ? { ...c, enabled: !!b.enabled, sender: (b.sender ?? '').trim(), has_key: hasKey, to_recipient: typeof b.to_recipient === "boolean" ? b.to_recipient : c.to_recipient, templates: b.templates ?? {}, max_attempts: b.max_attempts ?? c.max_attempts, backoff_minutes: b.backoff_minutes ?? c.backoff_minutes, version: c.version + 1 } : c)));
     return HttpResponse.json(chView());
   }),
   http.post(`${B}/settings/integrations/outbound/destinations/:id/test`, async ({ request, params }) => {
     const g = needAdmin(); if (g) return g;
     const b = (await request.json()) as { reason?: string };
     if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
-    const d = obState.destinations.find((x) => x.id === params.id);
+    const d = settingsState.obState.destinations.find((x) => x.id === params.id);
     if (!d) return problem(404, 'not_found', 'No such destination');
-    const ch = chState.find((c) => c.channel === d.kind);
-    if (!obState.enabled || (ch && !ch.enabled)) return fields({ path: '/channel', code: 'off' });
+    const ch = settingsState.chState.find((c) => c.channel === d.kind);
+    if (!settingsState.obState.enabled || (ch && !ch.enabled)) return fields({ path: '/channel', code: 'off' });
     return HttpResponse.json({ delivery_id: 'e0000000-0000-4000-8000-000000000001' });
   }),
   http.post(`${B}/settings/integrations/outbound/deliveries/:id/requeue`, async ({ request, params }) => {
@@ -2004,42 +967,42 @@ export const settingsHandlers = [
   }),
   http.get(`${B}/settings/integrations/outbound/deliveries`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: [] }); }),
   // ------------------------------------------------------------------ curve source (contract 0.15.1190)
-  http.get(`${B}/settings/dashboard/curve-source`, () => { const g = guard(); if (g) return g; return HttpResponse.json(csView(), tag(csState.version)); }),
+  http.get(`${B}/settings/dashboard/curve-source`, () => { const g = guard(); if (g) return g; return HttpResponse.json(csView(), tag(settingsState.csState.version)); }),
   http.put(`${B}/settings/dashboard/curve-source`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const p = ver(request, csState.version); if (p) return p;
+    const p = ver(request, settingsState.csState.version); if (p) return p;
     const b = (await request.json()) as { source?: string; reason?: string };
     const errs: { path: string; code: string }[] = [];
     if (b.source !== 'snapshots' && b.source !== 'tasks' && b.source !== 'tasks_reports') errs.push({ path: '/source', code: 'invalid' });
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
-    csState = { ...csState, version: csState.version + 1, source: b.source!, updated_at: new Date().toISOString() };
-    return HttpResponse.json(csView(), tag(csState.version));
+    setCsState({ ...settingsState.csState, version: settingsState.csState.version + 1, source: b.source!, updated_at: new Date().toISOString() });
+    return HttpResponse.json(csView(), tag(settingsState.csState.version));
   }),
-  http.get(`${B}/dashboard/progress-curve`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ source: csState.source, reports_applied: false, points: csState.source === 'snapshots' ? [] : [{ date: '2026-11-15', progress_pct: 10, planned_pct: 12 }, { date: '2026-11-22', progress_pct: 14, planned_pct: 18 }, { date: '2026-11-29', progress_pct: 19, planned_pct: 24 }] }); }),
+  http.get(`${B}/dashboard/progress-curve`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ source: settingsState.csState.source, reports_applied: false, points: settingsState.csState.source === 'snapshots' ? [] : [{ date: '2026-11-15', progress_pct: 10, planned_pct: 12 }, { date: '2026-11-22', progress_pct: 14, planned_pct: 18 }, { date: '2026-11-29', progress_pct: 19, planned_pct: 24 }] }); }),
   // ------------------------------------------------------------------ forecast method (contract 0.15.474, phase 5)
-  http.get(`${B}/settings/dashboard/forecast-method`, () => { const g = guard(); if (g) return g; return HttpResponse.json(fmView(), tag(fmState.version)); }),
+  http.get(`${B}/settings/dashboard/forecast-method`, () => { const g = guard(); if (g) return g; return HttpResponse.json(fmView(), tag(settingsState.fmState.version)); }),
   http.put(`${B}/settings/dashboard/forecast-method`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const p = ver(request, fmState.version); if (p) return p;
+    const p = ver(request, settingsState.fmState.version); if (p) return p;
     const b = (await request.json()) as { method?: string; reason?: string };
     const errs: { path: string; code: string }[] = [];
     if (b.method !== 'mean' && b.method !== 'linear') errs.push({ path: '/method', code: 'invalid' });
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
-    fmState = { ...fmState, version: fmState.version + 1, method: b.method!, updated_at: new Date().toISOString() };
-    return HttpResponse.json(fmView(), tag(fmState.version));
+    setFmState({ ...settingsState.fmState, version: settingsState.fmState.version + 1, method: b.method!, updated_at: new Date().toISOString() });
+    return HttpResponse.json(fmView(), tag(settingsState.fmState.version));
   }),
-  http.get(`${B}/settings/rag-thresholds`, () => { const g = guard(); if (g) return g; return HttpResponse.json(rag2View(), tag(rag2State.version)); }),
+  http.get(`${B}/settings/rag-thresholds`, () => { const g = guard(); if (g) return g; return HttpResponse.json(rag2View(), tag(settingsState.rag2State.version)); }),
   http.put(`${B}/settings/rag-thresholds`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const p = ver(request, rag2State.version); if (p) return p;
+    const p = ver(request, settingsState.rag2State.version); if (p) return p;
     const b = (await request.json()) as { items?: Record<string, { enabled?: unknown; green?: unknown; amber?: unknown }>; reason?: string };
     const errs: { path: string; code: string }[] = [];
-    const saved: typeof rag2State.saved = { ...rag2State.saved };
+    const saved: typeof settingsState.rag2State.saved = { ...settingsState.rag2State.saved };
     for (const [k, it] of Object.entries(b.items ?? {})) {
       const c = RAG2_CAT.find((x) => x.code === k);
       if (!c) { errs.push({ path: `/items/${k}`, code: 'unknown_key' }); continue; }
@@ -2050,17 +1013,17 @@ export const settingsHandlers = [
     }
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
-    rag2State = { version: rag2State.version + 1, saved, updated_at: new Date().toISOString() };
-    return HttpResponse.json(rag2View(), tag(rag2State.version));
+    setRag2State({ version: settingsState.rag2State.version + 1, saved, updated_at: new Date().toISOString() });
+    return HttpResponse.json(rag2View(), tag(settingsState.rag2State.version));
   }),
-  http.get(`${B}/settings/dashboard/progress-rag`, () => { const g = guard(); if (g) return g; return HttpResponse.json(ragView(), tag(ragState.version)); }),
+  http.get(`${B}/settings/dashboard/progress-rag`, () => { const g = guard(); if (g) return g; return HttpResponse.json(ragView(), tag(settingsState.ragState.version)); }),
   http.put(`${B}/settings/dashboard/progress-rag`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const p = ver(request, ragState.version); if (p) return p;
+    const p = ver(request, settingsState.ragState.version); if (p) return p;
     const b = (await request.json()) as { items?: Record<string, { enabled?: unknown; green?: unknown; amber?: unknown }>; reason?: string };
     const errs: { path: string; code: string }[] = [];
-    const saved: typeof ragState.saved = {};
+    const saved: typeof settingsState.ragState.saved = {};
     for (const c of RAG_CAT) {
       const it = b.items?.[c.code];
       if (!it || typeof it.enabled !== 'boolean' || typeof it.green !== 'number' || typeof it.amber !== 'number') { errs.push({ path: `/items/${c.code}`, code: 'required' }); continue; }
@@ -2070,28 +1033,28 @@ export const settingsHandlers = [
     }
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
-    ragState = { version: ragState.version + 1, saved, updated_at: new Date().toISOString() };
-    return HttpResponse.json(ragView(), tag(ragState.version));
+    setRagState({ version: settingsState.ragState.version + 1, saved, updated_at: new Date().toISOString() });
+    return HttpResponse.json(ragView(), tag(settingsState.ragState.version));
   }),
   // ------------------------------------------------------------------ portfolio rollup (PMO-01, reusing #1938/#1945/#2488/#3488/#3096)
-  http.get(`${B}/settings/dashboard/portfolio`, () => { const g = guard(); if (g) return g; return HttpResponse.json(portfolioSettingsView(), tag(portfolioState.version)); }),
+  http.get(`${B}/settings/dashboard/portfolio`, () => { const g = guard(); if (g) return g; return HttpResponse.json(portfolioSettingsView(), tag(settingsState.portfolioState.version)); }),
   http.put(`${B}/settings/dashboard/portfolio`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const p = ver(request, portfolioState.version); if (p) return p;
+    const p = ver(request, settingsState.portfolioState.version); if (p) return p;
     const b = (await request.json()) as { enabled?: boolean; reason?: string };
     const errs: { path: string; code: string }[] = [];
     if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
-    portfolioState = { ...portfolioState, version: portfolioState.version + 1, enabled: b.enabled!, updated_at: new Date().toISOString() };
-    return HttpResponse.json(portfolioSettingsView(), tag(portfolioState.version));
+    setPortfolioState({ ...settingsState.portfolioState, version: settingsState.portfolioState.version + 1, enabled: b.enabled!, updated_at: new Date().toISOString() });
+    return HttpResponse.json(portfolioSettingsView(), tag(settingsState.portfolioState.version));
   }),
-  http.get(`${B}/settings/dashboard/portfolio-exceptions`, () => { const g = guard(); if (g) return g; return HttpResponse.json(exceptionSettingsView(), tag(exceptionState.version)); }),
+  http.get(`${B}/settings/dashboard/portfolio-exceptions`, () => { const g = guard(); if (g) return g; return HttpResponse.json(exceptionSettingsView(), tag(settingsState.exceptionState.version)); }),
   http.put(`${B}/settings/dashboard/portfolio-exceptions`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const p = ver(request, exceptionState.version); if (p) return p;
+    const p = ver(request, settingsState.exceptionState.version); if (p) return p;
     const b = (await request.json()) as Record<string, unknown> & { reason?: string };
     const errs: { path: string; code: string }[] = [];
     const num = (k: string, lo: number, hi: number) => { if (typeof b[k] !== 'number' || (b[k] as number) < lo || (b[k] as number) > hi) errs.push({ path: `/${k}`, code: 'invalid' }); };
@@ -2103,21 +1066,21 @@ export const settingsHandlers = [
     if (typeof b.include_unassigned !== 'boolean') errs.push({ path: '/include_unassigned', code: 'required' });
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
-    exceptionState = { ...exceptionState, enabled: b.enabled as boolean, spi_threshold: b.spi_threshold as number, lag_pp_threshold: b.lag_pp_threshold as number, site_lag_pp_threshold: b.site_lag_pp_threshold as number, decision_window_days: b.decision_window_days as number, max_items: b.max_items as number, ordering: b.ordering as typeof exceptionState.ordering, include_regions: b.include_regions as boolean, include_unassigned: b.include_unassigned as boolean, freshness_warn_days: b.freshness_warn_days as number, perf_p95_budget_ms: b.perf_p95_budget_ms as number, version: exceptionState.version + 1, updated_at: new Date().toISOString() };
-    return HttpResponse.json(exceptionSettingsView(), tag(exceptionState.version));
+    setExceptionState({ ...settingsState.exceptionState, enabled: b.enabled as boolean, spi_threshold: b.spi_threshold as number, lag_pp_threshold: b.lag_pp_threshold as number, site_lag_pp_threshold: b.site_lag_pp_threshold as number, decision_window_days: b.decision_window_days as number, max_items: b.max_items as number, ordering: b.ordering as typeof settingsState.exceptionState.ordering, include_regions: b.include_regions as boolean, include_unassigned: b.include_unassigned as boolean, freshness_warn_days: b.freshness_warn_days as number, perf_p95_budget_ms: b.perf_p95_budget_ms as number, version: settingsState.exceptionState.version + 1, updated_at: new Date().toISOString() });
+    return HttpResponse.json(exceptionSettingsView(), tag(settingsState.exceptionState.version));
   }),
-  http.get(`${B}/settings/dashboard/portfolio-insight`, () => { const g = guard(); if (g) return g; return HttpResponse.json(insightView(), tag(insightState.version)); }),
+  http.get(`${B}/settings/dashboard/portfolio-insight`, () => { const g = guard(); if (g) return g; return HttpResponse.json(insightView(), tag(settingsState.insightState.version)); }),
   http.put(`${B}/settings/dashboard/portfolio-insight`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const p = ver(request, insightState.version); if (p) return p;
+    const p = ver(request, settingsState.insightState.version); if (p) return p;
     const b = (await request.json()) as Record<string, unknown> & { reason?: string };
     if (typeof b.enabled !== 'boolean' || (b.reason ?? '').trim().length < 3) return fields({ path: '/enabled', code: 'required' });
     const settings = { ...b }; delete settings.reason;
-    insightState = { settings: { ...insightState.settings, ...settings } as typeof insightState.settings, version: insightState.version + 1, updated_at: new Date().toISOString() };
-    return HttpResponse.json(insightView(), tag(insightState.version));
+    setInsightState({ settings: { ...settingsState.insightState.settings, ...settings } as typeof settingsState.insightState.settings, version: settingsState.insightState.version + 1, updated_at: new Date().toISOString() });
+    return HttpResponse.json(insightView(), tag(settingsState.insightState.version));
   }),
-  http.get(`${B}/portfolio/insight`, () => { const g = guard() ?? insightGate(); if (g) return g; return HttpResponse.json({ settings: insightState.settings, stakeholder_engagements: [{ code: 'STK-1', title_en: 'Ministry', title_ar: 'الوزارة' }], benchmark_metrics: [{ code: 'BM-1', title_en: 'SPI', title_ar: null }], telecom_capabilities: [{ code: 'CAP-1', title_en: 'Radio access', title_ar: null }], site_coverage_profiles: [{ code: 'COV-1', title_en: 'Tripoli 4G', title_ar: null }], lesson_project_links: [{ code: 'LES-1', title_en: 'Early permits', title_ar: null }] }); }),
+  http.get(`${B}/portfolio/insight`, () => { const g = guard() ?? insightGate(); if (g) return g; return HttpResponse.json({ settings: settingsState.insightState.settings, stakeholder_engagements: [{ code: 'STK-1', title_en: 'Ministry', title_ar: 'الوزارة' }], benchmark_metrics: [{ code: 'BM-1', title_en: 'SPI', title_ar: null }], telecom_capabilities: [{ code: 'CAP-1', title_en: 'Radio access', title_ar: null }], site_coverage_profiles: [{ code: 'COV-1', title_en: 'Tripoli 4G', title_ar: null }], lesson_project_links: [{ code: 'LES-1', title_en: 'Early permits', title_ar: null }] }); }),
   http.get(`${B}/portfolio/insight/stakeholder-engagement`, () => { const g = guard() ?? insightGate(); if (g) return g; return HttpResponse.json({ overdue_actions: 1, by_sentiment: { supportive: 1 }, quadrants: { manage_closely: 1, keep_satisfied: 0, keep_informed: 0, monitor: 0 } }); }),
   http.get(`${B}/portfolio/insight/benchmark`, () => { const g = guard() ?? insightGate(); if (g) return g; return HttpResponse.json({ metric_code: 'spi', period: '2026-12', median: 0.9, best: 1, higher_is_better: true, rows: [] }); }),
   http.get(`${B}/portfolio/insight/capability-map`, () => { const g = guard() ?? insightGate(); if (g) return g; return HttpResponse.json({ target_maturity: 3, domains: [{ domain: 'radio_access', capabilities: 1, avg_maturity: 2, avg_target: 3, below_target: 1 }] }); }),
@@ -2125,7 +1088,7 @@ export const settingsHandlers = [
   http.get(`${B}/portfolio/insight/coverage-layer`, () => { const g = guard() ?? insightGate(); if (g) return g; return HttpResponse.json({ layer: [{ site_code: 'BG105', name: 'Tripoli', name_ar: null, technology: '4G', status: 'on_air', radius_km: 5 }] }); }),
   http.get(`${B}/portfolio/insight/lessons`, () => { const g = guard() ?? insightGate(); if (g) return g; return HttpResponse.json({ project_ref: 'north', lessons: [] }); }),
   http.post(`${B}/portfolio/insight/:kind`, async ({ request }) => { const g = needAdmin() ?? insightGate(); if (g) return g; const b = (await request.json()) as { code?: string; title_en?: string; reason?: string }; if (!b.code || !b.title_en || (b.reason ?? '').trim().length < 3) return fields({ path: '/code', code: 'required' }); return HttpResponse.json({ id: 'insight-1', version: 1 }); }),
-  http.get(`${B}/portfolio/rollup`, () => { const g = guard(); if (g) return g; if (!portfolioState.enabled) return problem(404, 'not_found', 'The portfolio rollup is off.'); return HttpResponse.json(PMO_ROLLUP); }),
+  http.get(`${B}/portfolio/rollup`, () => { const g = guard(); if (g) return g; if (!settingsState.portfolioState.enabled) return problem(404, 'not_found', 'The portfolio rollup is off.'); return HttpResponse.json(PMO_ROLLUP); }),
   http.get(`${B}/project-portfolios/rollup`, () => { const g = guard(); if (g) return g; return HttpResponse.json(PMO_PORTFOLIOS_ROLLUP); }),
   // ------------------------------------------------------------------ Multi Project (contract 0.15.7226)
   http.get(`${B}/projects`, () => { const g = guard(); if (g) return g; return HttpResponse.json(mpDirectory()); }),
@@ -2133,26 +1096,26 @@ export const settingsHandlers = [
     const g = guard(); if (g) return g;
     const b = (await request.json()) as { code?: string };
     if (!mpProjects.some((p) => p.code === b.code)) return fields({ path: '/code', code: 'invalid' });
-    multiProject = { ...multiProject, default_project_code: b.code as string };
+    setMultiProject({ ...settingsState.multiProject, default_project_code: b.code as string });
     return HttpResponse.json(mpDirectory());
   }),
-  http.get(`${B}/settings/multi-project`, () => { const g = guard(); if (g) return g; return HttpResponse.json(mpView(), tag(multiProject.version)); }),
+  http.get(`${B}/settings/multi-project`, () => { const g = guard(); if (g) return g; return HttpResponse.json(mpView(), tag(settingsState.multiProject.version)); }),
   http.put(`${B}/settings/multi-project`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const p = ver(request, multiProject.version); if (p) return p;
+    const p = ver(request, settingsState.multiProject.version); if (p) return p;
     const b = (await request.json()) as Record<string, unknown>;
     const errs: { path: string; code: string }[] = [];
     for (const k of ['enabled', 'picker_after_login', 'switcher_visible', 'allow_cross_project_links', 'portfolio_readonly']) if (typeof b[k] !== 'boolean') errs.push({ path: `/${k}`, code: 'required' });
     if (typeof b.default_project_code !== 'string' || !mpProjects.some((x) => x.code === b.default_project_code)) errs.push({ path: '/default_project_code', code: 'invalid' });
     if (String(b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
-    multiProject = {
+    setMultiProject({
       enabled: b.enabled as boolean, picker_after_login: b.picker_after_login as boolean, switcher_visible: b.switcher_visible as boolean,
       default_project_code: b.default_project_code as string, allow_cross_project_links: b.allow_cross_project_links as boolean,
-      portfolio_readonly: b.portfolio_readonly as boolean, isolation: typeof b.isolation === 'boolean' ? b.isolation : multiProject.isolation, version: multiProject.version + 1, updated_at: new Date().toISOString(),
-    };
-    return HttpResponse.json(mpView(), tag(multiProject.version));
+      portfolio_readonly: b.portfolio_readonly as boolean, isolation: typeof b.isolation === 'boolean' ? b.isolation : settingsState.multiProject.isolation, version: settingsState.multiProject.version + 1, updated_at: new Date().toISOString(),
+    });
+    return HttpResponse.json(mpView(), tag(settingsState.multiProject.version));
   }),
   // ------------------------------------------------------------------ change log of the dashboard and goals settings (contract 0.15.433, settings review gap 6)
   http.get(`${B}/settings/change-log`, ({ request }) => {
@@ -2166,25 +1129,25 @@ export const settingsHandlers = [
     });
   }),
   // ------------------------------------------------------------------ forecast window (contract 0.15.431, settings review gap 4)
-  http.get(`${B}/settings/dashboard/forecast-window`, () => { const g = guard(); if (g) return g; return HttpResponse.json(fcView(), tag(fcState.version)); }),
+  http.get(`${B}/settings/dashboard/forecast-window`, () => { const g = guard(); if (g) return g; return HttpResponse.json(fcView(), tag(settingsState.fcState.version)); }),
   http.put(`${B}/settings/dashboard/forecast-window`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const p = ver(request, fcState.version); if (p) return p;
+    const p = ver(request, settingsState.fcState.version); if (p) return p;
     const b = (await request.json()) as { weeks?: number; reason?: string };
     const errs: { path: string; code: string }[] = [];
     if (!Number.isInteger(b.weeks) || b.weeks! < 2 || b.weeks! > 12) errs.push({ path: '/weeks', code: 'invalid' });
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
-    fcState = { ...fcState, version: fcState.version + 1, weeks: b.weeks!, updated_at: new Date().toISOString() };
-    return HttpResponse.json(fcView(), tag(fcState.version));
+    setFcState({ ...settingsState.fcState, version: settingsState.fcState.version + 1, weeks: b.weeks!, updated_at: new Date().toISOString() });
+    return HttpResponse.json(fcView(), tag(settingsState.fcState.version));
   }),
   // ------------------------------------------------------------------ default warranty months (contract 0.15.1366, GR-4)
-  http.get(`${B}/settings/warranty-default-months`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...wdmState }, tag(wdmState.version)); }),
+  http.get(`${B}/settings/warranty-default-months`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...settingsState.wdmState }, tag(settingsState.wdmState.version)); }),
   http.put(`${B}/settings/warranty-default-months`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const p = ver(request, wdmState.version); if (p) return p;
+    const p = ver(request, settingsState.wdmState.version); if (p) return p;
     const b = (await request.json()) as { rows?: WdmRow[]; reason?: string };
     const errs: { path: string; code: string }[] = [];
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
@@ -2198,15 +1161,15 @@ export const settingsHandlers = [
     });
     if (!Array.isArray(b.rows) || b.rows.length > 200) errs.push({ path: '/rows', code: 'invalid' });
     if (errs.length) return fields(...errs);
-    wdmState = { ...wdmState, version: wdmState.version + 1, rows: b.rows!, updated_at: new Date().toISOString() };
-    return HttpResponse.json({ ...wdmState }, tag(wdmState.version));
+    setWdmState({ ...settingsState.wdmState, version: settingsState.wdmState.version + 1, rows: b.rows!, updated_at: new Date().toISOString() });
+    return HttpResponse.json({ ...settingsState.wdmState }, tag(settingsState.wdmState.version));
   }),
   // ------------------------------------------------------------------ weather overlay (contract 0.15.2770, N-136)
-  http.get(`${B}/settings/weather`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ ...wxState }, tag(wxState.version)); }),
+  http.get(`${B}/settings/weather`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ ...settingsState.wxState }, tag(settingsState.wxState.version)); }),
   http.put(`${B}/settings/weather`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const p = ver(request, wxState.version); if (p) return p;
+    const p = ver(request, settingsState.wxState.version); if (p) return p;
     const b = (await request.json()) as Partial<WxCfg> & { reason?: string };
     const errs: { path: string; code: string }[] = [];
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
@@ -2215,29 +1178,43 @@ export const settingsHandlers = [
     const range: Record<string, [number, number]> = { days: [1, 7], refresh_minutes: [60, 1440], rain_mm: [1, 500], wind_kmh: [10, 300], heat_c: [20, 60] };
     for (const [k, [lo, hi]] of Object.entries(range)) { const v = (b as Record<string, unknown>)[k]; if (!Number.isInteger(v) || (v as number) < lo || (v as number) > hi) errs.push({ path: `/${k}`, code: 'invalid' }); }
     if (errs.length) return fields(...errs);
-    wxState = { ...wxState, enabled: b.enabled!, provider: b.provider!, days: b.days!, refresh_minutes: b.refresh_minutes!, rain_mm: b.rain_mm!, wind_kmh: b.wind_kmh!, heat_c: b.heat_c!, version: wxState.version + 1, updated_at: new Date().toISOString() };
-    return HttpResponse.json({ ...wxState }, tag(wxState.version));
+    setWxState({ ...settingsState.wxState, enabled: b.enabled!, provider: b.provider!, days: b.days!, refresh_minutes: b.refresh_minutes!, rain_mm: b.rain_mm!, wind_kmh: b.wind_kmh!, heat_c: b.heat_c!, version: settingsState.wxState.version + 1, updated_at: new Date().toISOString() });
+    return HttpResponse.json({ ...settingsState.wxState }, tag(settingsState.wxState.version));
   }),
   http.get(`${B}/weather/forecast`, () => {
     const g = guard(); if (g) return g;
-    const head = { enabled: wxState.enabled, provider: wxState.provider, days: wxState.days, thresholds: { rain_mm: wxState.rain_mm, wind_kmh: wxState.wind_kmh, heat_c: wxState.heat_c } };
-    if (!wxState.enabled) return HttpResponse.json({ ...head, sites: [] });
+    const head = { enabled: settingsState.wxState.enabled, provider: settingsState.wxState.provider, days: settingsState.wxState.days, thresholds: { rain_mm: settingsState.wxState.rain_mm, wind_kmh: settingsState.wxState.wind_kmh, heat_c: settingsState.wxState.heat_c } };
+    if (!settingsState.wxState.enabled) return HttpResponse.json({ ...head, sites: [] });
     const sites = Array.from({ length: SITE_COUNT }, (_, i) => ({ i, m: mapItem(i) })).filter((x) => x.m.overall_status !== 'cancelled' && x.m.has_coordinates)
-      .map((x) => ({ site_id: x.m.id, provider: wxState.provider, fetched_at: new Date().toISOString(), days: wxDays(x.i) }));
+      .map((x) => ({ site_id: x.m.id, provider: settingsState.wxState.provider, fetched_at: new Date().toISOString(), days: wxDays(x.i) }));
     return HttpResponse.json({ ...head, sites });
   }),
   http.get(`${B}/warranty-dlp/default-months`, ({ request }) => {
     const g = guard(); if (g) return g;
     const c = new URL(request.url).searchParams.get('contractor');
-    const hit = c ? wdmState.rows.find((r) => r.contractor === c && !r.scope) : undefined;
+    const hit = c ? settingsState.wdmState.rows.find((r) => r.contractor === c && !r.scope) : undefined;
     return HttpResponse.json(hit ? { months: hit.months, source: 'contractor' } : { months: null, source: null });
   }),
+  http.get(`${B}/settings/dashboard/site-health-weights`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...settingsState.shwState }, tag(settingsState.shwState.version)); }),
+  http.put(`${B}/settings/dashboard/site-health-weights`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, settingsState.shwState.version); if (p) return p;
+    const b = (await request.json()) as Record<string, number | string>;
+    const errs: { path: string; code: string }[] = [];
+    for (const k of ['tasks', 'docs', 'snags', 'delay']) if (!Number.isInteger(b[k]) || (b[k] as number) < 0 || (b[k] as number) > 100) errs.push({ path: `/${k}`, code: 'invalid' });
+    if (!errs.length && ['tasks', 'docs', 'snags', 'delay'].every((k) => b[k] === 0)) errs.push({ path: '/tasks', code: 'all_zero' });
+    if (String(b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    setShwState({ ...settingsState.shwState, version: settingsState.shwState.version + 1, tasks: b.tasks as number, docs: b.docs as number, snags: b.snags as number, delay: b.delay as number, updated_at: new Date().toISOString() });
+    return HttpResponse.json({ ...settingsState.shwState }, tag(settingsState.shwState.version));
+  }),
   // ------------------------------------------------------------------ health index bands (contract 0.15.435, settings review gap 8)
-  http.get(`${B}/settings/dashboard/health-bands`, () => { const g = guard(); if (g) return g; return HttpResponse.json(bandsView(), tag(bandsState.version)); }),
+  http.get(`${B}/settings/dashboard/health-bands`, () => { const g = guard(); if (g) return g; return HttpResponse.json(bandsView(), tag(settingsState.bandsState.version)); }),
   http.put(`${B}/settings/dashboard/health-bands`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const p = ver(request, bandsState.version); if (p) return p;
+    const p = ver(request, settingsState.bandsState.version); if (p) return p;
     const b = (await request.json()) as { green?: number; amber?: number; reason?: string };
     const errs: { path: string; code: string }[] = [];
     if (!Number.isInteger(b.green) || b.green! < 1 || b.green! > 100) errs.push({ path: '/green', code: 'invalid' });
@@ -2245,16 +1222,16 @@ export const settingsHandlers = [
     if (!errs.length && b.green! <= b.amber!) errs.push({ path: '/green', code: 'invalid_order' });
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
-    bandsState = { ...bandsState, version: bandsState.version + 1, green: b.green!, amber: b.amber!, updated_at: new Date().toISOString() };
-    return HttpResponse.json(bandsView(), tag(bandsState.version));
+    setBandsState({ ...settingsState.bandsState, version: settingsState.bandsState.version + 1, green: b.green!, amber: b.amber!, updated_at: new Date().toISOString() });
+    return HttpResponse.json(bandsView(), tag(settingsState.bandsState.version));
   }),
   // ------------------------------------------------------------------ goals (contract 0.15.160)
-  http.get(`${B}/settings/goals`, () => { const g = guard(); if (g) return g; return HttpResponse.json(goalsView(), tag(goalsState.version)); }),
+  http.get(`${B}/settings/goals`, () => { const g = guard(); if (g) return g; return HttpResponse.json(goalsView(), tag(settingsState.goalsState.version)); }),
   http.put(`${B}/settings/goals`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const b = (await request.json()) as { goals: MockGoal[] };
-    goalsState = { ...goalsState, version: goalsState.version + 1, goals: b.goals, updated_at: new Date().toISOString() };
-    return HttpResponse.json(goalsView(), tag(goalsState.version));
+    setGoalsState({ ...settingsState.goalsState, version: settingsState.goalsState.version + 1, goals: b.goals, updated_at: new Date().toISOString() });
+    return HttpResponse.json(goalsView(), tag(settingsState.goalsState.version));
   }),
   http.get(`${B}/goals/progress`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ goals: goalsProgress() }); }),
   // ------------------------------------------------------------------ calendar
@@ -2325,7 +1302,7 @@ export const settingsHandlers = [
   }),
   // 0.14.2 (Q440): confirm or withdraw the official calendar
   // 0.15.849 (B-025): days before a tentative holiday that the daily job reminds the System Admins
-  http.get(`${B}/settings/calendar/reminder-days`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ reminder_days: reminderDays }); }),
+  http.get(`${B}/settings/calendar/reminder-days`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ reminder_days: settingsState.reminderDays }); }),
   http.put(`${B}/settings/calendar/reminder-days`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const b = await body<{ reminder_days?: unknown; reason?: string } & Record<string, unknown>>(request);
@@ -2333,8 +1310,8 @@ export const settingsHandlers = [
     if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
     if (!Number.isInteger(b.reminder_days) || (b.reminder_days as number) < 1 || (b.reminder_days as number) > 90) errs.push({ path: '/reminder_days', code: 'out_of_range' });
     if (errs.length) return fields(...errs);
-    reminderDays = b.reminder_days as number;
-    return HttpResponse.json({ reminder_days: reminderDays });
+    setReminderDays(b.reminder_days as number);
+    return HttpResponse.json({ reminder_days: settingsState.reminderDays });
   }),
   // 0.15.3150 (ENG-28): the switch of the shared calendar engine
   http.get(`${B}/settings/calendar/engine`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...calEngine, can_edit: true }, tag(calEngine.version)); }),
@@ -2560,14 +1537,17 @@ export const settingsHandlers = [
     if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
     if (b.enabled === true && String(b.client_name ?? '').trim().length < 2) errs.push({ path: '/client_name', code: 'invalid' });
     for (const k of ['primary_color', 'accent_color']) if (b[k] && !/^#[0-9a-fA-F]{6}$/.test(String(b[k]))) errs.push({ path: `/${k}`, code: 'invalid' });
+    if (b.font_family !== undefined && !['default', 'arabic_first', 'system', 'serif'].includes(String(b.font_family))) errs.push({ path: '/font_family', code: 'invalid' });
+    if (b.default_theme !== undefined && !['user', 'light', 'dark', 'system'].includes(String(b.default_theme))) errs.push({ path: '/default_theme', code: 'invalid' });
     if (String(b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
     const p = ver(request, clientBranding.version); if (p) return p;
     if (!stepUpValid()) return stepUp();
-    const value = { ...b }; delete value.reason;
+    const value: Record<string, unknown> = { font_family: 'default', default_theme: 'user', ...b }; delete value.reason;
     const cur = { ...clientBranding } as Record<string, unknown>; delete cur.version; delete cur.updated_at; delete cur.updated_by;
-    if (JSON.stringify(cur) === JSON.stringify(value)) return problem(409, 'invalid_transition', 'These are already the client branding settings.');
+    const canon = (o: Record<string, unknown>) => JSON.stringify(Object.fromEntries(Object.entries(o).sort(([a], [b2]) => a.localeCompare(b2))));
+    if (canon(cur) === canon(value)) return problem(409, 'invalid_transition', 'These are already the client branding settings.');
     Object.assign(clientBranding, value, { version: clientBranding.version + 1, updated_at: new Date().toISOString() });
     const j = clientSetupView(); return HttpResponse.json(j, tag(j.branding.version));
   }),
@@ -2669,7 +1649,7 @@ export const settingsHandlers = [
     const b = await body<Record<string, unknown> & { reason?: string; features?: Record<string, unknown>; providers?: Record<string, Record<string, unknown>> }>(request);
     const known = ['access', 'provider', 'providers', 'external_allowed', 'fallback', 'features', 'per_user_daily', 'global_daily', 'keep_text', 'redact', 'retention_days', 'memory', 'ask', 'governance', 'reason'];
     const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !known.includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
-    const FEATS = ['draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading', 'ask', 'ask_memory', 'semantic_index', 'visual_inspection'];
+    const FEATS = ['draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading', 'doc_pdf', 'ask', 'ask_memory', 'semantic_index', 'visual_inspection', 'report_summary', 'report_anomaly', 'report_variance', 'report_nl_query'];
     const provBad = (kind: string, p: Record<string, unknown> | undefined) => !p || typeof p !== 'object' || Object.keys(p).some((k) => !['endpoint_url', 'models', 'default_model', 'timeout_ms', 'embeddings_model'].includes(k))
       || typeof p.endpoint_url !== 'string' || String(p.endpoint_url).length > 200
       || (String(p.endpoint_url) !== '' && !/^https?:\/\/\S+$/.test(String(p.endpoint_url)))
@@ -2688,6 +1668,7 @@ export const settingsHandlers = [
       || typeof b.keep_text !== 'boolean'
       || !Array.isArray(b.redact) || b.redact.length > 50 || b.redact.some((r) => typeof r !== 'string' || (r as string).length < 1 || (r as string).length > 100)
       || typeof b.retention_days !== 'number' || b.retention_days < 7 || b.retention_days > 3650) errs.push({ path: '/config', code: 'invalid' });
+    if (b.features?.doc_pdf === true && b.features?.doc_reading !== true) errs.push({ path: '/features/doc_pdf', code: 'invalid' });
     if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
@@ -2909,12 +1890,14 @@ export const settingsHandlers = [
     if (c.access === 'off' || !c.features.doc_reading) return problem(403, 'forbidden', 'The document reading feature is off.');
     const b = await body<{ filename?: unknown; mime?: unknown; content_base64?: unknown }>(request);
     const filename = typeof b.filename === 'string' && b.filename.trim() ? b.filename.trim() : '';
-    if (!filename || !['image/jpeg', 'image/png', 'image/webp'].includes(String(b.mime)) || typeof b.content_base64 !== 'string' || b.content_base64.length < 8) return problem(422, 'validation_failed', 'A JPEG, PNG or WebP image is needed.');
-    const text = `number: DN-77\ndate: 2026-11-30\npallets: 4`;
+    const isPdf = b.mime === 'application/pdf';
+    if (isPdf && !c.features.doc_pdf) return problem(403, 'forbidden', 'This AI feature is switched off.');
+    if (!filename || !['image/jpeg', 'image/png', 'image/webp', 'application/pdf'].includes(String(b.mime)) || typeof b.content_base64 !== 'string' || b.content_base64.length < 8 || b.content_base64.length > 14_000_000) return problem(422, 'validation_failed', 'A JPEG, PNG or WebP image, or a PDF of up to 10 MB, is needed.');
+    const text = isPdf ? `number: DN-77 [${filename}, p.1]\npallets: 4 [${filename}, p.2]` : `number: DN-77\ndate: 2026-11-30\npallets: 4`;
     const now = new Date().toISOString();
-    const rec = { id: `a1000000-0000-4000-8000-${String(aiCalls().length + 1).padStart(12, '0')}`, feature: 'doc_reading', provider: c.provider, model: c.providers[c.provider].default_model || 'mock-model', status: 'ok', error_code: null, request_bytes: b.content_base64.length, response_bytes: text.length, created_at: now, finished_at: now, user: null, prompt_text: null, response_text: c.keep_text ? text : null };
+    const rec = { id: `a1000000-0000-4000-8000-${String(aiCalls().length + 1).padStart(12, '0')}`, feature: isPdf ? 'doc_pdf' : 'doc_reading', provider: c.provider, model: c.providers[c.provider].default_model || 'mock-model', status: 'ok', error_code: null, request_bytes: b.content_base64.length, response_bytes: text.length, created_at: now, finished_at: now, user: null, prompt_text: null, response_text: c.keep_text ? text : null };
     aiCalls().push(rec);
-    return HttpResponse.json({ id: rec.id, text, sources: [{ entity: 'upload', id: filename, display: filename }] });
+    return HttpResponse.json({ id: rec.id, text, sources: isPdf ? [1, 2].map((n) => ({ entity: 'upload', id: `${filename}#${n}`, display: `${filename}, p.${n}` })) : [{ entity: 'upload', id: filename, display: filename }] });
   }),
 
   // ------------------------------------------------------------------ POST /ai/data-quality (the mock reports one canned duplicate pair of the visible sites)
@@ -3533,6 +2516,227 @@ export const settingsHandlers = [
     const j = sblockView();
     return HttpResponse.json(j, tag(j.version));
   }),
+  /** SSO (migration 9632): single sign-on with Microsoft 365 / Entra ID, in memory, off by default. Secrets are write-only and never returned. */
+  http.get(`${B}/settings/sso/public`, () => { const samlOn = sso.enabled && sso.saml_enabled; return HttpResponse.json({ oidc_enabled: sso.enabled && sso.oidc_enabled, saml_enabled: samlOn, saml_login_url: samlOn ? `${B}/auth/sso/saml/sign-in` : null, saml_button_text_en: samlOn ? sso.saml_button_text_en : null, saml_button_text_ar: samlOn ? sso.saml_button_text_ar : null, ldap_enabled: sso.enabled && sso.ldap_enabled, oidc_login_url: sso.enabled && sso.oidc_enabled ? `${B}/auth/sso/oidc/sign-in` : null, ldap_login_url: sso.enabled && sso.ldap_enabled ? `${B}/auth/sso/ldap/sign-in` : null, saml_providers: sso.enabled && sso.saml_enabled ? samlIdps.filter((i) => i.enabled).map((i) => ({ id: i.id, label: i.label, label_ar: i.label_ar ?? '', sort_order: i.sort_order ?? 0, button_text_en: i.button_text_en, button_text_ar: i.button_text_ar, login_url: `${B}/auth/saml/sign-in/${i.id}` })) : [], enforce_sso: sso.enabled && sso.enforce_sso }); }),
+  http.post(`${B}/auth/sso/ldap/sign-in`, () => (sso.enabled && sso.ldap_enabled
+    ? problem(401, 'invalid_credentials', 'The identifier or the password is not correct.')
+    : problem(403, 'action_forbidden', 'LDAP sign-in is off.'))),
+  http.get(`${B}/settings/sso`, () => { const g = needAdmin(); if (g) return g; const j = ssoView(); return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/sso`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ enabled?: unknown; tenant_id?: unknown; oidc_enabled?: unknown; saml_enabled?: unknown; jit_provision?: unknown; allowed_domains?: unknown; oidc_client_id?: unknown; oidc_scopes?: unknown; client_secret?: unknown; clear_client_secret?: unknown; saml_entity_id?: unknown; saml_idp_sso_url?: unknown; saml_idp_entity_id?: unknown; saml_nameid_format?: unknown; saml_idp_cert?: unknown; clear_saml_cert?: unknown; ldap_enabled?: unknown; ldap_url?: unknown; ldap_start_tls?: unknown; ldap_bind_dn?: unknown; ldap_bind_password?: unknown; clear_ldap_bind_password?: unknown; ldap_base_dn?: unknown; ldap_user_filter?: unknown; ldap_username_attribute?: unknown; ldap_email_attribute?: unknown; ldap_display_name_attribute?: unknown; ldap_group_base_dn?: unknown; ldap_group_filter?: unknown; ldap_timeout_ms?: unknown; ldap_tls_reject_unauthorized?: unknown; ldap_bind_mode?: unknown; ldap_direct_bind_dn?: unknown; ldap_group_sync_enabled?: unknown; ldap_group_name_attribute?: unknown; reason?: string }>(request);
+    const errs: { path: string; code: string }[] = [];
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
+    if (typeof b.tenant_id !== 'string' || b.tenant_id.length > 253) errs.push({ path: '/tenant_id', code: 'required' });
+    if (typeof b.oidc_enabled !== 'boolean') errs.push({ path: '/oidc_enabled', code: 'required' });
+    if (typeof b.saml_enabled !== 'boolean') errs.push({ path: '/saml_enabled', code: 'required' });
+    if (typeof b.jit_provision !== 'boolean') errs.push({ path: '/jit_provision', code: 'required' });
+    if (!Array.isArray(b.allowed_domains)) errs.push({ path: '/allowed_domains', code: 'required' });
+    if (typeof b.oidc_client_id !== 'string' || b.oidc_client_id.length > 200) errs.push({ path: '/oidc_client_id', code: 'required' });
+    if (typeof b.oidc_scopes !== 'string' || b.oidc_scopes.length > 200) errs.push({ path: '/oidc_scopes', code: 'required' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, sso.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    // Enabling SAML needs the complete IdP configuration; enabling OIDC needs its data.
+    if (b.saml_enabled && (!((b.saml_idp_sso_url as string) ?? '').trim() || !((b.saml_idp_entity_id as string) ?? '').trim() || (!sso.saml_idp_cert_set && !(b.saml_idp_cert as string)?.trim()))) return fields({ path: '/saml_enabled', code: 'invalid' });
+    if (b.enabled && b.oidc_enabled && (!(b.tenant_id as string).trim() || !(b.oidc_client_id as string).trim() || (!sso.client_secret_set && !(b.client_secret as string)?.trim()))) return fields({ path: '/oidc_client_id', code: 'required' });
+    const v = viewer()!;
+    Object.assign(sso, {
+      enabled: b.enabled as boolean, tenant_id: (b.tenant_id as string).trim(), oidc_enabled: b.oidc_enabled as boolean,
+      saml_enabled: b.saml_enabled as boolean, jit_provision: b.jit_provision as boolean, allowed_domains: b.allowed_domains as string[],
+      oidc_client_id: (b.oidc_client_id as string).trim(), oidc_scopes: (b.oidc_scopes as string).trim(),
+      client_secret_set: sso.client_secret_set || !!(b.client_secret as string)?.trim(),
+      saml_entity_id: ((b.saml_entity_id as string) ?? '').trim(), saml_idp_sso_url: ((b.saml_idp_sso_url as string) ?? '').trim(),
+      saml_idp_entity_id: ((b.saml_idp_entity_id as string) ?? '').trim(),
+      saml_nameid_format: (b.saml_nameid_format as string) ?? sso.saml_nameid_format,
+      saml_idp_cert_set: sso.saml_idp_cert_set || !!(b.saml_idp_cert as string)?.trim(),
+      ldap_enabled: b.ldap_enabled === true, ldap_url: ((b.ldap_url as string) ?? '').trim(),
+      ldap_start_tls: b.ldap_start_tls !== false, ldap_bind_dn: ((b.ldap_bind_dn as string) ?? '').trim(),
+      ldap_bind_password_set: b.clear_ldap_bind_password ? false : sso.ldap_bind_password_set || !!(b.ldap_bind_password as string)?.trim(),
+      ldap_base_dn: ((b.ldap_base_dn as string) ?? '').trim(),
+      ldap_user_filter: ((b.ldap_user_filter as string) ?? sso.ldap_user_filter).trim(),
+      ldap_username_attribute: ((b.ldap_username_attribute as string) ?? sso.ldap_username_attribute).trim(),
+      ldap_email_attribute: ((b.ldap_email_attribute as string) ?? sso.ldap_email_attribute).trim(),
+      ldap_display_name_attribute: ((b.ldap_display_name_attribute as string) ?? sso.ldap_display_name_attribute).trim(),
+      ldap_group_base_dn: ((b.ldap_group_base_dn as string) ?? '').trim(),
+      ldap_group_filter: ((b.ldap_group_filter as string) ?? sso.ldap_group_filter).trim(),
+      ldap_timeout_ms: typeof b.ldap_timeout_ms === 'number' ? b.ldap_timeout_ms : sso.ldap_timeout_ms,
+      ldap_tls_reject_unauthorized: b.ldap_tls_reject_unauthorized !== false,
+      ldap_bind_mode: b.ldap_bind_mode === 'direct' ? 'direct' : 'search',
+      ldap_direct_bind_dn: ((b.ldap_direct_bind_dn as string) ?? '').trim(),
+      ldap_group_sync_enabled: b.ldap_group_sync_enabled === true,
+      ldap_group_name_attribute: ((b.ldap_group_name_attribute as string) ?? sso.ldap_group_name_attribute).trim() || 'cn',
+      saml_idp_metadata_url: ((b as Record<string, unknown>).saml_idp_metadata_url as string ?? sso.saml_idp_metadata_url).trim(),
+      saml_idp_metadata_xml_set: sso.saml_idp_metadata_xml_set || !!((b as Record<string, unknown>).saml_idp_metadata_xml as string)?.trim(),
+      saml_acs_url: ((b as Record<string, unknown>).saml_acs_url as string ?? sso.saml_acs_url).trim(),
+      saml_require_signed_assertions: (b as Record<string, unknown>).saml_require_signed_assertions !== false,
+      saml_clock_skew_seconds: typeof (b as Record<string, unknown>).saml_clock_skew_seconds === 'number' ? (b as Record<string, unknown>).saml_clock_skew_seconds as number : sso.saml_clock_skew_seconds,
+      saml_email_attribute: ((b as Record<string, unknown>).saml_email_attribute as string ?? sso.saml_email_attribute).trim(),
+      saml_display_name_attribute: ((b as Record<string, unknown>).saml_display_name_attribute as string ?? sso.saml_display_name_attribute).trim(),
+      saml_groups_attribute: ((b as Record<string, unknown>).saml_groups_attribute as string ?? sso.saml_groups_attribute).trim(),
+      saml_group_sync_enabled: (b as Record<string, unknown>).saml_group_sync_enabled === true,
+      saml_group_mapping: Array.isArray((b as Record<string, unknown>).saml_group_mapping) ? (b as Record<string, unknown>).saml_group_mapping as Array<{ idp_group: string; local_group: string }> : sso.saml_group_mapping,
+      saml_jit_enabled: (b as Record<string, unknown>).saml_jit_enabled === true,
+      saml_jit_require_allowed_domain: (b as Record<string, unknown>).saml_jit_require_allowed_domain !== false,
+      saml_button_text_en: ((b as Record<string, unknown>).saml_button_text_en as string ?? sso.saml_button_text_en).trim(),
+      saml_button_text_ar: ((b as Record<string, unknown>).saml_button_text_ar as string ?? sso.saml_button_text_ar).trim(),
+      oidc_group_sync_enabled: (b as Record<string, unknown>).oidc_group_sync_enabled === true,
+      oidc_group_mapping: Array.isArray((b as Record<string, unknown>).oidc_group_mapping) ? (b as Record<string, unknown>).oidc_group_mapping as Array<{ idp_group: string; local_group: string }> : sso.oidc_group_mapping,
+      oidc_client_secret_expires_at: ((b as Record<string, unknown>).oidc_client_secret_expires_at as string ?? sso.oidc_client_secret_expires_at).trim(),
+      saml_idp_slo_url: ((b as Record<string, unknown>).saml_idp_slo_url as string ?? sso.saml_idp_slo_url).trim(),
+      oidc_issuer_url: ((b as Record<string, unknown>).oidc_issuer_url as string ?? sso.oidc_issuer_url).trim(),
+      ldap_ca_certificate_set: (b as Record<string, unknown>).clear_ldap_ca_certificate ? false : sso.ldap_ca_certificate_set || !!((b as Record<string, unknown>).ldap_ca_certificate as string)?.trim(),
+      enforce_sso: (b as Record<string, unknown>).enforce_sso === true,
+      link_consent_required: (b as Record<string, unknown>).link_consent_required !== false,
+      scim_enabled: (b as Record<string, unknown>).scim_enabled === true,
+      is_set: true,
+      version: sso.version + 1, updated_at: new Date().toISOString(),
+      updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id },
+    });
+    const j = ssoView();
+    return HttpResponse.json(j, tag(j.version));
+  }),
+  http.delete(`${B}/settings/sso`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string }>(request).catch(() => ({} as { reason?: string }));
+    const reason = (b.reason ?? new URL(request.url).searchParams.get('reason') ?? '').trim();
+    if (reason.length < 3 || reason.length > 1000) return fields({ path: '/reason', code: 'required' });
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, sso.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    if (!sso.is_set) return problem(409, 'invalid_transition', 'The SSO settings are not saved, so there is nothing to delete.');
+    Object.assign(sso, JSON.parse(JSON.stringify(SSO_DEFAULTS)) as typeof sso, { is_set: false, version: 0, updated_at: null, updated_by: null });
+    const j = ssoView();
+    return HttpResponse.json(j, tag(j.version));
+  }),
+  http.post(`${B}/settings/sso/test-connection`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ provider?: unknown }>(request);
+    if (b.provider !== 'oidc' && b.provider !== 'saml' && b.provider !== 'scim' && b.provider !== 'ldap') return fields({ path: '/provider', code: 'invalid' });
+    const ok = b.provider === 'oidc' ? !!(sso.tenant_id || sso.oidc_issuer_url) && !!sso.oidc_client_id && sso.client_secret_set
+      : b.provider === 'ldap' ? !!sso.ldap_url
+      : b.provider === 'saml' ? !!sso.saml_idp_sso_url && !!sso.saml_idp_entity_id && sso.saml_idp_cert_set
+      : false;
+    return HttpResponse.json({ provider: b.provider, ok, ...(b.provider === 'oidc' ? { client_secret_valid: ok } : {}), detail: ok ? 'Reachable.' : 'Not reachable.', checked_at: new Date().toISOString() });
+  }),
+  // Identity completion (9633): preset, multiple SAML IdPs, consent linking, Identity aggregate.
+  http.get(`${B}/settings/m365-sso`, () => { const g = needAdmin(); if (g) return g; const j = m365View(); return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/m365-sso`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ config?: Record<string, unknown>; reason?: string }>(request);
+    if (!b.config || (b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, sso.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    Object.assign(sso, {
+      enabled: b.config.enabled === true, tenant_id: String(b.config.tenant_id ?? ''),
+      oidc_enabled: b.config.oidc_enabled === true, saml_enabled: b.config.saml_enabled === true,
+      scim_enabled: b.config.scim_enabled === true, jit_provision: b.config.jit_provision === true,
+      allowed_domains: Array.isArray(b.config.allowed_domains) ? b.config.allowed_domains as string[] : [],
+      is_set: true, version: sso.version + 1, updated_at: new Date().toISOString(),
+    });
+    const j = m365View();
+    return HttpResponse.json(j, tag(j.version));
+  }),
+  http.get(`${B}/settings/sso/identity`, () => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({
+      preset: m365View(), settings: ssoView(),
+      saml: { sp: { entity_id: sso.saml_entity_id, acs_url: sso.saml_acs_url, enabled: sso.saml_enabled, version: sso.version }, items: samlIdps },
+      scim: { enabled: false, has_token: false, endpoint: '/api/v1/scim/v2' },
+    });
+  }),
+  http.get(`${B}/settings/integrations/saml`, () => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ sp: { entity_id: sso.saml_entity_id, acs_url: sso.saml_acs_url, enabled: sso.saml_enabled, version: sso.version }, items: samlIdps });
+  }),
+  http.put(`${B}/settings/integrations/saml/sp`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ entity_id?: string; acs_url?: string; enabled?: boolean; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (!stepUpValid()) return stepUp();
+    sso.saml_entity_id = (b.entity_id ?? '').trim(); sso.saml_acs_url = (b.acs_url ?? '').trim();
+    sso.saml_enabled = b.enabled === true; sso.version += 1;
+    return HttpResponse.json({ entity_id: sso.saml_entity_id, acs_url: sso.saml_acs_url, enabled: sso.saml_enabled, version: sso.version });
+  }),
+  http.put(`${B}/settings/integrations/saml/idps/:id`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<Record<string, unknown> & { reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (!stepUpValid()) return stepUp();
+    const id = params.id === 'new' ? `idp-${samlIdps.length + 1}` : String(params.id);
+    const existing = samlIdps.find((i) => i.id === id);
+    const row = {
+      id, label: String(b.label ?? ''), label_ar: String(b.label_ar ?? ''), sort_order: typeof b.sort_order === 'number' ? b.sort_order : 0, entity_id: String(b.entity_id ?? ''), sso_url: String(b.sso_url ?? ''),
+      slo_url: String(b.slo_url ?? ''), cert_set: b.clear_cert === true ? false : !!(b.certificate as string)?.trim() || !!existing?.cert_set,
+      cert_fingerprint: (b.certificate as string)?.trim() ? 'a'.repeat(64) : String(existing?.cert_fingerprint ?? ''),
+      cert_expires_at: (b.certificate as string)?.trim() ? new Date(Date.now() + 86400000).toISOString() : (existing?.cert_expires_at ?? null),
+      nameid_format: String(b.nameid_format ?? ''), email_attribute: String(b.email_attribute ?? 'email'),
+      display_name_attribute: String(b.display_name_attribute ?? 'displayName'),
+      first_name_attribute: String(b.first_name_attribute ?? 'givenName'),
+      last_name_attribute: String(b.last_name_attribute ?? 'surname'),
+      groups_attribute: String(b.groups_attribute ?? 'groups'),
+      group_sync_enabled: b.group_sync_enabled === true, group_mapping: Array.isArray(b.group_mapping) ? b.group_mapping : [],
+      jit_provision: b.jit_provision === true, jit_require_allowed_domain: b.jit_require_allowed_domain !== false,
+      enforce_sso: b.enforce_sso === true,
+      allowed_domains: Array.isArray(b.allowed_domains) ? b.allowed_domains as string[] : [],
+      require_signed_assertions: b.require_signed_assertions !== false,
+      clock_skew_seconds: typeof b.clock_skew_seconds === 'number' ? b.clock_skew_seconds : 300,
+      metadata_url: String(b.metadata_url ?? ''), metadata_xml_set: !!(b.metadata_xml as string)?.trim(),
+      button_text_en: String(b.button_text_en ?? 'Sign in with SAML'), button_text_ar: String(b.button_text_ar ?? 'تسجيل الدخول عبر SAML'),
+      enabled: b.enabled === true, version: (existing?.version ?? 0) + 1, linked_users: 0,
+      login_url: `${B}/auth/saml/sign-in/${id}`,
+    };
+    if (existing) Object.assign(existing, row); else samlIdps.push(row);
+    return HttpResponse.json(row);
+  }),
+  http.post(`${B}/settings/integrations/saml/idps/:id/test-connection`, ({ params }) => {
+    const g = needAdmin(); if (g) return g;
+    const row = samlIdps.find((i) => i.id === String(params.id));
+    if (!row) return problem(404, 'not_found', 'Not found');
+    const ok = !!row.sso_url && !!row.entity_id && row.cert_set === true;
+    return HttpResponse.json({ provider: 'saml', idp_id: row.id, label: row.label, ok,
+      detail: ok ? `${row.label} is complete; certificate valid.` : `${row.label} is not fully configured.`,
+      cert_fingerprint: row.cert_fingerprint ?? '', cert_expires_at: row.cert_expires_at ?? null,
+      checked_at: new Date().toISOString() });
+  }),
+  http.delete(`${B}/settings/integrations/saml/idps/:id`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string }>(request).catch(() => ({} as { reason?: string }));
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (!stepUpValid()) return stepUp();
+    const at = samlIdps.findIndex((i) => i.id === String(params.id));
+    if (at < 0) return problem(404, 'not_found', 'Not found');
+    samlIdps.splice(at, 1);
+    return HttpResponse.json({ id: String(params.id), deleted: true });
+  }),
+  http.get(`${B}/auth/saml/providers`, () => HttpResponse.json({
+    items: sso.enabled && sso.saml_enabled
+      ? samlIdps.filter((i) => i.enabled).map((i) => ({ id: i.id, label: i.label, label_ar: i.label_ar ?? '', sort_order: i.sort_order ?? 0, button_text_en: i.button_text_en, button_text_ar: i.button_text_ar, login_url: `${B}/auth/saml/sign-in/${i.id}` }))
+      : [],
+  })),
+  http.put(`${B}/settings/sso/users/:user_id/link`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ provider?: string; allow?: boolean; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3 || !['oidc', 'saml', 'ldap'].includes(b.provider ?? '')) return fields({ path: '/provider', code: 'invalid' });
+    if (!stepUpValid()) return stepUp();
+    if (b.allow === true && (ssoLinked.get(String(params.user_id)) ?? []).some((l) => l.provider === b.provider)) {
+      return problem(409, 'invalid_transition', 'This account is already linked to single sign-on; consent cannot be granted again.');
+    }
+    const cur = ssoLinkAllowed.get(String(params.user_id)) ?? { oidc: false, saml: false, ldap: false };
+    cur[b.provider as 'oidc' | 'saml' | 'ldap'] = b.allow === true;
+    ssoLinkAllowed.set(String(params.user_id), cur);
+    return HttpResponse.json({ user_id: String(params.user_id), provider: b.provider, link_allowed: b.allow === true,
+      oidc_link_allowed: cur.oidc, saml_link_allowed: cur.saml, ldap_link_allowed: cur.ldap });
+  }),
+  http.get(`${B}/settings/sso/users/:user_id/link`, ({ params }) => {
+    const g = needAdmin(); if (g) return g;
+    const cur = ssoLinkAllowed.get(String(params.user_id)) ?? { oidc: false, saml: false, ldap: false };
+    return HttpResponse.json({ user_id: String(params.user_id), email: '', oidc_link_allowed: cur.oidc,
+      saml_link_allowed: cur.saml, ldap_link_allowed: cur.ldap, linked: ssoLinked.get(String(params.user_id)) ?? [] });
+  }),
   /** 0.15.899 (N-092): access transparency, in memory; the who-viewed types start empty. */
   http.get(`${B}/settings/access-explanation`, ({ request }) => {
     const g = guard(); if (g) return g;
@@ -3592,7 +2796,7 @@ export const settingsHandlers = [
     if (ids.join(',') === secPages.allowed.slice().sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)).join(',')) return problem(409, 'invalid_transition', 'These are already the security page roles in force.');
     secPages.allowed = ids; secPages.version += 1; secPages.updated_at = new Date().toISOString();
     const v = viewer()!;
-    secPagesBy = { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id };
+    setSecPagesBy({ id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id });
     return HttpResponse.json(secPagesView(), tag(secPages.version));
   }),
   // ------------------------------------------------------------------ 0.15.3822: the warehouse lots option, off by default
@@ -4045,25 +3249,25 @@ export const settingsHandlers = [
     return HttpResponse.json(j, tag(j.version));
   }),
   // ------------------------------------------------------------------ files and exports limits (contract 0.15.2771)
-  http.get(`${B}/settings/file-limits`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ ...flState, ranges: FL_RANGES, environment: flEnv }, tag(flState.version)); }),
+  http.get(`${B}/settings/file-limits`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ ...settingsState.flState, ranges: FL_RANGES, environment: flEnv }, tag(settingsState.flState.version)); }),
   http.put(`${B}/settings/file-limits`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const p = ver(request, flState.version); if (p) return p;
+    const p = ver(request, settingsState.flState.version); if (p) return p;
     const b = (await request.json()) as Record<string, unknown> & { reason?: string };
     const errs: { path: string; code: string }[] = [];
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     for (const [k, r] of Object.entries(FL_RANGES)) { const v = b[k]; if (!Number.isInteger(v) || (v as number) < r.min || (v as number) > r.max) errs.push({ path: `/${k}`, code: 'invalid' }); }
     if (errs.length) return fields(...errs);
-    flState = { ...flState, company_file_max_mb: b.company_file_max_mb as number, media_export_max_items: b.media_export_max_items as number, presence_minutes: b.presence_minutes as number, finance_scan_max_rows: b.finance_scan_max_rows as number, version: flState.version + 1, updated_at: new Date().toISOString() };
-    return HttpResponse.json({ ...flState, ranges: FL_RANGES, environment: flEnv }, tag(flState.version));
+    setFlState({ ...settingsState.flState, company_file_max_mb: b.company_file_max_mb as number, media_export_max_items: b.media_export_max_items as number, presence_minutes: b.presence_minutes as number, finance_scan_max_rows: b.finance_scan_max_rows as number, version: settingsState.flState.version + 1, updated_at: new Date().toISOString() });
+    return HttpResponse.json({ ...settingsState.flState, ranges: FL_RANGES, environment: flEnv }, tag(settingsState.flState.version));
   }),
   // ------------------------------------------------------------------ unified engines settings (contract 0.15.10900)
-  http.get(`${B}/engines/settings`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(enginesState, tag(enginesState.version)); }),
+  http.get(`${B}/engines/settings`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(settingsState.enginesState, tag(settingsState.enginesState.version)); }),
   http.put(`${B}/engines/settings`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const p = ver(request, enginesState.version); if (p) return p;
+    const p = ver(request, settingsState.enginesState.version); if (p) return p;
     const b = (await request.json()) as { import?: Record<string, unknown>; export?: Record<string, unknown>; templates?: Record<string, unknown>; reason?: string };
     const errs: { path: string; code: string }[] = [];
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
@@ -4073,15 +3277,15 @@ export const settingsHandlers = [
     bool('/export/enabled', b.export?.enabled); bool('/export/notify_on_done', b.export?.notify_on_done); int('/export/retention_days', b.export?.retention_days, 1, 90);
     bool('/templates/enabled', b.templates?.enabled); bool('/templates/render_preview', b.templates?.render_preview); bool('/templates/sanitize_html', b.templates?.sanitize_html);
     if (errs.length) return fields(...errs);
-    enginesState = { import: b.import as typeof enginesState.import, export: b.export as typeof enginesState.export, templates: b.templates as typeof enginesState.templates, version: enginesState.version + 1, can_edit: true };
-    return HttpResponse.json(enginesState, tag(enginesState.version));
+    setEnginesState({ import: b.import as typeof settingsState.enginesState.import, export: b.export as typeof settingsState.enginesState.export, templates: b.templates as typeof settingsState.enginesState.templates, version: settingsState.enginesState.version + 1, can_edit: true });
+    return HttpResponse.json(settingsState.enginesState, tag(settingsState.enginesState.version));
   }),
   // ------------------------------------------------------------------ settings lists and inheritance (contract 0.15.9152, P-18)
   http.get(`${B}/settings/scoped`, ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const u = new URL(request.url); const scope = u.searchParams.get('scope') ?? '';
     if (!SC_SCOPES.includes(scope)) return fields({ path: '/scope', code: 'invalid' });
-    if (scope === 'global') return HttpResponse.json({ scope, items: [{ key: 'files.limits', value: { company_file_max_mb: flState.company_file_max_mb }, updated_at: null }] });
+    if (scope === 'global') return HttpResponse.json({ scope, items: [{ key: 'files.limits', value: { company_file_max_mb: settingsState.flState.company_file_max_mb }, updated_at: null }] });
     const own = scOwner(scope, u.searchParams.get('project'), u.searchParams.get('user'), u.searchParams.get('device'));
     if (scope !== 'system' && !own) return fields({ path: `/${scope}`, code: 'required' });
     return HttpResponse.json({ scope, items: scRows.filter((r) => r.scope === scope && r.owner === own).map(({ key, value, owner, updated_at }) => ({ key, value, scope_project: scope === 'project' ? owner : null, scope_user: scope === 'user' ? owner : null, scope_device: scope === 'device' ? owner : null, updated_at })) });
@@ -4111,6 +3315,16 @@ export const settingsHandlers = [
     if (i >= 0) scRows.splice(i, 1);
     return HttpResponse.json({ key: b.key, scope: b.scope, deleted: i >= 0 });
   }),
+  http.get(`${B}/settings/ui-prefs`, () => { const g = guard(); if (g) return g; return HttpResponse.json(settingsSidebarState); }),
+  http.put(`${B}/settings/ui-prefs`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const h = request.headers.get('If-Match');
+    if (!h) return problem(428, 'precondition_required', 'If-Match is required');
+    if (Number(h.replace(/"/g, '')) !== settingsSidebarState.version) return problem(412, 'precondition_failed', 'The profile changed; reload and retry');
+    const b = (await request.json()) as { settings_sidebar?: Record<string, unknown> };
+    settingsSidebarState = { settings_sidebar: b.settings_sidebar ?? {}, version: settingsSidebarState.version + 1 };
+    return HttpResponse.json(settingsSidebarState);
+  }),
   http.get(`${B}/settings/resolved`, ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const u = new URL(request.url); const key = u.searchParams.get('key') ?? '';
@@ -4125,6 +3339,8 @@ export const settingsHandlers = [
   http.post(`${B}/settings/registry`, async () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(regBody(), { status: 201 }); }),
   http.put(`${B}/settings/registry/:key`, async () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(regBody()); }),
   http.get(`${B}/settings/engine/where-used`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: regItems.map((i) => ({ key: i.key, group: i.group, section: i.editor.section, screen: i.screen, consumers: i.consumers })), total: regItems.length }); }),
+  http.get(`${B}/settings/group-values`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ tabs: {}, impacts: [] }); }),
+  http.get(`${B}/settings/where-used/:key`, ({ params }) => { const g = guard(); if (g) return g; return HttpResponse.json({ key: String(params.key), scope: 'portfolio', effective: null, impact: null, projects: { total: 0, limit: 50, offset: 0, items: [] }, gates: [], projects_note: null }); }),
   http.get(`${B}/settings/engine/defaults`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: [], limits: { retention_note: 'Retention may delete the earliest audit rows; then shipped is the oldest kept before, not the true shipped value.', never_saved_invisible: 'A setting that was never saved and is not declared in the registry does not appear here; a declared key appears with its registry default.', creation_rows_excluded: 'A creation row with no before is excluded from the shipped basis; the declared registry default is the fallback basis.', scoped_and_personal: 'Scoped settings and personal-appearance settings get no Changed dot; the section comes from the registry editor declaration.' } }); }),
   http.get(`${B}/settings/engine/search`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: [] }); }),
   http.get(`${B}/settings/engine/value`, () => problem(404, 'not_found', 'Not found')),
@@ -4154,24 +3370,24 @@ export const settingsHandlers = [
   }),
   http.put(`${B}/settings/pmo-type`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
-    const b = (await request.json()) as { reason?: string; type?: string; governance_limits?: Partial<typeof pmoLimitsState> };
+    const b = (await request.json()) as { reason?: string; type?: string; governance_limits?: Partial<typeof settingsState.pmoLimitsState> };
     const errs: { path: string; code: string }[] = [];
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (!PMO_TYPE_VALUES.includes(b.type ?? '')) errs.push({ path: '/type', code: 'invalid' });
     if (errs.length) return fields(...errs);
-    const prev = pmoTypeState.type;
-    pmoTypeState = { type: b.type as PmoType, version: pmoTypeState.version + 1, source: 'global' };
-    if (b.governance_limits) pmoLimitsState = { ...pmoLimitsState, ...b.governance_limits, version: pmoLimitsState.version + 1 };
-    return HttpResponse.json({ type: pmoTypeState.type, governance: PMO_TYPE_GOV[pmoTypeState.type], previous_type: prev, source: 'global', governance_limits: pmoLimitsState });
+    const prev = settingsState.pmoTypeState.type;
+    setPmoTypeState({ type: b.type as PmoType, version: settingsState.pmoTypeState.version + 1, source: 'global' });
+    if (b.governance_limits) setPmoLimitsState({ ...settingsState.pmoLimitsState, ...b.governance_limits, version: settingsState.pmoLimitsState.version + 1 });
+    return HttpResponse.json({ type: settingsState.pmoTypeState.type, governance: PMO_TYPE_GOV[settingsState.pmoTypeState.type], previous_type: prev, source: 'global', governance_limits: settingsState.pmoLimitsState });
   }),
   // ------------------------------------------------------------------ carry open meeting actions (contract 0.15.6021)
   // ------------------------------------------------------------------ Connect Mobile full settings contract (contract 0.15.9732)
-  http.get(`${B}/settings/connect-mobile-features`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...cmState, can_edit: isAdmin() }, tag(cmState.version)); }),
-  http.get(`${B}/connect-mobile/app-releases`, () => { const g = guard(); if (g) return g; const open = cmState.enabled === true && cmState.kill_switch !== true; const direct = (cmState.settings as { distribution?: { directDownloadEnabled?: boolean } }).distribution?.directDownloadEnabled === true; const items = mpaRels.filter((r) => r.enabled && r.scan_status === 'scan_pass' && ['mobile:connect-mobile-android', 'mobile:connect-mobile-ios'].includes(r.card_key) && (isAdmin() || (open && (r.card_key !== 'mobile:connect-mobile-android' || direct)))).map((r) => ({ card_key: r.card_key, version: r.version, fingerprint: r.fingerprint, changelog_en: r.changelog_en, changelog_ar: r.changelog_ar, scan_status: r.scan_status, enabled: r.enabled })); return HttpResponse.json({ items }); }),
+  http.get(`${B}/settings/connect-mobile-features`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...settingsState.cmState, can_edit: isAdmin() }, tag(settingsState.cmState.version)); }),
+  http.get(`${B}/connect-mobile/app-releases`, () => { const g = guard(); if (g) return g; const open = settingsState.cmState.enabled === true && settingsState.cmState.kill_switch !== true; const direct = (settingsState.cmState.settings as { distribution?: { directDownloadEnabled?: boolean } }).distribution?.directDownloadEnabled === true; const items = settingsState.mpaRels.filter((r) => r.enabled && r.scan_status === 'scan_pass' && ['mobile:connect-mobile-android', 'mobile:connect-mobile-ios'].includes(r.card_key) && (isAdmin() || (open && (r.card_key !== 'mobile:connect-mobile-android' || direct)))).map((r) => ({ card_key: r.card_key, version: r.version, fingerprint: r.fingerprint, changelog_en: r.changelog_en, changelog_ar: r.changelog_ar, scan_status: r.scan_status, enabled: r.enabled })); return HttpResponse.json({ items }); }),
   http.put(`${B}/settings/connect-mobile-features`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const p = ver(request, cmState.version); if (p) return p;
+    const p = ver(request, settingsState.cmState.version); if (p) return p;
     const b = (await request.json()) as { value?: Record<string, unknown>; reason?: string };
     const errs: { path: string; code: string }[] = [];
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
@@ -4184,48 +3400,96 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     const v = viewer()!;
     const inc = (value.settings ?? {}) as Record<string, unknown>;
-    const deep: Record<string, unknown> = { ...cmState.settings, ...inc };
+    const deep: Record<string, unknown> = { ...settingsState.cmState.settings, ...inc };
     for (const sec of ['distribution', 'auth', 'offline', 'connect', 'employee', 'notifications', 'capture', 'location', 'accessibility', 'lifecycle', 'bearer']) {
-      deep[sec] = { ...(cmState.settings as unknown as Record<string, object>)[sec], ...((inc[sec] as object) ?? {}) };
+      deep[sec] = { ...(settingsState.cmState.settings as unknown as Record<string, object>)[sec], ...((inc[sec] as object) ?? {}) };
     }
     const merged = resolveConnectMobileSettings(deep);
-    cmState = { ...cmState, ...connectMobileValue(merged),
+    setCmState({ ...settingsState.cmState, ...connectMobileValue(merged),
       kill_switch: merged.killSwitch, offline_enabled: merged.offline.enabled, offline_conflict_rule: merged.offline.conflictRule, bearer_write_enabled: merged.bearer.writeScopeEnabled,
       max_devices_per_user: merged.auth.maxDevicesPerUser, push_enabled: merged.notifications.pushEnabled, push_bundle_id: merged.distribution.bundleId,
-      push_apns_enabled: (value.push_apns_enabled as boolean) ?? cmState.push_apns_enabled,
-      push_fcm_enabled: (value.push_fcm_enabled as boolean) ?? cmState.push_fcm_enabled,
-      push_apns_sandbox: (value.push_apns_sandbox as boolean) ?? cmState.push_apns_sandbox,
-      push_apns_team_id: (value.push_apns_team_id as string) ?? cmState.push_apns_team_id,
-      push_apns_key_id: (value.push_apns_key_id as string) ?? cmState.push_apns_key_id,
-      push_fcm_project_id: (value.push_fcm_project_id as string) ?? cmState.push_fcm_project_id,
-      version: cmState.version + 1, updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } };
-    return HttpResponse.json(cmState, tag(cmState.version));
+      push_apns_enabled: (value.push_apns_enabled as boolean) ?? settingsState.cmState.push_apns_enabled,
+      push_fcm_enabled: (value.push_fcm_enabled as boolean) ?? settingsState.cmState.push_fcm_enabled,
+      push_apns_sandbox: (value.push_apns_sandbox as boolean) ?? settingsState.cmState.push_apns_sandbox,
+      push_apns_team_id: (value.push_apns_team_id as string) ?? settingsState.cmState.push_apns_team_id,
+      push_apns_key_id: (value.push_apns_key_id as string) ?? settingsState.cmState.push_apns_key_id,
+      push_fcm_project_id: (value.push_fcm_project_id as string) ?? settingsState.cmState.push_fcm_project_id,
+      version: settingsState.cmState.version + 1, updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
+    return HttpResponse.json(settingsState.cmState, tag(settingsState.cmState.version));
   }),
-  http.get(`${B}/settings/connect-mobile-push-keys`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(cmPushKeys); }),
+  http.get(`${B}/settings/connect-mobile-push-keys`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(cmPushKeysView()); }),
   http.put(`${B}/settings/connect-mobile-push-keys`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const b = (await request.json()) as { provider?: string; key?: string | null; reason?: string };
     if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
     if (b.provider !== 'apns' && b.provider !== 'fcm') return fields({ path: '/provider', code: 'invalid' });
-    cmPushKeys = { ...cmPushKeys, [`${b.provider}_configured`]: b.key !== null, updated_at: new Date().toISOString() };
-    return HttpResponse.json(cmPushKeys);
+    setCmPushKeys({ ...settingsState.cmPushKeys, [`${b.provider}_configured`]: b.key !== null, updated_at: new Date().toISOString() });
+    return HttpResponse.json(cmPushKeysView());
   }),
-  http.get(`${B}/settings/meeting-carry-over`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(mcState, tag(mcState.version)); }),
+  http.put(`${B}/settings/connect-mobile-google-services`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as { google_services_json?: string | null; reason?: string };
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    cmActivation = { ...cmActivation, google_services_configured: b.google_services_json !== null };
+    setCmPushKeys({ ...settingsState.cmPushKeys, updated_at: new Date().toISOString() });
+    return HttpResponse.json(cmPushKeysView());
+  }),
+  http.put(`${B}/settings/connect-mobile-ios-signing`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as { certificate_base64?: string | null; provisioning_profile_base64?: string | null; reason?: string };
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    cmActivation = { ...cmActivation,
+      ios_certificate_configured: b.certificate_base64 === undefined ? cmActivation.ios_certificate_configured : b.certificate_base64 !== null,
+      ios_profile_configured: b.provisioning_profile_base64 === undefined ? cmActivation.ios_profile_configured : b.provisioning_profile_base64 !== null };
+    setCmPushKeys({ ...settingsState.cmPushKeys, updated_at: new Date().toISOString() });
+    return HttpResponse.json(cmPushKeysView());
+  }),
+  http.post(`${B}/settings/connect-mobile-test`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as { provider?: string };
+    return HttpResponse.json({ provider: b.provider ?? '', ok: true, detail: 'Test passed.', checked_at: new Date().toISOString() });
+  }),
+  http.post(`${B}/settings/connect-mobile-test-send`, () => {
+    const g = needAdmin(); if (g) return g;
+    const one = { devices: 1, sent: 1, failed: 0, detail: 'Test push sent to your device.' };
+    return HttpResponse.json({ ok: true, apns: one, fcm: one, checked_at: new Date().toISOString() });
+  }),
+  http.get(`${B}/settings/connect-mobile-build`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(cmBuild); }),
+  http.put(`${B}/settings/connect-mobile-build`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as Record<string, unknown> & { token?: string | null; reason?: string };
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    cmBuild = { ...cmBuild, enabled: b.enabled === true, owner: String(b.owner ?? ''), repo: String(b.repo ?? ''),
+      ref: String(b.ref ?? 'main'), server_url: String(b.server_url ?? ''),
+      android_workflow: String(b.android_workflow ?? 'mobile-android.yml'), ios_workflow: String(b.ios_workflow ?? 'mobile-ios.yml'),
+      token_configured: b.token === undefined ? cmBuild.token_configured : b.token !== null };
+    cmActivation = { ...cmActivation, build_token_configured: cmBuild.token_configured };
+    return HttpResponse.json(cmBuild);
+  }),
+  http.post(`${B}/settings/connect-mobile-build/dispatch`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as { platform?: string; reason?: string };
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (!cmBuild.enabled) return problem(409, 'invalid_transition', 'The release build is switched off.');
+    return HttpResponse.json({ platform: b.platform ?? 'android', dispatched: true,
+      workflow: b.platform === 'ios' ? cmBuild.ios_workflow : cmBuild.android_workflow, ref: cmBuild.ref });
+  }),
+  http.get(`${B}/settings/meeting-carry-over`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(settingsState.mcState, tag(settingsState.mcState.version)); }),
   http.put(`${B}/settings/meeting-carry-over`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const p = ver(request, mcState.version); if (p) return p;
+    const p = ver(request, settingsState.mcState.version); if (p) return p;
     const b = (await request.json()) as Record<string, unknown> & { reason?: string };
     const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['enabled', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
     if (errs.length) return fields(...errs);
     const v = viewer()!;
-    mcState = { enabled: b.enabled as boolean, version: mcState.version + 1, updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } };
-    return HttpResponse.json(mcState, tag(mcState.version));
+    setMcState({ enabled: b.enabled as boolean, version: settingsState.mcState.version + 1, updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
+    return HttpResponse.json(settingsState.mcState, tag(settingsState.mcState.version));
   }),
-  http.get(`${B}/registers/meetings/records/:id/carry-state`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ enabled: mcState.enabled, can_carry: false, previous: null, open_count: 0, carried_count: 0, carried_to: [] }); }),
-  http.post(`${B}/registers/meetings/records/:id/carry-actions`, () => { const g = guard(); if (g) return g; if (!mcState.enabled) return problem(409, 'invalid_transition', 'Carrying open actions is switched off.'); return HttpResponse.json({ carried: 0, skipped: 0, previous_entity_id: null }); }),
+  http.get(`${B}/registers/meetings/records/:id/carry-state`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ enabled: settingsState.mcState.enabled, can_carry: false, previous: null, open_count: 0, carried_count: 0, carried_to: [] }); }),
+  http.post(`${B}/registers/meetings/records/:id/carry-actions`, () => { const g = guard(); if (g) return g; if (!settingsState.mcState.enabled) return problem(409, 'invalid_transition', 'Carrying open actions is switched off.'); return HttpResponse.json({ carried: 0, skipped: 0, previous_entity_id: null }); }),
   // ------------------------------------------------------------------ system values (contract 0.15.2785)
   http.get(`${B}/settings/system-values/:group`, ({ params }) => { const g = needAdmin(); if (g) return g; const j = svOut(String(params.group)); return j ? HttpResponse.json(j, tag(svState.version)) : problem(404, 'not_found', 'Unknown group'); }),
   http.put(`${B}/settings/system-values/:group`, async ({ request, params }) => {
@@ -4250,18 +3514,18 @@ export const settingsHandlers = [
     return HttpResponse.json(svOut(grp), tag(svState.version));
   }),
   // ------------------------------------------------------------------ schedules (contract 0.15.2772)
-  http.get(`${B}/settings/schedules`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(scOut(), tag(scState.version)); }),
+  http.get(`${B}/settings/schedules`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(scOut(), tag(settingsState.scState.version)); }),
   http.put(`${B}/settings/schedules`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const p = ver(request, scState.version); if (p) return p;
+    const p = ver(request, settingsState.scState.version); if (p) return p;
     const b = (await request.json()) as Record<string, unknown> & { reason?: string };
     const errs: { path: string; code: string }[] = [];
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     for (const k of Object.keys(SC_DEFAULTS)) { const v = b[k]; if (!Number.isInteger(v) || (v as number) < 0 || (v as number) > 23) errs.push({ path: `/${k}`, code: 'invalid' }); }
     if (errs.length) return fields(...errs);
-    scState = { ...scState, daily: b.daily as number, storage_purge: b.storage_purge as number, malware_rescan: b.malware_rescan as number, integrity: b.integrity as number, version: scState.version + 1, updated_at: new Date().toISOString() };
-    return HttpResponse.json(scOut(), tag(scState.version));
+    setScState({ ...settingsState.scState, daily: b.daily as number, storage_purge: b.storage_purge as number, malware_rescan: b.malware_rescan as number, integrity: b.integrity as number, version: settingsState.scState.version + 1, updated_at: new Date().toISOString() });
+    return HttpResponse.json(scOut(), tag(settingsState.scState.version));
   }),
   http.post(`${B}/settings/schedules/run-now`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
@@ -4288,6 +3552,7 @@ export const settingsHandlers = [
       else clean[k] = v;
     }
     if ((clean['session.absolute_hours'] ?? 12) < (clean['session.idle_hours'] ?? 8)) errs.push({ path: '/values/session.absolute_hours', code: 'invalid' });
+    if ((clean['password.max_length'] ?? 128) < (clean['password.min_length'] ?? 12)) errs.push({ path: '/values/password.max_length', code: 'invalid' });
     if (errs.length) return fields(...errs);
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
     const p = ver(request, opsLimits.version); if (p) return p;
@@ -4611,8 +3876,7 @@ export const settingsHandlers = [
     const errs: { path: string; code: string }[] = [];
     for (const k of Object.keys(b)) if (k !== 'defaults' && k !== 'reason') errs.push({ path: `/${k}`, code: 'unknown_key' });
     const d = b.defaults ?? {};
-    for (const k of Object.keys(d)) if (!['size', 'align', 'density', 'wrap', 'zebra', 'groupbar', 'select_all_max'].includes(k)) errs.push({ path: `/defaults/${k}`, code: 'unknown_key' });
-    for (const k of Object.keys(d)) if (!['size', 'align', 'density', 'wrap', 'zebra', 'groupbar', 'rangeedit'].includes(k)) errs.push({ path: `/defaults/${k}`, code: 'unknown_key' });
+    for (const k of Object.keys(d)) if (!['size', 'align', 'density', 'wrap', 'zebra', 'groupbar', 'rangeedit', 'pastemax', 'select_all_max'].includes(k)) errs.push({ path: `/defaults/${k}`, code: 'unknown_key' });
     if (!['sm', 'md', 'lg'].includes(String(d.size))) errs.push({ path: '/defaults/size', code: 'invalid' });
     if (!['start', 'center', 'end'].includes(String(d.align))) errs.push({ path: '/defaults/align', code: 'invalid' });
     if (!['compact', 'normal', 'comfortable'].includes(String(d.density))) errs.push({ path: '/defaults/density', code: 'invalid' });
@@ -4621,16 +3885,17 @@ export const settingsHandlers = [
     if (d.groupbar !== undefined && typeof d.groupbar !== 'boolean') errs.push({ path: '/defaults/groupbar', code: 'invalid' });
     if (d.select_all_max !== undefined && !(Number.isInteger(d.select_all_max) && Number(d.select_all_max) >= 100 && Number(d.select_all_max) <= 5000)) errs.push({ path: '/defaults/select_all_max', code: 'invalid' });
     if (d.rangeedit !== undefined && typeof d.rangeedit !== 'boolean') errs.push({ path: '/defaults/rangeedit', code: 'invalid' });
+    if (d.pastemax !== undefined && (!Number.isInteger(d.pastemax) || (d.pastemax as number) < 10 || (d.pastemax as number) > 5000)) errs.push({ path: '/defaults/pastemax', code: 'invalid' });
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
     C().tableDisplay = { defaults: d as TableDisplaySetting['defaults'], version: TD().version + 1, updated_by: me(), updated_at: new Date().toISOString() }; save();
     return HttpResponse.json(TD(), tag(TD().version));
   }),
   // 0.15.5073 (FT-32 PART 2, migrations 9401 and 9402): the approval workflow and the release records of the App Marketplace.
-  http.get(`${B}/settings/marketplace/approvals`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(mpaSettings, tag(mpaSettings.version)); }),
+  http.get(`${B}/settings/marketplace/approvals`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(settingsState.mpaSettings, tag(settingsState.mpaSettings.version)); }),
   http.put(`${B}/settings/marketplace/approvals`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
-    const p = ver(request, mpaSettings.version); if (p) return p;
+    const p = ver(request, settingsState.mpaSettings.version); if (p) return p;
     const b = await body<{ request_ttl_days?: number; alerts?: boolean; retention_days?: number; reason?: string }>(request);
     const errs: { path: string; code: string }[] = [];
     if (!int(b.request_ttl_days, 1, 365)) errs.push({ path: '/request_ttl_days', code: 'out_of_range' });
@@ -4638,10 +3903,10 @@ export const settingsHandlers = [
     if (!int(b.retention_days, 30, 3650)) errs.push({ path: '/retention_days', code: 'out_of_range' });
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
-    mpaSettings = { request_ttl_days: b.request_ttl_days!, alerts: b.alerts!, retention_days: b.retention_days!, version: mpaSettings.version + 1 };
-    return HttpResponse.json(mpaSettings, tag(mpaSettings.version));
+    setMpaSettings({ request_ttl_days: b.request_ttl_days!, alerts: b.alerts!, retention_days: b.retention_days!, version: settingsState.mpaSettings.version + 1 });
+    return HttpResponse.json(settingsState.mpaSettings, tag(settingsState.mpaSettings.version));
   }),
-  http.get(`${B}/settings/marketplace/requests`, () => { const g = needAdmin(); if (g) return g; mpaExpire(); return HttpResponse.json([...mpaReqs].reverse()); }),
+  http.get(`${B}/settings/marketplace/requests`, () => { const g = needAdmin(); if (g) return g; mpaExpire(); return HttpResponse.json([...settingsState.mpaReqs].reverse()); }),
   http.post(`${B}/settings/marketplace/requests`, async ({ request }) => {
     const g = guard(); if (g) return g;
     const b = await body<{ card_key?: string; action?: string; note?: string | null; release_id?: string | null }>(request);
@@ -4650,16 +3915,16 @@ export const settingsHandlers = [
     if (!['install', 'remove', 'suspend', 'resume', 'rollback'].includes(b.action ?? '')) errs.push({ path: '/action', code: 'invalid' });
     if (b.action === 'rollback' && !b.release_id) errs.push({ path: '/release_id', code: 'required' });
     if (errs.length) return fields(...errs);
-    const open = mpaReqs.find((r) => r.status === 'open' && r.requested_by === mpaMe() && r.card_key === b.card_key && r.action === b.action);
+    const open = settingsState.mpaReqs.find((r) => r.status === 'open' && r.requested_by === mpaMe() && r.card_key === b.card_key && r.action === b.action);
     if (open) return HttpResponse.json({ id: open.id });
     const now = Date.now();
-    const rec: MpaReq = { id: crypto.randomUUID(), card_key: b.card_key!, action: b.action!, release_id: b.release_id ?? null, requested_by: mpaMe(), requester_name: viewer()!.name, note: b.note ?? null, status: 'open', created_at: new Date(now).toISOString(), expires_at: new Date(now + mpaSettings.request_ttl_days * 86400000).toISOString(), decided_by: null, decider_name: null, decided_at: null, decision_reason: null, applied_by: null, applier_name: null, applied_at: null, row_version: 1 };
-    mpaReqs.push(rec);
+    const rec: MpaReq = { id: crypto.randomUUID(), card_key: b.card_key!, action: b.action!, release_id: b.release_id ?? null, requested_by: mpaMe(), requester_name: viewer()!.name, note: b.note ?? null, status: 'open', created_at: new Date(now).toISOString(), expires_at: new Date(now + settingsState.mpaSettings.request_ttl_days * 86400000).toISOString(), decided_by: null, decider_name: null, decided_at: null, decision_reason: null, applied_by: null, applier_name: null, applied_at: null, row_version: 1 };
+    settingsState.mpaReqs.push(rec);
     return HttpResponse.json({ id: rec.id });
   }),
   http.post(`${B}/settings/marketplace/requests/:id/withdraw`, ({ params }) => {
     const g = guard(); if (g) return g;
-    const r = mpaReqs.find((x) => x.id === params.id);
+    const r = settingsState.mpaReqs.find((x) => x.id === params.id);
     if (!r) return problem(404, 'not_found', 'The request does not exist.');
     if (r.requested_by !== mpaMe()) return problem(403, 'action_forbidden', 'Only the requester withdraws.');
     if (r.status !== 'open') return problem(409, 'invalid_transition', 'Only an open request can be withdrawn.');
@@ -4668,7 +3933,7 @@ export const settingsHandlers = [
   }),
   http.put(`${B}/settings/marketplace/requests/:id/decision`, async ({ request, params }) => {
     const g = needAdmin(); if (g) return g;
-    const r = mpaReqs.find((x) => x.id === params.id);
+    const r = settingsState.mpaReqs.find((x) => x.id === params.id);
     if (!r) return problem(404, 'not_found', 'The request does not exist.');
     const p = ver(request, r.row_version); if (p) return p;
     const b = await body<{ approve?: boolean; reason?: string }>(request);
@@ -4680,14 +3945,14 @@ export const settingsHandlers = [
   }),
   http.post(`${B}/settings/marketplace/requests/:id/apply`, ({ request, params }) => {
     const g = needAdmin(); if (g) return g;
-    const r = mpaReqs.find((x) => x.id === params.id);
+    const r = settingsState.mpaReqs.find((x) => x.id === params.id);
     if (!r) return problem(404, 'not_found', 'The request does not exist.');
     const p = ver(request, r.row_version); if (p) return p;
     if (r.status !== 'approved') return problem(409, 'invalid_transition', 'Only an approved request can be applied.');
     if (r.requested_by === mpaMe()) return problem(409, 'invalid_transition', 'The requester may not apply an own request.');
     if (r.decided_by === mpaMe()) return problem(409, 'invalid_transition', 'The approver may not apply an own decision.');
     if (r.action === 'rollback') {
-      const rel = mpaRels.find((x) => x.id === r.release_id);
+      const rel = settingsState.mpaRels.find((x) => x.id === r.release_id);
       if (!rel) return problem(404, 'not_found', 'The rollback target release does not exist.');
       if (rel.card_key !== r.card_key) return fields({ path: '/release_id', code: 'invalid' });
       const why = mpaCompat(rel);
@@ -4696,7 +3961,7 @@ export const settingsHandlers = [
     Object.assign(r, { status: 'applied', applied_by: mpaMe(), applier_name: viewer()!.name, applied_at: new Date().toISOString(), row_version: r.row_version + 1 });
     return HttpResponse.json({ id: r.id, status: 'applied', row_version: r.row_version }, tag(r.row_version));
   }),
-  http.get(`${B}/settings/marketplace/releases`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(mpaRels.map(mpaRelView)); }),
+  http.get(`${B}/settings/marketplace/releases`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(settingsState.mpaRels.map(mpaRelView)); }),
   http.post(`${B}/settings/marketplace/releases`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const b = await body<Partial<MpaRel> & { reason?: string }>(request);
@@ -4707,14 +3972,14 @@ export const settingsHandlers = [
     if (b.scan_status === 'scan_pass' && (!(b.fingerprint ?? '').trim() || !(b.scan_result ?? '').trim() || !b.scanned_at || Date.parse(b.scanned_at) > Date.now())) errs.push({ path: '/scan_status', code: 'invalid' });
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
-    if (mpaRels.some((x) => x.card_key === b.card_key && x.version === b.version)) return problem(409, 'duplicate', 'That version is already recorded.');
+    if (settingsState.mpaRels.some((x) => x.card_key === b.card_key && x.version === b.version)) return problem(409, 'duplicate', 'That version is already recorded.');
     const rec: MpaRel = { id: crypto.randomUUID(), card_key: b.card_key!, version: b.version!, fingerprint: b.fingerprint ?? null, compat_min: b.compat_min ?? null, compat_max: b.compat_max ?? null, changelog_en: b.changelog_en ?? null, changelog_ar: b.changelog_ar ?? null, scan_status: b.scan_status!, scan_result: b.scan_result ?? null, scanned_at: b.scanned_at ?? null, depends_on: b.depends_on ?? [], conflicts: b.conflicts ?? [], enabled: false, released_by_name: viewer()!.name, released_at: new Date().toISOString(), row_version: 1 };
-    mpaRels.push(rec);
+    settingsState.mpaRels.push(rec);
     return HttpResponse.json({ id: rec.id });
   }),
   http.put(`${B}/settings/marketplace/releases/:id/enabled`, async ({ request, params }) => {
     const g = needAdmin(); if (g) return g;
-    const r = mpaRels.find((x) => x.id === params.id);
+    const r = settingsState.mpaRels.find((x) => x.id === params.id);
     if (!r) return problem(404, 'not_found', 'The release does not exist.');
     const p = ver(request, r.row_version); if (p) return p;
     const b = await body<{ enabled?: boolean; reason?: string }>(request);
@@ -4725,6 +3990,35 @@ export const settingsHandlers = [
   }),
   // 0.15.102 (migration 0196): the interface features; read by every signed-in user, saved by an admin with a reason and If-Match
   http.get(`${B}/settings/ui-features`, () => { const g = guard(); if (g) return g; return HttpResponse.json(UF(), tag(UF().version)); }),
+  // 0.15.10181 (migration 10181): the shipped defaults; the mock holds no changes, so no Changed dot shows in dev
+  // C2-6 (migration 10361): recent changes and the PMO settings digest; the mock holds no changes
+  http.get(`${B}/settings/changes`, ({ request }) => { const g = guard(); if (g) return g; const u = new URL(request.url); return HttpResponse.json({ days: Number(u.searchParams.get('days') ?? 7), exclude_mine: u.searchParams.get('exclude_mine') !== 'false', section: u.searchParams.get('section'), items: [], page: { limit: 50, next_cursor: null, total: 0 } }); }),
+  http.get(`${B}/pmo/settings-digest`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ week: '2026-12-07', from: '2026-12-07T00:00:00Z', to: '2026-12-13T23:59:59Z', empty: true, truncated: false, change_count: 0, groups: [] }); }),
+  http.post(`${B}/pmo/settings-digest/deliveries`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ week: '2026-12-07', sent: false, skipped: 'empty_week', change_count: 0 }); }),
+  http.get(`${B}/pmo/settings-digest/settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ version: 1, enabled: false, day: 1, time: '09:00', channel: 'in_app', recipients: [], unsubscribed: [] }); }),
+  http.put(`${B}/pmo/settings-digest/settings`, async ({ request }) => { const g = guard(); if (g) return g; const b = await body<Record<string, unknown>>(request); const rest = { ...b }; delete rest.reason; return HttpResponse.json({ version: 2, ...rest }); }),
+  http.post(`${B}/pmo/settings-digest/unsubscriptions`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ version: 2, enabled: false, day: 1, time: '09:00', channel: 'in_app', recipients: [], unsubscribed: [] }); }),
+  http.get(`${B}/settings/defaults`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: [], limits: { retention_note: 'Retention may delete the earliest audit rows; then shipped is the oldest kept before, not the true shipped value.', never_saved_invisible: 'A setting that was never saved has no audit row and does not appear here.', creation_rows_excluded: 'A creation row with no before is excluded from the shipped basis.', scoped_and_personal: 'Scoped settings and personal-appearance settings get no Changed dot; the web maps keys to sections and dots only mapped keys.' } }); }),
+  // 0.15.10182 (migration 10182): the settings of the Settings; the mock holds the seed until an admin saves
+  http.get(`${B}/settings/system`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(SYS(), tag(SYS().version)); }),
+  http.put(`${B}/settings/system`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const p = ver(request, SYS().version); if (p) return p;
+    const b = await body<{ notify?: Record<string, unknown>; reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = [];
+    for (const k of Object.keys(b)) if (!['notify', 'reason'].includes(k)) errs.push({ path: `/${k}`, code: 'unknown_key' });
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    const n = b.notify ?? {};
+    for (const k of Object.keys(n)) if (!['enabled', 'channel', 'sensitive'].includes(k)) errs.push({ path: `/notify/${k}`, code: 'unknown_key' });
+    if (typeof n.enabled !== 'boolean') errs.push({ path: '/notify/enabled', code: 'invalid' });
+    if (!['in_app', 'email'].includes(String(n.channel))) errs.push({ path: '/notify/channel', code: 'invalid' });
+    const cats = ['security', 'identity', 'mail-policy', 'retention', 'pmo'];
+    if (!Array.isArray(n.sensitive) || n.sensitive.some((x) => !cats.includes(String(x))) || new Set(n.sensitive).size !== (n.sensitive as unknown[]).length) errs.push({ path: '/notify/sensitive', code: 'invalid' });
+    if (errs.length) return fields(...errs);
+    SYS().notify = { enabled: n.enabled as boolean, channel: n.channel as 'in_app' | 'email', sensitive: n.sensitive as ('identity' | 'mail-policy' | 'pmo' | 'retention' | 'security')[] };
+    SYS().version += 1;
+    return HttpResponse.json(SYS(), tag(SYS().version));
+  }),
   http.put(`${B}/settings/ui-features`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const p = ver(request, UF().version); if (p) return p;
@@ -4919,6 +4213,12 @@ export const settingsHandlers = [
         if (o.deadline !== undefined && !['baseline', 'none'].includes(o.deadline as string)) errs.push({ path: `${path}/deadline`, code: 'invalid' });
         const rng: Record<string, [number, number]> = { near_days: [0, 90], min_duration_days: [0, 30], deadline_offset_days: [-365, 365] };
         for (const [key, [lo, hi]] of Object.entries(rng)) if (o[key] !== undefined && (!Number.isInteger(o[key]) || (o[key] as number) < lo || (o[key] as number) > hi)) errs.push({ path: `${path}/${key}`, code: 'out_of_range' });
+      } else if (name === 'whatif') {
+        // Items 80+137 (migration 9700): what-if scenario controls on the site timeline.
+        for (const key of Object.keys(o)) if (!['enabled', 'max_delta_days', 'max_moves', 'show_float_impact'].includes(key)) errs.push({ path: `${path}/${key}`, code: 'unknown_key' });
+        for (const key of ['enabled', 'show_float_impact']) if (o[key] !== undefined && typeof o[key] !== 'boolean') errs.push({ path: `${path}/${key}`, code: 'invalid' });
+        const rng: Record<string, [number, number]> = { max_delta_days: [1, 3650], max_moves: [1, 50] };
+        for (const [key, [lo, hi]] of Object.entries(rng)) if (o[key] !== undefined && (!Number.isInteger(o[key]) || (o[key] as number) < lo || (o[key] as number) > hi)) errs.push({ path: `${path}/${key}`, code: 'out_of_range' });
       } else if (name === 'pmo_wbs') {
         for (const key of Object.keys(o)) if (!['enabled', 'levelling_enabled', 'near_days', 'max_moves', 'horizon_weeks'].includes(key)) errs.push({ path: `${path}/${key}`, code: 'unknown_key' });
         for (const key of ['enabled', 'levelling_enabled']) if (o[key] !== undefined && typeof o[key] !== 'boolean') errs.push({ path: `${path}/${key}`, code: 'invalid' });
@@ -4958,6 +4258,39 @@ export const settingsHandlers = [
         if (o.recent_max !== undefined) {
           if (typeof o.recent_max !== 'number' || !Number.isInteger(o.recent_max)) errs.push({ path: `${path}/recent_max`, code: 'invalid' });
           else if ((o.recent_max as number) < 1 || (o.recent_max as number) > 50) errs.push({ path: `${path}/recent_max`, code: 'out_of_range' });
+        }
+      } else if (name === 'site_hub') {
+        for (const k of Object.keys(o)) if (!['pinned', 'scopes', 'default_scopes', 'hidden_cols', 'names'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        if (o.pinned !== undefined) {
+          if (typeof o.pinned !== 'number' || !Number.isInteger(o.pinned) || o.pinned < 0) errs.push({ path: `${path}/pinned`, code: 'invalid' });
+          else if (o.pinned > 6) errs.push({ path: `${path}/pinned`, code: 'out_of_range' });
+        }
+        for (const lk of ['scopes', 'default_scopes'] as const) {
+          const v = o[lk];
+          if (v === undefined) continue;
+          if (!Array.isArray(v)) errs.push({ path: `${path}/${lk}`, code: 'invalid' });
+          else if (v.length > 20) errs.push({ path: `${path}/${lk}`, code: 'out_of_range' });
+          else if (v.some((x) => typeof x !== 'string' || !/^[a-z][a-z0-9_]{0,40}$/.test(x)) || new Set(v).size !== v.length) errs.push({ path: `${path}/${lk}`, code: 'invalid' });
+        }
+        if (o.hidden_cols !== undefined) {
+          const v = o.hidden_cols;
+          if (!Array.isArray(v)) errs.push({ path: `${path}/hidden_cols`, code: 'invalid' });
+          else if (v.length > 400) errs.push({ path: `${path}/hidden_cols`, code: 'out_of_range' });
+          else if (v.some((x) => typeof x !== 'number' || !Number.isInteger(x) || x < 0 || x > 9999)) errs.push({ path: `${path}/hidden_cols`, code: 'invalid' });
+        }
+        if (o.names !== undefined) {
+          const v = o.names as { key?: unknown; en?: unknown; ar?: unknown }[];
+          const norm = (x: unknown) => String(x ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+          const badName = (x: { key?: unknown; en?: unknown; ar?: unknown }) => !x || typeof x !== 'object' || Array.isArray(x)
+            || Object.keys(x).some((k) => !['key', 'en', 'ar'].includes(k)) || typeof x.key !== 'string' || !/^[a-z][a-z0-9_]{0,40}$/.test(x.key)
+            || typeof x.en !== 'string' || x.en.trim().length < 1 || x.en.trim().length > 60
+            || typeof x.ar !== 'string' || x.ar.trim().length < 1 || x.ar.trim().length > 60;
+          if (!Array.isArray(v)) errs.push({ path: `${path}/names`, code: 'invalid' });
+          else if (v.length > 20) errs.push({ path: `${path}/names`, code: 'out_of_range' });
+          else if (v.some(badName) || v.filter((x) => x.key === 'hub').length !== 1
+            || new Set(v.map((x) => x.key)).size !== v.length
+            || new Set(v.map((x) => norm(x.en))).size !== v.length
+            || new Set(v.map((x) => norm(x.ar))).size !== v.length) errs.push({ path: `${path}/names`, code: 'invalid' });
         }
       } else if (name === 'charts') {
         for (const k of Object.keys(o)) if (k !== 'tones') errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
@@ -5005,8 +4338,8 @@ export const settingsHandlers = [
     const g = guard(); if (g) return g;
     const m = (UF().sections as unknown as Record<string, Record<string, unknown>>).map ?? {};
     const enabled = m.google_enabled === true;
-    const available = enabled && mapGoogleKey;
-    return HttpResponse.json({ available, enabled, key_configured: mapGoogleKey, tile_source: m.tile_source ?? 'self_hosted', google_layer: m.google_layer ?? 'roadmap', geocoding: available && m.geocoding_provider === 'google', region: m.google_region ?? '' });
+    const available = enabled && settingsState.mapGoogleKey;
+    return HttpResponse.json({ available, enabled, key_configured: settingsState.mapGoogleKey, tile_source: m.tile_source ?? 'self_hosted', google_layer: m.google_layer ?? 'roadmap', geocoding: available && m.geocoding_provider === 'google', region: m.google_region ?? '' });
   }),
   http.get(`${B}/maps/google/geocode`, ({ request }) => {
     const g = guard(); if (g) return g;
@@ -5014,21 +4347,21 @@ export const settingsHandlers = [
     if (q.trim() === '') return problem(422, 'validation_failed', 'An address.');
     return HttpResponse.json({ results: [{ lat: 32.9, lon: 13.2, label: 'Tripoli, Libya', place_id: 'mock-tripoli' }] });
   }),
-  http.get(`${B}/settings/map-google-key`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ key_configured: mapGoogleKey, version: mapGoogleKeyVersion }, tag(mapGoogleKeyVersion)); }),
+  http.get(`${B}/settings/map-google-key`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ key_configured: settingsState.mapGoogleKey, version: settingsState.mapGoogleKeyVersion }, tag(settingsState.mapGoogleKeyVersion)); }),
   http.put(`${B}/settings/map-google-key`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'Send the ETag you last read in If-Match.');
-    const p = ver(request, mapGoogleKeyVersion); if (p) return p;
+    const p = ver(request, settingsState.mapGoogleKeyVersion); if (p) return p;
     const b = await body<{ reason?: string; key?: string; clear?: boolean }>(request);
     const errs: { path: string; code: string }[] = [];
     if (typeof b.reason !== 'string' || b.reason.trim().length < 3) errs.push({ path: '/reason', code: 'invalid' });
     if (b.clear === true) { if (b.key) errs.push({ path: '/key', code: 'invalid' }); }
     else if (typeof b.key !== 'string' || !/^[A-Za-z0-9_-]{20,100}$/.test(b.key)) errs.push({ path: '/key', code: 'invalid' });
     if (errs.length) return fields(...errs);
-    mapGoogleKey = b.clear === true ? false : true;
-    mapGoogleKeyVersion += 1;
+    setMapGoogleKey(b.clear === true ? false : true);
+    setMapGoogleKeyVersion(settingsState.mapGoogleKeyVersion + 1);
     save();
-    return HttpResponse.json({ key_configured: mapGoogleKey, version: mapGoogleKeyVersion }, tag(mapGoogleKeyVersion));
+    return HttpResponse.json({ key_configured: settingsState.mapGoogleKey, version: settingsState.mapGoogleKeyVersion }, tag(settingsState.mapGoogleKeyVersion));
   }),
   // 9886: the due-date overdue escalation policy
   http.get(`${B}/settings/due-date-escalation`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(DDE(), tag(DDE().version)); }),
@@ -5188,107 +4521,107 @@ export const settingsHandlers = [
     return HttpResponse.json({ task_code: row.task_code, is_none: !!b.no_sla });
   }),
   http.get(`${B}/reports/grid-power-optical-fiber-counts`, () => { const g = guard(); if (g) return g; return HttpResponse.json(GRID_POWER_OPTICAL_FIBER_COUNTS); }),
-  http.get(`${B}/reports/contractor-performance`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ as_of: '2026-11-26T12:00:00.000Z', thresholds: perf.thresholds, items: PERF_ROWS }); }),
-  http.get(`${B}/settings/contractor-performance`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ thresholds: perf.thresholds, version: perf.version, can_edit: true, updated_at: null, updated_by: null }, tag(perf.version)); }),
+  http.get(`${B}/reports/contractor-performance`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ as_of: '2026-11-26T12:00:00.000Z', thresholds: settingsState.perf.thresholds, items: PERF_ROWS }); }),
+  http.get(`${B}/settings/contractor-performance`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ thresholds: settingsState.perf.thresholds, version: settingsState.perf.version, can_edit: true, updated_at: null, updated_by: null }, tag(settingsState.perf.version)); }),
   http.put(`${B}/settings/contractor-performance`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'Send the ETag you last read in If-Match.');
-    const p = ver(request, perf.version); if (p) return p;
+    const p = ver(request, settingsState.perf.version); if (p) return p;
     const b = await body<{ reason?: string; thresholds: typeof PERF_DEFAULT }>(request);
     const r = reasonErr(b.reason); if (r) return r;
-    perf = { thresholds: b.thresholds, version: perf.version + 1 };
-    return HttpResponse.json({ thresholds: perf.thresholds, version: perf.version, can_edit: true, updated_at: new Date().toISOString(), updated_by: null }, tag(perf.version));
+    setPerf({ thresholds: b.thresholds, version: settingsState.perf.version + 1 });
+    return HttpResponse.json({ thresholds: settingsState.perf.thresholds, version: settingsState.perf.version, can_edit: true, updated_at: new Date().toISOString(), updated_by: null }, tag(settingsState.perf.version));
   }),
   // ------------------------------------------------------------------ company score (K5, migration 0878)
-  http.get(`${B}/reports/company-score`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ as_of: '2026-11-28T12:00:00.000Z', weights: scoreCfg.weights, adjust_bound: scoreCfg.adjust_bound, grace_days: scoreCfg.grace_days, items: [scoreOf()] }); }),
-  http.get(`${B}/companies/:id/score`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...scoreOf(), adjust_bound: scoreCfg.adjust_bound }); }),
-  http.get(`${B}/settings/company-score`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...scoreCfg, can_edit: true }, tag(scoreCfg.version)); }),
+  http.get(`${B}/reports/company-score`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ as_of: '2026-11-28T12:00:00.000Z', weights: settingsState.scoreCfg.weights, adjust_bound: settingsState.scoreCfg.adjust_bound, grace_days: settingsState.scoreCfg.grace_days, items: [scoreOf()] }); }),
+  http.get(`${B}/companies/:id/score`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...scoreOf(), adjust_bound: settingsState.scoreCfg.adjust_bound }); }),
+  http.get(`${B}/settings/company-score`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...settingsState.scoreCfg, can_edit: true }, tag(settingsState.scoreCfg.version)); }),
   http.put(`${B}/settings/company-score`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'Send the ETag you last read in If-Match.');
-    const p = ver(request, scoreCfg.version); if (p) return p;
+    const p = ver(request, settingsState.scoreCfg.version); if (p) return p;
     const b = await body<{ reason?: string; weights: Record<string, number>; adjust_bound: number; delay_ceiling: number; grace_days: number; cost_ceiling_pct: number }>(request);
     const r = reasonErr(b.reason); if (r) return r;
     if (Object.values(b.weights).reduce((a, x) => a + x, 0) !== 100) return fields({ path: '/weights', code: 'sum_not_100' });
-    scoreCfg = { weights: b.weights, adjust_bound: b.adjust_bound, delay_ceiling: b.delay_ceiling, grace_days: b.grace_days, cost_ceiling_pct: b.cost_ceiling_pct, version: scoreCfg.version + 1 };
-    return HttpResponse.json({ ...scoreCfg, can_edit: true }, tag(scoreCfg.version));
+    setScoreCfg({ weights: b.weights, adjust_bound: b.adjust_bound, delay_ceiling: b.delay_ceiling, grace_days: b.grace_days, cost_ceiling_pct: b.cost_ceiling_pct, version: settingsState.scoreCfg.version + 1 });
+    return HttpResponse.json({ ...settingsState.scoreCfg, can_edit: true }, tag(settingsState.scoreCfg.version));
   }),
-  http.get(`${B}/settings/company-score/custom-factors`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...customF, measures: MEASURES, can_edit: true }, tag(customF.version)); }),
+  http.get(`${B}/settings/company-score/custom-factors`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...settingsState.customF, measures: MEASURES, can_edit: true }, tag(settingsState.customF.version)); }),
   http.put(`${B}/settings/company-score/custom-factors`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'Send the ETag you last read in If-Match.');
-    const p = ver(request, customF.version); if (p) return p;
+    const p = ver(request, settingsState.customF.version); if (p) return p;
     const b = await body<{ reason?: string; factors: CF[] }>(request);
     const r = reasonErr(b.reason); if (r) return r;
     if (b.factors.filter((f) => f.enabled).reduce((a, f) => a + f.weight, 0) > 50) return fields({ path: '/factors', code: 'weights_over_50' });
-    customF = { factors: b.factors, version: customF.version + 1 };
-    return HttpResponse.json({ ...customF, measures: MEASURES, can_edit: true }, tag(customF.version));
+    setCustomF({ factors: b.factors, version: settingsState.customF.version + 1 });
+    return HttpResponse.json({ ...settingsState.customF, measures: MEASURES, can_edit: true }, tag(settingsState.customF.version));
   }),
-  http.get(`${B}/companies/:id/score/history`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: [...frozen].sort((a, b) => (a.period < b.period ? 1 : -1)).map((f) => ({ party_id: '00000000-0000-4000-8000-0000000000c1', name: 'Delta Build', ...f, change: null, direction: 'none', previous_period: null })) }); }),
+  http.get(`${B}/companies/:id/score/history`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: [...settingsState.frozen].sort((a, b) => (a.period < b.period ? 1 : -1)).map((f) => ({ party_id: '00000000-0000-4000-8000-0000000000c1', name: 'Delta Build', ...f, change: null, direction: 'none', previous_period: null })) }); }),
   http.get(`${B}/reports/company-score/history`, ({ request }) => {
     const g = guard(); if (g) return g;
     const period = new URL(request.url).searchParams.get('period') ?? '';
-    return HttpResponse.json({ period, items: frozen.filter((f) => f.period === period).map((f) => ({ party_id: '00000000-0000-4000-8000-0000000000c1', name: 'Delta Build', ...f })) });
+    return HttpResponse.json({ period, items: settingsState.frozen.filter((f) => f.period === period).map((f) => ({ party_id: '00000000-0000-4000-8000-0000000000c1', name: 'Delta Build', ...f })) });
   }),
   http.post(`${B}/reports/company-score/freeze`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const b = await body<{ period: string; reason?: string }>(request);
     const r = reasonErr(b.reason); if (r) return r;
-    if (!frozen.some((f) => f.period === b.period)) { frozen = [...frozen, { period: b.period, total: scoreOf().total, rank: 1, rank_of: 1 }]; return HttpResponse.json({ period: b.period, written: 1, skipped: 0 }); }
+    if (!settingsState.frozen.some((f) => f.period === b.period)) { setFrozen([...settingsState.frozen, { period: b.period, total: scoreOf().total, rank: 1, rank_of: 1 }]); return HttpResponse.json({ period: b.period, written: 1, skipped: 0 }); }
     return HttpResponse.json({ period: b.period, written: 0, skipped: 1 });
   }),
   http.post(`${B}/companies/:id/score/adjustment`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const b = await body<{ points: number; reason?: string }>(request);
     const r = reasonErr(b.reason); if (r) return r;
-    if (Math.abs(b.points) > scoreCfg.adjust_bound) return fields({ path: '/points', code: 'out_of_range' });
-    scoreAdj = b.points === 0 ? null : { points: b.points, reason: (b.reason ?? '').trim() };
+    if (Math.abs(b.points) > settingsState.scoreCfg.adjust_bound) return fields({ path: '/points', code: 'out_of_range' });
+    setScoreAdj(b.points === 0 ? null : { points: b.points, reason: (b.reason ?? '').trim() });
     return HttpResponse.json({ ok: true });
   }),
 
-  http.get(`${B}/settings/finance-budgets`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ budgets: fbud.budgets, version: fbud.version, can_edit: true, updated_at: null, updated_by: null }, tag(fbud.version)); }),
+  http.get(`${B}/settings/finance-budgets`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ budgets: settingsState.fbud.budgets, version: settingsState.fbud.version, can_edit: true, updated_at: null, updated_by: null }, tag(settingsState.fbud.version)); }),
   http.put(`${B}/settings/finance-budgets`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'Send the ETag you last read in If-Match.');
-    const p = ver(request, fbud.version); if (p) return p;
-    const b = await body<{ reason?: string; budgets: typeof fbud.budgets }>(request);
+    const p = ver(request, settingsState.fbud.version); if (p) return p;
+    const b = await body<{ reason?: string; budgets: typeof settingsState.fbud.budgets }>(request);
     const r = reasonErr(b.reason); if (r) return r;
     const seen = new Set<string>();
     for (const [i, l] of b.budgets.lines.entries()) {
       if (seen.has(`${l.scope}:${l.ref}`)) return problem(422, 'validation_failed', 'One line per site or contractor.', { errors: [{ path: `/budgets/lines/${i + 1}/ref`, code: 'duplicate' }] });
       seen.add(`${l.scope}:${l.ref}`);
     }
-    fbud = { budgets: b.budgets, version: fbud.version + 1 };
-    return HttpResponse.json({ budgets: fbud.budgets, version: fbud.version, can_edit: true, updated_at: new Date().toISOString(), updated_by: null }, tag(fbud.version));
+    setFbud({ budgets: b.budgets, version: settingsState.fbud.version + 1 });
+    return HttpResponse.json({ budgets: settingsState.fbud.budgets, version: settingsState.fbud.version, can_edit: true, updated_at: new Date().toISOString(), updated_by: null }, tag(settingsState.fbud.version));
   }),
   // ------------------------------------------------------------------ PMO finance (0.15.9613, migration 9613)
-  http.get(`${B}/settings/pmo-finance`, () => { const g = guard(); if (g) return g; return HttpResponse.json(pmfSettingsView(), tag(pmfSettings.version)); }),
+  http.get(`${B}/settings/pmo-finance`, () => { const g = guard(); if (g) return g; return HttpResponse.json(pmfSettingsView(), tag(settingsState.pmfSettings.version)); }),
   http.put(`${B}/settings/pmo-finance`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'Send the ETag you last read in If-Match.');
-    const p = ver(request, pmfSettings.version); if (p) return p;
+    const p = ver(request, settingsState.pmfSettings.version); if (p) return p;
     const b = await body<{ reason?: string; base_currency?: string; match_tolerance_pct?: number; require_invoice_match?: boolean }>(request);
     const r = reasonErr(b.reason); if (r) return r;
     if (!/^[A-Z]{3}$/.test(b.base_currency ?? '') || typeof b.match_tolerance_pct !== 'number' || b.match_tolerance_pct < 0 || b.match_tolerance_pct > 100 || typeof b.require_invoice_match !== 'boolean') return fields({ path: '/base_currency', code: 'invalid' });
-    pmfSettings = { base_currency: b.base_currency!, match_tolerance_pct: b.match_tolerance_pct, require_invoice_match: b.require_invoice_match, version: pmfSettings.version + 1 };
-    return HttpResponse.json(pmfSettingsView(), tag(pmfSettings.version));
+    setPmfSettings({ base_currency: b.base_currency!, match_tolerance_pct: b.match_tolerance_pct, require_invoice_match: b.require_invoice_match, version: settingsState.pmfSettings.version + 1 });
+    return HttpResponse.json(pmfSettingsView(), tag(settingsState.pmfSettings.version));
   }),
-  http.get(`${B}/pmo-finance/funding`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ base_currency: pmfSettings.base_currency, can_edit: isAdmin(), sources: pmfSources }); }),
+  http.get(`${B}/pmo-finance/funding`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ base_currency: settingsState.pmfSettings.base_currency, can_edit: isAdmin(), sources: settingsState.pmfSources }); }),
   http.post(`${B}/pmo-finance/funding`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const b = await body<{ reason?: string; name?: string; funder_party_id?: string; site_id?: string; contract_ref?: string; currency?: string; committed_amount?: number; notes?: string }>(request);
     const r = reasonErr(b.reason); if (r) return r;
     if (!b.name?.trim() || !/^[A-Z]{3}$/.test(b.currency ?? '') || typeof b.committed_amount !== 'number' || b.committed_amount < 0) return fields({ path: '/name', code: 'invalid' });
     const now = new Date().toISOString();
-    const src: PmfSource = { id: crypto.randomUUID(), name: b.name.trim(), funder_party_id: b.funder_party_id ?? null, funder_name: null, site_id: b.site_id ?? null, site_code: null, site_name: null, contract_ref: b.contract_ref ?? null, currency: b.currency!, committed_amount: b.committed_amount, committed_base: b.currency === pmfSettings.base_currency ? b.committed_amount : null, disbursed: 0, disbursed_base: b.currency === pmfSettings.base_currency ? 0 : null, remaining: b.committed_amount, remaining_base: b.currency === pmfSettings.base_currency ? b.committed_amount : null, rates_missing: b.currency !== pmfSettings.base_currency, disbursements: 0, status: 'active', notes: b.notes ?? null, created_at: now, updated_at: now };
-    pmfSources = [src, ...pmfSources];
+    const src: PmfSource = { id: crypto.randomUUID(), name: b.name.trim(), funder_party_id: b.funder_party_id ?? null, funder_name: null, site_id: b.site_id ?? null, site_code: null, site_name: null, contract_ref: b.contract_ref ?? null, currency: b.currency!, committed_amount: b.committed_amount, committed_base: b.currency === settingsState.pmfSettings.base_currency ? b.committed_amount : null, disbursed: 0, disbursed_base: b.currency === settingsState.pmfSettings.base_currency ? 0 : null, remaining: b.committed_amount, remaining_base: b.currency === settingsState.pmfSettings.base_currency ? b.committed_amount : null, rates_missing: b.currency !== settingsState.pmfSettings.base_currency, disbursements: 0, status: 'active', notes: b.notes ?? null, created_at: now, updated_at: now };
+    setPmfSources([src, ...settingsState.pmfSources]);
     return HttpResponse.json(src);
   }),
   http.put(`${B}/pmo-finance/funding/:id`, async ({ params, request }) => {
     const g = needAdmin(); if (g) return g;
     const b = await body<{ reason?: string; status?: string; notes?: string | null }>(request);
     const r = reasonErr(b.reason); if (r) return r;
-    const src = pmfSources.find((x) => x.id === params.id);
+    const src = settingsState.pmfSources.find((x) => x.id === params.id);
     if (!src) return problem(404, 'not_found', 'This funding source does not exist.');
     if (b.status !== 'active' && b.status !== 'closed') return fields({ path: '/status', code: 'invalid' });
     src.status = b.status; if (b.notes !== undefined) src.notes = b.notes; src.updated_at = new Date().toISOString();
@@ -5298,7 +4631,7 @@ export const settingsHandlers = [
     const g = needAdmin(); if (g) return g;
     const b = await body<{ reason?: string; amount?: number; currency?: string; received_date?: string; note?: string }>(request);
     const r = reasonErr(b.reason); if (r) return r;
-    const src = pmfSources.find((x) => x.id === params.id);
+    const src = settingsState.pmfSources.find((x) => x.id === params.id);
     if (!src) return problem(404, 'not_found', 'This funding source does not exist.');
     if (src.status !== 'active') return fields({ path: '/source_id', code: 'closed' });
     if (typeof b.amount !== 'number' || b.amount <= 0 || !/^[A-Z]{3}$/.test(b.currency ?? '')) return fields({ path: '/amount', code: 'invalid' });
@@ -5306,12 +4639,12 @@ export const settingsHandlers = [
     if (b.currency === src.currency) {
       src.disbursed = (src.disbursed ?? 0) + b.amount;
       src.remaining = src.committed_amount - src.disbursed;
-      if (src.currency === pmfSettings.base_currency) { src.disbursed_base = src.disbursed; src.remaining_base = src.remaining; }
+      if (src.currency === settingsState.pmfSettings.base_currency) { src.disbursed_base = src.disbursed; src.remaining_base = src.remaining; }
     } else { src.rates_missing = true; }
     src.updated_at = new Date().toISOString();
     return HttpResponse.json(src);
   }),
-  http.get(`${B}/pmo-finance/fx-rates`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ rates: pmfRates, can_edit: isAdmin() }); }),
+  http.get(`${B}/pmo-finance/fx-rates`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ rates: settingsState.pmfRates, can_edit: isAdmin() }); }),
   http.post(`${B}/pmo-finance/fx-rates`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const b = await body<{ reason?: string; from_currency?: string; to_currency?: string; rate?: number; effective_date?: string; source?: string }>(request);
@@ -5319,42 +4652,42 @@ export const settingsHandlers = [
     if (!/^[A-Z]{3}$/.test(b.from_currency ?? '') || !/^[A-Z]{3}$/.test(b.to_currency ?? '') || b.from_currency === b.to_currency || typeof b.rate !== 'number' || b.rate <= 0) return fields({ path: '/rate', code: 'invalid' });
     const now = new Date().toISOString();
     const row = { id: crypto.randomUUID(), from_currency: b.from_currency!, to_currency: b.to_currency!, rate: b.rate, effective_date: b.effective_date ?? '', source: b.source ?? null, created_at: now };
-    const i = pmfRates.findIndex((x) => x.from_currency === row.from_currency && x.to_currency === row.to_currency && x.effective_date === row.effective_date);
-    if (i >= 0) pmfRates[i] = { ...row, id: pmfRates[i]!.id }; else pmfRates = [row, ...pmfRates];
-    return HttpResponse.json(pmfRates.find((x) => x.from_currency === row.from_currency && x.to_currency === row.to_currency && x.effective_date === row.effective_date)!);
+    const i = settingsState.pmfRates.findIndex((x) => x.from_currency === row.from_currency && x.to_currency === row.to_currency && x.effective_date === row.effective_date);
+    if (i >= 0) settingsState.pmfRates[i] = { ...row, id: settingsState.pmfRates[i]!.id }; else setPmfRates([row, ...settingsState.pmfRates]);
+    return HttpResponse.json(settingsState.pmfRates.find((x) => x.from_currency === row.from_currency && x.to_currency === row.to_currency && x.effective_date === row.effective_date)!);
   }),
-  http.get(`${B}/pmo-finance/cost-classes`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ classes: pmfClasses, can_edit: isAdmin() }); }),
+  http.get(`${B}/pmo-finance/cost-classes`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ classes: settingsState.pmfClasses, can_edit: isAdmin() }); }),
   http.post(`${B}/pmo-finance/cost-classes`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const b = await body<{ reason?: string; scope?: string; ref?: string; cost_class?: string }>(request);
     const r = reasonErr(b.reason); if (r) return r;
     if ((b.scope !== 'site' && b.scope !== 'party') || !b.ref || (b.cost_class !== 'capex' && b.cost_class !== 'opex')) return fields({ path: '/cost_class', code: 'invalid' });
     const row = { scope: b.scope as 'site' | 'party', ref: b.ref, cost_class: b.cost_class as 'capex' | 'opex', updated_at: new Date().toISOString(), updated_by: null };
-    const i = pmfClasses.findIndex((x) => x.scope === row.scope && x.ref === row.ref);
-    if (i >= 0) pmfClasses[i] = row; else pmfClasses = [...pmfClasses, row];
+    const i = settingsState.pmfClasses.findIndex((x) => x.scope === row.scope && x.ref === row.ref);
+    if (i >= 0) settingsState.pmfClasses[i] = row; else setPmfClasses([...settingsState.pmfClasses, row]);
     return HttpResponse.json(row);
   }),
   http.get(`${B}/pmo-finance/ledger`, ({ request }) => {
     const g = guard(); if (g) return g;
     const status = new URL(request.url).searchParams.get('status');
-    const entries = status ? pmfEntries.filter((e) => e.status === status) : pmfEntries;
-    return HttpResponse.json({ available: true, base_currency: pmfSettings.base_currency, match_tolerance_pct: pmfSettings.match_tolerance_pct, require_invoice_match: pmfSettings.require_invoice_match, can_edit: isAdmin(), count: entries.length, entries });
+    const entries = status ? settingsState.pmfEntries.filter((e) => e.status === status) : settingsState.pmfEntries;
+    return HttpResponse.json({ available: true, base_currency: settingsState.pmfSettings.base_currency, match_tolerance_pct: settingsState.pmfSettings.match_tolerance_pct, require_invoice_match: settingsState.pmfSettings.require_invoice_match, can_edit: isAdmin(), count: entries.length, entries });
   }),
   http.post(`${B}/pmo-finance/ledger/entries`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const b = await body<{ reason?: string; source?: string; entry_ref?: string; entry_date?: string; amount?: number; currency?: string; description?: string }>(request);
     const r = reasonErr(b.reason); if (r) return r;
     if ((b.source !== 'invoice' && b.source !== 'advance' && b.source !== 'manual') || !b.entry_ref?.trim() || typeof b.amount !== 'number' || b.amount === 0 || !/^[A-Z]{3}$/.test(b.currency ?? '')) return fields({ path: '/amount', code: 'invalid' });
-    if (pmfEntries.some((e) => e.source === b.source && e.entry_ref === b.entry_ref)) return fields({ path: '/entry_ref', code: 'duplicate' });
+    if (settingsState.pmfEntries.some((e) => e.source === b.source && e.entry_ref === b.entry_ref)) return fields({ path: '/entry_ref', code: 'duplicate' });
     const e: PmfEntry = { id: crypto.randomUUID(), source: b.source, entry_ref: b.entry_ref.trim(), entry_date: b.entry_date ?? '', amount: b.amount, currency: b.currency!, description: b.description ?? null, matched_total: 0, matched_count: 0, status: 'unmatched', matches: [], created_at: new Date().toISOString() };
-    pmfEntries = [e, ...pmfEntries];
+    setPmfEntries([e, ...settingsState.pmfEntries]);
     return HttpResponse.json(e);
   }),
   http.post(`${B}/pmo-finance/ledger/entries/:entryId/matches`, async ({ params, request }) => {
     const g = needAdmin(); if (g) return g;
     const b = await body<{ reason?: string; invoice_entity_id?: string; amount?: number; note?: string }>(request);
     const r = reasonErr(b.reason); if (r) return r;
-    const e = pmfEntries.find((x) => x.id === params.entryId);
+    const e = settingsState.pmfEntries.find((x) => x.id === params.entryId);
     if (!e) return problem(404, 'not_found', 'This ledger entry does not exist.');
     if (typeof b.amount !== 'number' || b.amount === 0 || (b.amount > 0) !== (e.amount > 0)) return fields({ path: '/amount', code: 'invalid' });
     if (Math.abs(e.matched_total + b.amount) > Math.abs(e.amount)) return fields({ path: '/amount', code: 'exceeds_entry' });
@@ -5367,7 +4700,7 @@ export const settingsHandlers = [
     const g = needAdmin(); if (g) return g;
     const b = await body<{ reason?: string }>(request);
     const r = reasonErr(b.reason); if (r) return r;
-    const e = pmfEntries.find((x) => x.matches.some((m) => m.id === params.matchId));
+    const e = settingsState.pmfEntries.find((x) => x.matches.some((m) => m.id === params.matchId));
     if (!e) return problem(404, 'not_found', 'This match does not exist.');
     const m = e.matches.find((x) => x.id === params.matchId)!;
     e.matches = e.matches.filter((x) => x.id !== params.matchId);
@@ -5523,7 +4856,7 @@ export const settingsHandlers = [
     const g = needAdmin(); if (g) return g;
     const row = AUTOMATION_FLOWS.find((x) => x.id === String(params.id));
     if (!row) return problem(404, 'not_found', 'The automation rule.');
-    return HttpResponse.json({ rule_id: row.id, dry_run: true, total: 1, targets: [{ period_key: 'state:approved:0', target: '00000000-0000-4000-8000-000000000005', label: 'ISS-1' }], actions: row.actions.map((a) => String(a.type)) });
+    return HttpResponse.json({ rule_id: row.id, dry_run: true, enabled: row.enabled, is_starter: row.is_starter, armed_at: row.armed_at, total: 1, targets: [{ period_key: 'state:approved:0', target: '00000000-0000-4000-8000-000000000005', label: 'ISS-1' }], actions: row.actions.map((a) => String(a.type)) });
   }),
   http.get(`${B}/settings/automation-flows/:id/log`, ({ params }) => {
     const g = needAdmin(); if (g) return g;
@@ -5538,8 +4871,8 @@ export const settingsHandlers = [
       alert_rules: ALERT_RULES.filter((r) => ['weekly_status_missing', 'record_idle'].includes(r.kind)),
       link_triggers: { links: [], triggers: [{ id: '00000000-0000-4000-8000-000000000006', register_key: 'issues', field_code: 'risk_entity_id', source_field: 'risk_entity_id', target_field: 'risk_entity_id', enabled: true, open_proposals: 0 }] },
       catalogue: AUTOMATION_CATALOGUE,
-      orchestration: ORCHESTRATION,
-      governance: GOVERNANCE,
+      orchestration: settingsState.ORCHESTRATION,
+      governance: settingsState.GOVERNANCE,
     });
   }),
   http.post(`${B}/settings/automation-flows`, async ({ request }) => {
@@ -5547,13 +4880,13 @@ export const settingsHandlers = [
     const b = await body<Record<string, unknown>>(request);
     const r = reasonErr(b.reason as string | undefined); if (r) return r;
     const t = (b.trigger ?? {}) as Record<string, unknown>;
-    if (typeof t.kind !== 'string' || !['state_changed', 'date_reached', 'record_idle', 'weekly_status_missing', 'pmo_event', 'engine_event', 'record_event', 'scheduled'].includes(t.kind)) return fields({ path: '/trigger', code: 'invalid' });
+    if (typeof t.kind !== 'string' || !['state_changed', 'date_reached', 'record_idle', 'version_created', 'weekly_status_missing', 'pmo_event', 'engine_event', 'record_event', 'scheduled', 'settings_changed'].includes(t.kind)) return fields({ path: '/trigger', code: 'invalid' });
     if (AUTOMATION_FLOWS.some((x) => x.code === b.code)) return fields({ path: '/code', code: 'conflict' });
     const row: AutomationFlowRow = {
       id: `00000000-0000-4000-8000-${String(AUTOMATION_FLOWS.length + 2).padStart(12, '0')}`,
       code: String(b.code), name_en: String(b.name_en ?? ''), name_ar: String(b.name_ar ?? ''),
       trigger: t, conditions: (b.conditions ?? null) as Record<string, unknown> | null,
-      actions: (b.actions ?? []) as Record<string, unknown>[], enabled: b.enabled === true, version: 1,
+      actions: (b.actions ?? []) as Record<string, unknown>[], enabled: b.enabled === true, is_starter: false, armed_at: b.enabled === true ? new Date().toISOString() : null, version: 1,
       created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
     };
     AUTOMATION_FLOWS.push(row);
@@ -5564,20 +4897,20 @@ export const settingsHandlers = [
     const b = await body<Record<string, unknown>>(request);
     const r = reasonErr(b.reason as string | undefined); if (r) return r;
     const cfg = { ...b }; delete cfg.reason;
-    ORCHESTRATION = { ...ORCHESTRATION, ...(cfg as typeof ORCHESTRATION), version: ORCHESTRATION.version + 1 };
-    return HttpResponse.json(ORCHESTRATION);
+    setORCHESTRATION({ ...settingsState.ORCHESTRATION, ...(cfg as typeof settingsState.ORCHESTRATION), version: settingsState.ORCHESTRATION.version + 1 });
+    return HttpResponse.json(settingsState.ORCHESTRATION);
   }),
   http.put(`${B}/settings/automation-flows/governance-settings`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const b = await body<Record<string, unknown>>(request);
     const r = reasonErr(b.reason as string | undefined); if (r) return r;
     const cfg = { ...b }; delete cfg.reason;
-    GOVERNANCE = { ...GOVERNANCE, ...(cfg as typeof GOVERNANCE), version: GOVERNANCE.version + 1 };
-    return HttpResponse.json(GOVERNANCE);
+    setGOVERNANCE({ ...settingsState.GOVERNANCE, ...(cfg as typeof settingsState.GOVERNANCE), version: settingsState.GOVERNANCE.version + 1 });
+    return HttpResponse.json(settingsState.GOVERNANCE);
   }),
   http.get(`${B}/settings/automation-flows/governance-preview`, () => {
     const g = needAdmin(); if (g) return g;
-    return HttpResponse.json({ dry_run: true, enabled: GOVERNANCE.enabled, approval: 0, duplicate: 0, data_quality: 0, quarantine: 0, permission: 0, doors: GOVERNANCE.doors });
+    return HttpResponse.json({ dry_run: true, enabled: settingsState.GOVERNANCE.enabled, approval: 0, duplicate: 0, data_quality: 0, quarantine: 0, permission: 0, doors: settingsState.GOVERNANCE.doors });
   }),
   http.put(`${B}/settings/automation-flows/:id`, async ({ request, params }) => {
     const g = needAdmin(); if (g) return g;
@@ -5590,9 +4923,19 @@ export const settingsHandlers = [
     Object.assign(row, {
       name_en: b.name_en ?? row.name_en, name_ar: b.name_ar ?? row.name_ar,
       trigger: b.trigger ?? row.trigger, conditions: b.conditions === undefined ? row.conditions : b.conditions,
-      actions: b.actions ?? row.actions, enabled: b.enabled ?? row.enabled, version: row.version + 1, updated_at: new Date().toISOString(),
+      actions: b.actions ?? row.actions, enabled: b.enabled ?? row.enabled, armed_at: (b.enabled ?? row.enabled) ? (row.armed_at ?? new Date().toISOString()) : null, version: row.version + 1, updated_at: new Date().toISOString(),
     });
     return HttpResponse.json({ id: row.id, version: row.version });
+  }),
+
+  // 99982: the Automations tab of a record (any signed-in reader of the record, not admin-only)
+  http.get(`${B}/register-records/:id/automations`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({
+      record_id: String(params.id), register_key: 'issues',
+      fired: [{ code: 'starter-returned', name_en: 'Tell the people who enter when a record is returned', name_ar: 'إبلاغ من يدخل البيانات عند إعادة سجل', trigger: { kind: 'state_changed', to: ['returned'] }, period_key: 'state:returned:1', target: String(params.id), fired_at: '2026-12-23T03:00:00Z' }],
+      watching: AUTOMATION_FLOWS.filter((r) => r.enabled).map((r) => ({ code: r.code, name_en: r.name_en, name_ar: r.name_ar, trigger: r.trigger, enabled: r.enabled, is_starter: r.is_starter, armed_at: r.armed_at })),
+    });
   }),
 
   // ------------------------------------------------------------------ notification policy
@@ -5601,6 +4944,10 @@ export const settingsHandlers = [
   http.put(`${B}/admin/mail/transport`, async ({ request }) => { const g = needAdmin(); if (g) return g; const b = await request.json() as Record<string, unknown>; return HttpResponse.json({ channel: 'smtp', enabled: b.enabled === true, config: b.config ?? {}, has_secret: typeof b.secret === 'string', version: 2, updated_at: null, effective_enabled: false, activation_gate: 'server_environment' }); }),
   http.get(`${B}/admin/web-push/transport`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ channel: 'vapid', enabled: false, config: {}, has_secret: false, version: 1, updated_at: null, effective_enabled: false, activation_gate: 'server_environment' }); }),
   http.put(`${B}/admin/web-push/transport`, async ({ request }) => { const g = needAdmin(); if (g) return g; const b = await request.json() as Record<string, unknown>; return HttpResponse.json({ channel: 'vapid', enabled: b.enabled === true, config: b.config ?? {}, has_secret: typeof b.secret === 'string', version: 2, updated_at: null, effective_enabled: false, activation_gate: 'server_environment' }); }),
+  http.post(`${B}/admin/web-push/generate`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ enabled: true, public_key: 'B'.repeat(87), subject: 'mailto:admin@example.com', sender_name: null, version: 2 }); }),
+  http.post(`${B}/admin/web-push/test`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ sent: 1, failed: 0, browsers: 1 }); }),
+  http.get(`${B}/admin/web-push/subscriptions`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: [], total: 0 }); }),
+  http.delete(`${B}/admin/web-push/subscriptions/:id`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ removed: 1 }); }),
   http.get(`${B}/settings/notification-policy/catalogue`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: CATALOGUE }); }),
   http.get(`${B}/settings/notification-policy`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(C().policy, tag(C().policy.version)); }),
   http.put(`${B}/settings/notification-policy`, async ({ request }) => {
@@ -5621,16 +4968,16 @@ export const settingsHandlers = [
   }),
 
   // Migration 0543: partial credit for in-progress tasks, off by default (M9: the GET handler was missing).
-  http.get(`${B}/settings/partial-credit`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(PC, tag(PC.version)); }),
+  http.get(`${B}/settings/partial-credit`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(settingsState.PC, tag(settingsState.PC.version)); }),
   http.put(`${B}/settings/partial-credit`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
-    const p = ver(request, PC.version); if (p) return p;
+    const p = ver(request, settingsState.PC.version); if (p) return p;
     const b = await body<{ enabled?: unknown; reason?: string }>(request);
     const r = reasonErr(b.reason); if (r) return r;
     if (typeof b.enabled !== 'boolean') return fields({ path: '/enabled', code: 'required' });
-    PC = { enabled: b.enabled, version: PC.version + 1, updated_at: new Date().toISOString(), updated_by: me() };
+    setPC({ enabled: b.enabled, version: settingsState.PC.version + 1, updated_at: new Date().toISOString(), updated_by: me() });
     save();
-    return HttpResponse.json(PC, tag(PC.version));
+    return HttpResponse.json(settingsState.PC, tag(settingsState.PC.version));
   }),
 
   // ENG-24 (0.15.3030): the unified notifications switch, off by default (in memory, reset with the module).
@@ -5873,8 +5220,29 @@ http.get(`${B}/settings/notifications-module`, () => { const g = needAdmin(); if
   }),
   http.get(`${B}/pmo/risks/appetite/settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ settings: { enabled: false, currency: 'USD', appetite_statement: '', max_exposure_amount: 0, max_single_risk_amount: 0, max_critical_risks: 0, reserve_method: 'expected_monetary_value', contingency_pct: 10, management_reserve_pct: 5, review_cadence_days: 30 }, version: 1, updated_at: null }); }),
   http.put(`${B}/pmo/risks/appetite/settings`, async ({ request }) => { const g = needAdmin(); if (g) return g; const b = await body<{ settings?: object; reason?: string; version?: number }>(request); if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required'); return HttpResponse.json({ settings: b.settings, version: (b.version ?? 1) + 1, updated_at: new Date().toISOString() }); }),
-  http.get(`${B}/settings/pmo-exports`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ default_format: 'pdf', pdf_orientation: 'portrait', site_row_cap: 1500, bulk_max_sites: 50, include_cover: true, notify_on_done: false, updated_at: null, updated_by: null, version: 1, can_edit: true }); }),
-  http.put(`${B}/settings/pmo-exports`, async ({ request }) => { const g = needAdmin(); if (g) return g; const b = await body<Record<string, unknown>>(request); return HttpResponse.json({ ...b, updated_at: new Date().toISOString(), updated_by: null, version: 2, can_edit: true }); }),
+  http.get(`${B}/settings/pmo-exports`, () => { const g = guard(); if (g) return g; return HttpResponse.json(pmoExportView()); }),
+  http.put(`${B}/settings/pmo-exports`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<Record<string, unknown>>(request);
+    const values = { ...b }; delete values.reason;
+    pmoExportState = { ...pmoExportState, ...values, pdf_chromium_path: values.pdf_chromium_path === undefined ? pmoExportState.pdf_chromium_path : (typeof values.pdf_chromium_path === 'string' && values.pdf_chromium_path.trim() ? values.pdf_chromium_path.trim() : null), updated_at: new Date().toISOString(), updated_by: null, version: pmoExportState.version + 1, can_edit: true } as typeof pmoExportState;
+    return HttpResponse.json(pmoExportView());
+  }),
+  http.post(`${B}/settings/pmo-exports/pdf-test`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ pdf_engine_enabled?: boolean; pdf_chromium_path?: string | null; pdf_no_sandbox?: boolean }>(request);
+    const enabled = b.pdf_engine_enabled ?? pmoExportState.pdf_engine_enabled;
+    const path = b.pdf_chromium_path === undefined ? pmoExportState.pdf_chromium_path : (b.pdf_chromium_path || null);
+    if (enabled === false) return HttpResponse.json({ ok: false, detail: 'The PDF engine is switched off. Activate it in Settings > PMO export, then test again.' });
+    if (path !== null && (!/^\/[A-Za-z0-9._/-]+$/.test(path) || path.includes('..'))) return HttpResponse.json({ ok: false, detail: 'The PDF engine (Chromium on the server) was not found at the entered path or the usual paths.' });
+    return HttpResponse.json({ ok: true, bytes: 2048 });
+  }),
+  http.delete(`${B}/settings/pmo-exports/pdf-engine`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const r = reasonErr((await body<{ reason?: string }>(request)).reason); if (r) return r;
+    pmoExportState = { ...pmoExportState, pdf_engine_enabled: false, pdf_chromium_path: null, pdf_no_sandbox: false, updated_at: new Date().toISOString(), updated_by: null, version: pmoExportState.version + 1, can_edit: true };
+    return HttpResponse.json(pmoExportView());
+  }),
   http.post(`${B}/pmo/exports/site-package`, async ({ request }) => { const g = guard(); if (g) return g; const b = await body<{ site_id: string; format?: string }>(request); return HttpResponse.json({ id: '00000000-0000-4000-8000-0000000000b1', kind: 'pmo_export', export_kind: 'site_package', format: b.format ?? 'pdf', parts: ['tasks'], site_id: b.site_id, site_code: 'S-001', status: 'queued', progress: 0, row_count: null, created_at: new Date().toISOString(), finished_at: null, expires_at: null }, { status: 202 }); }),
   http.post(`${B}/pmo/exports/bulk`, async ({ request }) => { const g = guard(); if (g) return g; const b = await body<{ site_ids: string[]; format?: string }>(request); return HttpResponse.json({ id: '00000000-0000-4000-8000-0000000000b2', kind: 'pmo_export', export_kind: 'bulk', format: b.format ?? 'pdf', parts: ['tasks'], site_ids: b.site_ids, skipped: [], status: 'queued', progress: 0, row_count: null, created_at: new Date().toISOString(), finished_at: null, expires_at: null }, { status: 202 }); }),
   http.get(`${B}/pmo/exports`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: [], page: { limit: 50, next_cursor: null } }); }),
@@ -6084,11 +5452,11 @@ http.get(`${B}/settings/notifications-module`, () => { const g = needAdmin(); if
   http.get(`${B}/ask/features`, () => { const g = guard(); if (g) return g; return HttpResponse.json(askPublic()); }),
   http.post(`${B}/ask`, async ({ request }) => {
     const g = guard(); if (g) return g;
-    if (!askState.enabled) return problem(403, 'action_forbidden', 'Ask is off');
+    if (!settingsState.askState.enabled) return problem(403, 'action_forbidden', 'Ask is off');
     const b = (await request.json()) as { question?: string; confirmed?: { screen: string; filter: unknown; note?: string } };
     const q = (b.question ?? '').trim();
     if (q.length < 2) return fields({ path: '/question', code: 'too_short' });
-    if (q.length > askState.max_question_chars) return fields({ path: '/question', code: 'too_long' });
+    if (q.length > settingsState.askState.max_question_chars) return fields({ path: '/question', code: 'too_long' });
     const bundle = (engine: string, narrative: string | null) => ({
       narrative,
       table: engine === 'search' ? { columns: ['group', 'title', 'href'], rows: [['site', 'GM117', '/sites/00000000-0000-4000-8000-000000000117']] } : null,
@@ -6105,7 +5473,7 @@ http.get(`${B}/settings/notifications-module`, () => { const g = needAdmin(); if
     });
     if (/^(how many|count|كم|عدد)\??$/i.test(q))
       return HttpResponse.json({
-        engine: 'clarification', resolved: { engine: 'clarification' }, confirm_query: askState.confirm_query,
+        engine: 'clarification', resolved: { engine: 'clarification' }, confirm_query: settingsState.askState.confirm_query,
         clarification: { needed: true, reason: 'count_without_object', options: [
           { key: 'sites', label_en: 'Sites', label_ar: 'المواقع', question: 'how many sites' },
           { key: 'kpi', label_en: 'Indicators', label_ar: 'المؤشرات', question: 'progress this week' },
@@ -6115,15 +5483,15 @@ http.get(`${B}/settings/notifications-module`, () => { const g = needAdmin(); if
     // 3230: the anomaly digest (the caller's own alert-rule notifications, grouped; flags from the strip)
     if (/digest|summary|what happened|ملخص|موجز/i.test(q))
       return HttpResponse.json({
-        engine: 'digest', resolved: { engine: 'digest', days: 7 }, confirm_query: askState.confirm_query,
+        engine: 'digest', resolved: { engine: 'digest', days: 7 }, confirm_query: settingsState.askState.confirm_query,
         digest: { days: 7, total: 2, items: [{ title: 'Weekly status missing', fires: 2, last_fired_at: new Date().toISOString(), link: '/dashboard' }] },
         checks: [], hints: ['checks_clear'], text: 'Alerts in the last 7 days: 2.', ...bundle('digest', 'Alerts in the last 7 days: 2.'),
       });
     // 3220: the local-model tier - a generated query waits for the caller to echo it back as `confirmed`
-    if (askState.tier === 'local_model') {
+    if (settingsState.askState.tier === 'local_model') {
       if (b.confirmed)
         return HttpResponse.json({
-          engine: 'model', resolved: { engine: 'model', screen: b.confirmed.screen, note: b.confirmed.note ?? null }, confirm_query: askState.confirm_query,
+          engine: 'model', resolved: { engine: 'model', screen: b.confirmed.screen, note: b.confirmed.note ?? null }, confirm_query: settingsState.askState.confirm_query,
           count: { screen: 'sites', total: 3, sample: [{ title: 'GM117 - GM117 Tripoli', href: '/sites/00000000-0000-4000-8000-000000000117' }] },
           links: [{ key: 'sites', href: '/sites' }], text: 'Matching sites: 3.', ...bundle('model', 'Matching sites: 3.'),
         });
@@ -6133,17 +5501,17 @@ http.get(`${B}/settings/notifications-module`, () => { const g = needAdmin(); if
       });
     }
     return HttpResponse.json({
-      engine: 'search', resolved: { term: q }, confirm_query: askState.confirm_query,
+      engine: 'search', resolved: { term: q }, confirm_query: settingsState.askState.confirm_query,
       groups: [{ type: 'site', total: 1, items: [{ title: 'GM117', subtitle: 'Tripoli', href: '/sites/00000000-0000-4000-8000-000000000117' }] }],
       links: [{ key: 'dashboard', href: '/dashboard' }], text: 'GM117', ...bundle('search', 'GM117'),
     });
   }),
   http.post(`${B}/ask/extensions`, async ({ request }) => {
     const g = guard(); if (g) return g;
-    if (!askState.enabled) return problem(403, 'action_forbidden', 'Ask is off');
+    if (!settingsState.askState.enabled) return problem(403, 'action_forbidden', 'Ask is off');
     const b = (await request.json()) as { action?: string; mode?: string; text?: string; rating?: string; target?: string };
     if (b.action === 'feedback') return HttpResponse.json({ action: 'feedback', recorded: true });
-    const ext = askState.extensions as unknown as Record<string, { enabled?: boolean }>;
+    const ext = settingsState.askState.extensions as unknown as Record<string, { enabled?: boolean }>;
     if (!ext[b.action ?? '']?.enabled) return problem(403, 'action_forbidden', 'Extension is off');
     if (b.action === 'writing') return HttpResponse.json({ action: 'writing', mode: b.mode ?? 'draft', status: 'draft', draft: b.text ?? '', is_draft: true });
     if (b.action === 'report_from_chat') return HttpResponse.json({ action: 'report_from_chat', format: 'markdown', report: '# Ask report' });
@@ -6155,32 +5523,32 @@ http.get(`${B}/settings/notifications-module`, () => { const g = needAdmin(); if
     const g = guard(); if (g) return g;
     return problem(404, 'not_found', 'This shared Ask chat does not exist, has expired, or is not shared with you.');
   }),
-  http.get(`${B}/settings/ask-features`, () => { const g = guard(); if (g) return g; return HttpResponse.json(askView(), tag(askState.version)); }),
+  http.get(`${B}/settings/ask-features`, () => { const g = guard(); if (g) return g; return HttpResponse.json(askView(), tag(settingsState.askState.version)); }),
   http.put(`${B}/settings/ask-features`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const p = ver(request, askState.version); if (p) return p;
-    const b = (await request.json()) as { enabled?: boolean; tier?: string; audit_all?: boolean; confirm_query?: boolean; max_question_chars?: number; daily_questions_per_user?: number; require_citations?: boolean; answer_language?: 'auto' | 'ar' | 'en'; extensions?: typeof askState.extensions; experience?: typeof askState.experience; reason?: string };
+    const p = ver(request, settingsState.askState.version); if (p) return p;
+    const b = (await request.json()) as { enabled?: boolean; tier?: string; audit_all?: boolean; confirm_query?: boolean; max_question_chars?: number; daily_questions_per_user?: number; require_citations?: boolean; answer_language?: 'auto' | 'ar' | 'en'; extensions?: typeof settingsState.askState.extensions; experience?: typeof settingsState.askState.experience; reason?: string };
     const errs: { path: string; code: string }[] = [];
     if (b.tier !== undefined && b.tier !== 'deterministic' && b.tier !== 'local_model') errs.push({ path: '/tier', code: 'invalid' });
     // 3240: local_model runs through AI only; no Ask-side endpoint is required or stored.
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
-    askState = {
-      version: askState.version + 1,
-      enabled: b.enabled ?? askState.enabled,
-      tier: (b.tier ?? askState.tier) as 'deterministic' | 'local_model',
-      audit_all: b.audit_all ?? askState.audit_all,
-      confirm_query: b.confirm_query ?? askState.confirm_query,
-      extensions: b.extensions ?? askState.extensions,
-      experience: b.experience ?? askState.experience,
-      max_question_chars: b.max_question_chars ?? askState.max_question_chars,
-      daily_questions_per_user: b.daily_questions_per_user ?? askState.daily_questions_per_user,
-      require_citations: b.require_citations ?? askState.require_citations,
-      answer_language: b.answer_language ?? askState.answer_language,
+    setAskState({
+      version: settingsState.askState.version + 1,
+      enabled: b.enabled ?? settingsState.askState.enabled,
+      tier: (b.tier ?? settingsState.askState.tier) as 'deterministic' | 'local_model',
+      audit_all: b.audit_all ?? settingsState.askState.audit_all,
+      confirm_query: b.confirm_query ?? settingsState.askState.confirm_query,
+      extensions: b.extensions ?? settingsState.askState.extensions,
+      experience: b.experience ?? settingsState.askState.experience,
+      max_question_chars: b.max_question_chars ?? settingsState.askState.max_question_chars,
+      daily_questions_per_user: b.daily_questions_per_user ?? settingsState.askState.daily_questions_per_user,
+      require_citations: b.require_citations ?? settingsState.askState.require_citations,
+      answer_language: b.answer_language ?? settingsState.askState.answer_language,
       updated_at: new Date().toISOString(),
-    };
-    return HttpResponse.json(askView(), tag(askState.version));
+    });
+    return HttpResponse.json(askView(), tag(settingsState.askState.version));
   }),
   // ------------------------------------------------------------------ sales readiness (PMO bundle J-5, contracts 0.15.9960-0.15.9965)
   http.get(`${B}/sales-readiness/status`, () => { const g = guard(); if (g) return g; return HttpResponse.json(srStatus()); }),

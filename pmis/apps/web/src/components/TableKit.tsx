@@ -52,7 +52,7 @@ export const HEADER_H = 37;
 export function useTablePrefs(screen: string, defs: ColDef[]) {
   const user = useSession().data?.user?.id ?? "anon";
   const sig = `${screen}|${user}|${defs.map((d) => d.id + (d.forbidden ? "!" : "")).join(",")}`;
-  const base = useMemo(() => loadPrefs(screen, user, defs), [sig]); // eslint-disable-line react-hooks/exhaustive-deps
+  const base = useMemo(() => loadPrefs(screen, user, defs), [sig]); // eslint-disable-line react-hooks/exhaustive-deps -- saved prefs loaded per sig, the identity of screen/user/defs
   const [own, setOwn] = useState<{ sig: string; p: Prefs } | null>(null);
   const prefs = own?.sig === sig ? own.p : base;
   // Display > "Freeze the first columns" off: the identity columns lose their pin for this person, on this screen
@@ -174,7 +174,7 @@ export function useAutoFit<R>(
       if (samples.length) out[c.id] = fitWidth(c, label(c.id), samples, measure);
     }
     setAuto(out);
-  }, [rows.length, ids, lang, fontTick]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [rows.length, ids, lang, fontTick]); // eslint-disable-line react-hooks/exhaustive-deps -- measure keyed by rows.length/ids/lang/fontTick; the measurer identity must not retrigger it
 }
 
 export const tracks = (cols: { px: number }[], sel: boolean) =>
@@ -334,8 +334,19 @@ export function HeaderRow({
   colMenu,
   hint,
   colTestId,
+  sort,
+  sortState,
+  onSort,
+  sortable,
 }: {
   api: TableApi;
+  /** The column the rows are currently sorted by, where the screen sorts: announced with aria-sort on that column header only. */
+  sort?: { id: string; dir: "asc" | "desc" } | null;
+  /** Engine sorting (TanStack SortingState): every sorted column, in priority order. Announced with aria-sort; the arrow shows direction and, for a multi-sort, its rank. */
+  sortState?: { id: string; desc: boolean }[];
+  /** Click on a sortable header sorts by it; Shift-click adds it as the next level (multi-sort). */
+  onSort?: (id: string, multi: boolean) => void;
+  sortable?: (id: string) => boolean;
   /** a test id for the header cell of a column (a screen that keeps its own header ids) */
   colTestId?: (id: string) => string | undefined;
   label: (id: string) => string;
@@ -385,10 +396,14 @@ export function HeaderRow({
       )}
       {api.cols.map((c) => {
         const p = pin(c, sel, api.cols);
+        const rank = sortState?.findIndex((x) => x.id === c.id) ?? -1;
+        const sorted = rank >= 0 ? sortState![rank] : undefined;
+        const canSort = !!onSort && (sortable ? sortable(c.id) : true);
         return (
           <div
             key={c.id}
             role="columnheader"
+            aria-sort={sorted ? (sorted.desc ? "descending" : "ascending") : sort?.id === c.id ? (sort.dir === "asc" ? "ascending" : "descending") : undefined}
             tabIndex={-1}
             data-col={c.id}
             data-testid={colTestId?.(c.id)}
@@ -418,7 +433,22 @@ export function HeaderRow({
             className={`relative truncate py-2 ps-2 ${colMenu ? "pe-7" : "pe-2"} ${over === c.id ? "bg-accentSoft" : "bg-inherit"} ${p.className}`}
             style={p.style}
           >
-            <Trunc text={label(c.id)} />
+            {canSort ? (
+              <button
+                type="button"
+                data-testid={`col-sort-${c.id}`}
+                aria-label={t("table.sort_by", { col: label(c.id) })}
+                title={t("table.sort_hint")}
+                className="flex max-w-full items-center gap-1 text-start font-semibold hover:text-accentText focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-accent"
+                onClick={(e) => { e.stopPropagation(); onSort!(c.id, e.shiftKey); }}
+                onDragStart={(e) => e.preventDefault()}
+              >
+                <span className="block truncate">{label(c.id)}</span>
+                {sorted && <span aria-hidden data-testid={`col-sort-dir-${c.id}`} className="shrink-0 text-xs">{sorted.desc ? "↓" : "↑"}{sortState!.length > 1 ? rank + 1 : ""}</span>}
+              </button>
+            ) : (
+              <Trunc text={label(c.id)} />
+            )}
             {colMenu && (
               <HeaderMenu col={c.id} name={label(c.id)} items={colMenu(c.id)} />
             )}
@@ -505,7 +535,7 @@ export function ColumnMenu({
             <button type="button" className="btn" data-testid="cols-none" onClick={api.hideAll}>{t("table.cols_none")}</button>
           </div>
           <p className="mb-1 text-xs text-mute" data-testid="cols-count">{t("table.cols_count", { shown: shownCount, total: api.menuCols.length })}</p>
-          <ul className="max-h-72 space-y-1 overflow-y-auto">
+          <ul className="max-h-72 space-y-1 overflow-y-auto overscroll-contain">
             {api.menuCols.map((d, i) => {
               if (q && !label(d.id).toLowerCase().includes(q)) return null;
               const shown = d.pinned || !api.prefs.hidden.includes(d.id),

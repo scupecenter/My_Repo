@@ -29,13 +29,14 @@ import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { InlineCell } from '@/components/InlineCell';
 import { InlinePanel } from '@/components/InlinePanel';
 import { useToast } from '@/components/Toast';
-import { fieldErrors } from '@/lib/fields';
+import { fieldErrors, fieldErrorId, fieldAria } from '@/lib/fields';
 import { DateInput } from '@/components/DateInput';
+import { Select } from '@/components/ui/Select';
 
 export const FieldErr = ({ errs, path }: { errs: Record<string, string>; path: string }) => {
   const { t } = useTranslation();
   const c = errs[path];
-  return c ? <p role="alert" className="mt-1 text-xs text-lateInk" data-testid={`err${path.replace(/\//g, '-')}`}>{t(`fieldError.${c}`, { defaultValue: c })}</p> : null;
+  return c ? <p role="alert" id={fieldErrorId(path)} className="mt-1 text-xs text-lateInk" data-testid={`err${path.replace(/\//g, '-')}`}>{t(`fieldError.${c}`, { defaultValue: c })}</p> : null;
 };
 
 function HolidayDialog({ h, onClose }: { h: Holiday | null; onClose: () => void }) {
@@ -53,14 +54,14 @@ function HolidayDialog({ h, onClose }: { h: Holiday | null; onClose: () => void 
         if (h) change.mutate({ h, patch: body }, done); else create.mutate({ ...body, tentative: f.tentative }, done);
       }}>
         <SaveModelNote model="button" />
-      <label className="block text-sm font-semibold">{t('cal.date')}<DateInput className="input mt-1 font-normal" data-testid="holiday-date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></label>
+      <label className="block text-sm font-semibold">{t('cal.date')}<DateInput className="input mt-1 font-normal" data-testid="holiday-date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })}  {...fieldAria(errs, '/date')}/></label>
       <FieldErr errs={errs} path="/date" />
-      <label className="block text-sm font-semibold">{t('cal.name_en')}<input className="input mt-1 font-normal" data-testid="holiday-name-en" value={f.name_en} onChange={(e) => setF({ ...f, name_en: e.target.value })} /></label>
+      <label className="block text-sm font-semibold">{t('cal.name_en')}<input className="input mt-1 font-normal" data-testid="holiday-name-en" value={f.name_en} onChange={(e) => setF({ ...f, name_en: e.target.value })}  {...fieldAria(errs, '/name_en')}/></label>
       <FieldErr errs={errs} path="/name_en" />
       <label className="block text-sm font-semibold">{t('cal.name_ar')}<input className="input mt-1 font-normal" dir="rtl" data-testid="holiday-name-ar" value={f.name_ar} onChange={(e) => setF({ ...f, name_ar: e.target.value })} /></label>
       <label className="block text-sm font-semibold">{t('cal.kind')}
-        <select className="input mt-1 font-normal" data-testid="holiday-kind" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as Holiday['kind'] })}>
-          <option value="national">{t('cal.kind_national')}</option><option value="religious">{t('cal.kind_religious')}</option></select></label>
+        <Select className="input mt-1 font-normal" data-testid="holiday-kind" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as Holiday['kind'] })}>
+          <option value="national">{t('cal.kind_national')}</option><option value="religious">{t('cal.kind_religious')}</option></Select></label>
       {!h && <SwitchRow label={t('cal.tentative')} checked={f.tentative} testid="holiday-tentative" onChange={(on) => setF({ ...f, tentative: on })} />}
       <p className="text-xs text-mute">{t('cal.recalc_note')}</p>
     </InlinePanel>
@@ -214,15 +215,15 @@ export function Calendar() {
       <section className="card p-4" data-testid="cal-weekend">
         <h2 className="mb-2 font-bold">{t('cal.weekend')}</h2>
         <div className="flex flex-wrap gap-3 text-sm">
-          {[0, 1, 2, 3, 4, 5, 6].map((d) => <label key={d} className="flex items-center gap-1"><input type="checkbox" data-testid={`weekend-${d}`} checked={wk.includes(d)} onChange={(e) => setDays(e.target.checked ? [...wk, d] : wk.filter((x) => x !== d))} />{t(`weekday.${d}`)}</label>)}
+          {[0, 1, 2, 3, 4, 5, 6].map((d) => <label key={d} className="flex items-center gap-1"><input type="checkbox" data-testid={`weekend-${d}`} aria-invalid={bad || undefined} aria-describedby={bad ? 'cal-weekend-error' : undefined} checked={wk.includes(d)} onChange={(e) => setDays(e.target.checked ? [...wk, d] : wk.filter((x) => x !== d))} />{t(`weekday.${d}`)}</label>)}
           <button className="btn btn-accent" data-testid="weekend-save" data-sui-save="" disabled={bad || !days} onClick={() => setDlg({ kind: 'weekend' })}>{t('common.save')}</button>
         </div>
-        {bad && <p role="alert" className="mt-1 text-xs text-lateInk">{t('cal.weekend_invalid')}</p>}
+        {bad && <p role="alert" id="cal-weekend-error" className="mt-1 text-xs text-lateInk">{t('cal.weekend_invalid')}</p>}
       </section>
       <section className="card p-4">
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <h2 className="me-auto font-bold">{t('cal.holidays')}</h2>
-          <select className="input w-auto" aria-label={t('cal.year')} data-testid="cal-year" value={year} onChange={(e) => setYear(Number(e.target.value))}>{[2026, 2027, 2028].map((y) => <option key={y}>{y}</option>)}</select>
+          <Select className="input w-auto" aria-label={t('cal.year')} data-testid="cal-year" value={year} onChange={(e) => setYear(Number(e.target.value))}>{[2026, 2027, 2028].map((y) => <option key={y}>{y}</option>)}</Select>
           <input ref={file} type="file" accept=".xlsx" className="sr-only" data-testid="cal-import-file" aria-label={t('cal.import')}
             onChange={(e) => { setImportFile(e.target.files?.[0] ?? null); imp.reset(); e.target.value = ''; }} />
           <button className="btn" data-testid="cal-import" onClick={() => file.current?.click()}><Upload size={14} />{t('cal.import')}</button>
@@ -232,6 +233,7 @@ export function Calendar() {
         <label className="mb-2 block text-sm">{t('cal.inline_reason')}<input className="input mt-1 w-full font-normal" data-testid="cal-inline-reason" value={inlineReason} onChange={(e) => setInlineReason(e.target.value)} /></label>
         <p className="mb-2 text-xs text-mute">{t('cal.inline_hint')}</p>
         <div className="overflow-x-auto"><table className="w-full text-sm">
+  <caption className="sr-only">{t('cal.holidays')}</caption>
           <thead className="text-mute"><tr><th className="p-2 text-start">{t('cal.date')}</th><th className="p-2 text-start">{t('cal.name')}</th><th className="p-2 text-start">{t('cal.kind')}</th><th className="p-2 text-start">{t('users.status')}</th><th className="p-2" /></tr></thead>
           <tbody data-testid="cal-list">
             {(list.data?.items ?? []).map((h) => (
@@ -259,6 +261,7 @@ export function Calendar() {
         <h2 className="mb-2 font-bold">{t('holSum.title')}</h2>
         <div className="overflow-x-auto">
           <table className="w-full text-sm" data-testid="hol-months">
+            <caption className="sr-only">{t('holSum.title')}</caption>
             <thead><tr className="text-start"><th className="text-start">{t('holSum.month')}</th><th>{t('holSum.days')}</th><th>{t('holSum.weekend')}</th><th>{t('holSum.holidays')}</th><th>{t('holSum.working')}</th></tr></thead>
             <tbody>
               {mRows.map((r) => <tr key={r.month} data-testid={`hol-month-${r.month + 1}`}><td>{monthName(r.month)}</td><td className="text-center">{r.days}</td><td className="text-center">{r.weekend}</td><td className="text-center">{r.holidays}</td><td className="text-center font-semibold">{r.working}</td></tr>)}

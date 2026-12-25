@@ -1,5 +1,5 @@
-## أمان: نطاق المناطق في ملخص المحافظ يؤخذ من صلاحيات المستخدم
+## Security: region scope in the portfolios summary is taken from the user's permissions
 
-- الدالة `portfolios_rollup_run` تتجاهل النطاق الذي يرسله المستدعي، وتحسب نطاق المناطق في قاعدة البيانات من صلاحية عرض المحافظ للمستخدم نفسه. من لا يملك الصلاحية يُرفض طلبه.
-- قائمة المحافظ `GET /project-portfolios` لا تعرض رموز المشاريع إلا التي يرى المستخدم أحد مواقعها.
-- لا تغيير في الصلاحيات: التعديل يضيّق الوصول فقط.
+- The `portfolios_rollup_run` function ignores the scope the caller sends, and computes the region scope in the database from the user's own portfolio-view permission. Whoever does not hold the permission has their request refused.
+- The portfolios list `GET /project-portfolios` shows project codes only for projects where the user sees one of their sites.
+- No change to permissions: the change only narrows access.

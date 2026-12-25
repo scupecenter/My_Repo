@@ -4,6 +4,7 @@ import { useOutbound, useOutboundDeliveries } from "@/api/outbound";
 import { useRequeueSmsDelivery, useSaveSmsChannel, useSmsChannel, useTestSmsDestination, type SmsChannelRow } from "@/api/sms-channel";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
+import { Select } from '@/components/ui/Select';
 
 /** The built-in text when the channel has no template (the same as the server: the title, then the link). */
 const SMS_DEFAULT_TEMPLATE = "{title}\n{link}";
@@ -179,11 +180,11 @@ export function SmsChannelCard() {
             {needSender && <p className="text-xs text-danger" data-testid="sms-needs-sender">{t("outbound.channel_needs_sender")}</p>}
             <label className="block text-sm">
               {t("sms.provider")}
-              <select className="input mt-1 w-full" data-testid="sms-provider" value={provider} onChange={(e) => setProvider(e.target.value)}>
+              <Select className="input mt-1 w-full" data-testid="sms-provider" value={provider} onChange={(e) => setProvider(e.target.value)}>
                 <option value="default">{t("sms.provider_default")}</option>
                 <option value="twilio">{t("sms.provider_twilio")}</option>
                 <option value="vonage">{t("sms.provider_vonage")}</option>
-              </select>
+              </Select>
               <span className="text-xs text-mute">{t("sms.provider_hint")}</span>
             </label>
             <label className="block text-sm">
@@ -235,10 +236,10 @@ export function SmsChannelCard() {
                 </div>
               ))}
               <div className="flex items-center gap-2">
-                <select className="input w-56" aria-label={t("outbound.channel_template_add")} data-testid="sms-template-kind" value={addKind} onChange={(e) => setAddKind(e.target.value)}>
+                <Select className="input w-56" aria-label={t("outbound.channel_template_add")} data-testid="sms-template-kind" value={addKind} onChange={(e) => setAddKind(e.target.value)}>
                   <option value="">{t("outbound.channel_template_add")}</option>
                   {EVENTS.filter((e) => !(e in tplKinds)).map((e) => <option key={e} value={e}>{t(`outbound.event_${e}`)}</option>)}
-                </select>
+                </Select>
                 <button type="button" className="btn" data-testid="sms-template-add" disabled={!addKind} onClick={() => { setTplKinds({ ...tplKinds, [addKind]: "" }); setAddKind(""); }}>
                   {t("outbound.add")}
                 </button>

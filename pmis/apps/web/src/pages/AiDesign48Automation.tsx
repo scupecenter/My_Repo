@@ -8,7 +8,7 @@ const client = design48AutomationClient;
 export function AiDesign48Automation() {
   return (
     <>
-      <Ai48Surface client={client} title="Automation and operations manager" placeHref="/settings/automation" placeLabel="Automation centre" />
+      <Ai48Surface client={client} title="Automation and operations manager" placeHref="/admin/settings/alerts/automation" placeLabel="Automation centre" />
       <section aria-label="Automation guardrails">
         <h2>Guardrails / الحواجز</h2>
         <ul>

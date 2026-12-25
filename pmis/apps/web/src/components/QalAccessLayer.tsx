@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
 import { Sparkles, X } from 'lucide-react';
+import { useMe } from '@/api/hooks';
 
 /**
  * QAL-01/14/15/16/17/18/20/21/23/26: the ONE shared quick-access component
@@ -18,6 +19,7 @@ import { Sparkles, X } from 'lucide-react';
  */
 export function QalAccessLayer({ contextLabel }: { contextLabel?: string }) {
   const { t } = useTranslation();
+  const me = useMe(true); // the QAL settings surface is specialist-only (143): its link shows to a System Admin alone
   const location = useLocation();
   const [open, setOpen] = useState(false);
   const [removedChip, setRemovedChip] = useState<string | null>(null);
@@ -86,7 +88,7 @@ export function QalAccessLayer({ contextLabel }: { contextLabel?: string }) {
           data-testid="qal-panel"
           className="fixed inset-x-0 bottom-0 z-40 max-h-[85dvh] overflow-auto border-t border-line bg-card p-4 shadow-xl md:inset-x-auto md:bottom-auto md:end-0 md:top-0 md:h-full md:max-h-none md:border-s md:border-t-0"
           style={{
-            width: typeof window !== 'undefined' && window.innerWidth >= 1280 ? width : undefined,
+            width: typeof window !== 'undefined' && window.innerWidth >= 1280 ? width : undefined, paddingBottom: 'max(1rem, env(safe-area-inset-bottom))', paddingTop: 'max(1rem, env(safe-area-inset-top))',
             transitionDuration: reduced ? '80ms' : '200ms',
           }}
         >
@@ -122,7 +124,7 @@ export function QalAccessLayer({ contextLabel }: { contextLabel?: string }) {
           </label>
           <div className="flex flex-wrap gap-2 py-2">
             <button type="button" className="btn" data-testid="qal-ask-submit" onClick={ask}>{t('qal.ask')}</button>
-            <Link className="btn" to="/ai/qal">{t('qal.settings')}</Link>
+            {me.data?.is_system_admin ? <Link className="btn" to="/ai/qal">{t('qal.settings')}</Link> : null}
             <label className="hidden items-center gap-1 text-xs md:inline-flex">
               {t('qal.panel_width')}
               <input

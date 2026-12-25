@@ -5,7 +5,7 @@ import { useDeleteExportSchedule, useExportSchedules, useExportUnattended, useSa
 import { errText } from '@/components/FormDialog';
 import { QueryError, QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
-import { Switch } from '@/components/ui';
+import { Switch, Select } from '@/components/ui';
 import { ReportCalendarPanel } from './ReportCalendarPanel';
 
 const EMPTY: ExportScheduleInput = { name: '', cadence: 'weekly', weekday: 1, day_of_month: 1, spec: {}, enabled: true, mail: false, unattended: false, send_time: 8, kind: 'report', recipients: [], deleted: false };
@@ -96,6 +96,7 @@ export function ExportSchedulesScreen() {
       </div>
       {q.data.length === 0 ? <p className="text-sm text-mute" data-testid="es-none">{t('exportSchedules.none')}</p> : (
         <table className="w-full text-sm" data-testid="es-table">
+          <caption className="sr-only">{t('exportSchedules.title')}</caption>
           <thead><tr className="text-mute"><th className="text-start">{t('exportSchedules.name')}</th><th className="text-start">{t('exportSchedules.when')}</th><th className="text-start">{t('exportSchedules.content')}</th><th className="text-start">{t('exportSchedules.next')}</th><th className="text-start">{t('exportSchedules.last')}</th><th /></tr></thead>
           <tbody>
             {q.data.map((s) => (
@@ -130,10 +131,10 @@ export function ExportSchedulesScreen() {
         <div className="space-y-2 rounded border border-line p-3 text-sm" data-testid="es-form">
           <label className="flex items-center gap-2">{t('exportSchedules.name')}<input className="input" maxLength={80} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} data-testid="es-name" /></label>
           <label className="flex items-center gap-2">{t('exportSchedules.when')}
-            <select className="input" value={f.cadence} onChange={(e) => setF({ ...f, cadence: e.target.value as ExportScheduleInput['cadence'] })} data-testid="es-cadence">
+            <Select className="input" value={f.cadence} onChange={(e) => setF({ ...f, cadence: e.target.value as ExportScheduleInput['cadence'] })} data-testid="es-cadence">
               <option value="daily">{t('exportSchedules.cad_daily')}</option><option value="weekly">{t('exportSchedules.cad_weekly')}</option><option value="monthly">{t('exportSchedules.cad_monthly')}</option>
-            </select>
-            {f.cadence === 'weekly' && <select className="input" value={f.weekday} onChange={(e) => setF({ ...f, weekday: Number(e.target.value) })} data-testid="es-weekday">{[0, 1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{wd(n)}</option>)}</select>}
+            </Select>
+            {f.cadence === 'weekly' && <Select className="input" value={f.weekday} onChange={(e) => setF({ ...f, weekday: Number(e.target.value) })} data-testid="es-weekday">{[0, 1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{wd(n)}</option>)}</Select>}
             {f.cadence === 'monthly' && <input className="input w-20" type="number" min={1} max={28} value={f.day_of_month} onChange={(e) => setF({ ...f, day_of_month: Number(e.target.value) })} data-testid="es-dom" />}
           </label>
           <label className="flex items-center gap-2">{t('exportSchedules.send_time')}
@@ -141,12 +142,12 @@ export function ExportSchedulesScreen() {
             <span className="text-mute">{t('exportSchedules.send_time_note')}</span>
           </label>
           <label className="flex items-center gap-2">{t('exportSchedules.kind')}
-            <select className="input" value={f.kind ?? 'report'} onChange={(e) => setF({ ...f, kind: e.target.value as ExportScheduleInput['kind'] })} data-testid="es-kind">
+            <Select className="input" value={f.kind ?? 'report'} onChange={(e) => setF({ ...f, kind: e.target.value as ExportScheduleInput['kind'] })} data-testid="es-kind">
               <option value="report">{t('exportSchedules.kind_report')}</option>
               <option value="pmo_portfolio_pack">{t('exportSchedules.kind_pmo_portfolio_pack')}</option>
               <option value="pmo_gate_pack">{t('exportSchedules.kind_pmo_gate_pack')}</option>
               <option value="pmo_benefits_pack">{t('exportSchedules.kind_pmo_benefits_pack')}</option>
-            </select>
+            </Select>
           </label>
           {f.kind && f.kind !== 'report' && <p className="text-mute" data-testid="es-kind-note">{t(`exportSchedules.kind_note_${f.kind}`)}</p>}
           <label className="flex items-center gap-2">{t('exportSchedules.recipients')}
@@ -161,9 +162,9 @@ export function ExportSchedulesScreen() {
                 <input className="input" value={f.alert.metric} onChange={(e) => setF({ ...f, alert: { ...f.alert!, metric: e.target.value } })} data-testid="es-alert-metric" />
               </label>
               <label className="flex items-center gap-2">{t('exportSchedules.alert_op')}
-                <select className="input" value={f.alert.op} onChange={(e) => setF({ ...f, alert: { ...f.alert!, op: e.target.value as 'gt' | 'gte' | 'lt' | 'lte' } })} data-testid="es-alert-op">
+                <Select className="input" value={f.alert.op} onChange={(e) => setF({ ...f, alert: { ...f.alert!, op: e.target.value as 'gt' | 'gte' | 'lt' | 'lte' } })} data-testid="es-alert-op">
                   <option value="gt">&gt;</option><option value="gte">&ge;</option><option value="lt">&lt;</option><option value="lte">&le;</option>
-                </select>
+                </Select>
                 <input className="input w-24" type="number" value={f.alert.value} onChange={(e) => setF({ ...f, alert: { ...f.alert!, value: Number(e.target.value) } })} data-testid="es-alert-value" aria-label={t('exportSchedules.alert_value')} />
               </label>
               <label className="flex items-center gap-2">{t('exportSchedules.alert_pending')}
@@ -172,9 +173,9 @@ export function ExportSchedulesScreen() {
                 <input className="input w-20" type="number" min={1} max={720} value={f.alert.cooldown_hours ?? 24} onChange={(e) => setF({ ...f, alert: { ...f.alert!, cooldown_hours: Number(e.target.value) } })} data-testid="es-alert-cooldown" />
               </label>
               <label className="flex items-center gap-2">{t('exportSchedules.alert_channels')}
-                <select className="input" value={f.alert.channels ?? 'in_app'} onChange={(e) => setF({ ...f, alert: { ...f.alert!, channels: e.target.value as 'in_app' | 'mail' | 'both' } })} data-testid="es-alert-channels">
+                <Select className="input" value={f.alert.channels ?? 'in_app'} onChange={(e) => setF({ ...f, alert: { ...f.alert!, channels: e.target.value as 'in_app' | 'mail' | 'both' } })} data-testid="es-alert-channels">
                   <option value="in_app">{t('exportSchedules.channels_in_app')}</option><option value="mail">{t('exportSchedules.channels_mail')}</option><option value="both">{t('exportSchedules.channels_both')}</option>
-                </select>
+                </Select>
               </label>
             </fieldset>
           )}
@@ -184,9 +185,9 @@ export function ExportSchedulesScreen() {
           </label>
           {f.spec?.pack === 'weekly' && (
             <label className="flex items-center gap-2" title={t('exportSchedules.pack_format_hint')}>{t('exportSchedules.pack_format')}
-              <select className="input" value={f.spec.format ?? 'xlsx'} data-testid="es-pack-format" onChange={(e) => setF({ ...f, spec: { pack: 'weekly', format: e.target.value === 'pdf' ? 'pdf' : 'xlsx' } })}>
+              <Select className="input" value={f.spec.format ?? 'xlsx'} data-testid="es-pack-format" onChange={(e) => setF({ ...f, spec: { pack: 'weekly', format: e.target.value === 'pdf' ? 'pdf' : 'xlsx' } })}>
                 <option value="xlsx">Spreadsheet (xlsx)</option><option value="pdf">PDF</option>
-              </select>
+              </Select>
             </label>
           )}
           {f.spec?.pack !== 'weekly' && <fieldset>

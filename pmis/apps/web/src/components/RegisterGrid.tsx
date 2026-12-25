@@ -1,8 +1,8 @@
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { RegisterRecord } from '@/api/types';
 import { EvidenceDot } from './EvidenceDot';
-import { useVirtualRows } from './useVirtual';
+import { useEngineVirtualizer } from './TableEngine';
 
 export interface GridColumn { id: string; label: string }
 
@@ -24,9 +24,10 @@ export function RegisterGrid({ columns, rows, cell, onOpen, canEdit, editing, on
   testid?: string;
 }) {
   const { t } = useTranslation();
-  const vr = useVirtualRows(rows.length);   // N-022: a long register renders only the rows near the viewport
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const vr = useEngineVirtualizer({ count: rows.length, scrollRef, density: 'normal' });   // TanStack Virtual: a long register renders only the rows near the viewport
   return (
-    <div className="card relative max-h-[calc(100vh-18rem)] min-h-40 overflow-auto focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-accent" data-testid={testid} onScroll={vr.onScroll} role="region" tabIndex={0} aria-label={t('viewMode.grid')}>
+    <div ref={scrollRef} className="card relative max-h-[calc(100dvh-18rem)] min-h-40 overflow-auto focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-accent" data-testid={testid} role="region" tabIndex={0} aria-label={t('viewMode.grid')}>
       <table className="w-full border-collapse text-sm">
         <caption className="sr-only">{t('viewMode.grid')}</caption>
         <thead className="sticky top-0 z-10 bg-card">

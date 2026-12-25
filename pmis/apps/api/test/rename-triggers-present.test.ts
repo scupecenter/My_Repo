@@ -2,7 +2,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { superDb } from './helpers';
 
-/** Rename of gecol/hlc to grid_power/optical_fiber (migration 7500): the workflow objects of both registers are all still there, enabled, and none carries an old name.
+/** Rename of grid_power/optical_fiber to grid_power/optical_fiber (migration 7500): the workflow objects of both registers are all still there, enabled, and none carries an old name.
  *  The names are the ones main had before the rename, mapped one to one (462 triggers and 24 functions compared on a database built from main). */
 let db: PgClient;
 beforeAll(async () => { db = await superDb(); });
@@ -24,14 +24,14 @@ describe('renamed workflow objects still exist and are enabled', () => {
     const readyNotify = await db.query<{ body: string }>(`SELECT prosrc AS body
       FROM pg_proc WHERE oid = 'public.reg_ready_notify_apply(uuid)'::regprocedure`);
     expect(readyNotify.rows).toHaveLength(1);
-    expect(readyNotify.rows[0]!.body).toContain(`rule ->> 'message_key' IN ('hlc_ready', 'optical_fiber_ready') THEN title := 'Procurement approved: Optical fiber execution data can be entered'`);
+    expect(readyNotify.rows[0]!.body).toContain(`rule ->> 'message_key' IN ('optical_fiber_ready', 'optical_fiber_ready') THEN title := 'Procurement approved: Optical fiber execution data can be entered'`);
     const old = await db.query(`SELECT proname FROM pg_proc
-      WHERE pronamespace = 'public'::regnamespace AND prokind IN ('f', 'p') AND (proname ~* 'gecol|hlc' OR
+      WHERE pronamespace = 'public'::regnamespace AND prokind IN ('f', 'p') AND (proname ~* 'grid_power|optical_fiber' OR
         (CASE WHEN oid = 'public.reg_ready_notify_apply(uuid)'::regprocedure
-          THEN replace(pg_get_functiondef(oid), quote_literal('hlc_ready'), '')
-          ELSE pg_get_functiondef(oid) END) ~* 'gecol|hlc')`);
+          THEN replace(pg_get_functiondef(oid), quote_literal('optical_fiber_ready'), '')
+          ELSE pg_get_functiondef(oid) END) ~* 'grid_power|optical_fiber')`);
     expect(old.rows).toEqual([]);
-    const trg = await db.query(`SELECT g.tgname FROM pg_trigger g WHERE NOT g.tgisinternal AND pg_get_triggerdef(g.oid) ~* 'gecol|hlc'`);
+    const trg = await db.query(`SELECT g.tgname FROM pg_trigger g WHERE NOT g.tgisinternal AND pg_get_triggerdef(g.oid) ~* 'grid_power|optical_fiber'`);
     expect(trg.rows).toEqual([]);
   });
 });

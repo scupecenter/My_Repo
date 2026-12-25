@@ -16,9 +16,9 @@ export interface Layout { headings: NavHead[] }
 /** The default headings, in order (the groups of navItems.ts). */
 /** The names the Site Register heading had before it was called Site Master (stored in layouts saved at the time). */
 const LEGACY_SITE_NAME = /^\s*(site\s?360|سايت\s?360|الموقع\s?360|ماستر المواقع)\s*$/i;
-const DEFAULT_GROUPS = ['home', 'work', 'site_register', 'registers', 'data', 'library', 'admin', 'logs'] as const;
+const DEFAULT_GROUPS = ['home', 'steering', 'registers', 'site_register', 'connect', 'notifications', 'ai', 'work', 'data', 'library', 'logs', 'admin'] as const;
 /** Groups that are only a label over their screens (no /menu/:id page of their own): Site Master, Registers & Logs, Logs & monitoring. */
-export const NO_PAGE_GROUPS: readonly string[] = ['site_register', 'registers', 'logs'];
+export const NO_PAGE_GROUPS: readonly string[] = ['steering', 'registers', 'site_register', 'connect', 'notifications', 'ai', 'work', 'logs', 'library', 'data', 'reg_quality', 'reg_procurement', 'reg_engineering', 'reg_risk'];
 export const OTHER_ID = 'other';
 export const NAME_MAX = 60;
 export const MAX_MAIN = 30;
@@ -29,23 +29,78 @@ export const NAV_SIDE: readonly NavItem[] = NAV.filter((n) => n.key === 'admin.u
 
 const groupName = (g: string, dict: { nav: Record<string, string> }) => dict.nav[`group_${g}`] ?? g;
 
-/** The Data hub heading: its screens, then the two admin screens (Data reset, Recycle bin) under their own sub-heading, so a non-admin never sees an empty one. */
-const DATA_ADMIN_KEYS = ['data_reset', 'recycle_bin'];
-function dataChildren(nav: readonly NavItem[]): (string | NavSub)[] {
-  const keys = nav.filter((n) => n.group === 'data').map((n) => n.key);
-  const admin = keys.filter((k) => DATA_ADMIN_KEYS.includes(k));
-  const main: (string | NavSub)[] = keys.filter((k) => !DATA_ADMIN_KEYS.includes(k));
-  return admin.length ? [...main, { id: 'data_admin', name_en: 'For admins', name_ar: 'للمسؤولين', icon: null, children: admin }] : main;
+/**
+ * Screens pinned to a heading whatever group their own carrier declared, so the hierarchy holds in any merge
+ * order: the Steering Committee sits above PMO (its entry arrives with its carrier), the Assignment Hub is a PMO
+ * operational unit (not a Dashboard tab), and Dismantle belongs to the project Site Hub, never to PMO.
+ */
+const PINNED_GROUP: Record<string, string> = { steering_committee: 'home', assignment_hub: 'registers', dismantle: 'site_register' }; // 144: steering sits prominent in Dashboard, above PMO; pinning it to 'steering' would recreate that heading in every saved 7-group layout
+
+/** Moves a screen key from wherever it sits in the headings to the end of the target heading (created in default order when missing). */
+function moveKeyTo(out: NavHead[], key: string, group: string) {
+  let target = out.find((h) => h.id === group);
+  if (!target) {
+    // A pinned screen keeps its hierarchy heading even when a saved layout deleted that heading:
+    // recreate it in default order (after the last present predecessor, else before the first present successor).
+    target = { id: group, name_en: groupName(group, en), name_ar: groupName(group, ar), icon: null, children: [] };
+    const at = DEFAULT_GROUPS.indexOf(group as (typeof DEFAULT_GROUPS)[number]);
+    const after = at < 0 ? -1 : DEFAULT_GROUPS.slice(0, at).reduce((last, id, i) => (out.some((h) => h.id === id) ? i : last), -1);
+    if (after >= 0) out.splice(out.findIndex((h) => h.id === DEFAULT_GROUPS[after]) + 1, 0, target);
+    else {
+      const before = at < 0 ? -1 : out.findIndex((h) => DEFAULT_GROUPS.indexOf(h.id as (typeof DEFAULT_GROUPS)[number]) > at);
+      if (before >= 0) out.splice(before, 0, target); else out.push(target);
+    }
+  }
+  for (const h of out) {
+    const i = h.children.indexOf(key);
+    if (i >= 0) { if (h === target) return; h.children.splice(i, 1); break; }
+    for (const c of h.children) if (isSub(c) && c.children.includes(key)) { c.children = c.children.filter((k) => k !== key); break; }
+  }
+  if (!target.children.includes(key)) target.children.push(key);
 }
 
-/** The layout of the code: the six groups with their screens in NAV order. */
+/**
+ * 144: the unified menu — 7 main groups (was 12): Dashboard (Steering Committee prominent,
+ * above PMO), Projects, Operational registers (45 folded into category sub-headings), My Work,
+ * Communication (Connect and the central Notifications unit as separate sub-headings), AI/Ask,
+ * and Library/Data/Settings/Logs (admin screens folded in). Every NAV screen appears exactly
+ * once; a future registers key lands at the top level of its group until categorised.
+ * Saved layouts are untouched by this default (resolveLayout keeps their headings).
+ */
+const REGISTER_CATEGORIES: { id: string; name_en: string; name_ar: string; keys: string[] }[] = [
+  { id: 'reg_quality', name_en: 'Quality & Safety', name_ar: 'الجودة والسلامة', keys: ['quality', 'permits_hse', 'incidents', 'permit_to_work', 'ehs_certificates', 'ppe_issues', 'hse_indicators', 'acceptance_tests', 'warranty_dlp', 'lessons_learned'] },
+  { id: 'reg_procurement', name_en: 'Procurement, Finance & Contracts', name_ar: 'المشتريات والمالية والعقود', keys: ['procurement', 'tenders', 'contract_boq', 'contract_lifecycle', 'invoices', 'finance_hub', 'financial_advances', 'warehouse', 'contractors', 'car_dispatcher'] },
+  { id: 'reg_engineering', name_en: 'Engineering & Delivery', name_ar: 'الهندسة والتسليم', keys: ['grid_power', 'optical_fiber', 'deliverables', 'tools_equipment', 'site_daily_reports', 'readiness', 'as_built', 'rf_design', 'acquisition', 'sms_connectors', 'calendar_connectors'] },
+  { id: 'reg_risk', name_en: 'Risks, Change & Benefits', name_ar: 'المخاطر والتغيير والمنافع', keys: ['issues', 'risks', 'change_control', 'meetings', 'benefits_realization', 'benefit_reviews', 'corrective_work_orders', 'capacity', 'pmo_allocation', 'registers.custom'] },
+];
+const sub = (id: string, name_en: string, name_ar: string, children: string[]): NavSub => ({ id, name_en, name_ar, icon: null, children });
+
+/** The layout of the code: the 7 unified headings with their screens. */
 export function defaultLayout(nav: readonly NavItem[] = NAV_SIDE): Layout {
-  return {
-    headings: DEFAULT_GROUPS.map((g) => ({
-      id: g, name_en: groupName(g, en), name_ar: groupName(g, ar), icon: null,
-      children: g === 'data' ? dataChildren(nav) : nav.filter((n) => n.group === g).map((n) => n.key),
-    })),
-  };
+  const has = (k: string) => nav.some((n) => n.key === k);
+  const pick = (keys: string[]) => keys.filter(has);
+  const group = (g: string) => nav.filter((n) => n.group === g).map((n) => n.key);
+  const categorised = new Set(REGISTER_CATEGORIES.flatMap((c) => c.keys));
+  const registerRest = group('registers').filter((k) => !categorised.has(k) && !['inbox', 'approvals', 'pmo_command_center'].includes(k));
+  const head = (id: string, children: (string | NavSub)[]): NavHead => ({ id, name_en: groupName(id, en), name_ar: groupName(id, ar), icon: null, children });
+  const headings: NavHead[] = [
+    head('home', pick(['dashboard', 'pmo_dashboards', 'steering_committee', 'pmo_command_center'])),
+    head('site_register', group('site_register').filter((k) => k !== 'daily_plan')),
+    head('registers', [...registerRest, ...REGISTER_CATEGORIES.map((c) => sub(c.id, c.name_en, c.name_ar, pick(c.keys))).filter((c) => c.children.length)]),
+    head('work', pick(['my_work', 'daily_plan', 'inbox', 'approvals', 'field', 'status_updates', 'absence', 'timesheet'])),
+    head('connect', [sub('connect_chat', groupName('connect', en), groupName('connect', ar), pick(['messages', 'mail'])),
+      sub('notifications', groupName('notifications', en), groupName('notifications', ar), pick(['announcements']))].filter((c) => c.children.length)),
+    head('ai', pick(['ask', 'ai'])),
+    head('admin', [sub('library', groupName('library', en), groupName('library', ar), group('library')),
+      sub('data', groupName('data', en), groupName('data', ar), group('data')),
+      ...group('admin'),
+      sub('logs', groupName('logs', en), groupName('logs', ar), group('logs'))].filter((c) => typeof c === 'string' || c.children.length)),
+  ];
+  // Any screen the lists above did not place (a future carrier) joins its declared group, never dropped.
+  const placed = new Set(headings.flatMap((h) => h.children.flatMap((c) => (typeof c === 'string' ? [c] : c.children))));
+  const homeOf: Record<string, string> = { steering: 'home', notifications: 'connect', data: 'admin', library: 'admin', logs: 'admin' };
+  for (const n of nav) if (!placed.has(n.key)) (headings.find((h) => h.id === (homeOf[n.group] ?? n.group)) ?? headings[headings.length - 1]!).children.push(n.key);
+  return { headings };
 }
 
 const isSub = (c: string | NavSub): c is NavSub => typeof c === 'object' && c !== null;
@@ -94,11 +149,29 @@ export function resolveLayout(saved: unknown, nav: readonly NavItem[] = NAV_SIDE
   addLibrary(out, nav, used);
   for (const n of nav) {
     if (used.has(n.key)) continue;
+    // 12340: a layout saved before the steering committee entry existed holds PMO without it; the committee sits
+    // immediately above PMO there too, not appended below it. A layout that already places the committee is left alone.
+    if (n.key === 'steering_committee' && insertBeforeKey(out, 'pmo', n.key)) continue;
     const target = findHeading({ headings: out }, n.group) ?? findHeading({ headings: out }, OTHER_ID) ?? (out.push(otherHeading()), out[out.length - 1]!);
     target.children.push(n.key);
   }
-  moveDismantle(out);
-  return { headings: out };
+  // A saved 'dismantle' screen key is dropped above as unknown: Dismantle is a Site Hub sub-menu inside Projects, not a screen of the side menu.
+  applyHierarchy(out, nav);
+  // Screens parked in Other only until their hierarchy heading existed leave it empty: no empty Other heading.
+  return { headings: out.filter((h) => h.id !== OTHER_ID || h.children.length > 0) };
+}
+
+/** Inserts a missing screen immediately before another screen wherever the saved layout holds that screen (main or sub-heading). */
+function insertBeforeKey(out: NavHead[], before: string, key: string): boolean {
+  for (const h of out) {
+    const i = h.children.indexOf(before);
+    if (i >= 0) { h.children.splice(i, 0, key); return true; }
+    for (const c of h.children) if (isSub(c)) {
+      const j = c.children.indexOf(before);
+      if (j >= 0) { c.children.splice(j, 0, key); return true; }
+    }
+  }
+  return false;
 }
 
 /**
@@ -117,23 +190,34 @@ function addLibrary(out: NavHead[], nav: readonly NavItem[], used: Set<string>) 
 }
 
 /**
- * Dismantle lives only under "Registers & Logs" (owner request 2026-11-22). A layout saved before that has it in the heading of the Site Register (the one that holds
- * 'sites'): the key moves to the end of the registers heading (id 'registers', else the heading that holds 'procurement', else "Other"). Nothing else is touched.
+ * The menu hierarchy applied to a saved layout: headings the layout predates (Steering Committee, Connect,
+ * Notifications, AI/Ask) are inserted in default order and their screens moved into them; screens whose default
+ * heading changed with the hierarchy (PMO entry and request hubs to PMO, Plan/portfolios to Projects)
+ * move to it; pinned screens (steering_committee, assignment_hub) always land in their heading. Dismantle is
+ * not a screen key at all: it is a Site Hub sub-menu inside Projects, so a saved 'dismantle' key is dropped.
+ * A layout that already carries the new headings is left as its owner arranged it, pinned screens excepted.
  */
-function moveDismantle(out: NavHead[]) {
-  const holds = (c: string | NavSub, k: string) => (isSub(c) ? c.children.includes(k) : c === k);
-  const withSites = out.find((h) => h.children.some((c) => holds(c, 'sites')));
-  if (!withSites) return;
-  const lists: string[][] = [withSites.children.filter((c): c is string => !isSub(c)), ...withSites.children.filter(isSub).map((s) => s.children)];
-  const src = lists.find((l) => l.includes('dismantle'));
-  if (!src) return;
-  const target = out.find((h) => h.id === 'registers') ?? out.find((h) => h.children.some((c) => holds(c, 'procurement'))) ?? out.find((h) => h.id === OTHER_ID) ?? (out.push(otherHeading()), out[out.length - 1]!);
-  if (target === withSites) return; // the registers heading also holds the sites (a hand-made layout): nothing to move
-  const inTarget = target.children.some((c) => holds(c, 'dismantle'));
-  const i = withSites.children.indexOf('dismantle');
-  if (i >= 0) withSites.children.splice(i, 1);
-  else for (const c of withSites.children) if (isSub(c) && c.children.includes('dismantle')) c.children = c.children.filter((k) => k !== 'dismantle');
-  if (!inTarget) target.children.push('dismantle');
+const HIERARCHY_MOVES: Record<string, string[]> = {
+  steering: ['steering_committee'],
+  registers: ['pmo', 'inbox', 'approvals', 'workload', 'capacity', 'pmo_allocation', 'assignment_hub'],
+  site_register: ['portfolios', 'daily_plan', 'dismantle'],
+  connect: ['messages', 'mail'],
+  notifications: ['announcements'],
+  ai: ['ask', 'ai'],
+};
+function applyHierarchy(out: NavHead[], nav: readonly NavItem[]) {
+  const known = new Set(nav.map((n) => n.key));
+  const legacy = out.some((h) => h.id === 'registers') && out.some((h) => h.id === 'work') && !out.some((h) => ['steering', 'connect', 'notifications', 'ai'].includes(h.id));
+  if (legacy) {
+    for (const g of DEFAULT_GROUPS) {
+      if (out.some((h) => h.id === g)) continue;
+      const at = DEFAULT_GROUPS.slice(0, DEFAULT_GROUPS.indexOf(g)).reduce((last, id, i) => (out.some((h) => h.id === id) ? i : last), -1);
+      const pos = at < 0 ? 0 : out.findIndex((h) => h.id === DEFAULT_GROUPS[at]) + 1;
+      out.splice(pos, 0, { id: g, name_en: groupName(g, en), name_ar: groupName(g, ar), icon: null, children: [] });
+    }
+    for (const [group, keys] of Object.entries(HIERARCHY_MOVES)) for (const k of keys) if (known.has(k)) moveKeyTo(out, k, group);
+  }
+  for (const [key, group] of Object.entries(PINNED_GROUP)) if (known.has(key)) moveKeyTo(out, key, group);
 }
 
 const otherHeading = (): NavHead => ({ id: OTHER_ID, name_en: en.navEdit.other, name_ar: ar.navEdit.other, icon: null, children: [] });

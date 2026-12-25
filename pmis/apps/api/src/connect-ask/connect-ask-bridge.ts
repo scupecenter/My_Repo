@@ -17,7 +17,7 @@ export interface AskBridgeResult {
   id?: string;
 }
 
-export type AskBridgeFn = (auth: AuthContext, body: { thread_id: string; question: string }) => Promise<AskBridgeResult>;
+export type AskBridgeFn = (auth: AuthContext, body: { thread_id: string; question: string; project_id?: string; portfolio_id?: string }) => Promise<AskBridgeResult>;
 
 /** The one Ask question cap, end to end (Ask settings max_question_chars, at most 2000). */
 const ASK_BRIDGE_MAX_QUESTION = 2000;
@@ -27,13 +27,15 @@ export async function callAskBridge(
   auth: AuthContext,
   threadId: string,
   question: string,
+  projectId?: string,
+  portfolioId?: string,
 ): Promise<AskBridgeResult> {
   if (!threadId) return { written: false, reason: 'bridge_unavailable' };
   if (question.length > ASK_BRIDGE_MAX_QUESTION) return { written: false, reason: 'question_too_long_for_bridge' };
   try {
     const fn = await load();
     if (!fn) return { written: false, reason: 'ai_engine_not_merged' };
-    const r = await fn(auth, { thread_id: threadId, question });
+    const r = await fn(auth, { thread_id: threadId, question, ...(projectId ? { project_id: projectId } : {}), ...(portfolioId ? { portfolio_id: portfolioId } : {}) });
     if (!r || typeof r.written !== 'boolean') return { written: false, reason: 'bridge_unavailable' };
     return r.written ? { written: true, ...(r.id ? { id: r.id } : {}) } : { written: false, reason: r.reason ?? 'bridge_unavailable' };
   } catch {

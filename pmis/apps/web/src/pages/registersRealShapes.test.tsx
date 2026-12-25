@@ -9,7 +9,7 @@ import { cellLevel, levelCode, levelKind, positionKind, usedLevels } from '@/lib
 import { hasExpiry, patchData, sectionsFor, validateRecord, visibleData } from '@/lib/registerForms';
 import { recId, REGISTER_DEFS } from '@/mocks/registersData';
 import { server } from '@/mocks/server';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { MatrixPage } from './Matrix';
 import { RegisterPage } from './Register';
 
@@ -260,7 +260,7 @@ describe('Dismantle register (migration 0021): CW / TE parts and the server rule
     await u.click(await screen.findByTestId('register-new'));
     await u.type(await screen.findByTestId('reg-site-search'), 'WM103');
     await u.click(await screen.findByTestId('reg-site-opt-WM103'));
-    await u.selectOptions(screen.getByTestId('reg-record-type'), 'cw');
+    await pickSelect(u, screen.getByTestId('reg-record-type'), 'cw');
     await u.type(screen.getByTestId('reg-field-rfd_date'), '2026-09-01');
     await u.click(screen.getByTestId('reg-save'));
     expect(await screen.findByTestId('reg-error-work_end_date')).toHaveTextContent('The work end is before the work start.');

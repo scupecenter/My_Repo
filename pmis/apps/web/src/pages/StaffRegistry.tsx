@@ -6,6 +6,7 @@ import { ApiError } from '@/api/client';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { Select } from '@/components/ui/Select';
 
 const REGIONS = ['Tripoli', 'Middle', 'WM', 'Zawia', 'Benghazi', 'GM', 'Sebha', 'All'] as const;
 const TEAMS = ['cw', 'te', 'both', 'none'] as const;
@@ -45,19 +46,19 @@ export function StaffRegistry() {
       <form onSubmit={search} className="flex flex-wrap items-center gap-2">
         <input className="input w-64" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('sreg.q_hint')} aria-label={t('sreg.q')} data-testid="sreg-q" />
         <button type="submit" className="btn" data-testid="sreg-search"><Search size={16} aria-hidden /> {t('sreg.search')}</button>
-        <select className="input w-auto" value={team} onChange={pick(setTeam)} aria-label={t('card.team')} data-testid="sreg-team">
+        <Select className="input w-auto" value={team} onChange={pick(setTeam)} aria-label={t('card.team')} data-testid="sreg-team">
           <option value="">{t('sreg.all_teams')}</option>
           {TEAMS.map((x) => <option key={x} value={x}>{t(`team.${x}`)}</option>)}
-        </select>
-        <select className="input w-auto" value={region} onChange={pick(setRegion)} aria-label={t('card.region')} data-testid="sreg-region">
+        </Select>
+        <Select className="input w-auto" value={region} onChange={pick(setRegion)} aria-label={t('card.region')} data-testid="sreg-region">
           <option value="">{t('sreg.all_regions')}</option>
           {REGIONS.map((x) => <option key={x} value={x}>{x}</option>)}
-        </select>
-        <select className="input w-auto" value={status} onChange={pick(setStatus)} aria-label={t('sreg.status')} data-testid="sreg-status">
+        </Select>
+        <Select className="input w-auto" value={status} onChange={pick(setStatus)} aria-label={t('sreg.status')} data-testid="sreg-status">
           <option value="">{t('sreg.all_statuses')}</option>
           <option value="active">{t('sreg.active')}</option>
           <option value="inactive">{t('sreg.inactive')}</option>
-        </select>
+        </Select>
         <button type="button" className="btn ms-auto" onClick={() => setImportOpen(true)} data-testid="sreg-import"><Upload size={16} aria-hidden /> {t('sreg.import')}</button>
         <button type="button" className="btn" disabled={selected.length === 0} onClick={() => setBulkOpen(true)} data-testid="sreg-bulk">{t('sreg.bulk_deactivate', { count: selected.length })}</button>
         <button type="button" className="btn" onClick={() => setAddOpen(true)} data-testid="sreg-add"><Plus size={16} aria-hidden /> {t('sreg.add')}</button>
@@ -65,6 +66,7 @@ export function StaffRegistry() {
       <p className="text-sm text-mute" data-testid="sreg-count">{t('sreg.count', { count: page.total ?? items.length })}</p>
       <div className="overflow-x-auto rounded border border-line">
         <table className="w-full text-sm" data-testid="sreg-table">
+          <caption className="sr-only">{t('peopleAdmin.tab_registry')}</caption>
           <thead><tr className="border-b border-line bg-surface-2">
             <th className="px-2 py-1"><span className="sr-only">{t('sreg.select')}</span></th>
             <th className="px-2 py-1 text-start font-semibold">{t('sreg.col_id')}</th>
@@ -147,10 +149,10 @@ function StaffForm({ open, onClose, row, onDone }: { open: boolean; onClose: () 
         {inp('email', 'sreg-f-email', t('card.email'))}
         {inp('phone', 'sreg-f-phone', t('card.phone'))}
         <label className="block text-sm font-semibold">{t('card.team')}
-          <select className="input mt-1 w-full" value={f.team} onChange={set('team')} disabled={busy} data-testid="sreg-f-team">{TEAMS.map((x) => <option key={x} value={x}>{t(`team.${x}`)}</option>)}</select>
+          <Select className="input mt-1 w-full" value={f.team} onChange={set('team')} disabled={busy} data-testid="sreg-f-team">{TEAMS.map((x) => <option key={x} value={x}>{t(`team.${x}`)}</option>)}</Select>
         </label>
         <label className="block text-sm font-semibold">{t('card.region')}
-          <select className="input mt-1 w-full" value={f.region} onChange={set('region')} disabled={busy} data-testid="sreg-f-region">{REGIONS.map((x) => <option key={x} value={x}>{x}</option>)}</select>
+          <Select className="input mt-1 w-full" value={f.region} onChange={set('region')} disabled={busy} data-testid="sreg-f-region">{REGIONS.map((x) => <option key={x} value={x}>{x}</option>)}</Select>
         </label>
       </div>
     </FormDialog>

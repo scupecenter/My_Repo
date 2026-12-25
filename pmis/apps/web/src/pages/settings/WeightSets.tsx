@@ -1,4 +1,5 @@
 import { RuleVersionsTable } from "./RuleVersionsTable";
+import { fieldAria } from '@/lib/fields';
 import { Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -25,6 +26,7 @@ import { MeasureRuleEditor } from "./MeasureRuleEditor";
 import { ruleErrors } from "@/lib/measureRule";
 import { diffWeightSets } from "@/lib/weightDiff";
 import { LoadingSkeleton } from '@/components/States';
+import { Select } from '@/components/ui/Select';
 
 const CODES: WeightSetCode[] = [
   "project_status",
@@ -94,7 +96,7 @@ function Preview({ id, onClose }: { id: string; onClose: () => void }) {
             </span>
           </p>
           {p.errors.length > 0 && (
-            <ul role="alert" className="text-lateInk">
+            <ul role="alert" id="weights-preview-errors" className="text-lateInk">
               {p.errors.map((e) => (
                 <li
                   key={e.path}
@@ -196,7 +198,7 @@ function Publish({
           data-testid="weights-publish-date"
           value={date}
           onChange={(e) => setDate(e.target.value)}
-        />
+         {...fieldAria(errs, '/effective_date')}/>
       </label>
       <span className="text-xs text-mute">{t("slaSet.tz_note")}</span>
       <FieldErr errs={errs} path="/effective_date" />
@@ -204,6 +206,7 @@ function Publish({
       {list.filter((e) => e.path !== "/effective_date").length > 0 && (
         <ul
           role="alert"
+          id="weights-publish-errors"
           className="text-xs text-lateInk"
           data-testid="weights-publish-errors"
         >
@@ -367,6 +370,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
       {top && (
         <p
           role="alert"
+          id={`weights-error-${set.code}`}
           className="text-sm font-semibold text-lateInk"
           data-testid={`weights-error-${set.code}`}
         >
@@ -411,7 +415,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                       step={0.001}
                       className="input w-24"
                       aria-label={t("wtSet.weight")}
-                      aria-invalid={!okWeight(a.weight)}
+                      aria-invalid={!okWeight(a.weight) || !!top} aria-describedby={top ? `weights-error-${set.code}` : undefined}
                       data-testid={`weights-weight-${a.code}`}
                       value={Number.isNaN(a.weight) ? "" : a.weight}
                       onChange={(e) =>
@@ -482,7 +486,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                             step={0.001}
                             className="input w-24"
                             aria-label={t("wtSet.weight")}
-                            aria-invalid={!okWeight(it.weight)}
+                            aria-invalid={!okWeight(it.weight) || !!bad} aria-describedby={bad ? `weights-error-${set.code}-${a.code}` : undefined}
                             data-testid={`weights-item-weight-${it.code}`}
                             value={Number.isNaN(it.weight) ? "" : it.weight}
                             onChange={(e) =>
@@ -539,6 +543,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                   {bad && (
                     <p
                       role="alert"
+                      id={`weights-error-${set.code}-${a.code}`}
                       className="text-xs text-lateInk"
                       data-testid={`weights-error-${set.code}-${a.code}`}
                     >
@@ -623,7 +628,7 @@ export function WeightSets() {
     <div className="space-y-4" data-testid="page-weights">
       <section className="card space-y-2 p-4">
         <div className="flex flex-wrap items-center gap-2">
-          <select
+          <Select
             className="input w-auto"
             aria-label={t("wtSet.set")}
             data-testid="weights-code"
@@ -638,7 +643,7 @@ export function WeightSets() {
                 {t(`rules.set_${c}`)}
               </option>
             ))}
-          </select>
+          </Select>
           <span className="me-auto" />
           {draft ? (
             <button
@@ -729,7 +734,7 @@ export function WeightSets() {
         >
           <label className="block text-sm font-semibold">
             {t("wtSet.base")}
-            <select
+            <Select
               className="input mt-1 font-normal"
               data-testid="weights-base"
               value={base}
@@ -743,7 +748,7 @@ export function WeightSets() {
                     v{w.version} · {w.effective_from}
                   </option>
                 ))}
-            </select>
+            </Select>
           </label>
         </FormDialog>
       )}

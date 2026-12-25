@@ -8,7 +8,7 @@ import { JobRunsService } from './job-runs.service';
 import { DashboardExtrasService } from '../dashboard/dashboard-extras.service';
 import { AutomationFlowsService } from './automation-flows.service';
 import { jobHour, onJobHoursChange } from '../common/job-hours';
-import { jobEnabled } from './job-gate';
+import { gated, jobEnabled } from './job-gate';
 import { AiService } from '../ai/ai.service';
 import { redactText } from '../ai/ai.client';
 
@@ -44,6 +44,7 @@ export interface DailyJobResult {
   noGrantNotices?: number;
   /** 0360 (A3): expiry radar notices (in-app only) written by this run */
   expiryNotices?: number;
+  assignmentLifecycleNotices?: number;
   /** 0362 (A9): approval digest notices written by this run */
   approvalDigests?: number;
   templateNotices?: number;
@@ -58,6 +59,9 @@ export interface DailyJobResult {
   /** 9734: expired ask sessions deleted by the daily ask-memory sweep (ITEM-ASK-MEMORY) */
   aiAskMemoryDeleted?: number;
   aiVisualExpired?: number;
+  /** 12644 (ARCH46-44): notifications archived / purged by the unified retention tick (setting notifications.retention) */
+  notificationsArchived?: number;
+  notificationsPurged?: number;
   /** 9735: index chunks the daily tombstone sweep removed because their source vanished */
   semanticTombstoned?: number;
 }
@@ -191,6 +195,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (noGrants > 0) result.noGrantNotices = noGrants;
         const expiring = await this.expiryRadar();
         if (expiring > 0) result.expiryNotices = expiring;
+        const assignmentLifecycle = await this.fieldAssignmentLifecycle();
+        if (assignmentLifecycle > 0) result.assignmentLifecycleNotices = assignmentLifecycle;
         const changed = await this.templateChanges();
         if (changed > 0) result.templateNotices = changed;
         const overdue = await this.checklistOverdue();
@@ -207,6 +213,9 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (visual > 0) result.aiVisualExpired = visual;
         const tombstoned = await this.semanticTombstones();
         if (tombstoned > 0) result.semanticTombstoned = tombstoned;
+        const retention = await this.notificationsRetention();
+        if (retention.archived > 0) result.notificationsArchived = retention.archived;
+        if (retention.purged > 0) result.notificationsPurged = retention.purged;
       }
       this.lastRun = { at: new Date(), result };
       await this.runs.finish(run, result ? 'ok' : 'skipped', result ? result.slaApplied + result.reminders + (result.snapshots ?? 0) + (result.contractorAlerts ?? 0) + (result.calendarReset ?? 0) : null, null,
@@ -263,6 +272,34 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     // OFF, so this costs one gate read until an admin activates it.
     const sales = await this.salesReadinessTick();
     if (sales > 0) result.salesReadiness = sales;
+    // 99984: approval escalation on the hourly step, independent of the
+    // notification_policy switch; its own registry row (approval_escalation)
+    // is seeded OFF and activates only through its test and prerequisites.
+    const approvalEscalation = await this.approvalEscalationTick();
+    if (approvalEscalation > 0) result.approvalEscalation = approvalEscalation;
+    // 12340: steering committee automation (voting/ack deadlines, reminders,
+    // undecided re-present/escalation, safe effect retry) on the hourly step,
+    // independent of the notification_policy switch; its own registry row
+    // (steering_committee, seeded ON) is the admin switch. Never approves.
+    const steering = await this.steeringCommitteeTick();
+    if (steering > 0) result.steeringCommittee = steering;
+    // 9919: absence approval delegation (expiry notices once, backfill of
+    // absences recorded before the switch/delegate existed) on the hourly
+    // step; its own registry row (absence_delegation) is the admin switch.
+    const absenceDelegation = await this.absenceDelegationTick();
+    if (absenceDelegation > 0) result.absenceDelegation = absenceDelegation;
+    // 4298 (architecture item 17): the automation event bus drain on the
+    // hourly step, independent of the notification_policy switch; its own
+    // registry row (automation_event_bus) is seeded OFF, so this costs one
+    // gate read until an admin activates the tick and the orchestration
+    // switches. Ordered, deduped, dead-letter visible (4297 + 4298).
+    const bus = await this.automationEventBusTick();
+    if (bus > 0) result.automationEventBus = bus;
+    // 99958 (OPS-03/OPS-02): saga due retries, stale compensations and
+    // overdue conflict reviews on the hourly step; its own registry row
+    // (automation_reliability) is seeded OFF, the activation lock.
+    const reliability = await this.automationReliabilityTick();
+    if (reliability > 0) result.automationReliability = reliability;
     return result;
   }
 
@@ -339,6 +376,128 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     if (n === null) {
       this.log.warn('sales readiness tick failed');
       await this.syslog.write('error', 'sales readiness tick failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** One approval-escalation pass on its own: the same gated pass the
+   * hourly step runs (policyStep), so the registry row OFF is a no-op and
+   * an activated row runs the tick once. The timer still reaches it only
+   * through runPolicyTick; this door lets a caller prove this one loop
+   * without running every other hourly loop over the whole database.
+   * Never throws; returns the notices written. */
+  runApprovalEscalationTick(): Promise<number> {
+    return this.approvalEscalationTick();
+  }
+
+  /** 99984: one pass of the approval-escalation tick (9920) through the
+   * central hourly step; the approval_escalation registry switch is seeded
+   * OFF (fail-closed) and the single-operation lock keeps replicated
+   * workers to one pass. Never throws. */
+  private async approvalEscalationTick(): Promise<number> {
+    let n: number | null = 0;
+    const ran = await gated(this.db, 'approval_escalation', async () => {
+      n = await this.runs.run('approval_escalation', async (tx) => {
+        const r = await tx.$queryRaw<{ n: number }[]>`SELECT approval_escalation_tick() AS n`;
+        return Number(r[0]?.n ?? 0);
+      });
+    }, (code) => this.jobEnabled(code));
+    if (!ran) return 0;
+    if (n === null) {
+      this.log.warn('approval escalation tick failed');
+      await this.syslog.write('error', 'approval escalation tick failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 12340: one pass of the steering committee automation tick. The SQL door
+   *  reads every deadline from the frozen settings snapshot, dedupes notices,
+   *  re-presents or escalates undecided rounds and retries failed effects
+   *  safely; silence never becomes an approval. Never throws. */
+  private async steeringCommitteeTick(): Promise<number> {
+    let n: number | null = 0;
+    // Architecture item 18: one pass per code across replicated workers —
+    // the single-operation advisory lock wraps the whole pass; the loser
+    // skips this tick. The registry check stays the signed-context one.
+    const ran = await gated(this.db, 'steering_committee', async () => {
+      n = await this.runs.run('steering_committee', async (tx) => {
+      const r = await tx.$queryRaw<{ t: Record<string, unknown> }[]>`SELECT steering_automation_run() AS t`;
+      const t = r[0]?.t ?? {};
+      const follow = (t.follow_up ?? {}) as Record<string, number>;
+        return Number(t.auto_triaged ?? 0) + Number(t.auto_returned ?? 0)
+          + Object.values(follow).reduce((x, y) => x + Number(y), 0);
+      });
+    }, (code) => this.jobEnabled(code));
+    if (!ran) return 0;
+    if (n === null) {
+      this.log.warn('steering committee tick failed');
+      await this.syslog.write('error', 'steering committee tick failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 9919: one pass of the absence approval-delegation tick. The SQL door
+   *  notifies expiry once and backfills; it never widens a delegation.
+   *  Never throws; a failure is logged and leaves the other steps alone. */
+  private async absenceDelegationTick(): Promise<number> {
+    let n: number | null = 0;
+    const ran = await gated(this.db, 'absence_delegation', async () => {
+      n = await this.runs.run('absence_delegation', async (tx) => {
+        const r = await tx.$queryRaw<{ t: Record<string, number> }[]>`SELECT absence_delegation_tick() AS t`;
+        return Object.values(r[0]?.t ?? {}).reduce((x, y) => x + Number(y), 0);
+      });
+    }, (code) => this.jobEnabled(code));
+    if (!ran) return 0;
+    if (n === null) {
+      this.log.warn('absence delegation tick failed');
+      await this.syslog.write('error', 'absence delegation tick failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 4298 (architecture item 17): one hourly drain of the automation event
+   *  bus — seq order, head-of-line per subject, canonical dedupe, retry and
+   *  dead-letter from the admin orchestration settings (4297). Seeded OFF
+   *  (automation_event_bus registry row + orchestration switches); the
+   *  single-operation lock (item 18) keeps replicated workers to one pass.
+   *  Never throws; a failure is logged and leaves the other steps alone. */
+  private async automationEventBusTick(): Promise<number> {
+    let n: number | null = 0;
+    const ran = await gated(this.db, 'automation_event_bus', async () => {
+      n = await this.runs.run('automation_event_bus', async (tx) => {
+        const r = await tx.$queryRaw<{ j: { done?: number; dead?: number } }[]>`SELECT automation_outbox_drain() AS j`;
+        return Number(r[0]?.j?.done ?? 0) + Number(r[0]?.j?.dead ?? 0);
+      });
+    }, (code) => this.jobEnabled(code));
+    if (!ran) return 0;
+    if (n === null) {
+      this.log.warn('automation event bus tick failed');
+      await this.syslog.write('error', 'automation event bus tick failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 99958 (OPS-01..05): one hourly reliability tick (due saga retries,
+   * stale compensations, overdue conflict reviews; alerts only, the
+   * ledger doors own every state change). Seeded OFF. Never throws. */
+  private async automationReliabilityTick(): Promise<number> {
+    let n: number | null = 0;
+    const ran = await gated(this.db, 'automation_reliability', async () => {
+      n = await this.runs.run('automation_reliability', async (tx) => {
+        const r = await tx.$queryRaw<{ j: { due_retries?: number; stale_compensations?: number; overdue_reviews?: number } }[]>`SELECT automation_reliability_tick() AS j`;
+        const j = r[0]?.j ?? {};
+        return Number(j.due_retries ?? 0) + Number(j.stale_compensations ?? 0) + Number(j.overdue_reviews ?? 0);
+      });
+    }, (code) => this.jobEnabled(code));
+    if (!ran) return 0;
+    if (n === null) {
+      this.log.warn('automation reliability tick failed');
+      await this.syslog.write('error', 'automation reliability tick failed', {});
       return 0;
     }
     return n;
@@ -539,8 +698,11 @@ Open the app or reply to this email to answer.
    * fires them one by one (the database claims each fire row, so a second run adds nothing), then one PM draft per pm action of a rule that fired.
    * A failure is logged and leaves the other steps alone. */
   private async automationFlows(): Promise<number> {
-    if (!(await this.jobEnabled('automation_flows'))) return 0;
-    const n = await this.runs.run('automation_flows', async (tx) => this.automation.runDaily(tx));
+    let n: number | null = 0;
+    const ran = await gated(this.db, 'automation_flows', async () => {
+      n = await this.runs.run('automation_flows', async (tx) => this.automation.runDaily(tx));
+    }, (code) => this.jobEnabled(code));
+    if (!ran) return 0;
     if (n === null) {
       this.log.warn('automation rules failed');
       await this.syslog.write('error', 'automation rules failed', {});
@@ -585,6 +747,18 @@ Open the app or reply to this email to answer.
     return n;
   }
 
+  /** 999641: field assignment renewal/closure automation (warn period in Settings > field_assignments.lifecycle). */
+  private async fieldAssignmentLifecycle(): Promise<number> {
+    if (!(await this.jobEnabled('field_assignment_lifecycle'))) return 0;
+    const n = await this.runs.run('field_assignment_lifecycle', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT field_assignment_lifecycle_tick() AS n`)[0]?.n ?? 0));
+    if (n === null) {
+      this.log.warn('field assignment lifecycle failed');
+      await this.syslog.write('error', 'field assignment lifecycle failed', {});
+      return 0;
+    }
+    return n;
+  }
+
   /** 1662: the daily retention sweep of the AI per-use audit; rows older than ai.config retention_days are deleted. Idempotent by nature. */
   private async aiRetention(): Promise<number> {
     if (!(await this.jobEnabled('ai_retention'))) return 0;
@@ -595,6 +769,35 @@ Open the app or reply to this email to answer.
       return 0;
     }
     return n;
+  }
+
+  /**
+   * 12644 (ARCH46-44): the unified notifications retention tick, once a day with the daily job.
+   * One policy for every channel (in-app, email, push/mobile, sms, chat are deliveries of the same
+   * notification row): read rows archive after archive_after_days, archived rows purge after
+   * purge_after_days, unread rows are never auto-deleted and legal-hold kinds are exempt; the
+   * database door reads setting notifications.retention itself, audits the counts, and runs only
+   * as the signed notifications_retention job (or a System Admin). Registry code
+   * notifications_retention (Settings > Logs > Scheduler) pauses it like every tick; the setting's
+   * own enabled flag is the second switch. Idempotent: a second run the same day archives and
+   * purges nothing new. Never throws.
+   */
+  private async notificationsRetention(): Promise<{ archived: number; purged: number }> {
+    if (!(await this.jobEnabled('notifications_retention'))) return { archived: 0, purged: 0 };
+    let counts = { archived: 0, purged: 0 };
+    const n = await this.runs.run('notifications_retention', async (tx) => {
+      // ARCH46-44: migration 12644 seeds setting notifications.retention; the door reads it itself
+      // (a deleted setting leaves the tick disabled, never a direct settings-table write here).
+      const r = (await tx.$queryRaw<{ r: { archived?: number; purged?: number } }[]>`SELECT notifications_retention_tick() AS r`)[0]?.r;
+      counts = { archived: Number(r?.archived ?? 0), purged: Number(r?.purged ?? 0) };
+      return counts.archived + counts.purged;
+    });
+    if (n === null) {
+      this.log.warn('notifications retention tick failed');
+      await this.syslog.write('error', 'notifications retention tick failed', {});
+      return { archived: 0, purged: 0 };
+    }
+    return counts;
   }
 
   /** 9734: the daily sweep of expired ask sessions (owner working memory, 24-hour expiry); the turns go with them. Idempotent by nature. */

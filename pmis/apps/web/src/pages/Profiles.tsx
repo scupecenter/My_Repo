@@ -13,6 +13,7 @@ import { useToast } from '@/components/Toast';
 import { Tip } from '@/components/Tip';
 import { profilePreviewOn } from '@/lib/profilePreview';
 import { columnFull, describeGrants, filterRows, grantDiff, grantKey, rowFull, setColumn, setRow, startFrom } from '@/lib/profileGrid';
+import { Select } from '@/components/ui/Select';
 
 const gk = grantKey;
 
@@ -70,9 +71,9 @@ function ProfileForm({ profile, from, onClose }: { profile?: PermissionProfile; 
       <div className="flex flex-wrap items-end gap-2" data-testid="profile-grid-tools">
         <label className="text-sm font-semibold">{t('profiles.grid_search')}<input className="input mt-1 font-normal" data-testid="profile-grid-search" value={search} onChange={(e) => setSearch(e.target.value)} /></label>
         <label className="text-sm font-semibold">{t('profiles.start_from')}
-          <select className="input mt-1 font-normal" data-testid="profile-start-from" value={base} onChange={(e) => setBase(e.target.value)}>
+          <Select className="input mt-1 font-normal" data-testid="profile-start-from" value={base} onChange={(e) => setBase(e.target.value)}>
             <option value="">{t('profiles.start_none')}</option>{(profiles.data ?? []).filter((p) => p.id !== profile?.id).map((p) => <option key={p.id} value={p.id}>{(i18n.language === 'ar' && p.name_ar) || p.name_en}</option>)}
-          </select></label>
+          </Select></label>
         <button type="button" className="btn" data-testid="profile-start-apply" disabled={!base} onClick={() => { const p = (profiles.data ?? []).find((x) => x.id === base); if (p) setOn(startFrom(p.grants ?? [], gridRows)); }}>{t('profiles.start_apply')}</button>
       </div>
       <p className="text-xs text-mute" data-testid="profile-diff" role="status">{diff.added.length || diff.removed.length ? t('profiles.diff', { added: diff.added.length, removed: diff.removed.length }) : t('profiles.diff_none')}</p>
@@ -86,6 +87,7 @@ function ProfileForm({ profile, from, onClose }: { profile?: PermissionProfile; 
       )}
       <div className="card max-h-72 overflow-auto" data-testid="profile-grid" role="region" aria-label={t('profiles.grants')}>
         <table className="w-full text-xs">
+          <caption className="sr-only">{t('profiles.title')}</caption>
           <thead className="sticky top-0 bg-card2 text-mute"><tr><th className="p-1.5 text-start">{t('profiles.module')}</th><th className="p-1.5 text-center font-semibold">{t('profiles.row_all')}</th>{actions.map((a) => <th key={a} className="p-1.5 text-center font-semibold">{t(`profiles.action.${a}`)}<input type="checkbox" className="ms-1" data-testid={`grant-col-${a}`} aria-label={`${t('profiles.col_all')} ${t(`profiles.action.${a}`)}`} checked={columnFull(on, shown, a)} onChange={(e) => setOn((p) => setColumn(p, shown, a, e.target.checked))} /></th>)}</tr></thead>
           <tbody>
             {modules.filter((mod) => shown.some((x) => x.key === mod.key)).map((mod) => (
@@ -124,6 +126,7 @@ export function Profiles() {
         <button className="btn btn-accent" data-testid="profile-new" onClick={() => setDlg('new')}><Plus size={16} />{t('profiles.new')}</button>
       </div>
       <div className="card overflow-x-auto"><table className="w-full text-sm">
+          <caption className="sr-only">{t('profiles.title')}</caption>
         <thead className="border-b border-line bg-card2 text-mute"><tr><th className="p-2 text-start">{t('roles.name')}</th><th className="p-2 text-start">{t('profiles.code')}</th><th className="p-2 text-start">{t('profiles.grants')}</th><th className="p-2 text-start">{t('profiles.assignments')}</th><th className="p-2 text-start">{t('users.status')}</th><th className="p-2" /></tr></thead>
         <tbody data-testid="profiles-list">
           {(list.data ?? []).map((p) => (

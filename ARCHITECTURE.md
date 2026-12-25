@@ -4,6 +4,8 @@ The product is one Enterprise Project Management (EPM) system for telecom projec
 
 The living C4 model is [`pmis/docs/architecture/c4/workspace.dsl`](pmis/docs/architecture/c4/workspace.dsl) (Structurizr), checked continuously in CI against `pmis/tools/quality/structurizr/inventory.json`; see [`pmis/docs/architecture/c4/README.md`](pmis/docs/architecture/c4/README.md). Where this page and the measured inventory disagree, the inventory and the code win and this page is corrected in the same carrier.
 
+Two diagrams, never mixed: [`pmis/docs/architecture/merged-system.md`](pmis/docs/architecture/merged-system.md) is the official diagram of the merged system on `main` only, generated from the C4 export; [`pmis/docs/architecture/full-system.md`](pmis/docs/architecture/full-system.md) shows the whole system merged + unmerged with every component tagged merged or open with its carrier PR. Both, and the foreign-key appendix of [`pmis/docs/reference/relations-map.md`](pmis/docs/reference/relations-map.md) generated from the current migrations, are regenerated automatically by CI on every push to `main` (every merge), which refreshes the merged/open tags and uploads the regenerated files as the `architecture-regenerated` artifact for committing back; pull requests touching architecture inputs fail on drift (`architecture-diagrams` workflow, generator `pmis/tools/quality/architecture/generate-diagrams.mjs`).
+
 ## 1. The system in one picture
 
 ```mermaid
@@ -57,17 +59,21 @@ Rights are not coded in the API. They come from the responsibility matrix (modul
 
 ## 4. Modules of the API
 
-The API modules under `pmis/apps/api/src` are grouped below by area.
+The API modules under `pmis/apps/api/src` are grouped below by area; the table lists every one of the 137 tracked module folders.
 
 | Group | Modules |
 |---|---|
-| Identity and access | `auth`, `users`, `roles`, `permissions`, `matrix`, `access`, `delegations`, `groups`, `departments`, `assignments`, `invitations`, `regions`, `security`, `presence` |
+| Identity and access | `auth`, `sso`, `users`, `roles`, `permissions`, `matrix`, `access`, `delegations`, `groups`, `departments`, `assignments`, `invitations`, `regions`, `security`, `security-completion`, `presence` |
 | Sites and the workflow | `sites`, `site-master`, `workflow`, `sla`, `calendar`, `scenario`, `reassignment`, `qc`, `master-import` |
 | Registers and data | `registers`, `custom-registers`, `custom-fields`, `contractors`, `staff-registry`, `warehouse`, `issues`, `finance-hub`, `data-hub`, `data-quality`, `templates`, `search`, `views`, `kanban` |
-| Documents and media | `documents`, `library`, `media`, `exports` |
+| Documents and media | `document-lifecycle`, `documents`, `library`, `media`, `exports` |
 | Work and collaboration | `daily-plan`, `follow`, `status-updates`, `messages`, `announcements`, `notifications`, `push`, `mail` |
 | Dashboards and insight | `dashboard`, `insights`, `me` |
 | Platform | `settings`, `logs`, `jobs`, `ops`, `config`, `db`, `common` |
+| PMO and governance | `pmo`, `pmo-allocation`, `pmo-baseline`, `pmo-benefits`, `pmo-demand`, `pmo-exports`, `pmo-features`, `pmo-foundation`, `pmo-governance`, `pmo-integration`, `pmo-path`, `pmo-predictive`, `pmo-reports`, `pmo-risk`, `pmo-wbs`, `pmo-wbs21`, `pmo14`, `approvals`, `approvals-engine`, `portfolio-insight`, `portfolios`, `projects`, `steering-committee` |
+| Engines and shared surfaces | `engines`, `engines-hub`, `template-engine`, `entity-locks`, `excel`, `pdf`, `gis`, `maps`, `weather`, `health` |
+| AI, Ask and Connect | `ai`, `ai-design48`, `ai-governance52`, `ai-qal22`, `ask`, `connect-advanced`, `connect-ask`, `connect-mobile`, `integrations`, `erp-sync`, `imports` |
+| Operations and insight | `acceptance`, `advanced-ops`, `attendance`, `automation-ops`, `automation-suite`, `automation-tower`, `bi`, `board-pack`, `capacity`, `comments`, `contract-lifecycle`, `field-forms`, `file-limits`, `intake`, `knowledge`, `knowledge-base`, `labels`, `mailbox`, `meeting-carry`, `meetings`, `perf`, `platform`, `record-templates`, `relations`, `reports`, `rollout-plan`, `sales-readiness`, `schedules`, `time`, `voice`, `wiki` |
 
 Each module has its endpoints in the contract, its tests in `pmis/apps/api/test` and, where it has a screen, its page in `pmis/apps/web/src/pages`.
 
@@ -113,21 +119,21 @@ flowchart TB
 
 The [CI workflow](.github/workflows/ci.yml) covers API typecheck, lint, build and tests on PostgreSQL 16; web typecheck, lint, unit tests, build and Playwright end-to-end; OpenAPI lint; row-level security coverage; and installer script checks. The Changed areas job can skip API or Web on a pull request when its changes do not need those jobs. The [security workflow](.github/workflows/security.yml) scans secrets, code, dependencies and infrastructure.
 
-The checks GitHub requires for `main` are listed in [Contributing](CONTRIBUTING.md#ci). RLS coverage runs independently of those branch requirements. See [`pmis/infra/README.md`](pmis/infra/README.md) and [ADR 0018](pmis/docs/adr/0018-delivery-process.md) for the delivery process.
+The checks GitHub requires for `main` are listed in [Contributing](CONTRIBUTING.md#ci). RLS coverage is one of those required branch checks. See [`pmis/infra/README.md`](pmis/infra/README.md) and [ADR 0018](pmis/docs/adr/0018-delivery-process.md) for the delivery process.
 
 ## 8. Numbers and how to recount them
 
-<!-- architecture-snapshot: {"migrations": 986, "mirrors": 985, "models": 237, "enums": 35, "paths": 1931, "operations": 2432, "apiDirs": 128, "webPages": 448, "apiTests": 811, "webTests": 689} -->
-| Fact | Value on 2026-12-19 | Recount |
+<!-- architecture-snapshot: {"migrations": 1115, "mirrors": 1115, "models": 241, "enums": 35, "paths": 2451, "operations": 3040, "apiDirs": 137, "webPages": 470, "apiTests": 905, "webTests": 739} -->
+| Fact | Value on 2026-12-25 | Recount |
 |---|---|---|
-| Prisma migrations | 986 folders, highest `99990` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
-| SQL mirrors | 985 files, highest `99990` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
-| Prisma models and enums | 237 and 35 | `grep -c '^model ' pmis/apps/api/prisma/schema.prisma` |
-| API paths and operations | 1931 and 2432 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
-| API module folders | 128 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
-| Web pages | 448 entries in `pmis/apps/web/src/pages` | `ls pmis/apps/web/src/pages \| wc -l` |
-| API test files | 811 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
-| Web test files | 689 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
+| Prisma migrations | 1115 folders, highest `999993` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
+| SQL mirrors | 1115 files, highest `999993` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
+| Prisma models and enums | 241 and 35 | `grep -c '^model ' pmis/apps/api/prisma/schema.prisma` |
+| API paths and operations | 2451 and 3040 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
+| API module folders | 137 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
+| Web pages | 470 entries in `pmis/apps/web/src/pages` | `ls pmis/apps/web/src/pages \| wc -l` |
+| API test files | 905 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
+| Web test files | 739 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
 
 These numbers are recounted by the architecture gate
 (`pmis/tools/quality/architecture/check-architecture.mjs`, C4-20261215-02);
@@ -136,6 +142,33 @@ the same pull request, or the gate fails.
 
 The contract version is the `version:` line (line 4) of `pmis/contracts/openapi.yaml`. Each change adds a line to the Versions list inside it; the highest number in that list is the current contract.
 
-## 9. Where to read next
+## 9. Latest audit state (2026-12-25)
+
+**Current state (2026-12-25):** `main` is `3c56e2ce451e` after merge #4441 (main quality-gates repair, merged on 16/16 checks including the required 8/8 on its exact head). Since the 2026-12-24 17:32 EET snapshot, merged pull requests include #4380, #4427, #4058, #4330, #1812, #4406, #4426, #4423, #4431, #4268 (AI/Ask governance: hard `can_execute=false`, single Ask engine, `portfolio_id`), #4272 (ERP union) and #4441. The agreed ledger total is 157 with 0 dropped (Master decisions 582-583): items 150-156 are the governed AI actions system (confirm-to-run and low-risk auto, kill switch off by default, execution only through the independent proposal executor) carried by open #4442; items 157-161 are the five review gap fixes (contractor portal isolation in #4413, capability-registry gate on every Ask door in #4440, server-decided mobile role in #4408, unique-diff fold and host link in #4417, and merge preparation), executed and uploaded in their own carriers with negative tests, not yet proven PASS. Checking, merging and operational acceptance continue separately in parallel; uploaded is not merged, green-main or operationally accepted. `main` head checks measured live on 2026-12-25: 22 runs = 18 success, 0 failure, 1 skipped, 3 pending (Web, API and the mobile iOS build); `main` is not declared green until 0 failure and 0 pending are proven. Branch protection measured live on 2026-12-25: exactly the 8 required contexts, `strict=false`, conversation resolution required, force-push and branch deletion forbidden, and `enforce_admins=false`; `enforce_admins=true` is enabled once only after `main` is proven green, then read back with direct-push refusal proven (items 15/28, carrier #4428). Open carriers include #4442 (governed AI actions), #4440 (capability registry), #4439 (register fold 45/45 and Settings doors), #4412 -> #4413 -> #4415 (contractor/vendor portal stack), #4408 (mobile role companion), #4417 (support centre and updater), #4404 (Project Board), #4405 (governance roles), #4425 (automation engine priority and Cross-Control), #4428 (enforce_admins activation) and #4429 (six-digit migration numbers). Merging continues one carrier at a time on exact-head 8/8 required checks and audit PASS, duplicates close only after the survivor merges and unique diffs are moved with 100% no-loss proof, and #3497 (the `pmis/` to `sham/` rename) merges absolutely last. The canonical Master record remains the source of truth for item ownership and status.
+
+What the audit changed in the picture: Steering Committee is merged on
+`main` above PMO (#4050), with committee decision links reading it (#3980 merged);
+central registers live in the PMO layer as the single source of truth and
+appear inside each project filtered to that project's data and permissions
+(#4068 merged), Site Hub and Dismantle being perspectives on the same source,
+never a second register (#1156 merged); one engine per concern behind
+declared module boundaries, one settings gateway, and one event bus with
+order, dedupe, retry and dead-letter handling (#4068); a single SSO stack
+(Entra/OIDC/SAML/SCIM, #4058) over identity RLS with no permissive read
+policies (#2948); secure payment and a licence bound to the installation
+fingerprint with sealed vendor keys (#4067); security headers,
+empty-default CORS, a production guard and a unified security/audit log
+(#1355); password policy (#3902), session security (#3378) and account
+recovery/lock (#3682) enforced from settings; AI/Ask governance with
+settings-raisable cost caps (#4059, #4056); signed Excel templates and
+webhook replay protection; published worker and backup with restore drill
+(#841), offline install and explicit-failure rollback (#4030), external
+monitoring (#2734), a blocking performance budget with no fixed system
+limit (#1488), declared permission precedence (#3455), and exact-head
+merge gates with generated hot files and reserved migration numbers.
+Since the 2026-12-24 snapshot, register centralization (#4406), UI/UX unification (#4426), What-If scenarios (#4423), SSO/SCIM completion (#4058), Slack unification (#1812) and Push/mail activation (#4330) have also merged on `main`; the section 8 counts were recounted after those merges in #4431. Component-by-component merged/open tags are in
+[`pmis/docs/architecture/full-system.md`](pmis/docs/architecture/full-system.md).
+
+## 10. Where to read next
 
 [`pmis/docs/README.md`](pmis/docs/README.md) is the index of every document folder. New here: read [`pmis/README.md`](pmis/README.md), then [`pmis/HANDOVER.md`](pmis/HANDOVER.md).

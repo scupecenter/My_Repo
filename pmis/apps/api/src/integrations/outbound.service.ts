@@ -1,11 +1,6 @@
-import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from "@nestjs/common";
+import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy, Optional } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client";
 import { createHmac, randomUUID } from "node:crypto";
-import { lookup } from "node:dns/promises";
-import { request as httpsRequest } from "node:https";
-import { isIP, type LookupFunction } from "node:net";
-import type { Readable } from "node:stream";
-import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
 import { decryptSecret, encryptSecret, parseEncKey } from "../common/totp";
@@ -21,305 +16,12 @@ import { AdapterRegistry, createAdapters, CUSTOM_KEY, registerAdaptersIntoCenter
 import { classify, recipientOk, renderMessage, type MessengerChannelKey } from "../notifications/channel-registry";
 import { buildCustomRequest, validateCustomChannel, type CustomChannelDefinition } from "../notifications/custom-channel";
 import { validateSmsConfig, validateSmsSecret } from "../notifications/sms.adapter";
+import { SelfHealingService } from "./self-healing/self-healing.service";
+import { adaptiveBackoffSeconds, permanentFailureKind, selfHealingSettings } from "./self-healing/suppression";
 import { outboundArchiveSchema, outboundChannelKeySchema, outboundChannelSchema, outboundCustomChannelSchema, outboundDestinationSchema, outboundEnabledPutSchema, outboundReasonSchema } from "./outbound.schema";
+import { checkWebhookUrl, requestPinnedHttpsMeta, resolveWebhookUrl, retryAfterOf } from "./pinned-https";
 
 const EVERY_MS = 30_000;
-const TIMEOUT_MS = 10_000;
-
-/** The four bytes of a dotted IPv4 address, or null when the text is not one. */
-function parseIpv4(addr: string): [number, number, number, number] | null {
-  const parts = addr.split(".");
-  if (parts.length !== 4) return null;
-  const bytes: number[] = [];
-  for (const part of parts) {
-    if (!/^(0|[1-9][0-9]{0,2})$/.test(part)) return null;
-    const n = Number(part);
-    if (n > 255) return null;
-    bytes.push(n);
-  }
-  return bytes as [number, number, number, number];
-}
-
-/** True for an IPv4 address a webhook must never reach: loopback, private, link-local, unspecified, multicast, reserved, carrier-grade NAT, benchmarking, documentation, deprecated relay. */
-function isBlockedIpv4([a, b, c]: [number, number, number, number]): boolean {
-  return (
-    a === 0 || a === 10 || a === 127 || a >= 224 ||
-    (a === 100 && b >= 64 && b <= 127) ||
-    (a === 169 && b === 254) ||
-    (a === 172 && b >= 16 && b <= 31) ||
-    (a === 192 && b === 0) ||
-    (a === 192 && b === 88 && c === 99) ||
-    (a === 192 && b === 168) ||
-    (a === 198 && (b === 18 || b === 19)) ||
-    (a === 198 && b === 51 && c === 100) ||
-    (a === 203 && b === 0 && c === 113)
-  );
-}
-
-/** The sixteen bytes of an IPv6 address in any written form (compressed, expanded, hex or dotted embedded IPv4), or null when the text is not one. Zone ids are refused. */
-function parseIpv6(addr: string): number[] | null {
-  let text = addr.toLowerCase();
-  if (text.includes("%")) return null;
-  const lastColon = text.lastIndexOf(":");
-  if (lastColon >= 0 && text.slice(lastColon + 1).includes(".")) {
-    const v4 = parseIpv4(text.slice(lastColon + 1));
-    if (!v4) return null;
-    const hi = ((v4[0] << 8) | v4[1]).toString(16);
-    const lo = ((v4[2] << 8) | v4[3]).toString(16);
-    text = `${text.slice(0, lastColon)}:${hi}:${lo}`;
-  }
-  const halves = text.split("::");
-  if (halves.length > 2) return null;
-  const groups = (part: string): number[] | null => {
-    if (part === "") return [];
-    const out: number[] = [];
-    for (const g of part.split(":")) {
-      if (!/^[0-9a-f]{1,4}$/.test(g)) return null;
-      out.push(Number.parseInt(g, 16));
-    }
-    return out;
-  };
-  const left = groups(halves[0] ?? "");
-  const right = halves.length === 2 ? groups(halves[1] ?? "") : [];
-  if (!left || !right) return null;
-  let all: number[];
-  if (halves.length === 2) {
-    if (left.length + right.length > 7) return null;
-    all = [...left, ...Array.from({ length: 8 - left.length - right.length }, () => 0), ...right];
-  } else {
-    if (left.length !== 8) return null;
-    all = left;
-  }
-  const bytes: number[] = [];
-  for (const g of all) bytes.push(g >> 8, g & 0xff);
-  return bytes;
-}
-
-/**
- * True for an address a webhook must never reach. IPv6 forms that embed an IPv4 address are judged by that
- * address in every written form: v4-mapped (::ffff:7f00:1 as well as ::ffff:127.0.0.1), v4-compatible,
- * NAT64 well-known (64:ff9b::/96) and 6to4 (2002::/16). Anything else must be global unicast (2000::/3)
- * outside the special-purpose ranges inside it; unparseable text fails closed.
- */
-export function isBlockedAddress(addr: string): boolean {
-  const v4 = parseIpv4(addr);
-  if (v4) return isBlockedIpv4(v4);
-  const b = parseIpv6(addr);
-  if (!b) return true;
-  const embedded = b.slice(12) as [number, number, number, number];
-  const head = (n: number) => b.slice(0, n);
-  const is = (prefix: number[]) => prefix.every((v, i) => b[i] === v);
-  if (is([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff])) return isBlockedIpv4(embedded); // v4-mapped
-  if (head(12).every((v) => v === 0)) return isBlockedIpv4(embedded); // v4-compatible, :: and ::1 included
-  if (is([0x00, 0x64, 0xff, 0x9b, 0, 0, 0, 0, 0, 0, 0, 0])) return isBlockedIpv4(embedded); // NAT64 well-known
-  if (is([0x00, 0x64, 0xff, 0x9b, 0x00, 0x01])) return true; // NAT64 local-use
-  if ((b[0]! & 0xe0) !== 0x20) return true; // not global unicast: loopback, unique-local, link-local, multicast, reserved, ...
-  if (is([0x20, 0x01, 0x0d, 0xb8])) return true; // documentation 2001:db8::/32
-  if (is([0x20, 0x01, 0x00, 0x00])) return true; // Teredo 2001::/32
-  if (is([0x20, 0x01, 0x00, 0x02, 0x00, 0x00])) return true; // benchmarking 2001:2::/48
-  if (is([0x20, 0x01, 0x00]) && (b[3]! & 0xf0) === 0x20) return true; // ORCHIDv2 2001:20::/28
-  if (is([0x3f, 0xff]) && (b[2]! & 0xf0) === 0x00) return true; // documentation 3fff::/20
-  if (is([0x20, 0x02])) return isBlockedIpv4(b.slice(2, 6) as [number, number, number, number]); // 6to4 embeds its IPv4 relay/host
-  return false;
-}
-
-export interface PinnedAddress {
-  address: string;
-  family: 4 | 6;
-}
-
-/** A webhook URL resolved once: the connection is pinned to these validated addresses, so a second DNS answer can never steer it elsewhere. */
-export interface ResolvedWebhookUrl {
-  url: URL;
-  host: string;
-  addresses: PinnedAddress[];
-}
-
-/**
- * The URL is https and every address its host resolves to is public. Resolution happens exactly once here;
- * the caller must connect through requestPinnedHttps with the returned addresses (never re-resolve by name),
- * which is what closes the DNS-rebinding window between checking and connecting.
- */
-export async function resolveWebhookUrl(raw: string): Promise<{ target: ResolvedWebhookUrl } | { error: string }> {
-  let u: URL;
-  try {
-    u = new URL(raw);
-  } catch {
-    return { error: "not a URL" };
-  }
-  if (u.protocol !== "https:") return { error: "https only" };
-  if (u.username || u.password) return { error: "no credentials in the URL" };
-  const host = u.hostname.replace(/^\[|\]$/g, "").replace(/\.$/, "");
-  if (!host || host.includes("%")) return { error: "address not allowed" };
-  const literal = isIP(host);
-  if (literal === 4 || literal === 6) {
-    return isBlockedAddress(host)
-      ? { error: "address not allowed" }
-      : { target: { url: u, host, addresses: [{ address: host, family: literal }] } };
-  }
-  if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) return { error: "address not allowed" };
-  let timer: NodeJS.Timeout | undefined;
-  try {
-    const all = await Promise.race([
-      lookup(host, { all: true, verbatim: true }),
-      new Promise<never>((_resolve, reject) => {
-        timer = setTimeout(() => reject(new Error("dns timeout")), TIMEOUT_MS);
-        timer.unref();
-      }),
-    ]);
-    const addresses: PinnedAddress[] = [];
-    for (const a of all) {
-      const family = a.family;
-      if ((family !== 4 && family !== 6) || isIP(a.address) !== family || isBlockedAddress(a.address)) return { error: "address not allowed" };
-      if (!addresses.some((x) => x.address === a.address && x.family === family)) addresses.push({ address: a.address, family });
-    }
-    if (addresses.length === 0) return { error: "address not allowed" };
-    return { target: { url: u, host, addresses } };
-  } catch {
-    return { error: "host not found" };
-  } finally {
-    if (timer) clearTimeout(timer);
-  }
-}
-
-/** The URL is https and every address its host resolves to is public. Returns an error text, or null when it may be called. Save-time check only; delivery resolves again and pins (resolveWebhookUrl). */
-export async function checkWebhookUrl(raw: string): Promise<string | null> {
-  const r = await resolveWebhookUrl(raw);
-  return "error" in r ? r.error : null;
-}
-
-/**
- * A DNS lookup that answers only with the already-validated addresses, whatever name it is asked about.
- * Node's connection code calls this instead of the system resolver, so the socket can only reach an
- * address that passed isBlockedAddress in the same attempt.
- */
-export function pinnedLookup(addresses: readonly PinnedAddress[]) {
-  return (
-    _hostname: string,
-    options: { all?: boolean; family?: number },
-    callback: (err: NodeJS.ErrnoException | null, address?: string | PinnedAddress[], family?: number) => void,
-  ): void => {
-    const usable = options?.family ? addresses.filter((a) => a.family === options.family) : [...addresses];
-    if (usable.length === 0) {
-      const err = new Error("no validated address for this family") as NodeJS.ErrnoException;
-      err.code = "ENOTFOUND";
-      callback(err);
-      return;
-    }
-    if (options?.all) callback(null, usable);
-    else callback(null, usable[0]!.address, usable[0]!.family);
-  };
-}
-
-/**
- * One https request to a resolved webhook URL, connected only to its pinned addresses. The original
- * hostname is preserved for the Host header, TLS SNI and certificate hostname verification; redirects
- * are never followed (a 3xx is returned as the status); no pooled socket is reused (agent: false), so
- * every attempt connects through its own pinned lookup. Resolves with the HTTP status; the response
- * body is discarded. Rejects on connection, TLS or timeout failure.
- */
-export function requestPinnedHttps(
-  target: ResolvedWebhookUrl,
-  opts: { method: string; headers: Record<string, string>; body?: string; timeoutMs?: number },
-): Promise<number> {
-  return pinnedHttps(target, opts, null).then((r) => r.status);
-}
-
-/**
- * The same pinned request, returning the response body instead of discarding it. The body is read
- * as a stream and rejected as soon as it grows past maxResponseBytes (counted after decompression,
- * so a compressed body cannot expand past the cap in memory); nothing is buffered beyond the cap.
- * Redirects are never followed: a 3xx comes back as the status, with its body, for the caller to refuse.
- */
-export function requestPinnedHttpsBody(
-  target: ResolvedWebhookUrl,
-  opts: { method: string; headers: Record<string, string>; body?: string; timeoutMs?: number; maxResponseBytes: number },
-): Promise<{ status: number; body: Buffer }> {
-  return pinnedHttps(target, opts, opts.maxResponseBytes);
-}
-
-function pinnedHttps(
-  target: ResolvedWebhookUrl,
-  opts: { method: string; headers: Record<string, string>; body?: string; timeoutMs?: number },
-  maxResponseBytes: number | null,
-): Promise<{ status: number; body: Buffer }> {
-  const { url: u, host, addresses } = target;
-  const body = opts.body ?? "";
-  const hostHeader = `${isIP(host) === 6 ? `[${host}]` : host}${u.port ? `:${u.port}` : ""}`;
-  return new Promise<{ status: number; body: Buffer }>((resolve, reject) => {
-    let settled = false;
-    const done = (fn: () => void) => {
-      if (!settled) {
-        settled = true;
-        fn();
-      }
-    };
-    const req = httpsRequest(
-      {
-        protocol: "https:",
-        hostname: host,
-        port: u.port ? Number(u.port) : 443,
-        path: `${u.pathname}${u.search}`,
-        method: opts.method,
-        agent: false,
-        servername: isIP(host) ? undefined : host,
-        rejectUnauthorized: true,
-        lookup: pinnedLookup(addresses) as unknown as LookupFunction,
-        signal: AbortSignal.timeout(opts.timeoutMs ?? TIMEOUT_MS),
-        headers: {
-          "user-agent": "sham-outbound/1.0",
-          ...opts.headers,
-          host: hostHeader,
-          ...(opts.body === undefined ? {} : { "content-length": String(Buffer.byteLength(body)) }),
-        },
-      },
-      (res) => {
-        const status = res.statusCode ?? 0;
-        if (maxResponseBytes === null) {
-          res.destroy();
-          done(() => resolve({ status, body: Buffer.alloc(0) }));
-          return;
-        }
-        const fail = (e: Error) => {
-          res.destroy();
-          req.destroy();
-          done(() => reject(e));
-        };
-        const encoding = String(res.headers["content-encoding"] ?? "identity").toLowerCase().trim();
-        if (encoding === "identity" || encoding === "") {
-          const declared = Number(res.headers["content-length"]);
-          if (Number.isFinite(declared) && declared > maxResponseBytes) {
-            fail(new Error(`response body larger than ${maxResponseBytes} bytes`));
-            return;
-          }
-        }
-        let stream: Readable = res;
-        if (encoding === "gzip" || encoding === "x-gzip") stream = res.pipe(createGunzip());
-        else if (encoding === "deflate") stream = res.pipe(createInflate());
-        else if (encoding === "br") stream = res.pipe(createBrotliDecompress());
-        else if (encoding !== "identity" && encoding !== "") {
-          fail(new Error(`unsupported content-encoding: ${encoding}`));
-          return;
-        }
-        const chunks: Buffer[] = [];
-        let total = 0;
-        res.on("error", (e) => done(() => reject(e)));
-        stream.on("data", (chunk: Buffer) => {
-          total += chunk.length;
-          if (total > maxResponseBytes) {
-            fail(new Error(`response body larger than ${maxResponseBytes} bytes`));
-            return;
-          }
-          chunks.push(chunk);
-        });
-        stream.on("error", (e: Error) => done(() => reject(e)));
-        stream.on("end", () => done(() => resolve({ status, body: Buffer.concat(chunks, total) })));
-      },
-    );
-    req.on("error", (e) => done(() => reject(e)));
-    req.end(body);
-  });
-}
 
 /** HMAC-SHA256 over `<timestamp>.<body>`, hex. The receiver recomputes it with the shared secret. */
 export function signPayload(secret: string, timestamp: string, body: string): string {
@@ -349,6 +51,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     private readonly access: AccessService,
     private readonly runs: JobRunsService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    @Optional() private readonly selfHealing?: SelfHealingService,
   ) {
     registerAdaptersIntoCenter(this.adapters);
   }
@@ -510,9 +213,123 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
 
   // ------------------------------------------------------------------ the worker
   /** Sends what is due: the webhooks, then the messenger channels. One job_runs row (`outbound_send`) per run that had something to send. Never throws. */
+  /** Circuit settings for outbound destinations/channels: integrations.global.circuit (99994). */
+  private async circuitCfg(): Promise<Record<string, unknown>> {
+    try {
+      const rows = await this.db.client.$queryRaw<{ v: Record<string, unknown> | null }[]>(
+        Prisma.sql`SELECT value -> 'circuit' AS v FROM settings WHERE key = 'integrations.global'`);
+      return rows[0]?.v ?? {};
+    } catch { return {}; }
+  }
+
+  private async circuitGate(key: string, cfg: Record<string, unknown>): Promise<{ allowed: boolean; retryAfter: number }> {
+    try {
+      const rows = await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext("outbound_send"));
+        return tx.$queryRaw<{ j: { allowed?: boolean; retry_after_seconds?: number } }[]>(
+          Prisma.sql`SELECT integration_circuit_allow(${key}::text, ${JSON.stringify(cfg)}::jsonb) AS j`);
+      });
+      const j = rows[0]?.j ?? {};
+      return { allowed: j.allowed === true, retryAfter: Number(j.retry_after_seconds ?? 60) };
+    } catch { return { allowed: true, retryAfter: 0 }; }
+  }
+
+  private async circuitRecord(key: string, cfg: Record<string, unknown>, ok: boolean, error: string | null): Promise<void> {
+    await this.db.client.$transaction(async (tx) => {
+      await applyContext(tx, jobContext("outbound_send"));
+      await tx.$queryRaw(Prisma.sql`SELECT integration_circuit_record(${key}::text, ${JSON.stringify(cfg)}::jsonb, ${ok}::boolean, ${error}::text) AS j`);
+    }).catch((e) => this.log.warn(`circuit record failed: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`));
+  }
+
+  private async circuitDefer(id: string, retryAfter: number): Promise<void> {
+    await this.db.client.$transaction(async (tx) => {
+      await applyContext(tx, jobContext("outbound_send"));
+      await tx.$queryRaw(Prisma.sql`SELECT integration_circuit_defer('outbound'::text, ${id}::uuid, ${retryAfter}::int) AS j`);
+    }).catch((e) => this.log.warn(`circuit defer failed: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`));
+  }
+
+  /** Adaptive 429/503 defer (AUTO-01): settings-bounded Retry-After/exponential delay. */
+  private async deferAdaptive(id: string, retryAfterSeconds: number | null): Promise<boolean> {
+    try {
+      const rows = await this.db.client.$queryRaw<{ v: Record<string, unknown> | null }[]>(
+        Prisma.sql`SELECT value AS v FROM settings WHERE key = 'integrations.self_healing'`);
+      const cfg = selfHealingSettings(rows[0]?.v ?? {});
+      if (!cfg.enabled || !cfg.adaptive_backoff) return false;
+      const seconds = adaptiveBackoffSeconds(cfg, 1, retryAfterSeconds, id);
+      await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext("outbound_send"));
+        await tx.$queryRaw(Prisma.sql`SELECT outbound_defer_adaptive(${id}::uuid, ${seconds}::int, 'rate_limited'::text) AS j`);
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** One circuit-gated pass over claimed deliveries (99994): gate per key, defer while the circuit is open, send, record the outcome, mark. Shared by the webhook and channel drains so the gate/record/mark order exists once. */
+  private async drainClaimed<D extends { id: string }, R extends { ok: boolean; error?: string | null; http?: number | null; retryAfterSeconds?: number }>(
+    claimed: D[],
+    gateKey: (d: D) => string,
+    send: (d: D) => Promise<R>,
+    mark: (d: D, r: R) => Promise<void>,
+    markFailLabel: string,
+    identityOf?: (d: D) => { channel: string; identity: string },
+  ): Promise<{ sent: number; failed: number }> {
+    const out = { sent: 0, failed: 0 };
+    const cfg = await this.circuitCfg();
+    for (const d of claimed) {
+      const key = gateKey(d);
+      // 03: claim-time suppression check (the enqueue trigger is the first
+      // line; a recipient suppressed after queueing never sends).
+      const ident = identityOf?.(d);
+      if (ident && this.selfHealing
+          && await this.selfHealing.isSuppressed("outbound_send", ident.channel, ident.identity)) {
+        await this.db.client.$transaction(async (tx) => {
+          await applyContext(tx, jobContext("outbound_send"));
+          await tx.$queryRaw(Prisma.sql`SELECT outbound_mark_suppressed(${d.id}::uuid) AS j`);
+        }).catch(() => undefined);
+        out.failed++;
+        continue;
+      }
+      const gate = await this.circuitGate(key, cfg);
+      if (!gate.allowed) { await this.circuitDefer(d.id, gate.retryAfter); continue; }
+      const r = await send(d);
+      // AUTO-01: a 429/503 carrying a provider Retry-After defers by
+      // that bounded delay without burning the attempt. Without a
+      // Retry-After the normal channel backoff and max_attempts apply,
+      // so a persistently failing recipient still ends dead.
+      if (!r.ok && (r.http === 429 || r.http === 503) && r.retryAfterSeconds != null) {
+        const healed = await this.deferAdaptive(d.id, r.retryAfterSeconds);
+        if (healed) { out.failed++; continue; }
+      }
+      // 03: a permanent recipient failure feeds the unified suppression list.
+      if (!r.ok && ident && this.selfHealing) {
+        const kind = permanentFailureKind(ident.channel, r.http ?? null);
+        if (kind) {
+          await this.selfHealing.recordSendFailure("outbound_send", ident.channel, ident.identity,
+            kind, ident.channel, r.error ?? `HTTP ${r.http}`, d.id);
+        }
+      }
+      await this.circuitRecord(key, cfg, r.ok, r.error ?? null);
+      try {
+        await mark(d, r);
+      } catch (e) {
+        this.log.warn(`${markFailLabel}: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`);
+      }
+      if (r.ok) out.sent++;
+      else out.failed++;
+    }
+    return out;
+  }
+
   processQueue(): Promise<{ claimed: number; sent: number; failed: number }> {
     if (this.busy) return this.busy as Promise<{ claimed: number; sent: number; failed: number }>;
     const p = (async () => {
+      // Automated dead-letter requeue (99994), audited + alerted in the door.
+      await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext("outbound_send"));
+        await tx.$queryRaw(Prisma.sql`SELECT outbound_deadletter_auto() AS n`);
+      }).catch((e) => this.log.warn(`dead-letter sweep failed: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`));
       const a = await this.drain();
       const b = await this.drainChannels();
       return { claimed: a.claimed + b.claimed, sent: a.sent + b.sent, failed: a.failed + b.failed };
@@ -540,26 +357,21 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     if (claimed.length === 0) return out;
     out.claimed = claimed.length;
     const run = await this.runs.start("outbound_send");
-    for (const d of claimed) {
-      const r = await this.sendOne(d);
-      try {
-        await this.db.client.$transaction(async (tx) => {
-          await applyContext(tx, jobContext("outbound_send"));
-          // The function returns void: $executeRaw, not $queryRaw (a void column cannot be read back, and the throw rolled the mark back).
-          await tx.$executeRaw(Prisma.sql`SELECT outbound_mark_channel(${d.id}::uuid, ${r.ok}::boolean, ${r.retry}::boolean, ${r.id ?? null}::text, ${r.http ?? null}::int, ${r.error ?? null}::text)`);
-        });
-      } catch (e) {
-        this.log.warn(`channel mark failed: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`);
-      }
-      if (r.ok) out.sent++;
-      else out.failed++;
-    }
+    const drained = await this.drainClaimed(claimed, (d) => `channel:${d.channel}`, (d) => this.sendOne(d), async (d, r) => {
+      await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext("outbound_send"));
+        // The function returns void: $executeRaw, not $queryRaw (a void column cannot be read back, and the throw rolled the mark back).
+        await tx.$executeRaw(Prisma.sql`SELECT outbound_mark_channel(${d.id}::uuid, ${r.ok}::boolean, ${r.retry}::boolean, ${r.id ?? null}::text, ${r.http ?? null}::int, ${r.error ?? null}::text)`);
+      });
+    }, "channel mark failed", (d) => ({ channel: d.channel, identity: d.target }));
+    out.sent = drained.sent;
+    out.failed = drained.failed;
     await this.runs.finish(run, out.failed > 0 && out.sent === 0 ? "failed" : "ok", out.claimed, out.failed > 0 ? `${out.failed} message(s) not delivered` : null, { sent: out.sent, failed: out.failed, kind: "channels" });
     return out;
   }
 
   /** One attempt through the adapter of the channel. Never throws; the key is read here and goes nowhere but the adapter. */
-  private async sendOne(d: { id: string; channel: string; target: string; payload: Record<string, unknown>; provider?: string; sender: string; secret_enc: string | null; templates: Record<string, unknown>; definition?: Record<string, unknown> | null }): Promise<{ ok: boolean; retry: boolean; id?: string; http?: number; error?: string }> {
+  private async sendOne(d: { id: string; channel: string; target: string; payload: Record<string, unknown>; provider?: string; sender: string; secret_enc: string | null; templates: Record<string, unknown>; definition?: Record<string, unknown> | null }): Promise<{ ok: boolean; retry: boolean; id?: string; http?: number; error?: string; retryAfterSeconds?: number }> {
     try {
       if (CUSTOM_KEY.test(d.channel)) return await this.sendCustom(d);
       const adapter = this.adapters[d.channel as MessengerChannelKey];
@@ -581,7 +393,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
   }
 
   /** One attempt through an admin-defined channel: definition from the claim, SSRF resolve+pin like a webhook, secret decrypted here only. Never throws. */
-  private async sendCustom(d: { id: string; channel: string; target: string; payload: Record<string, unknown>; sender: string; secret_enc: string | null; templates: Record<string, unknown>; definition?: Record<string, unknown> | null }): Promise<{ ok: boolean; retry: boolean; id?: string; http?: number; error?: string }> {
+  private async sendCustom(d: { id: string; channel: string; target: string; payload: Record<string, unknown>; sender: string; secret_enc: string | null; templates: Record<string, unknown>; definition?: Record<string, unknown> | null }): Promise<{ ok: boolean; retry: boolean; id?: string; http?: number; error?: string; retryAfterSeconds?: number }> {
     const def = (d.definition ?? {}) as unknown as CustomChannelDefinition;
     const errs = validateCustomChannel(def);
     if (errs.length || def.key !== d.channel) return { ok: false, retry: false, error: "definition not valid" };
@@ -601,9 +413,10 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     }, secret);
     const resolved = await resolveWebhookUrl(req.url);
     if ("error" in resolved) return { ok: false, retry: false, error: resolved.error };
-    const status = await requestPinnedHttps(resolved.target, { method: req.method, headers: req.headers, body: req.body });
-    const c = classify(status);
-    return c.ok ? { ok: true, retry: false, http: status } : { ok: false, retry: c.retry, http: status, error: `HTTP ${status}` };
+    const meta = await requestPinnedHttpsMeta(resolved.target, { method: req.method, headers: req.headers, body: req.body });
+    const c = classify(meta.status);
+    return c.ok ? { ok: true, retry: false, http: meta.status }
+      : { ok: false, retry: c.retry, http: meta.status, error: `HTTP ${meta.status}`, retryAfterSeconds: retryAfterOf(meta.headers) };
   }
 
   private async drain(): Promise<{ claimed: number; sent: number; failed: number }> {
@@ -621,25 +434,22 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     if (claimed.length === 0) return out;
     out.claimed = claimed.length;
     const run = await this.runs.start("outbound_send");
-    for (const d of claimed) {
-      const r = await this.post(d);
-      try {
-        await this.db.client.$transaction(async (tx) => {
-          await applyContext(tx, jobContext("outbound_send"));
-          await tx.$queryRaw(Prisma.sql`SELECT outbound_mark(${d.id}::uuid, ${r.ok}::boolean, ${r.http}::int, ${r.error}::text)`);
-        });
-      } catch (e) {
-        this.log.warn(`outbound mark failed: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`);
-      }
-      if (r.ok) out.sent++;
-      else out.failed++;
-    }
+    const drained = await this.drainClaimed(claimed, (d) => `outbound:${d.destination_id}`, (d) => this.post(d), async (d, r) => {
+      await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext("outbound_send"));
+        await tx.$queryRaw(Prisma.sql`SELECT outbound_mark(${d.id}::uuid, ${r.ok}::boolean, ${r.http}::int, ${r.error}::text)`);
+      });
+    }, "outbound mark failed", (d) => ({
+      channel: d.kind === "chat" ? "chat" : "webhook", identity: d.destination_id,
+    }));
+    out.sent = drained.sent;
+    out.failed = drained.failed;
     await this.runs.finish(run, out.failed > 0 && out.sent === 0 ? "failed" : "ok", out.claimed, out.failed > 0 ? `${out.failed} webhook(s) not delivered` : null, { sent: out.sent, failed: out.failed });
     return out;
   }
 
   /** One attempt. Never throws. The URL is resolved again here and the connection is pinned to the validated addresses (the DNS answer may have changed, and must not change again between check and connect); redirects are not followed. */
-  private async post(d: { destination_id: string; url: string; secret_enc: string; payload: unknown; kind?: string }): Promise<{ ok: boolean; http: number | null; error: string | null }> {
+  private async post(d: { destination_id: string; url: string; secret_enc: string; payload: unknown; kind?: string }): Promise<{ ok: boolean; http: number | null; error: string | null; retryAfterSeconds?: number }> {
     try {
       if (d.kind === "chat") return await this.postChat(d);
       const resolved = await resolveWebhookUrl(d.url);
@@ -648,12 +458,13 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
       const body = JSON.stringify(d.payload);
       const ts = String(Math.floor(Date.now() / 1000));
       const signature = `sha256=${signPayload(secret, ts, body)}`;
-      const status = await requestPinnedHttps(resolved.target, {
+      const meta = await requestPinnedHttpsMeta(resolved.target, {
         method: "POST",
         headers: { "content-type": "application/json", "x-sham-timestamp": ts, "x-sham-signature": signature },
         body,
       });
-      return status >= 200 && status < 300 ? { ok: true, http: status, error: null } : { ok: false, http: status, error: `HTTP ${status}` };
+      return meta.status >= 200 && meta.status < 300 ? { ok: true, http: meta.status, error: null }
+        : { ok: false, http: meta.status, error: `HTTP ${meta.status}`, retryAfterSeconds: retryAfterOf(meta.headers) };
     } catch (e) {
       const timedOut = e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError");
       return { ok: false, http: null, error: timedOut ? "timeout" : "request failed" };
@@ -661,19 +472,20 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
   }
 
   /** Slack or Teams incoming webhook: the message is the in-app notice title only. The URL is the decrypted secret; it is checked again and never logged. */
-  private async postChat(d: { destination_id: string; secret_enc: string; payload: unknown }): Promise<{ ok: boolean; http: number | null; error: string | null }> {
+  private async postChat(d: { destination_id: string; secret_enc: string; payload: unknown }): Promise<{ ok: boolean; http: number | null; error: string | null; retryAfterSeconds?: number }> {
     const url = decryptSecret(this.key(), d.destination_id, d.secret_enc).toString("utf8");
     const problem = chatUrlProblem(url);
     if (problem) return { ok: false, http: null, error: problem };
     const resolved = await resolveWebhookUrl(url);
     if ("error" in resolved) return { ok: false, http: null, error: resolved.error };
     const title = String((d.payload as { title?: unknown } | null)?.title ?? "").slice(0, 300);
-    const status = await requestPinnedHttps(resolved.target, {
+    const meta = await requestPinnedHttpsMeta(resolved.target, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ text: title }),
     });
-    return status >= 200 && status < 300 ? { ok: true, http: status, error: null } : { ok: false, http: status, error: `HTTP ${status}` };
+    return meta.status >= 200 && meta.status < 300 ? { ok: true, http: meta.status, error: null }
+      : { ok: false, http: meta.status, error: `HTTP ${meta.status}`, retryAfterSeconds: retryAfterOf(meta.headers) };
   }
 }
 
@@ -698,4 +510,20 @@ export function maskChatUrl(raw: string): string {
 
 export function isMaskedChatTarget(t: string): boolean {
   return /^https:\/\/[^/\s]+\/\u2026$/.test(t);
+}
+/** "slack", "teams" or "signed" (an HMAC webhook or an email): worked out from the kind and the host, so no column is needed (N-094 format, 0.15.2785+). */
+export function destinationFormat(kind: string, target: string): "signed" | "slack" | "teams" {
+  if (kind !== "chat") return "signed";
+  try {
+    return new URL(target).hostname.toLowerCase() === "hooks.slack.com" ? "slack" : "teams";
+  } catch {
+    return "teams";
+  }
+}
+
+/** Adds `format` to each destination of an overview result. */
+export function withFormat<T extends { [k: string]: unknown }>(j: T): T {
+  const ds = (j as { destinations?: unknown }).destinations;
+  if (!Array.isArray(ds)) return j;
+  return { ...j, destinations: ds.map((d) => (d && typeof d === "object" ? { ...(d as Record<string, unknown>), format: destinationFormat(String((d as { kind?: unknown }).kind ?? ""), String((d as { target?: unknown }).target ?? "")) } : d)) };
 }

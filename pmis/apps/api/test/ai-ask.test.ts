@@ -143,6 +143,41 @@ describe('POST /ai/ask', () => {
     }
   });
 
+  it('ask.features off stops POST /ai/ask too; the daily cap and ask_query audit bind this door (99987)', async () => {
+    if (!askPresent) return;
+    const f = await fixtures();
+    // the answered questions above wrote ask_query rows through this door
+    const rows = await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM system_log WHERE message = 'ask_query' AND at >= date_trunc('day', now())`);
+    expect(rows[0]!.n).toBeGreaterThan(0);
+    await db.query(`UPDATE settings SET value = jsonb_set(value, '{enabled}', 'false'::jsonb) WHERE key = 'ask.features'`);
+    try {
+      const off = await ask(aiUser, { question: 'Anything?', records: [{ kind: 'company', id: f.company.id }] });
+      expect(off.status).toBe(403);
+    } finally {
+      await db.query(`UPDATE settings SET value = $1::jsonb WHERE key = 'ask.features'`, [ASK_ON]);
+    }
+    // daily cap of 1 is already spent by the answers above: the next question is a 429
+    await db.query(`UPDATE settings SET value = jsonb_set(value, '{daily_questions_per_user}', '1'::jsonb) WHERE key = 'ask.features'`);
+    try {
+      const capped = await ask(aiUser, { question: 'One more?', records: [{ kind: 'company', id: f.company.id }] });
+      expect(capped.status).toBe(429);
+    } finally {
+      await db.query(`UPDATE settings SET value = $1::jsonb WHERE key = 'ask.features'`, [ASK_ON]);
+    }
+  });
+
+  it('the ai.config.ask scope_kinds allowlist filters what /ai/ask reads and cites (99987)', async () => {
+    const f = await fixtures();
+    await db.query(`UPDATE settings SET value = value || jsonb_build_object('ask', '{"max_records":0,"max_answer_chars":8000,"allow_unanchored":true,"scope_kinds":["company"],"temperature":0.2,"system_prompt_extra":""}'::jsonb) WHERE key = 'ai.config'`);
+    try {
+      const r = await ask(aiUser, { question: 'Describe these.', records: [{ kind: 'register-record', id: f.regIn }, { kind: 'company', id: f.company.id }] });
+      expect(r.status).toBe(200);
+      expect((r.body as { sources: { entity: string }[] }).sources.map((s) => s.entity)).toEqual(['company']);
+    } finally {
+      await db.query(`UPDATE settings SET value = value - 'ask' WHERE key = 'ai.config'`);
+    }
+  });
+
   it('a switched-off ask feature is refused; a user without the ai right is refused; the body is validated', async () => {
     const f = await fixtures();
     await db.query(`UPDATE settings SET value = jsonb_set(value, '{features,ask}', 'false'::jsonb) WHERE key = 'ai.config'`);
@@ -204,7 +239,7 @@ describe('the one Ask answer path (union with the memory/semantic carrier)', () 
       context: { surface: 'records', screen: `/companies/${company[0]!.id}`, entity: { kind: 'company', id: company[0]!.id } },
       history: [{ role: 'question', text: 'Earlier question' }, { role: 'answer', text: 'Earlier answer' }],
     });
-    expect(r.status).toBe(200);
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
     const body = r.body as { context?: { entity?: { id: string } }; sources?: unknown[] };
     expect(body.context?.entity?.id).toBe(company[0]!.id);
     expect(Array.isArray(body.sources)).toBe(true);
@@ -221,5 +256,74 @@ describe('the one Ask answer path (union with the memory/semantic carrier)', () 
     }
     const bad = await aiUser.api.call('post', '/ask', { question: '' });
     expect(bad.status).toBe(422);
+  });
+});
+
+describe('PMO39 explicit project scope in Ask (two projects, no crossing)', () => {
+  it('a member of project A reads A only; naming project B is refused 403 on both doors', async () => {
+    const stamp = Date.now().toString(36).toUpperCase();
+    const mkProject = async (suffix: string) => {
+      const r = await db.query(
+        `INSERT INTO projects (code, name_en, is_active, status) VALUES ($1, $2, true, 'draft') RETURNING id::text AS id`,
+        [`PMO39${suffix}${stamp}`.slice(0, 30), `PMO39 project ${suffix}`],
+      );
+      return r.rows[0].id as string;
+    };
+    const projectA = await mkProject('A');
+    const projectB = await mkProject('B');
+    await db.query(`INSERT INTO project_members (project_id, user_id) VALUES ($1, $2)`, [projectA, aiUser.user.id]);
+    const siteA = await makeSite(db, regionId, { prefix: 'P39A' });
+    const siteB = await makeSite(db, regionId, { prefix: 'P39B' });
+    await db.query(`UPDATE sites SET project_id = $1 WHERE id = $2`, [projectA, siteA.id]);
+    await db.query(`UPDATE sites SET project_id = $1 WHERE id = $2`, [projectB, siteB.id]);
+    const mkRecord = async (siteId: string) => {
+      const r = await db.query(
+        `INSERT INTO register_records (entity_id, register_key, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, created_by, data)
+         VALUES (gen_random_uuid(), 'issues', $1, $2, false, true, 'approved', 1, 3, 0, $3, '{"title":"PMO39 scope fixture"}'::jsonb) RETURNING id::text AS id`,
+        [siteId, regionId, aiUser.user.id],
+      );
+      return r.rows[0].id as string;
+    };
+    const recA = await mkRecord(siteA.id);
+    const recB = await mkRecord(siteB.id);
+    const f = await fixtures();
+
+    // /ai/ask inside project A: B's anchor and the global company are dropped, A stays.
+    const scoped = await ask(aiUser, {
+      question: 'Describe these records.',
+      records: [
+        { kind: 'register-record', id: recA },
+        { kind: 'register-record', id: recB },
+        { kind: 'company', id: f.company.id },
+      ],
+      context: { surface: 'global', project_id: projectA, selection: [], filters: {} },
+    });
+    expect(scoped.status, JSON.stringify(scoped.body)).toBe(200);
+    const scopedIds = (scoped.body as { sources: { id: string }[] }).sources.map((x) => x.id);
+    expect(scopedIds).toEqual([recA]);
+
+    // Naming project B without membership is refused on both doors.
+    const deniedAi = await ask(aiUser, {
+      question: 'Describe these records.',
+      records: [{ kind: 'register-record', id: recB }],
+      context: { surface: 'global', project_id: projectB, selection: [], filters: {} },
+    });
+    expect(deniedAi.status).toBe(403);
+    if (askPresent) {
+      const deniedAsk = await aiUser.api.call('post', '/ask', {
+        question: 'What is in this project?',
+        records: [{ kind: 'register-record', id: recB }],
+        context: { surface: 'global', project_id: projectB },
+      });
+      expect(deniedAsk.status).toBe(403);
+      const okAsk = await aiUser.api.call('post', '/ask', {
+        question: 'Describe these records.',
+        records: [{ kind: 'register-record', id: recA }, { kind: 'register-record', id: recB }],
+        context: { surface: 'global', project_id: projectA },
+      });
+      expect(okAsk.status).toBe(200);
+      const okIds = ((okAsk.body as { sources?: { id: string }[] }).sources ?? []).map((x) => x.id);
+      expect(okIds).not.toContain(recB);
+    }
   });
 });

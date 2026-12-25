@@ -1,6 +1,6 @@
 # Party type map (LS-5, Settings fix B4, migration 1092)
 
-Status (checked against main 2026-12-04): appears built, 8 of 8 identifiers and paths it names exist in the code.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 the owner, 2026-11-29 12:50: both hard-coded lists of the Settings audit become Settings-managed. This slice: the external party types.
 
@@ -12,7 +12,7 @@ the owner, 2026-11-29 12:50: both hard-coded lists of the Settings audit become 
   audited as `party_type_map_update`. A row is never deleted: a mapping that should not apply is pointed at `other`, the same
   fallback an unmapped type gets. The door normalizes the source with `p4b_norm`, like the engine.
 - The seven party types themselves (`cw_contractor`, `te_vendor`, `grid_power`, `optical_fiber`, `supplier`, `landlord`, `other`) stay code: they
-  drive the Grid power / Optical fiber reads, the order eligibility and the delay attribution. Only labels (through the Company Type list) and
+  drive the Grid Power / Optical Fiber reads, the order eligibility and the delay attribution. Only labels (through the Company Type list) and
   new mappings are editable. Team types are already the Settings list `TeamType` (register field `contractors.team_type`) and the
   internal team types of Settings > Contractors; the `TeamKind` of a site or an order is engine semantics and stays fixed.
 - Screen: Settings > Contractors > Party type map. EN/AR.

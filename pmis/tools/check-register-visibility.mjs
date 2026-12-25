@@ -17,7 +17,10 @@ const READS = /\b(FROM|JOIN)\s+(?:public\.)?(register_records|register_record_[a
 // how a method limits the read, by what it contains
 const LIMITS = [
   ['module_regions', /requireRegions\(/],
-  ['region_filter', /\bis_global\b[^\n]*region_id|region_id\s*=\s*ANY\(|\bregionScope\(|\bregionVisibility\(/],
+  // PMO39: a read tied to one project the caller is a member of (membership probe
+  // in the same unit) is limited at least as tightly as a region limit.
+  ['project_scope', /project_members\b[^\n]*app_actor\(|assertAskProjectScope\(/],
+  ['region_filter', /\bis_global\b[^\n]*region_id|region_id\s*=\s*ANY\(|\bregionScope\(|\bregionVisibility\(|this\.visibility\(/],
   ['rls_helper', /app_region_read\(/],
   ['view_right', /\b(requireView|requireModule|hasRight|can\()\w*/],
 ];
@@ -44,7 +47,7 @@ for (const file of files) {
 }
 
 const key = (r) => `${r.file}#${r.method}`;
-const unlimited = rows.filter((r) => !r.limits.some((l) => l === 'module_regions' || l === 'region_filter' || l === 'rls_helper'));
+const unlimited = rows.filter((r) => !r.limits.some((l) => l === 'module_regions' || l === 'region_filter' || l === 'rls_helper' || l === 'project_scope'));
 const kinds = new Map();
 for (const r of rows) { const k = r.limits.slice().sort().join('+') || 'none'; kinds.set(k, [...(kinds.get(k) ?? []), r]); }
 

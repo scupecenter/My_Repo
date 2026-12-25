@@ -8,18 +8,8 @@ import { FieldError, ProblemException, problems } from '../common/problem';
 import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
 import { DUE_DATE_ESCALATION_DEFAULT, DUE_DATE_LABELS, inQuietHours, overdueAction, type DueDateEscalationPolicy } from '../jobs/due-date-escalation';
-
-/** A body of a settings save: an object; the reason is sent to the database apart from the closed rest. */
-function split(raw: unknown): { reason: string | null; rest: Record<string, unknown> } {
-  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
-    throw problems.validation([{ path: '/', code: 'invalid', message: 'The body is a JSON object.' }]);
-  }
-  const { reason, ...rest } = raw as Record<string, unknown>;
-  if (reason !== undefined && typeof reason !== 'string') {
-    throw problems.validation([{ path: '/reason', code: 'invalid', message: 'The reason is text.' }]);
-  }
-  return { reason: typeof reason === 'string' ? reason : null, rest };
-}
+import { PLC_TELECOM_TEMPLATE } from '../pmo-path/plc-core';
+import { splitSettingsBody as split } from './settings-system.service';
 
 
 /** One reminder source of the expiry radar setting (migration 4731): a switch and its lead times. */
@@ -194,10 +184,119 @@ export class SettingsScreensService {
   }
 
   /** PUT /settings/ui-features (If-Match) */
-  setUiFeatures(ifMatch: string | undefined, raw: unknown): Promise<{ version: number }> {
+  async setUiFeatures(ifMatch: string | undefined, raw: unknown): Promise<{ version: number }> {
     const version = parseIfMatch(ifMatch);
     const { reason, rest } = split(raw);
+    await this.assertSiteHubIdentifiersExist(rest);
+    await this.assertFieldRegisters(rest);
     return this.one(Prisma.sql`SELECT admin_set_ui_features(${JSON.stringify(rest)}::jsonb, ${reason}::text, ${version}::int) AS j`);
+  }
+
+  /**
+   * Site Hub slice 1: a list identifier must name a real thing, not merely match a pattern. The database
+   * validator (migration 12414) checks the shape; here, before the save door, register_key/field_codes are
+   * checked against the one register catalogue (register_definitions/register_fields, active rows), stage_code
+   * against the PLC template stages (#3916) and package_code against live WBS work packages (#3873, through
+   * the definer door of migration 12414 because the application role holds no grant on pmo_wbs_nodes).
+   * An unknown identifier is refused 422 at /sections/site_hub/names, the same path the shape validator uses.
+   */
+  private async assertSiteHubIdentifiersExist(rest: Record<string, unknown>): Promise<void> {
+    const sections = rest.sections as Record<string, unknown> | undefined;
+    const hub = sections?.site_hub as Record<string, unknown> | undefined;
+    const names = Array.isArray(hub?.names) ? (hub.names as Record<string, unknown>[]) : [];
+    const rows = names.filter((n) => n && typeof n === 'object');
+    if (!rows.some((n) => n.register_key !== undefined || n.stage_code !== undefined || n.package_code !== undefined)) return;
+    const errs: FieldError[] = [];
+    const bad = (what: string) => errs.push({ path: '/sections/site_hub/names', code: 'invalid', message: `Site Hub list identifier ${what} does not exist.` });
+    const regKeys = [...new Set(rows.map((n) => n.register_key).filter((v): v is string => typeof v === 'string'))];
+    if (regKeys.length) {
+      const found = await this.db.tx.$queryRaw<{ register_key: string }[]>(Prisma.sql`
+        SELECT register_key FROM register_definitions WHERE register_key = ANY(${regKeys}::text[]) AND is_active`);
+      const known = new Set(found.map((r) => r.register_key));
+      for (const k of regKeys) if (!known.has(k)) bad(`register_key ${k}`);
+      const fieldPairs = rows.flatMap((n) => (typeof n.register_key === 'string' && Array.isArray(n.field_codes)
+        ? n.field_codes.filter((f): f is string => typeof f === 'string').map((f) => ({ reg: n.register_key as string, field: f }))
+        : []));
+      if (fieldPairs.length) {
+        const fields = await this.db.tx.$queryRaw<{ register_key: string; code: string }[]>(Prisma.sql`
+          SELECT register_key, code FROM register_fields
+          WHERE register_key = ANY(${[...new Set(fieldPairs.map((p) => p.reg))]}::text[])
+            AND code = ANY(${[...new Set(fieldPairs.map((p) => p.field))]}::text[]) AND is_active`);
+        const knownFields = new Set(fields.map((f) => `${f.register_key}\u0000${f.code}`));
+        for (const p of fieldPairs) if (!knownFields.has(`${p.reg}\u0000${p.field}`)) bad(`field_code ${p.field} of register ${p.reg}`);
+      }
+    }
+    const stages = new Set(PLC_TELECOM_TEMPLATE.map((s) => s.code));
+    for (const n of rows) if (typeof n.stage_code === 'string' && !stages.has(n.stage_code)) bad(`stage_code ${n.stage_code}`);
+    const pkgs = [...new Set(rows.map((n) => n.package_code).filter((v): v is string => typeof v === 'string'))];
+    for (const code of pkgs) {
+      const r = await this.db.tx.$queryRaw<{ ok: boolean }[]>(Prisma.sql`SELECT site_hub_package_code_exists(${code}::text) AS ok`);
+      if (r[0]?.ok !== true) bad(`package_code ${code}`);
+    }
+    if (errs.length) throw problems.validation(errs);
+  }
+
+  /**
+   * Field mode (item 67, migration 999711): field_registers.keys defaults to [] (off).
+   * The database validator (1502) checks only the shape/regex; here every key must
+   * name a register that exists, is active and enabled, is allowed offline (not a
+   * matrix-only/scope row, rules.offline_allowed not false) and can actually be
+   * filled without a connection: every required writable field is a simple type,
+   * a list with values, or a list_code whose catalogue has an active value.
+   * A required user/file/multi/child/warehouse field needs a live picker/upload,
+   * so such a register is refused at save time instead of failing in the field.
+   */
+  private async assertFieldRegisters(rest: Record<string, unknown>): Promise<void> {
+    const sections = rest.sections as Record<string, unknown> | undefined;
+    const fr = sections?.field_registers as Record<string, unknown> | undefined;
+    if (!fr || fr.keys === undefined) return;
+    const path = '/sections/field_registers/keys';
+    const errs: FieldError[] = [];
+    const bad = (message: string) => errs.push({ path, code: 'invalid', message });
+    if (!Array.isArray(fr.keys)) { bad('A list of register keys.'); throw problems.validation(errs); }
+    const keys = fr.keys as unknown[];
+    if (keys.length > 20) bad('Up to 20 registers.');
+    for (const k of keys) {
+      if (typeof k !== 'string' || !/^[a-z0-9_]{2,40}$/.test(k)) bad(`Register key ${String(k)}: lower case letters, digits and underscore.`);
+    }
+    const strs = keys.filter((k): k is string => typeof k === 'string');
+    if (new Set(strs).size !== strs.length) bad('Each register once.');
+    if (errs.length) throw problems.validation(errs);
+    if (!strs.length) return;
+    const defs = await this.db.tx.$queryRaw<{ register_key: string; enabled: boolean; is_active: boolean; rules: Record<string, unknown> | null }[]>(Prisma.sql`
+      SELECT register_key, enabled, is_active, rules FROM register_definitions WHERE register_key = ANY(${strs}::text[])`);
+    const byKey = new Map(defs.map((d) => [d.register_key, d]));
+    for (const k of strs) {
+      const d = byKey.get(k);
+      if (!d) { bad(`Register ${k} does not exist.`); continue; }
+      if (!d.is_active || !d.enabled) bad(`Register ${k} is not enabled.`);
+      const rules = d.rules ?? {};
+      if (rules.offline_allowed === false || rules.matrix_only === true || typeof rules.scope_of === 'string') {
+        bad(`Register ${k} is not allowed for offline Field mode entry.`);
+      }
+    }
+    const fields = await this.db.tx.$queryRaw<{ register_key: string; code: string; field_type: string; options: unknown; list_catalogue: string | null; catalogue_values: number }[]>(Prisma.sql`
+      SELECT f.register_key, f.code, f.field_type, f.options, f.list_catalogue,
+             (SELECT count(*)::int FROM list_values v WHERE v.catalogue_code = f.list_catalogue AND v.is_active) AS catalogue_values
+        FROM register_fields f
+       WHERE f.register_key = ANY(${strs}::text[]) AND f.is_active AND f.required AND NOT f.derived`);
+    const simple = new Set(['text', 'number', 'date', 'yes_no', 'external_team', 'currency', 'percentage']);
+    for (const f of fields) {
+      if (simple.has(f.field_type)) continue;
+      if (f.field_type === 'list') {
+        const opts = f.options;
+        const hasValues = (Array.isArray(opts) && opts.length > 0)
+          || (opts !== null && typeof opts === 'object' && (opts as { source?: string }).source === 'permit_types');
+        if (!hasValues) bad(`Register ${f.register_key} field ${f.code} is a list with no values to choose offline.`);
+        continue;
+      }
+      if (f.field_type === 'list_code') {
+        if (!f.list_catalogue || f.catalogue_values < 1) bad(`Register ${f.register_key} field ${f.code} is a list_code with no active catalogue value offline.`);
+        continue;
+      }
+      bad(`Register ${f.register_key} field ${f.code} (${f.field_type}) cannot be filled offline; user/file and live-picker fields need a connection.`);
+    }
+    if (errs.length) throw problems.validation(errs);
   }
 
   // ------------------------------------------------------------------ one-click grant (K-4, migration 10600)
@@ -278,5 +377,31 @@ export class SettingsScreensService {
       throw problems.validation([{ path: '/enabled', code: 'invalid', message: 'Only enabled (true or false) is accepted.' }]);
     }
     return this.withStepUp(auth, Prisma.sql`SELECT admin_set_notifications_module(${rest.enabled}::boolean, ${reason}::text, ${version}::int) AS j`);
+  }
+
+  // ------------------------------------------------------------------ committee policy links (m209, migration 10602)
+  /** GET /settings/committee-policy-links (view on admin.settings) */
+  committeePolicyLinks(): Promise<{ version: number }> {
+    return this.one(Prisma.sql`SELECT committee_policy_links_settings_json() AS j`);
+  }
+
+  /** PUT /settings/committee-policy-links (If-Match; the database door is System Admin only, validates the reason and audits) */
+  setCommitteePolicyLinks(ifMatch: string | undefined, raw: unknown): Promise<{ version: number }> {
+    const version = parseIfMatch(ifMatch);
+    const { reason, rest } = split(raw);
+    return this.one(Prisma.sql`SELECT admin_set_committee_policy_links(${JSON.stringify(rest)}::jsonb, ${reason}::text, ${version}::int) AS j`);
+  }
+
+  // ------------------------------------------------------------------ multi-project layer (m205, migration 10602)
+  /** GET /settings/project-register-links (view on admin.settings) */
+  projectRegisterLinks(): Promise<{ version: number }> {
+    return this.one(Prisma.sql`SELECT project_register_links_settings_json() AS j`);
+  }
+
+  /** PUT /settings/project-register-links (If-Match; the database door is System Admin only, validates the reason and audits) */
+  setProjectRegisterLinks(ifMatch: string | undefined, raw: unknown): Promise<{ version: number }> {
+    const version = parseIfMatch(ifMatch);
+    const { reason, rest } = split(raw);
+    return this.one(Prisma.sql`SELECT admin_set_project_register_links(${JSON.stringify(rest)}::jsonb, ${reason}::text, ${version}::int) AS j`);
   }
 }

@@ -9,8 +9,9 @@ import { canEditDisplayDefaults, displayAttrs } from '@/components/TableStandard
 import { SwitchRow } from '@/components/SwitchRow';
 import { SaveModelNote } from '@/components/SaveModelNote';
 import { useToast } from '@/components/Toast';
-import { fieldErrors } from '@/lib/fields';
+import { fieldErrors, fieldAria, fieldErrorId } from '@/lib/fields';
 import { DENSITIES, DISPLAY_SEED } from '@/lib/tablePrefs';
+import { PASTE_MAX_SEED } from '@/api/displaySeed';
 import { FieldErr } from './Calendar';
 
 /**
@@ -29,7 +30,7 @@ export function DisplaySettings() {
   const can = canEditDisplayDefaults(me);
   const errs = fieldErrors(save.error);
   const radio = <T extends string>(name: string, values: readonly T[], cur: T, set: (x: T) => void, label: (x: T) => string) => (
-    <fieldset className="space-y-1" disabled={!can}>
+    <fieldset className="space-y-1" disabled={!can} aria-describedby={errs[`/defaults/${name}`] ? fieldErrorId(`/defaults/${name}`) : undefined}>
       <legend className="text-sm font-semibold">{t(`tstd.display_${name}`)}</legend>
       <div className="flex flex-wrap gap-1" role="radiogroup" aria-label={t(`tstd.display_${name}`)}>
         {values.map((x) => <button key={x} type="button" role="radio" aria-checked={cur === x} data-testid={`display-default-${name}-${x}`} onClick={() => set(x)} className={`btn px-2 py-1 text-xs ${cur === x ? 'bg-accentSoft text-accentText' : ''}`}>{label(x)}</button>)}
@@ -54,11 +55,17 @@ export function DisplaySettings() {
       <SwitchRow label={t('tstd.display_groupbar')} checked={v.groupbar} disabled={!can} testid="display-default-groupbar" def={DISPLAY_SEED.groupbar} onChange={(on) => setF({ ...v, groupbar: on })} />
       <div className="space-y-1">
         <label className="text-sm font-semibold" htmlFor="display-default-selectall">{t('tstd.display_select_all_max')}</label>
-        <input id="display-default-selectall" type="number" min={100} max={5000} step={100} className="input max-w-40" disabled={!can} data-testid="display-default-selectall" value={v.select_all_max ?? SELECT_ALL_SEED} onChange={(e) => setF({ ...v, select_all_max: Number(e.target.value) })} />
+        <input id="display-default-selectall" type="number" min={100} max={5000} step={100} className="input max-w-40" disabled={!can} data-testid="display-default-selectall" value={v.select_all_max ?? SELECT_ALL_SEED} onChange={(e) => setF({ ...v, select_all_max: Number(e.target.value) })}  {...fieldAria(errs, '/defaults/select_all_max')}/>
         <p className="text-xs text-mute">{t('tstd.display_select_all_max_hint')}</p>
         <FieldErr errs={errs} path="/defaults/select_all_max" />
       </div>
       <SwitchRow label={t('tstd.display_rangeedit')} checked={v.rangeedit} disabled={!can} testid="display-default-rangeedit" def={DISPLAY_SEED.rangeedit} onChange={(on) => setF({ ...v, rangeedit: on })} />
+      <div className="space-y-1">
+        <label className="text-sm font-semibold" htmlFor="display-default-pastemax">{t('tstd.display_pastemax')}</label>
+        <input id="display-default-pastemax" type="number" min={10} max={5000} step={1} className="input max-w-40" disabled={!can} data-testid="display-default-pastemax" value={v.pastemax ?? PASTE_MAX_SEED} onChange={(e) => setF({ ...v, pastemax: Number(e.target.value) })} {...fieldAria(errs, '/defaults/pastemax')} />
+        <p className="text-xs text-mute">{t('tstd.display_pastemax_hint')}</p>
+        <FieldErr errs={errs} path="/defaults/pastemax" />
+      </div>
       {/* a small sample drawn with the chosen options */}
       <div className="card gx overflow-hidden" {...displayAttrs(v)} data-testid="display-preview">
         {['TR101', 'MI102', 'WM103'].map((code, i) => (

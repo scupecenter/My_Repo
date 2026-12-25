@@ -1,4 +1,5 @@
 import { Plus, Trash2 } from "lucide-react";
+import { fieldAria } from '@/lib/fields';
 import { SlaE2eBounds } from "./SlaE2eBounds";
 import { SlaTasksPanel } from "./SlaTasksPanel";
 import { useEffect, useState } from "react";
@@ -23,13 +24,14 @@ import type {
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
 import { fieldErrors } from "@/lib/fields";
+import { useNestedRowIds } from "@/lib/rowIds";
 import { tripoliToday } from "@/lib/today";
 import { FieldErr } from "./Calendar";
 import { SlaBulkAdmin } from "./SlaRuleAdmin";
 import { QueryFallback } from "@/components/States";
 import { DateInput } from '@/components/DateInput';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
-import { Switch } from '@/components/ui';
+import { Switch, Select } from '@/components/ui';
 import { LoadingSkeleton } from '@/components/States';
 import { RuleVersionsTable } from "./RuleVersionsTable";
 
@@ -80,7 +82,7 @@ function PreviewDialog({ id, onClose }: { id: string; onClose: () => void }) {
           data-testid="sla-preview-date"
           value={date}
           onChange={(e) => setDate(e.target.value)}
-        />
+         {...fieldAria(errs, '/effective_date')}/>
       </label>
       <FieldErr errs={errs} path="/effective_date" />
       {prev.isPending && (
@@ -177,7 +179,7 @@ function PublishDialog({
           data-testid="sla-publish-date"
           value={date}
           onChange={(e) => setDate(e.target.value)}
-        />
+         {...fieldAria(errs, '/effective_date')}/>
       </label>
       <span className="text-xs text-mute">{t("slaSet.tz_note")}</span>
       <FieldErr errs={errs} path="/effective_date" />
@@ -191,6 +193,7 @@ function PublishDialog({
       {others.length > 0 && (
         <ul
           role="alert"
+          id="sla-publish-errors"
           className="text-xs text-lateInk"
           data-testid="sla-publish-errors"
         >
@@ -217,6 +220,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
   const [edits, setEdits] = useState<Record<string, SlaTaskRule>>({});
   const [dlg, setDlg] = useState<null | "save" | "preview" | "publish">(null);
   const [sent, setSent] = useState<string[]>([]);
+  const overrideIds = useNestedRowIds();
   const set = q.data?.data,
     etag = q.data?.etag ?? 0;
   if (!set)
@@ -324,6 +328,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
       )}
       <div className="overflow-x-auto" role="region" tabIndex={0} aria-label={t("slaSet.title")}>
         <table className="w-full text-sm">
+          <caption className="sr-only">{t('slaSet.title')}</caption>
           <thead className="text-mute">
             <tr>
               {["task", "min", "max", "start", "calendar", "end", "pending"].map((k) => (
@@ -353,7 +358,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                       min={0}
                       max={365}
                       className="input w-20"
-                      aria-invalid={rowBad}
+                      aria-invalid={rowBad} aria-describedby={rowBad ? `sla-err-${r.task_code}` : undefined}
                       aria-label={`${r.task_code} ${t("slaSet.col_min")}`}
                       data-testid={`sla-min-${r.task_code}`}
                       disabled={!draft}
@@ -369,7 +374,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                       min={0}
                       max={365}
                       className="input w-20"
-                      aria-invalid={rowBad}
+                      aria-invalid={rowBad} aria-describedby={rowBad ? `sla-err-${r.task_code}` : undefined}
                       aria-label={`${r.task_code} ${t("slaSet.col_max")}`}
                       data-testid={`sla-max-${r.task_code}`}
                       disabled={!draft}
@@ -382,6 +387,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                       <p
                         role="alert"
                         className="mt-1 text-xs text-lateInk"
+                        id={`sla-err-${r.task_code}`}
                         data-testid={`sla-err-${r.task_code}`}
                       >
                         {t("fieldError.min_exceeds_max")}
@@ -389,10 +395,10 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                     )}
                   </td>
                   <td className="p-2">
-                    <select
+                    <Select
                       className="input w-56"
                       aria-label={`${r.task_code} ${t("slaSet.col_start")}`}
-                      data-testid={`sla-start-${r.task_code}`}
+                      data-testid={`sla-start-${r.task_code}`} aria-invalid={!!startErr || undefined} aria-describedby={startErr ? `sla-err-start-${r.task_code}` : undefined}
                       disabled={!draft}
                       value={r.start_event}
                       onChange={(e) => upd(r, { start_event: e.target.value })}
@@ -409,11 +415,12 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                           ))}
                         </optgroup>
                       ))}
-                    </select>
+                    </Select>
                     {startErr && (
                       <p
                         role="alert"
                         className="mt-1 text-xs text-lateInk"
+                        id={`sla-err-start-${r.task_code}`}
                         data-testid={`sla-err-start-${r.task_code}`}
                       >
                         {t(`fieldError.${startErr}`, {
@@ -423,7 +430,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                     )}
                   </td>
                   <td className="p-2">
-                    <select
+                    <Select
                       className="input w-24"
                       aria-label={`${r.task_code} ${t("slaSet.col_calendar")}`}
                       data-testid={`sla-cal-${r.task_code}`}
@@ -434,11 +441,11 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                       }
                     >
                       <option value="LY">LY</option>
-                    </select>
+                    </Select>
                   </td>
                   {/* 0.12.0 (Q13, Q136): the end event; Q135: Pending SLA Confirmation */}
                   <td className="p-2">
-                    <select
+                    <Select
                       className="input w-44"
                       aria-label={`${r.task_code} ${t("slaSet.col_end")}`}
                       data-testid={`sla-end-${r.task_code}`}
@@ -450,7 +457,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                       {SLA_END_EVENTS.map((x) => (
                         <option key={x} value={x}>{t(`slaSet.end_${x.replace(/\./g, "_")}`)}</option>
                       ))}
-                    </select>
+                    </Select>
                   </td>
                   <td className="p-2">
                     <Switch label={<>{r.pending_confirmation && <span className="chip bg-waitBg text-waitInk" data-testid={`sla-pending-badge-${r.task_code}`}>{t("sla.pending_confirmation")}</span>}</>} data-testid={`sla-pending-${r.task_code}`} disabled={!draft} checked={!!r.pending_confirmation} onChange={(e) => upd(r, { pending_confirmation: e.target.checked })} />
@@ -472,11 +479,11 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                             dup = serverFor(r.task_code, j, "scenario");
                           return (
                             <li
-                              key={j}
+                              key={overrideIds.idsFor(r.task_code, (r.overrides ?? []).length)[j]}
                               className="flex flex-wrap items-center gap-2"
                               data-testid={`sla-ovr-${r.task_code}-${j}`}
                             >
-                              <select
+                              <Select
                                 className="input w-40"
                                 aria-label={t("slaSet.ovr_scenario")}
                                 data-testid={`sla-ovr-scenario-${r.task_code}-${j}`}
@@ -498,8 +505,8 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                                     {t(`scenario.${s}`)}
                                   </option>
                                 ))}
-                              </select>
-                              <select
+                              </Select>
+                              <Select
                                 className="input w-40"
                                 aria-label={t("slaSet.ovr_region")}
                                 data-testid={`sla-ovr-region-${r.task_code}-${j}`}
@@ -521,14 +528,14 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                                     {rname(g.id)}
                                   </option>
                                 ))}
-                              </select>
+                              </Select>
                               <input
                                 type="number"
                                 min={0}
                                 max={365}
                                 className="input w-20"
                                 aria-label={t("slaSet.col_min")}
-                                data-testid={`sla-ovr-min-${r.task_code}-${j}`}
+                                data-testid={`sla-ovr-min-${r.task_code}-${j}`} aria-invalid={oBad || undefined} aria-describedby={oBad ? `sla-err-${r.task_code}-o${j}` : dup ? `sla-err-dup-${r.task_code}-o${j}` : undefined}
                                 disabled={!draft}
                                 value={o.min_working_days}
                                 onChange={(e) =>
@@ -543,8 +550,8 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                                 max={365}
                                 className="input w-20"
                                 aria-label={t("slaSet.col_max")}
-                                aria-invalid={oBad}
-                                data-testid={`sla-ovr-max-${r.task_code}-${j}`}
+                                aria-invalid={oBad} aria-describedby={oBad ? `sla-err-${r.task_code}-o${j}` : dup ? `sla-err-dup-${r.task_code}-o${j}` : undefined}
+                                 data-testid={`sla-ovr-max-${r.task_code}-${j}`}
                                 disabled={!draft}
                                 value={o.max_working_days}
                                 onChange={(e) =>
@@ -558,13 +565,14 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                                   className="btn"
                                   aria-label={t("common.remove")}
                                   data-testid={`sla-ovr-remove-${r.task_code}-${j}`}
-                                  onClick={() =>
+                                  onClick={() => {
+                                    overrideIds.removeAt(r.task_code, j);
                                     upd(r, {
                                       overrides: (r.overrides ?? []).filter(
                                         (_, k) => k !== j,
                                       ),
-                                    })
-                                  }
+                                    });
+                                  }}
                                 >
                                   <Trash2 size={14} />
                                 </button>
@@ -573,6 +581,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                                 <span
                                   role="alert"
                                   className="text-xs text-lateInk"
+                                  id={`sla-err-${r.task_code}-o${j}`}
                                   data-testid={`sla-err-${r.task_code}-o${j}`}
                                 >
                                   {t("fieldError.min_exceeds_max")}
@@ -581,6 +590,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                               {dup && (
                                 <span
                                   role="alert"
+                                  id={`sla-err-dup-${r.task_code}-o${j}`}
                                   className="text-xs text-lateInk"
                                 >
                                   {t(`fieldError.${dup}`, {

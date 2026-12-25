@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { checkWebhookUrl, isBlockedAddress, pinnedLookup, resolveWebhookUrl } from '../src/integrations/outbound.service';
+import { checkWebhookUrl, isBlockedAddress, pinnedLookup, resolveWebhookUrl } from '../src/integrations/pinned-https';
 
 /** OWASP SSRF: a webhook/chat destination must never reach a non-public address, in any written form, and the checked address must be the connected address (no DNS rebinding between check and connect). */
 describe('outbound SSRF guard', () => {
@@ -68,7 +68,7 @@ describe('outbound SSRF guard', () => {
   });
 
   it('delivery never re-resolves by name: the service has no unpinned request path left', () => {
-    const s = readFileSync(join(__dirname, '..', 'src', 'integrations', 'outbound.service.ts'), 'utf8');
+    const s = readFileSync(join(__dirname, '..', 'src', 'integrations', 'pinned-https.ts'), 'utf8');
     expect(s).not.toMatch(/\bfetch\s*\(/);
     expect(s).toContain('lookup: pinnedLookup(addresses)');
     expect(s).toContain('servername: isIP(host) ? undefined : host');

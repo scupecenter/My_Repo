@@ -18,6 +18,7 @@ import { useToast } from '@/components/Toast';
 import { useRememberedView } from '@/lib/viewPreference';
 import { LibraryTabs } from './LibraryTabs';
 import { MediaCompare } from './MediaCompare';
+import { Select } from '@/components/ui/Select';
 
 /** View modes of the gallery (kept per user through the shared remembered-view store, screen key library-media). */
 const MODES = ['grid', 'list', 'site', 'date', 'map'] as const;
@@ -192,7 +193,7 @@ export function LibraryMedia() {
     if (job.status === 'done' && job.result) { handled.current = jobId; void downloadFile(job.result.download_path).then(() => { toast(t('media.export_ready')); if (sp.has('export')) { const n = new URLSearchParams(sp); n.delete('export'); setSp(n, { replace: true }); } }).catch(() => toast(t('errors.generic'), 'err')); }
     else if (job.status === 'failed') { handled.current = jobId; toast(t('media.export_failed'), 'err'); }
     // the download starts once per finished job
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- poll/refresh keyed by job status and id; the refetch callback must not retrigger it
   }, [job?.status, jobId]);
   const gridCls = 'grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6';
   const body: ReactNode = mode === 'list'
@@ -208,9 +209,9 @@ export function LibraryMedia() {
         </section>))}</div>;
   const sel = (k: keyof MediaFilter, label: string, opts: { v: string; l: string }[]) => (
     <label className="text-xs font-semibold text-mute">{label}
-      <select className="input ms-1" data-testid={`media-f-${k}`} value={f[k]} onChange={(e) => set({ [k]: e.target.value })}>
+      <Select className="input ms-1" data-testid={`media-f-${k}`} value={f[k]} onChange={(e) => set({ [k]: e.target.value })}>
         <option value="">{t('media.all')}</option>{opts.map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}
-      </select>
+      </Select>
     </label>);
   return (
     <div data-testid="page-library-media">

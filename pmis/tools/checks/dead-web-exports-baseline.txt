@@ -166,7 +166,6 @@ apps/web/src/lib/dashPrefs.ts:DashPrefs
 apps/web/src/lib/dashPrint.ts:FilterPart
 apps/web/src/lib/derivedDates.ts:Derivation
 apps/web/src/lib/derivedDates.ts:DerivedCfg
-apps/web/src/lib/fieldOutbox.ts:EncryptedFieldRecord
 apps/web/src/lib/fieldOutbox.ts:EnqueueResult
 apps/web/src/lib/fieldOutbox.ts:FieldSnapshot
 apps/web/src/lib/fieldSync.ts:SyncResult
@@ -175,7 +174,6 @@ apps/web/src/lib/findReplace.ts:FrOptions
 apps/web/src/lib/findReplace.ts:FrRow
 apps/web/src/lib/gantt.ts:GanttRow
 apps/web/src/lib/gantt.ts:StageFloat
-apps/web/src/lib/gantt.ts:WhatIf
 apps/web/src/lib/geoDistance.ts:DistanceUnit
 apps/web/src/lib/inboxTriage.ts:TriageGroup
 apps/web/src/lib/matrixLevels.ts:CellLevel

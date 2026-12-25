@@ -8,10 +8,13 @@ import { PrintButton, PrintSheet } from '@/components/PrintSheet';
 import { ReportDesignsPanel, type DesignOptions } from '@/components/ReportDesignsPanel';
 import { ReportJoinPanel } from '@/components/ReportJoinPanel';
 import { ReportAskPanel } from '@/components/ReportAskPanel';
+import { ReportVisibilityPanel } from '@/pages/reports/ReportVisibilityPanel';
 import { PmiReportingPanel } from '@/components/PmiReportingPanel';
+import { ReportExternalSourcesPanel } from '@/components/ReportExternalSourcesPanel';
 import { Tip } from '@/components/Tip';
 import { useDownloadGate } from '@/lib/downloadGate';
 import { DESIGN48_REPORT22_ROUTE } from '@/api/aiDesign48Report22';
+import { Select } from '@/components/ui/Select';
 
 type View = 'table' | 'cards' | 'grouped' | 'chart';
 const VIEWS: View[] = ['table', 'cards', 'grouped', 'chart'];
@@ -84,6 +87,7 @@ export function ReportCenter() {
       <h1 className="text-2xl font-bold">{t('reportCenter.title')}</h1>
       <p><Link className="underline" to={DESIGN48_REPORT22_ROUTE}>AI analysis and customized reports</Link></p>
       <ReportAskPanel reportKey={key} groupBy={by || current?.group_by} />
+      <ReportVisibilityPanel />
       <section className="card space-y-3 p-4 print:hidden" data-testid="rc-controls">
         {lib.isLoading && <p className="text-mute">{t('common.loading')}</p>}
         {lib.data && !allItems.length && <p data-testid="rc-empty">{t('reportCenter.none')}</p>}
@@ -91,20 +95,20 @@ export function ReportCenter() {
           <div className="flex flex-wrap items-end gap-3">
             <label className="text-sm">{t('reportCenter.search')}<input className="input block" data-testid="rc-search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('reportCenter.search_hint')} /></label>
             <label className="text-sm">{t('reportCenter.report')}
-              <select className="input block" data-testid="rc-report" value={key} onChange={(e) => { setPicked(e.target.value); setPickedView(''); setJoin(undefined); setCalculated([]); setLayout({ orientation: 'landscape', paper: 'A4', show_totals: true, show_as_of: true }); }}>
+              <Select className="input block" data-testid="rc-report" value={key} onChange={(e) => { setPicked(e.target.value); setPickedView(''); setJoin(undefined); setCalculated([]); setLayout({ orientation: 'landscape', paper: 'A4', show_totals: true, show_as_of: true }); }}>
                 {lib.data!.groups.map((g) => {
                   const own = items.filter((i) => i.group === g.key);
                   return own.length ? <optgroup key={g.key} label={ar ? g.label_ar : g.label_en}>{own.map((i) => <option key={i.key} value={i.key}>{ar ? i.title_ar : i.title_en}</option>)}</optgroup> : null;
                 })}
-              </select>
+              </Select>
             </label>
             <label className="text-sm">{t('reportCenter.from')}<input type="date" className="input block" data-testid="rc-from" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
             <label className="text-sm">{t('reportCenter.to')}<input type="date" className="input block" data-testid="rc-to" value={to} onChange={(e) => setTo(e.target.value)} /></label>
             <label className="text-sm">{t('reportCenter.group_by')}
-              <select className="input block" data-testid="rc-by" value={by} onChange={(e) => setBy(e.target.value)}>
+              <Select className="input block" data-testid="rc-by" value={by} onChange={(e) => setBy(e.target.value)}>
                 <option value="">{t('reportCenter.by_default')}</option>
                 {GROUP_BY.map((g) => <option key={g} value={g}>{t(`reportCenter.by.${g}`)}</option>)}
-              </select>
+              </Select>
             </label>
             <Tip text={t('reportCenter.view_hint')}>
               <button type="button" className="btn btn-primary" data-testid="rc-view" aria-label={t('reportCenter.view')} disabled={!key || run.isPending} onClick={doRun}><Eye size={16} />{t('reportCenter.view')}</button>
@@ -116,6 +120,7 @@ export function ReportCenter() {
       </section>
 
       <PmiReportingPanel />
+      <ReportExternalSourcesPanel />
       {!!allItems.length && (
         <ReportJoinPanel
           sources={allItems.filter((i) => i.key !== key && !['contractor_ranking', 'site_portfolio', 'pmo_metrics', 'board_pack'].includes(i.key) && i.source_kind !== 'board_pack').map((i) => ({ key: i.key, label: ar ? i.title_ar : i.title_en }))}
@@ -151,6 +156,7 @@ export function ReportCenter() {
 
           {view === 'table' && (
             <div className="overflow-x-auto"><table className="w-full text-sm" data-testid="rc-table">
+  <caption className="sr-only">{t('reportCenter.title')}</caption>
               <thead className="text-mute"><tr>{result.columns.map((c) => <th key={c.code} className="p-2 text-start">{ar ? c.label_ar : c.label_en}</th>)}</tr></thead>
               <tbody>{result.rows.map((r, i) => <tr key={i} className="border-t border-line">{result.columns.map((c) => <td key={c.code} className="p-2">{String(r[c.code] ?? '')}</td>)}</tr>)}</tbody>
               {(result.layout?.show_totals ?? true) && <tfoot><tr className="border-t border-line font-bold" data-testid="rc-table-total">{result.columns.map((c, i) => <td key={c.code} className="p-2">{i === 0 ? `${t('reportCenter.total')} ${result.totals.count}` : (result.totals.sums[c.code] ?? '')}</td>)}</tr></tfoot>}
@@ -163,6 +169,7 @@ export function ReportCenter() {
           )}
           {view === 'grouped' && (
             <div className="overflow-x-auto"><table className="w-full text-sm" data-testid="rc-groups">
+  <caption className="sr-only">{t('reportCenter.title')}</caption>
               <thead className="text-mute"><tr><th className="p-2 text-start">{t('reportCenter.group')}</th><th className="p-2 text-start">{t('reportCenter.count')}</th>{numeric.map((c) => <th key={c.code} className="p-2 text-start">{ar ? c.label_ar : c.label_en}</th>)}</tr></thead>
               <tbody>{result.groups.map((g) => <tr key={g.key} className="border-t border-line"><td className="p-2">{g.label}</td><td className="p-2">{g.count}</td>{numeric.map((c) => <td key={c.code} className="p-2">{g.sums[c.code] ?? 0}</td>)}</tr>)}</tbody>
               {(result.layout?.show_totals ?? true) && <tfoot><tr className="border-t border-line font-bold" data-testid="rc-total"><td className="p-2">{t('reportCenter.total')}</td><td className="p-2">{result.totals.count}</td>{numeric.map((c) => <td key={c.code} className="p-2">{result.totals.sums[c.code] ?? 0}</td>)}</tr></tfoot>}

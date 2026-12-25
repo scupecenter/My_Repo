@@ -16,7 +16,7 @@ describe('F19: Settings tabs and old routes', () => {
   beforeEach(async () => { await signIn('pm'); });
 
   it('has the 11 one-word tabs of the plan plus the F20 dashboard tab, the PMO tab and the Access tab', () => {
-    expect(SETTINGS_TABS.map((t) => t.key)).toEqual(['client-setup', 'sla', 'workflow', 'registers', 'documents', 'data', 'mail', 'alerts', 'security', 'connect', 'screens', 'pmo', 'ai', 'access', 'identity']); // Settings merge 2026-11-25: identity is the last tab; Client Setup (10860) first; PMO tab from main
+    expect(SETTINGS_TABS.map((t) => t.key)).toEqual(['client-setup', 'sla', 'workflow', 'registers', 'documents', 'data', 'mail', 'alerts', 'security', 'connect', 'screens', 'integration', 'pmo', 'ai', 'access', 'identity']); // Settings merge 2026-11-25: identity is the last tab; Client Setup (10860) first; PMO tab from main
   });
 
   it.each([
@@ -48,8 +48,8 @@ describe('F19: Settings tabs and old routes', () => {
     ['documents', '/admin/settings/documents/types'],
     ['documents/library', '/admin/settings/documents/types'],
     ['calendar', '/admin/settings/sla/calendar'],
-    ['site360', '/admin/settings/workflow/columns'],
-    ['site360-columns', '/admin/settings/workflow/columns'],
+    ['site360', '/admin/settings/registers/columns?register=stream:design_acq'],
+    ['site360-columns', '/admin/settings/registers/columns?register=stream:design_acq'],
   ])('old /admin/settings/%s opens %s', async (old, target) => {
     at(`/admin/settings/${old}`);
     await waitFor(() => expect(probe()).toBe(target));
@@ -63,7 +63,7 @@ describe('F19: Settings tabs and old routes', () => {
 
   it('every legacy route has a target inside a tab that exists', () => {
     for (const to of Object.values(LEGACY_SETTINGS_PATHS)) {
-      const [tab, section] = to.split('/');
+      const [tab, section] = to.split('?')[0]!.split('/');
       const def = SETTINGS_TABS.find((t) => t.key === tab);
       expect(def, to).toBeDefined();
       if (section) expect(def?.sections.some((s) => s.key === section), to).toBe(true);
@@ -77,12 +77,13 @@ describe('F19: Settings tabs and old routes', () => {
     expect(screen.getByTestId('settings-tab-registers')).toHaveAttribute('aria-current', 'page');
   });
 
-  it('W3: no SiteMaster tab; the old SiteMaster routes open Workflow > Columns', async () => {
+  it('Site Hub slice 1: no SiteMaster tab and no Workflow > Columns; the old routes open Registers > Columns', async () => {
     at('/admin/settings/site360-columns');
     expect(await screen.findByTestId('site-master-columns')).toBeInTheDocument();
     expect(screen.queryByTestId('settings-tab-site360')).toBeNull();
-    expect(screen.getByTestId('settings-tab-workflow')).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByTestId('settings-section-workflow-columns')).toHaveClass('sui-tab-link active');
+    expect(screen.queryByTestId('settings-section-workflow-columns')).toBeNull();
+    expect(screen.getByTestId('settings-tab-registers')).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByTestId('settings-section-registers-columns')).toHaveClass('sui-tab-link active');
     expect(screen.getByTestId('page-settings')).not.toHaveTextContent(/SiteMaster|SITE 360|Site 360/);
   });
 

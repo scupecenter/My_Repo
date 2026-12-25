@@ -13,6 +13,8 @@ import {
 import { startApp, superDb } from "./helpers";
 import {
   G,
+  PMO_LINKAGE,
+  PMO_LINKAGE_RISKS_CHANGE,
   Team,
   approveFlex,
   otherSite,
@@ -106,11 +108,13 @@ interface Spec {
   key: string;
   module: string;
   global?: boolean;
+  /** 999651: site-scoped with an optional site link (global row or site/project row) */
+  siteOptional?: boolean;
   type?: string;
   data: (t: Team) => Record<string, unknown>;
   bad: {
     type?: string;
-    data: Record<string, unknown>;
+    data: Record<string, unknown> | ((t: Team) => Record<string, unknown>);
     path: string;
     code: string;
   };
@@ -145,7 +149,9 @@ const SPECS: Spec[] = [
     module: "quality",
     type: "snag",
     fieldsInclude: ["record_code", "stage", "severity", "approved_by"],
-    data: () => ({
+    data: (t) => ({
+      ...PMO_LINKAGE,
+      responsible_user: t.entry.user.id,
       record_code: `QI-${U}`,
       stage: "CW QC",
       severity: "Major",
@@ -169,6 +175,8 @@ const SPECS: Spec[] = [
       "issue_status",
     ],
     data: (t) => ({
+      ...PMO_LINKAGE,
+      responsible_user: t.entry.user.id,
       pending_issue: "Access key missing",
       raised_date: "2026-01-05",
       issue_status: "Open",
@@ -184,8 +192,11 @@ const SPECS: Spec[] = [
     key: "risks",
     module: "risks",
     global: true,
+    siteOptional: true,
     fieldsInclude: ["risk_id", "risk_statement", "probability", "impact"],
-    data: () => ({
+    data: (t) => ({
+      ...PMO_LINKAGE_RISKS_CHANGE,
+      responsible_user: t.entry.user.id,
       risk_id: `RSK-${U}`,
       risk_statement: "Late fiber",
       category: "Schedule",
@@ -193,7 +204,7 @@ const SPECS: Spec[] = [
       impact: 4,
     }),
     bad: {
-      data: { risk_id: `RSK-bad-${U}` },
+      data: (t) => ({ ...PMO_LINKAGE_RISKS_CHANGE, responsible_user: t.entry.user.id, risk_id: `RSK-bad-${U}` }),
       path: "/data/risk_statement",
       code: "required",
     },
@@ -202,14 +213,16 @@ const SPECS: Spec[] = [
     key: "change_control",
     module: "change_control",
     fieldsInclude: ["change_id", "change_type", "old_value", "approval_date"],
-    data: () => ({
+    data: (t) => ({
+      ...PMO_LINKAGE_RISKS_CHANGE,
+      responsible_user: t.entry.user.id,
       change_id: `CHG-${U}`,
       change_type: "Suspension",
       request_date: "2026-01-06",
       reason: "Access denied by the owner",
     }),
     bad: {
-      data: { change_id: `CHG-bad-${U}` },
+      data: (t) => ({ ...PMO_LINKAGE_RISKS_CHANGE, responsible_user: t.entry.user.id, change_id: `CHG-bad-${U}` }),
       path: "/data/change_type",
       code: "required",
     },
@@ -238,6 +251,7 @@ const SPECS: Spec[] = [
     key: "meetings",
     module: "meetings",
     global: true,
+    siteOptional: true,
     fieldsInclude: ["meeting_date", "title", "attendees"],
     data: () => ({
       meeting_date: "2026-01-08",
@@ -322,7 +336,7 @@ describe.each(SPECS)("$key register", (s) => {
     expect(def).toMatchObject({
       register_key: s.key,
       module_key: s.module,
-      site_scoped: !s.global,
+      site_scoped: !s.global || s.siteOptional === true,
       approval_levels: expect.any(Number),
     });
     expect(def.fields.map((f: { code: string }) => f.code)).toEqual(
@@ -369,7 +383,7 @@ describe.each(SPECS)("$key register", (s) => {
     const b = await t2.entry.api.call(
       "post",
       recPath(s.key),
-      body(s, t2, s.bad.data, s.bad.type ?? s.type),
+      body(s, t2, typeof s.bad.data === "function" ? s.bad.data(t2) : s.bad.data, s.bad.type ?? s.type),
     );
     expect(b.status, JSON.stringify(b.body)).toBe(201);
     const sub = await post(
@@ -429,11 +443,17 @@ describe.each(SPECS)("$key register", (s) => {
         ...(s.type ? { record_type: s.type } : {}),
         data: s.data(t),
       });
-      expect(withSite.status).toBe(422);
-      expect(withSite.body.errors[0]).toMatchObject({
-        path: "/site_id",
-        code: "not_site_scoped",
-      });
+      if (s.siteOptional) {
+        // 999651: a site may be carried (it gives the project); no site stays global
+        expect(withSite.status, JSON.stringify(withSite.body)).toBe(201);
+        expect(withSite.body.site_id).toBeTruthy();
+      } else {
+        expect(withSite.status).toBe(422);
+        expect(withSite.body.errors[0]).toMatchObject({
+          path: "/site_id",
+          code: "not_site_scoped",
+        });
+      }
     } else {
       const noSite = await t.entry.api.call("post", recPath(s.key), {
         ...(s.type ? { record_type: s.type } : {}),
@@ -562,6 +582,8 @@ describe("rules of the spec", () => {
     const c = await t.entry.api.call("post", recPath("change_control"), {
       site_id: t.site.id,
       data: {
+        ...PMO_LINKAGE_RISKS_CHANGE,
+        responsible_user: t.entry.user.id,
         change_id: `CHG-S-${U}`,
         change_type: "Suspension",
         request_date: "2026-01-06",
@@ -582,7 +604,7 @@ describe("rules of the spec", () => {
     });
     const resume = await t.entry.api.call("post", recPath("change_control"), {
       site_id: t.site.id,
-      data: { change_id: `CHG-R-${U}`, change_type: "Resumption" },
+      data: { ...PMO_LINKAGE_RISKS_CHANGE, responsible_user: t.entry.user.id, change_id: `CHG-R-${U}`, change_type: "Resumption" },
     });
     expect(
       (
@@ -597,7 +619,7 @@ describe("rules of the spec", () => {
     ).toMatchObject({ code: "no_suspension" });
     const scope = await t.entry.api.call("post", recPath("change_control"), {
       site_id: t.site.id,
-      data: { change_id: `CHG-X-${U}`, change_type: "Scope Change" },
+      data: { ...PMO_LINKAGE_RISKS_CHANGE, responsible_user: t.entry.user.id, change_id: `CHG-X-${U}`, change_type: "Scope Change" },
     });
     const errs = (
       await post(
@@ -635,7 +657,7 @@ describe("rules of the spec", () => {
     const na = await q.entry.api.call("post", recPath("quality"), {
       site_id: q.site.id,
       record_type: "itp",
-      data: { record_code: `QI-N-${U}`, result: "N/A" },
+      data: { ...PMO_LINKAGE, responsible_user: q.entry.user.id, record_code: `QI-N-${U}`, result: "N/A" },
     });
     expect(
       (
@@ -652,6 +674,8 @@ describe("rules of the spec", () => {
       site_id: q.site.id,
       record_type: "itp",
       data: {
+        ...PMO_LINKAGE,
+        responsible_user: q.entry.user.id,
         record_code: `QI-O-${U}`,
         result: "N/A",
         na_reason: "No ITP for this scope",
@@ -665,7 +689,7 @@ describe("rules of the spec", () => {
     const snag = await q.entry.api.call("post", recPath("quality"), {
       site_id: q.site.id,
       record_type: "snag",
-      data: { record_code: `QI-G-${U}` },
+      data: { ...PMO_LINKAGE, responsible_user: q.entry.user.id, record_code: `QI-G-${U}` },
     });
     expect(
       (
@@ -761,6 +785,8 @@ describe("rules of the spec", () => {
         site_id: i.site.id,
         ...owner,
         data: {
+          ...PMO_LINKAGE,
+          responsible_user: i.entry.user.id,
           pending_issue: "x",
           raised_date: "2026-01-05",
           issue_status: "Open",
@@ -811,6 +837,8 @@ describe("rules of the spec", () => {
     const r = await globalTeam("risks", "risks");
     const rk = await r.entry.api.call("post", recPath("risks"), {
       data: {
+        ...PMO_LINKAGE_RISKS_CHANGE,
+        responsible_user: r.entry.user.id,
         risk_id: `RSK-X-${U}`,
         risk_statement: "s",
         probability: 7,

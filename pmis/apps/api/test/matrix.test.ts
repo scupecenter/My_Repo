@@ -39,15 +39,15 @@ interface Row { kind: string; code: string; register_key: string | null; approva
 interface MatrixBody { workflow_version: number; version: number; stages: Row[] }
 
 const REGISTER_CODES = ['site_creation', 'procurement', 'procurement_optical_fiber', 'contractors', 'rf_design', 'acquisition', 'grid_power', 'optical_fiber', 'permits_hse', 'permits_hse_te', 'permits_hse_acq', 'permits_hse_om', 'warehouse', 'quality', 'quality_te', 'issues', 'risks', 'change_control',
-  'readiness_handover', 'as_built', 'meetings', 'deliverables', 'car_dispatcher', 'financial_advances', 'daily_plan', 'incidents', 'lessons_learned', 'invoices', 'tools_equipment', 'contract_boq', 'acceptance_tests', 'tenders', 'benefits_realization', 'corrective_work_orders', 'warranty_dlp', 'benefit_reviews', 'site_daily_reports', 'sms_connectors', 'calendar_connectors', 'permit_to_work', 'ehs_certificates', 'ppe_issues', 'hse_indicators'];
+  'readiness_handover', 'as_built', 'meetings', 'deliverables', 'car_dispatcher', 'field_assignments', 'staff_competencies', 'financial_advances', 'daily_plan', 'incidents', 'lessons_learned', 'invoices', 'tools_equipment', 'contract_boq', 'acceptance_tests', 'tenders', 'benefits_realization', 'corrective_work_orders', 'warranty_dlp', 'benefit_reviews', 'site_daily_reports', 'sms_connectors', 'calendar_connectors', 'permit_to_work', 'ehs_certificates', 'ppe_issues', 'hse_indicators'];
 /** Built in migration 0019: the registers suite owns their level count and region cells (it changes them while this suite runs). Migration 0035 (Q90) gives them their L2 holders.
  *  quality_te: the Matrix row of the TE stream of QC snags (migration 0056, Q230), seeded as a copy of the Quality row.
  *  permits_hse_te: the Matrix row of the TE stream of Permits & HSE (migration 0050, Q90), L1 Site Engineers (TE), L2 TE Team Lead.
  *  permits_hse_acq, permits_hse_om: the Acquisition / RF & Design and O&M stream rows of Permits & HSE (migration 0054, Q220); O&M has no default holder.
- *  procurement_optical_fiber: the Matrix row of the Procurement scope Optical fiber (migration 0042, owner decision 2026-11-02), seeded on two levels from the start. */
+ *  procurement_optical_fiber: the Matrix row of the Procurement scope Optical Fiber (migration 0042, owner decision 2026-11-02), seeded on two levels from the start. */
 const BUILT = ['procurement', 'procurement_optical_fiber', 'grid_power', 'optical_fiber', 'permits_hse', 'permits_hse_te', 'permits_hse_acq', 'permits_hse_om'];
 /** car_dispatcher and financial_advances (migration 0076), incidents (migration 0183) and lessons_learned (migration 0184): built, with empty holders in the seed (the admin names them; B10 sends a holderless level to the System Admins). */
-const EMPTY_SEED = ['car_dispatcher', 'financial_advances', 'incidents', 'lessons_learned', 'invoices', 'tools_equipment', 'sms_connectors', 'calendar_connectors', 'contract_boq', 'acceptance_tests', 'warranty_dlp', 'tenders', 'site_daily_reports', 'benefits_realization', 'benefit_reviews', 'corrective_work_orders']; // +9628/+8102: the new registers seed no matrix cells (the 0076 convention), the admin names the holders
+const EMPTY_SEED = ['car_dispatcher', 'financial_advances', 'incidents', 'lessons_learned', 'invoices', 'tools_equipment', 'sms_connectors', 'calendar_connectors', 'contract_boq', 'acceptance_tests', 'warranty_dlp', 'tenders', 'site_daily_reports', 'benefits_realization', 'benefit_reviews', 'corrective_work_orders', 'field_assignments', 'staff_competencies']; // +99966 field assignments seed no matrix cells; +9628/+8102: the new registers seed no matrix cells (the 0076 convention), the admin names the holders
 const NOT_BUILT = [...REGISTER_CODES.filter((c) => !BUILT.includes(c) && !EMPTY_SEED.includes(c)), 'dismantle'];
 
 const getMatrix = (api: Api, qs = '') => api.call('get', `/matrix${qs}`);
@@ -124,10 +124,10 @@ describe('GET /matrix', () => {
     expect(typeof role.member_count).toBe('number');
   });
 
-  it('shows the four registers of migration 0019 with the defaults of Q56 and Q90 (migration 0035): entry cells for Procurement, Grid power and Optical fiber, L2 = the Team Lead', async () => {
+  it('shows the four registers of migration 0019 with the defaults of Q56 and Q90 (migration 0035): entry cells for Procurement, Grid Power and Optical Fiber, L2 = the Team Lead', async () => {
     const { api } = await adminApi(app, db);
     const m = (await getMatrix(api)).body as MatrixBody;
-    for (const [code, role] of [['procurement', 'Project Procurement Team'], ['procurement_optical_fiber', 'Optical fiber Team'], ['grid_power', 'Grid power Team'], ['optical_fiber', 'Optical fiber Team']] as const) {
+    for (const [code, role] of [['procurement', 'Project Procurement Team'], ['procurement_optical_fiber', 'Optical Fiber Fiber Team'], ['grid_power', 'Grid Power Power Team'], ['optical_fiber', 'Optical Fiber Fiber Team']] as const) {
       expect(cellOf(m, code, 1).assignees.map((a) => a.label), code).toEqual([role]);
       expect(cellOf(m, code, 2), code).toBeUndefined(); // no middle cell: they were never on three levels
       expect(cellOf(m, code, 3).assignees.map((a) => a.label), code).toEqual(['CW Team Lead']); // Q90
@@ -224,7 +224,7 @@ describe('GET /matrix', () => {
         WHERE c.region_id IS NULL AND c.task_def_id IS NULL AND c.register_key IS NOT NULL AND c.level IN (1, 3) GROUP BY c.register_key, c.level`);
       const got = Object.fromEntries(rows.rows.map((r) => [`${r.register_key}:${r.level}`, r.roles as string]));
       const expected: Record<string, string> = {
-        'procurement:3': 'CW_TL', 'gecol:3': 'CW_TL', 'hlc:3': 'CW_TL', 'permits_hse:3': 'CW_TL,TE_TL', // Q90: only where the cell was empty or missing (the scratch database stops at 0035, before the 7500 rename: the keys are still gecol and hlc there)
+        'procurement:3': 'CW_TL', 'grid_power:3': 'CW_TL', 'optical_fiber:3': 'CW_TL', 'permits_hse:3': 'CW_TL,TE_TL', // Q90: only where the cell was empty or missing
         'rf_design:1': 'ACQ_TEAM,MW_ENG,RF_ENG', 'rf_design:3': 'RFD_ACQ_TL', 'acquisition:1': 'ACQ_TEAM,MW_ENG,RF_ENG', 'acquisition:3': 'RFD_ACQ_TL',
         'quality:1': 'SITE_ENG_CW,SITE_ENG_TE', 'issues:1': 'PROJ_SUPPORT,SITE_ENG_CW,SITE_ENG_TE', 'issues:3': 'CW_TL,TE_TL',
         'change_control:1': 'PROJ_SUPPORT', 'change_control:3': 'CW_TL,TE_TL', 'readiness_handover:1': 'HOTO_ENG,SITE_ENG_TE', 'readiness_handover:3': 'TE_TL',
@@ -239,7 +239,7 @@ describe('GET /matrix', () => {
       expect(await holdersOf('permits_hse', 1)).toBeNull(); // the owning team of the permits is not named: no L1 is seeded
       const summary = await scratch.query(`SELECT after FROM audit_log WHERE action = 'two_levels_defaults_applied'`);
       expect(summary.rows).toHaveLength(1);
-      expect(summary.rows[0].after.cells_seeded).toBe(5); // procurement, GECOL, HLC, permits and the emptied deliverables
+      expect(summary.rows[0].after.cells_seeded).toBe(5); // procurement, Grid Power, Optical Fiber, permits and the emptied deliverables
       expect(summary.rows[0].after.cells_replaced).toBe(5); // issues, change control, readiness, meetings, dismantle (quality was edited, as-built has another holder)
 
       // a second run writes nothing
@@ -876,7 +876,7 @@ describe('the seed of the register rows', () => {
       await calc.query(seed);
 
       const rows = await calc.query(`SELECT count(*)::int AS n FROM register_definitions WHERE register_key = ANY($1::text[])`, [[...REGISTER_CODES, 'dismantle']]);
-      expect(rows.rows[0].n).toBe(44); // 4136: PTW/EHS certificates/PPE; 4190: HSE Indicators; 8102: Field Work Orders; 9628: Benefits Realization + Benefit Reviews; 1770: Site Daily Report; 3830: the SMS and calendar connector rows; 8260: Bids & Tenders; 1131: Acceptance Tests; 0149: the Daily Plan row; 0183: Incidents & Security; 0184: Lessons Learned; 0185: Invoices; 0597: Tools & Equipment; 1137: Warranty & DLP; 1129: contract BOQ
+      expect(rows.rows[0].n).toBe(46); // 4136: PTW/EHS certificates/PPE; 4190: HSE Indicators; 8102: Field Work Orders; 9628: Benefits Realization + Benefit Reviews; 1770: Site Daily Report; 3830: the SMS and calendar connector rows; 8260: Bids & Tenders; 1131: Acceptance Tests; 0149: the Daily Plan row; 0183: Incidents & Security; 0184: Lessons Learned; 0185: Invoices; 0597: Tools & Equipment; 1137: Warranty & DLP; 1129: contract BOQ
       const back = await calc.query(`SELECT count(*)::int AS n FROM matrix_cells c JOIN matrix_cell_assignees a ON a.cell_id = c.id WHERE c.register_key = 'deliverables'`);
       expect(back.rows[0].n).toBeGreaterThanOrEqual(3);
       const kept = await calc.query(`SELECT (SELECT count(*)::int FROM matrix_cell_assignees a JOIN matrix_cells c ON c.id = a.cell_id WHERE c.register_key = 'warehouse' AND c.level = 1) AS emptied,
@@ -890,7 +890,7 @@ describe('the seed of the register rows', () => {
       const n1 = (await calc.query('SELECT count(*)::int AS n FROM matrix_cells')).rows[0].n;
       await calc.query(seed);
       expect((await calc.query('SELECT count(*)::int AS n FROM matrix_cells')).rows[0].n).toBe(n1);
-      expect((await calc.query('SELECT count(*)::int AS n FROM register_definitions')).rows[0].n).toBe(44); // 4136: PTW/EHS certificates/PPE; 4190: HSE Indicators; 8102: Field Work Orders; 9628: Benefits Realization + Benefit Reviews; 1770: Site Daily Report; 3830: the SMS and calendar connector rows; 8260: Bids & Tenders; 1131: Acceptance Tests; 0149: the Daily Plan row; 0183: Incidents & Security; 0184: Lessons Learned; 0185: Invoices; 0597: Tools & Equipment; 1137: Warranty & DLP; 1129: contract BOQ
+      expect((await calc.query('SELECT count(*)::int AS n FROM register_definitions')).rows[0].n).toBe(46); // 4136: PTW/EHS certificates/PPE; 4190: HSE Indicators; 8102: Field Work Orders; 9628: Benefits Realization + Benefit Reviews; 1770: Site Daily Report; 3830: the SMS and calendar connector rows; 8260: Bids & Tenders; 1131: Acceptance Tests; 0149: the Daily Plan row; 0183: Incidents & Security; 0184: Lessons Learned; 0185: Invoices; 0597: Tools & Equipment; 1137: Warranty & DLP; 1129: contract BOQ
     } finally {
       await calc.end();
     }

@@ -54,3 +54,69 @@ export function buildGroups(rows: RawRow[], allowed: (group: string, registerKey
   }
   return [...by.values()].sort((a, b) => b.count - a.count || a.group.localeCompare(b.group) || (a.register_key ?? "").localeCompare(b.register_key ?? ""));
 }
+
+/** Relationship & Trigger Impact View: pure graph/trace rules over the existing related, link_triggers and automation_flows data. Nothing is stored. */
+export interface ImpactNode { key: string; kind: string; id: string; title: string; register_key: string | null; href: string | null }
+export interface ImpactPath { depth: number; nodes: ImpactNode[] }
+export interface ImpactTrigger { id: string; register_key: string; field_code: string; target_register: string; source_field: string; target_field: string; enabled: boolean }
+export interface ImpactFlow { id: string; code: string; enabled: boolean; trigger_register_key: string | null; action_types: string[] }
+const IMPACT_MAX_DEPTH = 5;
+const IMPACT_NODE_CAP = 200;
+export function clampImpactDepth(raw: unknown): number {
+  const n = typeof raw === 'string' ? Number(raw) : typeof raw === 'number' ? raw : 3;
+  return Number.isFinite(n) ? Math.min(IMPACT_MAX_DEPTH, Math.max(1, Math.trunc(n))) : 3;
+}
+/** Breadth-first paths from the anchor, cycle-safe (a node is expanded once), capped. Adjacency is supplied by the existing related readers. */
+export function buildImpactPaths(start: ImpactNode, adjacency: Map<string, ImpactNode[]>, depth: number, cap = IMPACT_NODE_CAP): { paths: ImpactPath[]; truncated: boolean } {
+  const paths: ImpactPath[] = [];
+  const seen = new Set([start.key]);
+  let frontier: ImpactNode[][] = [[start]];
+  let truncated = false;
+  for (let d = 1; d <= depth; d++) {
+    const next: ImpactNode[][] = [];
+    for (const path of frontier) {
+      for (const node of adjacency.get(path[path.length - 1]!.key) ?? []) {
+        if (path.some((p) => p.key === node.key)) continue;
+        const full = [...path, node];
+        if (paths.length >= cap) { truncated = true; continue; }
+        paths.push({ depth: d, nodes: full });
+        if (!seen.has(node.key)) { seen.add(node.key); next.push(full); }
+      }
+    }
+    frontier = next;
+    if (!frontier.length) break;
+  }
+  return { paths, truncated };
+}
+export function affectedTriggers(registers: Set<string>, triggers: ImpactTrigger[]): ImpactTrigger[] {
+  return triggers.filter((t) => registers.has(t.register_key) || registers.has(t.target_register));
+}
+export function affectedFlows(registers: Set<string>, triggerIds: Set<string>, flows: (ImpactFlow & { link_trigger_ids?: string[] })[]): ImpactFlow[] {
+  return flows.filter((f) => (f.trigger_register_key !== null && registers.has(f.trigger_register_key)) || (f.link_trigger_ids ?? []).some((id) => triggerIds.has(id)))
+    .map(({ link_trigger_ids: _drop, ...f }) => f);
+}
+export interface ValueTraceStep { step: number; kind: 'source' | 'link_trigger' | 'automation_flow'; register_key: string | null; field: string | null; value: string | null; ref_id: string | null; detail: string }
+/** Trace one proposed value from its source field through link triggers to the automation flows that would react. Read only: proposes, never writes. */
+export function traceValue(field: string, value: string, triggers: ImpactTrigger[], flows: ImpactFlow[]): ValueTraceStep[] {
+  const steps: ValueTraceStep[] = [{ step: 1, kind: 'source', register_key: null, field, value, ref_id: null, detail: `Proposed ${field} = ${value}` }];
+  let n = 1;
+  for (const t of triggers.filter((x) => x.enabled && x.source_field === field)) {
+    steps.push({ step: ++n, kind: 'link_trigger', register_key: t.target_register, field: t.target_field, value, ref_id: t.id, detail: `${t.register_key}.${t.source_field} proposes ${t.target_register}.${t.target_field} = ${value} via link ${t.field_code}` });
+  }
+  for (const f of flows.filter((x) => x.enabled)) {
+    steps.push({ step: ++n, kind: 'automation_flow', register_key: f.trigger_register_key, field: null, value: null, ref_id: f.id, detail: `Flow ${f.code} may fire: ${f.action_types.join(', ') || 'no actions'}` });
+  }
+  return steps;
+}
+
+export interface CrossControlCard { baseline: ImpactNode[]; risk: ImpactNode[]; allocation: ImpactNode[]; change: ImpactNode[]; approval_required: boolean; summary: string }
+/** Cross-Control Change Impact card: one pre-approval view combining baseline, risk and allocation nodes already reached by impact paths. */
+export function crossControlCard(paths: ImpactPath[]): CrossControlCard {
+  const nodes = new Map<string, ImpactNode>();
+  for (const p of paths) for (const n of p.nodes.slice(1)) nodes.set(n.key, n);
+  const pick = (re: RegExp) => [...nodes.values()].filter((n) => re.test(`${n.kind} ${n.register_key ?? ''} ${n.title}`.toLowerCase()));
+  const baseline = pick(/baseline|schedule|cost/); const risk = pick(/risk|issue/); const allocation = pick(/allocation|resource/); const change = pick(/change/);
+  const approval_required = baseline.length + risk.length + allocation.length > 0;
+  return { baseline, risk, allocation, change, approval_required,
+    summary: `Baseline ${baseline.length}, risk ${risk.length}, allocation ${allocation.length}; approval ${approval_required ? 'required' : 'not required'} before Change Request approval.` };
+}

@@ -29,6 +29,8 @@ export interface AiPlatformContext {
 }
 export interface AiPlatformSettings {
   enabled: boolean; version: number;
+  /** Item 138: one privacy enum. local_only = no external payload ever; disabled = deterministic fallback only. */
+  privacy_mode: "cloud_allowed" | "local_only" | "disabled";
   hierarchy: { enabled: boolean; overrides: AiHierarchyOverride[]; require_reason: boolean; preview_required: boolean };
   kill_switch: {
     enabled: boolean; global: boolean; tenants: string[]; projects: string[]; capabilities: string[];
@@ -64,11 +66,11 @@ export interface AiPlatformSettings {
     consumption: { max_tokens_per_request: number; max_cost_per_request: number; max_agent_steps: number };
     supply_chain: { require_inventory: boolean; allowed_providers: string[] };
   };
-  limits: { max_records: number; max_cost_per_day: number; max_latency_ms: number; alert_at_pct: number; estimated_cost_per_1k_tokens: number };
+  limits: { max_records: number; max_cost_per_day: number; max_cost_per_month: number; max_latency_ms: number; alert_at_pct: number; estimated_cost_per_1k_tokens: number };
 }
 
 export const AI_PLATFORM_DEFAULTS: AiPlatformSettings = {
-  enabled: false, version: 1,
+  enabled: false, version: 1, privacy_mode: "local_only",
   hierarchy: { enabled: false, overrides: [], require_reason: true, preview_required: true },
   kill_switch: {
     enabled: false, global: false, tenants: [], projects: [], capabilities: [], tools: [],
@@ -104,7 +106,7 @@ export const AI_PLATFORM_DEFAULTS: AiPlatformSettings = {
     consumption: { max_tokens_per_request: 0, max_cost_per_request: 0, max_agent_steps: 8 },
     supply_chain: { require_inventory: true, allowed_providers: [] },
   },
-  limits: { max_records: 0, max_cost_per_day: 0, max_latency_ms: 0, alert_at_pct: 80, estimated_cost_per_1k_tokens: 0 },
+  limits: { max_records: 0, max_cost_per_day: 0, max_cost_per_month: 0, max_latency_ms: 0, alert_at_pct: 80, estimated_cost_per_1k_tokens: 0 },
 };
 
 type Obj = Record<string, unknown>;
@@ -117,7 +119,11 @@ export function normalizePlatform(raw: unknown): AiPlatformSettings {
     for (const [k, v] of Object.entries(over)) if (k in base) out[k] = merge(base[k], v);
     return out;
   };
-  return merge(AI_PLATFORM_DEFAULTS, isObj(raw) ? raw : {}) as AiPlatformSettings;
+  const out = merge(AI_PLATFORM_DEFAULTS, isObj(raw) ? raw : {}) as AiPlatformSettings;
+  // Item 138 fail-closed: an absent or unknown privacy mode is local_only,
+  // never cloud_allowed; only an explicit stored value may open egress.
+  out.privacy_mode = privacyModeOf(out);
+  return out;
 }
 
 /** Structural validation of platform settings an admin is about to save. Empty = valid. */
@@ -146,6 +152,7 @@ export function validatePlatform(p: AiPlatformSettings): string[] {
     errs.push("deletion_propagation_hours must be 1..720");
   if (p.limits.alert_at_pct < 1 || p.limits.alert_at_pct > 100) errs.push("alert_at_pct must be 1..100");
   if (p.limits.max_cost_per_day < 0) errs.push("max_cost_per_day must be at least 0 (0 = unlimited)");
+  if (p.limits.max_cost_per_month < 0) errs.push("max_cost_per_month must be at least 0 (0 = unlimited)");
   if (p.limits.estimated_cost_per_1k_tokens < 0) errs.push("estimated_cost_per_1k_tokens must be at least 0");
   for (const t of p.tools.disabled_tools) if (!AI_TOOL_REGISTRY.some((x) => x.name === t)) errs.push(`disabled tool ${t} is not in the tool registry`);
   return errs;
@@ -176,7 +183,16 @@ export function resolveHierarchy(p: AiPlatformSettings, ctx: AiPlatformContext, 
       if (o.expires_at && Date.parse(o.expires_at) <= now.getTime()) { out.expired_ignored += 1; continue; }
       if (o.enabled !== undefined) { out.enabled = o.enabled; out.provenance.enabled = level; }
       if (o.max_records !== undefined) { out.max_records = o.max_records; out.provenance.max_records = level; }
-      if (o.max_cost_per_day !== undefined) { out.max_cost_per_day = o.max_cost_per_day; out.provenance.max_cost_per_day = level; }
+      if (o.max_cost_per_day !== undefined) {
+        // ARCH46-25: one cap, one authority. A hierarchy override may narrow the platform
+        // daily cap for its scope (or set one while the platform cap is removed), but it may
+        // never raise it or remove it (0) -- only Settings > AI limits do that, for every door.
+        const platformCap = p.limits.max_cost_per_day;
+        out.max_cost_per_day = platformCap > 0
+          ? (o.max_cost_per_day > 0 ? Math.min(o.max_cost_per_day, platformCap) : platformCap)
+          : o.max_cost_per_day;
+        out.provenance.max_cost_per_day = level;
+      }
     }
   }
   return out;
@@ -573,19 +589,43 @@ const AI_OWASP_CONTROLS: Record<string, string> = {
 
 /* ---------------- Combined gate + status ---------------- */
 
-/** Live daily cost budget: ok / alert (at alert_at_pct) / soft_stop (new calls refused, in-flight finishes). Limit 0 = unlimited. */
+/** Daily cost budget: ok / alert (at alert_at_pct) / soft_stop (new calls refused, in-flight finishes).
+ * A configured limit (> 0) is a hard cap enforced from the durable ai_calls cost ledger whether or
+ * not the rest of the platform layer is enabled; limit 0 = unlimited. */
 export function costBudget(p: AiPlatformSettings, spentToday: number, limit: number = p.limits.max_cost_per_day):
   { spent_today: number; limit: number; remaining: number | null; alert_at_pct: number; state: "unlimited" | "ok" | "alert" | "soft_stop" } {
   const spent = Math.max(0, spentToday);
-  if (!p.enabled || limit <= 0) return { spent_today: spent, limit, remaining: null, alert_at_pct: p.limits.alert_at_pct, state: "unlimited" };
+  if (limit <= 0) return { spent_today: spent, limit, remaining: null, alert_at_pct: p.limits.alert_at_pct, state: "unlimited" };
   const state = spent >= limit ? "soft_stop" : spent >= (limit * p.limits.alert_at_pct) / 100 ? "alert" : "ok";
   return { spent_today: spent, limit, remaining: Math.max(0, limit - spent), alert_at_pct: p.limits.alert_at_pct, state };
+}
+
+
+/** Item 138: the one privacy enum, fail-closed for a raw/absent config object. */
+export function privacyModeOf(raw: unknown): "cloud_allowed" | "local_only" | "disabled" {
+  const v = raw && typeof raw === "object" ? (raw as Record<string, unknown>).privacy_mode : undefined;
+  return v === "cloud_allowed" || v === "disabled" ? v : "local_only";
+}
+
+/** Item 138: provider circuit breaker. Opens after repeated failure, half-opens
+ * after the cooldown for one trial; callers fall back deterministically, the
+ * core never breaks. Pure decision; state lives with the gateway caller. */
+export function circuitBreakerDecision(
+  state: { failures: number; opened_at: number | null },
+  now: number, threshold = 5, cooldownMs = 5 * 60_000,
+): { state: "closed" | "open" | "half_open"; allow: boolean } {
+  if (state.failures < threshold || state.opened_at === null) return { state: "closed", allow: true };
+  return now - state.opened_at >= cooldownMs
+    ? { state: "half_open", allow: true }
+    : { state: "open", allow: false };
 }
 
 export interface AiPlatformGateInput extends AiPlatformContext {
   text?: string; field_codes?: string[]; provider_kind?: "local" | "external"; region?: string; training?: boolean; classification?: AiClassification;
   /** The live estimated cost already spent today; at/over the effective daily limit the gate soft-stops new calls. */
   spent_today?: number;
+  /** ARCH46-25: the same ledger summed over the month; at/over limits.max_cost_per_month the gate soft-stops too. */
+  spent_this_month?: number;
 }
 /** The one pre-flight gate every AI surface runs: hierarchy, kill switch, classification/egress, secrets, tools. */
 export function platformGate(p: AiPlatformSettings, input: AiPlatformGateInput):
@@ -593,13 +633,31 @@ export function platformGate(p: AiPlatformSettings, input: AiPlatformGateInput):
   const effective = resolveHierarchy(p, input);
   const detected = classifyText(p, input.text ?? "", input.field_codes ?? []);
   const classification = input.classification && AI_CLASSIFICATION_ORDER.indexOf(input.classification) > AI_CLASSIFICATION_ORDER.indexOf(detected) ? input.classification : detected;
-  if (!p.enabled) return { allowed: true, reason: null, classification, effective, redact_required: false };
+  if (p.privacy_mode === "disabled")
+    return { allowed: false, reason: "AI privacy mode is disabled; deterministic fallback only", classification, effective, redact_required: false };
+  if (p.privacy_mode === "local_only" && input.provider_kind === "external")
+    return { allowed: false, reason: "AI privacy mode is local_only; no payload may leave to an external provider", classification, effective, redact_required: false };
+  if (!p.enabled) {
+    // The cost caps are the platform limits that bind on their own: an admin who set
+    // max_cost_per_day / max_cost_per_month gets the hard stop even with the rest of the
+    // platform layer off (ARCH46-25: the monthly twin binds exactly like the daily one).
+    const cap = costBudget(p, input.spent_today ?? 0, effective.max_cost_per_day);
+    if (cap.state === "soft_stop")
+      return { allowed: false, reason: `AI daily cost hard stop: estimated ${cap.spent_today.toFixed(4)} of ${cap.limit} spent today; new calls are refused until tomorrow or an admin raises the limit`, classification, effective, redact_required: false };
+    const monthCap = costBudget(p, input.spent_this_month ?? 0, p.limits.max_cost_per_month);
+    if (monthCap.state === "soft_stop")
+      return { allowed: false, reason: `AI monthly cost hard stop: estimated ${monthCap.spent_today.toFixed(4)} of ${monthCap.limit} spent this month; new calls are refused until next month or an admin raises the limit`, classification, effective, redact_required: false };
+    return { allowed: true, reason: null, classification, effective, redact_required: false };
+  }
   if (!effective.enabled) return { allowed: false, reason: "AI capability is disabled by the settings hierarchy for this scope", classification, effective, redact_required: false };
   const kill = killSwitchRefusal(p, input);
   if (kill) return { allowed: false, reason: kill, classification, effective, redact_required: false };
   const budget = costBudget(p, input.spent_today ?? 0, effective.max_cost_per_day);
   if (budget.state === "soft_stop")
     return { allowed: false, reason: `AI daily cost soft stop: estimated ${budget.spent_today.toFixed(4)} of ${budget.limit} spent today; new calls are refused until tomorrow or an admin raises the limit (in-flight calls finish)`, classification, effective, redact_required: false };
+  const monthBudget = costBudget(p, input.spent_this_month ?? 0, p.limits.max_cost_per_month);
+  if (monthBudget.state === "soft_stop")
+    return { allowed: false, reason: `AI monthly cost soft stop: estimated ${monthBudget.spent_today.toFixed(4)} of ${monthBudget.limit} spent this month; new calls are refused until next month or an admin raises the limit (in-flight calls finish)`, classification, effective, redact_required: false };
   if (input.tool) {
     const tool = toolRefusal(p, input.tool, { ...input, classification });
     if (tool) return { allowed: false, reason: tool, classification, effective, redact_required: false };

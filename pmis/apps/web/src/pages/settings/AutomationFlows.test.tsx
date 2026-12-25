@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect, readSelectOptions } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
 /** Settings, Alerts, Automations (I-1 stage 1, 0.15.4297, migration 4297): trigger + conditions + actions; the reused alert kinds and link triggers are read through. */
@@ -40,6 +40,26 @@ describe('Settings, automation flows', () => {
     expect(await screen.findByTestId('gov-preview-out')).toHaveTextContent('Nothing was done');
   });
 
+  it('99982: four OFF starter rules, cross-register wording, entry holders and version_created', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    page();
+    for (const code of ['starter-late-approval', 'starter-idle-entry', 'starter-returned', 'starter-weekly-status']) {
+      const card = await screen.findByTestId(`am-rule-${code}`);
+      expect(card).toHaveTextContent('Off');
+      expect(screen.getByTestId(`am-starter-${code}`)).toBeTruthy();
+    }
+    expect(screen.getByTestId('am-rule-starter-idle-entry')).toHaveTextContent('All registers');
+    expect(screen.getByTestId('am-rule-starter-idle-entry')).toHaveTextContent('entry holders');
+    await u.click(screen.getByTestId('am-new'));
+    const kind = screen.getByTestId('am-kind');
+    expect((await readSelectOptions(u, kind)).map((o) => o.value)).toContain('version_created');
+    await pickSelect(u, kind, 'version_created');
+    const register = screen.getByTestId('am-register');
+    expect((await readSelectOptions(u, register)).map((o) => o.value)).toContain('');
+    expect(register).toHaveTextContent('All registers');
+  });
+
   it('creates a rule after a reason and shows it in the list', async () => {
     const u = userEvent.setup();
     await signIn('pm');
@@ -49,8 +69,8 @@ describe('Settings, automation flows', () => {
     await u.type(screen.getByTestId('am-code'), 'issue-idle-7');
     await u.type(screen.getByTestId('am-name_en'), 'Issue idle 7 days');
     await u.type(screen.getByTestId('am-name_ar'), 'مشكلة بلا حركة 7 أيام');
-    await u.selectOptions(screen.getByTestId('am-kind'), 'record_idle');
-    await u.selectOptions(screen.getByTestId('am-register'), 'issues');
+    await pickSelect(u, screen.getByTestId('am-kind'), 'record_idle');
+    await pickSelect(u, screen.getByTestId('am-register'), 'issues');
     await u.type(screen.getByTestId('am-n-title_en'), 'Issue idle: {{record}}');
     await u.type(screen.getByTestId('am-n-title_ar'), 'مشكلة بلا حركة: {{record}}');
     await u.type(screen.getByTestId('am-n-body_en'), '{{record}} has been {{state}} for {{days}} days.');

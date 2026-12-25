@@ -670,7 +670,7 @@ describe('batch: into the normal flow, row by row and all at once', () => {
 
 describe('a register without a site, and custom fields', () => {
   it('shows an admin-added field as a column of the next version, reads it, and enters the record through the normal flow', async () => {
-    // Meetings have no site (global rows): the entry and approve cells of the row are global
+    // Meetings carry an optional site link (999651): a blank Site ID is a global row, the entry and approve cells of the row are global
     const entry = await actor(app, db, { level: 'entry', grants: [...G('meetings', 'view', 'create', 'edit'), ...TPL()], regions: [R], modules: null });
     const approve = await actor(app, db, { level: 'approve', grants: [...G('meetings', 'view', 'approve'), ...G('templates', 'view')], regions: [R], modules: null });
     await db.query(`DELETE FROM matrix_cells WHERE register_key = 'meetings' AND region_id IS NULL AND level IN (1, 3)`);
@@ -686,7 +686,7 @@ describe('a register without a site, and custom fields', () => {
       const dl = await downloadTemplate(entry.api, 'TPL-MEETINGS');
       const headers = (await load(dl.buffer)).getWorksheet('Data')!.getRow(1).values as string[];
       expect(headers).toEqual(expect.arrayContaining(['Date', 'Title', 'Probe note', 'Record ID']));
-      expect(headers).not.toContain('Site ID');                                // no site column for a register without a site
+      expect(headers).toContain('Site ID');                                    // optional site link: blank = global row, a Site ID gives the project
       const up = await uploadFile(entry.api, await fillTemplate(dl.buffer, [{ 'Date': day('2026-02-03'), Title: 'Kick-off', 'Probe note': 'hello' }]));
       expect(up.status).toBe(202);
       expect(up.body.counts).toMatchObject({ create: 1, error: 0 });
@@ -776,14 +776,14 @@ function crc32(b: Buffer): number {
 
 void getBinary;
 
-describe('Procurement template carries the assignment members (Q519)', () => {
+describe('Field Assignments template carries the assignment members (Q519, 999641)', () => {
   it('reads "ID:role:lead; ID:role" into the members, and refuses an unknown ID, a bad role and a read-only caller', async () => {
-    const t = await tplTeam(app, db, 'procurement', 'procurement', R);
+    const t = await tplTeam(app, db, 'field_assignments', 'field_assignments', R);
     const m1 = await actor(app, db, { regions: [R], modules: null });
     const m2 = await actor(app, db, { regions: [R], modules: null });
-    const H2 = { site: 'Site ID', scope: 'Scope', delivery: 'Delivery', status: 'Order Status', start: 'Planned start', end: 'Planned end', members: 'Members (engineers)' };
-    const dl = await downloadTemplate(t.entry.api, 'TPL-PROCUREMENT');
-    const base = { [H2.scope]: 'Survey', [H2.delivery]: 'In-House', [H2.status]: 'Open', [H2.start]: '2026-11-10', [H2.end]: '2026-11-12' };
+    const H2 = { site: 'Site ID', scope: 'Scope', start: 'Planned start', end: 'Planned end', members: 'Members (engineers)' };
+    const dl = await downloadTemplate(t.entry.api, 'TPL-FIELD-ASSIGNMENTS');
+    const base = { 'Record Type': 'assignment', [H2.scope]: 'Survey', [H2.start]: '2026-11-10', [H2.end]: '2026-11-12' };
     const sites = [t.site, await makeSite(db, R, { prefix: 'TPLM' }), await makeSite(db, R, { prefix: 'TPLM' }), await makeSite(db, R, { prefix: 'TPLM' })];
     const filled = await fillTemplate(dl.buffer, [
       { ...base, [H2.site]: sites[0]!.code, [H2.members]: `${m1.user.employeeId}:supervisor:lead; ${m2.user.employeeId}:executor` },
@@ -805,7 +805,7 @@ describe('Procurement template carries the assignment members (Q519)', () => {
     expect(row(sites[3]!.code).errors[0]).toMatchObject({ column: H2.members, code: 'invalid' });
 
     // a caller without the import right cannot upload the file
-    const viewer = await actor(app, db, { grants: [...G('procurement', 'view'), ...G('templates', 'view')], regions: [R], modules: null });
+    const viewer = await actor(app, db, { grants: [...G('field_assignments', 'view'), ...G('templates', 'view')], regions: [R], modules: null });
     expect((await uploadFile(viewer.api, filled, 'members.xlsx')).status).toBe(403);
   });
 });

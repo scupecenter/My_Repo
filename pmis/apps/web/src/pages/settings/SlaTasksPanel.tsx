@@ -6,6 +6,7 @@ import type { SlaTaskItem } from '@/api/types';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { useErr } from './wf/useErr';
+import { Select } from '@/components/ui/Select';
 
 type Filter = 'all' | 'undecided' | 'set' | 'none' | 'draft';
 
@@ -39,9 +40,9 @@ export function SlaTasksPanel() {
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="me-auto font-bold">{t('slaTasks.title')}</h2>
         <label className="flex items-center gap-2 text-sm">{t('slaTasks.filter')}
-          <select className="input" data-testid="sla-tasks-filter" value={filter} onChange={(e) => setFilter(e.target.value as Filter)}>
+          <Select className="input" data-testid="sla-tasks-filter" value={filter} onChange={(e) => setFilter(e.target.value as Filter)}>
             {(['all', 'undecided', 'set', 'none', 'draft'] as Filter[]).map((f) => <option key={f} value={f}>{t(`slaTasks.f_${f}`)}</option>)}
-          </select>
+          </Select>
         </label>
       </div>
       <p className="text-sm text-mute">{t('slaTasks.note')}</p>
@@ -50,6 +51,7 @@ export function SlaTasksPanel() {
       </p>
       <div className="overflow-x-auto" role="region" tabIndex={0} aria-label={t('slaTasks.title')}>
         <table className="w-full text-sm">
+          <caption className="sr-only">{t('slaTasks.title')}</caption>
           <thead className="text-mute"><tr>{['task', 'stage', 'where', 'status', 'sla', 'actions'].map((k) => <th key={k} className="p-2 text-start">{t(`slaTasks.col_${k}`)}</th>)}</tr></thead>
           <tbody data-testid="sla-tasks-rows">
             {rows.length === 0 && <tr><td className="p-2 text-mute" colSpan={6}>{t('slaTasks.empty')}</td></tr>}

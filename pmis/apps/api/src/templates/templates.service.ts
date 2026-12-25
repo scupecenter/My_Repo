@@ -8,7 +8,7 @@ import { ProblemException, problems } from '../common/problem';
 import { boolParam, isCalendarDate, oneParam } from '../common/query';
 import { importMaxRows } from '../imports/upload.interceptor';
 import { uuidSchema } from '../common/zod';
-import { DbService } from '../db/db.service';
+import { DbDoorService } from '../platform/db-door';
 import { SitesService } from '../sites/sites.service';
 import { writeStructureSheet, type StructureField } from './structure-sheet';
 import { limit } from '../common/ops-limits';
@@ -107,14 +107,14 @@ export interface TplCompat {
 @Injectable()
 export class TemplatesService {
   constructor(
-    private readonly db: DbService,
+    private readonly door: DbDoorService,
     private readonly access: AccessService,
     private readonly sitesSvc: SitesService,
   ) {}
 
   /** The current version of a template (active ones only). */
   async current(templateId: string): Promise<TemplateRow | null> {
-    const rows = await this.db.tx.$queryRaw<TemplateRow[]>(Prisma.sql`
+    const rows = await this.door.queryRows<TemplateRow[]>(Prisma.sql`
       SELECT d.id::text AS id, d.template_id, d.name, d.name_ar, d.kind, d.register_key, d.stream_code, d.module_key, d.current_version, d.is_active, d.updated_at,
         v.field_set_version, v.columns, v.header_checksum, v.field_set_hash, d.custom_entity
       FROM template_definitions d JOIN template_versions v ON v.template_def_id = d.id AND v.is_current
@@ -124,14 +124,14 @@ export class TemplatesService {
 
   /** 0156: the template that an old ID (from before the rename) stands for, active ones only. */
   async byPreviousId(oldId: string): Promise<{ template_id: string; name: string; current_version: number } | null> {
-    const rows = await this.db.tx.$queryRaw<{ template_id: string; name: string; current_version: number }[]>(Prisma.sql`
+    const rows = await this.door.queryRows<{ template_id: string; name: string; current_version: number }[]>(Prisma.sql`
       SELECT template_id, name, current_version FROM template_definitions WHERE ${oldId}::text = ANY(previous_ids) AND is_active`);
     return rows[0] ?? null;
   }
 
   /** The versions of one template: the lookup an upload makes. */
   async version(templateId: string, version: number): Promise<{ id: string; is_current: boolean; columns: TplColumn[]; header_checksum: string } | null> {
-    const rows = await this.db.tx.$queryRaw<{ id: string; is_current: boolean; columns: TplColumn[]; header_checksum: string }[]>(Prisma.sql`
+    const rows = await this.door.queryRows<{ id: string; is_current: boolean; columns: TplColumn[]; header_checksum: string }[]>(Prisma.sql`
       SELECT v.id::text AS id, v.is_current, v.columns, v.header_checksum FROM template_versions v
       JOIN template_definitions d ON d.id = v.template_def_id WHERE d.template_id = ${templateId} AND v.version = ${version}`);
     return rows[0] ?? null;
@@ -139,7 +139,7 @@ export class TemplatesService {
 
   /** D112: the column-level diff between an issued version and the current one (null when the version was never issued). */
   async compat(templateId: string, version: number): Promise<TplCompat | null> {
-    const rows = await this.db.tx.$queryRaw<{ r: TplCompat | null }[]>(Prisma.sql`SELECT tpl_version_compat(${templateId}::text, ${version}::int) AS r`);
+    const rows = await this.door.queryRows<{ r: TplCompat | null }[]>(Prisma.sql`SELECT tpl_version_compat(${templateId}::text, ${version}::int) AS r`);
     return rows[0]?.r ?? null;
   }
 
@@ -181,12 +181,12 @@ export class TemplatesService {
 
   // ------------------------------------------------------------------ GET /templates
   async list(auth: AuthContext): Promise<{ items: unknown[] }> {
-    const rows = await this.db.tx.$queryRaw<TemplateRow[]>(Prisma.sql`
+    const rows = await this.door.queryRows<TemplateRow[]>(Prisma.sql`
       SELECT d.id::text AS id, d.template_id, d.name, d.name_ar, d.kind, d.register_key, d.stream_code, d.module_key, d.current_version, d.is_active, d.updated_at,
         v.field_set_version, '[]'::jsonb AS columns, v.header_checksum, v.field_set_hash, d.custom_entity
       FROM template_definitions d JOIN template_versions v ON v.template_def_id = d.id AND v.is_current
       WHERE d.is_active ORDER BY d.sort_order, d.template_id COLLATE "C"`);
-    const versions = await this.db.tx.$queryRaw<{ def: string; version: number; published_at: Date; reason: string | null }[]>(Prisma.sql`
+    const versions = await this.door.queryRows<{ def: string; version: number; published_at: Date; reason: string | null }[]>(Prisma.sql`
       SELECT v.template_def_id::text AS def, v.version, v.published_at, v.reason FROM template_versions v ORDER BY v.version DESC`);
     const items: unknown[] = [];
     for (const t of rows) {
@@ -216,7 +216,7 @@ export class TemplatesService {
     const t = await this.current(templateId);
     if (!t || !t.is_active || !(await this.usable(t, auth))) throw problems.notFound('This template does not exist.');
     const to = toQ ?? t.current_version;
-    const rows = await this.db.tx.$queryRaw<{ version: number; columns: { code: string; label: string }[]; published_at: Date; reason: string | null }[]>(Prisma.sql`
+    const rows = await this.door.queryRows<{ version: number; columns: { code: string; label: string }[]; published_at: Date; reason: string | null }[]>(Prisma.sql`
       SELECT v.version, v.columns, v.published_at, v.reason FROM template_versions v WHERE v.template_def_id = ${t.id}::uuid AND v.version IN (${to}, ${fromQ ?? to - 1})`);
     const b = rows.find((r) => r.version === to);
     if (!b) throw problems.notFound('This version does not exist.');
@@ -261,7 +261,7 @@ export class TemplatesService {
     let site: string[] = siteIds;
     if (taskId !== undefined) {
       if (!uuidSchema.safeParse(taskId).success) throw problems.validation([{ path: '/task_id', code: 'invalid', message: 'task_id is a uuid.' }]);
-      const task = await this.db.tx.$queryRaw<{ site_id: string; used: boolean }[]>(Prisma.sql`
+      const task = await this.door.queryRows<{ site_id: string; used: boolean }[]>(Prisma.sql`
         SELECT ti.site_id::text AS site_id,
           EXISTS (SELECT 1 FROM register_task_sources s WHERE s.task_code = td.code AND s.register_key = ${t.register_key} AND s.is_active) AS used
         FROM task_instances ti JOIN task_definitions td ON td.id = ti.task_def_id WHERE ti.id = ${taskId}::uuid`);
@@ -273,24 +273,24 @@ export class TemplatesService {
     const region = this.regionOf(site, regionParam);
 
     // the columns as issued (stored with the version); the lists are read again so a new permit type or list value shows at once
-    const fresh = await this.db.tx.$queryRaw<{ cols: TplColumn[]; sum: string }[]>(Prisma.sql`SELECT tpl_columns(${t.register_key}) AS cols, tpl_header_checksum(tpl_columns(${t.register_key})) AS sum`);
+    const fresh = await this.door.queryRows<{ cols: TplColumn[]; sum: string }[]>(Prisma.sql`SELECT tpl_columns(${t.register_key}) AS cols, tpl_header_checksum(tpl_columns(${t.register_key})) AS sum`);
     const cols = fresh[0] && fresh[0].sum === t.header_checksum ? fresh[0].cols : t.columns;
 
     const rows = prefill ? await this.prefillRows(t.register_key, regs, site, region, cols) : [];
 
-    const me = await this.db.tx.$queryRaw<{ employee_id: string | null; display_name: string }[]>(Prisma.sql`SELECT employee_id, display_name FROM users WHERE id = ${auth.user.id}::uuid`);
+    const me = await this.door.queryRows<{ employee_id: string | null; display_name: string }[]>(Prisma.sql`SELECT employee_id, display_name FROM users WHERE id = ${auth.user.id}::uuid`);
     const issuedAt = new Date();
     // 0560: who may edit the columns gets the Structure sheet, written from the live definition at the moment of the download
     let structure: StructureField[] | undefined;
     if (await this.access.isAdmin('fields', 'edit')) {
-      const sj = await this.db.tx.$queryRaw<{ r: { fields: StructureField[] } }[]>(Prisma.sql`SELECT reg_fields_admin_json(${t.register_key}::text) AS r`);
+      const sj = await this.door.queryRows<{ r: { fields: StructureField[] } }[]>(Prisma.sql`SELECT reg_fields_admin_json(${t.register_key}::text) AS r`);
       structure = sj[0]?.r.fields;
     }
     const buffer = await this.build(t, cols, rows, { prefill, employeeId: me[0]?.employee_id?.trim() ?? null, issuedAt, structure });
 
     // migration 0045: sham_app writes no log row itself; the ip and the device come from the request context
     void ip;
-    await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('template_download', 'template', ${t.template_id}::text, NULL,
+    await this.door.queryRows(Prisma.sql`SELECT log_audit_write('template_download', 'template', ${t.template_id}::text, NULL,
         ${JSON.stringify({ version: t.current_version, prefill, rows: rows.length, task_id: taskId ?? null, site_ids: site, region_id: region, register_key: t.register_key })}::jsonb, NULL)`);
     const name = `${t.template_id}_v${t.current_version}${prefill ? '_prefilled' : ''}_${issuedAt.toISOString().slice(0, 10)}.xlsx`;
     return { buffer, fileName: name };
@@ -319,7 +319,7 @@ export class TemplatesService {
   ): Promise<{ buffer: Buffer; fileName: string }> {
     const issuedAt = new Date();
     const buffer = await this.build(t, t.columns, rows, { prefill: opts.prefill, employeeId: opts.employeeId, issuedAt });
-    await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('template_download', 'template', ${t.template_id}::text, NULL,
+    await this.door.queryRows(Prisma.sql`SELECT log_audit_write('template_download', 'template', ${t.template_id}::text, NULL,
         ${JSON.stringify(audit)}::jsonb, NULL)`);
     return { buffer, fileName: fileName(issuedAt) };
   }
@@ -331,7 +331,7 @@ export class TemplatesService {
   private async downloadNewSites(auth: AuthContext, t: TemplateRow): Promise<{ buffer: Buffer; fileName: string }> {
     await this.access.requireRegions('sites', 'create');
     await authorizeExcelSurface(this.access, auth, 'templates');
-    const me = await this.db.tx.$queryRaw<{ employee_id: string | null }[]>(Prisma.sql`SELECT employee_id FROM users WHERE id = ${auth.user.id}::uuid`);
+    const me = await this.door.queryRows<{ employee_id: string | null }[]>(Prisma.sql`SELECT employee_id FROM users WHERE id = ${auth.user.id}::uuid`);
     return this.finishDownload(t, [], { prefill: false, employeeId: me[0]?.employee_id?.trim() ?? null },
       { version: t.current_version, prefill: false, rows: 0, kind: t.kind },
       (issuedAt) => `${t.template_id}_v${t.current_version}_${issuedAt.toISOString().slice(0, 10)}.xlsx`);
@@ -349,9 +349,9 @@ export class TemplatesService {
     let rows: Record<string, unknown>[] = [];
     if (list !== undefined) {
       if (!/^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(list)) throw problems.validation([{ path: '/list', code: 'invalid', message: 'list is the code of a dropdown list.' }]);
-      const cat = await this.db.tx.$queryRaw<{ code: string }[]>(Prisma.sql`SELECT code FROM list_catalogues WHERE code = ${list}`);
+      const cat = await this.door.queryRows<{ code: string }[]>(Prisma.sql`SELECT code FROM list_catalogues WHERE code = ${list}`);
       if (!cat[0]) throw problems.notFound('The list does not exist.');
-      const vals = await this.db.tx.$queryRaw<{ code: string; label_en: string; label_ar: string | null; aliases: string[]; colour: string | null; parent_code: string | null; sort_order: number }[]>(Prisma.sql`
+      const vals = await this.door.queryRows<{ code: string; label_en: string; label_ar: string | null; aliases: string[]; colour: string | null; parent_code: string | null; sort_order: number }[]>(Prisma.sql`
         SELECT v.code, v.label_en, v.label_ar, v.aliases, v.colour, p.code AS parent_code, v.sort_order
         FROM list_values v LEFT JOIN list_values p ON p.id = v.parent_value_id
         WHERE v.catalogue_code = ${list} AND v.is_active ORDER BY v.sort_order, v.code COLLATE "C" LIMIT 5000`);
@@ -375,7 +375,7 @@ export class TemplatesService {
       if (!isCalendarDate(date)) throw problems.validation([{ path: '/date', code: 'invalid', message: 'A date YYYY-MM-DD.' }]);
       const rid = oneParam(q, 'region_id');
       if (rid !== undefined && !/^[1-9][0-9]{0,2}$/.test(rid)) throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'region_id is a region number.' }]);
-      const day = await this.db.tx.$queryRaw<{ j: { rows: { site_code: string; values: Record<string, string | null>; reason: string | null; remark: string | null; frozen: boolean }[] } }[]>(Prisma.sql`
+      const day = await this.door.queryRows<{ j: { rows: { site_code: string; values: Record<string, string | null>; reason: string | null; remark: string | null; frozen: boolean }[] } }[]>(Prisma.sql`
         SELECT daily_plan_json(${date}::date, ${rid === undefined ? null : [Number(rid)]}::integer[]) AS j`);
       rows = (day[0]?.j.rows ?? []).slice(0, importMaxRows()).map((r) => ({
         plan_date: date, site_code: r.site_code, site_name: r.values.site_name, region: r.values.region,
@@ -403,7 +403,7 @@ export class TemplatesService {
     const prefill = boolParam(q, 'prefill') === true || parties.length > 0;
     let rows: Record<string, unknown>[] = [];
     if (prefill) {
-      const r = await this.db.tx.$queryRaw<{ r: Record<string, unknown>[] | null }[]>(Prisma.sql`
+      const r = await this.door.queryRows<{ r: Record<string, unknown>[] | null }[]>(Prisma.sql`
         SELECT company_export_rows(${t.kind}::text, ${parties.length ? parties : null}::uuid[]) AS r`);
       rows = (r[0]?.r ?? []).slice(0, importMaxRows());
     }
@@ -452,7 +452,7 @@ export class TemplatesService {
 
   /** The records in force (approved, else the open draft), inside the caller's regions. Row level security applies as well. */
   private async prefillRows(key: string, regs: number[] | null, sites: string[], region: number | null, cols: TplColumn[]): Promise<Record<string, unknown>[]> {
-    const rows = await this.db.tx.$queryRaw<{ entity_id: string; site_code: string | null; record_type: string | null; data: Record<string, unknown>; custom: Record<string, unknown> }[]>(Prisma.sql`
+    const rows = await this.door.queryRows<{ entity_id: string; site_code: string | null; record_type: string | null; data: Record<string, unknown>; custom: Record<string, unknown> }[]>(Prisma.sql`
       SELECT DISTINCT ON (r.entity_id) r.entity_id::text AS entity_id, s.site_code, r.record_type, reg_data_for(r.id, r.register_key, r.record_type, r.entity_id, r.data) AS data, r.custom
       FROM register_records r LEFT JOIN sites s ON s.id = r.site_id
       WHERE r.register_key = ${key} AND r.state IN ('approved', 'entry', 'in_review', 'in_approval')
@@ -487,10 +487,10 @@ export class TemplatesService {
         if (c.type === 'child_list' && Array.isArray(v)) for (const row of v as Record<string, unknown>[]) { if (typeof row.owner === 'string') userIds.add(row.owner); if (typeof row.user_id === 'string') userIds.add(row.user_id); }
       }
     }
-    const sitesById = siteIds.size ? await this.db.tx.$queryRaw<{ id: string; site_code: string }[]>(Prisma.sql`SELECT id::text AS id, site_code FROM sites WHERE id = ANY(${[...siteIds]}::uuid[])`) : [];
-    const itemsById = itemIds.size ? await this.db.tx.$queryRaw<{ id: string; item_code: string }[]>(Prisma.sql`SELECT id::text AS id, item_code FROM warehouse_items WHERE id = ANY(${[...itemIds]}::uuid[])`) : [];
-    const teams = teamIds.size ? await this.db.tx.$queryRaw<{ id: string; name: string }[]>(Prisma.sql`SELECT id::text AS id, name FROM external_teams WHERE id = ANY(${[...teamIds]}::uuid[])`) : [];
-    const users = userIds.size ? await this.db.tx.$queryRaw<{ id: string; employee_id: string | null; email: string }[]>(Prisma.sql`SELECT id::text AS id, employee_id, email FROM users WHERE id = ANY(${[...userIds]}::uuid[])`) : [];
+    const sitesById = siteIds.size ? await this.door.queryRows<{ id: string; site_code: string }[]>(Prisma.sql`SELECT id::text AS id, site_code FROM sites WHERE id = ANY(${[...siteIds]}::uuid[])`) : [];
+    const itemsById = itemIds.size ? await this.door.queryRows<{ id: string; item_code: string }[]>(Prisma.sql`SELECT id::text AS id, item_code FROM warehouse_items WHERE id = ANY(${[...itemIds]}::uuid[])`) : [];
+    const teams = teamIds.size ? await this.door.queryRows<{ id: string; name: string }[]>(Prisma.sql`SELECT id::text AS id, name FROM external_teams WHERE id = ANY(${[...teamIds]}::uuid[])`) : [];
+    const users = userIds.size ? await this.door.queryRows<{ id: string; employee_id: string | null; email: string }[]>(Prisma.sql`SELECT id::text AS id, employee_id, email FROM users WHERE id = ANY(${[...userIds]}::uuid[])`) : [];
     return page.map((r) => {
       const out: Record<string, unknown> = { record_id: r.entity_id, site_code: r.site_code, record_type: r.record_type };
       for (const c of cols) {
@@ -541,7 +541,7 @@ export class TemplatesService {
     }
     if (taskId !== undefined) {
       if (!uuidSchema.safeParse(taskId).success) throw problems.validation([{ path: '/task_id', code: 'invalid', message: 'task_id is a uuid.' }]);
-      const task = await this.db.tx.$queryRaw<{ site_id: string; stream_code: string | null }[]>(Prisma.sql`
+      const task = await this.door.queryRows<{ site_id: string; stream_code: string | null }[]>(Prisma.sql`
         SELECT ti.site_id::text AS site_id, sd.stream_code
         FROM task_instances ti JOIN task_definitions td ON td.id = ti.task_def_id JOIN stage_definitions sd ON sd.id = td.stage_id WHERE ti.id = ${taskId}::uuid`);
       if (!task[0]) throw problems.notFound('The task does not exist or is not visible to you.');
@@ -561,7 +561,7 @@ export class TemplatesService {
       parts.push({ sheet: DATA_SHEET, cols, rows });
       sheets.push({ sheet: DATA_SHEET, rows: rows.length });
     } else {
-      const modules = new Map((await this.db.tx.$queryRaw<{ register_key: string; module_key: string }[]>(Prisma.sql`
+      const modules = new Map((await this.door.queryRows<{ register_key: string; module_key: string }[]>(Prisma.sql`
         SELECT register_key, module_key FROM register_definitions WHERE is_active AND enabled`)).map((r) => [r.register_key, r.module_key]));
       for (const p of t.columns as unknown as TplPart[]) {
         if (p.kind === 'master') {
@@ -575,7 +575,7 @@ export class TemplatesService {
         if (!p.ref || !module) continue;
         const rr = await this.access.regions(module, 'view');
         if (rr !== null && rr.length === 0) continue;
-        const fresh = await this.db.tx.$queryRaw<{ cols: TplColumn[]; sum: string }[]>(Prisma.sql`SELECT tpl_columns(${p.ref}) AS cols, tpl_header_checksum(tpl_columns(${p.ref})) AS sum`);
+        const fresh = await this.door.queryRows<{ cols: TplColumn[]; sum: string }[]>(Prisma.sql`SELECT tpl_columns(${p.ref}) AS cols, tpl_header_checksum(tpl_columns(${p.ref})) AS sum`);
         const cols = fresh[0] && fresh[0].sum === p.header_checksum ? fresh[0].cols : p.columns;
         const rows = prefill ? await this.prefillRows(p.ref, rr, sites, region, cols) : [];
         parts.push({ sheet: p.sheet, cols, rows });
@@ -583,7 +583,7 @@ export class TemplatesService {
       }
     }
 
-    const me = await this.db.tx.$queryRaw<{ employee_id: string | null; display_name: string }[]>(Prisma.sql`SELECT employee_id, display_name FROM users WHERE id = ${auth.user.id}::uuid`);
+    const me = await this.door.queryRows<{ employee_id: string | null; display_name: string }[]>(Prisma.sql`SELECT employee_id, display_name FROM users WHERE id = ${auth.user.id}::uuid`);
     const issuedAt = new Date();
     const kv: [string, string | number][] = [];
     if (t.kind === 'master') {
@@ -592,7 +592,7 @@ export class TemplatesService {
     }
     const buffer = await this.buildBook(t, parts, { prefill, employeeId: me[0]?.employee_id?.trim() ?? null, issuedAt }, kv);
     const total = sheets.reduce((n, s) => n + s.rows, 0);
-    await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('template_download', 'template', ${t.template_id}::text, NULL,
+    await this.door.queryRows(Prisma.sql`SELECT log_audit_write('template_download', 'template', ${t.template_id}::text, NULL,
         ${JSON.stringify({ version: t.current_version, prefill, rows: total, sheets, task_id: taskId ?? null, site_ids: sites, region_id: region, stream: t.stream_code, kind: t.kind })}::jsonb, NULL)`);
     return { buffer, fileName: `${t.template_id}_v${t.current_version}${prefill ? '_prefilled' : ''}_${issuedAt.toISOString().slice(0, 10)}.xlsx` };
   }
@@ -601,7 +601,7 @@ export class TemplatesService {
   private async siteRows(cols: TplColumn[], regs: number[] | null, siteIds: string[], region: number | null): Promise<Record<string, unknown>[]> {
     const codes = [...new Set(cols.filter((c) => c.kind === 'task' && c.task).map((c) => c.task as string))];
     if (codes.length === 0) return [];
-    const sites = await this.db.tx.$queryRaw<SiteRow[]>(Prisma.sql`
+    const sites = await this.door.queryRows<SiteRow[]>(Prisma.sql`
       SELECT s.id::text AS id, s.site_code, s.name, s.region_id, r.name_en AS region, s.delivery_scenario::text AS scenario, s.project_phase, s.delivery_batch, s.cw_delivery_model,
         s.scope_tower_erection::text AS sc_aa, s.scope_site_adaption::text AS sc_ab, s.scope_grid_power::text AS sc_ac, s.scope_optical_fiber::text AS sc_ad,
         s.scope_te_full::text AS sc_ae, s.scope_te_ip_router_only::text AS sc_af
@@ -615,7 +615,7 @@ export class TemplatesService {
       ORDER BY s.site_code COLLATE "C" LIMIT ${maxPrefillRows()}`);
     if (sites.length === 0) return [];
     const ids = sites.map((s) => s.id);
-    const tasks = await this.db.tx.$queryRaw<TaskCell[]>(Prisma.sql`
+    const tasks = await this.door.queryRows<TaskCell[]>(Prisma.sql`
       SELECT ti.site_id::text AS site_id, td.code, ti.planned_date::text AS planned_date, ti.planned_start::text AS planned_start, ti.actual_start::text AS actual_start,
         ti.actual_date::text AS actual_date, ti.submitted_date::text AS submitted_date, ti.approved_date::text AS approved_date, ti."values" AS "values", ep.name AS party
       FROM task_instances ti JOIN sites s ON s.id = ti.site_id JOIN task_definitions td ON td.id = ti.task_def_id AND td.workflow_id = s.workflow_version_id
@@ -632,11 +632,11 @@ export class TemplatesService {
     for (const key of regFields.keys()) {
       // a register's values are shown only to callers who may view that register in the record's region (security review of 0051);
       // otherwise the read-only cell stays empty
-      const def = await this.db.tx.$queryRaw<{ module_key: string }[]>(Prisma.sql`SELECT module_key FROM register_definitions WHERE register_key = ${key}`);
+      const def = await this.door.queryRows<{ module_key: string }[]>(Prisma.sql`SELECT module_key FROM register_definitions WHERE register_key = ${key}`);
       if (!def[0]) continue;
       const allowed = await this.access.regions(def[0].module_key, 'view');
       if (allowed !== null && allowed.length === 0) continue;
-      const rec = await this.db.tx.$queryRaw<{ site_id: string; data: Record<string, unknown> }[]>(Prisma.sql`
+      const rec = await this.door.queryRows<{ site_id: string; data: Record<string, unknown> }[]>(Prisma.sql`
         SELECT DISTINCT ON (r.site_id) r.site_id::text AS site_id, reg_data_for(r.id, r.register_key, r.record_type, r.entity_id, r.data) AS data FROM register_records r
         WHERE r.register_key = ${key} AND r.site_id = ANY(${ids}::uuid[]) AND r.state = 'approved' AND r.is_current
           ${allowed === null ? Prisma.empty : Prisma.sql`AND r.region_id = ANY(${allowed}::int[])`}

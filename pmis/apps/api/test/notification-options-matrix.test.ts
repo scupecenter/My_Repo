@@ -110,7 +110,7 @@ describe('the options matrix (migration 9623)', () => {
       expect(r.has_secret).toBe(false);
       const j = (await db.query(`SELECT notification_transport_json($1) AS j`, [r.channel])).rows[0].j as Record<string, unknown>;
       expect(j.effective_enabled).toBe(false);
-      expect(j.activation_gate).toBe('server_environment');
+      expect(j.activation_gate).toBe('settings'); // 99901 (P01): the gate is the stored settings row, no server environment
       expect(j).not.toHaveProperty('secret_enc');
     }
   });

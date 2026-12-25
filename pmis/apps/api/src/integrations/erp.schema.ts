@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { circuitSettingsSchema } from "./framework/circuit-breaker";
 
 /** ERP linkage (migrations 9569-9579, docs/spec/erp-linkage.md): request bodies of the Integration doors. */
 
@@ -30,6 +31,7 @@ export const integrationLinkSaveSchema = z.object({
     interval_hours: z.number().int().min(1).max(720).optional(),
     cap: z.number().int().min(0).max(10).optional(),
   }).strict().optional(),
+  circuit: circuitSettingsSchema.partial().strict().optional(),
   schedule: z.object({
     kind: z.enum(["pull", "push", "reconciliation", "health"]).optional(),
     every_minutes: z.number().int().min(5).max(10080).optional(),
@@ -137,6 +139,7 @@ export const integrationLinkPoliciesPutSchema = z.object({
     interval_hours: z.number().int().min(1).max(720).optional(),
     cap: z.number().int().min(0).max(10).optional(),
   }).strict().nullable().optional(),
+  circuit: circuitSettingsSchema.partial().strict().nullable().optional(),
   idempotency_required: z.boolean().optional(),
   provenance_enabled: z.boolean().optional(),
   conflict_policy: z.enum(["queue", "erp_wins", "system_wins", "newest_wins"]).optional(),

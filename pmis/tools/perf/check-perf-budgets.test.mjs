@@ -10,6 +10,7 @@ import {
   evaluateVitals,
   measureBundle,
   median,
+  renderReport,
 } from './check-perf-budgets.mjs';
 
 const config = JSON.parse(readFileSync(new URL('./perf-budgets.json', import.meta.url), 'utf8'));
@@ -92,4 +93,45 @@ test('slow-query report is evidence-only: it reads pg_stat_statements and create
   assert.match(sql, /pg_stat_statements/);
   assert.match(sql, /pg_stat_user_indexes/);
   assert.doesNotMatch(sql, /create\s+(unique\s+)?index/i);
+});
+
+test('named chunks: entry and ar/en locale chunks measured by name (SKILLS-FIX-20261218-18)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'perf-named-'));
+  writeFileSync(join(dir, 'index-abc123.js'), 'x'.repeat(1000));
+  writeFileSync(join(dir, 'ar-def456.js'), 'y'.repeat(2000));
+  writeFileSync(join(dir, 'en-ghi789.js'), 'z'.repeat(3000));
+  writeFileSync(join(dir, 'vendor-jkl012.js'), 'v'.repeat(500));
+  const bundle = measureBundle(dir);
+  assert.deepEqual(bundle.namedChunks.entry.files, ['index-abc123.js']);
+  assert.equal(bundle.namedChunks.entry.bytes, 1000);
+  assert.deepEqual(bundle.namedChunks.ar.files, ['ar-def456.js']);
+  assert.equal(bundle.namedChunks.ar.bytes, 2000);
+  assert.deepEqual(bundle.namedChunks.en.files, ['en-ghi789.js']);
+  assert.equal(bundle.namedChunks.en.bytes, 3000);
+  assert.ok(bundle.namedChunks.ar.gzipBytes > 0);
+  const report = renderReport(config, bundle, { violations: [] }, []);
+  assert.match(report, /Named chunks/);
+  assert.match(report, /ar-def456\.js/);
+});
+test('perf budgets run from their own workflow: dispatch, main push and nightly guard the measurement', () => {
+  // Performance budgets moved off pull requests into
+  // .github/workflows/perf-budgets.yml (owner decision 2026-12-22: 8
+  // required checks only on a pull request). The quiet exact-head
+  // measurement of one branch is a manual workflow_dispatch of that
+  // workflow, which contains only the Performance budgets job, so no
+  // perf_only gate in ci.yml is needed or allowed to return. This guard
+  // fails if the dispatch, the main-push or nightly trigger, the job, or
+  // the measurement steps are removed.
+  const wf = readFileSync(new URL('../../../.github/workflows/perf-budgets.yml', import.meta.url), 'utf8');
+  assert.match(wf, /^name: Performance budgets$/m);
+  assert.match(wf, /workflow_dispatch:/);
+  assert.match(wf, /push:\s*\n\s+branches: \[main\]/);
+  assert.match(wf, /schedule:\s*\n\s+- cron: /);
+  const perfJob = wf.slice(wf.indexOf('\n  perf-budgets:'));
+  assert.match(perfJob, /name: Performance budgets \(warn-first\)/);
+  // The job runs this guard itself, then measures and evaluates budgets.
+  assert.match(perfJob, /node --test tools\/perf\/check-perf-budgets\.test\.mjs/);
+  assert.ok(perfJob.split('node tools/perf/check-perf-budgets.mjs').length - 1 >= 2);
+  const ci = readFileSync(new URL('../../../.github/workflows/ci.yml', import.meta.url), 'utf8');
+  assert.doesNotMatch(ci, /perf_only/);
 });

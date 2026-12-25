@@ -93,6 +93,8 @@ const EXACT: Record<string, string> = {
   "Your assignment letter is issued: open it and see the copy": "t_your_assignment_letter_is_issued_open_it_and_see_the_copy",
   "The assignment letter of the field trip is issued": "t_the_assignment_letter_of_the_field_trip_is_issued",
   "A company document has expired": "t_a_company_document_has_expired",
+  "Field assignment expired": "t_field_assignment_expired",
+  "Field assignment expiring soon": "t_field_assignment_expiring_soon",
   "A company document expires soon": "t_a_company_document_expires_soon",
   "New photo on a followed site": "t_new_photo_on_a_followed_site",
   "Your photo export is ready": "t_your_photo_export_is_ready",
@@ -113,6 +115,9 @@ const EXACT: Record<string, string> = {
 };
 
 const PATTERNS: [RegExp, string][] = [
+  [/^Committee policy changed: (.+)$/, 't_committee_policy_changed'],
+  [/^Project register link added: (.+)$/, 't_project_register_link_added'],
+  [/^Project register link removed: (.+)$/, 't_project_register_link_removed'],
   [/^Initiation AI draft (.+)$/, 'p_initiation_ai_draft'],
   [/^SLA escalation: (.+)$/, 'p_sla_escalation'],
   [/^Marketplace: (.+)$/, 'p_marketplace'],
@@ -133,7 +138,9 @@ const PATTERNS: [RegExp, string][] = [
   [/^Updated: (.+)$/, 'p_meeting_updated'],
   [/^Cancelled: (.+)$/, 'p_meeting_cancelled'],
   [/^Ethics escalation: (.+)$/, 'p_ethics_escalation'],
+  [/^Expiry approaching: (.+)$/, 'p_expiry_approaching'],
   [/^Initiation AI draft (.+)$/, 'p_initiation_ai_draft'],
+  [/^An email address was suppressed \((.+)\)$/, 'p_email_address_suppressed'],
 ];
 
 export function notificationTitle(title: string, lang: string, t: TFunction): string {
@@ -151,5 +158,7 @@ export function notificationTitle(title: string, lang: string, t: TFunction): st
 export function isMappedTitleLiteral(lit: string): boolean {
   const l = lit.trim();
   if (EXACT[l]) return true;
-  return PATTERNS.some(([re]) => re.test(`${l} x`) || re.test(`${l}x`) || re.test(l));
+  // The fixed part may end inside a parenthesised capture ('... suppressed ('),
+  // so also try completing the parenthesis, not only appending the value.
+  return PATTERNS.some(([re]) => re.test(`${l} x`) || re.test(`${l}x`) || re.test(`${l}x)`) || re.test(l));
 }

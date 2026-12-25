@@ -70,7 +70,7 @@ export function ChangePassword({ forced = false }: { forced?: boolean }) {
       </div>
     </form>
   );
-  return forced ? <div className="grid min-h-screen place-items-center p-4">{form}</div> : <div className="grid place-items-start" data-testid="page-change-password">{form}<TwoFactorCard session={session.data} /></div>;
+  return forced ? <div className="grid min-h-dvh place-items-center p-4">{form}</div> : <div className="grid place-items-start" data-testid="page-change-password">{form}<TwoFactorCard session={session.data} /></div>;
 }
 
 function Field({ id, label, value, onChange, auto, error, errors }: { id: string; label: string; value: string; onChange: (v: string) => void; auto: string; error?: string; errors?: string[] }) {
@@ -78,8 +78,8 @@ function Field({ id, label, value, onChange, auto, error, errors }: { id: string
   return (
     <div>
       <label className="block text-sm font-semibold" htmlFor={id}>{label}</label>
-      <input id={id} data-testid={id} type="password" className="input mt-1" dir="ltr" autoComplete={auto} value={value} onChange={(e) => onChange(e.target.value)} aria-invalid={all.length > 0} />
-      {all.map((m) => <p key={m} role="alert" data-testid={`${id}-error`} className="mt-1 text-sm text-lateInk">{m}</p>)}
+      <input id={id} data-testid={id} type="password" className="input mt-1" dir="ltr" autoComplete={auto} value={value} onChange={(e) => onChange(e.target.value)} aria-invalid={all.length > 0} aria-describedby={all.length ? all.map((_, i) => `${id}-error-${i}`).join(' ') : undefined} />
+      {all.map((m, i) => <p key={m} role="alert" id={`${id}-error-${i}`} data-testid={`${id}-error`} className="mt-1 text-sm text-lateInk">{m}</p>)}
     </div>
   );
 }

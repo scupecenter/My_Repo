@@ -1,6 +1,6 @@
 # Telecom Site Delivery Workspace
 
-An Enterprise Project Management (EPM) platform for telecom delivery, combining PMO governance and PMIS project execution in one product with two connected layers: a portfolio (PMO) layer for strategy, investment, governance, capacity, benefits, and portfolio decisions, and an execution (PMIS) layer for project and site delivery from acquisition and design through construction, integration, acceptance, and handover. The portfolio layer governs and reads the same execution data; it is not a separate product and does not replace project execution.
+An Enterprise Project Management (EPM) platform for telecom delivery, combining PMO governance and PMIS project execution in one product: a Steering Committee above the PMO decides only above its delegation, the portfolio (PMO) layer governs strategy, investment, capacity, benefits and portfolio decisions, and the execution (PMIS) layer delivers projects and sites from acquisition and design through construction, integration, acceptance, and handover. The product is projects only, with no mandatory programme layer; a portfolio may contain projects. The PMO governs and reads the same execution data; it is not a separate product and does not replace project execution.
 
 ## Overview
 
@@ -8,10 +8,15 @@ Delivering a telecom site involves dozens of coordinated tasks across acquisitio
 
 Every task in the system moves through a multi-level review-and-approval workflow. Documents are versioned and immutable. Every change is audited. Access is scoped by region and role down to the database row level.
 
+## Current build state
+
+**Current state (2026-12-25):** `main` is `3c56e2ce451e` after merge #4441 (main quality-gates repair, merged on 16/16 checks including the required 8/8 on its exact head). Since the 2026-12-24 17:32 EET snapshot, merged pull requests include #4380, #4427, #4058, #4330, #1812, #4406, #4426, #4423, #4431, #4268 (AI/Ask governance: hard `can_execute=false`, single Ask engine, `portfolio_id`), #4272 (ERP union) and #4441. The agreed ledger total is 157 with 0 dropped (Master decisions 582-583): items 150-156 are the governed AI actions system (confirm-to-run and low-risk auto, kill switch off by default, execution only through the independent proposal executor) carried by open #4442; items 157-161 are the five review gap fixes (contractor portal isolation in #4413, capability-registry gate on every Ask door in #4440, server-decided mobile role in #4408, unique-diff fold and host link in #4417, and merge preparation), executed and uploaded in their own carriers with negative tests, not yet proven PASS. Checking, merging and operational acceptance continue separately in parallel; uploaded is not merged, green-main or operationally accepted. `main` head checks measured live on 2026-12-25: 22 runs = 18 success, 0 failure, 1 skipped, 3 pending (Web, API and the mobile iOS build); `main` is not declared green until 0 failure and 0 pending are proven. Branch protection measured live on 2026-12-25: exactly the 8 required contexts, `strict=false`, conversation resolution required, force-push and branch deletion forbidden, and `enforce_admins=false`; `enforce_admins=true` is enabled once only after `main` is proven green, then read back with direct-push refusal proven (items 15/28, carrier #4428). Open carriers include #4442 (governed AI actions), #4440 (capability registry), #4439 (register fold 45/45 and Settings doors), #4412 -> #4413 -> #4415 (contractor/vendor portal stack), #4408 (mobile role companion), #4417 (support centre and updater), #4404 (Project Board), #4405 (governance roles), #4425 (automation engine priority and Cross-Control), #4428 (enforce_admins activation) and #4429 (six-digit migration numbers). Merging continues one carrier at a time on exact-head 8/8 required checks and audit PASS, duplicates close only after the survivor merges and unique diffs are moved with 100% no-loss proof, and #3497 (the `pmis/` to `sham/` rename) merges absolutely last. The canonical Master record remains the source of truth for item ownership and status. The dated snapshot is in [`pmis/docs/STATUS.md`](pmis/docs/STATUS.md) and the reading order in [`pmis/HANDOVER.md`](pmis/HANDOVER.md).
+
 ## Product model
 
-- **Portfolio layer (PMO)** — portfolio and programme governance, demand and funding decisions, prioritization and rebalancing, capacity, stage gates, risks, benefits, and executive reporting.
-- **Execution layer (PMIS)** — projects, sites, registers, workflow approvals, documents, quality, acceptance, and handover.
+- **Steering Committee** — separate, above the PMO; decides only above its delegation.
+- **Portfolio layer (PMO)** — portfolio governance, demand and funding decisions, prioritization and rebalancing, capacity, stage gates, risks, benefits, executive reporting, and the central registers and specialist hubs. All registers live in this layer as the single source of truth and appear inside each project filtered to that project's data and permissions.
+- **Execution layer (PMIS)** — projects, Plan and Tasks, Site Hub (with Dismantle as a submenu perspective on the same source, never a second register), sites, workflow approvals, documents, quality, acceptance, and handover.
 - **Shared services** — identity and row-level permissions, settings, workflow and automation engines, notifications, Report Center, Connect, mobile, AI and Ask, audit, licensing, and signed updates.
 
 ## Domain
@@ -29,6 +34,7 @@ The system models the standard telecom site-delivery pipeline:
 
 ## Key Features
 
+- **Visit checklists**: tick-list items with a photo per item in the offline field forms, set in Settings > Documents > Form templates reading of Field forms (EN/AR). Plan `pmis/docs/plans/2026-11-29-visit-checklists.md`.
 - **Workflow engine** with a three-level approval chain on every task, SLA calendars, deadline gates, and escalation.
 - **Regional, row-level security**: every query is filtered by the user's regions and role directly in the database.
 - **Document management**: typed, versioned documents with per-type rules (formats, sizes, photo evidence requirements), immutable file history, withdraw-not-delete semantics, and encrypted, virus-scanned file storage.
@@ -52,8 +58,12 @@ The system models the standard telecom site-delivery pipeline:
 - **Registers that link to each other**: an editable catalogue of register links (Settings > Register links), custom registers defined in Settings, and a Tools and Equipment register.
 - **Project insight**: Project Status with a detail card per activity (A1 to A8), phase quick filter and group-by Phase, progress forecast, a data quality report, a daily delay log and a site pack (one zip per site).
 - **Notifications by policy**: a notification policy decides who is told what, and each user has personal settings (do not disturb, snooze).
+- **What-If scenarios**: save, compare, approve and apply a scenario (merged #4423, migration 9700).
+- **Register centralization and UI/UX unification**: central field assignments, project isolation and register lifecycle (items 52-68, merged #4406), and the unified interface surfaces (items 140-149, merged #4426).
+- **Identity and channels**: SSO/SCIM completion with Entra OIDC, SAML, SCIM test/verify and single logout (merged #4058); Slack unification (merged #1812); Push activation with VAPID generation, test send and subscription administration, plus mail API providers Resend, SendGrid and Mailgun (merged #4330).
+- **Governance and coverage views**: Authority & Tolerance Matrix (merged #4401), PMO Command Center with proposal-only Copilot templates (merged #4402), Event Coverage Registry (merged #4397) and Relationship & Trigger Impact View (merged #4396).
 - **Media gallery** in the Library with grid, list, by-site and by-date views, remembered per user.
-- **In build** (decided, see the ADRs): the Report Center with one A4 print layout, a report library, scheduled email and server PDF ([ADR 0016](pmis/docs/adr/0016-report-center.md)); one Companies page for contractors and their reports ([ADR 0017](pmis/docs/adr/0017-companies-page.md)).
+- **Report Center and Companies**: the Report Center with one A4 print layout, a report library, scheduled email and server PDF ([ADR 0016](pmis/docs/adr/0016-report-center.md)); one Companies page for contractors and their reports ([ADR 0017](pmis/docs/adr/0017-companies-page.md)).
 - **Auditability**: a full audit log of data and configuration changes.
 - **Field mode forms**: admin-defined offline forms with a signature, filled on site and sent once with the field queue (customer text `pmis/docs/customer/05-field-mode.md`).
 - **Offline register entry in Field mode**: an admin opens registers for offline entry in Settings > Screens > Field mode; the site team fills the simple fields on the Field screen, the entry is queued on the device and sent through the normal register endpoints; a change to a record someone else changed first needs attention and overwrites nothing. Plan `pmis/docs/plans/2026-11-29-field-registers.md`.
@@ -133,6 +143,13 @@ npm run e2e
 
 A scripted installer (`pmis/tools/install/`) provisions a production server, including storage, backups, and updates.
 
+### Installing on your own server (production)
+
+1. Follow the customer guide [`pmis/docs/customer/10-installation-and-setup.md`](pmis/docs/customer/10-installation-and-setup.md) section 2 and the installer notes in [`pmis/tools/install/README.md`](pmis/tools/install/README.md): the installer creates the database, the roles, the environment file and the services on a clean Ubuntu server.
+2. During installation, while no system administrator exists yet, the installer asks for the first administrator's name, email, employee number, optional phone and a 12-128 character password. That account is the first administrator; no separate sign-up step creates one afterwards.
+3. Sign in for the first time with that email or employee number and password, then finish the setup wizard in Settings (section 3 of the customer guide). Create a second administrator before enabling two-factor authentication.
+4. Upgrades, rollback, backup and restore are covered in section 5 of the customer guide and in [`pmis/infra/RUNBOOK.md`](pmis/infra/RUNBOOK.md).
+
 ## Documentation
 
 - `ARCHITECTURE.md` — the system map with diagrams, layers, data model and current counts.
@@ -159,3 +176,4 @@ Row-level security on every table, least-privilege database roles, audited confi
 ## License
 
 Private and proprietary. All rights reserved. No license is granted to use, copy, modify, or distribute this software without written permission from the owner.
+- **Field mode forms and visit checklists**: admin-defined offline forms with a signature and tick-list items with a photo per item, filled on site and sent once with the field queue (customer texts `pmis/docs/customer/05-field-mode.md` and `pmis/docs/customer/visit-checklists.md`).

@@ -1,8 +1,8 @@
 {
   "jscpd": {
     "clones": 10,
-    "duplicatedLines": 159,
-    "duplicatedPercentage": 0.0589
+    "duplicatedLines": 135,
+    "duplicatedPercentage": 0.0407
   },
   "knip": {
     "binaries": 0,
@@ -10,15 +10,15 @@
     "catalogReferences": 0,
     "dependencies": 0,
     "devDependencies": 1,
-    "duplicates": 4,
+    "duplicates": 1,
     "enumMembers": 0,
-    "exports": 18,
+    "exports": 8,
     "files": 0,
     "namespaceMembers": 0,
     "optionalPeerDependencies": 0,
     "subpaths": 0,
     "suppressed": 0,
-    "types": 18,
+    "types": 5,
     "unlisted": 0,
     "unresolved": 0
   },

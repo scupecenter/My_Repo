@@ -477,8 +477,8 @@ describe('warn about a duplicate number per column (8005, C3-19)', () => {
     expect(ok.body.warn_duplicates).toBe(true);
     expect((await field('c_dup_text'))?.warn_duplicates).toBe(true);
     const defs = await admin.api.call('get', '/registers');
-    const gecol = (defs.body.items as { register_key: string; fields: { code: string; warn_duplicates?: boolean }[] }[]).find((d) => d.register_key === 'grid_power');
-    expect(gecol?.fields.find((f) => f.code === 'c_dup_text')?.warn_duplicates).toBe(true);
+    const grid_power = (defs.body.items as { register_key: string; fields: { code: string; warn_duplicates?: boolean }[] }[]).find((d) => d.register_key === 'grid_power');
+    expect(grid_power?.fields.find((f) => f.code === 'c_dup_text')?.warn_duplicates).toBe(true);
     // on: the check answers, and a record saved with the same value warns (never errors)
     expect((await check('c_dup_text', 'X1')).status).toBe(200);
     const first = await rec({ pr_no: `GW-${Date.now()}`, request_date: '2026-01-05', c_dup_text: 'SAME-77' });

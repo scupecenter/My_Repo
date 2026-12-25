@@ -2,8 +2,9 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
+import { mobileInstallUrl } from '@/api/mobileApp';
 
 const render = () =>
   renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>,
@@ -16,7 +17,7 @@ describe('Connect Mobile settings', () => {
     await signIn('pm');
     render();
     expect(await screen.findByTestId('page-connect-mobile-settings')).toBeInTheDocument();
-    for (const section of ['general', 'distribution', 'auth', 'offline', 'connect', 'employee', 'notifications', 'capture', 'location', 'accessibility', 'lifecycle', 'bearer', 'attendance', 'release']) {
+    for (const section of ['general', 'distribution', 'auth', 'offline', 'connect', 'employee', 'notifications', 'capture', 'location', 'accessibility', 'lifecycle', 'bearer', 'attendance', 'branding', 'release']) {
       expect(screen.getByTestId(`cmset-section-${section}`)).toBeInTheDocument();
     }
     // Off by default: the app, external channels, location tracking, bearer scope.
@@ -27,6 +28,12 @@ describe('Connect Mobile settings', () => {
     expect(screen.getByTestId('cmset-f-connect-telegramEnabled')).not.toBeChecked();
     expect(screen.getByTestId('cmset-f-bearer-writeScopeEnabled')).not.toBeChecked();
     expect(screen.getByTestId('cmset-f-release-android-signingEnabled')).not.toBeChecked();
+    // White-label identity is off by default with empty names/colours.
+    expect(screen.getByTestId('cmset-f-branding-enabled')).not.toBeChecked();
+    expect(screen.getByTestId('cmset-f-branding-appNameEn')).toHaveValue('');
+    expect(screen.getByTestId('cmset-f-branding-appNameAr')).toHaveValue('');
+    expect(screen.getByTestId('cmset-f-branding-primaryColor')).toHaveValue('');
+    expect(screen.getByTestId('cmset-f-branding-statusBarStyle')).toHaveValue('default');
     // Signing-key generation is off by default and its panel stays hidden until saved on.
     expect(screen.getByTestId('cmset-f-release-android-keyGeneration-enabled')).not.toBeChecked();
     expect(screen.getByTestId('cmset-f-release-android-keyGeneration-keySizeBits')).toHaveValue('4096');
@@ -43,6 +50,25 @@ describe('Connect Mobile settings', () => {
     expect(screen.getByTestId('cmset-f-release-android-keyGeneration-persisted')).not.toBeChecked();
     expect(screen.getByTestId('cmset-f-release-android-keyGeneration-persisted')).toBeDisabled();
     expect(screen.queryByTestId('cmset-keygen')).not.toBeInTheDocument();
+    // Push keys, google-services.json and iOS signing are entered from this screen, OFF by default.
+    expect(screen.getByTestId('cmset-pushkeys')).toBeInTheDocument();
+    expect(screen.getByTestId('cmset-pushkeys-apns-value')).toBeInTheDocument();
+    expect(screen.getByTestId('cmset-pushkeys-fcm-value')).toBeInTheDocument();
+    expect(screen.getByTestId('cmset-pushkeys-google-value')).toBeInTheDocument();
+    expect(screen.getByTestId('cmset-f-notifications-googleServices-configured')).not.toBeChecked();
+    expect(screen.getByTestId('cmset-f-notifications-googleServices-configured')).toBeDisabled();
+    expect(screen.getByTestId('cmset-iossign')).toBeInTheDocument();
+    expect(screen.getByTestId('cmset-iossign-cert-file')).toBeInTheDocument();
+    expect(screen.getByTestId('cmset-iossign-profile-file')).toBeInTheDocument();
+    expect(await screen.findByTestId('cmset-build')).toBeInTheDocument();
+    expect(screen.getByTestId('cmset-build-token')).toBeInTheDocument();
+    expect(screen.getByTestId('cmset-test-apns')).toBeInTheDocument();
+    expect(screen.getByTestId('cmset-test-build')).toBeInTheDocument();
+    expect(screen.getByTestId('cmset-f-release-ios-signingEnabled')).not.toBeChecked();
+    expect(screen.getByTestId('cmset-f-release-ios-signingStyle')).toHaveValue('manual');
+    expect(screen.getByTestId('cmset-f-release-ios-certificate-configured')).not.toBeChecked();
+    expect(screen.getByTestId('cmset-f-release-ios-certificate-configured')).toBeDisabled();
+    expect(screen.getByTestId('cmset-f-release-ios-provisioningProfile-configured')).not.toBeChecked();
     expect(screen.getByTestId('cmset-f-release-marketplace-androidState')).toHaveValue('test');
     expect(screen.getByTestId('cmset-f-release-marketplace-iosState')).toHaveValue('built');
     expect(screen.getByTestId('cmset-f-location-trackingMode')).toHaveValue('off');
@@ -62,6 +88,9 @@ describe('Connect Mobile settings', () => {
     expect(screen.getByTestId('cmset-f-distribution-bundleId')).toHaveValue('app.sham.connect');
     expect(screen.getByTestId('mobile-app-android')).toHaveTextContent('mobile:connect-mobile-android');
     expect(screen.getByTestId('mobile-app-ios')).toHaveTextContent('mobile:connect-mobile-ios');
+    // No published release in the mock: no install QR yet.
+    expect(screen.queryByTestId('mobile-app-android-qr')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('mobile-app-ios-qr')).not.toBeInTheDocument();
     // Locked invariants.
     expect(screen.getByTestId('cmset-f-offline-approvalsOnlineOnly')).toBeChecked();
     expect(screen.getByTestId('cmset-f-offline-approvalsOnlineOnly')).toBeDisabled();
@@ -79,7 +108,7 @@ describe('Connect Mobile settings', () => {
 
     await user.click(screen.getByTestId('cmset-f-enabled'));
     await user.click(screen.getByTestId('cmset-f-connect-whatsappEnabled'));
-    await user.selectOptions(screen.getByTestId('cmset-f-location-trackingMode'), 'check_in');
+    await pickSelect(user, screen.getByTestId('cmset-f-location-trackingMode'), 'check_in');
     expect(screen.getByTestId('cmset-save')).toBeEnabled();
     await user.click(screen.getByTestId('cmset-save'));
     expect(await screen.findByTestId('cmset-dialog')).toBeInTheDocument();
@@ -102,5 +131,13 @@ describe('Connect Mobile settings', () => {
     expect(screen.getByTestId('cmset-f-release-android-keyGeneration-enabled')).toBeDisabled();
     expect(screen.queryByTestId('cmset-keygen')).not.toBeInTheDocument();
     expect(screen.getByTestId('cmset-readonly')).toBeInTheDocument();
+  });
+});
+
+describe('mobile install link (QR target)', () => {
+  it('points at the system App Marketplace download door, never an external store', () => {
+    expect(mobileInstallUrl('android', 'https://pmis.example.test')).toMatch(/\/api\/v1\/connect-mobile\/app-releases\/android\/download$/);
+    expect(mobileInstallUrl('ios', 'https://pmis.example.test')).toMatch(/\/api\/v1\/connect-mobile\/app-releases\/ios\/download$/);
+    expect(mobileInstallUrl('android', 'https://pmis.example.test')).not.toMatch(/play\.google|apps\.apple/);
   });
 });

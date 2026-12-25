@@ -1,22 +1,22 @@
 # PMO bundle J-2 — Path and automation (migrations 9670–9677, contracts 0.15.9670–0.15.9677)
 
-The path and automation items of the PMO proposal (§2.2, items 2أ–2ز): the demand becomes exactly one
+The path and automation items of the PMO proposal (§2.2, items 2a–2g): the demand becomes exactly one
 project, a gate decision reaches its owner, one automation registry, six scheduled ticks with the
 allocation-to-settlement link, governance that actually routes by type, the minimum-score threshold,
 and the PMO decision areas with funding quorum.
 
 ## 0. Decisions this bundle rests on (Ahmed, 2026-12-11)
 
-- **ق-2: exactly one project per demand** (21:01 EET). Accepting a demand creates exactly one project,
+- **Q-2: exactly one project per demand** (21:01 EET). Accepting a demand creates exactly one project,
   guarded once-only (state, `FOR UPDATE`, If-Match `row_version`) with an audit trail. A gate kill
   decision is recorded, notified and escalated; the change to live execution state is MANUAL with
   explicit confirmation (kill is near-destructive).
-- **ق-4: Controlling and Directive are behaviourally distinct** (21:02 EET). Switching the PMO type is
+- **Q-4: Controlling and Directive are behaviourally distinct** (21:02 EET). Switching the PMO type is
   a setting at any time and nothing is lost. The portfolio board is a real body with NAMED members
   (a new role); the System Admin is the fallback/admin.
 - **No fixed limit on projects** (21:07 EET). The system works with any number of projects (1, 2, 3, 4,
   5 or more); acceptance covers several projects, not only the two-project sample. "Exactly one
-  project" in 2أ stays a PER-DEMAND rule, not a portfolio limit.
+  project" in 2a stays a PER-DEMAND rule, not a portfolio limit.
 - **JOBS/SMTP/VAPID activation stays locked**: the ticks are wired as settings and dormant functions
   only. Runtime activation happens only in the isolated test environment later, by a separate
   decision. Nothing here activates them, sends mail or pushes notifications live.
@@ -24,7 +24,7 @@ and the PMO decision areas with funding quorum.
 
 ## 1. The seven items
 
-### 2أ Demand → exactly one project (migration 9670)
+### 2a Demand → exactly one project (migration 9670)
 
 | | |
 |---|---|
@@ -32,7 +32,7 @@ and the PMO decision areas with funding quorum.
 | Links | Demand → project → site (via `sites.project_id` when J-1 lands) → default portfolio (when J-1 lands). |
 | Acceptance | Accepting a scored demand creates exactly one row in `pmo_demand_projects`; a second accept is refused; a duplicate open demand is refused; intake capacity reports the open count and the headroom. |
 
-### 2ب Gate decisions via notify_emit (migration 9671)
+### 2b Gate decisions via notify_emit (migration 9671)
 
 | | |
 |---|---|
@@ -40,7 +40,7 @@ and the PMO decision areas with funding quorum.
 | Links | Decision → recipients (goal owner + quorum voters from `approval_quorum_policies` via the gate's `quorum_policy_id` + System Admins for kill/hold) → execution queue → manual completion. |
 | Acceptance | A go decision is delivered once and the second notify reports it already delivered; a kill decision is recorded `recorded_not_executed` with two delivery kinds and nothing live changes until the manual confirmation, which then applies the live state (site `cancelled`, project hold `on_hold` asserted in the test) and returns `applied` with before/after status. |
 
-### 2ج Unified automation registry (migration 9672)
+### 2c Unified automation registry (migration 9672)
 
 | | |
 |---|---|
@@ -48,7 +48,7 @@ and the PMO decision areas with funding quorum.
 | Links | Registry → gate decisions and demand accepts (both seams call the emit, wrapped so a failing emit never fails the accept or the decision) → `notify_emit`. |
 | Acceptance | A registered flow is off until switched on; an emit notifies once and a second emit notifies nobody new; a duplicate code is refused. |
 
-### 2د The six ticks + the settlement link (migration 9673)
+### 2d The six ticks + the settlement link (migration 9673)
 
 | | |
 |---|---|
@@ -56,7 +56,7 @@ and the PMO decision areas with funding quorum.
 | Links | Allocation → settlement → site; contract → expiry notice → auto-termination (off by default); ledger → reconciliation; gate due date → gate due tick. |
 | Acceptance | All six ticks are dormant (run-all runs 0); a commit creates one pending settlement, a release voids it, a settle records the amount; the finance tick reconciles and reports the overrun as unchecked while no budget source exists (J-4 finance work); the risk and benefit ticks journal their missing sources instead of failing. |
 
-### 2هـ Governance routing + maturity (migration 9674)
+### 2e Governance routing + maturity (migration 9674)
 
 | | |
 |---|---|
@@ -64,7 +64,7 @@ and the PMO decision areas with funding quorum.
 | Links | Governance type → route → deciders (named board members for strategic, PMO members for controlling, the PMO office for directive, the subject owner for supportive) → quorum policy → maturity. |
 | Acceptance | The four types return distinct routing; a controlling route with no PMO members reports `fallback_used` with admin deciders; board seats save/move/remove; maturity measures L2 → L4 → L5 from live state. |
 
-### 2و Minimum-score threshold (migration 9675)
+### 2f Minimum-score threshold (migration 9675)
 
 | | |
 |---|---|
@@ -72,7 +72,7 @@ and the PMO decision areas with funding quorum.
 | Links | Threshold → demand accept (both the seam and the trigger enforce it, so no path bypasses it). |
 | Acceptance | Accepting a demand scored 2.5 is refused with `/total_score:below_minimum`; 0 disables the minimum but a score is still required. |
 
-### 2ز PMO decision areas + funding quorum (migration 9676)
+### 2g PMO decision areas + funding quorum (migration 9676)
 
 | | |
 |---|---|
@@ -144,13 +144,13 @@ happens only in the isolated test environment later.
 
 | # | Item | File |
 |---|---|---|
-| 9670 | 2أ demand path | `db/sql/9670_pmo_demand_path.sql` |
-| 9671 | 2ب gate delivery | `db/sql/9671_pmo_gate_delivery.sql` |
-| 9672 | 2ج automation registry | `db/sql/9672_pmo_automation_registry.sql` |
-| 9673 | 2د six ticks + settlement link | `db/sql/9673_pmo_scheduled_ticks.sql` |
-| 9674 | 2هـ governance routing + maturity | `db/sql/9674_pmo_governance_routing.sql` |
-| 9675 | 2و minimum-score threshold | `db/sql/9675_pmo_demand_threshold.sql` |
-| 9676 | 2ز PMO approval areas + funding quorum | `db/sql/9676_pmo_approval_areas.sql` |
+| 9670 | 2a demand path | `db/sql/9670_pmo_demand_path.sql` |
+| 9671 | 2b gate delivery | `db/sql/9671_pmo_gate_delivery.sql` |
+| 9672 | 2c automation registry | `db/sql/9672_pmo_automation_registry.sql` |
+| 9673 | 2d six ticks + settlement link | `db/sql/9673_pmo_scheduled_ticks.sql` |
+| 9674 | 2e governance routing + maturity | `db/sql/9674_pmo_governance_routing.sql` |
+| 9675 | 2f minimum-score threshold | `db/sql/9675_pmo_demand_threshold.sql` |
+| 9676 | 2g PMO approval areas + funding quorum | `db/sql/9676_pmo_approval_areas.sql` |
 | 9677 | `pmo.path` settings + metrics | `db/sql/9677_pmo_path_settings.sql` |
 
 9670–9677 were free on main at build time (max migration on main: 9611; J-5 took 9661–9666; J-1 uses

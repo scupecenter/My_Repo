@@ -2,12 +2,15 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useRequestTrip, useTripOpen, type TripReason } from '@/api/fleet';
+import { usePmoCycleOps, usePmoRequests } from '@/api/dailyPlan';
 import type { UserPickerItem } from '@/api/types';
 import { ApiError } from '@/api/client';
 import { DateInput } from './DateInput';
 import { PeoplePicker } from './PeoplePicker';
 import { useToast } from './Toast';
 import { TripLetterSheet } from './TripLetterSheet';
+import { useUnsavedGuard } from '@/lib/unsavedGuard';
+import { Select } from '@/components/ui/Select';
 
 const REASONS: TripReason[] = ['installation', 'handover', 'inspection', 'warranty', 'surprise', 'theft', 'other'];
 
@@ -40,8 +43,11 @@ function OpenItems({ siteId, engineer }: { siteId: string; engineer: UserPickerI
  * plan step or visit. Embedded by the Daily Plan row (primary), the task data-entry form and the site page (ad-hoc); the props carry the context:
  * the site, the origin plan step, the picked engineer(s), the dates and the reason. Who may request is decided by the server through the matrix.
  */
-export function FieldTripSection({ siteId, taskId, taskCode, engineer, fromDate, toDate, reason, defaultOpen = false }: {
+export function FieldTripSection({ siteId, siteCode, planDate, regionId, taskId, taskCode, engineer, fromDate, toDate, reason, defaultOpen = false }: {
   siteId: string;
+  siteCode?: string;
+  planDate?: string;
+  regionId?: number;
   taskId?: string | null;
   taskCode?: string | null;
   engineer?: UserPickerItem | null;
@@ -62,6 +68,11 @@ export function FieldTripSection({ siteId, taskId, taskCode, engineer, fromDate,
   const [why, setWhy] = useState<TripReason | ''>(reason ?? '');
   const [note, setNote] = useState('');
   const req = useRequestTrip();
+  const pmo = usePmoCycleOps();
+  const pmoRequests = usePmoRequests();
+  const [draftBody, setDraftBody] = useState('');
+  useUnsavedGuard({ scope: 'composers', dirty: draftBody.trim().length > 0, label: t('trip.pmo_draft') });
+  const [letterText, setLetterText] = useState('');
 
   const send = () => {
     if (!why || engineers.length === 0 || !from || !to || (!vehicle && !advance && !letter)) return;
@@ -96,10 +107,10 @@ export function FieldTripSection({ siteId, taskId, taskCode, engineer, fromDate,
           <div className="flex flex-wrap items-center gap-2">
             <DateInput value={from} onChange={(e) => setFrom(e.target.value)} aria-label={t('trip.from')} />
             <DateInput value={to} onChange={(e) => setTo(e.target.value)} aria-label={t('trip.to')} />
-            <select className="input w-auto" data-testid="trip-reason" aria-label={t('trip.reason')} value={why} onChange={(e) => setWhy(e.target.value as TripReason)}>
+            <Select className="input w-auto" data-testid="trip-reason" aria-label={t('trip.reason')} value={why} onChange={(e) => setWhy(e.target.value as TripReason)}>
               <option value="">{t('trip.reason_pick')}</option>
               {REASONS.map((r) => <option key={r} value={r}>{t(`trip.reason_${r}`)}</option>)}
-            </select>
+            </Select>
           </div>
           <input className="input" data-testid="trip-note" aria-label={t('trip.note')} placeholder={t('trip.note')} value={note} onChange={(e) => setNote(e.target.value)} />
           <div className="flex flex-wrap items-center gap-2">
@@ -124,6 +135,47 @@ export function FieldTripSection({ siteId, taskId, taskCode, engineer, fromDate,
             )}
           </div>
           {letter && why && engineers.length > 0 && from && to && <TripLetterSheet siteId={siteId} engineers={engineers} from={from} to={to} reason={why} />}
+          {/* 1078: the remaining request kinds open as Site Requests drafts, prefilled (the register gates the create). */}
+          <div className="flex flex-wrap items-center gap-2 text-xs" data-testid="trip-site-requests">
+            <span className="text-mute">{t('trip.site_requests')}:</span>
+            <Link className="btn btn-ghost px-2 py-1 text-xs" data-testid="trip-open-access"
+              to={`/registers/permits_hse?record=new&from=trip&site=${siteId}&site_code=${encodeURIComponent(siteCode ?? '')}&kind=access_permit`}>{t('trip.open_access')}</Link>
+            <Link className="btn btn-ghost px-2 py-1 text-xs" data-testid="trip-open-visit"
+              to={`/registers/permits_hse?record=new&from=trip&site=${siteId}&site_code=${encodeURIComponent(siteCode ?? '')}&kind=exploratory_visit`}>{t('trip.open_visit')}</Link>
+          </div>
+          {/* 12527 PMO cycle: declare the plan-row needs; approving the plan generates the unified request to the PMO,
+              routed to its specialist. The assignment draft is prepared inside the system; the PMO approves/issues/closes. */}
+          {planDate && regionId != null && (
+            <div className="space-y-2 rounded border border-line p-2" data-testid="pmo-cycle">
+              <p className="text-xs font-semibold">{t('trip.pmo_cycle')}</p>
+              <button type="button" className="btn px-2 py-1 text-xs" data-testid="pmo-set-needs"
+                disabled={pmo.setNeeds.isPending || engineers.length === 0 || (!vehicle && !advance && !letter)}
+                onClick={() => pmo.setNeeds.mutate(
+                  { date: planDate, region: regionId, site: siteId, body: { vehicle, advance, assignment: letter, engineer_user_ids: engineers.map((e) => e.id), visit_reason: why || null, from_date: from || planDate, to_date: to || planDate, note: note || null } },
+                  { onSuccess: () => toast(t('trip.pmo_needs_saved'), 'ok'), onError: (e: ApiError) => toast(e.message, 'err') })}>
+                {t('trip.pmo_set_needs')}
+              </button>
+              {(pmoRequests.data ?? []).filter((r) => r.site_id === siteId).map((r) => (
+                <div key={r.id} className="flex flex-wrap items-center gap-2 text-xs" data-testid={`pmo-request-${r.id}`}>
+                  <span>{t(`trip.pmo_kind_${r.kind}`)} · {t(`trip.pmo_status_${r.status}`, { defaultValue: r.status })} · {r.specialist_role}</span>
+                  {r.kind !== 'assignment' && r.status === 'in_preparation' && (
+                    <button type="button" className="btn btn-ghost px-2 py-1 text-xs" onClick={() => pmo.transition.mutate({ id: r.id, action: 'complete' }, { onError: (e: ApiError) => toast(e.message, 'err') })}>{t('trip.pmo_complete')}</button>)}
+                  {r.kind === 'assignment' && (r.status === 'in_preparation' || r.status === 'ready_to_issue') && (<>
+                    <input className="input w-64" data-testid={`pmo-draft-${r.id}`} aria-label={t('trip.pmo_draft')} placeholder={t('trip.pmo_draft')} value={draftBody} onChange={(e) => setDraftBody(e.target.value)} />
+                    <button type="button" className="btn btn-ghost px-2 py-1 text-xs" disabled={!draftBody.trim()} onClick={() => pmo.transition.mutate({ id: r.id, action: 'submit_draft', body: draftBody }, { onError: (e: ApiError) => toast(e.message, 'err') })}>{t('trip.pmo_submit_draft')}</button></>)}
+                  {r.status === 'ready_to_issue' && !r.approved_at && (
+                    <button type="button" className="btn btn-ghost px-2 py-1 text-xs" onClick={() => pmo.transition.mutate({ id: r.id, action: 'approve' }, { onError: (e: ApiError) => toast(e.message, 'err') })}>{t('trip.pmo_approve')}</button>)}
+                  {r.status === 'ready_to_issue' && !!r.approved_at && (
+                    <button type="button" className="btn btn-ghost px-2 py-1 text-xs" onClick={() => pmo.transition.mutate({ id: r.id, action: 'issue' }, { onError: (e: ApiError) => toast(e.message, 'err') })}>{t('trip.pmo_issue')}</button>)}
+                  {(r.status === 'executed' || r.status === 'issued') && (
+                    <button type="button" className="btn btn-ghost px-2 py-1 text-xs" onClick={() => pmo.transition.mutate({ id: r.id, action: 'close' }, { onError: (e: ApiError) => toast(e.message, 'err') })}>{t('trip.pmo_close')}</button>)}
+                  {r.kind === 'assignment' && (r.status === 'issued' || r.status === 'closed_pmo') && (
+                    <button type="button" className="btn btn-ghost px-2 py-1 text-xs" onClick={() => pmo.letter.mutate(r.id, { onSuccess: (l) => { setLetterText(l.letter_text); window.print(); }, onError: (e: ApiError) => toast(e.message, 'err') })}>{t('trip.print_letter')}</button>)}
+                </div>
+              ))}
+              {letterText && <pre className="whitespace-pre-wrap text-xs" data-testid="pmo-letter">{letterText}</pre>}
+            </div>
+          )}
           {req.isError && <p role="alert" className="text-xs text-lateInk" data-testid="trip-error">{(req.error as ApiError).message}</p>}
         </div>
       )}

@@ -7,12 +7,13 @@ import { useTranslation } from 'react-i18next';
 import { useGridPowerOrderWarnings, useSetGridPowerOrderWarnings, type GridPowerOrderWarningsInput } from '@/api/p4c';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
-import { fieldErrors } from '@/lib/fields';
+import { fieldErrors, fieldAria, fieldErrorId } from '@/lib/fields';
 import { QueryFallback } from '@/components/States';
+import { Select } from '@/components/ui/Select';
 
 /**
- * Settings, Grid power order warnings (contract 0.12.11, Q151). Each chain lists Grid power dates in their expected order; a later step dated before an earlier one
- * warns the reviewer (never blocks). The step order and the billing event are to be confirmed by the Grid power team, so the setting is off by default.
+ * Settings, Grid Power order warnings (contract 0.12.11, Q151). Each chain lists Grid Power dates in their expected order; a later step dated before an earlier one
+ * warns the reviewer (never blocks). The step order and the billing event are to be confirmed by the Grid Power team, so the setting is off by default.
  */
 export function GridPowerOrderWarnings() {
   const { t, i18n } = useTranslation();
@@ -22,13 +23,13 @@ export function GridPowerOrderWarnings() {
   const [open, setOpen] = useState(false);
   const cur: GridPowerOrderWarningsInput | null = draft ?? (q.data ? { enabled: q.data.enabled, chains: q.data.chains, billing_after: q.data.billing_after ?? null } : null);
   const errs = fieldErrors(set.error);
-  if (!cur || !q.data) return <section className="card p-4" data-testid="page-grid-power-order"><QueryFallback queries={[q]} testid="gow-loading" /></section>;
+  if (!cur || !q.data) return <section className="card p-4" data-testid="page-grid_power-order"><QueryFallback queries={[q]} testid="gow-loading" /></section>;
   const fields = q.data.fields;
   const label = (code: string) => { const f = fields.find((x) => x.code === code); return (i18n.language === 'ar' && f?.label_ar) || f?.label_en || code; };
   const setChain = (i: number, chain: string[]) => setDraft({ ...cur, chains: cur.chains.map((c, j) => (j === i ? chain : c)) });
 
   return (
-    <section className="card space-y-3 p-4" data-testid="page-grid-power-order">
+    <section className="card space-y-3 p-4" data-testid="page-grid_power-order">
       <h2 className="font-bold">{t('gridPowerOrder.title')}</h2>
       <SaveModelNote model="button" />
       <p className="text-sm text-mute">{t('gridPowerOrder.note')}</p>
@@ -46,22 +47,22 @@ export function GridPowerOrderWarnings() {
               </li>
             ))}
             <li>
-              <select className="input w-auto" aria-label={t('gridPowerOrder.add_step')} data-testid={`gow-add-${i}`} value="" onChange={(e) => e.target.value && setChain(i, [...chain, e.target.value])}>
+              <Select className="input w-auto" aria-label={t('gridPowerOrder.add_step')} data-testid={`gow-add-${i}`} value="" onChange={(e) => e.target.value && setChain(i, [...chain, e.target.value])} {...fieldAria(errs, `/chains/${i}`)}>
                 <option value="">{t('gridPowerOrder.add_step')}</option>
                 {fields.filter((f) => !chain.includes(f.code)).map((f) => <option key={f.code} value={f.code}>{label(f.code)}</option>)}
-              </select>
+              </Select>
             </li>
           </ol>
-          {errs[`/chains/${i}`] && <p role="alert" className="text-xs text-lateInk">{t(`fieldError.${errs[`/chains/${i}`]}`)}</p>}
+          {errs[`/chains/${i}`] && <p role="alert" id={fieldErrorId(`/chains/${i}`)} className="text-xs text-lateInk">{t(`fieldError.${errs[`/chains/${i}`]}`)}</p>}
           <button type="button" className="btn btn-ghost mt-1 text-sm" data-testid={`gow-remove-chain-${i}`} onClick={() => setDraft({ ...cur, chains: cur.chains.filter((_, k) => k !== i) })}>{t('gridPowerOrder.remove_chain')}</button>
         </fieldset>
       ))}
       <button type="button" className="btn" data-testid="gow-add-chain" disabled={cur.chains.length >= 10} onClick={() => setDraft({ ...cur, chains: [...cur.chains, []] })}><Plus size={14} />{t('gridPowerOrder.add_chain')}</button>
       <label className="block text-sm font-semibold">{t('gridPowerOrder.billing_after')}
-        <select className="input mt-1 font-normal" data-testid="gow-billing" value={cur.billing_after ?? ''} onChange={(e) => setDraft({ ...cur, billing_after: e.target.value || null })}>
+        <Select className="input mt-1 font-normal" data-testid="gow-billing" value={cur.billing_after ?? ''} onChange={(e) => setDraft({ ...cur, billing_after: e.target.value || null })}>
           <option value="">{t('gridPowerOrder.billing_none')}</option>
           {fields.filter((f) => f.code !== 'billing_conversion_date').map((f) => <option key={f.code} value={f.code}>{label(f.code)}</option>)}
-        </select>
+        </Select>
       </label>
       <button className="btn btn-accent" data-testid="gow-save" data-sui-save="" disabled={!draft || cur.chains.some((c) => c.length < 2)} onClick={() => setOpen(true)}>{t('scopeMatch.save')}</button>
       <UnsavedGuard scope="settings" dirty={!!draft} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: q.data!.version, body: { ...cur, reason } }, { onSuccess: () => res(true), onError: () => res(false) }))} />

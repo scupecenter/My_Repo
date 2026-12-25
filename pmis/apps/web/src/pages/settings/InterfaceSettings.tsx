@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { UI_FEATURES_SEED, useSaveUiFeatures, useUiFeaturesSetting, type UiFeatures } from '@/api/uiFeatures';
 import { Avatar } from '@/components/Avatar';
+import { Link } from 'react-router-dom';
 import { DisplayExtrasCard } from '@/components/DisplayExtrasCard';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
@@ -11,13 +12,13 @@ import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { SwitchRow } from '@/components/SwitchRow';
 import { SaveModelNote } from '@/components/SaveModelNote';
 import { useToast } from '@/components/Toast';
-import { fieldErrors } from '@/lib/fields';
+import { fieldErrors, fieldAria, fieldErrorId } from '@/lib/fields';
 import { INBOX_TABS } from '@/lib/inboxPriority';
 import { FieldErr } from './Calendar';
 import { NAV_GADGET_KEYS, useNavGadgets } from '@/lib/navGadgets';
 import { HomeScreenCard } from './HomeScreenCard';
 import { ConfirmationsCard } from './ConfirmationsCard';
-import { Switch } from '@/components/ui';
+import { Switch, Select } from '@/components/ui';
 
 const INBOX_KINDS = ['mention', 'followed_change', 'task_assigned', 'task_returned', 'task_rejected', 'task_approved', 'approval_due', 'reassigned', 'absence_alert', 'idle_task_alert', 'no_holder', 'system'] as const;
 
@@ -43,7 +44,7 @@ export function InterfaceSettings() {
   const v: UiFeatures = f ?? { ...UI_FEATURES_SEED, ...q.data.sections };
   const set = <K extends keyof UiFeatures>(k: K, patch: Partial<UiFeatures[K]>) => setF({ ...v, [k]: { ...v[k], ...patch } });
   const radio = <T extends string>(name: string, values: readonly T[], cur: T, on: (x: T) => void) => (
-    <fieldset className="space-y-1" disabled={!can}>
+    <fieldset className="space-y-1" disabled={!can} aria-describedby={errs[`/sections/avatars/${name}`] ? fieldErrorId(`/sections/avatars/${name}`) : undefined}>
       <legend className="text-sm font-semibold">{t(`ui.av_${name}`)}</legend>
       <div className="flex flex-wrap gap-1" role="radiogroup" aria-label={t(`ui.av_${name}`)}>
         {values.map((x) => <button key={x} type="button" role="radio" aria-checked={cur === x} data-testid={`ui-av-${name}-${x}`} onClick={() => on(x)} className={`btn px-2 py-1 text-xs ${cur === x ? 'bg-accentSoft text-accentText' : ''}`}>{t(`ui.av_${name}_${x}`, { defaultValue: `ui.av_${name}_${x}` })}</button>)}
@@ -79,7 +80,7 @@ export function InterfaceSettings() {
         <SwitchRow label={t('ui.new_enabled')} checked={v.new_badge.enabled} disabled={!can} testid="ui-new-enabled" def={UI_FEATURES_SEED.new_badge.enabled} onChange={(on) => set('new_badge', { enabled: on })} />
         <label className="block text-sm font-semibold">{t('ui.new_days')}
           <input type="number" min={1} max={90} disabled={!can || !v.new_badge.enabled} className="input mt-1 w-28 font-normal" data-testid="ui-new-days" value={v.new_badge.days}
-            onChange={(e) => set('new_badge', { days: e.target.value === '' ? 0 : Number(e.target.value) })} />
+            onChange={(e) => set('new_badge', { days: e.target.value === '' ? 0 : Number(e.target.value) })}  {...fieldAria(errs, '/sections/new_badge/days')}/>
           <span className="block text-xs font-normal text-mute">{t('rules.range', { min: 1, max: 90 })}</span>
           <FieldErr errs={errs} path="/sections/new_badge/days" />
         </label>
@@ -92,12 +93,12 @@ export function InterfaceSettings() {
         </div>
         <SwitchRow label={t('ui.inbox_tabs')} checked={v.inbox.tabs_enabled} disabled={!can} testid="ui-inbox-tabs" def={UI_FEATURES_SEED.inbox.tabs_enabled} onChange={(on) => set('inbox', { tabs_enabled: on })} />
         <label className="block text-sm font-semibold">{t('ui.inbox_default_tab')}
-          <select className="input mt-1 w-auto font-normal" disabled={!can || !v.inbox.tabs_enabled} data-testid="ui-inbox-default" value={v.inbox.default_tab} onChange={(e) => set('inbox', { default_tab: e.target.value as UiFeatures['inbox']['default_tab'] })}>
+          <Select className="input mt-1 w-auto font-normal" disabled={!can || !v.inbox.tabs_enabled} data-testid="ui-inbox-default" value={v.inbox.default_tab} onChange={(e) => set('inbox', { default_tab: e.target.value as UiFeatures['inbox']['default_tab'] })} {...fieldAria(errs, '/sections/inbox/default_tab')}>
             {INBOX_TABS.map((x) => <option key={x} value={x}>{t(`inbox.tab_${x}`)}</option>)}
-          </select>
+          </Select>
           <FieldErr errs={errs} path="/sections/inbox/default_tab" />
         </label>
-        <fieldset className="space-y-1" disabled={!can}>
+        <fieldset className="space-y-1" disabled={!can} aria-describedby={errs['/sections/inbox/priority_kinds'] ? fieldErrorId('/sections/inbox/priority_kinds') : undefined}>
           <legend className="text-sm font-semibold">{t('ui.inbox_priority_kinds')}</legend>
           <p className="text-xs text-mute">{t('ui.inbox_priority_note')}</p>
           <div className="grid gap-1 sm:grid-cols-2">
@@ -114,15 +115,15 @@ export function InterfaceSettings() {
           <p className="text-sm text-mute">{t('ui.panel_note')}</p>
         </div>
         <label className="block text-sm font-semibold">{t('ui.panel_mode')}
-          <select className="input mt-1 w-auto font-normal" disabled={!can} data-testid="ui-panel-mode" value={v.panel.mode} onChange={(e) => set('panel', { mode: e.target.value as UiFeatures['panel']['mode'] })}>
+          <Select className="input mt-1 w-auto font-normal" disabled={!can} data-testid="ui-panel-mode" value={v.panel.mode} onChange={(e) => set('panel', { mode: e.target.value as UiFeatures['panel']['mode'] })} {...fieldAria(errs, '/sections/panel/mode')}>
             {(['popover', 'side_panel'] as const).map((x) => <option key={x} value={x}>{t(`ui.panel_mode_${x}`)}</option>)}
-          </select>
+          </Select>
           <FieldErr errs={errs} path="/sections/panel/mode" />
         </label>
         <label className="block text-sm font-semibold">{t('ui.panel_width')}
-          <select className="input mt-1 w-auto font-normal" disabled={!can || v.panel.mode !== 'side_panel'} data-testid="ui-panel-width" value={v.panel.width} onChange={(e) => set('panel', { width: e.target.value as UiFeatures['panel']['width'] })}>
+          <Select className="input mt-1 w-auto font-normal" disabled={!can || v.panel.mode !== 'side_panel'} data-testid="ui-panel-width" value={v.panel.width} onChange={(e) => set('panel', { width: e.target.value as UiFeatures['panel']['width'] })} {...fieldAria(errs, '/sections/panel/width')}>
             {(['narrow', 'medium', 'wide'] as const).map((x) => <option key={x} value={x}>{t(`ui.panel_width_${x}`)}</option>)}
-          </select>
+          </Select>
           <FieldErr errs={errs} path="/sections/panel/width" />
         </label>
         <SwitchRow label={t('ui.panel_tabs')} checked={v.panel.show_tabs} disabled={!can || v.panel.mode !== 'side_panel'} testid="ui-panel-tabs" def={UI_FEATURES_SEED.panel.show_tabs} onChange={(on) => set('panel', { show_tabs: on })} />
@@ -145,7 +146,7 @@ export function InterfaceSettings() {
           <h2 className="font-bold">{t('ui.pills_title')}</h2>
           <p className="text-sm text-mute">{t('ui.pills_note')}</p>
         </div>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!can} data-testid="ui-pills-enabled" checked={v.view_pills.enabled} onChange={(e) => set('view_pills', { enabled: e.target.checked })} />{t('ui.pills_enabled')}</label>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!can} data-testid="ui-pills-enabled" checked={v.view_pills.enabled} onChange={(e) => set('view_pills', { enabled: e.target.checked })}  {...fieldAria(errs, '/sections/view_pills')}/>{t('ui.pills_enabled')}</label>
         <FieldErr errs={errs} path="/sections/view_pills" />
       </section>
       <section className="card space-y-3 p-4" data-testid="ui-derived-dates">
@@ -161,7 +162,7 @@ export function InterfaceSettings() {
         ))}
         <label className="block text-sm font-semibold" title={t('ui.dd_interval_hint')}>{t('ui.dd_interval')}
           <input type="number" min={1} max={120} className="input mt-1 w-28 font-normal" disabled={!can} data-testid="ui-dd-interval" value={v.derived_dates?.equipment_interval_months ?? 12}
-            onChange={(e) => set('derived_dates', { equipment_interval_months: Number(e.target.value) })} />
+            onChange={(e) => set('derived_dates', { equipment_interval_months: Number(e.target.value) })}  {...fieldAria(errs, '/sections/derived_dates/equipment_interval_months')}/>
           <span className="block text-xs font-normal text-mute">{t('ui.dd_interval_hint')}</span>
           <FieldErr errs={errs} path="/sections/derived_dates/equipment_interval_months" />
         </label>
@@ -179,7 +180,7 @@ export function InterfaceSettings() {
           <input type="number" min={0} max={100} className="input mt-1 w-28 font-normal" disabled={!can} data-testid="ui-cw-min-score" value={v.contractor_watch?.min_score ?? 60} onChange={(e) => set('contractor_watch', { ...v.contractor_watch, min_score: Math.min(100, Math.max(0, Math.round(Number(e.target.value) || 0))) })} />
         </label>
         <label className="block text-sm font-semibold">{t('ui.cw_min_late')}
-          <input type="number" min={0} max={1000} className="input mt-1 w-28 font-normal" disabled={!can} data-testid="ui-cw-min-late" value={v.contractor_watch?.min_late_tasks ?? 3} onChange={(e) => set('contractor_watch', { ...v.contractor_watch, min_late_tasks: Math.min(1000, Math.max(0, Math.round(Number(e.target.value) || 0))) })} />
+          <input type="number" min={0} max={1000} className="input mt-1 w-28 font-normal" disabled={!can} data-testid="ui-cw-min-late" value={v.contractor_watch?.min_late_tasks ?? 3} onChange={(e) => set('contractor_watch', { ...v.contractor_watch, min_late_tasks: Math.min(1000, Math.max(0, Math.round(Number(e.target.value) || 0))) })}  {...fieldAria(errs, '/sections/contractor_watch')}/>
         </label>
         <FieldErr errs={errs} path="/sections/contractor_watch" />
       </section>
@@ -189,7 +190,7 @@ export function InterfaceSettings() {
           <p className="text-sm text-mute">{t('ui.ce_note')}</p>
         </div>
         <label className="flex items-center gap-2 text-sm font-semibold">
-          <input type="checkbox" disabled={!can} data-testid="ui-ce-enabled" checked={v.comment_engine?.enabled === true} onChange={(e) => set('comment_engine', { enabled: e.target.checked })} />
+          <input type="checkbox" disabled={!can} data-testid="ui-ce-enabled" checked={v.comment_engine?.enabled === true} onChange={(e) => set('comment_engine', { enabled: e.target.checked })}  {...fieldAria(errs, '/sections/comment_engine')}/>
           {t('ui.ce_enabled')}
         </label>
         <FieldErr errs={errs} path="/sections/comment_engine" />
@@ -201,17 +202,17 @@ export function InterfaceSettings() {
         </div>
         <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can} data-testid="ui-triage-keys" checked={v.triage?.keys !== false} onChange={(e) => set('triage', { ...v.triage, keys: e.target.checked })} />{t('ui.triage_keys')}</label>
         <label className="block text-sm font-semibold">{t('ui.triage_later')}
-          <select className="input mt-1 w-auto font-normal" disabled={!can} data-testid="ui-triage-later" value={v.triage?.later ?? 'tomorrow'} onChange={(e) => set('triage', { ...v.triage, later: e.target.value as 'tomorrow' | 'next_sunday' | 'in_a_week' })}>
+          <Select className="input mt-1 w-auto font-normal" disabled={!can} data-testid="ui-triage-later" value={v.triage?.later ?? 'tomorrow'} onChange={(e) => set('triage', { ...v.triage, later: e.target.value as 'tomorrow' | 'next_sunday' | 'in_a_week' })}>
             {(['tomorrow', 'next_sunday', 'in_a_week'] as const).map((w) => <option key={w} value={w}>{t(`inbox.snooze_${w}`)}</option>)}
-          </select>
+          </Select>
         </label>
         <label className="block text-sm font-semibold">{t('ui.triage_group')}
-          <select className="input mt-1 w-auto font-normal" disabled={!can} data-testid="ui-triage-group" value={v.triage?.group ?? 'none'} onChange={(e) => set('triage', { ...v.triage, group: e.target.value as 'none' | 'record' | 'kind' })}>
+          <Select className="input mt-1 w-auto font-normal" disabled={!can} data-testid="ui-triage-group" value={v.triage?.group ?? 'none'} onChange={(e) => set('triage', { ...v.triage, group: e.target.value as 'none' | 'record' | 'kind' })}>
             {(['none', 'record', 'kind'] as const).map((w) => <option key={w} value={w}>{t(`inbox.group_${w}`)}</option>)}
-          </select>
+          </Select>
         </label>
         <label className="block text-sm font-semibold">{t('ui.triage_bulk_confirm')}
-          <input type="number" min={2} max={500} className="input mt-1 w-28 font-normal" disabled={!can} data-testid="ui-triage-bulk-confirm" value={v.triage?.bulk_confirm ?? 20} onChange={(e) => set('triage', { ...v.triage, bulk_confirm: Math.min(500, Math.max(2, Number(e.target.value) || 20)) })} />
+          <input type="number" min={2} max={500} className="input mt-1 w-28 font-normal" disabled={!can} data-testid="ui-triage-bulk-confirm" value={v.triage?.bulk_confirm ?? 20} onChange={(e) => set('triage', { ...v.triage, bulk_confirm: Math.min(500, Math.max(2, Number(e.target.value) || 20)) })}  {...fieldAria(errs, '/sections/triage')}/>
         </label>
         <FieldErr errs={errs} path="/sections/triage" />
       </section>
@@ -227,7 +228,7 @@ export function InterfaceSettings() {
         <label className="block text-sm font-semibold">{t('ui.nb_window')}
           <input type="number" min={1} max={168} className="input mt-1 w-28 font-normal" disabled={!can} data-testid="ui-nb-window" value={v.notify_bundle?.window_hours ?? 24} onChange={(e) => set('notify_bundle', { ...v.notify_bundle, window_hours: Math.min(168, Math.max(1, Math.trunc(Number(e.target.value) || 24))) })} />
         </label>
-        <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can} data-testid="ui-nb-mark-all" checked={v.notify_bundle?.mark_all_on_open !== false} onChange={(e) => set('notify_bundle', { ...v.notify_bundle, mark_all_on_open: e.target.checked })} />{t('ui.nb_mark_all')}</label>
+        <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can} data-testid="ui-nb-mark-all" checked={v.notify_bundle?.mark_all_on_open !== false} onChange={(e) => set('notify_bundle', { ...v.notify_bundle, mark_all_on_open: e.target.checked })}  {...fieldAria(errs, '/sections/notify_bundle')}/>{t('ui.nb_mark_all')}</label>
         <FieldErr errs={errs} path="/sections/notify_bundle" />
       </section>
       <section className="card space-y-3 p-4" data-testid="ui-cpm">
@@ -238,9 +239,9 @@ export function InterfaceSettings() {
         <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can} data-testid="ui-cpm-enabled" checked={v.cpm?.enabled !== false} onChange={(e) => set('cpm', { ...v.cpm, enabled: e.target.checked })} />{t('ui.cpm_enabled')}</label>
         <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can} data-testid="ui-cpm-show-float" checked={v.cpm?.show_float !== false} onChange={(e) => set('cpm', { ...v.cpm, show_float: e.target.checked })} />{t('ui.cpm_show_float')}</label>
         <label className="block text-sm font-semibold">{t('ui.cpm_deadline')}
-          <select className="input mt-1 w-auto font-normal" disabled={!can} data-testid="ui-cpm-deadline" value={v.cpm?.deadline ?? 'baseline'} onChange={(e) => set('cpm', { ...v.cpm, deadline: e.target.value as 'baseline' | 'none' })}>
+          <Select className="input mt-1 w-auto font-normal" disabled={!can} data-testid="ui-cpm-deadline" value={v.cpm?.deadline ?? 'baseline'} onChange={(e) => set('cpm', { ...v.cpm, deadline: e.target.value as 'baseline' | 'none' })}>
             {(['baseline', 'none'] as const).map((w) => <option key={w} value={w}>{t(`ui.cpm_deadline_${w}`)}</option>)}
-          </select>
+          </Select>
         </label>
         <label className="block text-sm font-semibold">{t('ui.cpm_offset')}
           <input type="number" min={-365} max={365} className="input mt-1 w-28 font-normal" disabled={!can} data-testid="ui-cpm-offset" value={v.cpm?.deadline_offset_days ?? 0} onChange={(e) => set('cpm', { ...v.cpm, deadline_offset_days: Math.min(365, Math.max(-365, Math.trunc(Number(e.target.value) || 0))) })} />
@@ -249,9 +250,24 @@ export function InterfaceSettings() {
           <input type="number" min={0} max={90} className="input mt-1 w-28 font-normal" disabled={!can} data-testid="ui-cpm-near" value={v.cpm?.near_days ?? 5} onChange={(e) => set('cpm', { ...v.cpm, near_days: Math.min(90, Math.max(0, Math.trunc(Number(e.target.value) || 0))) })} />
         </label>
         <label className="block text-sm font-semibold">{t('ui.cpm_min_duration')}
-          <input type="number" min={0} max={30} className="input mt-1 w-28 font-normal" disabled={!can} data-testid="ui-cpm-min-duration" value={v.cpm?.min_duration_days ?? 0} onChange={(e) => set('cpm', { ...v.cpm, min_duration_days: Math.min(30, Math.max(0, Math.trunc(Number(e.target.value) || 0))) })} />
+          <input type="number" min={0} max={30} className="input mt-1 w-28 font-normal" disabled={!can} data-testid="ui-cpm-min-duration" value={v.cpm?.min_duration_days ?? 0} onChange={(e) => set('cpm', { ...v.cpm, min_duration_days: Math.min(30, Math.max(0, Math.trunc(Number(e.target.value) || 0))) })}  {...fieldAria(errs, '/sections/cpm')}/>
         </label>
         <FieldErr errs={errs} path="/sections/cpm" />
+      </section>
+      <section className="card space-y-3 p-4" data-testid="ui-whatif">
+        <div>
+          <h2 className="font-bold">{t('ui.whatif_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.whatif_note')}</p>
+        </div>
+        <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can} data-testid="ui-whatif-enabled" checked={v.whatif?.enabled === true} onChange={(e) => set('whatif', { ...v.whatif, enabled: e.target.checked })} />{t('ui.whatif_enabled')}</label>
+        <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can} data-testid="ui-whatif-float" checked={v.whatif?.show_float_impact === true} onChange={(e) => set('whatif', { ...v.whatif, show_float_impact: e.target.checked })} />{t('ui.whatif_float')}</label>
+        <label className="block text-sm font-semibold">{t('ui.whatif_max_delta')}
+          <input type="number" min={1} max={3650} className="input mt-1 w-28 font-normal" disabled={!can} data-testid="ui-whatif-max-delta" value={v.whatif?.max_delta_days ?? 365} onChange={(e) => set('whatif', { ...v.whatif, max_delta_days: Math.min(3650, Math.max(1, Math.trunc(Number(e.target.value) || 365))) })} />
+        </label>
+        <label className="block text-sm font-semibold">{t('ui.whatif_max_moves')}
+          <input type="number" min={1} max={50} className="input mt-1 w-28 font-normal" disabled={!can} data-testid="ui-whatif-max-moves" value={v.whatif?.max_moves ?? 5} onChange={(e) => set('whatif', { ...v.whatif, max_moves: Math.min(50, Math.max(1, Math.trunc(Number(e.target.value) || 5))) })}  {...fieldAria(errs, '/sections/whatif')}/>
+        </label>
+        <FieldErr errs={errs} path="/sections/whatif" />
       </section>
       <section className="card space-y-3 p-4" data-testid="ui-field-first">
         <div>
@@ -282,15 +298,15 @@ export function InterfaceSettings() {
         <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can} data-testid="ui-pmo-wbs-enabled" checked={v.pmo_wbs?.enabled === true} onChange={(e) => set('pmo_wbs', { ...v.pmo_wbs, enabled: e.target.checked })} />{t('ui.pmo_wbs_enabled')}</label>
         <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can || v.pmo_wbs?.enabled !== true} data-testid="ui-pmo-wbs-levelling" checked={v.pmo_wbs?.levelling_enabled !== false} onChange={(e) => set('pmo_wbs', { ...v.pmo_wbs, levelling_enabled: e.target.checked })} />{t('ui.pmo_wbs_levelling')}</label>
         <label className="block text-sm font-semibold">{t('ui.pmo_wbs_near')}
-          <input type="number" min={0} max={30} className="input mt-1 w-28 font-normal" disabled={!can || v.pmo_wbs?.enabled !== true} data-testid="ui-pmo-wbs-near" value={v.pmo_wbs?.near_days ?? 5} onChange={(e) => set('pmo_wbs', { ...v.pmo_wbs, near_days: Number(e.target.value) })} />
+          <input type="number" min={0} max={30} className="input mt-1 w-28 font-normal" disabled={!can || v.pmo_wbs?.enabled !== true} data-testid="ui-pmo-wbs-near" value={v.pmo_wbs?.near_days ?? 5} onChange={(e) => set('pmo_wbs', { ...v.pmo_wbs, near_days: Number(e.target.value) })}  {...fieldAria(errs, '/sections/pmo_wbs/near_days')}/>
           <FieldErr errs={errs} path="/sections/pmo_wbs/near_days" />
         </label>
         <label className="block text-sm font-semibold">{t('ui.pmo_wbs_max_moves')}
-          <input type="number" min={1} max={100} className="input mt-1 w-28 font-normal" disabled={!can || v.pmo_wbs?.enabled !== true} data-testid="ui-pmo-wbs-max-moves" value={v.pmo_wbs?.max_moves ?? 20} onChange={(e) => set('pmo_wbs', { ...v.pmo_wbs, max_moves: Number(e.target.value) })} />
+          <input type="number" min={1} max={100} className="input mt-1 w-28 font-normal" disabled={!can || v.pmo_wbs?.enabled !== true} data-testid="ui-pmo-wbs-max-moves" value={v.pmo_wbs?.max_moves ?? 20} onChange={(e) => set('pmo_wbs', { ...v.pmo_wbs, max_moves: Number(e.target.value) })}  {...fieldAria(errs, '/sections/pmo_wbs/max_moves')}/>
           <FieldErr errs={errs} path="/sections/pmo_wbs/max_moves" />
         </label>
         <label className="block text-sm font-semibold">{t('ui.pmo_wbs_horizon')}
-          <input type="number" min={1} max={26} className="input mt-1 w-28 font-normal" disabled={!can || v.pmo_wbs?.enabled !== true} data-testid="ui-pmo-wbs-horizon" value={v.pmo_wbs?.horizon_weeks ?? 12} onChange={(e) => set('pmo_wbs', { ...v.pmo_wbs, horizon_weeks: Number(e.target.value) })} />
+          <input type="number" min={1} max={26} className="input mt-1 w-28 font-normal" disabled={!can || v.pmo_wbs?.enabled !== true} data-testid="ui-pmo-wbs-horizon" value={v.pmo_wbs?.horizon_weeks ?? 12} onChange={(e) => set('pmo_wbs', { ...v.pmo_wbs, horizon_weeks: Number(e.target.value) })}  {...fieldAria(errs, '/sections/pmo_wbs/horizon_weeks')}/>
           <FieldErr errs={errs} path="/sections/pmo_wbs/horizon_weeks" />
         </label>
       </section>
@@ -301,7 +317,7 @@ export function InterfaceSettings() {
         </div>
         <SwitchRow label={t('ui.my_day_enabled')} checked={v.my_day?.enabled !== false} disabled={!can} testid="ui-my-day-enabled" onChange={(on) => set('my_day', { ...v.my_day, enabled: on })} />
         <label className="block text-sm font-semibold">{t('ui.my_day_change_days')}
-          <input type="number" min={1} max={30} className="input mt-1 w-28 font-normal" disabled={!can || v.my_day?.enabled === false} data-testid="ui-my-day-change-days" value={v.my_day?.change_days ?? 3} onChange={(e) => set('my_day', { ...v.my_day, change_days: Number(e.target.value) })} />
+          <input type="number" min={1} max={30} className="input mt-1 w-28 font-normal" disabled={!can || v.my_day?.enabled === false} data-testid="ui-my-day-change-days" value={v.my_day?.change_days ?? 3} onChange={(e) => set('my_day', { ...v.my_day, change_days: Number(e.target.value) })}  {...fieldAria(errs, '/sections/my_day/change_days')}/>
           <FieldErr errs={errs} path="/sections/my_day/change_days" />
         </label>
       </section>
@@ -326,20 +342,25 @@ export function InterfaceSettings() {
         <div className="grid gap-3 sm:grid-cols-3">
           {(['menu_seconds', 'presence_seconds', 'data_hub_seconds'] as const).map((k) => (
             <label key={k} className="block text-sm font-semibold">{t(`ui.poll_${k}`)}
-              <input type="number" min={5} max={600} className="input mt-1 w-28 font-normal" disabled={!can} data-testid={`ui-poll-${k}`} value={v.polling?.[k] ?? ''} onChange={(e) => set('polling', { ...v.polling, [k]: Number(e.target.value) })} />
+              <input type="number" min={5} max={600} className="input mt-1 w-28 font-normal" disabled={!can} data-testid={`ui-poll-${k}`} value={v.polling?.[k] ?? ''} onChange={(e) => set('polling', { ...v.polling, [k]: Number(e.target.value) })}  {...fieldAria(errs, `/sections/polling/${k}`)}/>
               <FieldErr errs={errs} path={`/sections/polling/${k}`} />
             </label>
           ))}
         </div>
         <label className="block text-sm font-semibold">{t('ui.records_recent_max')}
-          <input type="number" min={1} max={50} className="input mt-1 w-28 font-normal" disabled={!can} data-testid="ui-records-recent-max" value={v.records?.recent_max ?? ''} onChange={(e) => set('records', { ...v.records, recent_max: Number(e.target.value) })} />
+          <input type="number" min={1} max={50} className="input mt-1 w-28 font-normal" disabled={!can} data-testid="ui-records-recent-max" value={v.records?.recent_max ?? ''} onChange={(e) => set('records', { ...v.records, recent_max: Number(e.target.value) })}  {...fieldAria(errs, '/sections/records/recent_max')}/>
           <FieldErr errs={errs} path="/sections/records/recent_max" />
         </label>
+        {/* Site Hub lists are defined in Settings > Registers alone; this screen only links there. */}
+        <p className="text-sm" data-testid="ui-site-hub-link">
+          <span className="font-semibold">{t('ui.site_hub')}</span>{' '}
+          <Link to="/admin/settings/registers/site-hub" className="text-accentText underline">{t('ui.site_hub_defined_in_registers')}</Link>
+        </p>
         <fieldset className="border-0 p-0" disabled={!can}>
           <legend className="text-sm font-semibold">{t('ui.charts_tones')}</legend>
           <div className="mt-1 flex flex-wrap items-center gap-2" data-testid="ui-charts-tones">
             {(v.charts?.tones ?? []).map((c, i) => (
-              <input key={i} type="color" aria-label={t('ui.charts_tone_n', { n: i + 1 })} data-testid={`ui-charts-tone-${i}`} value={c} className="h-8 w-10 cursor-pointer rounded border border-line p-0.5" onChange={(e) => set('charts', { tones: (v.charts?.tones ?? []).map((x, j) => (j === i ? e.target.value : x)) })} />
+              <input key={i} type="color" aria-label={t('ui.charts_tone_n', { n: i + 1 })} data-testid={`ui-charts-tone-${i}`} value={c} className="h-8 w-10 cursor-pointer rounded border border-line p-0.5" onChange={(e) => set('charts', { tones: (v.charts?.tones ?? []).map((x, j) => (j === i ? e.target.value : x)) })}  {...fieldAria(errs, '/sections/charts/tones')}/>
             ))}
           </div>
           <FieldErr errs={errs} path="/sections/charts/tones" />

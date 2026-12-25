@@ -1,0 +1,81 @@
+# Architecture diagrams: two diagrams, never mixed.
+#   merged-system.md - merged code on main only, generated from the C4 export
+#   full-system.md   - merged + unmerged, every component tagged merged/open #PR
+# plus the relations-map foreign-key appendix, generated from the current
+# migrations. On EVERY push to main (every merge, no path filter) the
+# diagrams are regenerated, verified, and committed back automatically
+# (directly on main, or through an auto-merge pull request when branch
+# protection rejects the bot push), so a merge never leaves main red on
+# diagram drift. On schedule and manual dispatch the same regeneration is
+# a gate: drift fails the job and nothing is committed.
+name: Architecture diagrams
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '47 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: architecture-diagrams-${{ github.event_name }}-${{ github.ref }}
+  # Superseded runs cancel; the newest head runs the full gate.
+  cancel-in-progress: true
+
+jobs:
+  diagrams:
+    name: Regenerate diagrams and fail on drift
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
+        with:
+          # Credentials persist only on a main push, where the regenerated
+          # files are committed back; gate runs stay read-only in effect.
+          persist-credentials: ${{ github.event_name == 'push' }}
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0, pinned by commit (S-5)
+        with:
+          node-version: '24'
+      - name: Commit-generated script tests
+        run: bash .github/scripts/commit-generated.test.sh
+      - name: Regenerate on main; fail on drift elsewhere
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then
+            # A tag that just merged is the expected result of the merge
+            # itself: refresh tags, regenerate every output, then verify
+            # the regenerated files pass the same drift and tag gates
+            # before committing them back automatically.
+            node pmis/tools/quality/architecture/generate-diagrams.mjs --check-tags --allow-merged-drift
+            node pmis/tools/quality/architecture/generate-diagrams.mjs --update-tags
+            node pmis/tools/quality/architecture/generate-diagrams.mjs
+            node pmis/tools/quality/architecture/generate-diagrams.mjs --check
+            node pmis/tools/quality/architecture/generate-diagrams.mjs --check-tags
+            bash .github/scripts/commit-generated.sh \
+              automation/architecture-diagrams \
+              "chore(architecture): regenerate diagrams after merge" \
+              pmis/docs/architecture/full-system.components.json \
+              pmis/docs/architecture/full-system.md \
+              pmis/docs/architecture/merged-system.md \
+              pmis/docs/reference/relations-map.md
+          else
+            node pmis/tools/quality/architecture/generate-diagrams.mjs --check
+            node pmis/tools/quality/architecture/generate-diagrams.mjs --check-tags
+          fi
+      - name: Upload regenerated architecture files (main only)
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2, pinned by commit (S-5)
+        with:
+          name: architecture-regenerated
+          path: |
+            pmis/docs/architecture/full-system.components.json
+            pmis/docs/architecture/full-system.md
+            pmis/docs/architecture/merged-system.md
+            pmis/docs/reference/relations-map.md

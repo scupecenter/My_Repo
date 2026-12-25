@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Check, Copy, Share2, Trash2 } from 'lucide-react';
 import { useCreateShareLink, useRevokeShareLink, useShareLinks, type DashboardShareLink } from '@/api/dashboardShares';
 import { useToast } from '@/components/Toast';
+import { Select } from '@/components/ui/Select';
 
 /** The GET /dashboard parameters a share link may carry (contract 0.15.402). */
 const SHARE_KEYS = ['ref_date', 'region_id', 'cluster_code', 'scenario', 'stream', 'view', 'exclude_overrides'] as const;
@@ -52,9 +53,9 @@ export function ShareDashboardButton({ sp, inMenu = false }: { sp: URLSearchPara
                   <input id="dsh-label" data-testid="dashshare-label" className="input mt-1 w-full" maxLength={120} value={label} onChange={(e) => setLabel(e.target.value)} placeholder={t('dashshare.label_ph')} />
                 </label>
                 <label className="block text-sm font-semibold" htmlFor="dsh-days">{t('dashshare.days')}
-                  <select id="dsh-days" data-testid="dashshare-days" className="input mt-1 w-full" value={days} onChange={(e) => setDays(Number(e.target.value))}>
+                  <Select id="dsh-days" data-testid="dashshare-days" className="input mt-1 w-full" value={days} onChange={(e) => setDays(Number(e.target.value))}>
                     {[7, 30, 90, 365].map((d) => <option key={d} value={d}>{t('dashshare.days_n', { n: d })}</option>)}
-                  </select>
+                  </Select>
                 </label>
                 <label className="block text-sm font-semibold" htmlFor="dsh-reason">{t('dashshare.reason')}
                   <input id="dsh-reason" data-testid="dashshare-reason" className="input mt-1 w-full" maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
@@ -109,6 +110,7 @@ export function ShareLinksCard() {
       {links.data && links.data.length === 0 && <p className="text-sm text-mute" data-testid="dsettings-shares-empty">{t('dashshare.empty')}</p>}
       {links.data && links.data.length > 0 && (
         <table className="w-full text-sm" data-testid="dsettings-shares-table">
+          <caption className="sr-only">{t('dashshare.settings_title')}</caption>
           <thead><tr className="text-start text-mute">
             <th className="p-1 text-start">{t('dashshare.col_label')}</th><th className="p-1 text-start">{t('dashshare.col_by')}</th>
             <th className="p-1 text-start">{t('dashshare.col_created')}</th><th className="p-1 text-start">{t('dashshare.col_expires')}</th>

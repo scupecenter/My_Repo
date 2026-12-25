@@ -97,6 +97,24 @@ export class MeController {
     return this.mySessions.end(auth, id);
   }
 
+  /** 9632 (card 16): my trusted (known) devices and forgetting them. Own rows only; forgetting only narrows access. */
+  @Get('trusted-devices')
+  listTrustedDevices() {
+    return this.mySessions.trustedDevices();
+  }
+
+  @Post('trusted-devices/revoke-all')
+  @HttpCode(200)
+  revokeAllTrustedDevices() {
+    return this.mySessions.revokeAllTrustedDevices();
+  }
+
+  @Post('trusted-devices/:id/revocation')
+  @HttpCode(200)
+  revokeTrustedDevice(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.mySessions.revokeTrustedDevice(auth, id);
+  }
+
   // ------------------------------------------------------------------ self-service profile (contract 0.9.2, migration 0044)
   @Get('profile')
   async getProfile(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response): Promise<ProfileDto> {
@@ -188,9 +206,11 @@ export class MeController {
   }
 }
 
-@Controller('email-change-requests')
-export class EmailChangeRequestsController {
-  constructor(private readonly changes: EmailChangesService) {}
+abstract class ChangeRequestsController<S extends {
+  list(query: Record<string, unknown>): unknown;
+  decide(auth: AuthContext, id: string, body: unknown): unknown;
+}> {
+  protected constructor(protected readonly changes: S) {}
 
   @Get()
   list(@Query() query: Record<string, unknown>) {
@@ -204,18 +224,12 @@ export class EmailChangeRequestsController {
   }
 }
 
+@Controller('email-change-requests')
+export class EmailChangeRequestsController extends ChangeRequestsController<EmailChangesService> {
+  constructor(changes: EmailChangesService) { super(changes); }
+}
+
 @Controller('phone-change-requests')
-export class PhoneChangeRequestsController {
-  constructor(private readonly changes: PhoneChangesService) {}
-
-  @Get()
-  list(@Query() query: Record<string, unknown>) {
-    return this.changes.list(query);
-  }
-
-  @Post(':id/decide')
-  @HttpCode(200)
-  decide(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
-    return this.changes.decide(auth, id, body);
-  }
+export class PhoneChangeRequestsController extends ChangeRequestsController<PhoneChangesService> {
+  constructor(changes: PhoneChangesService) { super(changes); }
 }

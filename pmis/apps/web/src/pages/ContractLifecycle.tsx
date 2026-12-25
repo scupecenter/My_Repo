@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { QueryFallback } from '@/components/States';
 import { errText } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
-import { fieldErrors } from '@/lib/fields';
+import { fieldErrors, fieldAria, fieldErrorId } from '@/lib/fields';
 import {
   CONTRACT_STATES, type AmendmentBody, type ContractCreateBody, type ContractState,
   useAddAmendment, useApplyAmendment, useApproveAmendment, useCompleteRenewal, useContractLifecycleDetail,
@@ -11,6 +11,7 @@ import {
   useContractLifecycleSettings, useRejectAmendment, useSaveSiteEsgAsset, useSiteEsgAsset,
   useSiteEsgAssetSettings, useStartRenewal, useTransitionContract,
 } from '@/api/contractLifecycle';
+import { Select } from '@/components/ui/Select';
 
 const EMPTY_CREATE: ContractCreateBody = {
   contract_ref: '', title_en: '', title_ar: '', project_label: '', site_id: '', contractor_record_id: '',
@@ -55,7 +56,7 @@ export function ContractLifecycle() {
   const doCompleteRenewal = useCompleteRenewal();
 
   const errs = fieldErrors(doCreate.error ?? doTransition.error ?? doAddAmend.error ?? doCompleteRenewal.error);
-  const err = (p: string) => errs[p] && <p role="alert" className="text-xs text-lateInk">{t(`fieldError.${errs[p]}`, { defaultValue: errs[p] })}</p>;
+  const err = (p: string) => errs[p] && <p role="alert" id={fieldErrorId(p)} className="text-xs text-lateInk">{t(`fieldError.${errs[p]}`, { defaultValue: errs[p] })}</p>;
   const anyError = [doCreate, doTransition, doAddAmend, doApprove, doReject, doApply, doStartRenewal, doCompleteRenewal].find((m) => m.isError && !Object.keys(errs).length);
 
   const num = (v: string) => (v.trim() === '' ? undefined : Number(v));
@@ -141,29 +142,29 @@ export function ContractLifecycle() {
               <h2 className="font-bold">{t('cl.new_title')}</h2>
               <div className="grid gap-3 sm:grid-cols-3">
                 <label className="block text-sm font-semibold">{t('cl.ref')}
-                  <input className="input mt-1 font-normal" data-testid="cl-f-ref" value={create.contract_ref} onChange={(e) => setCreate({ ...create, contract_ref: e.target.value })} />{err('/contract_ref')}</label>
+                  <input className="input mt-1 font-normal" data-testid="cl-f-ref" value={create.contract_ref} onChange={(e) => setCreate({ ...create, contract_ref: e.target.value })}  {...fieldAria(errs, '/contract_ref')}/>{err('/contract_ref')}</label>
                 <label className="block text-sm font-semibold">{t('cl.title_en')}
-                  <input className="input mt-1 font-normal" data-testid="cl-f-title" value={create.title_en} onChange={(e) => setCreate({ ...create, title_en: e.target.value })} />{err('/title_en')}</label>
+                  <input className="input mt-1 font-normal" data-testid="cl-f-title" value={create.title_en} onChange={(e) => setCreate({ ...create, title_en: e.target.value })}  {...fieldAria(errs, '/title_en')}/>{err('/title_en')}</label>
                 <label className="block text-sm font-semibold">{t('cl.title_ar')}
                   <input className="input mt-1 font-normal" data-testid="cl-f-title-ar" value={create.title_ar} onChange={(e) => setCreate({ ...create, title_ar: e.target.value })} /></label>
                 <label className="block text-sm font-semibold">{t('cl.project_label')}
                   <input className="input mt-1 font-normal" data-testid="cl-f-project" value={create.project_label} onChange={(e) => setCreate({ ...create, project_label: e.target.value })} /></label>
                 <label className="block text-sm font-semibold">{t('cl.value')}
-                  <input type="number" min={0} className="input mt-1 font-normal" data-testid="cl-f-value" value={create.contract_value ?? ''} onChange={(e) => setCreate({ ...create, contract_value: num(e.target.value) })} />{err('/contract_value')}</label>
+                  <input type="number" min={0} className="input mt-1 font-normal" data-testid="cl-f-value" value={create.contract_value ?? ''} onChange={(e) => setCreate({ ...create, contract_value: num(e.target.value) })}  {...fieldAria(errs, '/contract_value')}/>{err('/contract_value')}</label>
                 <label className="block text-sm font-semibold">{t('cl.currency')}
-                  <input className="input mt-1 font-normal" data-testid="cl-f-currency" placeholder="LYD" value={create.currency} onChange={(e) => setCreate({ ...create, currency: e.target.value.toUpperCase() })} />{err('/currency')}</label>
+                  <input className="input mt-1 font-normal" data-testid="cl-f-currency" placeholder="LYD" value={create.currency} onChange={(e) => setCreate({ ...create, currency: e.target.value.toUpperCase() })}  {...fieldAria(errs, '/currency')}/>{err('/currency')}</label>
                 <label className="block text-sm font-semibold">{t('cl.start_date')}
                   <input type="date" className="input mt-1 font-normal" data-testid="cl-f-start" value={create.start_date} onChange={(e) => setCreate({ ...create, start_date: e.target.value })} /></label>
                 <label className="block text-sm font-semibold">{t('cl.end_date')}
-                  <input type="date" className="input mt-1 font-normal" data-testid="cl-f-end" value={create.end_date} onChange={(e) => setCreate({ ...create, end_date: e.target.value })} />{err('/end_date')}</label>
+                  <input type="date" className="input mt-1 font-normal" data-testid="cl-f-end" value={create.end_date} onChange={(e) => setCreate({ ...create, end_date: e.target.value })}  {...fieldAria(errs, '/end_date')}/>{err('/end_date')}</label>
                 <label className="block text-sm font-semibold">{t('cl.site_id')}
-                  <input className="input mt-1 font-normal" data-testid="cl-f-site" placeholder={t('cl.id_hint')} value={create.site_id} onChange={(e) => setCreate({ ...create, site_id: e.target.value })} />{err('/site_id')}</label>
+                  <input className="input mt-1 font-normal" data-testid="cl-f-site" placeholder={t('cl.id_hint')} value={create.site_id} onChange={(e) => setCreate({ ...create, site_id: e.target.value })}  {...fieldAria(errs, '/site_id')}/>{err('/site_id')}</label>
                 <label className="block text-sm font-semibold">{t('cl.contractor_record_id')}
-                  <input className="input mt-1 font-normal" data-testid="cl-f-contractor" placeholder={t('cl.id_hint')} value={create.contractor_record_id} onChange={(e) => setCreate({ ...create, contractor_record_id: e.target.value })} />{err('/contractor_record_id')}</label>
+                  <input className="input mt-1 font-normal" data-testid="cl-f-contractor" placeholder={t('cl.id_hint')} value={create.contractor_record_id} onChange={(e) => setCreate({ ...create, contractor_record_id: e.target.value })}  {...fieldAria(errs, '/contractor_record_id')}/>{err('/contractor_record_id')}</label>
                 <label className="block text-sm font-semibold">{t('cl.advance_amount')}
                   <input type="number" min={0} className="input mt-1 font-normal" data-testid="cl-f-advance" value={create.advance_amount ?? ''} onChange={(e) => setCreate({ ...create, advance_amount: num(e.target.value) })} /></label>
                 <label className="block text-sm font-semibold">{t('cl.advance_record_id')}
-                  <input className="input mt-1 font-normal" data-testid="cl-f-advance-record" placeholder={t('cl.id_hint')} value={create.advance_record_id} onChange={(e) => setCreate({ ...create, advance_record_id: e.target.value })} />{err('/advance_record_id')}</label>
+                  <input className="input mt-1 font-normal" data-testid="cl-f-advance-record" placeholder={t('cl.id_hint')} value={create.advance_record_id} onChange={(e) => setCreate({ ...create, advance_record_id: e.target.value })}  {...fieldAria(errs, '/advance_record_id')}/>{err('/advance_record_id')}</label>
               </div>
               <p className="text-xs text-mute">{t('cl.links_note')}</p>
               <button className="btn btn-accent" data-testid="cl-create-save" disabled={!create.contract_ref.trim() || !create.title_en.trim() || doCreate.isPending} onClick={submitCreate}>{t('common.save')}</button>
@@ -174,10 +175,10 @@ export function ContractLifecycle() {
           <section className="card space-y-3 p-4">
             <div className="flex flex-wrap gap-2">
               <label className="text-sm">{t('cl.filter_state')}
-                <select className="input ms-1" data-testid="cl-filter-state" value={state} onChange={(e) => setState(e.target.value)}>
+                <Select className="input ms-1" data-testid="cl-filter-state" value={state} onChange={(e) => setState(e.target.value)}>
                   <option value="">{t('cl.all')}</option>
                   {CONTRACT_STATES.map((s) => <option key={s} value={s}>{t(`cl.state_${s}`)}</option>)}
-                </select></label>
+                </Select></label>
               <label className="text-sm">{t('cl.filter_search')}
                 <input className="input ms-1" data-testid="cl-filter-search" value={search} onChange={(e) => setSearch(e.target.value)} /></label>
               <label className="flex items-center gap-1 text-sm">
@@ -236,7 +237,7 @@ export function ContractLifecycle() {
               {actions.length > 0 && (
                 <div className="space-y-2 border-t pt-3">
                   <label className="block text-sm font-semibold">{t('cl.reason')}
-                    <input className="input mt-1 font-normal" data-testid="cl-reason" value={reason} onChange={(e) => setReason(e.target.value)} />{err('/reason')}</label>
+                    <input className="input mt-1 font-normal" data-testid="cl-reason" value={reason} onChange={(e) => setReason(e.target.value)}  {...fieldAria(errs, '/reason')}/>{err('/reason')}</label>
                   <div className="flex flex-wrap gap-2">
                     {actions.map((a) => (
                       <button key={a.to} className="btn" data-testid={`cl-move-${a.to}`} disabled={doTransition.isPending}
@@ -254,7 +255,7 @@ export function ContractLifecycle() {
                   {d.state === 'renewal_pending' && (
                     <div className="flex flex-wrap items-end gap-2 border-t pt-3">
                       <label className="block text-sm font-semibold">{t('cl.new_end_date')}
-                        <input type="date" className="input mt-1 font-normal" data-testid="cl-renewal-end" value={renewal.new_end_date} onChange={(e) => setRenewal({ ...renewal, new_end_date: e.target.value })} />{err('/new_end_date')}</label>
+                        <input type="date" className="input mt-1 font-normal" data-testid="cl-renewal-end" value={renewal.new_end_date} onChange={(e) => setRenewal({ ...renewal, new_end_date: e.target.value })}  {...fieldAria(errs, '/new_end_date')}/>{err('/new_end_date')}</label>
                       <label className="block text-sm font-semibold">{t('cl.value_delta')}
                         <input type="number" className="input mt-1 font-normal" data-testid="cl-renewal-delta" value={renewal.value_delta} onChange={(e) => setRenewal({ ...renewal, value_delta: e.target.value })} /></label>
                       <button className="btn btn-accent" data-testid="cl-complete-renewal" disabled={!renewal.new_end_date || doCompleteRenewal.isPending}
@@ -283,11 +284,11 @@ export function ContractLifecycle() {
                 {['awarded', 'active', 'suspended', 'renewal_pending'].includes(d.state) && (
                   <div className="grid gap-2 sm:grid-cols-4">
                     <label className="block text-sm font-semibold">{t('cl.amend_type')}
-                      <select className="input mt-1 font-normal" data-testid="cl-amend-type" value={amend.amendment_type} onChange={(e) => setAmend({ ...amend, amendment_type: e.target.value as AmendmentBody['amendment_type'] })}>
+                      <Select className="input mt-1 font-normal" data-testid="cl-amend-type" value={amend.amendment_type} onChange={(e) => setAmend({ ...amend, amendment_type: e.target.value as AmendmentBody['amendment_type'] })}>
                         {(['scope', 'value', 'time', 'parties', 'other'] as const).map((k) => <option key={k} value={k}>{t(`cl.amend_type_${k}`)}</option>)}
-                      </select></label>
+                      </Select></label>
                     <label className="block text-sm font-semibold">{t('cl.amend_title')}
-                      <input className="input mt-1 font-normal" data-testid="cl-amend-title" value={amend.title} onChange={(e) => setAmend({ ...amend, title: e.target.value })} />{err('/title')}</label>
+                      <input className="input mt-1 font-normal" data-testid="cl-amend-title" value={amend.title} onChange={(e) => setAmend({ ...amend, title: e.target.value })}  {...fieldAria(errs, '/title')}/>{err('/title')}</label>
                     <label className="block text-sm font-semibold">{t('cl.value_delta')}
                       <input type="number" className="input mt-1 font-normal" data-testid="cl-amend-delta" value={amend.value_delta ?? ''} onChange={(e) => setAmend({ ...amend, value_delta: num(e.target.value) })} /></label>
                     <label className="block text-sm font-semibold">{t('cl.new_end_date')}

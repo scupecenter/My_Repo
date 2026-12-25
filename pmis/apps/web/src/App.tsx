@@ -4,34 +4,50 @@ import { lazy, Suspense, useEffect, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { setPasswordChangeHandler } from '@/api/client';
+import { currentLocale, ensureLocale } from '@/i18n';
 import { loadPerfSettingsOnce } from '@/api/perfSettings';
 import { useMe, useSession } from '@/api/hooks';
 import type { Session } from '@/api/types';
-import { AnnouncementPopup } from '@/components/AnnouncementPopup';
-import { Shell } from '@/components/Shell';
 import { safeNext } from '@/lib/nextPath';
-import { Home } from '@/components/Home';
-import { Portal, guestAssignment } from '@/pages/Portal';
-import { EnginesHubPage } from '@/pages/EnginesHubPage';
-import { ChangePassword } from '@/pages/ChangePassword';
-import { InviteAccept } from '@/pages/InviteAccept';
-import { ConnectExternalAccept } from '@/pages/ConnectExternalAccept';
-import { EmployeeId } from '@/pages/EmployeeId';
+import { guestAssignment } from '@/lib/guestAssignment';
+import { canViewModule } from '@/lib/perm';
 import { Login, USE_MOCKS } from '@/pages/Login';
-import { ForgotPassword } from '@/pages/ForgotPassword';
-import { ResetPassword } from '@/pages/ResetPassword';
-import { MockM365, MockStepUp, StepUpDone } from '@/pages/MockM365';
+import { EntityPage } from '@/pages/EntityPage';
 import { ReportSettingsInsightsPage } from '@/pages/reports/ReportSettingsInsights';
+import { ReportDrillDownPage } from '@/pages/ReportDrillDown';
 import { ReportDesignerPage } from '@/pages/ReportDesigner';
 import { PackArchivePage } from '@/pages/reports/PackArchive';
-import { Pending } from '@/pages/Pending';
 import { FaviconSync } from '@/components/PublicLogo';
 import { ConnectManifestSync } from '@/components/ConnectManifestSync';
 import { RouteErrorBoundary, ScreenSkeleton } from '@/components/States';
 
-/* Non-critical routes load as their own chunk when opened; the boot/session-gate screens above stay in the entry chunk (never lazy). */
+/* SKILLS-FIX-20261218-18 (LCP): only Login stays in the entry chunk. Every other screen below —
+   Home, Portal, the session gates (ChangePassword/EmployeeId/Pending), the signed-out screens
+   (ForgotPassword/ResetPassword/InviteAccept/ConnectExternalAccept) and AnnouncementPopup — loads
+   as its own chunk when first opened, inside the Suspense boundaries that already wrap every
+   Routes block (Gate itself renders inside the App-level boundary), so a /login visitor no longer
+   downloads nine screens they never see. Non-critical routes likewise load when opened. */
+const StepUpProvider = lazy(() => import('@/components/StepUp').then((m) => ({ default: m.StepUpProvider })));
+const ChangePreviewProvider = lazy(() => import('@/components/ChangePreview').then((m) => ({ default: m.ChangePreviewProvider })));
+const AnnouncementPopup = lazy(() => import('@/components/AnnouncementPopup').then((m) => ({ default: m.AnnouncementPopup })));
+const PmoSettingsDigest = lazy(() => import('@/pages/PmoSettingsDigest').then((m) => ({ default: m.PmoSettingsDigest })));
+const Home = lazy(() => import('@/components/Home').then((m) => ({ default: m.Home })));
+const Portal = lazy(() => import('@/pages/Portal').then((m) => ({ default: m.Portal })));
+const ChangePassword = lazy(() => import('@/pages/ChangePassword').then((m) => ({ default: m.ChangePassword })));
+const InviteAccept = lazy(() => import('@/pages/InviteAccept').then((m) => ({ default: m.InviteAccept })));
+const ConnectExternalAccept = lazy(() => import('@/pages/ConnectExternalAccept').then((m) => ({ default: m.ConnectExternalAccept })));
+const EmployeeId = lazy(() => import('@/pages/EmployeeId').then((m) => ({ default: m.EmployeeId })));
+const ForgotPassword = lazy(() => import('@/pages/ForgotPassword').then((m) => ({ default: m.ForgotPassword })));
+const ResetPassword = lazy(() => import('@/pages/ResetPassword').then((m) => ({ default: m.ResetPassword })));
+const Pending = lazy(() => import('@/pages/Pending').then((m) => ({ default: m.Pending })));
+// The signed-in shell (and its palette/panels/sidebar) loads only after sign-in, never on /login.
+const Shell = lazy(() => import('@/components/Shell').then((m) => ({ default: m.Shell })));
+const MockM365 = lazy(() => import('@/pages/MockM365').then((m) => ({ default: m.MockM365 })));
+const MockStepUp = lazy(() => import('@/pages/MockM365').then((m) => ({ default: m.MockStepUp })));
+const StepUpDone = lazy(() => import('@/pages/MockM365').then((m) => ({ default: m.StepUpDone })));
 const AiDesign48Domain = lazy(() => import('@/pages/AiDesign48Domain').then((m) => ({ default: m.AiDesign48Domain })));
-const Pmo14Page = lazy(() => import('@/pages/Pmo14Page').then((m) => ({ default: m.Pmo14Page })));
+const CommitteePolicyReport = lazy(() => import('@/pages/CommitteePolicyReport').then((m) => ({ default: m.CommitteePolicyReport })));
+const ProjectLinksPage = lazy(() => import('@/pages/ProjectLinks').then((m) => ({ default: m.ProjectLinksPage })));
 const PmoInitiation = lazy(() => import('@/pages/PmoInitiation').then((m) => ({ default: m.PmoInitiation })));
 const PlcSurfaces15 = lazy(() => import('@/pages/PlcSurfaces15').then((m) => ({ default: m.PlcSurfaces15 })));
 const PmoPlcAutomation = lazy(() => import('@/pages/PmoPlcAutomation').then((m) => ({ default: m.PmoPlcAutomation })));
@@ -49,8 +65,9 @@ const AiPlcExternal = lazy(() => import('@/pages/AiPlcExternal').then((m) => ({ 
 const PeopleAdminLayout = lazy(() => import('@/components/PeopleAdmin').then((m) => ({ default: m.PeopleAdminLayout })));
 const StaffRegistry = lazy(() => import('@/pages/StaffRegistry').then((m) => ({ default: m.StaffRegistry })));
 const Approvals = lazy(() => import('@/pages/Approvals').then((m) => ({ default: m.Approvals })));
+const AutomationApprove = lazy(() => import('@/pages/AutomationSuite').then((m) => ({ default: m.AutomationApprove })));
+const PendingDecisions = lazy(() => import('@/pages/PendingDecisions').then((m) => ({ default: m.PendingDecisions })));
 const Field = lazy(() => import('@/pages/Field').then((m) => ({ default: m.Field })));
-const PerfSettings = lazy(() => import('@/pages/PerfSettings').then((m) => ({ default: m.PerfSettings })));
 const AiDesign48Mobile = lazy(() => import('@/pages/AiDesign48Mobile').then((m) => ({ default: m.AiDesign48Mobile })));
 const ReportCenter = lazy(() => import('@/pages/ReportCenter').then((m) => ({ default: m.ReportCenter })));
 const AiDesign48Report22 = lazy(() => import('@/pages/AiDesign48Report22').then((m) => ({ default: m.AiDesign48Report22 })));
@@ -73,6 +90,7 @@ const Ask = lazy(() => import('@/pages/Ask').then((m) => ({ default: m.Ask })));
 const Pmo = lazy(() => import('@/pages/Pmo').then((m) => ({ default: m.Pmo })));
 const PmoRiskPage = lazy(() => import('@/pages/PmoRisk').then((m) => ({ default: m.PmoRiskPage })));
 const PmoDashboard = lazy(() => import('@/pages/PmoDashboard').then((m) => ({ default: m.PmoDashboard })));
+const PmoCommandCenter = lazy(() => import('@/pages/PmoCommandCenter').then((m) => ({ default: m.PmoCommandCenter })));
 const PmoProjectSites = lazy(() => import('@/pages/PmoProjectSites').then((m) => ({ default: m.PmoProjectSites })));
 const PmoRegionSites = lazy(() => import('@/pages/PmoRegionSites').then((m) => ({ default: m.PmoRegionSites })));
 const Portfolio = lazy(() => import('@/pages/Portfolio').then((m) => ({ default: m.Portfolio })));
@@ -80,6 +98,7 @@ const ProjectPicker = lazy(() => import('@/pages/ProjectPicker').then((m) => ({ 
 const PmoBenefits = lazy(() => import('@/pages/PmoBenefits').then((m) => ({ default: m.PmoBenefits })));
 const PmoBenefitsComplete = lazy(() => import('@/pages/PmoBenefitsComplete').then((m) => ({ default: m.PmoBenefitsComplete })));
 const PmoGates = lazy(() => import('@/pages/PmoGates').then((m) => ({ default: m.PmoGates })));
+const SteeringCommittee = lazy(() => import('@/pages/SteeringCommittee').then((m) => ({ default: m.SteeringCommittee })));
 const SharedDashboard = lazy(() => import('@/pages/SharedDashboard').then((m) => ({ default: m.SharedDashboard })));
 const ManualItems = lazy(() => import('@/pages/ManualItems').then((m) => ({ default: m.ManualItems })));
 const PublicIntake = lazy(() => import('@/pages/PublicIntake').then((m) => ({ default: m.PublicIntake })));
@@ -96,9 +115,12 @@ const RegisterBatch = lazy(() => import('@/pages/RegisterBatch').then((m) => ({ 
 const DataHubPage = lazy(() => import('@/pages/DataHub').then((m) => ({ default: m.DataHubPage })));
 const ReportBuilderPage = lazy(() => import('@/pages/ReportBuilder').then((m) => ({ default: m.ReportBuilderPage })));
 const FinanceHubPage = lazy(() => import('@/pages/FinanceHub').then((m) => ({ default: m.FinanceHubPage })));
+const PmoDashboardsPage = lazy(() => import('@/pages/PmoDashboards').then((m) => ({ default: m.PmoDashboardsPage })));
+const IntegrationRoutes = lazy(() => import('./pages/integration/IntegrationLayout').then((m) => ({ default: m.IntegrationRoutes })));
 const ContractLifecycle = lazy(() => import('@/pages/ContractLifecycle').then((m) => ({ default: m.ContractLifecycle })));
 const CustomRegistersHub = lazy(() => import('./pages/CustomRegistersHub').then((m) => ({ default: m.CustomRegistersHub })));
 const TemplatesPage = lazy(() => import('@/pages/Templates').then((m) => ({ default: m.TemplatesPage })));
+const DocumentEnginePage = lazy(() => import('@/pages/DocumentEngine').then((m) => ({ default: m.DocumentEnginePage }))); // 12703
 const DataHubMapping = lazy(() => import('@/pages/DataHubMapping').then((m) => ({ default: m.DataHubMapping })));
 const LibraryForms = lazy(() => import('@/pages/library/Forms').then((m) => ({ default: m.LibraryForms })));
 const LibraryTemplates = lazy(() => import('@/pages/library/Templates').then((m) => ({ default: m.LibraryTemplates })));
@@ -151,11 +173,56 @@ export function SettingsAlias() {
   return <Navigate to={{ pathname: rest ? `/admin/settings/${rest}` : '/admin/settings/all', search, hash }} replace />;
 }
 
+/** Dismantle is a Site Hub sub-menu (project execution, like CW), not an independent register: its old register address opens the Hub with the Dismantle
+ * scope on. A record link (`?record=`) still opens that record page, so existing links and relations keep working. */
+function DismantleRedirect() {
+  const { search } = useLocation();
+  const record = new URLSearchParams(search).get('record');
+  // Creating a record stays the same form (the drawer), reached from the site's Dismantle tab; only the independent list presentation is gone.
+  if (record === 'new') return <RegisterPage registerKey="dismantle" />;
+  return <Navigate to={record ? `/registers/dismantle/records/${record}` : '/sites?layout=hub&scope=dismantle'} replace />;
+}
+
 /** The template mapping screen now lives in Settings > Data > Mapping (one home for settings); the old address keeps working. */
 /** An old Templates-area route sent to its tab of the Data hub (the query string is kept). */
 export function LegacyDataHubRedirect({ to }: { to: string }) {
   const { search } = useLocation();
   return <Navigate to={{ pathname: to, search }} replace />;
+}
+
+/** The steering committee moved out of PMO to its own top-level address (12340); the old PMO address keeps working. */
+function SteeringCommitteeAlias() {
+  const { search, hash } = useLocation();
+  return <Navigate to={{ pathname: '/steering-committee', search, hash }} replace />;
+}
+
+/**
+ * 143: internal/development surfaces (design48, plc-*, qal, complete, ask29, ai-report22)
+ * are specialist-only: they stay reachable for a System Admin (links and tests keep working) and
+ * are hidden from every other staff user, who lands on the functional door instead. They were
+ * never menu entries; this closes the direct-link door too. External contractors never reach
+ * staffRoutes at all (GuestOrStaff), so AI/Ask stays fully hidden from them.
+ */
+function SpecialistGate({ to, children }: { to: string; children: ReactNode }) {
+  const me = useMe(true);
+  if (me.isLoading || !me.data) return <ScreenSkeleton />;
+  if (!me.data.is_system_admin) return <Navigate to={to} replace />;
+  return <>{children}</>;
+}
+const spec = (to: string, el: ReactNode) => <SpecialistGate to={to}>{el}</SpecialistGate>;
+
+/** A functional AI surface linked for ai.view holders (Ask draft): gated by that grant, not System Admin. */
+export function AiViewGate({ to, children }: { to: string; children: ReactNode }) {
+  const me = useMe(true);
+  if (me.isLoading || !me.data) return <ScreenSkeleton />;
+  if (!canViewModule(me.data, 'ai')) return <Navigate to={to} replace />;
+  return <>{children}</>;
+}
+
+/** An old settings door landing on its canonical home, keeping the query string and hash. */
+export function DoorRedirect({ to }: { to: string }) {
+  const { search, hash } = useLocation();
+  return <Navigate to={{ pathname: to, search, hash }} replace />;
 }
 
 export function MappingRedirect() {
@@ -175,13 +242,23 @@ function shareLoginTarget(loc: { pathname: string; search: string; hash: string 
 }
 
 function Gate() {
+  // SKILLS-FIX-20261218-18: entering the signed-in area is when the full language catalogue is
+  // needed; load it now (the core painted /login already). Fire-and-forget: screens re-render
+  // with the full strings the moment the chunk lands.
+  useEffect(() => { void ensureLocale(currentLocale()).catch(() => undefined); }, []);
   const s = useSession();
   if (s.isLoading) return <ScreenSkeleton testid="gate-loading" />;
   const session = s.data;
   // an authenticated share link: after sign-in the person lands on the same page (their own role and permissions still apply)
   if (!session?.authenticated) return <Navigate to={shareLoginTarget(window.location)} replace />;
   // The announcement pop-up (ADR 0013) shows for every signed-in person, also on the screens below that stand alone.
-  return <><AnnouncementPopup />{gated(session)}</>;
+  // Step-up and change-preview mount here, signed-in only and lazy (SKILLS-FIX-20261218-18): their
+  // dialog/two-factor code is not part of what a /login visitor downloads.
+  return (
+    <Suspense fallback={<ScreenSkeleton testid="gate-loading" />}>
+      <StepUpProvider><ChangePreviewProvider><AnnouncementPopup />{gated(session)}</ChangePreviewProvider></StepUpProvider>
+    </Suspense>
+  );
 }
 
 function gated(session: Session) {
@@ -225,20 +302,20 @@ function staffRoutes() {
     <Routes>
       <Route element={<Shell />}>
         <Route index element={<Home />} />
-        <Route path="ai/design48/ask29" element={<AiDesign48Ask29 />} />
+        <Route path="ai/design48/ask29" element={spec('/ask', <AiDesign48Ask29 />)} />
         {changePasswordRoute}
         <Route path="profile" element={<Profile />} />
         <Route path="whats-new" element={<WhatsNew />} />
           <Route path="ai" element={<AiPage />} />
-        <Route path="ai/plc-external" element={<AiPlcExternal />} />
+        <Route path="ai/plc-external" element={spec('/ai', <AiPlcExternal />)} />
         <Route path="guide" element={<Guide />} />
-            <Route path="ai/design48/automation" element={<AiDesign48Automation />} />
-            <Route path="ai/design48/mobile" element={<AiDesign48Mobile />} />
-            <Route path="perf/settings" element={<PerfSettings />} />
-            <Route path="ai/design48/connect" element={<AiDesign48Connect />} />
-            <Route path={DESIGN48_FOUNDATION_ROUTE.slice(1)} element={<AiDesign48Foundation />} />
-            <Route path="ai/design48/domain" element={<AiDesign48Domain />} />
-            <Route path="ai/design48/pmo14" element={<Pmo14Page />} />
+            <Route path="ai/design48/automation" element={spec('/ai', <AiDesign48Automation />)} />
+            <Route path="ai/design48/mobile" element={spec('/ai', <AiDesign48Mobile />)} />
+            <Route path="perf/settings" element={<DoorRedirect to="/admin/settings/screens/perf" />} />
+            <Route path="ai/design48/connect" element={spec('/ai', <AiDesign48Connect />)} />
+            <Route path={DESIGN48_FOUNDATION_ROUTE.slice(1)} element={spec('/ai', <AiDesign48Foundation />)} />
+            <Route path="ai/design48/domain" element={spec('/ai', <AiDesign48Domain />)} />
+            <Route path="ai/design48/pmo14" element={<DoorRedirect to="/pmo/benefits/complete" />} />
         <Route path="wiki" element={<Wiki />} />
         <Route path="wiki/:id" element={<Wiki />} />
         <Route path="my-work" element={<MyWork />} />
@@ -246,13 +323,15 @@ function staffRoutes() {
         <Route path="mail" element={<Mail />} />
         <Route path="my-work/timesheet" element={<Timesheet />} />
         <Route path="approvals" element={<Approvals />} />
+        <Route path="automation-suite/approve" element={<AutomationApprove />} />
+        <Route path="approvals/requests" element={<PendingDecisions />} />
         <Route path="inbox" element={<Inbox />} />
         <Route path="link-proposals" element={<LinkProposals />} />
         <Route path="field" element={<Field />} />
         <Route path="attendance" element={<Attendance />} />
         <Route path="workload" element={<Workload />} />
         <Route path="pmo-wbs" element={<PmoWbsPage />} />
-        <Route path="pmo-wbs/complete" element={<PmoWbsComplete />} />
+        <Route path="pmo-wbs/complete" element={spec('/pmo-wbs', <PmoWbsComplete />)} />
         <Route path="capacity" element={<Capacity />} />
         <Route path="pmo/allocation" element={<PmoAllocation />} />
         <Route path="pmo-demands" element={<PmoDemands />} />
@@ -263,35 +342,44 @@ function staffRoutes() {
         <Route path="reports/contractors" element={<Navigate to="/companies?tab=ranking" replace />} />
         <Route path="status-updates" element={<StatusUpdates />} />
         <Route path="dashboard" element={<Dashboard />} />
+        <Route path="dashboard/pmo-settings-digest" element={<PmoSettingsDigest />} />
+        <Route path="pmo/dashboards" element={<PmoDashboardsPage />} />
         <Route path="pmo/risks" element={<PmoRiskPage />} />
         <Route path="ask" element={<Ask />} />
         <Route path="ai/governance" element={<AiGovernance52 />} />
         <Route path="ai/search-knowledge" element={<AiSearch14 />} />
-        <Route path="ai/plc-draft-ask" element={<AiPlcDraftAsk />} />
-        <Route path="ai/design48/report-qal" element={<AiDesign48ReportQal />} />
-        <Route path="ai/qal" element={<AiQal22 />} />
+        <Route path="ai/plc-draft-ask" element={<AiViewGate to="/ask"><AiPlcDraftAsk /></AiViewGate>} />
+        <Route path="ai/design48/report-qal" element={spec('/ai', <AiDesign48ReportQal />)} />
+        <Route path="ai/qal" element={spec('/ai', <AiQal22 />)} />
         <Route path="ask/shared/:token" element={<Ask />} />
         <Route path="pmo" element={<Pmo />} />
-        <Route path="settings/engines-hub" element={<EnginesHubPage />} />
+        <Route path="settings/engines-hub" element={<DoorRedirect to="/admin/settings/data/engines-hub" />} />
         <Route path="pmo/initiation" element={<PmoInitiation />} />
         <Route path="pmo/foundation" element={<PmoDashboard />} />
+        <Route path="pmo/command-center" element={<PmoCommandCenter />} />
+        {/* 145: PMO project sites; /projects/:id is the project register-links page — different screens, both kept. */}
         <Route path="pmo/projects/:projectId" element={<PmoProjectSites />} />
         <Route path="pmo/regions/:regionId" element={<PmoRegionSites />} />
+        {/* 145: /portfolio is the leadership rollup; /portfolios are the named groupings — different screens, both kept. */}
         <Route path="portfolio" element={<Portfolio />} />
         <Route path="projects" element={<ProjectPicker />} />
         <Route path="pmo/benefits" element={<PmoBenefits />} />
-        <Route path="pmo/benefits/complete" element={<PmoBenefitsComplete />} />
+        <Route path="pmo/benefits/complete" element={spec('/pmo/benefits', <PmoBenefitsComplete />)} />
         <Route path="pmo/gates" element={<PmoGates />} />
-        <Route path="pmo/plc-surfaces" element={<PlcSurfaces15 />} />
-        <Route path="pmo/plc-automation" element={<PmoPlcAutomation />} />
+        <Route path="steering-committee" element={<SteeringCommittee />} />
+        <Route path="pmo/steering-committee" element={<SteeringCommitteeAlias />} />
+        <Route path="pmo/plc-surfaces" element={spec('/pmo', <PlcSurfaces15 />)} />
+        <Route path="pmo/plc-automation" element={spec('/pmo', <PmoPlcAutomation />)} />
         <Route path="pmo/plc-creation" element={<PlcCreation22 />} />
-        <Route path="pmo/plc-foundation" element={<PlcFoundation28 />} />
+        <Route path="pmo/plc-foundation" element={spec('/pmo', <PlcFoundation28 />)} />
         <Route path="dashboard/shared/:token" element={<SharedDashboard />} />
         <Route path="dashboard/manual-items" element={<ManualItems />} />
         <Route path="sites" element={<Sites />} />
         <Route path="sites/new" element={<NewSite />} />
         <Route path="sites/:siteId" element={<Site />} />
+        <Route path="entities/:kind/:id" element={<EntityPage />} />
         <Route path="menu/:id" element={<MenuGroup />} />
+        <Route path="registers/dismantle" element={<DismantleRedirect />} />
         <Route path="registers/:key" element={<RegisterPage />} />
         {/* V5: a record on its own page (the person chose so in Settings > Screens > Records) */}
         <Route path="registers/:key/records/:id" element={<RegisterRecordPage />} />
@@ -300,16 +388,21 @@ function staffRoutes() {
         <Route path="registers/:key/batches/:batchId" element={<RegisterBatch />} />
         <Route path="data-hub" element={<DataHubPage />} />
         <Route path="reports" element={<ReportBuilderPage />} />
+        <Route path="reports/committee-policy" element={<CommitteePolicyReport />} />
+        <Route path="projects/:id" element={<ProjectLinksPage />} />
         <Route path="reports/center" element={<ReportCenter />} />
-        <Route path="reports/ai-report22" element={<AiDesign48Report22 />} />
+        <Route path="reports/ai-report22" element={spec('/reports/center', <AiDesign48Report22 />)} />
         <Route path="reports/settings-insights" element={<ReportSettingsInsightsPage />} />
+        <Route path="reports/drill/:kind/:id" element={<ReportDrillDownPage />} />
         <Route path="reports/designer/:reportKey" element={<ReportDesignerPage />} />
         <Route path="reports/packs" element={<PackArchivePage />} />
         <Route path="finance-hub" element={<FinanceHubPage />} />
+        <Route path="integration/*" element={<IntegrationRoutes />} />
         <Route path="contract-lifecycle" element={<ContractLifecycle />} />
         <Route path="knowledge-base" element={<KnowledgeBase />} />
         <Route path="custom-registers" element={<CustomRegistersHub />} />
         <Route path="data-hub/templates" element={<TemplatesPage />} />
+        <Route path="data-hub/document-engine" element={<DocumentEnginePage />} />
         <Route path="data-hub/master-import" element={<ReconciliationPage />} />
         <Route path="data-hub/mapping" element={<DataHubMapping />} />
         {/* decision 4: the old routes of the three screens now live under the Data hub */}
@@ -356,6 +449,8 @@ function staffRoutes() {
         <Route path="admin/logs/online" element={<OnlineSessions />} />
         <Route path="admin/logs/alerts" element={<SecurityAlerts />} />
         <Route path="admin/logs/job-runs" element={<JobRuns />} />
+        {/* 99962: the Control Tower is a section of the existing Automation screen (decision 520); old links land there. */}
+        <Route path="admin/settings/automation-tower" element={<Navigate to="/admin/settings/alerts/automation" replace />} />
         <Route path="admin/logs/deployments" element={<Deployments />} />
         <Route path="admin/logs/activity-report" element={<ActivityReport />} />
         <Route path="admin/logs/mail" element={<MailDelivery />} />

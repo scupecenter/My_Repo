@@ -8,6 +8,7 @@ import { useSites } from '@/api/sites';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { Tip } from '@/components/Tip';
 import { useToast } from '@/components/Toast';
+import { Select } from '@/components/ui/Select';
 
 const ASKABLE = new Set(['text', 'number', 'date', 'list', 'yes_no']);
 type Dlg = { k: 'edit'; f: IntakeForm | null } | { k: 'link'; f: IntakeForm } | { k: 'switch'; f: IntakeForm } | { k: 'delete'; f: IntakeForm } | { k: 'subs'; f: IntakeForm };
@@ -55,6 +56,7 @@ export function IntakeForms() {
         <p className="text-sm text-mute" data-testid="intake-empty">{t('intake.empty')}</p>
       ) : (
         <div className="overflow-x-auto"><table className="w-full text-sm" data-testid="intake-table">
+  <caption className="sr-only">{t('intake.title')}</caption>
           <thead><tr className="text-start text-mute">
             {['col_name', 'col_register', 'col_site', 'col_owner', 'col_status', 'col_received', 'col_actions'].map((k) => <th key={k} className="p-1 text-start">{t(`intake.${k}`)}</th>)}
           </tr></thead>
@@ -125,6 +127,7 @@ function Submissions({ form, onClose }: { form: IntakeForm; onClose: () => void 
     <FormDialog open onClose={onClose} title={t('intake.submissions_of', { name: form.name })} testid="intake-dialog-subs" withReason={false} wide submitLabel={t('intake.done')} onSubmit={onClose}>
       {q.isLoading ? <p className="text-sm text-mute">{t('common.loading')}</p> : (q.data ?? []).length === 0 ? <p className="text-sm text-mute" data-testid="intake-subs-empty">{t('intake.subs_empty')}</p> : (
         <table className="w-full text-sm" data-testid="intake-subs-table">
+          <caption className="sr-only">{t('intake.shown_title')}</caption>
           <thead><tr className="text-mute">{['sub_when', 'sub_who', 'sub_contact', 'sub_triage'].map((k) => <th key={k} className="p-1 text-start">{t(`intake.${k}`)}</th>)}</tr></thead>
           <tbody>{(q.data ?? []).map((s) => (
             <tr key={s.id} className="border-t border-line">
@@ -172,16 +175,16 @@ function EditDialog({ form, err, busy, onClose, onSave }: { form: IntakeForm | n
       <label className="block text-sm">{t('intake.f_name')}<input className="input mt-1 w-full" data-testid="intake-f-name" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} /></label>
       {!form && <>
         <label className="block text-sm">{t('intake.f_register')}
-          <select className="input mt-1 w-full" data-testid="intake-f-register" value={reg} onChange={(e) => { setReg(e.target.value); setCodes([]); setFixed({}); }}>
+          <Select className="input mt-1 w-full" data-testid="intake-f-register" value={reg} onChange={(e) => { setReg(e.target.value); setCodes([]); setFixed({}); }}>
             <option value="">{t('intake.choose')}</option>{regs.map((d) => <option key={d.register_key} value={d.register_key}>{ar && d.name_ar ? d.name_ar : d.name_en}</option>)}
-          </select>
+          </Select>
           <span className="text-xs text-mute">{t('intake.f_register_note')}</span>
         </label>
         <div className="text-sm">{t('intake.f_site')}
           <input className="input mt-1 w-full" data-testid="intake-f-site-q" aria-label={t('intake.f_site_search')} placeholder={t('intake.f_site_search')} value={siteQ} onChange={(e) => setSiteQ(e.target.value)} />
-          <select className="input mt-1 w-full" data-testid="intake-f-site" size={4} value={siteId} onChange={(e) => setSiteId(e.target.value)} aria-label={t('intake.f_site')}>
+          <Select className="input mt-1 w-full" data-testid="intake-f-site" size={4} value={siteId} onChange={(e) => setSiteId(e.target.value)} aria-label={t('intake.f_site')}>
             {siteRows.map((s) => <option key={s.id} value={s.id}>{s.site_code} {s.name}</option>)}
-          </select>
+          </Select>
         </div>
       </>}
       {(reg || form) && <fieldset className="space-y-1 text-sm">

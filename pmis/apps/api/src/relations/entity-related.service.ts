@@ -5,10 +5,10 @@ import type { AuthContext } from '../auth/auth.types';
 import { problems } from '../common/problem';
 import { uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { buildGroups, ENTITY_KINDS, regionAllows, unionRegions, type EntityKind, type RawRow, type Regions, type RelatedGroup } from './entity-related.rules';
+import { affectedFlows, affectedTriggers, buildGroups, buildImpactPaths, clampImpactDepth, crossControlCard, ENTITY_KINDS, regionAllows, traceValue, unionRegions, type EntityKind, type ImpactFlow, type ImpactNode, type ImpactTrigger, type RawRow, type Regions, type RelatedGroup } from './entity-related.rules';
 
 const ROW_CAP = 200;
-type Row = { grp: string; register_key: string | null; region_id: number | null; is_global: boolean | null; id: string; title: string | null; state: string | null; href: string | null };
+type Row = { grp: string; register_key: string | null; region_id: number | null; is_global: boolean | null; site_id: string | null; id: string; title: string | null; state: string | null; href: string | null };
 
 /**
  * 0.15.904: the records linked to a Site, Company, Task, Snag, Document or Warehouse item, read from the foreign keys that already exist (no table, no
@@ -33,19 +33,116 @@ export class EntityRelatedService {
     const rows = await this.read(k, id, anchor);
     const defs = await this.db.tx.$queryRaw<{ register_key: string; module_key: string }[]>`SELECT register_key, module_key FROM register_definitions`;
     const modOf = new Map(defs.map((d) => [d.register_key, d.module_key]));
+    // daily_plan is its own Matrix module (daily-plan.service), not a register:
+    // routing it through the register fallback sent it to 'admin', whose scope
+    // refused the whole entity page (403) instead of filtering the group.
+    const moduleFor = (grp: string, rk: string | null): string =>
+      rk === 'daily_plan' ? 'daily_plan' : rk ? (modOf.get(rk) ?? 'admin') : this.moduleOf(grp);
     const needed = new Set<string>();
-    for (const r of rows) needed.add(r.register_key ? (modOf.get(r.register_key) ?? 'admin') : this.moduleOf(r.grp));
+    for (const r of rows) needed.add(moduleFor(r.grp, r.register_key));
     const have = new Map<string, Regions>();
     for (const m of needed) have.set(m, await regs(m));
-    const raw: RawRow[] = rows.map((r) => ({
+    // Project door (12312), per row module: a linked record of an excluded project is
+    // absent from the groups and their counts, exactly as in its own register list.
+    const projsOf = new Map<string, string[] | null>();
+    for (const m of needed) projsOf.set(m, await this.access.projects(m, 'view'));
+    const siteIds = [...new Set(rows.map((r) => r.site_id).filter((x): x is string => !!x))];
+    const siteProject = new Map<string, string | null>(siteIds.length
+      ? (await this.db.tx.$queryRaw<{ id: string; project_id: string | null }[]>`SELECT id::text AS id, project_id::text AS project_id FROM sites WHERE id = ANY(${siteIds}::uuid[])`).map((s) => [s.id, s.project_id])
+      : []);
+    const visibleRows = rows.filter((r) => {
+      const m = moduleFor(r.grp, r.register_key);
+      const projs = projsOf.get(m);
+      if (projs === undefined) return false;
+      if (projs === null || !r.site_id) return true;
+      const projectId = siteProject.get(r.site_id) ?? null;
+      return r.is_global === true || (projectId !== null && projs.includes(projectId));
+    });
+    const raw: RawRow[] = visibleRows.map((r) => ({
       group: r.grp, register_key: r.register_key, region_id: r.region_id, is_global: r.is_global === true,
       item: { id: r.id, title: r.title ?? r.id, state: r.state, href: r.href },
     }));
     const groups = buildGroups(raw, (g, rk, region, glob) => {
-      const m = rk ? (modOf.get(rk) ?? 'admin') : this.moduleOf(g);
+      const m = moduleFor(g, rk);
       return regionAllows(have.get(m) ?? [], region, glob);
     }, rows.length >= ROW_CAP);
     return { kind: k, groups };
+  }
+
+  /**
+   * Relationship & Trigger Impact View: before editing a record, the multi-level relationship paths around it (existing related readers only,
+   * cycle-safe, depth 1-5), the link_triggers and automation_flows that touch the involved registers, and an optional value trace
+   * (field+value) from source field through triggers to flows. Read only; no table, no second engine; permissions are inherited from
+   * related()/record_related, so a record the caller may not read never appears, with its paths.
+   */
+  async impact(auth: AuthContext, kind: string, id: string, q: Record<string, unknown>) {
+    const depth = clampImpactDepth(q.depth);
+    const field = typeof q.field === 'string' && /^[a-z][a-z0-9_]{0,40}$/.test(q.field) ? q.field : null;
+    const value = typeof q.value === 'string' && q.value.length <= 200 ? q.value : null;
+    const start: ImpactNode = { key: `${kind}:${id}`, kind, id, title: id, register_key: null, href: null };
+    const adjacency = new Map<string, ImpactNode[]>();
+    const registers = new Set<string>();
+    const expandable = new Map<string, { kind: EntityKind; id: string }>([[start.key, { kind: kind as EntityKind, id }]]);
+    const regNodes = new Map<string, { register_key: string; entity_id: string }>();
+    let frontier = [start.key];
+    for (let d = 0; d < depth && frontier.length; d++) {
+      const next: string[] = [];
+      for (const key of frontier) {
+        const nodes: ImpactNode[] = [];
+        const ent = expandable.get(key);
+        if (ent) {
+          const { groups } = await this.related(auth, ent.kind, ent.id);
+          for (const g of groups) {
+            if (g.register_key) registers.add(g.register_key);
+            for (const item of g.items) {
+              const nk = `${g.group}:${g.register_key ?? ''}:${item.id}`;
+              nodes.push({ key: nk, kind: g.group, id: item.id, title: item.title, register_key: g.register_key, href: item.href });
+              if ((g.group === 'task' || g.group === 'snag' || g.group === 'document') && !expandable.has(nk)) { expandable.set(nk, { kind: g.group, id: item.id }); next.push(nk); }
+              if (g.group === 'register' && g.register_key && !regNodes.has(nk)) { regNodes.set(nk, { register_key: g.register_key, entity_id: item.id }); next.push(nk); }
+            }
+          }
+        }
+        const reg = regNodes.get(key);
+        if (reg) {
+          const rows = await this.db.tx.$queryRaw<{ j: { direction: string; register_key: string; field: string; items: { entity_id: string; title: string; state: string }[] }[] }[]>`
+            SELECT record_related(${reg.register_key}::text, ${reg.entity_id}::uuid) AS j`;
+          for (const g of rows[0]?.j ?? []) {
+            registers.add(g.register_key);
+            for (const item of g.items ?? []) {
+              const nk = `register:${g.register_key}:${item.entity_id}`;
+              nodes.push({ key: nk, kind: 'register', id: item.entity_id, title: item.title, register_key: g.register_key, href: `/registers/${g.register_key}?record=${item.entity_id}` });
+              if (!regNodes.has(nk)) { regNodes.set(nk, { register_key: g.register_key, entity_id: item.entity_id }); next.push(nk); }
+            }
+          }
+        }
+        adjacency.set(key, nodes);
+      }
+      frontier = [...new Set(next)];
+    }
+    const { paths, truncated } = buildImpactPaths(start, adjacency, depth);
+    const regs = [...registers];
+    const triggers: ImpactTrigger[] = regs.length ? await this.db.tx.$queryRaw<ImpactTrigger[]>`
+      SELECT t.id::text AS id, t.register_key, t.field_code, k.target_register, t.source_field, t.target_field, t.enabled
+      FROM link_triggers t JOIN register_links k ON k.register_key = t.register_key AND k.field_code = t.field_code AND k.is_active
+      WHERE t.register_key = ANY(${regs}::text[]) OR k.target_register = ANY(${regs}::text[])` : [];
+    const trig = affectedTriggers(registers, triggers);
+    const flowRows = regs.length ? await this.db.tx.$queryRaw<(ImpactFlow & { link_trigger_ids: string[] })[]>`
+      SELECT f.id::text AS id, f.code, f.enabled, f.trigger ->> 'register_key' AS trigger_register_key,
+        coalesce((SELECT jsonb_agg(a ->> 'type') FROM jsonb_array_elements(f.actions) a), '[]'::jsonb) AS action_types,
+        coalesce((SELECT jsonb_agg(a ->> 'link_trigger_id') FROM jsonb_array_elements(f.actions) a WHERE a ->> 'link_trigger_id' IS NOT NULL), '[]'::jsonb) AS link_trigger_ids
+      FROM automation_flows f
+      WHERE f.trigger ->> 'register_key' = ANY(${regs}::text[])
+         OR EXISTS (SELECT 1 FROM jsonb_array_elements(f.actions) a WHERE a ->> 'link_trigger_id' = ANY(${trig.map((t) => t.id)}::text[]))` : [];
+    const flows = affectedFlows(registers, new Set(trig.map((t) => t.id)), flowRows);
+    return {
+      kind, id, depth, truncated,
+      registers: regs.sort(),
+      paths,
+      link_triggers: trig,
+      automation_flows: flows,
+      cross_control: crossControlCard(paths),
+      trace: field !== null && value !== null ? traceValue(field, value, trig, flows) : [],
+    };
   }
 
   private moduleOf(group: string): string {
@@ -57,9 +154,19 @@ export class EntityRelatedService {
 
   /** The anchor row: it must exist and be readable by the caller, else 404 (a hidden record is not told apart from a missing one). */
   private async anchor(kind: EntityKind, id: string): Promise<{ site_id?: string | null; task_id?: string | null; region_id?: number | null }> {
-    const q = async (m: string, rows: { region_id: number | null }[]) => {
+    const q = async (m: string, rows: { region_id: number | null; site_id?: string | null }[]) => {
       const r = await this.access.requireRegions(m, 'view');
       if (!rows[0] || !regionAllows(r, rows[0].region_id, true)) throw problems.notFound();
+      // The anchor itself passes the project door (12312): an excluded project's
+      // site/task/snag/document answers 404, never its linked records.
+      if (rows[0].site_id) {
+        const projs = await this.access.projects(m, 'view');
+        if (projs !== null) {
+          const s = await this.db.tx.$queryRaw<{ project_id: string | null }[]>`SELECT project_id::text AS project_id FROM sites WHERE id = ${rows[0].site_id}::uuid`;
+          const projectId = s[0]?.project_id ?? null;
+          if (projectId !== null && !projs.includes(projectId)) throw problems.notFound();
+        }
+      }
       return rows[0];
     };
     switch (kind) {
@@ -87,25 +194,35 @@ export class EntityRelatedService {
 
   private async read(kind: EntityKind, id: string, a: { site_id?: string | null; task_id?: string | null }): Promise<Row[]> {
     const parts: Prisma.Sql[] = [];
-    const reg = (where: Prisma.Sql) => Prisma.sql`SELECT 'register' AS grp, r.register_key, r.region_id, r.is_global, r.entity_id::text AS id,
+    const reg = (where: Prisma.Sql) => Prisma.sql`SELECT 'register' AS grp, r.register_key, r.region_id, r.is_global, r.site_id::text AS site_id, r.entity_id::text AS id,
         coalesce(nullif(r.data ->> 'record_code', ''), nullif(r.data ->> 'title', ''), r.entity_id::text) AS title, r.state, '/registers/' || r.register_key || '?record=' || r.entity_id::text AS href
-      FROM register_records r WHERE r.is_current AND ${where}`;
-    const tasks = (where: Prisma.Sql) => Prisma.sql`SELECT 'task' AS grp, NULL::text AS register_key, t.region_id, false AS is_global, t.id::text AS id,
+      FROM register_records r WHERE r.is_current AND r.state <> 'voided' AND ${where}`;
+    const tasks = (where: Prisma.Sql) => Prisma.sql`SELECT 'task' AS grp, NULL::text AS register_key, t.region_id, false AS is_global, t.site_id::text AS site_id, t.id::text AS id,
         coalesce(d.code || ' ' || d.name_en, t.id::text) AS title, t.state::text AS state, '/sites/' || t.site_id::text || '?task=' || t.id::text AS href
       FROM task_instances t JOIN task_definitions d ON d.id = t.task_def_id WHERE ${where}`;
-    const snags = (where: Prisma.Sql) => Prisma.sql`SELECT 'snag' AS grp, NULL::text AS register_key, s.region_id, false AS is_global, s.id::text AS id,
+    const snags = (where: Prisma.Sql) => Prisma.sql`SELECT 'snag' AS grp, NULL::text AS register_key, s.region_id, false AS is_global, s.site_id::text AS site_id, s.id::text AS id,
         s.title, s.status::text AS state, '/sites/' || s.site_id::text || '?snag=' || s.id::text AS href FROM snags s WHERE ${where}`;
-    const docs = (where: Prisma.Sql) => Prisma.sql`SELECT 'document' AS grp, NULL::text AS register_key, x.region_id, false AS is_global, x.id::text AS id,
+    const docs = (where: Prisma.Sql) => Prisma.sql`SELECT 'document' AS grp, NULL::text AS register_key, x.region_id, false AS is_global, x.site_id::text AS site_id, x.id::text AS id,
         coalesce(dt.name_en, x.id::text) AS title, x.status::text AS state, '/sites/' || x.site_id::text || '?doc=' || x.id::text AS href
       FROM document_slots x JOIN document_types dt ON dt.id = x.doc_type_id WHERE ${where}`;
+    // daily_plan is not a register_records register (own daily_plans/daily_plan_rows
+    // tables), so it never appeared beside car_dispatcher/financial_advances
+    // register rows for the same site. Surface the plans containing the site
+    // through the 12707 read door only: app_grants.sql revokes every grant on
+    // those tables from the app role (0149), so reading them directly answers
+    // permission denied (403) for every caller, admins included.
+    // register_key 'daily_plan' routes permission/region checks to its own Matrix module (see moduleFor).
+    const plans = (siteId: string) => Prisma.sql`SELECT grp, register_key, region_id, is_global, site_id, id, title, state, href
+      FROM daily_plan_related_plans(${siteId}::uuid)`;
     switch (kind) {
       case 'site':
-        parts.push(reg(Prisma.sql`r.site_id = ${id}::uuid`), tasks(Prisma.sql`t.site_id = ${id}::uuid`), snags(Prisma.sql`s.site_id = ${id}::uuid`), docs(Prisma.sql`x.site_id = ${id}::uuid`),
-          Prisma.sql`SELECT 'warehouse_movement' AS grp, NULL::text AS register_key, m.region_id, m.is_global, m.id::text AS id, m.record_type || ' ' || m.id::text AS title, m.status AS state,
+        parts.push(reg(Prisma.sql`r.site_id = ${id}::uuid`), tasks(Prisma.sql`t.site_id = ${id}::uuid`), snags(Prisma.sql`s.site_id = ${id}::uuid`), docs(Prisma.sql`x.site_id = ${id}::uuid`), plans(id),
+          Prisma.sql`SELECT 'warehouse_movement' AS grp, NULL::text AS register_key, m.region_id, m.is_global, m.site_id::text AS site_id, m.id::text AS id, m.record_type || ' ' || m.id::text AS title, m.status AS state,
             '/warehouse?movement=' || m.id::text AS href FROM wh_movements m WHERE m.site_id = ${id}::uuid`);
         break;
       case 'task':
         parts.push(reg(Prisma.sql`r.task_id = ${id}::uuid`), snags(Prisma.sql`s.task_id = ${id}::uuid`), docs(Prisma.sql`x.task_id = ${id}::uuid`));
+        if (a.site_id) parts.push(plans(a.site_id));
         break;
       case 'snag':
         if (a.task_id) parts.push(tasks(Prisma.sql`t.id = ${a.task_id}::uuid`));
@@ -119,7 +236,7 @@ export class EntityRelatedService {
           reg(Prisma.sql`EXISTS (SELECT 1 FROM register_fields f WHERE f.register_key = r.register_key AND (f.field_type = 'external_team' OR f.code = 'supplier_party_id') AND r.data ->> f.code = ${id})`));
         break;
       default:
-        parts.push(Prisma.sql`SELECT 'warehouse_movement' AS grp, NULL::text AS register_key, m.region_id, m.is_global, m.id::text AS id, m.record_type || ' ' || m.id::text AS title, m.status AS state,
+        parts.push(Prisma.sql`SELECT 'warehouse_movement' AS grp, NULL::text AS register_key, m.region_id, m.is_global, m.site_id::text AS site_id, m.id::text AS id, m.record_type || ' ' || m.id::text AS title, m.status AS state,
           '/warehouse?movement=' || m.id::text AS href FROM wh_movements m JOIN wh_movement_lines l ON l.movement_id = m.id WHERE l.item_id = ${id}::uuid`);
     }
     const out: Row[] = [];

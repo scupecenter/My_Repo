@@ -5,10 +5,15 @@
  * The URLs and the rights of the tabs do not change: this is only how they are listed.
  */
 export interface SettingsGroup { key: 'core' | 'experience' | 'administration' | 'pmo'; tabs: readonly string[] }
+
+/** The functional hub a settings tab belongs to, or null for a tab outside the catalogue. Every tab sits in exactly one hub (settingsGroups.test.ts). */
+export function hubOfTab(tab: string): SettingsGroup | null {
+  return SETTINGS_GROUPS.find((g) => g.tabs.includes(tab)) ?? null;
+}
 export const SETTINGS_GROUPS: readonly SettingsGroup[] = [
   { key: 'core', tabs: ['workflow', 'sla', 'registers', 'documents'] },
   { key: 'experience', tabs: ['screens', 'alerts', 'mail', 'connect'] },
-  { key: 'administration', tabs: ['client-setup', 'data', 'access', 'identity', 'security', 'ai'] },
+  { key: 'administration', tabs: ['client-setup', 'data', 'access', 'identity', 'security', 'ai', 'integration'] },
   // P2-1: the PMO tab (overview, export, allocation, reports, advanced) sits in its own group.
   { key: 'pmo', tabs: ['pmo'] },
 ];
@@ -21,7 +26,7 @@ export const SETTINGS_GOALS: readonly SettingsGoal[] = [
   { key: 'notified', targets: ['alerts/policy', 'alerts/mail', 'alerts/rules'] },
   { key: 'look', targets: ['screens/dashboard', 'screens/tables', 'screens/interface'] },
   { key: 'data', targets: ['data/imports', 'data/export', 'data/quality'] },
-  { key: 'records', targets: ['registers/columns', 'registers/lists', 'registers/custom'] },
+  { key: 'records', targets: ['registers/columns', 'registers/site-hub', 'registers/lists', 'registers/custom'] },
   { key: 'who_sees', targets: ['access', 'security/staff', 'security/guests'] },
   { key: 'brand', targets: ['identity', 'screens/login', 'client-setup/branding', 'client-setup/footer'] },
 ];

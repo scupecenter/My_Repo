@@ -9,6 +9,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { LoginCfgOverride, LoginPreviewFlag, OVERLAY_COLORS } from '@/lib/loginCfg';
 import i18n from '@/i18n';
+import { Select } from '@/components/ui/Select';
 
 /** The screen fields of the sign-in page (migration 0828): layout, info panel, background images, overlay and the system-frozen notice. Render only. */
 export type ScreenDraft = Pick<LoginPage, 'layout' | 'panel_side' | 'panel_title_en' | 'panel_title_ar' | 'panel_text_en' | 'panel_text_ar' | 'panel_bullets_en' | 'panel_bullets_ar' | 'bg_mode' | 'bg_transition' | 'bg_interval_s' | 'overlay_color' | 'overlay_opacity' | 'frozen' | 'frozen_until' | 'frozen_contact_url'>;
@@ -89,9 +90,9 @@ export function LoginScreenFields({ v, patch, ro, cur }: { v: ScreenDraft; patch
             <BackgroundSlots cur={cur} ro={ro} />
             <div className="grid gap-3 sm:grid-cols-3">
               <label className="block text-sm font-semibold">{t('loginPage.bg_transition')}
-                <select className="input mt-1 w-full" data-testid="lp-bg-transition" disabled={ro} value={v.bg_transition} onChange={(e) => patch({ bg_transition: e.target.value as ScreenDraft['bg_transition'] })}>
+                <Select className="input mt-1 w-full" data-testid="lp-bg-transition" disabled={ro} value={v.bg_transition} onChange={(e) => patch({ bg_transition: e.target.value as ScreenDraft['bg_transition'] })}>
                   {(['fade', 'slide', 'zoom'] as const).map((x) => <option key={x} value={x}>{t(`loginPage.transition_${x}`)}</option>)}
-                </select></label>
+                </Select></label>
               <label className="block text-sm font-semibold">{t('loginPage.bg_interval')}
                 <input type="number" min={3} max={60} className="input mt-1 w-full" data-testid="lp-bg-interval" disabled={ro} value={v.bg_interval_s} onChange={(e) => patch({ bg_interval_s: Number(e.target.value) })} /></label>
               <label className="block text-sm font-semibold">{t('loginPage.overlay_opacity')}
@@ -146,7 +147,7 @@ function BackgroundSlots({ cur, ro }: { cur: LoginPage; ro: boolean }) {
             <div key={n} className="rounded-md border border-line p-2 text-sm" data-testid={`lp-slot-${n}`}>
               <p className="font-semibold">{t('loginPage.slot', { n })}</p>
               {s && <p className="text-xs text-mute" data-testid={`lp-slot-${n}-state`}>{s.enabled ? t('loginPage.slot_shown') : t('loginPage.slot_hidden')}</p>}
-              {s && <img alt="" className="my-1 h-16 w-full rounded object-cover" src={`/api/v1/settings/login-page/background/${n}?v=${s.version}`} />}
+              {s && <img alt="" width={1600} height={256} className="my-1 h-16 w-full rounded object-cover" src={`/api/v1/settings/login-page/background/${n}?v=${s.version}`} />}
               <input ref={(el) => { inputs.current[n] = el; }} type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" className="sr-only" data-testid={`lp-slot-${n}-file`} disabled={ro}
                 aria-label={t('loginPage.slot_upload', { n })} onChange={(e) => { const f = e.target.files?.[0]; if (f) setPending({ slot: n, file: f }); e.target.value = ''; }} />
               <div className="flex flex-wrap gap-1">

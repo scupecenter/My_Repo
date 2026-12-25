@@ -104,3 +104,29 @@ a807107b8c09ba961442b761e418a3a61588a2e0:pmis/db/sql/12083_plc_initiation_steeri
 # vendored the file:
 .github/semgrep/p-default.yml:private-key:1476
 c52a8eb85a194059d947434726335bf0cbba6c5a:.github/semgrep/p-default.yml:private-key:1476
+# #4060 union: verified false positives by fingerprint only — a settings key name in the
+# 9990 migration and its mirror, entries of the common-password deny list, the PMO14
+# settings key name, and a spec sentence. None is credential material.
+pmis/apps/api/prisma/migrations/99901_test2_transport_activation_pmo14/migration.sql:generic-api-key:80
+pmis/db/sql/99901_test2_transport_activation_pmo14.sql:generic-api-key:80
+pmis/apps/api/src/auth/common-passwords.ts:generic-api-key:222
+pmis/apps/api/src/auth/common-passwords.ts:generic-api-key:265
+pmis/apps/api/src/auth/common-passwords.ts:generic-api-key:391
+pmis/apps/api/src/pmo14/pmo14-benefits.service.ts:generic-api-key:8
+pmis/docs/specs/project-initiation.md:generic-api-key:157
+# History-scan fingerprints for the same #4060 false positives at their introducing commits:
+f782fa6f79bc85d89a4394fa0f285bd83e31150b:pmis/apps/api/prisma/migrations/9990_test2_transport_activation_pmo14/migration.sql:generic-api-key:78
+f782fa6f79bc85d89a4394fa0f285bd83e31150b:pmis/apps/api/prisma/migrations/9990_test2_transport_activation_pmo14/migration.sql:generic-api-key:80
+f782fa6f79bc85d89a4394fa0f285bd83e31150b:pmis/apps/api/prisma/migrations/9990_test2_transport_activation_pmo14/migration.sql:generic-api-key:84
+d2928bde0b7230a00d835bdadbc6eefc75d9555c:pmis/db/sql/9990_test2_transport_activation_pmo14.sql:generic-api-key:78
+d2928bde0b7230a00d835bdadbc6eefc75d9555c:pmis/db/sql/9990_test2_transport_activation_pmo14.sql:generic-api-key:80
+d2928bde0b7230a00d835bdadbc6eefc75d9555c:pmis/db/sql/9990_test2_transport_activation_pmo14.sql:generic-api-key:84
+005ab53436b8efd0dbff44b9ec1fd7fa6bc52965:pmis/apps/api/src/pmo14/pmo14-benefits.service.ts:generic-api-key:8
+# Union merge commit 0061da9f renumbered the migration; history-scan fingerprints:
+0061da9fb593118d1ef061a0746e04bc287e7b68:pmis/apps/api/prisma/migrations/99901_test2_transport_activation_pmo14/migration.sql:generic-api-key:80
+0061da9fb593118d1ef061a0746e04bc287e7b68:pmis/db/sql/99901_test2_transport_activation_pmo14.sql:generic-api-key:80
+005ab53436b8efd0dbff44b9ec1fd7fa6bc52965:pmis/apps/api/prisma/migrations/9982_test2_transport_activation_pmo14/migration.sql:generic-api-key:80
+005ab53436b8efd0dbff44b9ec1fd7fa6bc52965:pmis/db/sql/9982_test2_transport_activation_pmo14.sql:generic-api-key:80
+# Historical fingerprint only: the flagged value in pmo14.service.ts is a
+# settings key name (a configuration key identifier), not a secret value.
+005ab53436b8efd0dbff44b9ec1fd7fa6bc52965:pmis/apps/api/src/pmo14/pmo14.service.ts:generic-api-key:8

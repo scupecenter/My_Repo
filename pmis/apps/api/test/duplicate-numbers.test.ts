@@ -16,7 +16,7 @@ describe('B2 duplicate PR / PO number warning', () => {
     const sql = readFileSync(join(__dirname, '../../../db/sql/8005_register_warn_duplicates.sql'), 'utf8');
     expect(sql).toContain('ADD COLUMN warn_duplicates boolean NOT NULL DEFAULT false');
     expect(sql).toContain('admin_reg_field_warn_duplicates_set');
-    for (const pair of ["'procurement', 'pr_no'", "'procurement', 'po_wo_no'", "'gecol', 'pr_no'", "'gecol', 'meter_no'", "'car_dispatcher', 'plate_no'", "'tools_equipment', 'equipment_no'", "'tools_equipment', 'serial_no'", "'invoices', 'invoice_no'"]) expect(sql).toContain(`(${pair})`);
+    for (const pair of ["'procurement', 'pr_no'", "'procurement', 'po_wo_no'", "'grid_power', 'pr_no'", "'grid_power', 'meter_no'", "'car_dispatcher', 'plate_no'", "'tools_equipment', 'equipment_no'", "'tools_equipment', 'serial_no'", "'invoices', 'invoice_no'"]) expect(sql).toContain(`(${pair})`);
     expect(readFileSync(join(__dirname, '../prisma/migrations/8005_register_warn_duplicates/migration.sql'), 'utf8')).toBe(sql);
   });
   it('8869 flags the Grid power numbers the 8005 seed missed after the rename 7500 (idempotent, mirror identical)', async () => {

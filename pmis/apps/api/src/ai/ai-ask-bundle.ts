@@ -18,6 +18,10 @@ export const askContextBody = z
     filters: z.object({ state: z.union([z.string().max(120), z.number(), z.boolean()]).optional(), status: z.union([z.string().max(120), z.number(), z.boolean()]).optional(), region: z.union([z.string().max(120), z.number(), z.boolean()]).optional(), site_code: z.union([z.string().max(120), z.number(), z.boolean()]).optional(), register_key: z.union([z.string().max(120), z.number(), z.boolean()]).optional(), record_type: z.union([z.string().max(120), z.number(), z.boolean()]).optional(), doc_type: z.union([z.string().max(120), z.number(), z.boolean()]).optional(), doc_type_code: z.union([z.string().max(120), z.number(), z.boolean()]).optional(), company_type: z.union([z.string().max(120), z.number(), z.boolean()]).optional(), item_group: z.union([z.string().max(120), z.number(), z.boolean()]).optional(), q: z.union([z.string().max(120), z.number(), z.boolean()]).optional() }).strict().default({}),
     period: z.object({ from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).strict().optional(),
     language: z.enum(["ar", "en"]).optional(),
+    /** PMO39: the one project this question is scoped to (server-enforced membership + record filter). */
+    project_id: z.string().uuid().optional(),
+    /** Item 131: the one portfolio this question is scoped to (server-enforced membership; audited). */
+    portfolio_id: z.string().uuid().optional(),
   })
   .strict();
 export type AskContext = z.infer<typeof askContextBody>;
@@ -40,6 +44,8 @@ export interface AskBundle {
   version: 1;
   request_id: string | null;
   execution_status: "answered" | "needs_clarification" | "no_evidence";
+  /** Hard server policy: AI/Ask never executes; a human approves and acts (HITL). */
+  can_execute: false;
   answer: string;
   table: { columns: string[]; rows: { kind: string; display: string; field: string; value: string | number | boolean | null; citation_id: string }[]; truncated: boolean };
   chart: { type: "bar"; title_en: string; title_ar: string; series: { label: string; value: number; citation_ids: string[] }[] };
@@ -176,6 +182,7 @@ export function buildBundle(args: {
     version: 1,
     request_id: args.requestId,
     execution_status: args.clarification ? "needs_clarification" : args.records.length === 0 ? "no_evidence" : "answered",
+    can_execute: false,
     answer: args.answer,
     table: { columns: ["kind", "display", "field", "value", "citation_id"], rows, truncated: rows.length >= 500 },
     chart: {

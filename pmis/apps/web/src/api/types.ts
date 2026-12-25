@@ -149,6 +149,123 @@ export type LoginPage = S['LoginPage'];
 export type LoginPagePublic = S['LoginPagePublic'];
 export type SigninBlock = S['SigninBlock'];
 export type SigninBlockPublic = S['SigninBlockPublic'];
+/**
+ * SSO (migration 9632): hand-written until the contract gains the SSO schemas (openapi.yaml +
+ * `gen:api` follow-up). Secrets are write-only and never appear here. The read shape and the
+ * write shape share one common field set; each adds only its own fields.
+ */
+interface SsoSettingsCommon {
+  enabled: boolean;
+  tenant_id: string;
+  oidc_enabled: boolean;
+  saml_enabled: boolean;
+  jit_provision: boolean;
+  allowed_domains: string[];
+  oidc_client_id: string;
+  oidc_scopes: string;
+  saml_entity_id: string;
+  saml_idp_sso_url: string;
+  saml_idp_entity_id: string;
+  saml_nameid_format: string;
+  saml_idp_metadata_url: string;
+  saml_acs_url: string;
+  saml_require_signed_assertions: boolean;
+  saml_clock_skew_seconds: number;
+  saml_email_attribute: string;
+  saml_display_name_attribute: string;
+  saml_groups_attribute: string;
+  saml_group_sync_enabled: boolean;
+  saml_group_mapping: Array<{ idp_group: string; local_group: string }>;
+  oidc_group_sync_enabled: boolean;
+  oidc_group_mapping: Array<{ idp_group: string; local_group: string }>;
+  oidc_client_secret_expires_at: string;
+  saml_idp_slo_url: string;
+  saml_jit_enabled: boolean;
+  saml_jit_require_allowed_domain: boolean;
+  saml_button_text_en: string;
+  saml_button_text_ar: string;
+  ldap_enabled: boolean;
+  ldap_url: string;
+  ldap_start_tls: boolean;
+  ldap_bind_dn: string;
+  ldap_base_dn: string;
+  ldap_user_filter: string;
+  ldap_username_attribute: string;
+  ldap_email_attribute: string;
+  ldap_display_name_attribute: string;
+  ldap_group_base_dn: string;
+  ldap_group_filter: string;
+  ldap_timeout_ms: number;
+  ldap_tls_reject_unauthorized: boolean;
+  ldap_bind_mode: 'search' | 'direct';
+  ldap_direct_bind_dn: string;
+  ldap_group_sync_enabled: boolean;
+  ldap_group_name_attribute: string;
+  enforce_sso: boolean;
+  link_consent_required: boolean;
+  scim_enabled: boolean;
+}
+export interface SsoSettings extends SsoSettingsCommon {
+  issuer_template: string;
+  client_secret_set: boolean;
+  saml_idp_cert_set: boolean;
+  saml_available: boolean;
+  saml_idp_metadata_xml_set: boolean;
+  oidc_issuer_url: string;
+  ldap_bind_password_set: boolean;
+  ldap_ca_certificate_set: boolean;
+  ldap_ca_certificate_expires_at?: string | null;
+  callback_paths: { oidc: string; saml_acs: string; saml_metadata: string; saml_login?: string; scim_users: string; scim_groups: string; ldap_login?: string; oidc_logout?: string; saml_slo?: string; saml_logout?: string };
+  scim: { enabled: boolean; has_token: boolean };
+  redirect_uris: { oidc_callback: string; saml_acs: string; saml_metadata: string; scim_users: string; scim_groups: string; oidc_logout?: string; oidc_post_logout?: string; saml_slo?: string } | null;
+  updated_at: string | null;
+  updated_by: { id: string; display_name: string; employee_id: string | null } | null;
+  is_set: boolean;
+  version: number;
+  can_edit: boolean;
+}
+export interface SsoSettingsInput extends SsoSettingsCommon {
+  client_secret?: string;
+  clear_client_secret?: boolean;
+  saml_idp_cert?: string;
+  clear_saml_cert?: boolean;
+  saml_idp_metadata_xml?: string;
+  saml_import_from_metadata_url?: boolean;
+  oidc_issuer_url?: string;
+  ldap_bind_password?: string;
+  clear_ldap_bind_password?: boolean;
+  ldap_ca_certificate?: string;
+  clear_ldap_ca_certificate?: boolean;
+  reason: string;
+}
+export interface SsoTestResult {
+  provider: 'oidc' | 'saml' | 'scim' | 'ldap';
+  ok: boolean;
+  detail: string;
+  issuer?: string;
+  jwks_reachable?: boolean;
+  metadata_url?: string | null;
+  endpoint?: string;
+  code?: string;
+  checks?: { enabled: boolean; has_secret: boolean; token_valid: boolean; endpoint_ok: boolean };
+  provisioned_users?: number;
+  provisioned_groups?: number;
+  secret_expired?: boolean;
+  client_secret_valid?: boolean;
+  checked_at?: string;
+}
+export interface SsoPublic {
+  oidc_enabled: boolean;
+  saml_enabled: boolean;
+  ldap_enabled: boolean;
+  saml_login_url: string | null;
+  saml_button_text_en: string | null;
+  saml_button_text_ar: string | null;
+  oidc_login_url: string | null;
+  ldap_login_url: string | null;
+  saml_providers?: Array<{ id: string; label: string; label_ar?: string; sort_order?: number; button_text_en: string; button_text_ar: string; login_url: string }>;
+  enforce_sso?: boolean;
+}
 export type LoginPageInput = Omit<S['LoginPageInput'], never>;
 export type SupportLink = S['SupportLink'];
 export type NavLayoutT = S['NavLayout'];
@@ -407,7 +524,7 @@ export interface AiConfig {
   providers: { local: AiProviderCfg; external: AiProviderCfg };
   external_allowed: boolean;
   fallback: boolean;
-  features: { draft_text: boolean; summarize: boolean; nl_search: boolean; data_quality: boolean; doc_reading: boolean; ask: boolean; ask_memory: boolean; semantic_index: boolean; visual_inspection: boolean };
+  features: { draft_text: boolean; summarize: boolean; nl_search: boolean; data_quality: boolean; doc_reading: boolean; doc_pdf: boolean; ask: boolean; ask_memory: boolean; semantic_index: boolean; visual_inspection: boolean; report_summary: boolean; report_anomaly: boolean; report_variance: boolean; report_nl_query: boolean };
   per_user_daily: number;
   global_daily: number;
   keep_text: boolean;
@@ -444,12 +561,12 @@ export const AI_ASK_DEFAULTS: AiAskSettings = {
   allow_unanchored: true, scope_kinds: [],
   temperature: 0.2, system_prompt_extra: '',
 };
-interface AiGoldenCase { id: string; feature: string; prompt: string; category: string; expect: { contains?: string[]; not_contains?: string[]; min_chars?: number; max_chars?: number } }
-interface AiGoldenSet { id: string; version: string; category: string; cases: AiGoldenCase[] }
-interface AiRegistryEntry { provider: AiProviderKind; model: string; capabilities: string[]; context_tokens: number; input_cost_per_1k: number; output_cost_per_1k: number; currency: string; data_residency: string; expected_latency_ms: number; status: 'approved' | 'blocked' | 'deprecated' | 'pending' }
-interface AiPromptVersion { version: string; text: string; status: 'draft' | 'approved' | 'active' | 'retired'; note: string }
-interface AiKnowledgeSource { kind: string; owner: string; status: 'draft' | 'approved' | 'expired' | 'revoked'; version: string; review_due: string; expires_at: string; approved_by: string }
-interface AiRoutingRule { id: string; feature: string; language: 'any' | 'ar' | 'en'; sensitivity: 'any' | 'public' | 'internal' | 'sensitive'; prefer: 'configured' | 'local' | 'external'; fallback_chain: AiProviderKind[]; max_cost_per_1k: number; max_latency_ms: number }
+export interface AiGoldenCase { id: string; feature: string; prompt: string; category: string; expect: { contains?: string[]; not_contains?: string[]; min_chars?: number; max_chars?: number } }
+export interface AiGoldenSet { id: string; version: string; category: string; cases: AiGoldenCase[] }
+export interface AiRegistryEntry { provider: AiProviderKind; model: string; capabilities: string[]; context_tokens: number; input_cost_per_1k: number; output_cost_per_1k: number; currency: string; data_residency: string; expected_latency_ms: number; status: 'approved' | 'blocked' | 'deprecated' | 'pending' }
+export interface AiPromptVersion { version: string; text: string; status: 'draft' | 'approved' | 'active' | 'retired'; note: string }
+export interface AiKnowledgeSource { kind: string; owner: string; status: 'draft' | 'approved' | 'expired' | 'revoked'; version: string; review_due: string; expires_at: string; approved_by: string }
+export interface AiRoutingRule { id: string; feature: string; language: 'any' | 'ar' | 'en'; sensitivity: 'any' | 'public' | 'internal' | 'sensitive' | 'restricted'; prefer: 'configured' | 'local' | 'external'; fallback_chain: AiProviderKind[]; max_cost_per_1k: number; max_latency_ms: number }
 export interface AiGovernance {
   evaluation: { enabled: boolean; min_pass_rate: number; max_cases: number; block_on_fail: boolean; gate_on_change: boolean; borderline_margin: number; require_human_review: boolean; golden_sets: AiGoldenSet[] };
   registry: { enabled: boolean; require_approved: boolean; approved_models: string[]; blocked_models: string[]; entries: AiRegistryEntry[] };
@@ -463,16 +580,16 @@ export interface AiGovernance {
   automation: { enabled: boolean; mode: 'simulate' | 'approve_each' | 'auto_limited'; max_actions_per_hour: number; require_approval_high_impact: boolean; idempotency_required: boolean };
 }
 export const AI_GOVERNANCE_DEFAULTS: AiGovernance = {
-  evaluation: { enabled: false, min_pass_rate: 0.9, max_cases: 20, block_on_fail: false, gate_on_change: false, borderline_margin: 0.1, require_human_review: false, golden_sets: [] },
-  registry: { enabled: false, require_approved: false, approved_models: [], blocked_models: [], entries: [] },
-  versioning: { enabled: false, prompt_version: 'v1', agent_version: 'v1', prompt_versions: [] },
-  analytics: { enabled: false, group_by: 'feature', alert_error_rate: 0, alert_daily_cost: 0, alert_latency_p95_ms: 0, alert_min_calls: 1 },
-  feedback: { enabled: false, require_reason_for_negative: true, min_rating_count: 1, allow_correction: true, feed_eval: true, retention_days: 365 },
-  observability: { enabled: false, sample_rate: 1, include_prompt_hash: false },
-  knowledge: { enabled: false, allowed_source_kinds: [], blocked_source_kinds: [], require_sources: false, require_approved_source: false, block_stale: false, deindex_on_expiry: true, citation_freshness: true, stale_after_days: 90, sources: [] },
-  routing: { enabled: false, strategy: 'configured', fallback_chain: [], max_attempts: 2, sensitive_local_only: true, rules: [] },
-  capabilities: { enabled: false, enforced: false, switches: { qc: { enabled: false, approval: 'human' as const, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false }, automation: { enabled: false, approval: 'human' as const, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false }, operations_manager: { enabled: false, approval: 'human' as const, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false }, contracts: { enabled: false, approval: 'human' as const, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false }, meetings: { enabled: false, approval: 'human' as const, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false }, images: { enabled: false, approval: 'human' as const, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false }, scheduling: { enabled: false, approval: 'human' as const, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false }, finance: { enabled: false, approval: 'human' as const, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false }, training: { enabled: false, approval: 'human' as const, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false }, monitoring: { enabled: false, approval: 'human' as const, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false }, writing: { enabled: false, approval: 'human' as const, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false } } },
-  automation: { enabled: false, mode: 'simulate', max_actions_per_hour: 20, require_approval_high_impact: true, idempotency_required: true },
+  evaluation: { enabled: true, min_pass_rate: 0.9, max_cases: 20, block_on_fail: false, gate_on_change: true, borderline_margin: 0.1, require_human_review: true, golden_sets: [] },
+  registry: { enabled: true, require_approved: false, approved_models: [], blocked_models: [], entries: [] },
+  versioning: { enabled: true, prompt_version: 'v1', agent_version: 'v1', prompt_versions: [] },
+  analytics: { enabled: true, group_by: 'feature', alert_error_rate: 0, alert_daily_cost: 0, alert_latency_p95_ms: 0, alert_min_calls: 1 },
+  feedback: { enabled: true, require_reason_for_negative: true, min_rating_count: 1, allow_correction: true, feed_eval: true, retention_days: 365 },
+  observability: { enabled: true, sample_rate: 1, include_prompt_hash: false },
+  knowledge: { enabled: true, allowed_source_kinds: [], blocked_source_kinds: [], require_sources: true, require_approved_source: false, block_stale: true, deindex_on_expiry: true, citation_freshness: true, stale_after_days: 90, sources: [] },
+  routing: { enabled: true, strategy: 'configured', fallback_chain: ['local', 'external'], max_attempts: 2, sensitive_local_only: true, rules: [] },
+  capabilities: { enabled: true, enforced: true, switches: { qc: { enabled: true, approval: 'human' as const, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false }, automation: { enabled: true, approval: 'human' as const, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false }, operations_manager: { enabled: true, approval: 'human' as const, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false }, contracts: { enabled: true, approval: 'human' as const, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false }, meetings: { enabled: true, approval: 'human' as const, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false }, images: { enabled: true, approval: 'human' as const, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false }, scheduling: { enabled: true, approval: 'human' as const, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false }, finance: { enabled: true, approval: 'human' as const, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false }, training: { enabled: true, approval: 'human' as const, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false }, monitoring: { enabled: true, approval: 'human' as const, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false }, writing: { enabled: true, approval: 'human' as const, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false } } },
+  automation: { enabled: true, mode: 'simulate', max_actions_per_hour: 20, require_approval_high_impact: true, idempotency_required: true },
 };
 export interface AiState extends AiConfig {
   enabled: boolean;

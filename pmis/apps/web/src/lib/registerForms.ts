@@ -6,7 +6,7 @@ import type { PermitEntryType, RegisterDefinition, RegisterField } from '@/api/t
  * `GET /registers`, and `RegisterField.section` (contract 0.4.6) gives the section of each base field. The checks below
  * mirror the rules the server repeats at submit (V1 to V6), so Submit stays off until they pass.
  */
-export const REGISTER_KEYS_LIVE = ['procurement', 'contractors', 'grid_power', 'optical_fiber', 'permits_hse', 'warehouse', 'quality', 'issues', 'risks', 'change_control', 'readiness_handover', 'as_built', 'meetings', 'rf_design', 'acquisition', 'dismantle', 'car_dispatcher', 'financial_advances', 'incidents', 'lessons_learned', 'invoices', 'deliverables', 'tools_equipment', 'permit_to_work', 'ehs_certificates', 'ppe_issues', 'sms_connectors', 'calendar_connectors', 'site_daily_reports', 'contract_boq', 'acceptance_tests', 'warranty_dlp', 'hse_indicators', 'tenders', 'corrective_work_orders'] as const;
+export const REGISTER_KEYS_LIVE = ['procurement', 'contractors', 'grid_power', 'optical_fiber', 'permits_hse', 'warehouse', 'quality', 'issues', 'risks', 'change_control', 'readiness_handover', 'as_built', 'meetings', 'rf_design', 'acquisition', 'dismantle', 'car_dispatcher', 'financial_advances', 'incidents', 'lessons_learned', 'invoices', 'deliverables', 'tools_equipment', 'permit_to_work', 'ehs_certificates', 'ppe_issues', 'sms_connectors', 'calendar_connectors', 'site_daily_reports', 'contract_boq', 'acceptance_tests', 'warranty_dlp', 'hse_indicators', 'tenders', 'corrective_work_orders', 'field_assignments'] as const;
 /** Migration 0592: a custom register key is `custom_` and letters; the register definition list says whether it exists and is enabled. */
 export const isCustomKey = (k: string): boolean => /^custom_[a-z_]{2,24}$/.test(k);
 export const isLive = (k: string): k is (typeof REGISTER_KEYS_LIVE)[number] => (REGISTER_KEYS_LIVE as readonly string[]).includes(k);
@@ -53,18 +53,20 @@ export function sectionsFor(def: RegisterDefinition, data: Data): FormSection[] 
   return out;
 }
 
-/** Migration 0042: the scope whose purchase request is entered by the Optical fiber Team in Procurement. */
+/** Migration 0042: the scope whose purchase request is entered by the Optical Fiber Fiber Team in Procurement. */
 const OPTICAL_FIBER_SCOPE = 'OPTICAL_FIBER';
 const isOpticalFiberScope = (d: Data) => d.scope === OPTICAL_FIBER_SCOPE;
 
 /**
  * A field that is not shown is not sent: `valid_to` of a permanent permit, N/A fields on other rows, PTW fields on other permit types,
- * the Optical fiber approval date on a Procurement scope other than Optical fiber, and the Optical fiber record's pointer to its purchase request (shown as a link instead).
+ * the Optical Fiber approval date on a Procurement scope other than Optical Fiber, and the Optical Fiber record's pointer to its purchase request (shown as a link instead).
  */
 /** Q111: the old free text of a meeting, read-only until its conversion; shown only on a record that has it. */
 const MEETING_LEGACY = ['attendees', 'linked_sites', 'minutes_ref', 'action_items', 'legacy_converted_at', 'legacy_converted_by'];
 
 export function isHidden(key: string, code: string, d: Data, def?: RegisterDefinition) {
+  const fld = def?.fields.find((f) => f.code === code);
+  if (fld?.deprecated_by && !fld.record_types?.length) return true;
   if (key === 'meetings' && MEETING_LEGACY.includes(code)) return d[code] === undefined || d[code] === null || d[code] === '';
   // 0181: PR No., PO / WO No. and the contractor of a receipt come from its Procurement order; shown only when there is one
   if (key === 'warehouse') return ['pr_no', 'po_wo_no', 'order_contractor'].includes(code) && (d[code] === undefined || d[code] === null || d[code] === '');
@@ -90,10 +92,11 @@ export function isHidden(key: string, code: string, d: Data, def?: RegisterDefin
  */
 const TYPE_FIELDS: Record<string, Record<string, { codes?: string[]; sections?: string[] }>> = {
   contractors: {
-    company: { codes: ['contractor_name', 'company_type', 'contract_ref', 'contract_start', 'contract_end', 'company_status'] },
+    company: { codes: ['contractor_name', 'company_type', 'company_status'] },
     team: { codes: ['team_name', 'team_type', 'contractor', 'specialization', 'team_status', 'more_specializations', 'safety_cert_expiry', 'team_lead_user'] },
     contract: { codes: ['contractor', 'contract_ref', 'contract_start', 'contract_end', 'contract_scopes', 'contract_status'] },
   },
+  field_assignments: { assignment: { sections: ['Assignment', 'Links'] }, renewal: { sections: ['Assignment', 'Links'] } },
   car_dispatcher: { vehicle: { sections: ['Vehicle'] }, booking: { sections: ['Booking'] } },
   financial_advances: { advance: { sections: ['Advance'] }, expense: { sections: ['Expense'] }, settlement: { codes: ['advance_id'], sections: ['Settlement'] } },
 };
@@ -103,6 +106,10 @@ export const typeRequired = (key: string): boolean => key in TYPE_FIELDS;
 
 /** True when the field is not one of the chosen record type's (always false for a register without per-type fields, and for custom fields). */
 export function typeHides(key: string, rtype: string, f: RegisterField): boolean {
+  // 999711: a field that declares its record types (applies_to_types) is shown only there;
+  // a deprecated duplicate is hidden everywhere (its single source is named in deprecated_by).
+  if (f.record_types?.length) return !!rtype && !f.record_types.includes(rtype);
+  if (f.deprecated_by) return true;
   const types = TYPE_FIELDS[key];
   if (!types || f.is_custom) return false;
   const rule = types[rtype];
@@ -136,7 +143,9 @@ export function visibleData(def: RegisterDefinition, d: Data): Data {
 export function patchData(def: RegisterDefinition, before: Data, after: Data): Data {
   const now = visibleData(def, after);
   const ro = new Set(def.fields.filter((f) => f.read_only).map((f) => f.code));
-  const cleared = Object.keys(before).filter((c) => !ro.has(c) && !(c in now) && before[c] !== null && before[c] !== undefined);
+  // 999711: a deprecated duplicate is never cleared by an edit; its stored value is kept.
+  const deprecated = new Set(def.fields.filter((f) => f.deprecated_by).map((f) => f.code));
+  const cleared = Object.keys(before).filter((c) => !ro.has(c) && !deprecated.has(c) && !(c in now) && before[c] !== null && before[c] !== undefined);
   return { ...now, ...Object.fromEntries(cleared.map((c) => [c, null])) };
 }
 
@@ -145,7 +154,7 @@ export const OWNER_NOTE: Record<string, string> = { procurement: 'registers.owne
 
 /**
  * Values a new form starts with. Q63c: the permit type gives the default of the expiry switch; the Setting is not in the contract, so Yes.
- * 0042: when the caller may enter one scope only (the Optical fiber Team in Procurement: `entry_scopes` = ["OPTICAL_FIBER"]), that scope is preset.
+ * 0042: when the caller may enter one scope only (the Optical Fiber Fiber Team in Procurement: `entry_scopes` = ["OPTICAL_FIBER"]), that scope is preset.
  */
 export const defaultsFor = (key: string, def?: RegisterDefinition): Data => {
   // 0.15.103: the admin's per-column defaults (Settings > Register columns) sit under the built-in ones
@@ -203,7 +212,7 @@ const NO_FUTURE: Record<string, string[] | 'all-dates'> = { procurement: ['pr_da
 const ORDER: Record<string, [string, string][]> = {
   procurement: [['pr_date', 'po_wo_date']],
   grid_power: [['request_date', 'installation_finish']],
-  // 0042: the two blocking date rules of the Optical fiber record (owner decision 2026-11-02); every other order only warns the reviewer (Q96, RegisterRecord.warnings)
+  // 0042: the two blocking date rules of the Optical Fiber record (owner decision 2026-11-02); every other order only warns the reviewer (Q96, RegisterRecord.warnings)
   optical_fiber: [['installation_date', 'tx_link_tested_date'], ['tx_link_tested_date', 'in_service_date']],
   permits_hse: [['valid_from', 'valid_to']],
   permit_to_work: [['valid_from', 'valid_to']],
@@ -216,7 +225,7 @@ export type FieldIssue = { code: string; params?: Record<string, string>; messag
 export function validateRecord(def: RegisterDefinition, data: Data, siteId: string | null, today: string): Record<string, FieldIssue> {
   const key = def.register_key, out: Record<string, FieldIssue> = {};
   const fail = (c: string, code: string, params?: Record<string, string>) => { out[c] ??= { code, params }; };
-  if (def.site_scoped && !siteId) fail('site_id', 'site_required');
+  if (def.site_scoped && def.site_link !== 'optional' && !siteId) fail('site_id', 'site_required');
   for (const f of def.fields) {
     if (isHidden(key, f.code, data, def) || f.read_only) continue;
     const v = data[f.code];
@@ -243,7 +252,7 @@ export function validateRecord(def: RegisterDefinition, data: Data, siteId: stri
     if (is(data.delivery, 'In-House') && hasPr) fail('pr_no', 'in_house_with_pr');
     if (is(data.delivery, 'Outsourced') && hasPo && !hasPr) fail('pr_no', 'po_without_pr');
     if (is(data.scope, 'TE Installation') && (hasPr || hasPo)) fail('scope', 'no_pr_po');
-    // 0042: an Optical fiber purchase request needs its PR No. and PR date
+    // 0042: an Optical Fiber purchase request needs its PR No. and PR date
     if (isOpticalFiberScope(data)) { if (!data.pr_no) fail('pr_no', 'required'); if (!data.pr_date) fail('pr_date', 'required'); }
   }
   if (key === 'permits_hse') {

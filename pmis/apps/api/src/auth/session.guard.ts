@@ -12,6 +12,8 @@ import { SecurityLogService } from './security-log.service';
 import { contextFromRequest } from '../common/context';
 import { apiPath, guestMayCall } from './guest-routes';
 import { TrialGateService } from './trial-gate.service';
+import { globalRatePlan } from '../common/ops-limits';
+import { SyslogService } from '../db/syslog.service';
 
 /** The app route the screen reports in X-Sham-Screen (Online now, current screen). Anything else is ignored. */
 const SCREEN_RE = /^\/[A-Za-z0-9/_\-.?=&%]{0,199}$/;
@@ -33,11 +35,31 @@ export class SessionGuard implements CanActivate {
     private readonly securityLog: SecurityLogService,
     private readonly apiTokens: ApiTokenAuthService,
     private readonly limiter: RateLimiter,
+    private readonly syslog: SyslogService,
   ) {}
+
+  /** ARCH46-25: the general rate limit over every API route (Settings > Security > Limits,
+   * rate.global_per_minute / rate.global_ip_per_minute; 0 removes a window). Counters are the
+   * durable rate_limit_events windows; a refusal is 429 with Retry-After and a System Log
+   * alert/audit row. Health-style live polls count too: the defaults (1200/user, 6000/address
+   * per minute) sit far above ordinary use and an admin can raise or remove them. */
+  private async globalRate(userId: string | null, ip: string | null): Promise<void> {
+    for (const w of globalRatePlan(userId, ip)) {
+      const wait = await this.limiter.hit(w.key, w.limit);
+      if (wait > 0) {
+        await this.syslog.write('warn', 'global_rate_limited', { key: w.key.split(':').slice(0, 2).join(':'), limit: w.limit }, userId ?? undefined);
+        throw new ProblemException(429, 'rate_limited', { detail: 'Too many requests in the last minute. Try again later.', headers: { 'Retry-After': String(wait) }, commit: true });
+      }
+    }
+  }
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
     const targets = [ctx.getHandler(), ctx.getClass()];
-    if (this.reflector.getAllAndOverride<boolean>(PUBLIC_KEY, targets)) return true;
+    const req0 = ctx.switchToHttp().getRequest<Request>();
+    if (this.reflector.getAllAndOverride<boolean>(PUBLIC_KEY, targets)) {
+      await this.globalRate(null, req0.ip ?? null);
+      return true;
+    }
     const incompleteOk = this.reflector.getAllAndOverride<boolean>(INCOMPLETE_OK_KEY, targets) === true;
 
     const req = ctx.switchToHttp().getRequest<Request>();
@@ -45,12 +67,15 @@ export class SessionGuard implements CanActivate {
     if (!token) {
       const bearer = /^Bearer (\S+)$/.exec(req.header('authorization') ?? '')?.[1];
       if (bearer) return this.canActivateWithToken(req, bearer, incompleteOk);
+      await this.globalRate(null, req.ip ?? null);
       throw problems.unauthenticated();
     }
     const found = await this.sessions.load(token, (sid) => void this.securityLog.sessionExpired(sid, contextFromRequest(req)));
-    if (!found) throw problems.unauthenticated('The session has ended. Sign in again.');
+    // ARCH46-25: a dead or suspended session still counts against the general per-address
+    // window, so replaying one cannot walk around the limit the public routes obey.
+    if (!found) { await this.globalRate(null, req.ip ?? null); throw problems.unauthenticated('The session has ended. Sign in again.'); }
     const { session, user } = found;
-    if (user.status === 'suspended' || user.status === 'disabled') throw problems.unauthenticated('The session has ended. Sign in again.');
+    if (user.status === 'suspended' || user.status === 'disabled') { await this.globalRate(null, req.ip ?? null); throw problems.unauthenticated('The session has ended. Sign in again.'); }
 
     const live = (req.header('x-sham-live') ?? req.header('x-pmis-live')) === '1';
 
@@ -63,16 +88,17 @@ export class SessionGuard implements CanActivate {
       await this.sessions.touch(session.id, screen && SCREEN_RE.test(screen) ? screen : null);
     }
 
+    // Enforce SSO (9633, slice 2): a local session opened before enforcement was switched on
+    // stops working at once (sign-out stays reachable so the cookie can be cleared cleanly).
+    if (session.authMethod === 'local' && !(req.method === 'POST' && apiPath(req.originalUrl) === '/auth/logout')
+      && (await this.sessions.localBlocked(user.id, true))) {
+      throw problems.unauthenticated('The session has ended. Sign in again.');
+    }
     const state = await this.states.get(user.id, user.email, user.status);
     req.auth = { session, user, state, ip: req.ip ?? null, live };
+    await this.globalRate(user.id, req.ip ?? null);
 
-    // Guest account (migration 0872): it stops at its end date or when an admin ends it, and it only reads (see guest-routes.ts).
-    if (state.guest) {
-      if (state.guest.ended || state.guest.expiresAt.getTime() <= Date.now()) throw problems.unauthenticated('The guest access has ended.');
-      if (!guestMayCall(req.method, apiPath(req.originalUrl))) {
-        throw new ProblemException(403, 'guest_read_only', { detail: 'A guest account can only view the pages shared with it.' });
-      }
-    }
+    this.guestGate(req, state);
 
     await this.trialGate(req, user.id, state.isAdmin);
     if (!incompleteOk) {
@@ -84,6 +110,14 @@ export class SessionGuard implements CanActivate {
       }
     }
     return true;
+  }
+  /** Guest account (migration 0872): stops at its end date or when an admin ends it, and only reads (guest-routes.ts). Applies to session and API-token callers alike (TEST2-20261218-06). */
+  private guestGate(req: Request, state: Awaited<ReturnType<UserStateService['get']>>): void {
+    if (!state.guest) return;
+    if (state.guest.ended || state.guest.expiresAt.getTime() <= Date.now()) throw problems.unauthenticated('The guest access has ended.');
+    if (!guestMayCall(req.method, apiPath(req.originalUrl))) {
+      throw new ProblemException(403, 'guest_read_only', { detail: 'A guest account can only view the pages shared with it.' });
+    }
   }
   /**
    * 10860: an expired trial is enforced, not only stored. read_only refuses every write except sign-out,
@@ -109,15 +143,19 @@ export class SessionGuard implements CanActivate {
    */
   private async canActivateWithToken(req: Request, secret: string, incompleteOk: boolean): Promise<boolean> {
     const id = await this.apiTokens.identify(secret);
-    if (!id) throw problems.unauthenticated('The API token is not valid.');
+    // ARCH46-25: an unknown token counts against the general per-address window too.
+    if (!id) { await this.globalRate(null, req.ip ?? null); throw problems.unauthenticated('The API token is not valid.'); }
     const wait = await this.limiter.hit(`api-token:${id.id}`, TOKEN_PER_MINUTE);
     if (wait) throw problems.rateLimited(wait);
     if (!tokenMayCall(id.scopes, req.method, apiPath(req.originalUrl))) {
       throw new ProblemException(403, 'action_forbidden', { detail: 'This API token may only read the data of its scopes.' });
     }
+    await this.globalRate(id.userId, req.ip ?? null);
     const owner = await this.sessions.loadUser(id.userId);
     if (!owner || owner.status !== 'active') throw problems.unauthenticated('The API token is not valid.');
     const state = await this.states.get(owner.id, owner.email, owner.status);
+    // A token minted before the account became a guest must not keep working on its scopes.
+    this.guestGate(req, state);
     await this.trialGate(req, owner.id, state.isAdmin);
     if (state.mustChange && !incompleteOk) throw new ProblemException(403, 'password_change_required', { detail: 'The owner of this token must change the password first.' });
     if (state.pending && !incompleteOk) throw new ProblemException(403, 'pending_assignment', { detail: 'The owner of this token is waiting for an assignment by an administrator.' });

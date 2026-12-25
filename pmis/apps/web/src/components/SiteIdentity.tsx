@@ -10,6 +10,7 @@ import { ApiError } from '@/api/client';
 import { hasGrant, isAdmin } from '@/lib/perm';
 import { taskErrorMessage } from '@/lib/taskErrors';
 import { useToast } from './Toast';
+import { Select } from '@/components/ui/Select';
 
 /**
  * Technical decision Q473 (contract 0.14.1): the identity of a site (English and Arabic name, address, coordinates, region, cluster) is never edited directly. "Propose a change"
@@ -72,8 +73,8 @@ export function SiteIdentity({ site }: { site: SiteDetail }) {
   const field = (k: 'name' | 'name_ar' | 'address' | 'latitude' | 'longitude' | 'cluster_code', label: string, extra: { dir?: 'rtl'; inputMode?: 'decimal'; path?: string } = {}) => (
     <label className="flex flex-col gap-1 text-sm" key={k}>
       <span className="text-mute">{label}</span>
-      <input className="input" data-testid={`site-identity-${k}`} value={form![k]} dir={extra.dir} inputMode={extra.inputMode} onChange={(e) => set(k, e.target.value)} aria-invalid={!!err(extra.path ?? k)} />
-      {errText(extra.path ?? k) && <span className="text-xs text-lateInk" role="alert" data-testid={`site-identity-error-${extra.path ?? k}`}>{errText(extra.path ?? k)}</span>}
+      <input className="input" data-testid={`site-identity-${k}`} value={form![k]} dir={extra.dir} inputMode={extra.inputMode} onChange={(e) => set(k, e.target.value)} aria-invalid={!!err(extra.path ?? k)} aria-describedby={err(extra.path ?? k) ? `site-identity-error-${extra.path ?? k}` : undefined} />
+      {errText(extra.path ?? k) && <span className="text-xs text-lateInk" role="alert" id={`site-identity-error-${extra.path ?? k}`} data-testid={`site-identity-error-${extra.path ?? k}`}>{errText(extra.path ?? k)}</span>}
     </label>
   );
 
@@ -101,10 +102,10 @@ export function SiteIdentity({ site }: { site: SiteDetail }) {
             {admin && (
               <label className="flex flex-col gap-1 text-sm">
                 <span className="text-mute">{t('siteIdentity.region')}</span>
-                <select className="input" data-testid="site-identity-region_id" value={form.region_id} onChange={(e) => set('region_id', e.target.value)}>
+                <Select className="input" data-testid="site-identity-region_id" value={form.region_id} aria-invalid={!!err('region_id')} aria-describedby={err('region_id') ? 'site-identity-error-region_id' : undefined} onChange={(e) => set('region_id', e.target.value)}>
                   {(regions.data ?? []).map((r) => <option key={r.id} value={r.id}>{regionName(r.id)}</option>)}
-                </select>
-                {errText('region_id') && <span className="text-xs text-lateInk" role="alert" data-testid="site-identity-error-region_id">{errText('region_id')}</span>}
+                </Select>
+                {errText('region_id') && <span className="text-xs text-lateInk" role="alert" id="site-identity-error-region_id" data-testid="site-identity-error-region_id">{errText('region_id')}</span>}
               </label>
             )}
             {admin && field('cluster_code', t('siteIdentity.cluster'))}
@@ -112,7 +113,7 @@ export function SiteIdentity({ site }: { site: SiteDetail }) {
           {admin && form.region_id !== cur.region_id && (
             <p className="text-mute" data-testid="site-identity-move">{t('siteIdentity.move', { from: regionName(site.region_id), to: regionName(Number(form.region_id)) })}</p>
           )}
-          {err('site_code') && <p className="text-lateInk" role="alert">{errText('site_code')}</p>}
+          {err('site_code') && <p className="text-lateInk" role="alert" id="site-identity-error-site_code">{errText('site_code')}</p>}
           {other.length > 0 && <ul className="text-xs text-lateInk" role="alert" data-testid="site-identity-errors">{other.map((e, i) => <li key={i}>{e.path}: {t(`siteIdentity.err.${e.code}`, { defaultValue: t('siteIdentity.err.invalid') })}</li>)}</ul>}
           <div className="flex flex-wrap items-center gap-2">
             <input className="input min-w-[16rem] flex-1" aria-label={t('siteIdentity.reason')} placeholder={t('siteIdentity.reason')} data-testid="site-identity-reason" value={form.reason}

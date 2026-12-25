@@ -5,6 +5,7 @@ import { useRecycleBinDocuments, useRecycleBinSites, useRestoreFile, useRecycleB
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { Select } from '@/components/ui/Select';
 
 /**
  * Settings > Registers > Recycle bin (contract 0.15.98, System Admin only). The register records that were voided and can still be restored inside the
@@ -33,13 +34,14 @@ export function RecycleBinScreen() {
       <p className="text-sm text-mute">{t('recycleBin.note', { days: d.retention_days })}</p>
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <label className="flex items-center gap-1">{t('recycleBin.register')}
-          <select className="input" value={reg} onChange={(e) => setReg(e.target.value)} data-testid="rb-register"><option value="">{t('recycleBin.all')}</option>{regs.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>
+          <Select className="input" value={reg} onChange={(e) => setReg(e.target.value)} data-testid="rb-register"><option value="">{t('recycleBin.all')}</option>{regs.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</Select>
         </label>
         <input className="input" placeholder={t('recycleBin.search')} value={text} onChange={(e) => setText(e.target.value)} data-testid="rb-search" />
         <button type="button" className="btn ms-auto" onClick={() => setEditDays(String(d.retention_days))} data-testid="rb-edit-retention">{t('recycleBin.edit_retention')}</button>
       </div>
       {items.length === 0 ? <p className="text-sm text-mute" data-testid="rb-none">{t('recycleBin.none')}</p> : (
         <table className="w-full text-sm" data-testid="rb-table">
+          <caption className="sr-only">{t('recycleBin.title')}</caption>
           <thead><tr className="text-mute"><th className="text-start">{t('recycleBin.record')}</th><th className="text-start">{t('recycleBin.voided')}</th><th className="text-start">{t('recycleBin.reason')}</th><th className="text-start">{t('recycleBin.until')}</th><th /></tr></thead>
           <tbody>
             {items.map((i) => (
@@ -92,6 +94,7 @@ function Documents() {
       <p className="text-xs text-mute">{t('recycleBin.docs_note', { days: q.data.retention_days })}</p>
       {items.length === 0 ? <p className="text-sm text-mute" data-testid="rb-docs-none">{t('recycleBin.docs_none')}</p> : (
         <table className="w-full text-sm" data-testid="rb-docs-table">
+          <caption className="sr-only">{t('recycleBin.docs_title')}</caption>
           <thead><tr className="text-mute"><th className="text-start">{t('recycleBin.docs_file')}</th><th className="text-start">{t('recycleBin.docs_type')}</th><th className="text-start">{t('recycleBin.docs_site')}</th><th className="text-start">{t('recycleBin.docs_withdrawn')}</th><th className="text-start">{t('recycleBin.docs_until')}</th><th /></tr></thead>
           <tbody>
             {items.map((i) => (
@@ -129,6 +132,7 @@ function MergedSites() {
       <p className="text-xs text-mute">{t('recycleBin.sites_note', { days: q.data.retention_days })}</p>
       {items.length === 0 ? <p className="text-sm text-mute" data-testid="rb-sites-none">{t('recycleBin.sites_none')}</p> : (
         <table className="w-full text-sm" data-testid="rb-sites-table">
+          <caption className="sr-only">{t('recycleBin.sites_title')}</caption>
           <thead><tr className="text-mute"><th className="text-start">{t('recycleBin.sites_merged')}</th><th className="text-start">{t('recycleBin.sites_kept')}</th><th className="text-start">{t('recycleBin.sites_when')}</th></tr></thead>
           <tbody>
             {items.map((i) => (

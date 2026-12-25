@@ -1,4 +1,4 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client";
 import { ProblemException } from "../common/problem";
 import { z } from "zod";
@@ -16,19 +16,22 @@ import { runEvalCases } from "./ai-eval";
 import {
   AI_GOVERNANCE_DEFAULTS, activePrompt, candidateFingerprint, citationFreshness, detectLanguage,
   evalByCategory, evalGate, feedbackEvalCandidates, feedbackSummary, knowledgeRefusal, knowledgeStatus,
-  automationDecision, capabilityRefusal, normalizeGovernance, promptDiff, registryRefusal, retrievedContentRefusal, routingDecision, traceFor, usageAnalytics,
+  automationDecision, capabilityRefusal, externalPartyRefusal, normalizeGovernance, promptDiff, registryRefusal, retrievedContentRefusal, routingDecision, traceFor, usageAnalytics,
   validateGovernance, type AiGovernance, type AiSensitivity, type AiTrace,
 } from "./ai-governance";
 import {
-  buildCitation, normalizePlatform, platformGate, redactPii, sanitizeModelOutput, verifyNumericClaims,
+  buildCitation, circuitBreakerDecision, normalizePlatform, platformGate, redactPii, sanitizeModelOutput, verifyNumericClaims,
   type AiPlatformSettings,
 } from "./ai-platform";
-import { aiCostMeter, aiPlatformCallerContext, estimateCallCost } from "./ai-platform-context";
+import { aiCostSpentThisMonth, aiCostSpentToday, aiPlatformCallerContext, hardCostRefusal, settledCallCost, worstCaseCallEstimate } from "./ai-platform-context";
+import { SyslogService } from "../db/syslog.service";
 import { visualSettingsBody } from "./ai-visual";
+import { AiRegistry81Service } from "./ai-registry81.service";
+import { candidateGate81 } from "./ai-registry81.rules";
 
 // One feature list for the whole AI system (union of the ask, memory/semantic and report carriers):
 // every switch lives in ai.config.features, off by default, and no carrier's save may drop another's.
-const FEATURES = ["draft_text", "summarize", "nl_search", "data_quality", "doc_reading", "ask", "ask_memory", "semantic_index", "visual_inspection", "report_summary", "report_anomaly", "report_variance", "report_nl_query"] as const;
+const FEATURES = ["draft_text", "summarize", "nl_search", "data_quality", "doc_reading", "doc_pdf", "ask", "ask_memory", "semantic_index", "visual_inspection", "report_summary", "report_anomaly", "report_variance", "report_nl_query"] as const;
 
 /** The AI Ask settings defaults (9937): today's behaviour until an admin changes them in Settings > AI. */
 const AI_ASK_DEFAULTS = {
@@ -145,7 +148,7 @@ const configBody = z.object({
       sensitive_local_only: z.boolean(),
       rules: z.array(z.object({
         id: z.string().min(1).max(80), feature: z.string().min(1).max(60),
-        language: z.enum(["any", "ar", "en"]), sensitivity: z.enum(["any", "public", "internal", "sensitive"]),
+        language: z.enum(["any", "ar", "en"]), sensitivity: z.enum(["any", "public", "internal", "sensitive", "restricted"]),
         prefer: z.enum(["configured", "local", "external"]),
         fallback_chain: z.array(z.enum(["local", "external"])).max(2),
         max_cost_per_1k: z.number().min(0).max(1000), max_latency_ms: z.number().int().min(0).max(600000),
@@ -155,6 +158,10 @@ const configBody = z.object({
       enabled: z.boolean(), enforced: z.boolean(),
       switches: z.record(z.enum(["qc", "automation", "operations_manager", "contracts", "meetings", "images", "scheduling", "finance", "training", "monitoring", "writing"]),
         z.object({ enabled: z.boolean(), approval: z.enum(["human", "maker_checker"]),
+          // Capability Registry flags (decision 551); optional so older payloads still save,
+          // normalizeGovernance fills read/review/draft=true and can_execute=false.
+          can_read: z.boolean().optional(), can_review: z.boolean().optional(),
+          can_draft: z.boolean().optional(), can_execute: z.boolean().optional(),
           allow_auto_publish: z.boolean(), allow_delete: z.boolean(), allow_financial_approval: z.boolean() }).strict()),
     }).strict(),
     automation: z.object({ enabled: z.boolean(), mode: z.enum(["simulate", "approve_each", "auto_limited"]),
@@ -216,11 +223,15 @@ export interface AiState extends Record<string, unknown> {
  */
 @Injectable()
 export class AiService {
+  /** Item 138 circuit breaker state per provider kind (gateway-local). */
+  private readonly breaker = new Map<string, { failures: number; opened_at: number | null }>();
   constructor(
     private readonly db: DbService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly access: AccessService,
     private readonly stepUp: StepUpService,
+    private readonly syslog: SyslogService,
+    @Optional() private readonly registry81?: AiRegistry81Service,
   ) {}
 
   private async one<T>(sql: Prisma.Sql): Promise<T> {
@@ -240,7 +251,7 @@ export class AiService {
   }
 
   async set(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<AiState> {
-    // A stored/older governance object missing the newer fields reads the off-by-default defaults;
+    // A stored/older governance object missing the newer fields reads the default-on defaults (ARCH46-32);
     // an unknown section or field is still refused, never silently dropped.
     let input = raw;
     if (raw && typeof raw === "object" && (raw as { governance?: unknown }).governance) {
@@ -282,9 +293,20 @@ export class AiService {
       const before = candidateFingerprint({ provider: cur.provider, local_model: cur.providers.local.default_model, external_model: cur.providers.external.default_model, prompt_version: curGov.versioning.prompt_version, agent_version: curGov.versioning.agent_version });
       const after = candidateFingerprint({ provider: body.provider, local_model: body.providers.local.default_model, external_model: body.providers.external.default_model, prompt_version: governance.versioning.prompt_version, agent_version: governance.versioning.agent_version });
       if (before !== after) {
-        const latest = await this.one<{ gate: string } | null>(Prisma.sql`SELECT ai_eval_latest(${after}::text) AS r`);
+        const latest = await this.one<{ gate: string; total?: number; passed?: number; pass_rate?: number;
+          by_category?: { category: string; total: number; passed: number; pass_rate: number }[] } | null>(
+          Prisma.sql`SELECT ai_eval_latest(${after}::text) AS r`);
         if (!latest || latest.gate !== "pass")
           throw new ProblemException(422, "validation_failed", { detail: "Evaluation gate: run the golden sets against this candidate (POST /settings/ai/eval with candidate) and pass before activating a model/prompt/provider change." });
+        // Item 81: while the layer is on, the candidate run must also clear
+        // the overall + per-category thresholds (citations/refusal/RLS/masking).
+        if (this.registry81) {
+          const refusal = candidateGate81(await this.registry81.settings(), {
+            gate: latest.gate, total: latest.total ?? 0, passed: latest.passed ?? 0,
+            pass_rate: Number(latest.pass_rate ?? 0), by_category: latest.by_category ?? [],
+          });
+          if (refusal) throw new ProblemException(422, "validation_failed", { detail: `Evaluation gate (item 81): ${refusal}.` });
+        }
       }
     }
     const providers = {
@@ -340,6 +362,9 @@ export class AiService {
     const model = providerModel(p);
     if (!p?.endpoint_url || !model) throw problems.validation([{ path: `/providers/${b.provider}`, code: "invalid", message: "Save an endpoint and a default model first." }]);
     if (b.provider === "external" && !cfg.external_allowed) throw problems.validation([{ path: "/external_allowed", code: "invalid", message: "The external provider is locked (external_allowed is off)." }]);
+    // The hard daily cost cap binds the connection ping too (99987): a configured cap is never
+    // bypassed by testing, and an external ping with a cap but no price is refused like any call.
+    await this.hardCostGate(await this.platformSettings(), await this.governanceSettings(), b.provider, model, 64, 64);
     const started = Date.now();
     await callModel(b.provider, p, model, keys[b.provider], "Reply with the single word: OK");
     return { ok: true, provider: b.provider, style: aiProviderStyle(p.endpoint_url), model, ms: Date.now() - started };
@@ -357,11 +382,93 @@ export class AiService {
       const cfg = await this.one<{ platform?: unknown } | null>(Prisma.sql`SELECT ai_reader_cfg() AS r`);
       return normalizePlatform(cfg?.platform);
     } catch {
-      return normalizePlatform(undefined);
+      // Fail-closed: an unreadable platform config refuses every provider
+      // (deterministic fallback only), never the inert cloud-allowed default.
+      return normalizePlatform({ privacy_mode: "disabled" });
     }
   }
 
-  /** The governance settings in force (9937), read on every call; all off by default. */
+  /** Per-1k price for one provider/model: the registry entry when priced, else the platform estimate. */
+  private costPer1k(gov: AiGovernance, platform: AiPlatformSettings, kind: AiProviderKind, model: string): number {
+    const entry = gov.registry.entries.find((e) => e.provider === kind && e.model.toLowerCase() === model.toLowerCase());
+    return entry && (entry.input_cost_per_1k + entry.output_cost_per_1k) > 0
+      ? entry.input_cost_per_1k + entry.output_cost_per_1k : platform.limits.estimated_cost_per_1k_tokens;
+  }
+
+  /**
+   * The hard daily cost cap (99987), checked before a model call starts against the durable
+   * ai_calls cost ledger (never an in-process counter): spend + this call's estimate (request
+   * bytes + the response allowance) may not pass limits.max_cost_per_day. An external call with
+   * a cap set but no price configured is refused, because the cap could not be enforced.
+   * Returns the estimate, or 0 while no cap is configured.
+   */
+  private async hardCostGate(platform: AiPlatformSettings, gov: AiGovernance, kind: AiProviderKind, model: string,
+    requestBytes: number, responseAllowanceBytes: number): Promise<number> {
+    return this.hardCostGateAll(platform, gov, [{ kind, model }], requestBytes, responseAllowanceBytes);
+  }
+
+  /**
+   * The same hard cap over every provider a call may actually reach, fallback included: an
+   * external fallback with a cap set but no price is refused before the first attempt (never
+   * discovered after the local attempt fails), and the estimate prices the worst case --
+   * the request sent per attempt at the dearest reachable provider.
+   */
+  private async hardCostGateAll(platform: AiPlatformSettings, gov: AiGovernance,
+    attempts: { kind: AiProviderKind; model: string }[],
+    requestBytes: number, responseAllowanceBytes: number): Promise<number> {
+    const limit = platform.limits.max_cost_per_day;
+    const monthLimit = platform.limits.max_cost_per_month;
+    if ((limit <= 0 && monthLimit <= 0) || !attempts.length) return 0;
+    const prices = attempts.map((a) => this.costPer1k(gov, platform, a.kind, a.model));
+    if (attempts.some((a, i) => a.kind === "external" && prices[i]! <= 0))
+      throw new ProblemException(403, "action_forbidden", { detail: "AI cost hard cap is set but no cost price is configured for the external model (registry entry or estimated cost per 1k tokens); the call is refused because the cap cannot be enforced." });
+    const estimate = worstCaseCallEstimate(requestBytes, responseAllowanceBytes, prices);
+    // ARCH46-25: daily and monthly caps, each removable (0) and raisable in Settings > AI;
+    // crossing either refuses before the call, with an alert/audit row in the System Log.
+    const periods = [
+      { period: "daily" as const, limit, spent: limit > 0 ? (await aiCostSpentToday(this.db)).spent : 0 },
+      { period: "monthly" as const, limit: monthLimit, spent: monthLimit > 0 ? (await aiCostSpentThisMonth(this.db)).spent : 0 },
+    ];
+    for (const c of periods) {
+      const refused = hardCostRefusal(c.spent, estimate, c.limit, c.period);
+      if (refused) {
+        await this.syslog.write("warn", "ai_cost_cap_reached", { period: c.period, spent: c.spent, estimate, limit: c.limit });
+        throw new ProblemException(429, "rate_limited", { detail: refused, commit: true });
+      }
+      if (c.limit > 0 && c.spent + estimate >= (c.limit * platform.limits.alert_at_pct) / 100)
+        await this.syslog.write("warn", "ai_cost_cap_alert", { period: c.period, spent: c.spent, estimate, limit: c.limit, alert_at_pct: platform.limits.alert_at_pct });
+    }
+    return estimate;
+  }
+
+  /** PLAN14-10 pre-flight: once the durable daily cost cap is already spent, an AI-door question is
+   * refused before any record is read or any model call starts; the exact estimate still binds at
+   * call time in hardCostGateAll. No cap configured (0) never blocks here. */
+  async assertCostHeadroom(): Promise<void> {
+    const platform = await this.platformSettings();
+    const limit = platform.limits.max_cost_per_day;
+    const monthLimit = platform.limits.max_cost_per_month;
+    // ARCH46-25: alert/audit on the pre-flight refusal too, same System Log event the
+    // call-time gate writes, whichever door (AI, Ask, Connect) asked first. commit:true
+    // so the audit row survives the refused request's rollback.
+    const dailySpent = limit > 0 ? (await aiCostSpentToday(this.db)).spent : 0;
+    if (limit > 0 && dailySpent >= limit) {
+      await this.syslog.write("warn", "ai_cost_cap_reached", { period: "daily", spent: dailySpent, limit, preflight: true });
+      throw new ProblemException(429, "rate_limited", { detail: "AI daily cost hard cap is reached; the question was not read or run.", commit: true });
+    }
+    const monthSpent = monthLimit > 0 ? (await aiCostSpentThisMonth(this.db)).spent : 0;
+    if (monthLimit > 0 && monthSpent >= monthLimit) {
+      await this.syslog.write("warn", "ai_cost_cap_reached", { period: "monthly", spent: monthSpent, limit: monthLimit, preflight: true });
+      throw new ProblemException(429, "rate_limited", { detail: "AI monthly cost hard cap is reached; the question was not read or run.", commit: true });
+    }
+  }
+
+  /** Stamps the settled estimated cost on the call's audit row (the durable ledger, 99987). */
+  private async recordCallCost(callId: string, cost: number): Promise<void> {
+    if (cost > 0) await this.db.tx.$executeRaw(Prisma.sql`SELECT public.ai_call_cost_set(${callId}::uuid, ${cost}::numeric)`);
+  }
+
+  /** The governance settings in force (9937), read on every call; on by default (ARCH46-32), an admin can switch a section off. */
   async governanceSettings(): Promise<AiGovernance> {
     const cfg = await this.one<{ governance?: unknown }>(Prisma.sql`SELECT ai_cfg() AS r`);
     return normalizeGovernance(cfg.governance);
@@ -419,7 +526,7 @@ export class AiService {
   async routingSimulate(raw: unknown) {
     const b = parse(z.object({
       feature: z.enum(FEATURES), language: z.enum(["ar", "en"]).optional(),
-      sensitivity: z.enum(["public", "internal", "sensitive"]).optional(), prompt: z.string().max(4000).optional(),
+      sensitivity: z.enum(["public", "internal", "sensitive", "restricted"]).optional(), prompt: z.string().max(4000).optional(),
     }).strict(), raw);
     await this.access.requireAdmin("ai", "edit");
     const { cfg } = await this.connection();
@@ -492,11 +599,21 @@ export class AiService {
       review,
       results: results.map((r) => ({ id: r.id, category: r.category ?? "custom", pass: r.pass, failures: r.failures, call_id: r.call_id ?? null })),
     })}::jsonb) AS r`);
+    // Item 81: thresholds + regression vs the previous run of the same set;
+    // a regression emits ai.eval_regressed and names the rollback prompt
+    // version. Inert (null) while the flag is OFF.
+    const verdict81 = this.registry81 ? await this.registry81.evalAfterRun({
+      run_id: run.id, set_id: set?.id ?? null,
+      summary: { total: gate.total, passed: gate.passed, pass_rate: gate.pass_rate,
+                 by_category: evalByCategory(results) },
+      prompt_versions: gov.versioning.prompt_versions,
+    }) : null;
     if (gov.evaluation.block_on_fail && gate.gate === "fail" && !gate.borderline)
       throw new ProblemException(422, "validation_failed", { detail: `Evaluation gate failed: pass rate ${gate.pass_rate} is below ${gate.min_pass_rate}. Run ${run.id} recorded.` });
     return {
       ...gate, run_id: run.id, fingerprint, set_id: set?.id ?? null, set_version: set?.version ?? null,
       by_category: evalByCategory(results), review_queued: run.reviews,
+      ...(verdict81 ? { registry81: verdict81 } : {}),
       results: results.map((r) => ({ id: r.id, category: r.category ?? "custom", pass: r.pass, failures: r.failures, call_id: r.call_id ?? null })),
     };
   }
@@ -551,11 +668,24 @@ export class AiService {
     const token = decryptSecret(this.encKey(), "ai_write_keys", enc[0].r).toString("utf8");
     const clean = redactText(prompt, cfg.redact ?? []);
     const order: AiProviderKind[] = cfg.fallback ? [cfg.provider, cfg.provider === "local" ? "external" : "local"] : [cfg.provider];
+    // The hard daily cost cap binds the write draft too, over every provider it may reach
+    // (fallback included); the proposal row stays its audit, so no ai_calls row is stamped.
+    const gov = normalizeGovernance((cfg as { governance?: unknown }).governance);
+    await this.hardCostGateAll(await this.platformSettings(), gov,
+      order.filter((kind) => cfg.providers[kind]?.endpoint_url && providerModel(cfg.providers[kind])
+        && !registryRefusal(gov, providerModel(cfg.providers[kind]), kind)
+        && (kind !== "external" || cfg.external_allowed))
+        .map((kind) => ({ kind, model: providerModel(cfg.providers[kind]) })),
+      Buffer.byteLength(clean), 32000);
     let lastCode = "error";
     for (const kind of order) {
       const p = cfg.providers[kind];
       const model = providerModel(p);
       if (!p?.endpoint_url || !model) { lastCode = `${kind}: not configured`; continue; }
+      // The model registry binds the write draft like a feature call: a blocked or
+      // unapproved model never drafts, fallback included.
+      const refused = registryRefusal(gov, model, kind);
+      if (refused) { lastCode = refused.slice(0, 60); continue; }
       if (kind === "external" && !cfg.external_allowed) { lastCode = "external locked"; continue; }
       const endpointError = await checkAiEndpoint(kind, p.endpoint_url);
       if (endpointError) { lastCode = `${kind}: endpoint ${endpointError}`.slice(0, 60); continue; }
@@ -574,28 +704,71 @@ export class AiService {
    * semantic_index like any feature call (byte counts, status, prompt text only with keep_text on). No streaming; the
    * reply is one vector. Throws a 502 like runFeature when no provider answers.
    */
-  async runEmbeddings(text: string): Promise<number[]> {
+  /** Item 131: external parties are refused at the one AI gateway entry,
+   * before provider keys are read, cost is counted or any model runs.
+   * Fail-closed: an unresolvable caller context refuses, never passes. */
+  private async assertInternalCaller(): Promise<{ roles?: string[] }> {
+    const caller = await aiPlatformCallerContext(this.db).catch(() => null);
+    if (!caller) throw new ProblemException(403, "action_forbidden", { detail: "AI/Ask is internal only; the caller could not be verified." });
+    const refused = externalPartyRefusal({ roles: caller.roles });
+    if (refused) throw new ProblemException(403, "action_forbidden", { detail: refused });
+    return caller;
+  }
+
+  async runEmbeddings(text: string, opts: { portfolio_id?: string | null } = {}): Promise<number[]> {
+    await this.assertInternalCaller();
     const { cfg, keys } = await this.connection();
     const clean = redactText(text, cfg.redact ?? []);
     const primary = cfg.provider;
     const order: AiProviderKind[] = cfg.fallback ? [primary, primary === "local" ? "external" : "local"] : [primary];
+    const platform = await this.platformSettings();
+    const gov = normalizeGovernance((cfg as { governance?: unknown }).governance);
+    await this.hardCostGateAll(platform, gov,
+      order.filter((kind) => cfg.providers[kind]?.endpoint_url && cfg.providers[kind]?.embeddings_model
+        && (kind !== "external" || cfg.external_allowed))
+        .map((kind) => ({ kind, model: cfg.providers[kind].embeddings_model ?? "" })),
+      Buffer.byteLength(clean), 0);
     const callId = await this.one<string>(Prisma.sql`SELECT ai_call_begin('semantic_index'::text, ${primary}::text, ${cfg.providers[primary].embeddings_model || ""}::text, ${Buffer.byteLength(clean)}::int, ${clean}::text) AS r`);
+    // Item 131: every AI call audit carries its portfolio scope (null while
+    // unscoped) and the hard can_execute=false.
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_trace(${callId}::uuid, ${JSON.stringify({ portfolio_id: opts.portfolio_id ?? null, can_execute: false })}::jsonb)`);
     let lastCode = "error";
+    const attemptPrices: number[] = [];
+    let lastKind: AiProviderKind = primary;
+    let lastModel = cfg.providers[primary].embeddings_model || "";
     for (const kind of order) {
       const p = cfg.providers[kind];
       const model = p?.embeddings_model ?? "";
       if (!p?.endpoint_url || !model) { lastCode = `${kind}: not configured`; continue; }
       if (kind === "external" && !cfg.external_allowed) { lastCode = "external locked"; continue; }
+      attemptPrices.push(this.costPer1k(gov, platform, kind, model));
+      lastKind = kind;
+      lastModel = model;
       try {
         const reply = await callEmbeddings(kind, p, model, keys[kind], clean);
         await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${kind}::text, ${model}::text, 'ok'::text, ${reply.responseBytes}::int, ${null}::text, ${null}::text)`);
+        await this.recordCallCost(callId, settledCallCost(Buffer.byteLength(clean), reply.responseBytes, attemptPrices));
         return reply.vector;
       } catch (e) {
         lastCode = e instanceof Error ? e.message.slice(0, 60) : "error";
       }
     }
     await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${null}::text, ${null}::text, 'error'::text, ${0}::int, ${lastCode}::text, ${null}::text)`);
+    await this.recordCallCost(callId, settledCallCost(Buffer.byteLength(clean), 0, attemptPrices.length ? attemptPrices : [this.costPer1k(gov, platform, lastKind, lastModel)]));
     throw new ProblemException(502, 'internal_error', { detail: `The embeddings model could not be reached (${lastCode}).` });
+  }
+
+  /**
+   * The cheap door check before any heavy work (a PDF is parsed only after it): the same refusals as ai_call_begin, which stays the
+   * authority and checks again when the call is audited. doc_pdf needs doc_reading on as well. Throws the door's problem on a refusal.
+   */
+  async assertFeatureOn(feature: AiFeature): Promise<void> {
+    const cfg = await this.one<AiConfig>(Prisma.sql`SELECT ai_cfg() AS r`);
+    if (cfg.access === "off") throw problems.forbidden("action_forbidden", "AI is switched off.");
+    const on = (f: string) => cfg.features?.[f] === true;
+    if (!on(feature) || (feature === "doc_pdf" && !on("doc_reading"))) throw problems.forbidden("action_forbidden", "This AI feature is switched off.");
+    const can = await this.one<boolean>(Prisma.sql`SELECT app_has_permission(app_actor(), 'ai', 'view') AS r`);
+    if (!can) throw problems.forbidden("action_forbidden", "No right to use AI features.");
   }
 
   /**
@@ -607,25 +780,36 @@ export class AiService {
    */
   async runFeature(
     feature: AiFeature, prompt: string, images: { mime: string; data_base64: string }[] = [], sourceKinds: string[] = [],
-    opts: { language?: "ar" | "en"; sensitivity?: AiSensitivity; forceProvider?: AiProviderKind; forceModel?: string; model?: string; cited_values?: number[]; allowExternal?: boolean } = {},
+    opts: { language?: "ar" | "en"; sensitivity?: AiSensitivity; forceProvider?: AiProviderKind; forceModel?: string; model?: string; cited_values?: number[]; allowExternal?: boolean; portfolio_id?: string | null } = {},
   ): Promise<{
     id: string; text: string; trace: AiTrace | null;
     routing: { order: AiProviderKind[]; reason: string; rule_id: string | null; provider_used: AiProviderKind };
     prompt_version: string | null; agent_version: string | null;
     knowledge: ReturnType<typeof citationFreshness>[];
   }> {
+    // Item 131 first: external isolation before keys, cost or model.
+    const caller = await this.assertInternalCaller();
+    // The model gate as a typed 403 before keys are read: AI mode off, the
+    // feature switch off, or no ai view. ai_call_begin stays the authority
+    // and checks again; this early typed refusal is what lets the one Ask
+    // engine answer deterministically instead of surfacing a raw DB error
+    // while AI is switched off.
+    // (Only for a registered feature switch: an unregistered internal
+    // feature name keeps ai_call_begin as its sole authority.)
+    if ((FEATURES as readonly string[]).includes(feature)) await this.assertFeatureOn(feature);
     const { cfg, keys } = await this.connection();
     const gov = normalizeGovernance((cfg as { governance?: unknown }).governance);
     // AI platform pre-flight (AI-01/SYS-07/SEC): hierarchy, kill switch, classification/egress,
     // secret block and tool contract before any model call; inert while the platform is off.
     const platform = await this.platformSettings();
     const sensitivity0: AiSensitivity = opts.sensitivity ?? "internal";
-    const caller = platform.enabled ? await aiPlatformCallerContext(this.db) : {};
+    const spentToday = platform.limits.max_cost_per_day > 0 ? (await aiCostSpentToday(this.db)).spent : 0;
+    const spentMonth = platform.limits.max_cost_per_month > 0 ? (await aiCostSpentThisMonth(this.db)).spent : 0;
     const gate = platformGate(platform, {
-      ...caller, spent_today: aiCostMeter.spentToday(),
+      ...caller, spent_today: spentToday, spent_this_month: spentMonth,
       capability: feature, tool: "ai.feature.run", text: prompt,
       provider_kind: opts.forceProvider ?? cfg.provider,
-      classification: sensitivity0 === "sensitive" ? "sensitive" : undefined,
+      classification: sensitivity0 === "restricted" ? "restricted" : sensitivity0 === "sensitive" ? "sensitive" : undefined,
     });
     if (!gate.allowed) throw new ProblemException(403, "action_forbidden", { detail: gate.reason ?? "AI platform gate refused the call." });
     const knowledge = knowledgeRefusal(gov, sourceKinds);
@@ -644,7 +828,7 @@ export class AiService {
         });
     // ISDP-09: a feature may forbid the external provider outright (visual photos); then the
     // external provider is removed from the order before any call, fallback included.
-    const order = opts.allowExternal === false ? decision.order.filter((k) => k !== "external") : decision.order;
+    const order = (opts.allowExternal === false || platform.privacy_mode === "local_only") ? decision.order.filter((k) => k !== "external") : decision.order;
     if (!order.length) throw new ProblemException(403, "action_forbidden", { detail: "The external provider is not allowed for this feature and no local provider is in the routing order." });
     // The active system-prompt version (8404) prefixes the call while versioning is on; rollback is
     // activating an approved earlier version in Settings > AI, audited with the configuration.
@@ -654,11 +838,23 @@ export class AiService {
     const imageBytes = images.reduce((n, im) => n + im.data_base64.length, 0);
     const beginKind = order.find((k) => k !== "external" || cfg.external_allowed) ?? order[0]!;
     const beginModel = opts.forceProvider === beginKind && opts.forceModel ? opts.forceModel : opts.model && (beginKind === cfg.provider || opts.allowExternal === false) ? opts.model : providerModel(cfg.providers[beginKind]);
+    const responseAllowance = feature === "ask" ? Number((cfg as { ask?: { max_answer_chars?: number } }).ask?.max_answer_chars ?? 8000) : 32000;
+    const modelFor = (kind: AiProviderKind) => opts.forceProvider === kind && opts.forceModel ? opts.forceModel
+      : opts.model && (kind === cfg.provider || opts.allowExternal === false) ? opts.model : providerModel(cfg.providers[kind]);
+    await this.hardCostGateAll(platform, gov,
+      order.filter((kind) => cfg.providers[kind]?.endpoint_url && modelFor(kind)
+        && !registryRefusal(gov, modelFor(kind), kind)
+        && (kind !== "external" || cfg.external_allowed))
+        .map((kind) => ({ kind, model: modelFor(kind) })),
+      Buffer.byteLength(clean) + imageBytes, responseAllowance);
     const callId = await this.one<string>(Prisma.sql`SELECT ai_call_begin(${feature}::text, ${beginKind}::text, ${beginModel}::text, ${(Buffer.byteLength(clean) + imageBytes)}::int, ${clean}::text) AS r`);
     const trace = traceFor(gov, clean, callId);
     // Every call is stamped with model (ai_calls.model) + prompt/agent version while versioning is
     // on, sampled or not; the routing reason/language/sensitivity ride the same stamp (8404/8407).
     const stamp = {
+      // Item 131: portfolio scope on every AI call audit (null unscoped).
+      portfolio_id: opts.portfolio_id ?? null,
+      can_execute: false,
       trace_id: trace?.trace_id ?? null,
       prompt_version: gov.versioning.enabled ? gov.versioning.prompt_version : trace?.prompt_version ?? null,
       agent_version: gov.versioning.enabled ? gov.versioning.agent_version : trace?.agent_version ?? null,
@@ -666,21 +862,31 @@ export class AiService {
       routing_reason: gov.routing.enabled || opts.forceProvider ? decision.reason : null,
       language, sensitivity,
     };
-    if (trace || gov.versioning.enabled || gov.routing.enabled || opts.forceProvider)
-      await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_trace(${callId}::uuid, ${JSON.stringify(stamp)}::jsonb)`);
+    // Always stamped: the portfolio scope and can_execute=false ride every
+    // ai_calls audit row, sampled or not.
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_trace(${callId}::uuid, ${JSON.stringify(stamp)}::jsonb)`);
     let lastCode = "error";
     let attempted = 0;
+    const attemptPrices: number[] = [];
+    let lastKind: AiProviderKind = beginKind;
+    let lastModel = beginModel;
     for (const kind of order) {
       const p = cfg.providers[kind];
-      const model = opts.forceProvider === kind && opts.forceModel ? opts.forceModel : opts.model && (kind === cfg.provider || opts.allowExternal === false) ? opts.model : providerModel(p);
+      const model = modelFor(kind);
       if (!p?.endpoint_url || !model) { lastCode = `${kind}: not configured`; continue; }
       const refused = registryRefusal(gov, model, kind);
       if (refused) { lastCode = refused.slice(0, 60); continue; }
       if (kind === "external" && !cfg.external_allowed) { lastCode = "external locked"; continue; }
+      const brk = this.breaker.get(kind) ?? { failures: 0, opened_at: null };
+      if (!circuitBreakerDecision(brk, Date.now()).allow) { lastCode = `${kind}: circuit open`; continue; }
       attempted += 1;
+      attemptPrices.push(this.costPer1k(gov, platform, kind, model));
+      lastKind = kind;
+      lastModel = model;
       try {
         const temperature = feature === "ask" ? cfg.ask?.temperature : undefined;
         const reply = await callModel(kind, p, model, keys[kind], clean, { ...(images.length ? { images } : {}), ...(temperature !== undefined ? { temperature } : {}) });
+        this.breaker.set(kind, { failures: 0, opened_at: null });
         if (attempted > 1)
           await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_trace(${callId}::uuid, ${JSON.stringify({ ...stamp, routing_reason: `${decision.reason}; fallback to ${kind} after: ${lastCode}` })}::jsonb)`);
         const answerText = sanitizeModelOutput(platform, reply.text);
@@ -691,14 +897,12 @@ export class AiService {
             buildCitation({ metric: "ai.record_count", value, record_count: value, drilldown: "/ai/records/aggregate" })));
           if (!check.ok) {
             await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${kind}::text, ${model}::text, 'error'::text, ${reply.responseBytes}::int, ${"uncited_number"}::text, ${null}::text)`);
+            await this.recordCallCost(callId, settledCallCost(Buffer.byteLength(clean) + imageBytes, reply.responseBytes, attemptPrices));
             throw new ProblemException(422, "validation_failed", { detail: `Answer blocked: number(s) ${check.uncited.join(", ")} have no citation.` });
           }
         }
         await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${kind}::text, ${model}::text, 'ok'::text, ${reply.responseBytes}::int, ${null}::text, ${answerText}::text)`);
-        const entry = gov.registry.entries.find((e) => e.provider === kind && e.model === model);
-        const per1k = entry && (entry.input_cost_per_1k + entry.output_cost_per_1k) > 0
-          ? entry.input_cost_per_1k + entry.output_cost_per_1k : platform.limits.estimated_cost_per_1k_tokens;
-        aiCostMeter.record(estimateCallCost(Buffer.byteLength(clean) + imageBytes, reply.responseBytes, per1k));
+        await this.recordCallCost(callId, settledCallCost(Buffer.byteLength(clean) + imageBytes, reply.responseBytes, attemptPrices));
         return {
           id: callId, text: answerText, trace,
           routing: { order, reason: decision.reason, rule_id: decision.rule_id, provider_used: kind },
@@ -707,10 +911,14 @@ export class AiService {
         };
       } catch (e) {
         if (e instanceof ProblemException) throw e;
+        const prev = this.breaker.get(kind) ?? { failures: 0, opened_at: null };
+        const failures = prev.failures + 1;
+        this.breaker.set(kind, { failures, opened_at: failures >= 5 ? Date.now() : prev.opened_at });
         lastCode = e instanceof Error ? e.message.slice(0, 60) : "error";
       }
     }
     await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${null}::text, ${null}::text, 'error'::text, ${0}::int, ${lastCode}::text, ${null}::text)`);
+    await this.recordCallCost(callId, settledCallCost(Buffer.byteLength(clean) + imageBytes, 0, attemptPrices.length ? attemptPrices : [this.costPer1k(gov, platform, lastKind, lastModel)]));
     throw new ProblemException(502, 'internal_error', { detail: `The model could not be reached (${lastCode}).` });
   }
 }

@@ -25,7 +25,11 @@ describe('Settings, Matrix coverage', () => {
     expect(screen.getByTestId('mc-row-grid_power-2-L1')).toBeInTheDocument();
     expect(screen.getByTestId('no-grants-badge')).toHaveTextContent('invoices (Invoices)');
     expect(screen.getByTestId('mc-open-matrix')).toHaveAttribute('href', '/admin/matrix');
-    expect(screen.getByTestId('page-matrix-coverage').querySelectorAll('button')).toHaveLength(0);
+    // read only: the only buttons on the page are the gaps-only Radix switch
+    // and the filter comboboxes; nothing that changes data
+    const buttons = [...screen.getByTestId('page-matrix-coverage').querySelectorAll('button')];
+    expect(buttons.filter((b) => b.getAttribute('role') !== 'combobox')).toEqual([screen.getByTestId('mc-gaps-only')]);
+    expect(screen.getByTestId('mc-gaps-only')).toHaveAttribute('role', 'switch');
   });
 
   it('is in Arabic too', async () => {

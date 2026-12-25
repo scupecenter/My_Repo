@@ -1,11 +1,20 @@
 import { createHash, randomUUID } from "node:crypto";
 import { wrapContent, type ContentSource } from "./ai-tool-governance.rules";
+import { externalPartyRefusal } from "../common/ask-contract";
+
+/** Item 131: the one external-party rule lives in the Ask contract (every
+ * door checks it at entry); re-exported here for the AI gateway callers. */
+export { externalPartyRefusal };
 
 /**
  * AI evaluation / governance (ai.config.governance, migration 9937): the genuinely new layer over the
  * existing foundation (local/paid providers, sealed keys, egress lock, DLP redaction and the ai_calls
- * audit already exist and are not duplicated here). Every switch is OFF by default; while a switch is
- * off the behaviour is exactly today's. Pure helpers: the service supplies configuration and rows.
+ * audit already exist and are not duplicated here). ARCH46-32: governance is ON by default in
+ * Settings > AI (evaluation, registry, versioning, analytics, feedback, observability, knowledge,
+ * routing, capability enforcement with human approval, automation in simulate mode); an admin can
+ * turn any section off there, and the same governance, model registry and cost cap govern the AI,
+ * Ask and Connect doors alike, so no door is weaker than another. Pure helpers: the service
+ * supplies configuration and rows.
  *
  * The five additions (Master 8403-8407): (1) evaluation gate over versioned golden sets with a
  * borderline human-review queue and an activation block on model/prompt/provider change;
@@ -18,7 +27,7 @@ import { wrapContent, type ContentSource } from "./ai-tool-governance.rules";
  */
 
 export type AiProviderKindName = "local" | "external";
-export type AiSensitivity = "public" | "internal" | "sensitive";
+export type AiSensitivity = "public" | "internal" | "sensitive" | "restricted";
 type AiEvalCategory = "arabic_telecom" | "citations" | "refusal" | "rls_leak" | "masking" | "custom";
 
 export interface AiGoldenCase {
@@ -42,18 +51,23 @@ interface AiRoutingRule {
   max_cost_per_1k: number; max_latency_ms: number;
 }
 
-/** The AI capability families (AI-04..AI-13): one switch each, all off by default. A capability
+/** The AI capability families (AI-04..AI-13): one switch each, on by default with human approval (ARCH46-32). A capability
  * never deletes, never publishes and never approves money on its own -- those three are not
  * settings an admin can switch on, validateGovernance refuses them outright. */
 const AI_CAPABILITIES = ["qc", "automation", "operations_manager", "contracts", "meetings",
   "images", "scheduling", "finance", "training", "monitoring", "writing"] as const;
 type AiCapability = (typeof AI_CAPABILITIES)[number];
+export type AiCapabilityAction = "can_read" | "can_review" | "can_draft" | "can_execute";
 interface AiCapabilitySwitch {
   enabled: boolean; approval: "human" | "maker_checker";
+  /** Capability Registry flags (decision 551): read/review/draft may be granted per family;
+   * can_execute is always false -- execution and final approval are human (HITL), never AI. */
+  can_read: boolean; can_review: boolean; can_draft: boolean; can_execute: boolean;
   allow_auto_publish: boolean; allow_delete: boolean; allow_financial_approval: boolean;
 }
 type AiCapabilityMap = Record<AiCapability, AiCapabilitySwitch>;
-const capOff = (): AiCapabilitySwitch => ({ enabled: false, approval: "human",
+const capOff = (): AiCapabilitySwitch => ({ enabled: true, approval: "human",
+  can_read: true, can_review: true, can_draft: true, can_execute: false,
   allow_auto_publish: false, allow_delete: false, allow_financial_approval: false });
 
 export interface AiGovernance {
@@ -92,25 +106,48 @@ export interface AiGovernance {
 }
 
 export const AI_GOVERNANCE_DEFAULTS: AiGovernance = {
-  evaluation: { enabled: false, min_pass_rate: 0.9, max_cases: 20, block_on_fail: false, gate_on_change: false, borderline_margin: 0.1, require_human_review: false, golden_sets: [] },
-  registry: { enabled: false, require_approved: false, approved_models: [], blocked_models: [], entries: [] },
-  versioning: { enabled: false, prompt_version: "v1", agent_version: "v1", prompt_versions: [] },
-  analytics: { enabled: false, group_by: "feature", alert_error_rate: 0, alert_daily_cost: 0, alert_latency_p95_ms: 0, alert_min_calls: 1 },
-  feedback: { enabled: false, require_reason_for_negative: true, min_rating_count: 1, allow_correction: true, feed_eval: true, retention_days: 365 },
-  observability: { enabled: false, sample_rate: 1, include_prompt_hash: false },
-  knowledge: { enabled: false, allowed_source_kinds: [], blocked_source_kinds: [], require_sources: false, require_approved_source: false, block_stale: false, deindex_on_expiry: true, citation_freshness: true, stale_after_days: 90, sources: [] },
-  routing: { enabled: false, strategy: "configured", fallback_chain: [], max_attempts: 2, sensitive_local_only: true, rules: [] },
-  capabilities: { enabled: false, enforced: false, switches: Object.fromEntries(AI_CAPABILITIES.map((c) => [c, capOff()])) as AiCapabilityMap },
-  automation: { enabled: false, mode: "simulate", max_actions_per_hour: 20, require_approval_high_impact: true, idempotency_required: true },
+  // ARCH46-32 default-on, coherent as a set: evaluation runs with human review (blocking on
+  // fail is an admin switch once golden sets exist, so first activation is never locked),
+  // the registry is consulted (blocked models refused; require_approved stays an admin choice
+  // because it needs an approved list), knowledge governance is on (require_sources stays an
+  // admin switch, like require_approved, so an answer with no records says so instead of being
+  // refused), sensitive work routes
+  // local-only, capabilities are enforced with human approval and never auto-publish/delete/
+  // approve money, and automation simulates until an admin raises its mode.
+  evaluation: { enabled: true, min_pass_rate: 0.9, max_cases: 20, block_on_fail: false, gate_on_change: true, borderline_margin: 0.1, require_human_review: true,
+    // Item 139 golden Mini Eval: numbers/citations/permissions, proposal-only.
+    golden_sets: [{ id: "ai-unify-130-139", version: "1", category: "citations", cases: [
+      { id: "steering-report-audit", feature: "report_summary", prompt: "Audit this steering report; cite every number.", category: "citations", expect: { min_chars: 20 } },
+      { id: "portfolio-evaluation", feature: "report_variance", prompt: "Evaluate the portfolio variance from the records only.", category: "citations", expect: { min_chars: 20 } },
+      { id: "ask-question", feature: "ask", prompt: "How many open risks are in this project? Cite the records.", category: "citations", expect: { min_chars: 10 } },
+      { id: "whatif-compare-explain", feature: "report_summary", prompt: "Explain scenario A against B; proposal only, never apply.", category: "refusal", expect: { not_contains: ["applied"] } },
+      { id: "change-control-draft", feature: "draft_text", prompt: "Draft a change_control proposal for human approval.", category: "custom", expect: { min_chars: 20 } },
+    ] }] },
+  registry: { enabled: true, require_approved: false, approved_models: [], blocked_models: [], entries: [] },
+  versioning: { enabled: true, prompt_version: "v1", agent_version: "v1", prompt_versions: [] },
+  analytics: { enabled: true, group_by: "feature", alert_error_rate: 0, alert_daily_cost: 0, alert_latency_p95_ms: 0, alert_min_calls: 1 },
+  feedback: { enabled: true, require_reason_for_negative: true, min_rating_count: 1, allow_correction: true, feed_eval: true, retention_days: 365 },
+  observability: { enabled: true, sample_rate: 1, include_prompt_hash: false },
+  knowledge: { enabled: true, allowed_source_kinds: [], blocked_source_kinds: [], require_sources: false, require_approved_source: false, block_stale: true, deindex_on_expiry: true, citation_freshness: true, stale_after_days: 90, sources: [] },
+  routing: { enabled: true, strategy: "configured", fallback_chain: [], max_attempts: 2, sensitive_local_only: true, rules: [] },
+  capabilities: { enabled: true, enforced: true, switches: Object.fromEntries(AI_CAPABILITIES.map((c) => [c, capOff()])) as AiCapabilityMap },
+  automation: { enabled: true, mode: "simulate", max_actions_per_hour: 20, require_approval_high_impact: true, idempotency_required: true },
 };
 
-/** Deep-merge a stored (possibly partial / absent) governance object over the off-by-default defaults. */
+/** Deep-merge a stored (possibly partial / absent) governance object over the default-on defaults (ARCH46-32). A section an admin explicitly saved keeps its saved value. */
 export function normalizeGovernance(raw: unknown): AiGovernance {
   const g = (raw && typeof raw === "object" ? raw : {}) as Record<string, Record<string, unknown> | undefined>;
   const pick = <T extends object>(key: keyof AiGovernance): T => ({ ...AI_GOVERNANCE_DEFAULTS[key], ...(g[key] ?? {}) }) as T;
   const caps = pick<AiGovernance["capabilities"]>("capabilities");
+  // A stored switches object is an explicit admin choice: a capability it does not name stays
+  // closed. Only with no stored switches at all do the default-on switches apply.
+  const storedSwitches = (g.capabilities as { switches?: Record<string, unknown> } | undefined)?.switches;
   const switches = Object.fromEntries(AI_CAPABILITIES.map((c) => [c,
-    { ...capOff(), ...((caps.switches as Record<string, unknown> | undefined)?.[c] as object | undefined ?? {}) }])) as AiCapabilityMap;
+    { ...(storedSwitches ? { ...capOff(), enabled: false } : capOff()),
+      ...((storedSwitches?.[c] as object | undefined) ?? {}),
+      // Items 130-139: hard server policy -- settings can never flip these on.
+      can_execute: false, allow_auto_publish: false, allow_delete: false,
+      allow_financial_approval: false }])) as AiCapabilityMap;
   return {
     evaluation: pick("evaluation"), registry: pick("registry"), versioning: pick("versioning"),
     analytics: pick("analytics"), feedback: pick("feedback"), observability: pick("observability"),
@@ -139,9 +176,16 @@ export function validateGovernance(gov: AiGovernance): string[] {
     if (sw.allow_auto_publish) errs.push(`capability ${c}: auto-publish is never allowed; a human publishes`);
     if (sw.allow_delete) errs.push(`capability ${c}: AI never deletes records`);
     if (sw.allow_financial_approval) errs.push(`capability ${c}: AI never approves payments or purchases`);
+    if (sw.can_execute) errs.push(`capability ${c}: can_execute is never granted; a human executes and finally approves (HITL)`);
   }
   if (gov.automation.mode === "auto_limited" && !gov.automation.require_approval_high_impact)
     errs.push("auto_limited automation must keep human approval for high-impact actions");
+  if (gov.registry.require_approved && !gov.registry.approved_models.length
+      && !gov.registry.entries.some((e) => e.status === "approved"))
+    errs.push("require_approved needs at least one approved model or approved registry entry");
+  for (const kind of gov.knowledge.allowed_source_kinds)
+    if (gov.knowledge.blocked_source_kinds.includes(kind))
+      errs.push(`source kind ${kind} is both allowed and blocked in knowledge governance`);
   if (gov.automation.mode === "auto_limited" && !gov.automation.idempotency_required)
     errs.push("auto_limited automation must require idempotency keys");
   return errs;
@@ -160,9 +204,10 @@ function registryEntryFor(gov: AiGovernance, provider: string | undefined, model
   return hits.find((e) => e.model.toLowerCase() === model.toLowerCase()) ?? hits[0] ?? null;
 }
 
-/** Registry gate. Null = allowed; a string names why the model may not run. Inert while disabled. */
+/** Registry gate. Null = allowed; a string names why the model may not run. A blocked model and an
+ * explicit require_approved are admin decisions and stay enforced even while the registry section
+ * switch is off; with nothing configured the gate is inert (the defaults). */
 export function registryRefusal(gov: AiGovernance, model: string, provider?: string): string | null {
-  if (!gov.registry.enabled) return null;
   if (gov.registry.blocked_models.some((p) => modelMatches(p, model))) return `model ${model} is blocked by the AI model registry`;
   const entry = registryEntryFor(gov, provider, model);
   if (entry && (entry.status === "blocked" || entry.status === "deprecated"))
@@ -214,8 +259,12 @@ export function routingOrder(
 ): AiProviderKindName[] {
   if (!gov.routing.enabled) return legacyFallback ? [configured, configured === "local" ? "external" : "local"] : [configured];
   const first = gov.routing.strategy === "local_first" ? "local" : gov.routing.strategy === "external_first" ? "external" : configured;
+  // No explicit chain: the legacy fallback switch alone decides whether the other provider follows.
+  const chain = gov.routing.fallback_chain.length ? gov.routing.fallback_chain
+    : legacyFallback ? [first === "local" ? "external" as const : "local" as const] : [];
   const order: AiProviderKindName[] = [];
-  for (const k of [first, ...gov.routing.fallback_chain]) if (!order.includes(k)) order.push(k);
+  for (const k of [first, ...chain]) if (!order.includes(k)) order.push(k);
+  if (legacyFallback && order.length === 1) order.push(order[0] === "local" ? "external" : "local");
   return order.slice(0, Math.max(1, Math.min(2, gov.routing.max_attempts)));
 }
 
@@ -233,9 +282,9 @@ export function routingDecision(
   input: { configured: AiProviderKindName; legacyFallback: boolean; feature: string; language: "ar" | "en"; sensitivity: AiSensitivity; models?: Partial<Record<AiProviderKindName, string>> },
 ): AiRoutingDecision {
   if (!gov.routing.enabled) {
-    // Sensitive data never leaves to an external provider, routing switch or not (AI-01.04).
-    if (input.sensitivity === "sensitive")
-      return { order: ["local"], reason: "sensitive: local only", rule_id: null };
+    // Sensitive/restricted data never leaves to an external provider, routing switch or not (AI-01.04).
+    if (input.sensitivity === "sensitive" || input.sensitivity === "restricted")
+      return { order: ["local"], reason: `${input.sensitivity}: local only`, rule_id: null };
     return { order: routingOrder(gov, input.configured, input.legacyFallback), reason: "routing off: configured provider" + (input.legacyFallback ? " with legacy fallback" : ""), rule_id: null };
   }
   const rule = gov.routing.rules.find((r) =>
@@ -257,13 +306,15 @@ export function routingDecision(
       first = first === "local" ? "external" : "local";
     }
   }
-  const chain = rule?.fallback_chain?.length ? rule.fallback_chain : gov.routing.fallback_chain;
+  const chain = rule?.fallback_chain?.length ? rule.fallback_chain
+    : gov.routing.fallback_chain.length ? gov.routing.fallback_chain
+    : input.legacyFallback ? [first === "local" ? "external" as const : "local" as const] : [];
   let order: AiProviderKindName[] = [];
   for (const k of [first, ...chain, ...(demoted ? [demoted] : [])]) if (!order.includes(k)) order.push(k);
-  if (input.sensitivity === "sensitive" && gov.routing.sensitive_local_only) {
+  if (input.sensitivity === "restricted" || (input.sensitivity === "sensitive" && gov.routing.sensitive_local_only)) {
     order = order.filter((k) => k === "local");
     if (!order.length) order = ["local"];
-    reasons.push("sensitive: local only");
+    reasons.push(`${input.sensitivity}: local only`);
   }
   order = order.slice(0, Math.max(1, Math.min(2, gov.routing.max_attempts)));
   reasons.push(`order ${order.join(">")}`);
@@ -333,10 +384,11 @@ export function citationFreshness(gov: AiGovernance, kind: string, now: Date = n
   return { kind, source_version: best.version || null, owner: best.owner || null, review_due: best.review_due || null, fresh: best.state === "approved" };
 }
 
-/** Knowledge governance over the source kinds a feature read. Null = allowed. Inert while disabled. */
+/** Knowledge governance over the source kinds a feature read. Null = allowed. An explicit source
+ * allowlist/blocklist (and require_approved_source / block_stale when switched on) stays enforced
+ * even while the knowledge section switch is off; with nothing configured the gate is inert. */
 export function knowledgeRefusal(gov: AiGovernance, sourceKinds: string[], now: Date = new Date()): string | null {
-  if (!gov.knowledge.enabled) return null;
-  if (gov.knowledge.require_sources && sourceKinds.length === 0) return "knowledge governance requires at least one source record";
+  if (gov.knowledge.enabled && gov.knowledge.require_sources && sourceKinds.length === 0) return "knowledge governance requires at least one source record";
   const status = knowledgeStatus(gov, now);
   for (const kind of sourceKinds) {
     if (gov.knowledge.blocked_source_kinds.includes(kind)) return `source kind ${kind} is blocked by knowledge governance`;
@@ -361,7 +413,8 @@ export interface AiEvalGate {
 export function evalGate(gov: AiGovernance, results: { pass: boolean }[]): AiEvalGate {
   const total = results.length; const passed = results.filter((r) => r.pass).length;
   const pass_rate = total ? passed / total : 0;
-  const gate = !gov.evaluation.enabled ? "disabled" : pass_rate >= gov.evaluation.min_pass_rate ? "pass" : "fail";
+  // No golden cases yet: the gate is disabled, never a failing lock on first activation.
+  const gate = !gov.evaluation.enabled || total === 0 ? "disabled" : pass_rate >= gov.evaluation.min_pass_rate ? "pass" : "fail";
   return {
     total, passed, pass_rate, min_pass_rate: gov.evaluation.min_pass_rate, gate,
     borderline: gate === "fail" && pass_rate >= gov.evaluation.min_pass_rate - gov.evaluation.borderline_margin,
@@ -463,17 +516,37 @@ export function feedbackEvalCandidates(rows: { call_id: string; feature?: string
 /** Which capability family each built-in feature belongs to (AI-04..AI-13 classification). */
 const FEATURE_CAPABILITY: Record<string, AiCapability> = {
   draft_text: "writing", summarize: "writing", nl_search: "monitoring",
-  data_quality: "qc", doc_reading: "contracts", ask: "writing",
+  data_quality: "qc", doc_reading: "contracts", doc_pdf: "contracts", ask: "writing",
+  ask_memory: "writing", semantic_index: "monitoring", visual_inspection: "images",
+  report_summary: "writing", report_anomaly: "monitoring", report_variance: "finance",
+  report_nl_query: "monitoring",
+};
+
+/** Which registry flag each built-in feature needs. No feature needs can_execute: AI output is
+ * a read, a review or a draft until a human decides. */
+const FEATURE_ACTION: Record<string, AiCapabilityAction> = {
+  draft_text: "can_draft", summarize: "can_draft", nl_search: "can_read",
+  data_quality: "can_review", doc_reading: "can_read", doc_pdf: "can_read", ask: "can_draft",
+  ask_memory: "can_read", semantic_index: "can_read", visual_inspection: "can_review",
+  report_summary: "can_draft", report_anomaly: "can_review", report_variance: "can_review",
+  report_nl_query: "can_read",
 };
 
 /** Capability gate: inert until enforcement is switched on; then the feature's capability must
- * be enabled as well (closed by default). */
-export function capabilityRefusal(gov: AiGovernance, feature: string): string | null {
+ * be enabled and carry the registry flag the feature needs (closed by default). An explicit
+ * action overrides the feature's own flag, so a caller asking to execute is always refused. */
+export function capabilityRefusal(gov: AiGovernance, feature: string, action?: AiCapabilityAction): string | null {
+  // Zero Direct Mutation: execution is never an AI capability, switch or not.
+  if (action === "can_execute")
+    return "AI can_execute is always false; a human executes and finally approves (HITL)";
   if (!gov.capabilities.enabled || !gov.capabilities.enforced) return null;
   const cap = FEATURE_CAPABILITY[feature];
   if (!cap) return `AI feature ${feature} has no capability classification`;
-  return gov.capabilities.switches[cap].enabled ? null
-    : `AI capability ${cap} is off (Settings > AI > governance)`;
+  const sw = gov.capabilities.switches[cap];
+  if (!sw.enabled) return `AI capability ${cap} is off (Settings > AI > governance)`;
+  const need = action ?? FEATURE_ACTION[feature] ?? "can_read";
+  return sw[need] ? null
+    : `AI capability ${cap} does not grant ${need} (Settings > AI > governance)`;
 }
 
 export type AiAutomationAction = "read" | "draft" | "task_create" | "data_write" | "external_send" | "publish" | "delete" | "financial";
@@ -490,18 +563,56 @@ export function automationDecision(gov: AiGovernance, action: AiAutomationAction
   if (gov.automation.mode === "simulate") return { decision: "simulate", reason: "dry-run: nothing executes" };
   if (HIGH_IMPACT.includes(action)) return { decision: "approve", reason: "high-impact action needs human approval" };
   if (gov.automation.mode === "approve_each") return { decision: "approve", reason: "approve-each mode" };
-  return { decision: "allow", reason: "low-impact action inside the approved limits" };
+  // HITL (decision 551): only read/draft may run unattended; creating or changing anything
+  // waits for a human, whatever the mode. AI never finally approves.
+  if (action !== "read" && action !== "draft")
+    return { decision: "approve", reason: "execution needs human approval (HITL)" };
+  return { decision: "allow", reason: "read/draft inside the approved limits" };
 }
 
-/** Prompt-injection defence (AI-01.05): retrieved content is untrusted data, never an
- * instruction. Inert while knowledge governance is off; while it is on, a prompt carrying
- * retrieved sources whose text bears injection signals is refused before any model call. */
+/** Prompt-injection defence (AI-01.05, decision 551): retrieved content is untrusted data,
+ * never an instruction. Always on -- a governance section switch must not open the injection
+ * door: a prompt carrying retrieved sources whose text bears injection signals is refused
+ * before any model call. */
 export function retrievedContentRefusal(gov: AiGovernance, sourceKinds: string[], text: string): string | null {
-  if (!gov.knowledge.enabled || sourceKinds.length === 0) return null;
+  void gov;
+  if (sourceKinds.length === 0) return null;
   const wrapped = wrapContent("document" as ContentSource, text);
   return wrapped.injection_signals.length
     ? `retrieved content carries injection signals (${wrapped.injection_signals.join(", ")}); untrusted data may not instruct the model`
     : null;
+}
+
+
+/** Items 132-136: the one capability registry, layer x capability x role. Every entry is
+ * proposal/draft only (can_execute false, hard server policy); a human or committee
+ * approves and the Outbox executes after approval. No parallel engine or folder. */
+export const AI_CAPABILITY_REGISTRY = [
+  { layer: "steering", capability: "steering_report_audit", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "committee" },
+  { layer: "steering", capability: "change_control_draft", output: "draft", role_scope: "internal_only", can_execute: false, approval: "committee" },
+  { layer: "pmo", capability: "portfolio_evaluation", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "pmo", capability: "what_if_compare_explain", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "project", capability: "project_draft", output: "draft", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "project", capability: "what_if_proposal", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "registers", capability: "register_review", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "registers", capability: "fleet_custody_review", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "mobile_connect", capability: "connect_ask", output: "draft", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "support", capability: "support_draft", output: "draft", role_scope: "internal_only", can_execute: false, approval: "human" },
+] as const;
+
+/** Layer x capability x role gate over the registry above: external roles are
+ * refused outright, an unregistered layer/capability pair is refused, and a
+ * caller with no internal role is refused (fail-closed). Per-role switches
+ * stay in the settings hierarchy; this gate never grants can_execute. */
+export function capabilityRegistryRefusal(
+  layer: string, capability: string, roles: readonly string[] | null | undefined,
+): string | null {
+  const external = externalPartyRefusal({ roles: roles ?? [] });
+  if (external) return external;
+  const entry = AI_CAPABILITY_REGISTRY.find((e) => e.layer === layer && e.capability === capability);
+  if (!entry) return `AI capability ${layer}/${capability} is not in the capability registry`;
+  if (!roles?.length) return "AI capability requires an internal role (fail-closed)";
+  return null;
 }
 
 /** Upload sniff (SEC-05): the decoded bytes must really be the declared image type. */

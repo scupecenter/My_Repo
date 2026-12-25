@@ -1,6 +1,6 @@
 # Owner answers of 2026-11-04: gap against what is built
 
-Status (checked against main 2026-12-04): appears built, 114 of 120 identifiers and paths it names exist in the code.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 Input: `docs/spec/owner-answers-2026-11-04.md` (108 questions, Arabic answers; not in git yet).
 Compared with: `owner-answers-2026-11-04.md`, `docs/spec/open-questions.md`, `docs/spec/owner-answers-2026-10-29.md`, `CHANGELOG.md` entries 60–79, and the migrations and services on `origin/main` at `646ce03` (migrations up to `0051_templates_streams_master`).
@@ -57,23 +57,23 @@ Where the table says "verified", the behaviour was checked in the migration or s
 | Q115 | B (S) | View preferences stay local; unsaved data stays in memory with a leave guard. Add server-side drafts with a "last saved" indicator and an optional restore. | Records and tasks already save as server drafts. Add the indicator, autosave and restore in the UI (P10). |
 | Q116 | C | Variant A only as a provisional choice. Show working previews of A and B (RTL, narrow screens, dark mode) before deciding. | Only variant A is built (`Pipeline.tsx`). **Owner picks after the previews.** Building the B preview is in P2. |
 | Q117 | B (M) | System Admin, Team Leads and PM share views through `views.share` (delegable). Shares stay within the creator's scope and never reveal hidden columns. Ownership moves when the creator leaves. | Saved views exist only in the browser (`SavedViews.tsx`, localStorage). Add server-side views and the grant (P10). |
-| Q135 | C | Keep 0/1 as an inherited value marked "Pending SLA Confirmation", excluded from scoring until PM and the Optical fiber owner approve values. | **Needs the C-3 target and limit.** Add a `pending_confirmation` flag on the rule (P1, S). |
+| Q135 | C | Keep 0/1 as an inherited value marked "Pending SLA Confirmation", excluded from scoring until PM and the Optical Fiber owner approve values. | **Needs the C-3 target and limit.** Add a `pending_confirmation` flag on the rule (P1, S). |
 | Q136 | B (S) | Keep the installation date for now. Afterwards C-4 ends at `optical_fiber.in_service_date` under a new rule-set version. | `sla_rules_end_ref_chk` allows only two end refs. Add `optical_fiber.in_service_date` to the check and to `sla_task_close` (P1). The switch date is in C. |
 | Q137 | A | Started clocks keep their start. A correction is possible with permission, a reason and an audit. | As built (admin override edits dates). |
 | Q138 | A | Save a draft before C1/C3 opens. Submit is refused with its reasons. Early works go through an approved exemption. Do not force a CW PR where CW is N/A. | As built (409 at submit, draft kept). An N/A predecessor counts as done. |
-| Q139 | B (S) | Do a one-time assisted migration of the legacy Optical fiber requests into Procurement drafts, linked, previewed and de-duplicated, without inventing an approver or a date. | Today they are read-only legacy fields. Add the migration function (P4c). |
+| Q139 | B (S) | Do a one-time assisted migration of the legacy Optical Fiber requests into Procurement drafts, linked, previewed and de-duplicated, without inventing an approver or a date. | Today they are read-only legacy fields. Add the migration function (P4c). |
 | Q140 | A | The six codes were added to the exempt list. Safety conditions still apply. | As built (0043). |
 | Q141 | A | No team is required for STA/ST. A named team needs a qualified analysis specialization. | As built (0043: STA/ST has no allowed specialization). The provider contract check comes with Q110. |
 | Q142 | B (S) | A team may be a draft with no specialization, but needs at least one before activation or assignment. Old teams go to a completeness report. | The Contractors register lets a team be approved with none. Add the check at submit (P4b). |
 | Q143 | B (M) | One code catalogue for team specializations and the match table, with the 8 agreed values. Teams can hold several. CW and TE are groups. Aliases are used, not text compare. | The match compares trimmed text against the CW/TE columns. Add codes, multiple values and groups (P4b, uses P5 lists). |
-| Q144 | B (S) | An unknown scope accepts no team. Optical fiber is exempt only when no team is named; a named team needs Fiber, a contract and authority. | `team_scope_match_scopes.exempt` skips Optical fiber even when a team is named. Change it (P4b). |
+| Q144 | B (S) | An unknown scope accepts no team. Optical Fiber is exempt only when no team is named; a named team needs Fiber, a contract and authority. | `team_scope_match_scopes.exempt` skips Optical Fiber even when a team is named. Change it (P4b). |
 | Q145 | B (S) | Approved orders stay as they are and drafts are rechecked at submit. Add a report of running orders whose teams no longer match. An expired safety certificate or a Stop Work affects eligibility. | Add the report (P4b). Certificates are "dropped" in owner-answers-2026-11-04.md: D145b. |
-| Q146 | B (S) | At approval check the Grid power party, its active contract and the scope. Check a team only when one is named. | Grid power has no check. Add it (P4b, needs the Q110 contracts). |
+| Q146 | B (S) | At approval check the Grid Power party, its active contract and the scope. Check a team only when one is named. | Grid Power has no check. Add it (P4b, needs the Q110 contracts). |
 | Q147 | B (M) | Procurement can read the match table. Eligibility edits need step-up. Build the CW Delivery Model rule: Outsourced needs party, contract and order; In-House needs a qualified internal team. | Add the read-only view, step-up and the rule (P4b). |
-| Q148 | B (S) | A draft or survey is allowed without a PR, with a warning. Starting execution or approving in-service needs an approved PR and C3. An emergency exception needs permission. | `no_approved_optical_fiber_pr` is a warning only (0042). Make it blocking when installation or in-service dates are present (P4c). |
-| Q149 | A | The Optical fiber approval date is optional at create or submit, and required to close C3. | As built. |
-| Q150 | B (M) | Several Optical fiber PRs are allowed. The execution record links the PRs that cover it. C3 closes when every PR required for the approved scope is approved. Never pick the first or the latest blindly. | Built: the first submitted closes C3 (Q93), and the record links the latest approval. Change it (P4c). |
-| Q151 | B (S) | Configurable warning order for Grid power (request ≤ survey ≤ layout sub ≤ layout appr …; installation ≤ acceptance ≤ Power-On; billing per contract). C-2 negative stays blocking. | Add warnings to `reg_warnings` for Grid power (P4c). **The order needs Grid power team confirmation (C).** |
+| Q148 | B (S) | A draft or survey is allowed without a PR, with a warning. Starting execution or approving in-service needs an approved PR and C3. An emergency exception needs permission. | `no_approved_hlc_pr` is a warning only (0042). Make it blocking when installation or in-service dates are present (P4c). |
+| Q149 | A | The Optical Fiber approval date is optional at create or submit, and required to close C3. | As built. |
+| Q150 | B (M) | Several Optical Fiber PRs are allowed. The execution record links the PRs that cover it. C3 closes when every PR required for the approved scope is approved. Never pick the first or the latest blindly. | Built: the first submitted closes C3 (Q93), and the record links the latest approval. Change it (P4c). |
+| Q151 | B (S) | Configurable warning order for Grid Power (request ≤ survey ≤ layout sub ≤ layout appr …; installation ≤ acceptance ≤ Power-On; billing per contract). C-2 negative stays blocking. | Add warnings to `reg_warnings` for Grid Power (P4c). **The order needs Grid Power team confirmation (C).** |
 | Q155 | A | Display name, phone, language and theme self-editable. Arabic name later with the registry. Position, team and region stay with the admin. | As built (0044). |
 | Q156 | D | A phone change needs a fresh step-up and, without number verification, goes through an admin path. | This conflicts with the owner decision of 2026-11-02 (owner-answers-2026-11-04.md: the user edits their own phone). See D156. |
 | Q157 | A | Admin-only for M365 accounts for now. Later the tenant id plus object id is the stable link and email follows Entra. | As built (403). |
@@ -149,7 +149,7 @@ Where the table says "verified", the behaviour was checked in the migration or s
 | 3 | P6 Documents, QC snags and storage | 0054 | Q195, Q199, Q226, Q227, Q228, Q229, Q230, Q231, Q232, Q233, Q234, and Q103 (Quality) |
 | 4 | P5 Register framework: lists, field types, Meetings | 0055 | Q12, Q104, Q111 |
 | 5 | P4b Contractors, contracts and team–scope match | 0056 | Q110, Q142, Q143, Q144, Q145, Q146, Q147 |
-| 6 | P4c Procurement, Optical fiber, Grid power and Dismantle | 0057 | Q114, Q139, Q148, Q150, Q151 |
+| 6 | P4c Procurement, Optical Fiber, Grid Power and Dismantle | 0057 | Q114, Q139, Q148, Q150, Q151 |
 | 7 | P4a Change Control and register feeds into calculation | 0058 | Q103 (except Quality), Q108, Q113, Q225 |
 | 8 | P2 Dashboard, Project Status and delay attribution | 0059 | Q7, Q175, Q176, Q177, Q178, Q180 (delay side), Q181, Q182, Q184, Q186 (B part), Q187, and the Q116 preview |
 | 9 | P3 Master import and stream templates | 0060 | Q1, Q8, Q10, Q11, Q205, Q206, Q207, Q208, Q209, Q211 |
@@ -221,25 +221,25 @@ Where the table says "verified", the behaviour was checked in the migration or s
   - Table `external_party_contracts` (party, ref, scope, start, end, status). Party status is separate from contracts. Teams link by party id; a duplicate name is never linked automatically (Q110).
   - A team needs a specialization at submit (Q142).
   - Specialization codes from the P5 list catalogue, multiple per team, CW/TE groups in `team_scope_match_meta` (Q143).
-  - Optical fiber exempt only without a team (Q144).
+  - Optical Fiber exempt only without a team (Q144).
   - Report `GET /reports/team-scope-mismatch` (Q145).
-  - Grid power approval checks party, contract and scope (Q146).
+  - Grid Power approval checks party, contract and scope (Q146).
   - Procurement gets a read-only view of the match table; step-up on `admin_save_team_scope_match`; the CW Delivery Model rule in `team_scope_problem` (Q147).
   - Files: the 0043 functions (`team_scope_problem`, `admin_save_team_scope_match`), `settings/team-scope-match.*`, `TeamScopeMatch.tsx`, the Contractors fields.
 - **Tests:** `gates-scope-match.test.ts` extended, `contracts-parties.test.ts`, `tests/db-security/cases/104_contracts.sql`, `teamScopeMatch.test.tsx`.
 - **Depends on:** P5 (list catalogue). Q145 certificates: D145b.
 
-### P4c: Procurement, Optical fiber, Grid power and Dismantle (migration 0057)
+### P4c: Procurement, Optical Fiber, Grid Power and Dismantle (migration 0057)
 - **Q:** Q114, Q139, Q148, Q150, Q151.
 - **Files and functions:**
   - Dismantle `cw`/`te` records get `procurement_record_id` (explicit choice when there are several active orders); FO/FT are derived from it; in-house work names an internal team (Q114).
-  - One-time `optical_fiber_legacy_to_drafts(p_dry_run)` (Q139).
-  - `no_approved_optical_fiber_pr` becomes blocking when installation or in-service dates are present, with an override exception (Q148).
-  - Optical fiber record ↔ PR link table (many), and C3 closes when all PRs required for the approved scope are approved (Q150).
-  - Grid power order warnings configurable in a setting `grid_power.order_warnings` (Q151).
+  - One-time `hlc_legacy_to_drafts(p_dry_run)` (Q139).
+  - `no_approved_hlc_pr` becomes blocking when installation or in-service dates are present, with an override exception (Q148).
+  - Optical Fiber record ↔ PR link table (many), and C3 closes when all PRs required for the approved scope are approved (Q150).
+  - Grid Power order warnings configurable in a setting `grid_power.order_warnings` (Q151).
   - Files: the 0042 functions (`reg_warnings`, the task-source triggers), `Register.tsx`, `opticalFiberProcurement.test.tsx`.
-- **Tests:** `optical-fiber-procurement.test.ts`, `dismantle.test.ts` extended; `tests/db-security/cases/105_procurement_gap.sql`.
-- **Depends on:** P4b for the Grid power contract check. The Q151 order is in C.
+- **Tests:** `optical_fiber-procurement.test.ts`, `dismantle.test.ts` extended; `tests/db-security/cases/105_procurement_gap.sql`.
+- **Depends on:** P4b for the Grid Power contract check. The Q151 order is in C.
 
 ### P5: Register framework: lists, field types, Meetings (migration 0055)
 - **Q:** Q12, Q104, Q111.
@@ -341,9 +341,9 @@ Where the table says "verified", the behaviour was checked in the migration or s
 3. **Q104 List values.** Codes, EN labels, AR labels, and the critical (approval-blocking) mark for CompanyType, CoStatus, TeamType, TeamStatus, Severity, QIResult, Activity, IssueStatus, RiskCat, ScopeCWTE, RiskResponse, RiskStatus, Trend, EHSCheck, ReviewStatus, SiteType, TowerOwner, TowerType, Ownership, TestPit, WLVendor and the As-Built vendor and type lists. Also the Arabic labels of the new fields.
 4. **Q107 Warehouse.** Confirmed need quantity per need unit for every TE item other than LPU Kit / Router / Cabinet / Battery (Cambium and Intracom sectors, MW half-link items, accessories). The manufacturer codes for the 10 TE items that have none (`SFP-SM-10G-10KM`, `ERKA-2X2-5`, `ERKA-4X0-75`, `FIBER-OUTDOOR`, `TELECOM-BRACKET`, `FIBER-CLAMP-4L8R`, and so on). Confirmation that CW-01…CW-28 may stay as internal codes.
 5. **Q116 Pipeline.** The choice between variant A (rings) and variant B (flat segmented track), after the working previews from P2.
-6. **Q135 C-3 SLA.** The target (min) and limit (max) in working days for PR issue → Optical fiber approval, approved by the PM and the Optical fiber owner, and the effective date.
+6. **Q135 C-3 SLA.** The target (min) and limit (max) in working days for PR issue → Optical Fiber approval, approved by the PM and the Optical Fiber owner, and the effective date.
 7. **Q136 C-4 switch.** The date C-4 changes to end at the in-service date, and the C-4 SLA min/max for the new definition.
-8. **Q151 Grid power order.** Confirmation by the Grid power team of the step order to warn on, and the contract event that triggers billing.
+8. **Q151 Grid Power order.** Confirmation by the Grid Power team of the step order to warn on, and the contract event that triggers billing.
 9. **Q177 Plans for manual items.** For each central Project Status item (1.3, 1.5, 3.2–3.9, 6.1, 6.6, 7.7, 8.1): a target date, or a planned percentage per month.
 10. **Q196 Database backup.** The names of the IT database/operations owner and an alternate; the backup destination (separate server or path, off-site location); confirmation of retention (14/8/12) and RTO; the date of the first full restore test.
 11. **Q198 Key custody.** The names of the custodian and alternate for `FILE_ENC_KEY` and `TOTP_ENC_KEY`; the custody medium (for example a sealed envelope, two-person rule); and whether a vault or KMS is wanted for production, and which one.

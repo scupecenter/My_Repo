@@ -4,8 +4,9 @@ import { useLinkFills, useSaveLinkFills, type LinkFill } from '@/api/linkFills';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
-import { fieldErrors } from '@/lib/fields';
+import { fieldErrors, fieldErrorId } from '@/lib/fields';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { Select } from '@/components/ui/Select';
 
 /**
  * Settings > Registers > Fill linked records (automation item 9, migration 0772). A rule says: when a record of this register gets its final approval, copy this field of it
@@ -42,6 +43,7 @@ export function LinkFills() {
       <p className="text-sm text-mute">{t('linkFills.note')}</p>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
+          <caption className="sr-only">{t('linkFills.title')}</caption>
           <thead><tr><th className="text-start">{t('linkFills.from')}</th><th className="text-start">{t('linkFills.link')}</th><th className="text-start">{t('linkFills.to')}</th><th className="text-start">{t('linkFills.shown')}</th></tr></thead>
           <tbody>
             {list.map((x) => (
@@ -59,20 +61,20 @@ export function LinkFills() {
       {can && (
         <div className="flex flex-wrap items-end gap-2" role="group" aria-label={t('linkFills.add_title')}>
           <label className="text-sm font-semibold">{t('linkFills.link')}
-            <select className="input mt-1 font-normal" data-testid="lf-new-link" value={n.link} onChange={(e) => setN({ link: e.target.value, source_field: '', target_field: '' })}>
+            <Select className="input mt-1 font-normal" data-testid="lf-new-link" value={n.link} onChange={(e) => setN({ link: e.target.value, source_field: '', target_field: '' })}>
               <option value="">{t('linkFills.pick')}</option>
               {links.map((l) => <option key={`${l.register_key}/${l.link_field}`} value={`${l.register_key}/${l.link_field}`}>{l.register_key}.{l.link_field} &rarr; {l.target_register}</option>)}
-            </select></label>
+            </Select></label>
           <label className="text-sm font-semibold">{t('linkFills.from')}
-            <select className="input mt-1 font-normal" data-testid="lf-new-source" value={n.source_field} onChange={(e) => setN({ ...n, source_field: e.target.value, target_field: '' })}>
+            <Select className="input mt-1 font-normal" data-testid="lf-new-source" value={n.source_field} onChange={(e) => setN({ ...n, source_field: e.target.value, target_field: '' })}>
               <option value="">{t('linkFills.pick')}</option>
               {(sel?.source_fields ?? []).map((f) => <option key={f.code} value={f.code}>{lname(f)}</option>)}
-            </select></label>
+            </Select></label>
           <label className="text-sm font-semibold">{t('linkFills.to')}
-            <select className="input mt-1 font-normal" data-testid="lf-new-target" value={n.target_field} onChange={(e) => setN({ ...n, target_field: e.target.value })}>
+            <Select className="input mt-1 font-normal" data-testid="lf-new-target" value={n.target_field} onChange={(e) => setN({ ...n, target_field: e.target.value })}>
               <option value="">{t('linkFills.pick')}</option>
               {targets.map((f) => <option key={f.code} value={f.code}>{lname(f)}</option>)}
-            </select></label>
+            </Select></label>
           <button className="btn" data-testid="lf-new-add" disabled={!addable}
             onClick={() => {
               if (!sel) return;
@@ -81,7 +83,7 @@ export function LinkFills() {
             }}>{t('linkFills.add')}</button>
         </div>
       )}
-      {Object.entries(errs).map(([p, c]) => <p key={p} role="alert" className="text-xs text-lateInk">{p}: {t(`fieldError.${c}`, { defaultValue: c })}</p>)}
+      {Object.entries(errs).map(([p, c]) => <p key={p} role="alert" id={fieldErrorId(p)} className="text-xs text-lateInk">{p}: {t(`fieldError.${c}`, { defaultValue: c })}</p>)}
       <p className="mono text-xs text-mute" data-testid="lf-version">{t('scopeMatch.version', { version: q.data.version })}</p>
       <button className="btn btn-accent" data-testid="lf-save" disabled={!can || !rows} onClick={() => setOpen(true)}>{t('common.save')}</button>
       <UnsavedGuard scope="settings" dirty={!!rows} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save.mutate(body(reason), { onSuccess: () => res(true), onError: () => res(false) }))} />
