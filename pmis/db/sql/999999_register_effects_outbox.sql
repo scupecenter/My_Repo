@@ -1,4 +1,4 @@
--- 999998_register_effects_outbox (items 173-177, owner decision 2026-12-25):
+-- 999999_register_effects_outbox (items 173-177, owner decision 2026-12-25):
 -- post-approval register effects ride the ONE existing transactional Outbox
 -- (automation_event_outbox, 4297/4298). No new table, engine or queue.
 --   tenders approved + status Awarded      -> draft pmo_contracts row
@@ -13,7 +13,7 @@
 -- drafts / draft contracts for human completion, never approved in place.
 -- Idempotency is two-layer: the Outbox dedupe_key, plus a natural key in
 -- every target (contract_ref, snag code, wo_no, control account + period).
--- Mirror: apps/api/prisma/migrations/999998_register_effects_outbox/migration.sql
+-- Mirror: apps/api/prisma/migrations/999999_register_effects_outbox/migration.sql
 -- (kept byte-identical).
 
 CREATE OR REPLACE FUNCTION public.register_effect_code(p_register_key text, p_data jsonb) RETURNS text
@@ -176,5 +176,5 @@ END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('register_effects_outbox_applied', 'workflow', NULL,
-        jsonb_build_object('migration', 999998, 'note', 'Post-approval register effects via the existing Outbox; link_triggers stay manual/suggestive.'),
+        jsonb_build_object('migration', 999999, 'note', 'Post-approval register effects via the existing Outbox; link_triggers stay manual/suggestive.'),
         'Items 173-177: tenders->contract, acceptance failed->snag, warranty->CWO, daily->EVM through automation_event_outbox, off by default.');

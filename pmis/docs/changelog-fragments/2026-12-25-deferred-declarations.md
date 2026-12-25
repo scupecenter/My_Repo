@@ -17,7 +17,7 @@ settings closed by default and a negative test.
 ## Post-approval register effects (Outbox) — implemented, not deferred
 
 - Owner decision 2026-12-25 executed items 173-177 in this carrier
-  (migration 999998): `tenders -> contract` (approved + Awarded opens a
+  (migration 999999): `tenders -> contract` (approved + Awarded opens a
   draft contract), `acceptance -> snag` (approved + Fail opens a quality
   snag entry draft), `warranty -> CWO` (approved + claim Raised/Accepted
   opens a corrective work order entry draft) and `daily -> EVM` (approved

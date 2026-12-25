@@ -6,7 +6,7 @@ import { beginAs, restoreAutomationOrchestrationOff, startApp, superDb } from '.
 import { type Actor, makeSite, plainAdmin } from './wf-helpers';
 
 /**
- * Migration 999998 (items 173-177): post-approval register effects ride the
+ * Migration 999999 (items 173-177): post-approval register effects ride the
  * one existing Outbox. Off by default: an approved source queues one
  * deduped occurrence and creates nothing; after activation the drain
  * creates each target exactly once. Negative cases create nothing.
@@ -58,7 +58,7 @@ async function enableAndDrain(): Promise<void> {
   } catch (e) { await db.query('ROLLBACK'); throw e; }
 }
 
-describe('register effects via Outbox (999998)', () => {
+describe('register effects via Outbox (999999)', () => {
   it('queues while off, creates each target once after activation, negatives create nothing', async () => {
     const tenderNo = `${PREFIX}-T1`;
     await approved('tenders', { tender_no: tenderNo, title: 'Awarded tender', status: 'Awarded', award_value: 5000 }, null);
