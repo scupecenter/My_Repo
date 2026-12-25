@@ -209,6 +209,9 @@ BEGIN
     RAISE EXCEPTION 'om readiness is off in Settings' USING ERRCODE = 'insufficient_privilege';
   END IF;
   PERFORM public.om_readiness_region_guard((p ->> 'region_id')::int);
+  IF public.app_actor() IS NULL AND coalesce(public.app_ctx_get('job_name'), '') = '' THEN
+    RAISE EXCEPTION 'om readiness requires a session or a job' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   ev := public.om_readiness_evaluate(coalesce(p -> 'criteria', '[]'::jsonb));
   INSERT INTO public.om_readiness_assessments
     (source_ref, region_id, site_code, discipline, trigger_type, criteria,
@@ -256,6 +259,9 @@ BEGIN
     RAISE EXCEPTION 'om hypercare window not found' USING ERRCODE = 'no_data_found';
   END IF;
   PERFORM public.om_readiness_region_guard(w.region_id);
+  IF public.app_actor() IS NULL AND coalesce(public.app_ctx_get('job_name'), '') = '' THEN
+    RAISE EXCEPTION 'om readiness requires a session or a job' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   IF w.status = 'exited' THEN
     RETURN jsonb_build_object('id', w.id, 'status', w.status, 'exited_at', w.exited_at);
   END IF;
@@ -325,6 +331,9 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE r public.om_sla_measurements%ROWTYPE;
 BEGIN
   PERFORM public.om_readiness_region_guard((p ->> 'region_id')::int);
+  IF public.app_actor() IS NULL AND coalesce(public.app_ctx_get('job_name'), '') = '' THEN
+    RAISE EXCEPTION 'om readiness requires a session or a job' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   INSERT INTO public.om_sla_measurements
     (source_ref, region_id, site_code, priority, hypercare, opened_at,
      first_ack_at, restored_at, paused_minutes)
@@ -360,6 +369,9 @@ DECLARE
   rows jsonb;
 BEGIN
   PERFORM public.om_readiness_region_guard(p_region);
+  IF public.app_actor() IS NULL AND coalesce(public.app_ctx_get('job_name'), '') = '' THEN
+    RAISE EXCEPTION 'om readiness requires a session or a job' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   SELECT count(*), count(*) FILTER (WHERE decision = 'GO'),
          count(*) FILTER (WHERE decision = 'CONDITIONAL_GO'),
          count(*) FILTER (WHERE decision = 'NO_GO'), avg(score_pct)

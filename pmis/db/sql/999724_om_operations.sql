@@ -330,6 +330,9 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE t public.om_tickets%ROWTYPE;
 BEGIN
   PERFORM public.om_ops_guard((p ->> 'region_id')::int, 'create', true);
+  IF public.app_actor() IS NULL AND coalesce(public.app_ctx_get('job_name'), '') = '' THEN
+    RAISE EXCEPTION 'om operations requires a session or a job' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   IF nullif(p ->> 'work_order_record_id', '') IS NULL THEN
     RAISE EXCEPTION 'om operations: a ticket must link its corrective_work_orders record' USING ERRCODE = 'check_violation';
   END IF;
@@ -365,6 +368,9 @@ BEGIN
   SELECT * INTO t FROM public.om_tickets WHERE id = (p ->> 'ticket_id')::uuid FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'om operations: ticket not found' USING ERRCODE = 'no_data_found'; END IF;
   PERFORM public.om_ops_guard(t.region_id, 'edit', true);
+  IF public.app_actor() IS NULL AND coalesce(public.app_ctx_get('job_name'), '') = '' THEN
+    RAISE EXCEPTION 'om operations requires a session or a job' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   IF act = 'respond' THEN
     UPDATE public.om_tickets SET first_response_at = coalesce(first_response_at, now()),
       status = CASE WHEN status = 'open' THEN 'in_progress' ELSE status END, updated_at = now()
@@ -453,6 +459,9 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE t public.om_tickets%ROWTYPE; n int := 0; subj jsonb; dedupe text;
 BEGIN
   PERFORM public.om_ops_guard(NULL, 'edit', true);
+  IF public.app_actor() IS NULL AND coalesce(public.app_ctx_get('job_name'), '') = '' THEN
+    RAISE EXCEPTION 'om operations requires a session or a job' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   FOR t IN SELECT * FROM public.om_tickets
             WHERE status IN ('open','in_progress') AND breached_at IS NULL
               AND (nullif(current_setting('app.region_ids', true), '') IS NULL
@@ -482,6 +491,9 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE r public.om_pm_plans%ROWTYPE;
 BEGIN
   PERFORM public.om_ops_guard((p ->> 'region_id')::int, 'edit', true);
+  IF public.app_actor() IS NULL AND coalesce(public.app_ctx_get('job_name'), '') = '' THEN
+    RAISE EXCEPTION 'om operations requires a session or a job' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   INSERT INTO public.om_pm_plans
     (code, region_id, project_id, site_id, name_en, name_ar, job_title, priority,
      interval_days, first_due_at, next_due_at, required_skills, safety_checks, runbook_ref, active)
@@ -509,6 +521,9 @@ BEGIN
   SELECT * INTO r FROM public.om_pm_plans WHERE id = (p ->> 'plan_id')::uuid;
   IF NOT FOUND THEN RETURN NULL; END IF;
   PERFORM public.om_ops_guard(r.region_id, 'create', true);
+  IF public.app_actor() IS NULL AND coalesce(public.app_ctx_get('job_name'), '') = '' THEN
+    RAISE EXCEPTION 'om operations requires a session or a job' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   IF NOT r.active THEN
     RAISE EXCEPTION 'om operations: PM plan is inactive' USING ERRCODE = 'object_not_in_prerequisite_state';
   END IF;
@@ -526,6 +541,9 @@ BEGIN
   SELECT * INTO r FROM public.om_pm_plans WHERE id = (p ->> 'plan_id')::uuid FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'om operations: PM plan not found' USING ERRCODE = 'no_data_found'; END IF;
   PERFORM public.om_ops_guard(r.region_id, 'create', true);
+  IF public.app_actor() IS NULL AND coalesce(public.app_ctx_get('job_name'), '') = '' THEN
+    RAISE EXCEPTION 'om operations requires a session or a job' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   t := public.om_ops_ticket_create(jsonb_build_object(
     'source_ref', r.code || '-' || to_char(r.next_due_at, 'YYYYMMDD'),
     'region_id', r.region_id, 'project_id', r.project_id, 'site_id', r.site_id,
@@ -549,6 +567,9 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE r public.om_noc_events%ROWTYPE;
 BEGIN
   PERFORM public.om_ops_guard((p ->> 'region_id')::int, 'create', true);
+  IF public.app_actor() IS NULL AND coalesce(public.app_ctx_get('job_name'), '') = '' THEN
+    RAISE EXCEPTION 'om operations requires a session or a job' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   INSERT INTO public.om_noc_events
     (source_ref, region_id, project_id, site_id, site_code, severity, alarm_code, planned, started_at, restored_at)
   VALUES (p ->> 'source_ref', (p ->> 'region_id')::int, nullif(p ->> 'project_id', '')::uuid,
@@ -568,6 +589,9 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE r public.om_oncall_shifts%ROWTYPE;
 BEGIN
   PERFORM public.om_ops_guard((p ->> 'region_id')::int, 'edit', true);
+  IF public.app_actor() IS NULL AND coalesce(public.app_ctx_get('job_name'), '') = '' THEN
+    RAISE EXCEPTION 'om operations requires a session or a job' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   INSERT INTO public.om_oncall_shifts
     (source_ref, region_id, project_id, site_id, user_id, role, starts_at, ends_at)
   VALUES (p ->> 'source_ref', (p ->> 'region_id')::int, nullif(p ->> 'project_id', '')::uuid,
@@ -588,6 +612,9 @@ BEGIN
   SELECT * INTO r FROM public.om_oncall_shifts WHERE id = (p ->> 'shift_id')::uuid FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'om operations: on-call shift not found' USING ERRCODE = 'no_data_found'; END IF;
   PERFORM public.om_ops_guard(r.region_id, 'edit', true);
+  IF public.app_actor() IS NULL AND coalesce(public.app_ctx_get('job_name'), '') = '' THEN
+    RAISE EXCEPTION 'om operations requires a session or a job' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   IF r.user_id IS NOT NULL AND public.app_actor() IS NOT NULL AND r.user_id <> public.app_actor() THEN
     RAISE EXCEPTION 'om operations: only the rostered user acknowledges their shift'
       USING ERRCODE = 'insufficient_privilege';
@@ -602,6 +629,9 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE r public.om_runbooks%ROWTYPE;
 BEGIN
   PERFORM public.om_ops_guard(nullif(p ->> 'region_id', '')::int, 'edit', true);
+  IF public.app_actor() IS NULL AND coalesce(public.app_ctx_get('job_name'), '') = '' THEN
+    RAISE EXCEPTION 'om operations requires a session or a job' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   INSERT INTO public.om_runbooks
     (code, version, region_id, title_en, title_ar, steps, required_skills, safety_checks, active)
   VALUES (p ->> 'code', coalesce((p ->> 'version')::int, 1), nullif(p ->> 'region_id', '')::int,
@@ -622,6 +652,9 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE r public.om_technician_skills%ROWTYPE;
 BEGIN
   PERFORM public.om_ops_guard((p ->> 'region_id')::int, 'edit', true);
+  IF public.app_actor() IS NULL AND coalesce(public.app_ctx_get('job_name'), '') = '' THEN
+    RAISE EXCEPTION 'om operations requires a session or a job' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   INSERT INTO public.om_technician_skills
     (region_id, user_id, kind, code, level, expires_at, evidence_ref)
   VALUES ((p ->> 'region_id')::int, (p ->> 'user_id')::uuid, p ->> 'kind', p ->> 'code',
@@ -640,6 +673,9 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, p
 DECLARE v text := nullif(current_setting('app.region_ids', true), '');
 BEGIN
   PERFORM public.om_ops_guard(NULL, 'view', false);
+  IF public.app_actor() IS NULL AND coalesce(public.app_ctx_get('job_name'), '') = '' THEN
+    RAISE EXCEPTION 'om operations requires a session or a job' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   RETURN jsonb_build_object(
     'can_execute', false,
     'tickets', coalesce((SELECT jsonb_agg(public.om_ops_ticket_json(t) ORDER BY t.opened_at DESC)
