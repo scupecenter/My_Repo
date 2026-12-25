@@ -390,7 +390,7 @@ describe('Q84: the daily job applies due SLA versions and reminds the System Adm
     const count = async () => (await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM notifications WHERE kind = 'holiday_tentative'`))[0]!.n;
     const before = await count();
     const second = await jobs().runOnce();
-    expect(second).toEqual({ slaApplied: 0, reminders: 0 });
+    expect(second).toEqual({ slaApplied: 0, reminders: 0, engineDispatch: ['link_triggers', 'derive_rules', 'automation_flows', 'alert_rules'] });
     expect(await count()).toBe(before);
     // a holiday that moves outside the window is not reminded, and one that is confirmed is not either
     await db.query(`UPDATE holidays SET confirmed_at = now(), tentative = false WHERE date = $1`, [soon]);

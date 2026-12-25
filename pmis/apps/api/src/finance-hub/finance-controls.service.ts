@@ -187,9 +187,10 @@ export class FinanceControlsService {
        ORDER BY w.version DESC LIMIT 1`))[0];
     if (!milestone) throw problems.validation([{ path: '/data/milestone_code', code: 'payment_milestone_unknown', message: `Milestone ${link.milestoneCode} does not exist in a published workflow version.` }]);
     if (link.procurementRecordId !== null) {
-      const order = (await this.db.tx.$queryRaw<{ ok: boolean }[]>(Prisma.sql`
+      const pv = await regionVisibility(this.access, 'procurement', 'r');
+      const order = pv === null ? undefined : (await this.db.tx.$queryRaw<{ ok: boolean }[]>(Prisma.sql`
         SELECT EXISTS (SELECT 1 FROM public.register_records r
-                        WHERE r.register_key = 'procurement' AND r.entity_id::text = ${link.procurementRecordId}
+                        WHERE r.register_key = 'procurement' AND ${pv} AND r.entity_id::text = ${link.procurementRecordId}
                           AND NOT EXISTS (SELECT 1 FROM public.register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no)) AS ok`))[0];
       if (!order?.ok) throw problems.validation([{ path: '/data/procurement_record_id', code: 'payment_milestone_unknown_order', message: 'The linked order (PO) does not exist in the Procurement register.' }]);
     }
@@ -199,11 +200,13 @@ export class FinanceControlsService {
       if (!contract?.ok) throw problems.validation([{ path: '/data/contract_id', code: 'payment_milestone_unknown_contract', message: 'The linked contract does not exist.' }]);
     }
     if (!link.cancelled) {
+      const iv = await regionVisibility(this.access, 'invoices', 'r');
+      if (iv === null) throw problems.validation([{ path: '/data/payment_milestone_pct', code: 'payment_milestone_unverifiable', message: 'The cumulative payment milestone percent cannot be verified without view access to the Invoices register.' }]);
       const others = (await this.db.tx.$queryRaw<{ total: string }[]>(Prisma.sql`
         SELECT coalesce(sum(CASE WHEN r.data ->> 'payment_milestone_pct' ~ '^[0-9]+([.][0-9]+)?$'
                                  THEN (r.data ->> 'payment_milestone_pct')::numeric ELSE 0 END), 0)::text AS total
           FROM public.register_records r
-         WHERE r.register_key = 'invoices' AND r.entity_id::text <> ${String(rec.entity_id ?? '')}
+         WHERE r.register_key = 'invoices' AND ${iv} AND r.entity_id::text <> ${String(rec.entity_id ?? '')}
            AND r.data ->> 'milestone_code' = ${link.milestoneCode}
            AND coalesce(r.data ->> 'procurement_record_id', '') = ${link.procurementRecordId ?? ''}
            AND coalesce(r.data ->> 'invoice_state', '') <> 'Cancelled'
@@ -233,7 +236,7 @@ export class FinanceControlsService {
    */
   async paymentMilestones(): Promise<{ enabled: boolean; weight_computational: boolean; currency: string; rows: PaymentMilestoneRow[] | null }> {
     const cfg = await this.paymentMilestoneCfg();
-    const iv = await this.vis('invoices', 'r');
+    const iv = await regionVisibility(this.access, 'invoices', 'r');
     if (iv === null) return { enabled: cfg.enabled, weight_computational: cfg.weightComputational, currency: 'LYD', rows: null };
     const rows = await this.db.tx.$queryRaw<{ milestone_code: string; pct: string; amount: string; approved: boolean; is_ipc: boolean; weight_value: string | null }[]>(Prisma.sql`
       SELECT r.data ->> 'milestone_code' AS milestone_code,
