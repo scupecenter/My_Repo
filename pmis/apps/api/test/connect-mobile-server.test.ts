@@ -4,7 +4,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startApp, superDb, TEST_TOTP_ENC_KEY } from './helpers';
 import { G } from './reg-helpers';
-import { Actor, actor, plainAdmin } from './wf-helpers';
+import { Actor, actor, addAssignment, plainAdmin } from './wf-helpers';
 import { MobilePushService } from '../src/connect-mobile/mobile-push.service';
 import { ConnectMobileService } from '../src/connect-mobile/connect-mobile.service';
 import {
@@ -98,6 +98,12 @@ function fullContract(over: Record<string, unknown>): Record<string, unknown> {
       searchEnabled: true, dashboardEnabled: true, myDayEnabled: true, delegationsEnabled: true,
       absenceRequestsEnabled: true, dailyPlanEnabled: true, issuesEnabled: true, fieldFormsEnabled: true,
       sitesEnabled: true, registersEnabled: true, knowledgeEnabled: true, weatherEnabled: true,
+    },
+    interfaces: {
+      field: { enabled: false, tabOrder: ['field', 'my_work', 'sites', 'inbox'], startRoute: '/field', executivePulse: false, geofenceQcEnabled: true, offlineEnabled: true },
+      contractor: { enabled: false, tabOrder: ['portal', 'sites', 'inbox'], startRoute: '/portal', executivePulse: false, geofenceQcEnabled: false, offlineEnabled: false },
+      reviewer: { enabled: false, tabOrder: ['approvals', 'inbox', 'my_work', 'dashboard'], startRoute: '/approvals', executivePulse: false, geofenceQcEnabled: false, offlineEnabled: false },
+      executive: { enabled: false, tabOrder: ['dashboard', 'steering_committee', 'approvals', 'inbox'], startRoute: '/dashboard', executivePulse: true, geofenceQcEnabled: false, offlineEnabled: false },
     },
     server: { productionUrl: '', apiPath: '/api/v1', runtimeOverrideEnabled: false },
     notifications: {
@@ -251,6 +257,36 @@ describe('connect mobile server (9732)', () => {
     return `${JSON.stringify(rows.rows[0])} probe_super=${await probe(null)} probe_app=${await probe('sham_app')} meta=${JSON.stringify(meta.rows[0])}`;
   }
 
+  // The sync door admits only a principal the server resolves to a
+  // mobile role interface (items 105, 113); actor a's setup role is not
+  // one, so sync tests grant the field role for their duration and
+  // delete the assignment after, whatever happens.
+  async function grantFieldRole(userId: string): Promise<string> {
+    let siteRole = await db.query(
+      `SELECT id FROM roles WHERE code = 'SITE_ENG' ORDER BY id LIMIT 1`);
+    if (!siteRole.rows[0]) {
+      siteRole = await db.query(
+        `INSERT INTO roles (code, name_en, can_hold_matrix_levels)
+         VALUES ('SITE_ENG', 'SITE_ENG', true) RETURNING id`);
+    }
+    return addAssignment(db, userId, {
+      roleId: siteRole.rows[0].id as string,
+      level: 'entry',
+      regions: [5],
+      modules: null,
+      grants: G('sites', 'view'),
+    });
+  }
+
+  async function endAssignment(assignmentId: string): Promise<void> {
+    // Delete, not end-date: seed-role-presets counts every assignment row
+    // of the seeded roles, so an ended SITE_ENG row left behind fails it
+    // (4 rows) whenever this file runs first on the shared database.
+    await db.query(
+      `DELETE FROM user_role_assignments WHERE id = $1`,
+      [assignmentId]);
+  }
+
   it('mobile.features is declared in the settings registry when the registry has landed', async () => {
     const reg = await db.query(`SELECT to_regclass('public.settings_registry') AS t`);
     if (!reg.rows[0].t) return; // settings registry (#3907) not merged yet; 9732 declares the key when it is present
@@ -261,6 +297,124 @@ describe('connect mobile server (9732)', () => {
       group_name: 'mobile', kind: 'object', owner_door: 'admin_set_mobile_features', screen: '/settings/connect/mobile',
     });
     expect(row.rows[0].default_value).toEqual({ enabled: false });
+  });
+
+  it('role interfaces (557): narrow read for every caller, tabs confined to the role', async () => {
+    await setMobile({
+      settings: {
+        interfaces: {
+          field: { enabled: true, tabOrder: ['field', 'my_work', 'sites', 'inbox'], startRoute: '/field', executivePulse: false, geofenceQcEnabled: true, offlineEnabled: true },
+          contractor: { enabled: false, tabOrder: ['portal', 'sites', 'inbox'], startRoute: '/portal', executivePulse: false, geofenceQcEnabled: false, offlineEnabled: false },
+          reviewer: { enabled: false, tabOrder: ['approvals', 'inbox', 'my_work', 'dashboard'], startRoute: '/approvals', executivePulse: false, geofenceQcEnabled: false, offlineEnabled: false },
+          executive: { enabled: true, tabOrder: ['dashboard', 'steering_committee', 'approvals', 'inbox'], startRoute: '/dashboard', executivePulse: true, geofenceQcEnabled: false, offlineEnabled: false },
+        },
+      },
+    });
+    // The server decides the employee's interface from the active role
+    // assignments it reads itself (items 105, 113). Actor a holds no
+    // mobile role yet: no interface, and no interface configuration at
+    // all -- higher-role data is refused, not hidden by the shell.
+    const read = await a.api.call('get', '/connect-mobile/interface');
+    expect(read.status).toBe(200);
+    expect(read.body.enabled).toBe(true);
+    expect(read.body.interface).toBeNull();
+    expect(read.body.interfaces).toEqual({});
+    expect(read.body.locked).toBe(false);
+    // Grant a the field role: the server now decides field_internal
+    // and answers with the field configuration only, even though the
+    // executive interface is enabled in settings.
+    let siteRole = await db.query(
+      `SELECT id FROM roles WHERE code = 'SITE_ENG' ORDER BY id LIMIT 1`);
+    if (!siteRole.rows[0]) {
+      siteRole = await db.query(
+        `INSERT INTO roles (code, name_en, can_hold_matrix_levels)
+         VALUES ('SITE_ENG', 'SITE_ENG', true) RETURNING id`);
+    }
+    const assignmentId = await addAssignment(db, a.user.id, {
+      roleId: siteRole.rows[0].id as string,
+      level: 'entry',
+      regions: [5],
+      modules: null,
+      grants: G('sites', 'view'),
+    });
+    try {
+      const fieldRead = await a.api.call('get', '/connect-mobile/interface');
+      expect(fieldRead.status).toBe(200);
+      expect(fieldRead.body.interface).toBe('field_internal');
+      expect(Object.keys(fieldRead.body.interfaces)).toEqual(['field']);
+      expect(fieldRead.body.interfaces.field.enabled).toBe(true);
+      expect(fieldRead.body.interfaces.executive).toBeUndefined();
+      expect(fieldRead.body.interfaces.reviewer).toBeUndefined();
+      expect(fieldRead.body.interfaces.contractor).toBeUndefined();
+      expect(JSON.stringify(fieldRead.body)).not.toContain('steering_committee');
+    } finally {
+      // Delete, not end-date: see endAssignment (seed-role-presets counts
+      // every assignment row of the seeded roles).
+      await db.query(
+        `DELETE FROM user_role_assignments WHERE id = $1`,
+        [assignmentId]);
+    }
+    // A System Admin with no narrower role is decided to executive and
+    // receives that configuration only.
+    const adminRead = await admin.api.call('get', '/connect-mobile/interface');
+    expect(adminRead.status).toBe(200);
+    expect(adminRead.body.interface).toBe('executive');
+    expect(Object.keys(adminRead.body.interfaces)).toEqual(['executive']);
+    expect(adminRead.body.interfaces.executive.startRoute).toBe('/dashboard');
+    // The narrow projection never carries release/signing/push-key metadata.
+    expect(JSON.stringify(read.body)).not.toContain('signing');
+    expect(JSON.stringify(read.body)).not.toContain('keystore');
+    expect(read.body.release).toBeUndefined();
+    // A tab or start route outside the role is refused, never stored.
+    const curBad = await admin.api.call('get', '/settings/connect-mobile-features');
+    const badSettings = {
+      ...(curBad.body.settings as Record<string, unknown>),
+        interfaces: {
+          field: { enabled: true, tabOrder: ['approvals'], startRoute: '/approvals', executivePulse: false, geofenceQcEnabled: true, offlineEnabled: true },
+          contractor: { enabled: false, tabOrder: ['portal'], startRoute: '/portal', executivePulse: false, geofenceQcEnabled: false, offlineEnabled: false },
+          reviewer: { enabled: false, tabOrder: ['approvals'], startRoute: '/approvals', executivePulse: false, geofenceQcEnabled: false, offlineEnabled: false },
+          executive: { enabled: false, tabOrder: ['dashboard'], startRoute: '/dashboard', executivePulse: true, geofenceQcEnabled: false, offlineEnabled: false },
+        },
+    };
+    const bad = await admin.api.call('put', '/settings/connect-mobile-features',
+      { reason: 'connect mobile role interface refusal test', value: { settings: badSettings } },
+      { 'If-Match': `"${curBad.body.version}"` });
+    expect(bad.status).toBe(422);
+    // Negative: higher-role data inside a lower interface is refused by
+    // the server, never stored - the Executive Pulse on the field
+    // interface, and an offline queue on the reviewer interface.
+    const baseInterfaces = {
+      field: { enabled: true, tabOrder: ['field', 'my_work', 'sites', 'inbox'], startRoute: '/field', executivePulse: false, geofenceQcEnabled: true, offlineEnabled: true },
+      contractor: { enabled: false, tabOrder: ['portal', 'sites', 'inbox'], startRoute: '/portal', executivePulse: false, geofenceQcEnabled: false, offlineEnabled: false },
+      reviewer: { enabled: false, tabOrder: ['approvals', 'inbox', 'my_work', 'dashboard'], startRoute: '/approvals', executivePulse: false, geofenceQcEnabled: false, offlineEnabled: false },
+      executive: { enabled: true, tabOrder: ['dashboard', 'steering_committee', 'approvals', 'inbox'], startRoute: '/dashboard', executivePulse: true, geofenceQcEnabled: false, offlineEnabled: false },
+    };
+    for (const interfaces of [
+      { ...baseInterfaces, field: { ...baseInterfaces.field, executivePulse: true } },
+      { ...baseInterfaces, contractor: { ...baseInterfaces.contractor, executivePulse: true } },
+      { ...baseInterfaces, reviewer: { ...baseInterfaces.reviewer, offlineEnabled: true } },
+      { ...baseInterfaces, executive: { ...baseInterfaces.executive, offlineEnabled: true } },
+    ]) {
+      const cur = await admin.api.call('get', '/settings/connect-mobile-features');
+      const refused = await admin.api.call('put', '/settings/connect-mobile-features',
+        { reason: 'connect mobile higher-role data refusal test',
+          value: { settings: { ...(cur.body.settings as Record<string, unknown>), interfaces } } },
+        { 'If-Match': `"${cur.body.version}"` });
+      expect(refused.status).toBe(422);
+    }
+    // Negative: a client claiming a higher role in the query or headers
+    // changes nothing - the server resolves the interface from the
+    // authenticated session's assignments alone, never from claimed
+    // role data. Actor a's field assignment has ended above, so the
+    // claim is refused with no interface and no configuration at all.
+    const claimed = await a.api.call('get',
+      '/connect-mobile/interface?interface=executive&role=PMO_MANAGER',
+      undefined, { 'x-mobile-role': 'executive', 'x-role': 'STEERING_CHAIR' });
+    expect(claimed.status).toBe(200);
+    expect(claimed.body.interface).not.toBe('executive');
+    expect(claimed.body.interface).toBeNull();
+    expect(claimed.body.interfaces).toEqual({});
+    await setMobile({ settings: { interfaces: undefined } });
   });
 
   it('registers own devices only and never returns a token', async () => {
@@ -392,30 +546,144 @@ describe('connect mobile server (9732)', () => {
         { id: `act-unknown-${U}`, kind: 'teleport', group_id: 'g1', payload: {} },
       ],
     };
-    const r = await a.api.call('post', '/connect-mobile/sync/actions', body);
-    expect(r.status).toBe(200);
-    expect(r.body.items).toMatchObject([
-      { state: 'done', reason: null, replayed: false },
-      { state: 'attention', reason: 'online_only' },
-      { state: 'attention', reason: 'unknown_kind' },
-    ]);
-    const replay = await a.api.call('post', '/connect-mobile/sync/actions', body);
-    expect(replay.body.items[0]).toMatchObject({ state: 'done', replayed: true });
-    const row = await db.query(`SELECT read_at FROM notifications WHERE id = $1`, [n.rows[0].id]);
-    expect(row.rows[0].read_at).not.toBeNull();
+    // Negative (items 105, 113): actor a holds no mobile role, so the
+    // server refuses the whole queue at the sync door -- and claiming a
+    // higher role in headers changes nothing. Nothing is applied: the
+    // notification stays unread and no ledger row is written.
+    const refused = await a.api.call('post', '/connect-mobile/sync/actions', body,
+      { 'x-mobile-role': 'executive', 'x-role': 'STEERING_CHAIR' });
+    expect(refused.status).toBe(403);
+    const unread = await db.query(`SELECT read_at FROM notifications WHERE id = $1`, [n.rows[0].id]);
+    expect(unread.rows[0].read_at).toBeNull();
+    const ledger = await db.query(
+      `SELECT count(*)::int AS n FROM connect_mobile_sync_actions
+        WHERE user_id = $1 AND client_action_id = $2`,
+      [a.user.id, `act-read-${U}`]);
+    expect(ledger.rows[0].n).toBe(0);
+    // With the field role the server resolves field_internal itself and
+    // admits the same queue; approvals stay online-only in the ledger.
+    const assignmentId = await grantFieldRole(a.user.id);
+    try {
+      const r = await a.api.call('post', '/connect-mobile/sync/actions', body);
+      expect(r.status).toBe(200);
+      expect(r.body.items).toMatchObject([
+        { state: 'done', reason: null, replayed: false },
+        { state: 'attention', reason: 'online_only' },
+        { state: 'attention', reason: 'unknown_kind' },
+      ]);
+      const replay = await a.api.call('post', '/connect-mobile/sync/actions', body);
+      expect(replay.body.items[0]).toMatchObject({ state: 'done', replayed: true });
+      const row = await db.query(`SELECT read_at FROM notifications WHERE id = $1`, [n.rows[0].id]);
+      expect(row.rows[0].read_at).not.toBeNull();
+    } finally {
+      await endAssignment(assignmentId);
+    }
   });
 
   it('the kill switch stops registration and sync but keeps the registry', async () => {
-    await setMobile({ settings: { killSwitch: true } });
-    expect((await a.api.call('post', '/connect-mobile/push/register',
-      { device_id: `ios2-${U}`, platform: 'ios', push_token: 'b'.repeat(64) })).status).toBe(403);
-    expect((await a.api.call('post', '/connect-mobile/sync/actions',
-      { actions: [{ id: `act-kill-${U}`, kind: 'device_heartbeat', payload: {} }] })).status).toBe(403);
-    const mine = await a.api.call('get', '/connect-mobile/devices');
-    expect(mine.body.items.length).toBeGreaterThanOrEqual(2);
-    await setMobile({ settings: { killSwitch: false } });
+    // Field role held, so the sync refusal below is the kill switch
+    // itself, not the role-interface admission at the same door.
+    const assignmentId = await grantFieldRole(a.user.id);
+    try {
+      await setMobile({ settings: { killSwitch: true } });
+      expect((await a.api.call('post', '/connect-mobile/push/register',
+        { device_id: `ios2-${U}`, platform: 'ios', push_token: 'b'.repeat(64) })).status).toBe(403);
+      expect((await a.api.call('post', '/connect-mobile/sync/actions',
+        { actions: [{ id: `act-kill-${U}`, kind: 'device_heartbeat', payload: {} }] })).status).toBe(403);
+      const mine = await a.api.call('get', '/connect-mobile/devices');
+      expect(mine.body.items.length).toBeGreaterThanOrEqual(2);
+      await setMobile({ settings: { killSwitch: false } });
+    } finally {
+      await endAssignment(assignmentId);
+    }
   });
 
+
+  it('emits companion events into the existing Outbox once per dedupe key (item 115)', async () => {
+    // The automation Outbox is off until activated: capture its
+    // switches, turn master + event_intake + outbox on for this proof,
+    // and restore them exactly after, whatever happens.
+    const before = await db.query(
+      `SELECT value FROM settings WHERE key = 'automation.orchestration'`);
+    const saved = (before.rows[0]?.value ?? {}) as Record<string, unknown>;
+    const setOrchestration = (on: boolean) => db.query(
+      `INSERT INTO settings (key, value, description, updated_at)
+       VALUES ('automation.orchestration', $1::jsonb, 'Orchestration engine.', now())
+       ON CONFLICT (key) DO UPDATE
+         SET value = settings.value || $1::jsonb, updated_at = now()`,
+      [JSON.stringify(on
+        ? { enabled: true, event_intake: true, outbox: true }
+        : {
+            enabled: saved.enabled === true,
+            event_intake: saved.event_intake === true,
+            outbox: saved.outbox === true,
+          })]);
+    // Field role held so the sync door admits the queue (items 105, 113).
+    const assignmentId = await grantFieldRole(a.user.id);
+    try {
+      await setOrchestration(true);
+      await setMobile({ settings: { enabled: true, killSwitch: false } });
+      const n = await db.query(
+        `INSERT INTO notifications (user_id, channel, kind, title) VALUES ($1, 'in_app', 'assigned', 'x') RETURNING id`,
+        [a.user.id]);
+      const body = {
+        actions: [
+          { id: `act-outbox-read-${U}`, kind: 'notification_read', payload: { notification_id: n.rows[0].id } },
+          { id: `act-outbox-unknown-${U}`, kind: 'teleport', payload: { title: 'SECRET' } },
+        ],
+      };
+      // Each door twice: the second answer is a replay/repeat read and
+      // the Outbox dedupe key must keep exactly one row per event.
+      expect((await a.api.call('get', '/connect-mobile/interface')).status).toBe(200);
+      expect((await a.api.call('get', '/connect-mobile/interface')).status).toBe(200);
+      expect((await a.api.call('post', '/connect-mobile/sync/actions', body)).status).toBe(200);
+      expect((await a.api.call('post', '/connect-mobile/sync/actions', body)).status).toBe(200);
+      const rows = await db.query(
+        `SELECT event, dedupe_key, subject FROM automation_event_outbox
+          WHERE source = 'connect_mobile'
+            AND (dedupe_key LIKE $1 OR dedupe_key LIKE $2 OR dedupe_key LIKE $3)
+          ORDER BY event`,
+        [
+          `mobile.interface.routed:${a.user.id}:%`,
+          `mobile.offline.applied:${n.rows[0].id}:act-outbox-read-${U}`,
+          `mobile.offline.conflict:act-outbox-unknown-${U}:act-outbox-unknown-${U}`,
+        ]);
+      expect(rows.rows.map((r: { event: string }) => r.event)).toEqual([
+        'mobile_interface_routed',
+        'mobile_offline_applied',
+        'mobile_offline_conflict',
+      ]);
+      for (const r of rows.rows as { subject: Record<string, unknown> }[]) {
+        // IDs only: no payload, title or token ever reaches the Outbox.
+        // The one intake (automation_emit_event) stamps its envelope
+        // (origin_actor/actor/correlation_id/hop_depth/max_hop_depth) on
+        // every event subject; those five keys are the intake's, and every
+        // other key the mobile emission itself carries is event_name or
+        // an *_id identifier.
+        expect(JSON.stringify(r.subject)).not.toContain('SECRET');
+        const envelope = new Set([
+          'origin_actor', 'actor', 'correlation_id', 'hop_depth', 'max_hop_depth',
+        ]);
+        expect(Object.keys(r.subject).filter(
+          (k) => !envelope.has(k) && k !== 'event_name' && !k.endsWith('_id'),
+        )).toEqual([]);
+      }
+      // The kill switch locks the session: one locked row per session.
+      await setMobile({ settings: { killSwitch: true } });
+      expect((await a.api.call('get', '/connect-mobile/interface')).status).toBe(200);
+      expect((await a.api.call('get', '/connect-mobile/interface')).status).toBe(200);
+      const locked = await db.query(
+        `SELECT count(*)::int AS n FROM automation_event_outbox
+          WHERE source = 'connect_mobile' AND event = 'mobile_session_locked'
+            AND dedupe_key LIKE $1`,
+        [`mobile.session.locked:${a.user.id}:%`]);
+      expect(locked.rows[0].n).toBe(1);
+    } finally {
+      await endAssignment(assignmentId);
+      await setMobile({ settings: { enabled: true, killSwitch: false } });
+      await setOrchestration(false);
+    }
+  });
 
   it('tests entered items and builds from the sealed inventory with a one-time token (9985)', async () => {
     const svc = app.get(ConnectMobileService);
