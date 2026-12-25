@@ -39,7 +39,7 @@ export const pmoAllocSettings = { pmo_type: null as string | null, default_mode:
 /** A mock store saved before 0.9.1 has no match table, one saved before 0.12.9 no catalogue: start it from the seed. */
 export const SM = () => (C().scopeMatch?.catalogue ? C().scopeMatch : (C().scopeMatch = initCfg().scopeMatch));
 interface PtmState { map: { source: string; party_type: string }[]; party_types: string[]; company_types: string[]; version: number; can_edit: boolean }
-export const PTM = (): PtmState => { const c = C() as ReturnType<typeof C> & { partyTypeMap?: PtmState }; return (c.partyTypeMap ??= { map: [{ source: 'cwcontractor', party_type: 'cw_contractor' }, { source: 'tevendor', party_type: 'te_vendor' }, { source: 'gecol', party_type: 'gecol' }, { source: 'gecolcontractor', party_type: 'gecol' }, { source: 'hlc', party_type: 'hlc' }, { source: 'supplier', party_type: 'supplier' }, { source: 'landlord', party_type: 'landlord' }, { source: 'other', party_type: 'other' }], party_types: ['cw_contractor', 'te_vendor', 'gecol', 'hlc', 'supplier', 'landlord', 'other'], company_types: ['CW Contractor', 'TE Vendor', 'GECOL Contractor', 'Dismantle Contractor', 'In-House', 'Other'], version: 8, can_edit: isAdmin() }); };
+export const PTM = (): PtmState => { const c = C() as ReturnType<typeof C> & { partyTypeMap?: PtmState }; return (c.partyTypeMap ??= { map: [{ source: 'cwcontractor', party_type: 'cw_contractor' }, { source: 'tevendor', party_type: 'te_vendor' }, { source: 'grid_power', party_type: 'grid_power' }, { source: 'grid_powercontractor', party_type: 'grid_power' }, { source: 'optical_fiber', party_type: 'optical_fiber' }, { source: 'supplier', party_type: 'supplier' }, { source: 'landlord', party_type: 'landlord' }, { source: 'other', party_type: 'other' }], party_types: ['cw_contractor', 'te_vendor', 'grid_power', 'optical_fiber', 'supplier', 'landlord', 'other'], company_types: ['CW Contractor', 'TE Vendor', 'Grid Power Contractor', 'Dismantle Contractor', 'In-House', 'Other'], version: 8, can_edit: isAdmin() }); };
 export const CR = () => (C().contractorRules ??= initCfg().contractorRules);
 /** Contractor performance (contract 0.15.89): demo thresholds, kept in memory; the report is computed from them in the mock like the API does. */
 export const PERF_DEFAULT = { min_sample: 3, snag_overdue_pct: { amber: 10, red: 25 }, snag_return_pct: { amber: 20, red: 40 }, quality_fail_pct: { amber: 10, red: 20 }, contract_expiry_days: { amber: 60, red: 15 } };
@@ -174,13 +174,13 @@ export const PERF_ROWS = [
     contract: { active: 1, end_date: '2027-09-01', days_left: 279, level: 'ok' as const }, level: 'ok' as const },
 ];
 
-/** GET /reports/gecol-hlc-counts (contract 0.15.84): demo numbers only. */
-export const GECOL_HLC_COUNTS = {
+/** GET /reports/grid-power-optical-fiber-counts (contract 0.15.84): demo numbers only. */
+export const GRID_POWER_OPTICAL_FIBER_COUNTS = {
   as_of: '2026-11-26T12:00:00.000Z',
-  gecol: { total: 5, with_pr_no: 3, with_request_date: 4, by_state: [{ state: 'approved', count: 3 }, { state: 'entry', count: 2 }] },
-  hlc: { total: 4, linked_to_procurement: 2, not_linked: 2, by_state: [{ state: 'approved', count: 2 }, { state: 'entry', count: 2 }] },
-  procurement: { total: 6, by_scope_state: [{ scope: 'CW', state: 'approved', count: 3 }, { scope: 'HLC', state: 'approved', count: 2 }, { scope: null, state: 'entry', count: 1 }] },
-  sites: { with_gecol_scope: 5, with_hlc_scope: 4 },
+  grid_power: { total: 5, with_pr_no: 3, with_request_date: 4, by_state: [{ state: 'approved', count: 3 }, { state: 'entry', count: 2 }] },
+  optical_fiber: { total: 4, linked_to_procurement: 2, not_linked: 2, by_state: [{ state: 'approved', count: 2 }, { state: 'entry', count: 2 }] },
+  procurement: { total: 6, by_scope_state: [{ scope: 'CW', state: 'approved', count: 3 }, { scope: 'OPTICAL_FIBER', state: 'approved', count: 2 }, { scope: null, state: 'entry', count: 1 }] },
+  sites: { with_grid_power_scope: 5, with_optical_fiber_scope: 4 },
 };
 
 /** The field rules of PUT /settings/contractor-rules (admin_save_contractor_rules of migration 0061). Exported for unit tests. */
@@ -647,7 +647,7 @@ export const guestCfg: { enabled: boolean; max_days: number; default_days: numbe
   { enabled: false, max_days: 30, default_days: 7, version: 1, updated_at: null, updated_by: null };
 export type GuestRow = { user_id: string; display_name: string; email: string; note: string | null; expires_at: string; created_at: string; ended_at: string | null; end_reason: string | null; regions: number[]; modules: string[] };
 export const guestRows: GuestRow[] = [];
-export const GUEST_MODULES = ['sites', 'dashboard', 'reports', 'procurement', 'contractors', 'rf_design', 'acquisition', 'gecol', 'hlc', 'permits_hse', 'warehouse', 'quality', 'issues', 'risks', 'change_control', 'readiness', 'as_built', 'meetings'];
+export const GUEST_MODULES = ['sites', 'dashboard', 'reports', 'procurement', 'contractors', 'rf_design', 'acquisition', 'grid_power', 'optical_fiber', 'permits_hse', 'warehouse', 'quality', 'issues', 'risks', 'change_control', 'readiness', 'as_built', 'meetings'];
 export const guestView = () => ({ ...guestCfg, modules: GUEST_MODULES, can_edit: true });
 export const guestDto = (g: GuestRow) => ({ ...g, created_by: null, state: g.ended_at ? 'ended' : new Date(g.expires_at) <= new Date() ? 'expired' : 'active' });
 export const newDeviceView = () => ({ enabled: newDeviceState.enabled, code_minutes: newDeviceState.code_minutes, include_admins: newDeviceState.include_admins, mail_ready: true, updated_at: newDeviceState.updated_at, updated_by: newDeviceState.updated_by, version: newDeviceState.version, can_edit: true });
@@ -865,7 +865,7 @@ const DASH_CATALOGUE = {
     { code: 'ops_scurve', label_en: 'Progress curve: planned vs actual, velocity and forecast', label_ar: 'منحنى التقدم: المخطط مقابل الفعلي والسرعة والتوقع' },
     { code: 'ehs_ptw', label_en: 'EHS / Permit to Work: active permits, stop-work, expiring certificates and PPE inspection due', label_ar: 'السلامة وتصاريح العمل: التصاريح السارية وإيقاف العمل والشهادات المنتهية وفحص مهمات الوقاية' },
     { code: 'ops_permits_hse', label_en: 'Permits and HSE: status, validity, stop-work and PTW checks', label_ar: 'التصاريح والسلامة: الحالة والصلاحية وإيقاف العمل وفحوصات تصاريح العمل' },
-    { code: 'ops_gecol_hlc', label_en: 'Power and fiber readiness: GECOL and HLC waiting sites by age', label_ar: 'جاهزية الكهرباء والألياف: مواقع GECOL وHLC المنتظرة حسب العمر' },
+    { code: 'ops_grid_power_optical_fiber', label_en: 'Power and fiber readiness: Grid Power and Optical Fiber waiting sites by age', label_ar: 'جاهزية الكهرباء والألياف: مواقع Grid Power وOptical Fiber المنتظرة حسب العمر' },
     { code: 'ops_contractors', label_en: 'Contractor and supplier scorecard: levels, delay and quality', label_ar: 'بطاقة أداء المقاولين والموردين: المستويات والتأخير والجودة' },
     { code: 'ops_quality', label_en: 'Quality: open snags and NCR, closure age, first-time acceptance', label_ar: 'الجودة: الـSnag والـNCR المفتوحة وعمر الإغلاق والقبول من أول مرة' },
     { code: 'ops_approvals', label_en: 'Pending approvals: waiting review or approval, ages per role', label_ar: 'الموافقات المعلقة: بانتظار المراجعة أو الاعتماد، الأعمار حسب الدور' },
@@ -1072,7 +1072,7 @@ export const BIN = {
   retention_days: 90, version: 1,
   items: [
     { id: '00000000-0000-4000-8000-0000000000a1', register_key: 'procurement', register_name_en: 'Procurement', register_name_ar: null, label: 'GN-0012 / Procurement v1', site_id: null, site_code: 'GN-0012', version: 4, version_no: 1, voided_at: '2026-11-20T09:00:00.000Z', voided_by: null, voided_by_name: 'Demo Admin', void_reason: 'Entered on the wrong site', restorable_until: '2027-02-18T09:00:00.000Z', blocked: null as string | null },
-    { id: '00000000-0000-4000-8000-0000000000a2', register_key: 'gecol', register_name_en: 'GECOL', register_name_ar: null, label: 'GN-0031 / GECOL v1', site_id: null, site_code: 'GN-0031', version: 3, version_no: 1, voided_at: '2026-11-22T09:00:00.000Z', voided_by: null, voided_by_name: 'Demo Admin', void_reason: 'Duplicate', restorable_until: '2027-02-20T09:00:00.000Z', blocked: 'site_slot_taken' },
+    { id: '00000000-0000-4000-8000-0000000000a2', register_key: 'grid_power', register_name_en: 'GRID_POWER', register_name_ar: null, label: 'GN-0031 / Grid Power v1', site_id: null, site_code: 'GN-0031', version: 3, version_no: 1, voided_at: '2026-11-22T09:00:00.000Z', voided_by: null, voided_by_name: 'Demo Admin', void_reason: 'Duplicate', restorable_until: '2027-02-20T09:00:00.000Z', blocked: 'site_slot_taken' },
   ],
 };
 
@@ -1087,7 +1087,7 @@ export const MATRIX_COVERAGE = {
     { kind: 'stage', code: 'MS1', name_en: 'Site acquisition', name_ar: null, module: 'sites', gaps: 1, cells: [
       { region_id: 1, level_code: 'L1', source: 'default', assignees: 1, holders: 2, status: 'ok' }, { region_id: 1, level_code: 'L2', source: 'default', assignees: 1, holders: 1, status: 'ok' },
       { region_id: 2, level_code: 'L1', source: 'region', assignees: 1, holders: 1, status: 'ok' }, { region_id: 2, level_code: 'L2', source: 'none', assignees: 0, holders: 0, status: 'empty' } ] },
-    { kind: 'register', code: 'gecol', name_en: 'GECOL', name_ar: null, module: 'gecol', gaps: 2, cells: [
+    { kind: 'register', code: 'grid_power', name_en: 'GRID_POWER', name_ar: null, module: 'grid_power', gaps: 2, cells: [
       { region_id: 1, level_code: 'L1', source: 'default', assignees: 1, holders: 0, status: 'no_active_holder' }, { region_id: 1, level_code: 'L2', source: 'default', assignees: 1, holders: 1, status: 'ok' },
       { region_id: 2, level_code: 'L1', source: 'none', assignees: 0, holders: 0, status: 'empty' }, { region_id: 2, level_code: 'L2', source: 'default', assignees: 1, holders: 1, status: 'ok' } ] },
   ],

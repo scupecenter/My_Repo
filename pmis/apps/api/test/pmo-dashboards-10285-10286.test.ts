@@ -102,7 +102,7 @@ describe('C1-8 shared rules', () => {
     expect(b).toContain('CREATE POLICY pmo_user_prefs_all');
   });
   it('uses generic names only', () => {
-    for (const m of [a, b]) for (const name of ['GSDN', 'Al-Jeel', 'GECOL', 'HLC']) expect(m).not.toContain(name);
+    for (const m of [a, b]) for (const name of ['GSDN', 'Al-Jeel', 'GRID_POWER', 'OPTICAL_FIBER']) expect(m).not.toContain(name);
   });
 });
 

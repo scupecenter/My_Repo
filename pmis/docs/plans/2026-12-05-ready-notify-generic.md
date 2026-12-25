@@ -7,4 +7,4 @@ Guards kept: seeding, historical direct approval, site known, never the approvin
 
 Seed: Optical Fiber rule on (behaviour unchanged), warehouse, quality, dismantle, issues off. Write-time fill: five derive.rules rows proposed off (invoices PR, PO, contractor; meetings contractor; contract_boq contractor), show mode, nothing stored. Storing them is G11.
 
-Tests: static shape test; SQL on PG16 (Optical Fiber notice once, no self-notice, non-HLC silent, enabled warehouse rule notifies, existing Optical Fiber record suppresses, validation errors); web test for the Settings screen.
+Tests: static shape test; SQL on PG16 (Optical Fiber notice once, no self-notice, non-Optical Fiber silent, enabled warehouse rule notifies, existing Optical Fiber record suppresses, validation errors); web test for the Settings screen.

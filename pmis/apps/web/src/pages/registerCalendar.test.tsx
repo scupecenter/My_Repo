@@ -57,7 +57,7 @@ describe('V2 register calendar', () => {
     const u = userEvent.setup();
     await signIn('pm');
     // a fresh draft is editable by its L1, so its chip can be dragged
-    const made = await api.post<RegisterRecord>('/registers/procurement/records', { body: { site_id: siteIdOf(6), data: { scope: 'HLC', delivery: 'Outsourced', pr_no: 'PR-DRAG', pr_date: '2026-09-20', order_status: 'Open' } } });
+    const made = await api.post<RegisterRecord>('/registers/procurement/records', { body: { site_id: siteIdOf(6), data: { scope: 'OPTICAL_FIBER', delivery: 'Outsourced', pr_no: 'PR-DRAG', pr_date: '2026-09-20', order_status: 'Open' } } });
     renderApp(<App />, { route: '/registers/procurement?layout=calendar' });
     await screen.findByTestId('register-calendar');
     await toMonth(u, /September 2026/);

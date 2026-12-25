@@ -11,7 +11,7 @@
 
 ## 2. Who uses it
 
-- **Only Company employees** sign in, through Microsoft 365. **Vendors, contractors, GECOL, HLC and suppliers never sign in**; staff enter their data and upload their documents, and every task shows the responsible external party (for example A&T Global) so delays are attributed correctly. (owner-answers-2026-11-04.md)
+- **Only Company employees** sign in, through Microsoft 365. **Vendors, contractors, Grid Power, Optical Fiber and suppliers never sign in**; staff enter their data and upload their documents, and every task shows the responsible external party (for example A&T Global) so delays are attributed correctly. (owner-answers-2026-11-04.md)
 - **Six main roles:** Project Manager; RF & Design / Acquisition Team Lead; CW Team Lead; TE Team Lead; Inventory Supervisor; Project Support. (owner-answers-2026-11-04.md)
 - **Sub-roles** (seed data, editable in the UI): RF Engineer, MW Engineer, Acquisition Team under RF & Design; Power Engineer, Grid Power Team, Optical Fiber Team, Site Engineers (CW) under CW TL; Site Engineers (TE), HOTO Engineer under TE TL; Project Procurement Team under Project Support. *Note: the source says "9 sub-roles" but its written list has 10 names; the final count is to be confirmed.* (owner-answers-2026-11-04.md)
 - **Company supervising engineers (AAT SE)** only supervise; TE installation steps through On-Air are the TE vendor's (A&T Global) responsibility. (owner-answers-2026-11-04.md)

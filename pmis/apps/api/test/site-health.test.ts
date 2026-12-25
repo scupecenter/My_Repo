@@ -112,7 +112,7 @@ describe("site health score detail and weights (contract 0.15.0884)", () => {
 
   it("the weights: default, admin-only write, rules, version, audit, and the card is in the dashboard catalogue", async () => {
     const admin = await plainAdmin(app, db);
-    const g: Team = await team(app, db, "gecol", "gecol", 7);
+    const g: Team = await team(app, db, "grid_power", "grid_power", 7);
     const cur = await admin.api.call("get", "/settings/dashboard/site-health-weights");
     expect(cur.status).toBe(200);
     expect(cur.body).toMatchObject({ tasks: 40, docs: 20, snags: 25, delay: 15, version: 0 });

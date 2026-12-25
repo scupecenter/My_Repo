@@ -94,7 +94,7 @@ describe('centralization de-mix shape (999711, item 66)', () => {
       expect((await types(key)).rules.site_link, key).toBe('optional');
     }
     for (const key of ['contractors', 'permits_hse', 'permit_to_work', 'benefits_realization', 'tools_equipment',
-      'incidents', 'corrective_work_orders', 'hlc', 'procurement_hlc', 'daily_plan', 'site_daily_reports',
+      'incidents', 'corrective_work_orders', 'optical_fiber', 'procurement_optical_fiber', 'daily_plan', 'site_daily_reports',
       'tenders', 'contract_boq', 'procurement', 'quality', 'acceptance_tests', 'warranty_dlp']) {
       expect((await types(key)).rules.single_source, key).toBeTruthy();
     }
@@ -131,7 +131,7 @@ describe('Field mode server validation (999711, item 67)', () => {
       for (const [keys, why] of [
         [['no_such_register'], 'does not exist'],
         [['daily_plan'], 'not allowed'],
-        [['procurement_hlc'], 'not enabled'],
+        [['procurement_optical_fiber'], 'not enabled'],
         [['benefits_realization'], 'user'], // required business_owner (user) cannot be filled offline
         [['permit_to_work'], 'user'], // required requested_by/approver (user)
         [['lessons_learned', 'lessons_learned'], 'once'],

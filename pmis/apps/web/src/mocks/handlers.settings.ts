@@ -111,7 +111,7 @@ import {
   SC_RUN,
   scOut,
   PERF_ROWS,
-  GECOL_HLC_COUNTS,
+  GRID_POWER_OPTICAL_FIBER_COUNTS,
   validateContractorRules,
   isAdmin,
   targetPolicy,
@@ -4520,7 +4520,7 @@ export const settingsHandlers = [
     row.mode = b.no_sla ? 'none' : 'undecided'; row.none_reason = b.no_sla ? b.reason.trim() : null;
     return HttpResponse.json({ task_code: row.task_code, is_none: !!b.no_sla });
   }),
-  http.get(`${B}/reports/gecol-hlc-counts`, () => { const g = guard(); if (g) return g; return HttpResponse.json(GECOL_HLC_COUNTS); }),
+  http.get(`${B}/reports/grid-power-optical-fiber-counts`, () => { const g = guard(); if (g) return g; return HttpResponse.json(GRID_POWER_OPTICAL_FIBER_COUNTS); }),
   http.get(`${B}/reports/contractor-performance`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ as_of: '2026-11-26T12:00:00.000Z', thresholds: settingsState.perf.thresholds, items: PERF_ROWS }); }),
   http.get(`${B}/settings/contractor-performance`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ thresholds: settingsState.perf.thresholds, version: settingsState.perf.version, can_edit: true, updated_at: null, updated_by: null }, tag(settingsState.perf.version)); }),
   http.put(`${B}/settings/contractor-performance`, async ({ request }) => {

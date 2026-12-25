@@ -25,8 +25,8 @@ describe('setting deep links (C2-1)', () => {
 
   it('adds the section hash to a hub path and leaves other links untouched', () => {
     expect(withSettingHash('/admin/settings/data/pmo-type')).toBe('/admin/settings/data/pmo-type#setting:data.pmo-type');
-    expect(withSettingHash('/admin/settings/registers/columns?register=gecol')).toBe(
-      '/admin/settings/registers/columns?register=gecol#setting:registers.columns',
+    expect(withSettingHash('/admin/settings/registers/columns?register=grid_power')).toBe(
+      '/admin/settings/registers/columns?register=grid_power#setting:registers.columns',
     );
     expect(withSettingHash('/admin/settings/alerts/policy#setting:notifications.policy')).toBe(
       '/admin/settings/alerts/policy#setting:notifications.policy',

@@ -44,7 +44,8 @@ describe('the layout model (lib/navLayout)', () => {
 
   it('the catalogue of the migration lists exactly the screens of the menu (so a saved layout is never refused for a real screen)', () => {
     const read = (m: string) => readFileSync(path(process.cwd(), `../api/prisma/migrations/${m}/migration.sql`), 'utf8');
-    const list = /unnest\(\s*ARRAY\[([^\]]+)\]/.exec(read('0081_nav_layout'))![1]!.match(/'([^']+)'/g)!.map((s) => s.slice(1, -1));
+    // 7500 renames the catalogue keys gecol/hlc to grid_power/optical_fiber in the data sweep, so the 0081 seed list is read through that rename.
+    const list = /unnest\(\s*ARRAY\[([^\]]+)\]/.exec(read('0081_nav_layout'))![1]!.match(/'([^']+)'/g)!.map((s) => s.slice(1, -1)).map((k) => ({ gecol: 'grid_power', hlc: 'optical_fiber' } as Record<string, string>)[k] ?? k);
     // Later releases add their screens in their own migration (0082: the System Log), one INSERT ... VALUES row per key: (key, default group, ord, added_in).
     // 0149: My Work > Daily Plan; 0151 (W5): Library > Forms and Archive (two rows of one INSERT)
 
@@ -110,9 +111,9 @@ describe('the layout model (lib/navLayout)', () => {
     let l = addSub(defaultLayout(), 'registers', { name_en: 'Power', name_ar: 'الطاقة', icon: 'power' });
     const regs = () => l.headings.find((h) => h.id === 'registers')!;
     const sub = (regs().children.at(-1) as { id: string }).id;
-    l = dropOn(l, itemRef('gecol'), `end:${sub}`)!;
-    expect(regs().children).not.toContain('gecol');
-    expect(regs().children.at(-1)).toMatchObject({ children: ['gecol'] });
+    l = dropOn(l, itemRef('grid_power'), `end:${sub}`)!;
+    expect(regs().children).not.toContain('grid_power');
+    expect(regs().children.at(-1)).toMatchObject({ children: ['grid_power'] });
     l = dropOn(l, itemRef('workload'), itemRef('pmo'))!; // the same list: takes the place of the target
     expect(regs().children.slice(0, 2)).toEqual(['pmo', 'workload']);
     l = dropOn(l, itemRef('data_hub'), itemRef('sites'))!; // another list: before the target
@@ -120,7 +121,7 @@ describe('the layout model (lib/navLayout)', () => {
 
     l = dropOn(l, headRef(sub), headRef('logs'))!;
     expect(l.headings.find((h) => h.id === 'admin')!.children).toContainEqual(expect.objectContaining({ id: sub }));
-    expect(dropOn(l, headRef(sub), itemRef('gecol'))).toBeNull();
+    expect(dropOn(l, headRef(sub), itemRef('grid_power'))).toBeNull();
     expect(dropOn(l, headRef('work'), headRef('admin'))!.headings.map((h) => h.id).slice(-2)).toEqual(['admin', 'work']);
   });
 

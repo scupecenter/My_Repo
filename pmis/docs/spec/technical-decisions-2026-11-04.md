@@ -97,7 +97,7 @@ The questions are in [`open-questions.md`](open-questions.md). This file gives o
 | # | Decision |
 |---|---|
 | Q290 | The minutes file stays optional (Q12: only the date and title are mandatory). When it is given, it must be an uploaded file of the record. |
-| Q291 | **Change:** add an optional free-text field "external attendees" beside `attendee_users` for vendors, GECOL, HLC and landlords. No links to Contractors. |
+| Q291 | **Change:** add an optional free-text field "external attendees" beside `attendee_users` for vendors, Grid Power, Optical Fiber and landlords. No links to Contractors. |
 | Q292 | Groups: Tower RT, Tower GF and Adaption = CW; TE = TE; Dismantle = CW and TE; Grid Power, Fiber and Survey = no group. Old teams with the text `CW` are not converted (see Q320). **Change:** P4b's `team_specializations` table is the single source; P5's `TeamSpecialization` list mirrors it and is never edited on its own. |
 | Q293 | **Owner data:** the values of the pending lists. The seeded values are used and stay `pending` (draft badge) until confirmed in Settings, Lists. |
 | Q294 | The critical set is confirmed. **Change:** CoStatus Suspended and Blacklisted also deactivate the external party, like Terminated. A blacklisted company must not receive orders. |
@@ -160,7 +160,7 @@ The questions are in [`open-questions.md`](open-questions.md). This file gives o
 | Q324 | Confirmed: the party and an active contract are required once the order has its PO/WO. |
 | Q325 | Internal team types are Internal and In-House. Company's own teams are registered under a company record named "Company". |
 | Q326 | Confirmed as built: a Fiber specialization and an active contract. |
-| Q327 | Confirmed as built: the party may be GECOL or the contractor GECOL uses, checked at final approval. |
+| Q327 | Confirmed as built: the party may be Grid Power or the contractor Grid Power uses, checked at final approval. |
 | Q328 | Confirmed: an active Stop Work is reported and alerted, and does not block orders. Blocking work on site is the permit's job. |
 | Q329 | Confirmed: PROC_TEAM, in-app. |
 | Q330 | 30 days. **Change:** a weekly reminder repeats until the expiry date is renewed. |

@@ -70,7 +70,7 @@ function moveKeyTo(out: NavHead[], key: string, group: string) {
 const REGISTER_CATEGORIES: { id: string; name_en: string; name_ar: string; keys: string[] }[] = [
   { id: 'reg_quality', name_en: 'Quality & Safety', name_ar: 'الجودة والسلامة', keys: ['quality', 'permits_hse', 'incidents', 'permit_to_work', 'ehs_certificates', 'ppe_issues', 'hse_indicators', 'acceptance_tests', 'warranty_dlp', 'lessons_learned'] },
   { id: 'reg_procurement', name_en: 'Procurement, Finance & Contracts', name_ar: 'المشتريات والمالية والعقود', keys: ['procurement', 'tenders', 'contract_boq', 'contract_lifecycle', 'invoices', 'finance_hub', 'financial_advances', 'warehouse', 'contractors', 'car_dispatcher'] },
-  { id: 'reg_engineering', name_en: 'Engineering & Delivery', name_ar: 'الهندسة والتسليم', keys: ['gecol', 'hlc', 'deliverables', 'tools_equipment', 'site_daily_reports', 'readiness', 'as_built', 'rf_design', 'acquisition', 'sms_connectors', 'calendar_connectors'] },
+  { id: 'reg_engineering', name_en: 'Engineering & Delivery', name_ar: 'الهندسة والتسليم', keys: ['grid_power', 'optical_fiber', 'deliverables', 'tools_equipment', 'site_daily_reports', 'readiness', 'as_built', 'rf_design', 'acquisition', 'sms_connectors', 'calendar_connectors'] },
   { id: 'reg_risk', name_en: 'Risks, Change & Benefits', name_ar: 'المخاطر والتغيير والمنافع', keys: ['issues', 'risks', 'change_control', 'meetings', 'benefits_realization', 'benefit_reviews', 'corrective_work_orders', 'capacity', 'pmo_allocation', 'registers.custom'] },
 ];
 const sub = (id: string, name_en: string, name_ar: string, children: string[]): NavSub => ({ id, name_en, name_ar, icon: null, children });

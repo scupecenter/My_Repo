@@ -425,7 +425,7 @@ Template IDs follow the existing `TPL-*` codes (`rules.md` §10). New codes are 
   - Scope TE Installation feeds D2 (Team → Master CE).
   - Scopes CW Dismantle and TE Dismantle feed E2 (Q52).
   - Scopes STA and ST (the analysis provider) belong to B5. They are excluded from AJ, AK and AW.
-  - Scope Optical Fiber (owner decision 2026-11-02, migration 0042): the Optical Fiber purchase request. It holds PR No., PR date and Optical Fiber Approval Date (`hlc_approval_date`, scope Optical Fiber only) and feeds C3 (closed on the Optical Fiber approval date; the C-3 SLA runs from the PR date, start event `PR:HLC`). It is entered only by the Optical Fiber Team: scope Optical Fiber has its own Matrix row `procurement_hlc` (default L1 Optical Fiber Team, L2 CW Team Lead), and the database refuses any other writer; every other scope stays with the Procurement team's row.
+  - Scope Optical Fiber (owner decision 2026-11-02, migration 0042): the Optical Fiber purchase request. It holds PR No., PR date and Optical Fiber Approval Date (`hlc_approval_date`, scope Optical Fiber only) and feeds C3 (closed on the Optical Fiber approval date; the C-3 SLA runs from the PR date, start event `PR:Optical Fiber`). It is entered only by the Optical Fiber Team: scope Optical Fiber has its own Matrix row `procurement_hlc` (default L1 Optical Fiber Team, L2 CW Team Lead), and the database refuses any other writer; every other scope stays with the Procurement team's row.
   - Several CW orders for one site: Q53. Who enters the Grid Power PR: Q56 (the Grid Power register; scope Grid Power here is still refused as `wrong_register`).
   - It reads Contractors (J, K, the Check column) and Setting ScopeMatch.
 - **Fields:** B Site ID ref · C Site Name calc · D Scope list:ProcScope · E Delivery list:Delivery (Outsourced / In-House / TE Vendor) · F PR No. text · G PR Date date · H PO / WO No. text · I PO / WO Date date · J Contractor party · K Team ref:Team · L Order Status list:ProcStatus · M Remark text · N PR→PO (wd) calc · O Check calc.
@@ -464,8 +464,8 @@ Template IDs follow the existing `TPL-*` codes (`rules.md` §10). New codes are 
   - A team's contractor must exist (DQ21).
   - No capacity, licence or certificate checks (D26 simplification 3; owner-answers-2026-11-04.md drops team capacity).
 
-### 3.5 Grid Power (`gecol`) — sheet Grid Power, `tblPower` (19 columns, D50)
-- **Key:** Site ID. **One row per site with AC = Yes** (Guide row 15). Status is Done only when the site has exactly one row (`GECOL!R`; Q55).
+### 3.5 Grid Power (`grid_power`) — sheet Grid Power, `tblPower` (19 columns, D50)
+- **Key:** Site ID. **One row per site with AC = Yes** (Guide row 15). Status is Done only when the site has exactly one row (`Grid Power!R`; Q55).
 - **Links:**
   - C1 reads PR No. and Contractor from PR-PO (Scope Grid Power).
   - C2 uses L Installation Finish (SLA C-2 end, SLA CT) and P Power-On Date (RFI condition, Master BZ). R Status → Master BW.
@@ -473,22 +473,22 @@ Template IDs follow the existing `TPL-*` codes (`rules.md` §10). New codes are 
   - Dashboard: "Grid Power open", "meter installed, not powered", "open over C-2 Max" (rows 32–34).
   - It reads Master AC (Status N/A).
 - **Fields:** B Site ID ref · C, D Site Name, Region calc · E Grid Power PR No. calc · F Grid Power Contractor calc · G Survey Date · H Layout Received · I Layout Approved · J Grid Power Notice Date · K MOS Date · L Installation Finish Date · M AAT Acceptance Date · N Grid Power Docs Approval Date (all date) · O Meter No. text · P Power-On Date (Meter Charging) date · Q Billing Conversion Date date · R Status calc · S Remark text.
-- **Template:** `TPL-GECOL`. Columns B, G:Q, S.
+- **Template:** `TPL-Grid Power`. Columns B, G:Q, S.
 - **Form sections:** Survey and layout (G:I) · Notice and works (J:L) · Acceptance (M:N) · Meter and power-on (O:Q) · Remark.
 - **Validation:**
   - A row for a site with AC = N/A is refused (DQ07, scope conflict).
   - A second row for the same site is refused (default of Q55).
   - The dates follow the order of the steps; a negative C-2 is refused (DQ10).
 
-### 3.6 Optical Fiber (`hlc`) — sheet Optical Fiber, `tblFiber` (13 columns, D52)
-- **Key:** Site ID. **One row per site with AD = Yes** (Guide row 16; Status needs exactly one row, `HLC!L`).
-- **Owner decision 2026-11-02 (migration 0042):** the Optical Fiber register holds the execution only, linked to the approved scope-HLC Procurement record (the Optical Fiber purchase request, §3.3). E Request No. and F Request Date are no longer entered here; old values stay readable (legacy) and are not copied into Procurement (Q139). New fields: Link Received (handover from Optical Fiber) and In Service (operation). The link (`pr_no`, `hlc_approval_date`, `procurement_record_id`) is filled by the system. C4 closes on the in-service date. Blocking: TX Link Tested not before Installation, In Service not before TX Link Tested; every other order is a reviewer warning (Q96).
+### 3.6 Optical Fiber (`optical_fiber`) — sheet Optical Fiber, `tblFiber` (13 columns, D52)
+- **Key:** Site ID. **One row per site with AD = Yes** (Guide row 16; Status needs exactly one row, `Optical Fiber!L`).
+- **Owner decision 2026-11-02 (migration 0042):** the Optical Fiber register holds the execution only, linked to the approved scope-Optical Fiber Procurement record (the Optical Fiber purchase request, §3.3). E Request No. and F Request Date are no longer entered here; old values stay readable (legacy) and are not copied into Procurement (Q139). New fields: Link Received (handover from Optical Fiber) and In Service (operation). The link (`pr_no`, `hlc_approval_date`, `procurement_record_id`) is filled by the system. C4 closes on the in-service date. Blocking: TX Link Tested not before Installation, In Service not before TX Link Tested; every other order is a reviewer warning (Q96).
 - **Links:**
   - C3 uses F Request Date (SLA C-4 start, SLA CU). C4 uses J Installation Date (C-4 end, SLA CV; Status Done) and K TX Link Tested Date (RFI condition, Master BZ). See Q54. *(Superseded by the owner decision above: C3 closes from Procurement scope Optical Fiber, C4 on the in-service date; the C-4 SLA end stays the installation date, Q136.)*
   - L Status → Master BX. Project Status 4.6.
   - It reads Master AD.
 - **Fields:** B Site ID ref · C, D Site Name, Region calc · E Optical Fiber Request No. text · F Request Date date · G Fiber Uplink (Exchange / Post) text (D52) · H Fiber Status list:FiberStatus · I Internal Fiber Team ref:Team · J Installation Date date · K TX Link Tested Date date · L Status calc · M Remark text.
-- **Template:** `TPL-HLC`. Columns B, E:K, M.
+- **Template:** `TPL-Optical Fiber`. Columns B, E:K, M.
 - **Form sections:** Request (E:G) · Status and team (H:I) · Installation and test (J:K) · Remark.
 - **Validation:**
   - A row for a site with AD = N/A is refused (DQ07).
@@ -647,7 +647,7 @@ Three record kinds, with one matrix row "Warehouse" (owner-answers-2026-11-04.md
 
 ### 3.15 Meetings (`meetings`) — no sheet (Q12)
 - **Key:** Meeting ID (generated). **Several sites per meeting** (multi-list), and no single site key (Q69).
-- **Fields (Q12 default, ASSUMPTION):** Date, Title, Type, Attendees (user, multi), Linked sites (multi), Minutes file (file), Action items (owner user, due date, status). Technical decision Q291 (migration 0068): an optional free-text field External attendees (`external_attendees`, vendors, GECOL, HLC, landlords who are not users) beside Attendees; no links to Contractors.
+- **Fields (Q12 default, ASSUMPTION):** Date, Title, Type, Attendees (user, multi), Linked sites (multi), Minutes file (file), Action items (owner user, due date, status). Technical decision Q291 (migration 0068): an optional free-text field External attendees (`external_attendees`, vendors, Grid Power, Optical Fiber, landlords who are not users) beside Attendees; no links to Contractors.
 - **Template:** `TPL-MTG` (ASSUMPTION).
 - **Form sections:** Meeting · Attendees and sites · Minutes · Action items.
 - **Validation:** Date and Title are required. An action item needs an owner and a due date.

@@ -91,7 +91,7 @@ describe('gate-lock exempt list (owner decision 2026-11-02)', () => {
 });
 
 // ---------------------------------------------------------------------------------------------------------------------------------- Q97
-// Since 0061 (P4b, Q143, Q144, Q110): the columns are the codes of the specialization catalogue, a row may allow a functional group (CW, TE), HLC
+// Since 0061 (P4b, Q143, Q144, Q110): the columns are the codes of the specialization catalogue, a row may allow a functional group (CW, TE), Optical fiber
 // checks a named team (Fiber), and a named team's company needs an active contract for the scope at submit (contracts-parties.test.ts covers those).
 const R = 7;
 let teamSeq = 0;
@@ -107,8 +107,8 @@ async function makeTeam(codes: string[], legacy: string | null = null): Promise<
 }
 
 type Row = { scope: string; exempt: boolean; allowed: string[]; allowed_groups: string[] };
-const CODES = ['TOWER_RT', 'TOWER_GF', 'ADAPTION', 'TE', 'DISMANTLE', 'GECOL', 'FIBER', 'SURVEY'];
-/** The seed after the 0061 conversion: the old column CW became the group CW, TE the code TE; HLC, GECOL and the dismantle rows gained their codes. */
+const CODES = ['TOWER_RT', 'TOWER_GF', 'ADAPTION', 'TE', 'DISMANTLE', 'GRID_POWER', 'FIBER', 'SURVEY'];
+/** The seed after the 0061 conversion: the old column CW became the group CW, TE the code TE; Optical fiber, Grid power and the dismantle rows gained their codes. */
 const SEED: { specializations: string[]; scopes: Row[] } = {
   specializations: CODES,
   scopes: [
@@ -116,7 +116,7 @@ const SEED: { specializations: string[]; scopes: Row[] } = {
     { scope: 'Site Adaption', exempt: false, allowed: [], allowed_groups: ['CW'] }, { scope: 'TE Installation', exempt: false, allowed: ['TE'], allowed_groups: [] },
     { scope: 'CW Dismantle', exempt: false, allowed: ['DISMANTLE'], allowed_groups: ['CW'] }, { scope: 'TE Dismantle', exempt: false, allowed: ['TE', 'DISMANTLE'], allowed_groups: ['CW'] },
     { scope: 'STA', exempt: false, allowed: [], allowed_groups: [] }, { scope: 'ST', exempt: false, allowed: [], allowed_groups: [] },
-    { scope: 'GECOL', exempt: false, allowed: ['GECOL'], allowed_groups: ['CW'] }, { scope: 'HLC', exempt: true, allowed: ['FIBER'], allowed_groups: [] },
+    { scope: 'GRID_POWER', exempt: false, allowed: ['GRID_POWER'], allowed_groups: ['CW'] }, { scope: 'OPTICAL_FIBER', exempt: true, allowed: ['FIBER'], allowed_groups: [] },
   ],
 };
 
@@ -140,7 +140,7 @@ describe('Q97: the team / scope match table in Settings', () => {
   });
 
   it('refuses a reader without the Settings, Procurement or Contractors screen and a writer without admin.settings edit', async () => {
-    const nobody = await actor(app, db, { grants: G('gecol', 'view'), regions: [R], modules: null });
+    const nobody = await actor(app, db, { grants: G('grid_power', 'view'), regions: [R], modules: null });
     const denied = await nobody.api.call('get', '/settings/team-scope-match');
     expect(denied.status).toBe(403);
     expect(denied.body.code).toBe('module_forbidden');
@@ -240,7 +240,7 @@ describe('Q97: Procurement refuses a team whose specialization does not match th
     await createRec(t, { scope: 'STA', delivery: 'Outsourced', pr_no: 'PR-STA', pr_date: '2026-01-05', order_status: 'Open' });
   });
 
-  it('refuses a team without a specialization, a team on a scope that accepts none (STA), and checks a named team on HLC (Q144)', async () => {
+  it('refuses a team without a specialization, a team on a scope that accepts none (STA), and checks a named team on Optical fiber (Q144)', async () => {
     const blank = await makeTeam([]);
     const r1 = await t.entry.api.call('post', recPath('procurement'), { site_id: t.site.id, external_party_id: blank.party, data: { ...PROC, team_id: blank.team } });
     expect(r1.status).toBe(422);
@@ -250,9 +250,9 @@ describe('Q97: Procurement refuses a team whose specialization does not match th
     const r2 = await t.entry.api.call('post', recPath('procurement'), { site_id: t.site.id, external_party_id: cw.party, data: { scope: 'STA', delivery: 'Outsourced', order_status: 'Open', team_id: cw.team } });
     expect(r2.status).toBe(422);
     expect(r2.body.code).toBe('team_scope_mismatch');
-    // Q144: HLC needs no team, but a named team is checked (only a Fiber team may take it)
-    expect((await q<{ p: { message: string } }>(db, `SELECT team_scope_problem('HLC', $1) AS p`, [cw.team]))[0]!.p.message).toMatch(/cannot take a HLC order/);
-    expect((await q<{ p: unknown }>(db, `SELECT team_scope_problem('HLC', $1) AS p`, [(await makeTeam(['FIBER'])).team]))[0]!.p).toBeNull();
+    // Q144: Optical fiber needs no team, but a named team is checked (only a Fiber team may take it)
+    expect((await q<{ p: { message: string } }>(db, `SELECT team_scope_problem('OPTICAL_FIBER', $1) AS p`, [cw.team]))[0]!.p.message).toMatch(/cannot take a OPTICAL_FIBER order/);
+    expect((await q<{ p: unknown }>(db, `SELECT team_scope_problem('OPTICAL_FIBER', $1) AS p`, [(await makeTeam(['FIBER'])).team]))[0]!.p).toBeNull();
     expect((await q<{ p: { message: string } }>(db, `SELECT team_scope_problem('Unknown Scope', $1) AS p`, [cw.team]))[0]!.p.message).toMatch(/not in the team \/ scope match table/);
   });
 

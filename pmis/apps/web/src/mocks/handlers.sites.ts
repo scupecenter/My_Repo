@@ -27,8 +27,8 @@ const invalid = (path: string, code: string, title = 'Validation failed') => pro
 const REG_FIELDS: Record<string, { key: string; type: string | null; code: string; en: string; ar: string; kind: 'text' | 'date' }> = {
   B1: { key: 'procurement', type: 'pr', code: 'pr_no', en: 'PR number', ar: 'رقم طلب الشراء', kind: 'text' },
   B2: { key: 'procurement', type: 'wo', code: 'po_wo_no', en: 'PO / WO number', ar: 'رقم أمر الشراء', kind: 'text' },
-  C4: { key: 'hlc', type: null, code: 'fiber_status', en: 'Fiber status', ar: 'حالة الألياف', kind: 'text' },
-  C2: { key: 'gecol', type: null, code: 'power_on_date', en: 'Power-on date', ar: 'تاريخ التشغيل', kind: 'date' },
+  C4: { key: 'optical_fiber', type: null, code: 'fiber_status', en: 'Fiber status', ar: 'حالة الألياف', kind: 'text' },
+  C2: { key: 'grid_power', type: null, code: 'power_on_date', en: 'Power-on date', ar: 'تاريخ التشغيل', kind: 'date' },
 };
 function withRegisterFields(grid: SiteTasks, site: number): SiteTasks {
   const recs = db().reg.records;

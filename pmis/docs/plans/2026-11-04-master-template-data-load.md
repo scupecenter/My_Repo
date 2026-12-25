@@ -23,7 +23,7 @@
    - B3. **Workspace has no way to create a site** (no `POST /sites`, no site template; Q350: P3 never creates a site). With no sites, every row is `site_not_in_pmis`.
    - B4. **Stage 1 has no dates** (TSSR Submitted / Approved, LLD Approved and SAR are empty or absent), so Site Release (MS1) cannot be derived. Gate W stays closed and every PRE-CW and CW row of the Master would be held `gate_locked` (Q208).
    - B5. Historical tasks carry **no documents**, and submit requires the mandatory slots (B6 layout, B7 approval email and CW DN, B8 / B9 MOS proof, B13 PAC certificate, and others).
-3. **Recommended path:** prepare the settings (section 3.1). Create the 469 sites through a new bulk "New site" template (gap G1). Load the register sheets through Workspace-issued register templates (TPL-RF, TPL-ACQ, TPL-PRM, TPL-PO, TPL-GECOL, TPL-HLC, TPL-ASB, TPL-RSK). Each upload is one batch that goes to L2. Then load the Master sheet through the P3 legacy import: preview, comparison report, apply in `submit` mode, one batch per stream, L2 decides. P3 is used in preview mode only.
+3. **Recommended path:** prepare the settings (section 3.1). Create the 469 sites through a new bulk "New site" template (gap G1). Load the register sheets through Workspace-issued register templates (TPL-RF, TPL-ACQ, TPL-PRM, TPL-PO, TPL-Grid Power, TPL-Optical Fiber, TPL-ASB, TPL-RSK). Each upload is one batch that goes to L2. Then load the Master sheet through the P3 legacy import: preview, comparison report, apply in `submit` mode, one batch per stream, L2 decides. P3 is used in preview mode only.
 4. **Owner questions:** Q460 to Q469 (section 6).
 
 ---
@@ -218,7 +218,7 @@ The target template is Workspace-issued template of the register (0037). The key
 | C, D | calc |
 | **Missing from the file** | `delivery` (critical), `team_id` |
 
-**Grid Power → TPL-GECOL** (`gecol`, key Site ID):
+**Grid Power → TPL-Grid Power** (`grid_power`, key Site ID):
 
 | Upload column | Target |
 |---|---|
@@ -229,7 +229,7 @@ The target template is Workspace-issued template of the register (0037). The key
 | S Status | calc (no field) |
 | **No target** | G Survey Requested. **Missing:** `request_date` (required). |
 
-**Optical Fiber → TPL-HLC** (`hlc`, key Site ID):
+**Optical Fiber → TPL-Optical Fiber** (`optical_fiber`, key Site ID):
 
 | Upload column | Target |
 |---|---|
@@ -315,7 +315,7 @@ The importing user needs these rights:
 | 3 | Acquisition (474) | TPL-ACQ | one batch → L2 Acquisition. Blocked until the candidate letter and the selection date exist (Q468). |
 | 4 | Permits: 255 "Access - CW" rows | TPL-PRM | one batch → L2 Permits & HSE. An approved row is the source of B3 (0019 task source) once B3 is open. |
 | 5 | Procurement orders (650) | TPL-PO, after the contractors (P9) | one batch → L2 Procurement. These are the sources of B1 and B2. |
-| 6 | Grid Power (241), Optical Fiber (114) | TPL-GECOL, TPL-HLC | one batch each. Blocked by the required PR No. / request no. and request date (Q468). |
+| 6 | Grid Power (241), Optical Fiber (114) | TPL-Grid Power, TPL-Optical Fiber | one batch each. Blocked by the required PR No. / request no. and request date (Q468). |
 | 7 | As-Built TE configuration (332) | TPL-ASB | one batch → L2 As-Built |
 | 8 | Risk Register (25) | TPL-RSK | one batch → L2 Risk |
 | 9 | **Master** (CW history, 380 sites) | P3: `POST /master-import/runs` (preview) → resolve the exceptions → `POST /master-import/runs/{id}/apply` with `mode = submit`, a reason and step-up | one group, one batch per stream (only CW has data). L1 is the caller; L2 of each stage decides row by row or all at once. Held rows (gate, predecessor) are sent again when unlocked. |

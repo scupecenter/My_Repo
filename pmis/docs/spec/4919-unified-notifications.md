@@ -28,7 +28,7 @@ Status: DRAFT (audit + interface published; implementation waves land on this br
 | template_change_notify | 0367 | yes | template diff counts, kind+title dedupe, entry holders |
 | data_reset_cooloff_notify | 0372 | yes | FOR UPDATE claim, cooloff_notified_at, no channel column set |
 | rsn_notify_absence | 0140 | yes | lead resolution + admins fallback, actor exclusion |
-| proc_hlc_ready_notify | 0174 | via reg_notify | entry holders, actor exclusion |
+| proc_optical_fiber_ready_notify | 0174 | via reg_notify | entry holders, actor exclusion |
 | me_notify_admins | 0143 | yes | needs the notification id for the mail dedupe key; always-mails; advisory lock; own audit row |
 | ss_notify_region_move | 0072 | yes | reassign-grant recipients + admins fallback, region_id + module_key, own audit row |
 | levels_conversion_notify | 0054 | via reg_notify/wf_notify | notified_at claim, people.old_reviewers+entry_people |

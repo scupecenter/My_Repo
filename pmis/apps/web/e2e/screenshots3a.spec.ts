@@ -38,8 +38,8 @@ for (const [locale, theme] of [['en', 'light'], ['ar', 'dark']] as const) {
 
     await page.getByTestId('topbar-export').click();
     await page.getByTestId('export-kind-parts').check();
-    await page.getByTestId('export-part-gecol').check();
-    await page.getByTestId('export-part-hlc').check();
+    await page.getByTestId('export-part-grid-power').check();
+    await page.getByTestId('export-part-optical-fiber').check();
     await page.getByTestId('export-start').click();
     await page.locator('[data-testid^="export-download-"]').first().waitFor({ timeout: 10_000 });
     await shot('export-dialog');

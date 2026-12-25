@@ -240,7 +240,7 @@ Short answers are fine, for example: `default`, `yes`, `no`, `option 2`, or a se
 
 **Contractors: the party type, the status words and the link of a team.** The Master's CompanyType and the contract `ExternalPartyType` are different lists, and a team points to its company by name.
 
-**Proposed default / question:** A company becomes an external party; the type is the normalized Company Type when it is one of `cw_contractor`, `te_vendor`, `gecol`, `hlc`, `supplier`, `landlord`, else `other`; a status of inactive, terminated, expired or closed makes it inactive; a team is linked to the company of the same name (the company must exist, DQ21) and is an external team with the same id as its record.
+**Proposed default / question:** A company becomes an external party; the type is the normalized Company Type when it is one of `cw_contractor`, `te_vendor`, `grid_power`, `optical_fiber`, `supplier`, `landlord`, else `other`; a status of inactive, terminated, expired or closed makes it inactive; a team is linked to the company of the same name (the company must exist, DQ21) and is an external team with the same id as its record.
 
 **Answer:** 
 
@@ -314,7 +314,7 @@ Short answers are fine, for example: `default`, `yes`, `no`, `option 2`, or a se
 
 ### Q135
 
-**C-3 SLA values after the Optical Fiber redesign (migration 0042).** C-3 now measures PR issue → Optical Fiber approval (start event `PR:HLC`, end = the Optical Fiber approval date). The rule kept the values of the old planning link B03 (min 0, max 1 working day), which were set for "CW PR → Optical Fiber request".
+**C-3 SLA values after the Optical Fiber redesign (migration 0042).** C-3 now measures PR issue → Optical Fiber approval (start event `PR:Optical Fiber`, end = the Optical Fiber approval date). The rule kept the values of the old planning link B03 (min 0, max 1 working day), which were set for "CW PR → Optical Fiber request".
 
 **Proposed default / question:** Kept 0 / 1 working days. Give the target and the limit of PR issue → Optical Fiber approval (Settings → SLA, a new rule-set version).
 
@@ -323,9 +323,9 @@ Short answers are fine, for example: `default`, `yes`, `no`, `option 2`, or a se
 
 ### Q136
 
-**C-4 SLA end event.** C4 now closes on the in-service date of the Optical Fiber record. The SLA end event of C-4 stays the installation date (`hlc.installation_date`), because Q54 keeps the Master's end events.
+**C-4 SLA end event.** C4 now closes on the in-service date of the Optical Fiber record. The SLA end event of C-4 stays the installation date (`optical_fiber.installation_date`), because Q54 keeps the Master's end events.
 
-**Proposed default / question:** Kept the installation date. Should C-4 end at the in-service date once the Master is retired (a new end event `hlc.in_service_date`)?
+**Proposed default / question:** Kept the installation date. Should C-4 end at the in-service date once the Master is retired (a new end event `optical_fiber.in_service_date`)?
 
 **Answer:** 
 
@@ -341,7 +341,7 @@ Short answers are fine, for example: `default`, `yes`, `no`, `option 2`, or a se
 
 ### Q138
 
-**A Grid Power or Optical Fiber request while C1 / C3 is still locked (Q92 applied to Q91).** C1 and C3 open after B1 (CW PR). A Grid Power record (C1 source) or a scope-HLC order with an Optical Fiber approval date (C3 source) submitted while that task is locked is refused with 409 until it opens; the draft is kept. Before 0042 a Grid Power request without Power-On was accepted on the register row.
+**A Grid Power or Optical Fiber request while C1 / C3 is still locked (Q92 applied to Q91).** C1 and C3 open after B1 (CW PR). A Grid Power record (C1 source) or a scope-Optical Fiber order with an Optical Fiber approval date (C3 source) submitted while that task is locked is refused with 409 until it opens; the draft is kept. Before 0042 a Grid Power request without Power-On was accepted on the register row.
 
 **Proposed default / question:** Q92 default applied. Or: accept it on the register row and close C1 / C3 later by hand?
 
@@ -350,7 +350,7 @@ Short answers are fine, for example: `default`, `yes`, `no`, `option 2`, or a se
 
 ### Q139
 
-**Optical Fiber requests entered in the Optical Fiber register before 0042.** Their `request_no` / `request_date` are kept read-only (legacy) and still counted in `v_purchase_requests` until the site has a scope-HLC Procurement record. No Procurement record was created from them, because that would invent an approval and an Optical Fiber approval date.
+**Optical Fiber requests entered in the Optical Fiber register before 0042.** Their `request_no` / `request_date` are kept read-only (legacy) and still counted in `v_purchase_requests` until the site has a scope-Optical Fiber Procurement record. No Procurement record was created from them, because that would invent an approval and an Optical Fiber approval date.
 
 **Proposed default / question:** The Optical Fiber team re-enters each one in Procurement (scope Optical Fiber). Or approve a one-time migration with a named approver and a rule for the missing Optical Fiber approval date.
 
@@ -368,7 +368,7 @@ Short answers are fine, for example: `default`, `yes`, `no`, `option 2`, or a se
 
 ### Q149
 
-**The Optical Fiber approval date at submit.** A scope-HLC order needs its PR No. and PR date; the Optical Fiber approval date is optional, so the PR can be approved first and the approval date added in a new version (which then closes C3).
+**The Optical Fiber approval date at submit.** A scope-Optical Fiber order needs its PR No. and PR date; the Optical Fiber approval date is optional, so the PR can be approved first and the approval date added in a new version (which then closes C3).
 
 **Proposed default / question:** Optional. Make it required (the request is entered only after Optical Fiber approves)?
 
@@ -379,14 +379,14 @@ Short answers are fine, for example: `default`, `yes`, `no`, `option 2`, or a se
 
 **Several Optical Fiber purchase requests for one site.** Procurement allows several orders per site. C3 closes from the first one submitted while C3 is open (Q93); the Optical Fiber record links the approved one with the latest Optical Fiber approval date.
 
-**Proposed default / question:** Confirm, or allow only one scope-HLC order per site (a new request = a new version, like Q55).
+**Proposed default / question:** Confirm, or allow only one scope-Optical Fiber order per site (a new request = a new version, like Q55).
 
 **Answer:** 
 
 
 ### Q151
 
-**The other date orders of Q96 for Grid Power.** The warnings are built for the Optical Fiber record and the scope-HLC order only. Grid Power keeps its one blocking rule (C-2 not negative); the order of its other steps (survey, layout, notice, MOS, acceptance, Power-On, billing) is not checked.
+**The other date orders of Q96 for Grid Power.** The warnings are built for the Optical Fiber record and the scope-Optical Fiber order only. Grid Power keeps its one blocking rule (C-2 not negative); the order of its other steps (survey, layout, notice, MOS, acceptance, Power-On, billing) is not checked.
 
 **Proposed default / question:** Give the step order of Grid Power to warn on, or confirm none.
 

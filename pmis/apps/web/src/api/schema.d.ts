@@ -19473,7 +19473,7 @@ export interface paths {
          * Team specialization / scope match of Procurement (Q97)
          * @description 0.9.1, 0.12.9. The rows are the order scopes, the columns the codes of the specialization catalogue (Q143), each cell allowed yes / no; a row may
          *     also allow a functional group (CW, TE), which accepts every code of that group. `exempt` means that the order needs no team; a named team is
-         *     always checked (Q144, seed: HLC accepts a Fiber team). Reading needs the Settings screen (`admin.settings` view), or, read-only, `procurement`
+         *     always checked (Q144, seed: Optical Fiber accepts a Fiber team). Reading needs the Settings screen (`admin.settings` view), or, read-only, `procurement`
          *     or `contractors` view (Q147); `can_edit` tells whether the caller may save.
          */
         get: operations["getTeamScopeMatch"];
@@ -20396,7 +20396,7 @@ export interface paths {
         /**
          * Save the document types (reason, If-Match, audited)
          * @description 0.15.625. System Admin, or a delegation of `admin.settings` edit for all regions. A type is added or changed, hidden with `is_active` false, and never deleted (a type missing from the list stays as it is).
-         *     `required_for` lists company types (`cw_contractor`, `te_vendor`, `gecol`, `hlc`, `supplier`, `landlord`, `other`); it is empty until the owner sets it. Audited as `company_doc_types_update`.
+         *     `required_for` lists company types (`cw_contractor`, `te_vendor`, `grid_power`, `optical_fiber`, `supplier`, `landlord`, `other`); it is empty until the owner sets it. Audited as `company_doc_types_update`.
          *     Field errors: `invalid`, `duplicate`, `out_of_range`, `unknown_type`.
          */
         put: operations["setCompanyDocumentTypes"];
@@ -20752,7 +20752,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/reports/gecol-hlc-counts": {
+    "/reports/grid-power-optical-fiber-counts": {
         parameters: {
             query?: never;
             header?: never;
@@ -20760,12 +20760,12 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Counts of the GECOL, HLC and Procurement records (read only, admin)
-         * @description 0.15.84. Read only. Counts the latest version of every GECOL, HLC and Procurement register record by state (Procurement also by `scope`),
-         *     the GECOL records with a PR number or a request date, the HLC records linked or not linked to a Procurement request, and the sites with the
-         *     GECOL (`scope_gecol_power`) or HLC (`scope_hlc_fiber`) scope. Needs `admin.settings` view for all regions (403 otherwise). Changes nothing.
+         * Counts of the Grid Power, Optical Fiber and Procurement records (read only, admin)
+         * @description 0.15.84. Read only. Counts the latest version of every Grid Power, Optical Fiber and Procurement register record by state (Procurement also by `scope`),
+         *     the Grid Power records with a PR number or a request date, the Optical Fiber records linked or not linked to a Procurement request, and the sites with the
+         *     Grid Power (`scope_grid_power`) or Optical Fiber (`scope_optical_fiber`) scope. Needs `admin.settings` view for all regions (403 otherwise). Changes nothing.
          */
-        get: operations["getGecolHlcCounts"];
+        get: operations["getGridPowerOpticalFiberCounts"];
         put?: never;
         post?: never;
         delete?: never;
@@ -25453,7 +25453,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/registers/hlc/records/{record_id}/purchase-requests": {
+    "/registers/optical_fiber/records/{record_id}/purchase-requests": {
         parameters: {
             query?: never;
             header?: never;
@@ -25465,13 +25465,13 @@ export interface paths {
         };
         get?: never;
         /**
-         * Name the HLC purchase requests an HLC record covers (Q150)
-         * @description 0.12.11. The L1 holder of the HLC record, while it is in entry, names the Procurement records of scope HLC (of the same site) that the execution covers.
+         * Name the Optical Fiber purchase requests an Optical Fiber record covers (Q150)
+         * @description 0.12.11. The L1 holder of the Optical Fiber record, while it is in entry, names the Procurement records of scope Optical Fiber (of the same site) that the execution covers.
          *     The list replaces the previous one; an empty list means every submitted fiber request of the site is required. An approved version keeps its list
-         *     (history); a new version starts with the same list. C3 closes when every required request has an approved version with an HLC approval date.
-         *     Field errors: `not_hlc_pr`, `too_many`.
+         *     (history); a new version starts with the same list. C3 closes when every required request has an approved version with an Optical Fiber approval date.
+         *     Field errors: `not_optical_fiber_pr`, `too_many`.
          */
-        put: operations["setHlcPurchaseRequests"];
+        put: operations["setOpticalFiberPurchaseRequests"];
         post?: never;
         delete?: never;
         options?: never;
@@ -25479,7 +25479,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/registers/hlc/legacy-migration": {
+    "/registers/grid_power/records/{record_id}/purchase-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Name the Grid Power purchase requests an Grid Power record covers (Q150)
+         * @description 0.12.11. The L1 holder of the Grid Power record, while it is in entry, names the Procurement records of scope Grid Power (of the same site) that the execution covers.
+         *     The list replaces the previous one; an empty list means every submitted grid power request of the site is required. An approved version keeps its list
+         *     (history); a new version starts with the same list. C3 closes when every required request has an approved version with an Grid Power approval date.
+         *     Field errors: `not_grid_power_pr`, `too_many`.
+         */
+        put: operations["setGridPowerPurchaseRequests"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/optical_fiber/legacy-migration": {
         parameters: {
             query?: never;
             header?: never;
@@ -25492,10 +25518,10 @@ export interface paths {
          * Move the legacy fiber requests into Procurement drafts (Q139, one-time)
          * @description 0.12.11. System Admin, or a delegation of `administer` on Procurement (its regions). `dry_run: true` is the preview and writes nothing. A run needs a
          *     reason and a recent step-up. Each legacy fiber request (request_no / request_date kept since 0042) becomes a draft Procurement record of scope fiber with
-         *     only the number and the date that exist (no approver, no HLC approval date); a request already entered in Procurement with the same PR No. is linked
-         *     instead (`duplicate`); a request migrated before is `already_migrated`. The HLC team completes the drafts and they go through the usual approval.
+         *     only the number and the date that exist (no approver, no Optical Fiber approval date); a request already entered in Procurement with the same PR No. is linked
+         *     instead (`duplicate`); a request migrated before is `already_migrated`. The Optical Fiber team completes the drafts and they go through the usual approval.
          */
-        post: operations["migrateLegacyHlcRequests"];
+        post: operations["migrateLegacyOpticalFiberRequests"];
         delete?: never;
         options?: never;
         head?: never;
@@ -27317,7 +27343,7 @@ export interface paths {
         patch: operations["setSiteMasterColumnSections"];
         trace?: never;
     };
-    "/settings/gecol-order-warnings": {
+    "/settings/grid-power-order-warnings": {
         parameters: {
             query?: never;
             header?: never;
@@ -27325,18 +27351,43 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The order warnings of the GECOL register (Q151)
-         * @description 0.12.11. Each chain lists GECOL date fields in their expected order; a step without a date is skipped; a later step dated before an earlier one is a
-         *     reviewer warning `gecol_order` (never blocking). `billing_after` names the contract event the billing conversion follows (`billing_before_event`).
-         *     The draft order of the owner answer is seeded and off (`enabled: false`) until the GECOL team confirms it. Reading needs the Settings screen.
+         * The order warnings of the Grid Power register (Q151)
+         * @description 0.12.11. Each chain lists Grid Power date fields in their expected order; a step without a date is skipped; a later step dated before an earlier one is a
+         *     reviewer warning `grid_power_order` (never blocking). `billing_after` names the contract event the billing conversion follows (`billing_before_event`).
+         *     The draft order of the owner answer is seeded and off (`enabled: false`) until the Grid Power team confirms it. Reading needs the Settings screen.
          */
-        get: operations["getGecolOrderWarnings"];
+        get: operations["getGridPowerOrderWarnings"];
         /**
-         * Save the GECOL order warnings (reason, If-Match, audited)
-         * @description 0.12.11. System Admin, or a delegation of `admin.settings` edit for all regions. Field errors: `unknown_key`, `unknown_field` (not a GECOL date
+         * Save the Grid Power order warnings (reason, If-Match, audited)
+         * @description 0.12.11. System Admin, or a delegation of `admin.settings` edit for all regions. Field errors: `unknown_key`, `unknown_field` (not a Grid Power date
          *     field; `billing_after` cannot be the billing conversion itself), `duplicate`, `invalid`, `too_many`.
          */
-        put: operations["setGecolOrderWarnings"];
+        put: operations["setGridPowerOrderWarnings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/grid-power-parity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The grid power purchase request switches (0.15.5002)
+         * @description 0.15.5002. The setting `registers.gecol_parity`: `enabled` lets Procurement accept scope GECOL in manual entry and derives the PR number and link of a GECOL record from the site requests;
+         *     `guard_approval` holds the approval of a GECOL record until every required request is approved. Both are off by default. Reading needs the Settings screen.
+         */
+        get: operations["getGridPowerParity"];
+        /**
+         * Save the grid power switches (reason, If-Match, audited)
+         * @description 0.15.5002. System Admin, or a delegation of `admin.settings` edit for all regions. A key left out keeps its value. Field errors: `unknown_key`, `invalid`, `required`.
+         */
+        put: operations["setGridPowerParity"];
         post?: never;
         delete?: never;
         options?: never;
@@ -27380,7 +27431,7 @@ export interface paths {
         /**
          * Who is told when an approved record lets the next register start (0.15.4997)
          * @description 0.15.4997. The setting `registers.ready_notify`: each rule names a source register, an optional condition on one field of the source record, and the target register whose
-         *     entry holders (from the Matrix) get a notice when a source record is approved. Seeded: Procurement of scope HLC to HLC (on, as before) and proposals for warehouse, quality,
+         *     entry holders (from the Matrix) get a notice when a source record is approved. Seeded: Procurement of scope Optical Fiber to Optical Fiber (on, as before) and proposals for warehouse, quality,
          *     dismantle and issues (off). Reading needs the Settings screen. `registers` lists the registers and fields a rule may name.
          */
         get: operations["getReadyNotify"];
@@ -33429,8 +33480,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Companies a Procurement, GECOL or HLC record can name as its Contractor
-         * @description 0.15.88. Read only. Active companies with an active contract (not ended), each with the scopes of its active contracts (`scopes` null = the contract names no scope, so every scope). The pick is stored in the record column `external_party_id` (create and patch already accept it); the server checks that the company has an active contract covering the scope at submit (`no_active_contract`, `party_inactive`). Needs `view` on Procurement, GECOL or HLC.
+         * Companies a Procurement, Grid Power or Optical Fiber record can name as its Contractor
+         * @description 0.15.88. Read only. Active companies with an active contract (not ended), each with the scopes of its active contracts (`scopes` null = the contract names no scope, so every scope). The pick is stored in the record column `external_party_id` (create and patch already accept it); the server checks that the company has an active contract covering the scope at submit (`no_active_contract`, `party_inactive`). Needs `view` on Procurement, Grid Power or Optical Fiber.
          */
         get: operations["listContractorCompanies"];
         put?: never;
@@ -33453,7 +33504,7 @@ export interface paths {
         };
         /**
          * Does another record already hold this PR / PO number (warn only)
-         * @description 0.15.783 (B2). For Procurement (`pr_no`, `po_wo_no`) and GECOL (`pr_no`); 422 for any other register or field. Counts the other current records of the register, not voided, that the caller may see (region scope), comparing the trimmed value without case. Needs the register view right. Nothing is refused by this check or by the save.
+         * @description 0.15.783 (B2). For Procurement (`pr_no`, `po_wo_no`) and Grid Power (`pr_no`); 422 for any other register or field. Counts the other current records of the register, not voided, that the caller may see (region scope), comparing the trimmed value without case. Needs the register view right. Nothing is refused by this check or by the save.
          */
         get: operations["checkRegisterDuplicateNumber"];
         put?: never;
@@ -35483,7 +35534,7 @@ export interface paths {
          *     **0.15.3:** a run still compared in the background (`staging`) answers 409 `upload_processing`; a run whose comparison failed (`failed`) answers 409 `invalid_transition`. Measured with 470 synthetic sites the staging of the apply now takes about 6 s (87 s before) and stays in the request.
          *     **0.15.5:** a file with more sites than `imports.async_rows` is applied in the background after the same checks: 202 with the run `applying` (see `applying`), then `applied` with its `outcome` (or `previewed` again with `applying.error` when the background apply was refused). A second apply meanwhile answers 409 `upload_processing`. Measured with 470 synthetic sites with every task, a historical apply: 405 s in the request before, 32 ms for the request and about 70 s in the background now.
          *     **0.15.11:** `historical_load.approve_directly` (owner decision 2026-11-12) approves every submitted task of the historical load at once as an admin override (no L2 step); the batches and their rows read approved; it applies the same way in the background and in a chunked send.
-         *     **0.15.11:** `historical_load.registers` (owner decision 2026-11-12) also loads the register sheets of the run's stored file (RF & Design, Acquisition, Permission Log, PR-PO, GECOL, HLC, As-Built, Risk Register) as register batches of the same group, after the Master batches; with `approve_directly` their rows are approved at once too. Personal columns are never read. 409 `invalid_transition` when the original file is not stored or does not match the run.
+         *     **0.15.11:** `historical_load.registers` (owner decision 2026-11-12) also loads the register sheets of the run's stored file (RF & Design, Acquisition, Permission Log, PR-PO, Grid Power, Optical Fiber, As-Built, Risk Register) as register batches of the same group, after the Master batches; with `approve_directly` their rows are approved at once too. Personal columns are never read. 409 `invalid_transition` when the original file is not stored or does not match the run.
          *     **0.15.36:** `historical_load.reapply` (owner decision 2026-11-17) applies again a file another run already applied, with `approve_directly` only: the open Master import batches of earlier historical loads and of the same file are discarded first (audited per batch, their unsent rows never applied), then the file is loaded and approved directly. Without it, the 409 of a file already applied carries `already_applied` and `applied_run_id`.
          *     **0.15.73:** `create_sites` (owner request 2026-11-25) first creates the sites of the file that are not in Sham EPM, by the path of an approved New sites row (a System Admin, or the holder of both L1 and L2 of the Matrix row `site_creation`; 403 `action_forbidden` otherwise; see `MasterImportRun.create_sites_offer`), then enters their task columns and register sheets. Existing Site IDs are never touched. The result is in `outcome.create_sites`; in the background the creation is the first phase of `applying`.
          */
@@ -58518,7 +58569,7 @@ export interface components {
          * @description Part key. Every register key used by `/registers` (including `dismantle`), plus the four non-register parts.
          * @enum {string}
          */
-        ExportPartKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "sms_connectors" | "calendar_connectors" | "site_daily_reports" | "contract_boq" | "acceptance_tests" | "warranty_dlp" | "hse_indicators" | "tenders" | "corrective_work_orders" | "sites" | "milestones" | "tasks" | "project_status" | "rf_design" | "acquisition" | "permit_to_work" | "ehs_certificates" | "ppe_issues" | "field_assignments";
+        ExportPartKey: "procurement" | "contractors" | "grid_power" | "optical_fiber" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "sms_connectors" | "calendar_connectors" | "site_daily_reports" | "contract_boq" | "acceptance_tests" | "warranty_dlp" | "hse_indicators" | "tenders" | "corrective_work_orders" | "sites" | "milestones" | "tasks" | "project_status" | "rf_design" | "acquisition" | "permit_to_work" | "ehs_certificates" | "ppe_issues" | "field_assignments";
         ExportPart: {
             key: components["schemas"]["ExportPartKey"];
             label_en: string;
@@ -58643,8 +58694,8 @@ export interface components {
          * @example contractors
          * @example rf_design
          * @example acquisition
-         * @example gecol
-         * @example hlc
+         * @example grid_power
+         * @example optical_fiber
          * @example permits_hse
          * @example warehouse
          * @example quality
@@ -59924,8 +59975,8 @@ export interface components {
             scope_flags?: {
                 tower_erection?: components["schemas"]["ScopeFlag"];
                 site_adaption?: components["schemas"]["ScopeFlag"];
-                gecol_power?: components["schemas"]["ScopeFlag"];
-                hlc_fiber?: components["schemas"]["ScopeFlag"];
+                grid_power_power?: components["schemas"]["ScopeFlag"];
+                optical_fiber_fiber?: components["schemas"]["ScopeFlag"];
                 te_full?: components["schemas"]["ScopeFlag"];
                 te_ip_router_only?: components["schemas"]["ScopeFlag"];
             };
@@ -60016,7 +60067,7 @@ export interface components {
             id: string;
             name: string;
             /** @enum {string} */
-            type: "cw_contractor" | "te_vendor" | "gecol" | "hlc" | "supplier" | "landlord" | "other";
+            type: "cw_contractor" | "te_vendor" | "grid_power" | "optical_fiber" | "supplier" | "landlord" | "other";
         } | null;
         ApprovalPathLevel: {
             level: number;
@@ -61254,10 +61305,10 @@ export interface components {
             in_flight: number;
         };
         /**
-         * @description 0.4.6. Code of a matrix row that is not a stage: the register keys, plus `rf_design`, `acquisition` (Q44) and `deliverables` (Q71). 0.9.0: `procurement_hlc`, the row of the Procurement scope HLC (its L1 enters the HLC purchase requests). 0.11.4: `permits_hse_te`, the row of the TE stream of Permits & HSE (its L1 enters the TE permits; `permits_hse` covers CW). 0.12.2: `permits_hse_acq` (Acquisition / RF & Design stream) and `permits_hse_om` (O&M stream) of Permits & HSE (Q220). 0.12.4: `quality_te`, the row of the TE stream of QC snags (Q230; a TE snag uses its region cell, else the Quality region cell, else its global cell, else the Quality global cell).
+         * @description 0.4.6. Code of a matrix row that is not a stage: the register keys, plus `rf_design`, `acquisition` (Q44) and `deliverables` (Q71). 0.9.0: `procurement_optical_fiber`, the row of the Procurement scope Optical Fiber (its L1 enters the Optical Fiber purchase requests). 0.11.4: `permits_hse_te`, the row of the TE stream of Permits & HSE (its L1 enters the TE permits; `permits_hse` covers CW). 0.12.2: `permits_hse_acq` (Acquisition / RF & Design stream) and `permits_hse_om` (O&M stream) of Permits & HSE (Q220). 0.12.4: `quality_te`, the row of the TE stream of QC snags (Q230; a TE snag uses its region cell, else the Quality region cell, else its global cell, else the Quality global cell).
          * @enum {string}
          */
-        MatrixRowKey: "procurement" | "procurement_hlc" | "contractors" | "rf_design" | "acquisition" | "gecol" | "hlc" | "permits_hse" | "permits_hse_te" | "permits_hse_acq" | "permits_hse_om" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "deliverables" | "dismantle" | "quality_te" | "site_creation";
+        MatrixRowKey: "procurement" | "procurement_optical_fiber" | "contractors" | "rf_design" | "acquisition" | "grid_power" | "optical_fiber" | "permits_hse" | "permits_hse_te" | "permits_hse_acq" | "permits_hse_om" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "deliverables" | "dismantle" | "quality_te" | "site_creation";
         MatrixCoverage: {
             workflow_version: number;
             /** Format: date-time */
@@ -61693,7 +61744,7 @@ export interface components {
             /** Format: date-time */
             updated_at?: string;
         };
-        /** @description What the SLA is measured from, as a code of the workflow version in force: a task code, a milestone code or a gate code (D-1 TE Access uses the Site RFI milestone), or one of the reserved values `PRED` (latest date of the predecessors), `OPEN` (the day the task opens) and `DLP:<task code>:<setting key>` (the date of the task plus the DLP months of the setting `dlp.months.cw` or `dlp.months.te`) and, since 0.4.4, `DLPD:<task code>:<setting key>` (the date of the task plus the calendar days of the setting `sla.dlp_days.cw`, default 90), and, since 0.9.0, `PR:<scope>` (the earliest PR date of the approved Procurement records of that scope on the site; C-3 uses `PR:HLC`), and, since 0.12.0, `A|B` (the first of the codes whose task is not N/A on the site; D-1 uses `MS4|MS1`, Q2; a missing date waits, it never starts today). The contract has no separate catalogue; an unknown code is 422 `validation_failed` with `errors[].code` = `unknown_start_event`. */
+        /** @description What the SLA is measured from, as a code of the workflow version in force: a task code, a milestone code or a gate code (D-1 TE Access uses the Site RFI milestone), or one of the reserved values `PRED` (latest date of the predecessors), `OPEN` (the day the task opens) and `DLP:<task code>:<setting key>` (the date of the task plus the DLP months of the setting `dlp.months.cw` or `dlp.months.te`) and, since 0.4.4, `DLPD:<task code>:<setting key>` (the date of the task plus the calendar days of the setting `sla.dlp_days.cw`, default 90), and, since 0.9.0, `PR:<scope>` (the earliest PR date of the approved Procurement records of that scope on the site; C-3 uses `PR:Optical Fiber`), and, since 0.12.0, `A|B` (the first of the codes whose task is not N/A on the site; D-1 uses `MS4|MS1`, Q2; a missing date waits, it never starts today). The contract has no separate catalogue; an unknown code is 422 `validation_failed` with `errors[].code` = `unknown_start_event`. */
         SlaStartEvent: string;
         /** @description A different minimum and maximum for one delivery scenario, one region, or one scenario in one region. The most specific override wins (scenario and region, then region, then scenario, then the base rule). */
         SlaRuleOverride: {
@@ -61721,10 +61772,10 @@ export interface components {
             pending_confirmation?: boolean;
         };
         /**
-         * @description 0.12.0. Where the clock ends when it is not the actual date of the task: the GECOL installation finish (C-2) and the HLC installation date (C-4) keep the Master end events (Q54); `hlc.in_service_date` is the C-4 end after the switch (Q136); `task.layout_submitted_date` is the Layout Submitted Date of B6 (Q13), never filled from another date.
+         * @description 0.12.0. Where the clock ends when it is not the actual date of the task: the Grid Power installation finish (C-2) and the Optical Fiber installation date (C-4) keep the Master end events (Q54); `optical_fiber.in_service_date` is the C-4 end after the switch (Q136); `task.layout_submitted_date` is the Layout Submitted Date of B6 (Q13), never filled from another date.
          * @enum {string}
          */
-        SlaEndEvent: "gecol.installation_finish" | "hlc.installation_date" | "hlc.in_service_date" | "task.layout_submitted_date";
+        SlaEndEvent: "grid_power.installation_finish" | "optical_fiber.installation_date" | "optical_fiber.in_service_date" | "task.layout_submitted_date";
         /** @description 0.12.0 (Q14). One of the 45 step columns D:AV of the Master SLA sheet and Sham EPM task that measures it. */
         SlaMasterColumn: {
             seq: number;
@@ -61812,7 +61863,7 @@ export interface components {
              * @enum {string}
              */
             rule: "applies" | "na" | "sla_not_measured" | "flag";
-            /** @description Only with `flag` (Master AA:AF). One of the Settings scope flag list (0.15.1093, LS-6); the eight engine flags (`cw`, `tower`, `adaption_only`, `gecol`, `hlc`, `rfi`, `te`, `hub_terminal`) keep their meaning, and `hub_terminal` follows the site type (Master J): applies to a HUB or Terminal site, N/A for any other site type, no decision when the site has no site type. */
+            /** @description Only with `flag` (Master AA:AF). One of the Settings scope flag list (0.15.1093, LS-6); the eight engine flags (`cw`, `tower`, `adaption_only`, `grid_power`, `optical_fiber`, `rfi`, `te`, `hub_terminal`) keep their meaning, and `hub_terminal` follows the site type (Master J): applies to a HUB or Terminal site, N/A for any other site type, no decision when the site has no site type. */
             flag_expr: string | null;
             reason: string;
             version?: number;
@@ -63761,7 +63812,7 @@ export interface components {
              * @enum {string}
              */
             template_kind?: "register" | "stream" | "master" | "sites" | "list_values" | "holidays" | "daily_plan" | "company_contacts" | "company_documents" | "company_onboarding";
-            /** @description The register the template enters (`gecol` for TPL-GECOL). Null for a Site Register stream template or TPL-MASTER. */
+            /** @description The register the template enters (`grid_power` for TPL-Grid Power). Null for a Site Register stream template or TPL-MASTER. */
             register_key?: string | null;
             /** @description The stream of a Site Register stream template (Q73): DESIGN_ACQ, CW, TE or CLOSURE. */
             stream?: string | null;
@@ -64269,7 +64320,7 @@ export interface components {
         };
         /** @description 0.15.58: one informational note of a Master staging (migration 0144). */
         ImportNote: {
-            /** @description `pending_as_empty`, `na_as_empty`, `na_task_requested`, `na_task_not_applicable`, `na_task_marked`, `na_task_not_marked`, `placeholder_rows_skipped`, `routed_to_gecol`, `routed_from_procurement`, `order_status_derived`, `order_status_not_derived`, `selected_set_by_import`, `selection_date_from_contract`, `selected_not_set`. */
+            /** @description `pending_as_empty`, `na_as_empty`, `na_task_requested`, `na_task_not_applicable`, `na_task_marked`, `na_task_not_marked`, `placeholder_rows_skipped`, `routed_to_grid_power`, `routed_from_procurement`, `order_status_derived`, `order_status_not_derived`, `selected_set_by_import`, `selection_date_from_contract`, `selected_not_set`. */
             code: string;
             count: number;
         };
@@ -64392,7 +64443,7 @@ export interface components {
                  */
                 approve_directly: boolean;
                 /**
-                 * @description 0.15.11 (owner decision 2026-11-12): also load the register sheets of the file stored with the run (RF & Design, Acquisition, Permission Log, PR-PO, GECOL, HLC, As-Built, Risk Register) into their registers, as register batches of the same group. Personal columns (landlord, contact, phone, e-mail) are never read. Only here (422 otherwise). 0.15.36: the RF & Design rows also give the dates of the Design & Acquisition tasks A2, A4 and A5.
+                 * @description 0.15.11 (owner decision 2026-11-12): also load the register sheets of the file stored with the run (RF & Design, Acquisition, Permission Log, PR-PO, Grid Power, Optical Fiber, As-Built, Risk Register) into their registers, as register batches of the same group. Personal columns (landlord, contact, phone, e-mail) are never read. Only here (422 otherwise). 0.15.36: the RF & Design rows also give the dates of the Design & Acquisition tasks A2, A4 and A5.
                  * @default false
                  */
                 registers: boolean;
@@ -64673,7 +64724,7 @@ export interface components {
             /** @description An order scope of Procurement (the scope list), for example CW or TE Installation. */
             scope: string;
             /**
-             * @description 0.12.9: true = the order needs no team (seed: HLC); a named team is still checked (Q144).
+             * @description 0.12.9: true = the order needs no team (seed: Optical Fiber); a named team is still checked (Q144).
              * @default false
              */
             exempt: boolean;
@@ -65731,20 +65782,20 @@ export interface components {
                 in_draft: number;
             };
         };
-        GecolHlcCounts: {
+        GridPowerOpticalFiberCounts: {
             /** Format: date-time */
             as_of: string;
-            gecol: {
+            grid_power: {
                 total: number;
                 with_pr_no: number;
                 with_request_date: number;
-                by_state: components["schemas"]["GecolHlcCountState"][];
+                by_state: components["schemas"]["GridPowerOpticalFiberCountState"][];
             };
-            hlc: {
+            optical_fiber: {
                 total: number;
                 linked_to_procurement: number;
                 not_linked: number;
-                by_state: components["schemas"]["GecolHlcCountState"][];
+                by_state: components["schemas"]["GridPowerOpticalFiberCountState"][];
             };
             procurement: {
                 total: number;
@@ -65755,11 +65806,11 @@ export interface components {
                 }[];
             };
             sites: {
-                with_gecol_scope: number;
-                with_hlc_scope: number;
+                with_grid_power_scope: number;
+                with_optical_fiber_scope: number;
             };
         };
-        GecolHlcCountState: {
+        GridPowerOpticalFiberCountState: {
             state: string;
             count: number;
         };
@@ -68030,7 +68081,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        RegisterKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "sms_connectors" | "calendar_connectors" | "site_daily_reports" | "contract_boq" | "acceptance_tests" | "warranty_dlp" | "hse_indicators" | "tenders" | "corrective_work_orders" | "permit_to_work" | "ehs_certificates" | "ppe_issues" | "field_assignments";
+        RegisterKey: "procurement" | "contractors" | "grid_power" | "optical_fiber" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "sms_connectors" | "calendar_connectors" | "site_daily_reports" | "contract_boq" | "acceptance_tests" | "warranty_dlp" | "hse_indicators" | "tenders" | "corrective_work_orders" | "permit_to_work" | "ehs_certificates" | "ppe_issues" | "field_assignments";
         RegisterField: {
             code: string;
             label_en: string;
@@ -68444,16 +68495,16 @@ export interface components {
             approved_at?: string | null;
             /** @enum {string} */
             source?: "manual" | "template";
-            /** @description 0.9.0. Ordering issues that do not block the record (Q96), shown to the reviewer: HLC `no_approved_hlc_pr`, `hlc_not_approved`, `before_hlc_approval`, `before_link_received`, `test_without_installation`, `in_service_without_test`; Procurement scope HLC `approval_before_pr`. 0.12.5: `list_other` (a value that is not in its list, accepted while the list allows another value). 0.12.11: HLC `hlc_prs_incomplete`, `hlc_prs_not_linked`, `pr_exception_used`; GECOL `gecol_order`, `billing_before_event` (setting, off by default); Dismantle `execution_mode_missing`, `order_not_chosen`, `order_without_contractor`. Empty when there is none. */
+            /** @description 0.9.0. Ordering issues that do not block the record (Q96), shown to the reviewer: Optical Fiber `no_approved_optical_fiber_pr`, `optical_fiber_not_approved`, `before_optical_fiber_approval`, `before_link_received`, `test_without_installation`, `in_service_without_test`; Procurement scope Optical Fiber `approval_before_pr`. 0.12.5: `list_other` (a value that is not in its list, accepted while the list allows another value). 0.12.11: Optical Fiber `optical_fiber_prs_incomplete`, `optical_fiber_prs_not_linked`, `pr_exception_used`; Grid Power `grid_power_order`, `billing_before_event` (setting, off by default); Dismantle `execution_mode_missing`, `order_not_chosen`, `order_without_contractor`. Empty when there is none. */
             warnings?: {
                 /** @description JSON pointer of the field, as in `Problem.errors`. */
                 path: string;
                 code: string;
                 message?: string;
-                /** @description 0.12.11. The field the value is compared with (GECOL `gecol_order`, `billing_before_event`). */
+                /** @description 0.12.11. The field the value is compared with (Grid Power `grid_power_order`, `billing_before_event`). */
                 related_path?: string;
             }[];
-            purchase_requests?: components["schemas"]["HlcPurchaseRequests"];
+            purchase_requests?: components["schemas"]["OpticalFiberPurchaseRequests"] | components["schemas"]["GridPowerPurchaseRequests"];
             /** @description Present on the answer of a transition (submit, review, approve, reject, claim, release). */
             last_transition?: {
                 step_ids?: string[];
@@ -68471,17 +68522,17 @@ export interface components {
             version: number;
         };
         /** @description 0.12.11 (Q150), fiber records only. `items` = the required requests (the named ones, or every submitted one while none is named; cancelled ones left out); `candidates` = every fiber request of the site the L1 may name. */
-        HlcPurchaseRequests: {
+        OpticalFiberPurchaseRequests: {
             linked_explicitly: boolean;
-            /** @description Every required request has an approved version with an HLC approval date (C3 closes). */
+            /** @description Every required request has an approved version with an Optical Fiber approval date (C3 closes). */
             complete: boolean;
             required: number;
-            approved_by_hlc: number;
+            approved_by_optical_fiber: number;
             /**
              * Format: date
-             * @description The latest HLC approval date, once complete.
+             * @description The latest Optical Fiber approval date, once complete.
              */
-            hlc_approval_date?: string | null;
+            optical_fiber_approval_date?: string | null;
             items: {
                 /** Format: uuid */
                 entity_id: string;
@@ -68491,7 +68542,7 @@ export interface components {
                 /** Format: date */
                 pr_date?: string;
                 /** Format: date */
-                hlc_approval_date?: string;
+                optical_fiber_approval_date?: string;
                 approved: boolean;
                 state?: components["schemas"]["RegisterRecordState"];
             }[];
@@ -68509,7 +68560,38 @@ export interface components {
             }[];
         };
         /** @description 0.12.11 (Q139). */
-        HlcLegacyMigration: {
+        GridPowerParity: {
+            enabled: boolean;
+            guard_approval: boolean;
+            /** @description ETag (If-Match). */
+            version: number;
+        };
+        GridPowerPurchaseRequests: {
+            enabled: boolean;
+            linked_explicitly: boolean;
+            complete: boolean;
+            required: number;
+            approved: number;
+            items: {
+                entity_id: string;
+                record_id: string;
+                pr_no?: string;
+                pr_date?: string;
+                approved: boolean;
+                linked?: boolean;
+                state?: components["schemas"]["RegisterRecordState"];
+            }[];
+            candidates: {
+                entity_id: string;
+                record_id: string;
+                pr_no?: string;
+                pr_date?: string;
+                state?: components["schemas"]["RegisterRecordState"];
+                cancelled: boolean;
+                linked: boolean;
+            }[];
+        };
+        OpticalFiberLegacyMigration: {
             dry_run: boolean;
             counts: {
                 create: number;
@@ -68518,9 +68600,9 @@ export interface components {
             };
             items: {
                 /** Format: uuid */
-                hlc_record_id: string;
+                optical_fiber_record_id: string;
                 /** Format: uuid */
-                hlc_entity_id?: string;
+                optical_fiber_entity_id?: string;
                 /** Format: uuid */
                 site_id: string;
                 site_code?: string;
@@ -72366,7 +72448,7 @@ export interface components {
             scope_regions: components["schemas"]["RegionId"][] | null;
             procurement: components["schemas"]["DashboardOpsProcurement"];
             permits_hse: components["schemas"]["DashboardOpsPermitsHse"];
-            gecol_hlc: components["schemas"]["DashboardOpsGecolHlc"];
+            grid_power_optical_fiber: components["schemas"]["DashboardOpsGridPowerOpticalFiber"];
             contractor_scorecard: components["schemas"]["DashboardOpsScorecard"];
             quality: components["schemas"]["DashboardOpsQuality"];
             approvals: components["schemas"]["DashboardOpsApprovals"];
@@ -72464,11 +72546,11 @@ export interface components {
             } | null;
         };
         /** @description 0.15.201: power and fiber readiness (dashboard proposals item 4). */
-        DashboardOpsGecolHlc: {
-            gecol: components["schemas"]["DashboardOpsUtilityReadiness"];
-            hlc: components["schemas"]["DashboardOpsUtilityReadiness"];
+        DashboardOpsGridPowerOpticalFiber: {
+            grid_power: components["schemas"]["DashboardOpsUtilityReadiness"];
+            optical_fiber: components["schemas"]["DashboardOpsUtilityReadiness"];
         };
-        /** @description 0.15.201: the readiness of one utility (GECOL power or HLC fiber) over its scoped sites. */
+        /** @description 0.15.201: the readiness of one utility (Grid Power power or Optical Fiber fiber) over its scoped sites. */
         DashboardOpsUtilityReadiness: {
             /** @description False when the caller may not see the register; the other fields are then null. */
             available: boolean;
@@ -72476,14 +72558,14 @@ export interface components {
             in_scope: number | null;
             /** @description power only: power_on_date set; null in the fiber part. */
             powered: number | null;
-            /** @description HLC only: in_service_date set; null in the GECOL part. */
+            /** @description Optical Fiber only: in_service_date set; null in the Grid Power part. */
             in_service: number | null;
             waiting: components["schemas"]["DashboardOpsAging"] | null;
             /** @description In-scope sites with no record of the register at all. */
             no_record: number | null;
             /** @description power only: the CW PAC (task B13) is approved but the power is not on; null in the fiber part. */
             civil_ready_no_power: number | null;
-            /** @description HLC only: installation_date set but not in service yet; null in the GECOL part. */
+            /** @description Optical Fiber only: installation_date set but not in service yet; null in the Grid Power part. */
             installed_not_in_service: number | null;
         };
         /** @description 0.15.204 (item 7): the tasks waiting for review or approval, their ages since the level opened, and the bottleneck role. */
@@ -74937,7 +75019,7 @@ export interface components {
             source: string;
             /** @description A field of the target register that holds the record id or entity id of the source record; null = match by site only. */
             link_field: string | null;
-            /** @description With a link field: when the link is empty, fall back to the latest approved source record of the same site (default false; HLC keeps it). */
+            /** @description With a link field: when the link is empty, fall back to the latest approved source record of the same site (default false; Optical Fiber keeps it). */
             site_fallback?: boolean;
         };
         ReadyNotifyRule: {
@@ -74953,12 +75035,12 @@ export interface components {
             /** @description Another register; its entry holders (Matrix) are told. */
             target_register: string;
             /** @enum {string} */
-            message_key: "hlc_ready" | "generic";
+            message_key: "optical_fiber_ready" | "generic";
         };
         ReadyNotifyInput: {
             rules: components["schemas"]["ReadyNotifyRule"][];
         };
-        /** @description 0.15.4997. Seed: Procurement scope HLC to HLC (on); warehouse, quality, dismantle and issues proposed (off). */
+        /** @description 0.15.4997. Seed: Procurement scope Optical Fiber to Optical Fiber (on); warehouse, quality, dismantle and issues proposed (off). */
         ReadyNotify: components["schemas"]["ReadyNotifyInput"] & {
             version: number;
             /** Format: date-time */
@@ -74993,19 +75075,19 @@ export interface components {
                 }[];
             }[];
         };
-        GecolOrderWarningsInput: {
+        GridPowerOrderWarningsInput: {
             enabled: boolean;
             chains: string[][];
-            /** @description The GECOL date field the billing conversion follows (the contract event), or null. */
+            /** @description The Grid Power date field the billing conversion follows (the contract event), or null. */
             billing_after: string | null;
         };
         /** @description 0.12.11 (Q151). Seed: enabled false; chains [request_date, survey_date, layout_received, layout_approved] and [installation_finish, aat_acceptance_date, power_on_date]; billing_after null. */
-        GecolOrderWarnings: components["schemas"]["GecolOrderWarningsInput"] & {
+        GridPowerOrderWarnings: components["schemas"]["GridPowerOrderWarningsInput"] & {
             version: number;
             /** Format: date-time */
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
-            /** @description The GECOL date fields a chain may name. */
+            /** @description The Grid Power date fields a chain may name. */
             fields: {
                 code: string;
                 label_en: string;
@@ -76100,8 +76182,8 @@ export interface components {
             /** @description Yes, No (N/A) or blank; true and false are accepted. */
             scope_tower_erection?: string | boolean | null;
             scope_site_adaption?: string | boolean | null;
-            scope_gecol_power?: string | boolean | null;
-            scope_hlc_fiber?: string | boolean | null;
+            scope_grid_power?: string | boolean | null;
+            scope_optical_fiber?: string | boolean | null;
             scope_te_full?: string | boolean | null;
             scope_te_ip_router_only?: string | boolean | null;
             /** @description A new site is Not Started (`not_started`); `cancelled` (or `Cancelled`) creates the site and then cancels it (Q466). */
@@ -76308,7 +76390,7 @@ export interface components {
             reason: string;
         };
         /** @enum {string} */
-        CustomFieldEntity: "site" | "milestone" | "gate" | "task" | "rf_design" | "acquisition" | "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle";
+        CustomFieldEntity: "site" | "milestone" | "gate" | "task" | "rf_design" | "acquisition" | "procurement" | "contractors" | "grid_power" | "optical_fiber" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle";
         CustomFieldFields: {
             label_en?: string;
             label_ar?: string | null;
@@ -76897,7 +76979,7 @@ export interface components {
             /** @description The id the audit row names (a register record version). */
             record_id?: string | null;
             /**
-             * @example GECOL · TR-0001
+             * @example Grid Power · TR-0001
              * @example B5 · TR-0001
              */
             entity_label?: string;
@@ -78326,7 +78408,7 @@ export interface components {
             items: components["schemas"]["RegionKpi"][];
         };
         DelayAttributionRow: {
-            /** @description Responsible party (for example A&T Global, GECOL, HLC, Sham CW). */
+            /** @description Responsible party (for example A&T Global, Grid Power, Optical Fiber, Sham CW). */
             party: string;
             external_party?: components["schemas"]["ExternalPartyRef"];
             late_tasks: number;
@@ -78654,10 +78736,10 @@ export interface components {
             items: components["schemas"]["ManualItem"][];
         };
         /**
-         * @description 0.11.0 (Q122): GECOL, HLC, the client, the contractor, another external party, or Sham. AAT SE is never a party.
+         * @description 0.11.0 (Q122): Grid Power, Optical Fiber, the client, the contractor, another external party, or Sham. AAT SE is never a party.
          * @enum {string}
          */
-        DelayParty: "gecol" | "hlc" | "client" | "contractor" | "external" | "sham";
+        DelayParty: "grid_power" | "optical_fiber" | "client" | "contractor" | "external" | "sham";
         DelayPeriod: {
             /**
              * @description 0.12.7 (Q182). Periods recorded before migration 0059 are approved.
@@ -78708,14 +78790,14 @@ export interface components {
             can_decide?: boolean;
             /** @description 0.12.7: may propose (L1 too). */
             can_propose?: boolean;
-            /** @description 0.15.782 (A6): a suggested delay period, computed on read, never stored or written by itself. Present for a caller who may propose, while the task is running and its planned date has passed or its SLA colour is red, and no proposed or approved period covers today. `from_date` is the day after the planned date (or after the last counting period), `to_date` is today, `party` is guessed from the task group (C1, C2: gecol; C3, C4: hlc; otherwise null). */
+            /** @description 0.15.782 (A6): a suggested delay period, computed on read, never stored or written by itself. Present for a caller who may propose, while the task is running and its planned date has passed or its SLA colour is red, and no proposed or approved period covers today. `from_date` is the day after the planned date (or after the last counting period), `to_date` is today, `party` is guessed from the task group (C1, C2: grid_power; C3, C4: optical_fiber; otherwise null). */
             suggestion?: {
                 /** Format: date */
                 from_date: string;
                 /** Format: date */
                 to_date: string;
                 /** @enum {string|null} */
-                party: "gecol" | "hlc" | null;
+                party: "grid_power" | "optical_fiber" | null;
                 /** @enum {string} */
                 basis: "planned_date" | "sla" | "planned_date_and_sla";
             } | null;
@@ -120182,7 +120264,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
-    getGecolHlcCounts: {
+    getGridPowerOpticalFiberCounts: {
         parameters: {
             query?: never;
             header?: never;
@@ -120197,7 +120279,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GecolHlcCounts"];
+                    "application/json": components["schemas"]["GridPowerOpticalFiberCounts"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -128708,7 +128790,7 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    setHlcPurchaseRequests: {
+    setOpticalFiberPurchaseRequests: {
         parameters: {
             query?: never;
             header: {
@@ -128724,7 +128806,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /** @description The `entity_id` of each Procurement record (scope HLC). */
+                    /** @description The `entity_id` of each Procurement record (scope Optical Fiber). */
                     procurement_entity_ids: string[];
                 };
             };
@@ -128749,7 +128831,48 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
-    migrateLegacyHlcRequests: {
+    setGridPowerPurchaseRequests: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The `entity_id` of each Procurement record (scope GRID_POWER). */
+                    procurement_entity_ids: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description The record, with its `purchase_requests`. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterRecord"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    migrateLegacyOpticalFiberRequests: {
         parameters: {
             query?: never;
             header?: never;
@@ -128772,7 +128895,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HlcLegacyMigration"];
+                    "application/json": components["schemas"]["OpticalFiberLegacyMigration"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -131653,7 +131776,7 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    getGecolOrderWarnings: {
+    getGridPowerOrderWarnings: {
         parameters: {
             query?: never;
             header?: never;
@@ -131669,14 +131792,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GecolOrderWarnings"];
+                    "application/json": components["schemas"]["GridPowerOrderWarnings"];
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
         };
     };
-    setGecolOrderWarnings: {
+    setGridPowerOrderWarnings: {
         parameters: {
             query?: never;
             header: {
@@ -131688,7 +131811,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["WithReason"] & components["schemas"]["GecolOrderWarningsInput"];
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["GridPowerOrderWarningsInput"];
             };
         };
         responses: {
@@ -131699,7 +131822,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GecolOrderWarnings"];
+                    "application/json": components["schemas"]["GridPowerOrderWarnings"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -131707,6 +131830,66 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getGridPowerParity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GridPowerParity"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setGridPowerParity: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & {
+                    reason?: unknown;
+                    enabled?: boolean;
+                    guard_approval?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GridPowerParity"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getDeriveRules: {

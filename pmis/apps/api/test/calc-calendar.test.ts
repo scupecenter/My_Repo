@@ -228,7 +228,7 @@ describe('the SLA clock of a task', () => {
     expect(s2[0]).toEqual({ elapsed_wd: 6, colour: 'red' });
   });
 
-  it('measures C-2 to the GECOL installation finish while the task closes on Power-On (Q54)', async () => {
+  it('measures C-2 to the Grid power installation finish while the task closes on Power-On (Q54)', async () => {
     const site = await newSite(db);
     await makeTask(db, site, 'C1', 'approved', { actualDate: await wd(db, -12) });
     const c2 = await makeTask(db, site, 'C2', 'locked');
@@ -236,7 +236,7 @@ describe('the SLA clock of a task', () => {
     expect((await taskRow(db, site, 'C2')).sla_start_date).toBe(await wd(db, -12));
     const finish = await wd(db, -6);
     const powerOn = await wd(db, -2);
-    await regRow(db, 'gecol', site.id, site.region, { installation_finish: finish, power_on_date: powerOn });
+    await regRow(db, 'grid_power', site.id, site.region, { installation_finish: finish, power_on_date: powerOn });
     await db.query(`UPDATE task_instances SET state = 'approved', actual_date = $2, approved_date = $2 WHERE id = $1`, [c2, powerOn]);
     const t = await taskRow(db, site, 'C2');
     expect(t.sla_end_date).toBe(finish);                          // the SLA end event stays as in the Master (installation finish)
@@ -286,7 +286,7 @@ describe('baseline proposal with D-1 added to TE Completion (Q48)', () => {
     const ref = await reference();
     const site = await newSite(db);
     await db.query(
-      `UPDATE sites SET scope_tower_erection = 'yes', scope_site_adaption = 'na', scope_gecol_power = 'yes', scope_hlc_fiber = 'na', scope_te_full = 'yes',
+      `UPDATE sites SET scope_tower_erection = 'yes', scope_site_adaption = 'na', scope_grid_power = 'yes', scope_optical_fiber = 'na', scope_te_full = 'yes',
          scope_te_ip_router_only = 'na', cw_delivery_model = 'outsourced', rt_or_gf = 'RT' WHERE id = $1`, [site.id]);
     const start = '2026-11-02';
     await makeTask(db, site, 'MS1', 'approved', { actualDate: start });
@@ -324,7 +324,7 @@ describe('baseline proposal with D-1 added to TE Completion (Q48)', () => {
 
   it('gives nothing without a start date, and passes the start through when CW and RFI do not apply', async () => {
     const site = await newSite(db);
-    await db.query(`UPDATE sites SET scope_tower_erection = 'na', scope_site_adaption = 'na', scope_gecol_power = 'na', scope_hlc_fiber = 'na', scope_te_full = 'yes' WHERE id = $1`, [site.id]);
+    await db.query(`UPDATE sites SET scope_tower_erection = 'na', scope_site_adaption = 'na', scope_grid_power = 'na', scope_optical_fiber = 'na', scope_te_full = 'yes' WHERE id = $1`, [site.id]);
     expect(await proposal(site.id)).toEqual({});
     await makeTask(db, site, 'MS1', 'approved', { actualDate: '2026-11-02' });
     const p = await proposal(site.id);

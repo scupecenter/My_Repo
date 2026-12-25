@@ -118,7 +118,7 @@ describe('roles', () => {
   });
 
   it('keeps every seeded role and its name (17 roles, no parent link)', async () => {
-    const seeded = await db.query(`SELECT count(*)::int AS n FROM roles WHERE code IN ('PM','RFD_ACQ_TL','CW_TL','TE_TL','INV_SUP','PROJ_SUPPORT','MANAGEMENT','RF_ENG','MW_ENG','ACQ_TEAM','POWER_ENG','GECOL_TEAM','HLC_TEAM','SITE_ENG_CW','SITE_ENG_TE','HOTO_ENG','PROC_TEAM')`);
+    const seeded = await db.query(`SELECT count(*)::int AS n FROM roles WHERE code IN ('PM','RFD_ACQ_TL','CW_TL','TE_TL','INV_SUP','PROJ_SUPPORT','MANAGEMENT','RF_ENG','MW_ENG','ACQ_TEAM','POWER_ENG','GRID_POWER_TEAM','OPTICAL_FIBER_TEAM','SITE_ENG_CW','SITE_ENG_TE','HOTO_ENG','PROC_TEAM')`);
     expect(seeded.rows[0].n).toBe(17);
     const names = await db.query(`SELECT name_en FROM roles WHERE code IN ('CW_TL','SITE_ENG_CW','MANAGEMENT') ORDER BY code`);
     expect(names.rows.map((r) => r.name_en)).toEqual(['CW Team Lead', 'Management', 'Site Engineers (CW)']);

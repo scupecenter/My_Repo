@@ -8,8 +8,8 @@ The auto-read engine (8020, L1: setting `registers.link_derive`, the door `regis
 - Defaults: an invoice reads PO/WO No. and PR No. of its order (`order_po_wo_no`, `order_pr_no`); a warehouse document reads PO/WO No.
   and PR No. of its order; a quality point reads the Team of its order; a dismantle reads the RN number of its closing return note
   (`closing_rn_ref` from the warehouse `doc_no`).
-- gecol, hlc, car_dispatcher and financial_advances are not in the set: they show the contractor and the PR/PO of the order through the
-  SHOW derive rules (0363, gecol extended by 1090), so a copied value would be a second entry.
+- grid_power, optical_fiber, car_dispatcher and financial_advances are not in the set: they show the contractor and the PR/PO of the order through the
+  SHOW derive rules (0363, grid_power extended by 1090), so a copied value would be a second entry.
 - Not covered: approval fills (#654's engine) have no default pair of real fields (the order register has no invoice-number or
   delivery-date field); roll-up defaults (#983) and derive store modes (#985) live in migrations numbered after this one and are loaded
   once those land. Both stay editable in Settings at any time.

@@ -9,6 +9,7 @@ import { redactPathForLog } from './common/redact';
 import { methodNotAllowedMiddleware } from './common/method-not-allowed';
 import { heavyPayloadBudget, heavyReservationBytes, limit, parserLimitBytes } from './common/ops-limits';
 import { requestIdMiddleware, securityHeaders } from './common/request-id';
+import { legacyRegisterNames } from './common/legacy-register-names';
 import { MaintenanceService } from './settings/maintenance.service';
 import type { AppConfig } from './config/config';
 import { configureExcelSigningSecret } from './imports/excel-identity';
@@ -31,6 +32,7 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
   // Request id + security headers (CSP included) run before every parser
   // and rejection below, so even a refused body answers with them.
   app.use(requestIdMiddleware);
+  app.use(legacyRegisterNames);
   app.use(securityHeaders);
   // The bare root is not a route: answer the same problem+json 404 as any
   // unknown route instead of the framework's default page, which names it.

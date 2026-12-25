@@ -84,7 +84,7 @@ PRs: #214 templates; P2 Table basics; P3 Settings and columns; P4 Inline and bat
 - [P4] Workflow (editor, columns, freeze, idle, board): edit in place; the draft is created/updated behind the scenes; one Save/Publish step; same versions, reasons, audit
 - [P4] SLA (rules, dlp): rows edited in place; versioned save keeps reason and audit
 - [P4] Weights: weight sets edited in place; same versioning
-- [P3/P4] Registers (columns, contractors, gecol, team scope): Columns page + inline values
+- [P3/P4] Registers (columns, contractors, grid_power, team scope): Columns page + inline values
 - [P3] DDL / Lists: values add, rename, hide, reorder in place, used-by warning
 - [P4] Documents (types, forms, archive, mail): in place add/delete rows
 - [P4] Data (imports, historical, reset): inputs edited in page; confirmation and step-up kept for the action itself

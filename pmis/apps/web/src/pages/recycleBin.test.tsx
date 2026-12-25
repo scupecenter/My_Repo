@@ -18,7 +18,7 @@ describe('Settings, Recycle bin', () => {
     expect(await screen.findByTestId(`rb-row-${a1}`)).toHaveTextContent('Entered on the wrong site');
     expect(screen.getByTestId(`rb-blocked-${a2}`)).toHaveTextContent('The site already has another record');
     expect(screen.queryByTestId(`rb-restore-${a2}`)).toBeNull();
-    fireEvent.change(screen.getByTestId('rb-register'), { target: { value: 'gecol' } });
+    fireEvent.change(screen.getByTestId('rb-register'), { target: { value: 'grid_power' } });
     expect(screen.queryByTestId(`rb-row-${a1}`)).toBeNull();
     fireEvent.change(screen.getByTestId('rb-register'), { target: { value: '' } });
     fireEvent.click(screen.getByTestId(`rb-restore-${a1}`));

@@ -172,7 +172,7 @@ describe("item master: data, edited by the System Admin", () => {
     tower = await itemOf("CW-01");
 
     const denied = await actor(app, db, {
-      grants: G("gecol", "view"),
+      grants: G("grid_power", "view"),
       regions: [R],
       modules: null,
     });
@@ -898,7 +898,7 @@ describe("scope and permissions", () => {
     });
     expect(noCreate.status).toBe(403);
     const none = await actor(app, db, {
-      grants: G("gecol", "view"),
+      grants: G("grid_power", "view"),
       regions: [R],
       modules: null,
     });
@@ -1105,7 +1105,7 @@ describe("the As-Built item list", () => {
       (await away.api.call("get", recPath("as_built", rec.body.id))).status,
     ).toBe(404);
     const noModule = await actor(app, db, {
-      grants: G("gecol", "view"),
+      grants: G("grid_power", "view"),
       regions: [R],
       modules: null,
     });

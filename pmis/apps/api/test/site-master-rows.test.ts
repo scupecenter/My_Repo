@@ -203,8 +203,8 @@ describe('performance: one page of 1000 sites stays under 2 seconds', () => {
   });
 });
 
-describe('GET /site-master/{menu}/rows: the calc columns of the procurement and GECOL registers (0107)', () => {
-  it('reads the contractor of the first active CW order (AJ, AK) and the GECOL status (BW), and filters by contractor', async () => {
+describe('GET /site-master/{menu}/rows: the calc columns of the procurement and Grid power registers (0107)', () => {
+  it('reads the contractor of the first active CW order (AJ, AK) and the Grid power status (BW), and filters by contractor', async () => {
     const s = await site(1);
     const name = `${PREFIX}-CON-${randomBytes(2).toString('hex')}`;
     const party = (await db.query(`INSERT INTO external_parties (name, type, is_active) VALUES ($1, 'cw_contractor', true) RETURNING id`, [name])).rows[0].id as string;
@@ -213,15 +213,15 @@ describe('GET /site-master/{menu}/rows: the calc columns of the procurement and 
     // a cancelled order that is earlier does not count; the active one is the contractor
     await regRow(db, 'procurement', s.id, 1, { scope: 'CW', order_status: 'cancelled by owner', party_id: other, po_wo_date: '2026-01-05' });
     await regRow(db, 'procurement', s.id, 1, { scope: 'CW', order_status: 'issued', party_id: party, team_id: team, po_wo_date: '2026-02-05' });
-    await regRow(db, 'gecol', s.id, 1, { status: 'energised' });
+    await regRow(db, 'grid_power', s.id, 1, { status: 'energised' });
     const mod = (await db.query(`SELECT module_key FROM register_definitions WHERE register_key = 'procurement'`)).rows[0].module_key as string;
-    const gecolMod = (await db.query(`SELECT module_key FROM register_definitions WHERE register_key = 'gecol'`)).rows[0].module_key as string;
-    const a = await actor(app, db, { regions: [1], grants: [['sites', 'view'], [mod, 'view'], [gecolMod, 'view']] });
+    const gridPowerMod = (await db.query(`SELECT module_key FROM register_definitions WHERE register_key = 'grid_power'`)).rows[0].module_key as string;
+    const a = await actor(app, db, { regions: [1], grants: [['sites', 'view'], [mod, 'view'], [gridPowerMod, 'view']] });
     const res = await a.api.call('get', `/site-master/master/rows?site_code=${s.code}`);
     expect(res.status).toBe(200);
     expect(res.body.rows[0].values['36']).toBe(name);
     expect(res.body.rows[0].values['37']).toBe(`${name} team`);
-    // 0119: BW is the workbook formula (the scope AC of this site is N/A); the unwritten gecol_records.status is no longer read
+    // 0119: BW is the workbook formula (the scope AC of this site is N/A); the unwritten grid_power_records.status is no longer read
     expect(res.body.rows[0].values['75']).toBe('N/A');
     const hit = await a.api.call('get', `/site-master/master/rows?site_code=${s.code}&contractor=${encodeURIComponent(name)}`);
     expect(hit.body.filtered).toBe(1);
@@ -229,28 +229,28 @@ describe('GET /site-master/{menu}/rows: the calc columns of the procurement and 
     expect(miss.body.filtered).toBe(0);
   });
 
-  it('reads the CW Access Date (AL) from the earliest approved Access - CW permit, and the HLC Fiber Status (BX) from the HLC record (0111)', async () => {
+  it('reads the CW Access Date (AL) from the earliest approved Access - CW permit, and the Optical fiber Status (BX) from the Optical fiber record (0111)', async () => {
     const s = await site(1);
-    await db.query(`UPDATE sites SET scope_hlc_fiber = 'yes' WHERE id = $1`, [s.id]);
+    await db.query(`UPDATE sites SET scope_optical_fiber = 'yes' WHERE id = $1`, [s.id]);
     for (const [status, from, to] of [['Approved', '2026-03-01', '2027-12-31'], ['Approved', '2026-02-01', '2027-12-31'], ['Applied', '2025-12-01', null]] as const) {
       await regRow(db, 'permits_hse', s.id, 1, { permit_type: 'Access - CW', status, valid_from: from, valid_to: to, has_expiry: true });
     }
-    await regRow(db, 'hlc', s.id, 1, { installation_date: '2026-04-10' });
-    const hlcSite = await site(1);
-    await db.query(`UPDATE sites SET scope_hlc_fiber = 'na' WHERE id = $1`, [hlcSite.id]);
+    await regRow(db, 'optical_fiber', s.id, 1, { installation_date: '2026-04-10' });
+    const opticalFiberSite = await site(1);
+    await db.query(`UPDATE sites SET scope_optical_fiber = 'na' WHERE id = $1`, [opticalFiberSite.id]);
     const permMod = (await db.query(`SELECT module_key FROM register_definitions WHERE register_key = 'permits_hse'`)).rows[0].module_key as string;
-    const hlcMod = (await db.query(`SELECT module_key FROM register_definitions WHERE register_key = 'hlc'`)).rows[0].module_key as string;
-    const a = await actor(app, db, { regions: [1], grants: [['sites', 'view'], [permMod, 'view'], [hlcMod, 'view']] });
-    const res = await a.api.call('get', `/site-master/master/rows?site_code=${s.code},${hlcSite.code}`);
+    const opticalFiberMod = (await db.query(`SELECT module_key FROM register_definitions WHERE register_key = 'optical_fiber'`)).rows[0].module_key as string;
+    const a = await actor(app, db, { regions: [1], grants: [['sites', 'view'], [permMod, 'view'], [opticalFiberMod, 'view']] });
+    const res = await a.api.call('get', `/site-master/master/rows?site_code=${s.code},${opticalFiberSite.code}`);
     expect(res.status).toBe(200);
     const byCode = new Map<string, Record<string, string | null>>(res.body.rows.map((r: { site_code: string; values: Record<string, string | null> }) => [r.site_code, r.values]));
     expect(byCode.get(s.code)!['38']).toBe('2026-02-01');
     expect(byCode.get(s.code)!['76']).toBe('Done');
-    expect(byCode.get(hlcSite.code)!['76']).toBe('N/A');
-    expect(byCode.get(hlcSite.code)!['38']).toBeNull();
+    expect(byCode.get(opticalFiberSite.code)!['76']).toBe('N/A');
+    expect(byCode.get(opticalFiberSite.code)!['38']).toBeNull();
   });
 
-  it('hides the procurement and GECOL values, and the contractor filter, from a user without their module view', async () => {
+  it('hides the procurement and Grid power values, and the contractor filter, from a user without their module view', async () => {
     const s = await site(1);
     const name = `${PREFIX}-HID-${randomBytes(2).toString('hex')}`;
     const party = (await db.query(`INSERT INTO external_parties (name, type, is_active) VALUES ($1, 'cw_contractor', true) RETURNING id`, [name])).rows[0].id as string;
