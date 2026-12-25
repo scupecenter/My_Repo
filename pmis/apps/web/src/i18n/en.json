@@ -1,4 +1,11 @@
 {
+  "projectBoard.title": "Project Board",
+  "projectBoard.seat_executive": "Executive",
+  "projectBoard.seat_senior_user": "Senior User",
+  "projectBoard.seat_senior_supplier": "Senior Supplier",
+  "projectBoard.seat_pmo_secretary": "PMO Secretary (optional)",
+  "projectBoard.badge": "Pending board submissions",
+  "projectBoard.escalation_policy": "Escalation policy",
   "ask.title": "Ask",
   "ask.conversations": "Ask conversations",
   "ask.new": "New question",

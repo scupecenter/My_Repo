@@ -172,6 +172,19 @@ export class DashboardSharesService {
     const sensitive =
       b.sensitive === true || allowPrices || (kind === 'board_pack') || (kind === 'report' && SENSITIVE_REPORTS.has(b.target_id ?? ''));
 
+    if (isPublic) {
+      // Refuse before taking any snapshot: a disabled/killed public surface or a
+      // disallowed target answers 403 (the door re-checks authoritatively), and no
+      // snapshot query runs for a link that cannot be created.
+      if (cfg?.kill_switch === true || cfg?.public_enabled !== true)
+        throw problems.forbidden('action_forbidden', 'Public share links are switched off (Settings > Dashboard > Share links).');
+      const allowed = Array.isArray(cfg?.allowed_targets) ? (cfg.allowed_targets as unknown[]) : [];
+      if (!allowed.includes(kind))
+        throw problems.forbidden('action_forbidden', 'This target kind is not allowed for public share links by an admin.');
+      if (sensitive && cfg?.passcode_required_sensitive !== false && !b.passcode)
+        throw problems.validation([{ path: '/passcode', code: 'required', message: 'A sensitive public target requires a passcode.' }]);
+    }
+
     let snapshot: Record<string, unknown> | null = null;
     let snapshotAsOf: string | null = null;
     if (isPublic) {

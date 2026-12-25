@@ -90,6 +90,27 @@ export function SteeringCommittee() {
       <PageHeader title={L('Steering Committee', 'اللجنة العليا')}
         subtitle={L('Inbox, evidence versions and fingerprints, live quorum, signed decision and minutes, conditions and follow-up.',
           'صندوق وارد، نسخ الأدلة وبصماتها، نصاب حي، قرار ومحضر موقعان، شروط ومتابعة.')} />
+      {d.project_board?.enabled && (
+        <section className="card p-4" data-testid="project-board">
+          <h2>{L('Project Board', 'مجلس المشروع')}</h2>
+          <span className="chip" data-testid="project-board-badge">
+            {L('Pending board submissions', 'ملفات المجلس المعلقة')}: {d.project_board.command_center_badge}
+          </span>
+          <span className="chip">{L('Escalation policy', 'سياسة التصعيد')}: {d.project_board.default_escalation_policy}</span>
+          {d.project_board.boards.map((b) => (
+            <div key={b.id} data-testid={`project-board-${b.code}`}>
+              <strong>{ar && b.name_ar ? b.name_ar : b.name_en}</strong>
+              <span> {L('Project', 'المشروع')}: {b.project_code ?? b.project_id ?? '-'}</span>
+              <span> {L('Pending', 'المعلق')}: {b.pending_submissions}</span>
+              <ul>
+                {['executive', 'senior_user', 'senior_supplier', 'pmo_secretary'].map((seat) => (
+                  <li key={seat}>{t(`projectBoard.seat_${seat}`, seat)}: {b.seats.filter((x) => x.role === seat).length}</li>
+                ))}
+              </ul>
+            </div>
+          ))}
+          <p>{ar ? d.project_board.copilot_template.prompt_ar : d.project_board.copilot_template.prompt_en}</p>
+        </section>)}
       <div className="flex flex-wrap gap-2" data-testid="steering-summary">
         <span className="chip">{L('Committees', 'اللجان')}: {d.committees.length}</span>
         <span className="chip">{L('Inbox', 'الوارد')}: {d.submissions.filter((s) => s.stage !== 'decided').length}</span>
@@ -399,7 +420,7 @@ export function SteeringCommittee() {
                     placeholder={L('Member user id', 'معرف المستخدم العضو')} />
                   <Select className="input" data-testid={`steering-member-role-${i}`} value={m.role}
                     onChange={(e) => setMember(i, { role: e.target.value })}>
-                    {['chair', 'vice_chair', 'member', 'sponsor', 'pmo_secretary', 'presenter', 'observer']
+                    {['chair', 'vice_chair', 'member', 'sponsor', 'pmo_secretary', 'presenter', 'observer', 'executive', 'senior_user', 'senior_supplier']
                       .map((v) => <option key={v} value={v}>{v}</option>)}
                   </Select>
                   <input type="date" className="input" data-testid={`steering-member-term-start-${i}`} value={m.term_start}

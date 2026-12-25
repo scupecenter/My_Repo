@@ -17,7 +17,7 @@ function publicHeaders(res: Response): void {
   );
   res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader('Cache-Control', 'no-store');
-  res.setHeader('X-Content-Type-Options', 'nosniff');
+  // X-Content-Type-Options: nosniff is set by the global securityHeaders layer.
 }
 
 function publicPage(title: string, body: string): string {

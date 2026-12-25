@@ -171,8 +171,13 @@ describe('dashboard share links: row-level security (1120)', () => {
 describe('public share links (999686, item 179)', () => {
   const setShare = async (key: string, value: string) =>
     db.query(`UPDATE settings SET value = $2::jsonb WHERE key = $1`, [key, value]);
+  // A public snapshot is taken from the real GET /dashboard query, so its params must be
+  // dashboard query codes (the internal envelope example above, view/stream, is not one).
   const publicLink = async (api: Api, extra: Record<string, unknown> = {}) =>
-    api.call('post', '/dashboard/share-links', { params, reason: 'public snapshot', is_public: true, target_kind: 'dashboard', days: 7, ...extra });
+    api.call('post', '/dashboard/share-links', {
+      params: { ref_date: '2026-11-27', region_id: '3' },
+      reason: 'public snapshot', is_public: true, target_kind: 'dashboard', days: 7, ...extra,
+    });
 
   it('public is off by default and dashboard-only until an admin enables it', async () => {
     const api = await person();
