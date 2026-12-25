@@ -8,6 +8,7 @@ import {
 import { errText } from '@/components/FormDialog';
 import { StatusChip } from '@/components/ui/StatusChip';
 import { fmtDateTime } from '@/lib/time';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 /**
  * The unified Action Proposal Card (governed AI actions): every capability the
@@ -144,6 +145,7 @@ export function AiActionProposalCard({ proposal, onUpdated }: {
 
   return (
     <article className="card space-y-3 p-3" data-testid={`aiact-card-${p.id}`} aria-label={p.title}>
+      <UnsavedGuard scope="inline" dirty={editing} label={p.title} />
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="font-medium">{p.title}</h3>
         <StatusChip tone={p.risk === 'low' ? 'done' : 'wait'} data-testid={`aiact-risk-${p.id}`}>
@@ -169,37 +171,30 @@ export function AiActionProposalCard({ proposal, onUpdated }: {
       </p>
 
       {changes.length > 0 ? (
-        <div className="overflow-x-auto rounded border border-line" data-testid={`aiact-preview-${p.id}`}>
-          <table className="w-full text-sm">
-            <caption className="sr-only">{t('aiactions.preview')}</caption>
-            <thead>
-              <tr className="text-start text-xs text-mute">
-                <th scope="col" className="p-2 text-start font-medium">{t('aiactions.field')}</th>
-                <th scope="col" className="p-2 text-start font-medium">{t('aiactions.before')}</th>
-                <th scope="col" className="p-2" aria-hidden="true" />
-                <th scope="col" className="p-2 text-start font-medium">{t('aiactions.after')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {changes.map((c) => (
-                <tr key={c.field} className="border-t border-line" data-testid={`aiact-change-${p.id}-${c.field}`}>
-                  <th scope="row" className="p-2 text-start font-medium">{c.label ?? c.field}</th>
-                  <td className="p-2 text-mute">{format(c.before)}</td>
-                  <td className="p-2 text-mute" aria-hidden="true">{arrow}</td>
-                  <td className="p-2">
-                    {editing ? (
-                      <input
-                        className="input w-full" data-testid={`aiact-edit-${p.id}-${c.field}`}
-                        aria-label={`${t('aiactions.after')}: ${c.label ?? c.field}`}
-                        value={draft[c.field] ?? draftText(c)}
-                        onChange={(e) => setDraft({ ...draft, [c.field]: e.target.value })}
-                      />
-                    ) : format(c.after)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="overflow-x-auto rounded border border-line text-sm" data-testid={`aiact-preview-${p.id}`} role="table" aria-label={t('aiactions.preview')}>
+          <div className="grid grid-cols-[1fr_1fr_auto_1fr] text-start text-xs text-mute" role="row">
+            <span className="p-2 font-medium" role="columnheader">{t('aiactions.field')}</span>
+            <span className="p-2 font-medium" role="columnheader">{t('aiactions.before')}</span>
+            <span className="p-2" aria-hidden="true" />
+            <span className="p-2 font-medium" role="columnheader">{t('aiactions.after')}</span>
+          </div>
+          {changes.map((c) => (
+            <div key={c.field} className="grid grid-cols-[1fr_1fr_auto_1fr] border-t border-line" role="row" data-testid={`aiact-change-${p.id}-${c.field}`}>
+              <span className="p-2 font-medium" role="rowheader">{c.label ?? c.field}</span>
+              <span className="p-2 text-mute" role="cell">{format(c.before)}</span>
+              <span className="p-2 text-mute" aria-hidden="true">{arrow}</span>
+              <span className="p-2" role="cell">
+                {editing ? (
+                  <input
+                    className="input w-full" data-testid={`aiact-edit-${p.id}-${c.field}`}
+                    aria-label={`${t('aiactions.after')}: ${c.label ?? c.field}`}
+                    value={draft[c.field] ?? draftText(c)}
+                    onChange={(e) => setDraft({ ...draft, [c.field]: e.target.value })}
+                  />
+                ) : format(c.after)}
+              </span>
+            </div>
+          ))}
         </div>
       ) : (
         <p className="text-sm text-mute" data-testid={`aiact-preview-${p.id}`}>{t('aiactions.no_preview')}</p>
