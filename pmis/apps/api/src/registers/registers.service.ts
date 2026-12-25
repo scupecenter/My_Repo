@@ -126,7 +126,7 @@ interface RecordRow {
   self_approval: boolean;
   /** 0093: approved directly by the historical Master import (the Admin override badge) */
   historical_direct_approved: boolean;
-  /** 999740: the shared dimensions of the record (custody unit, work type, cost class, parent work order) */
+  /** 999723: the shared dimensions of the record (custody unit, work type, cost class, parent work order) */
   owning_unit: string | null;
   work_type: string | null;
   cost_class: string | null;
@@ -628,7 +628,7 @@ export class RegistersService {
 
   private visibility(regs: number[] | null, projs: string[] | null = null): Prisma.Sql {
     const region = regs === null ? Prisma.sql`true` : Prisma.sql`(r.is_global OR r.region_id = ANY(${regs}::int[]))`;
-    // Custody scope (999740): the one owning-unit rule, shared with every platform surface; the database
+    // Custody scope (999723): the one owning-unit rule, shared with every platform surface; the database
     // restrictive policy applies the same rule beneath this clause, so counts and rows can never disagree.
     const custody = custodyRecordSql('r');
     if (projs === null) return Prisma.sql`(${region} AND ${custody})`;
@@ -692,7 +692,7 @@ export class RegistersService {
       if (!TRIAGE_STATES.includes(triage)) throw problems.validation([{ path: '/triage', code: 'invalid', message: `triage is one of ${TRIAGE_STATES.join(', ')}.` }]);
       conds.push(Prisma.sql`r.triage_state = ${triage}`);
     }
-    // Shared dimensions (999740): filter by custody unit, work type, cost class or parent work order.
+    // Shared dimensions (999723): filter by custody unit, work type, cost class or parent work order.
     for (const dim of ['owning_unit', 'work_type', 'cost_class'] as const) {
       const v = oneParam(q, dim);
       if (v !== undefined) {

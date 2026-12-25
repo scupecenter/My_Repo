@@ -1,7 +1,7 @@
 import { Prisma } from '../generated/prisma/client';
 
 /**
- * Custody scope (O&M 4/8, migration 999740): the ONE owning-unit visibility rule for the whole platform.
+ * Custody scope (O&M 4/8, migration 999723): the ONE owning-unit visibility rule for the whole platform.
  *
  * The rule itself lives in the database (om_custody_visible and friends), where it is also applied as a
  * restrictive row-level-security policy to register_records and to every platform surface table
@@ -32,6 +32,9 @@ export const CUSTODY_SURFACES = [
   { surface: 'export', table: 'installation_audit_exports', link: 'unit' },
   { surface: 'rules', table: 'alert_rules', link: 'unit' },
   { surface: 'rules', table: 'alert_rule_fires', link: 'unit' },
+  { surface: 'rules', table: 'alert_rules', link: 'unit' },
+  { surface: 'rules', table: 'alert_rule_fires', link: 'alert_rule' },
+  { surface: 'rules', table: 'sla_rule_sets', link: 'unit' },
   { surface: 'automation', table: 'automation_flows', link: 'unit' },
   { surface: 'automation', table: 'automation_event_outbox', link: 'subject' },
   { surface: 'automation', table: 'automation_event_journal', link: 'subject' },
@@ -61,7 +64,7 @@ export const CUSTODY_SURFACES = [
 
 export type CustodySurface = (typeof CUSTODY_SURFACES)[number]['surface'];
 
-/** The shared dimensions every register record carries (migration 999740). */
+/** The shared dimensions every register record carries (migration 999723). */
 export interface RegisterDimensions {
   owning_unit: string | null;
   work_type: string | null;

@@ -162,7 +162,7 @@ export class NotificationsService {
       const project = projs === null ? Prisma.sql`true` : Prisma.sql`(n.project_id IS NULL OR n.project_id = ANY(${projs}::uuid[]))`;
       parts.push(Prisma.sql`(n.module_key = ${m} AND ${region} AND ${project})`);
     }
-    // Custody scope (999740): a notice owned by another unit leaks neither title nor link, in the list,
+    // Custody scope (999723): a notice owned by another unit leaks neither title nor link, in the list,
     // the unread count and every change door alike (they all read through this one rule).
     return Prisma.sql`((${Prisma.join(parts, ' OR ')}) AND ${custodyUnitSql('n')})`;
   }

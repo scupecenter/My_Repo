@@ -5,18 +5,19 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { CUSTODY_SURFACES, dimensionCode } from '../src/common/custody-scope';
+import { AI_ACTION_REGISTRY } from '../src/ai/ai-actions.rules';
 import { beginAs, startApp, superDb } from './helpers';
 import { actor, makeSite, plainAdmin, type Actor } from './wf-helpers';
 
 /**
- * O&M 4/8 (migration 999740): shared-register dimensions (owning_unit / work_type / cost_class /
+ * O&M 4/8 (migration 999723): shared-register dimensions (owning_unit / work_type / cost_class /
  * parent_work_order_id) on the one register_records table, and ONE custody scope applied to every
  * platform surface. Negative cases: while custody is enforced, an actor of unit B reads nothing of
  * unit A — not the record, not its notification, search entry, audit row, automation subject,
  * integration reference or AI citation — and totals built on the same clause cannot leak either.
  */
-const sql = readFileSync(resolve(__dirname, '../prisma/migrations/999740_om_shared_register_dimensions/migration.sql'), 'utf8');
-const mirror = readFileSync(resolve(__dirname, '../../../db/sql/999740_om_shared_register_dimensions.sql'), 'utf8');
+const sql = readFileSync(resolve(__dirname, '../prisma/migrations/999723_om_register_dimensions/migration.sql'), 'utf8');
+const mirror = readFileSync(resolve(__dirname, '../../../db/sql/999723_om_register_dimensions.sql'), 'utf8');
 const TAG = randomBytes(3).toString('hex').toUpperCase();
 const UNIT_A = `OMA${TAG}`;
 const UNIT_B = `OMB${TAG}`;
@@ -152,6 +153,15 @@ beforeAll(async () => {
      VALUES ($1, 'weekly_status_missing', '{}'::jsonb, '{"type":"system_admin"}'::jsonb, $2, $2, $2, $2, $3, $3, $4)
      ON CONFLICT (code) DO NOTHING`,
     [`omc-${TAG.toLowerCase()}`, `OMC-${TAG} rule`, userA.user.id, UNIT_A.toLowerCase()]);
+  const rule = (await db.query(
+    `INSERT INTO alert_rules (code, kind, params, audience, title_en, title_ar, body_en, body_ar, created_by, updated_by, owning_unit)
+     VALUES ($1, 'record_idle', '{"register_key":"corrective_work_orders","state":"entry","days":1}'::jsonb,
+             '{"type":"system_admin"}'::jsonb, $2, $2, $2, $2, $3, $3, $4)
+     ON CONFLICT (code) DO UPDATE SET owning_unit = EXCLUDED.owning_unit RETURNING id`,
+    [`omc-${TAG.toLowerCase()}`, `OMC-${TAG} rule`, userA.user.id, UNIT_A.toLowerCase()])).rows[0];
+  await db.query(
+    `INSERT INTO alert_rule_fires (rule_id, period_key, target) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`,
+    [rule.id, `omc-${TAG}`, childWo]);
   await db.query(
     `INSERT INTO ai_semantic_chunks (source_kind, source_id, chunk_seq, content, embedding, source_updated_at)
      VALUES ('document', $1, 0, $2, $3::vector, now()) ON CONFLICT DO NOTHING`,
@@ -161,7 +171,7 @@ beforeAll(async () => {
 afterEach(async () => { await setCustody(false); });
 afterAll(async () => { await setCustody(false); await db.end(); await app.close(); });
 
-describe('O&M 4/8 shared dimensions and custody scope (999740)', () => {
+describe('O&M 4/8 shared dimensions and custody scope (999723)', () => {
   it('the Prisma copy is the same file as the db/sql mirror, and no register is copied', () => {
     expect(mirror).toBe(sql);
     expect(sql).not.toMatch(/CREATE TABLE[^(]*register/i);
@@ -169,6 +179,13 @@ describe('O&M 4/8 shared dimensions and custody scope (999740)', () => {
       expect(sql).toContain(`ADD COLUMN IF NOT EXISTS ${col}`);
     }
     expect(sql).toContain('FORCE ROW LEVEL SECURITY');
+    // No guard is dropped or weakened, no tenant column, no parallel register/engine.
+    expect(sql).not.toMatch(/DROP\s+TRIGGER/i);
+    expect(sql).not.toMatch(/DROP\s+POLICY/i);
+    expect(sql).not.toContain('tenant_id');
+    // AI stays proposal-only: can_execute is hard false on every registered capability.
+    expect(AI_ACTION_REGISTRY.length).toBeGreaterThan(0);
+    for (const entry of AI_ACTION_REGISTRY) expect(entry.can_execute).toBe(false);
     expect(sql).toContain('om_apply_custody_scope');
   });
 
@@ -176,7 +193,7 @@ describe('O&M 4/8 shared dimensions and custody scope (999740)', () => {
     for (const s of CUSTODY_SURFACES) expect(sql).toContain(`'${s.table}'`);
     const surfaces = new Set(CUSTODY_SURFACES.map((s) => s.surface));
     for (const name of ['registers', 'notifications', 'reports', 'report_center', 'export', 'automation',
-      'rules', 'search', 'audit', 'documents', 'integrations', 'connect', 'ai_ask']) {
+      'rules', 'rules', 'search', 'audit', 'documents', 'integrations', 'connect', 'ai_ask']) {
       expect(surfaces.has(name as never)).toBe(true);
     }
     expect(dimensionCode(' OMA1 ')).toBe('oma1');
@@ -195,6 +212,15 @@ describe('O&M 4/8 shared dimensions and custody scope (999740)', () => {
       `INSERT INTO register_records (entity_id, version_no, register_key, site_id, region_id, is_global, state, data, parent_work_order_id)
        VALUES (gen_random_uuid(), 1, 'corrective_work_orders', $1, 5, false, 'entry', '{}'::jsonb,
                (SELECT entity_id FROM register_records WHERE id = $2))`, [siteId, sharedRecord])).rejects.toThrow();
+    // Unapproved work type / cost class are refused as explicit columns (approved catalogue only).
+    await expect(db.query(
+      `INSERT INTO register_records (entity_id, version_no, register_key, site_id, region_id, is_global, state, data, work_type)
+       VALUES (gen_random_uuid(), 1, 'corrective_work_orders', $1, 5, false, 'entry', '{}'::jsonb, 'bogus_type')`,
+      [siteId])).rejects.toThrow();
+    await expect(db.query(
+      `INSERT INTO register_records (entity_id, version_no, register_key, site_id, region_id, is_global, state, data, cost_class)
+       VALUES (gen_random_uuid(), 1, 'corrective_work_orders', $1, 5, false, 'entry', '{}'::jsonb, 'other')`,
+      [siteId])).rejects.toThrow();
     // Closing the cycle parent -> child -> parent is refused.
     await expect(db.query(
       'UPDATE register_records SET parent_work_order_id = $1 WHERE entity_id = $2', [childWo, parentWo])).rejects.toThrow();
@@ -222,6 +248,9 @@ describe('O&M 4/8 shared dimensions and custody scope (999740)', () => {
     expect(await countSurfaceAs(b, 'automation_event_outbox', 'SELECT count(*)::int AS n FROM automation_event_outbox WHERE dedupe_key = $1', [`omc-${TAG}`])).toBe(0);
     expect(await countSurfaceAs(b, 'integration_record_refs', 'SELECT count(*)::int AS n FROM integration_record_refs WHERE external_ref = $1', [`OMC-${TAG}-EXT`])).toBe(0);
     expect(await countSurfaceAs(b, 'ai_semantic_chunks', 'SELECT count(*)::int AS n FROM ai_semantic_chunks WHERE source_id = $1', [childWo])).toBe(0);
+    // Rules: the unit-A alert rule and its fire (inheriting the rule's unit) are hidden from unit B.
+    expect(await countSurfaceAs(b, 'alert_rules', 'SELECT count(*)::int AS n FROM alert_rules WHERE code = $1', [`omc-${TAG.toLowerCase()}`])).toBe(0);
+    expect(await countSurfaceAs(b, 'alert_rule_fires', 'SELECT count(*)::int AS n FROM alert_rule_fires WHERE period_key = $1', [`omc-${TAG}`])).toBe(0);
     expect(await countSurfaceAs(b, 'alert_rules', 'SELECT count(*)::int AS n FROM alert_rules WHERE code = $1', [`omc-${TAG.toLowerCase()}`])).toBe(0);
     // The owning unit still sees its own record; the shared record stays visible to both.
     expect(await countAs(userA.user.id, 'SELECT count(*)::int AS n FROM register_records WHERE id = $1', [recordA])).toBe(1);

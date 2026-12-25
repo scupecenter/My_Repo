@@ -1,4 +1,4 @@
-# O&M 4/8: shared-register dimensions and one custody scope (999740)
+# O&M 4/8: shared-register dimensions and one custody scope (999723)
 
 - `register_records` gains the shared dimensions `owning_unit`, `work_type`, `cost_class` and the
   work-order hierarchy `parent_work_order_id`, backfilled from record data, per-register defaults in

@@ -282,7 +282,7 @@ export class SearchService {
       const { regions, projs } = reach;
       const project = projs === null ? Prisma.sql`true`
         : Prisma.sql`(${col('site_id')} IS NULL OR NOT EXISTS (SELECT 1 FROM sites ps WHERE ps.id = ${col('site_id')} AND ps.project_id IS NOT NULL AND ps.project_id <> ALL(${projs}::uuid[])))`;
-      // Custody scope (999740): the one owning-unit rule; only the record alias carries owning_unit
+      // Custody scope (999723): the one owning-unit rule; only the record alias carries owning_unit
       // (the document-slot alias reaches records through their register door and is narrowed beneath by RLS).
       const custody = alias === 'r' ? Prisma.sql` AND ${custodyRecordSql(alias)}` : Prisma.empty;
       clauses.push(regions === null
