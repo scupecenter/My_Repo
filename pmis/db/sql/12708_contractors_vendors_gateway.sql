@@ -262,6 +262,15 @@ WHERE code IN ('CONTRACTOR_TEAM_LEADER', 'SUPPLIER_VIEWER');
 CREATE OR REPLACE FUNCTION external_role_guard() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
+  -- A seed re-insert of an existing external role is skipped by ON CONFLICT
+  -- (code) DO NOTHING (12711 seeds SUPPLIER_VIEWER with can_hold=true); the
+  -- stored row keeps the converged false values, so do not raise on the
+  -- duplicate row that will never be stored. Real inserts/updates below
+  -- stay fully guarded.
+  IF TG_OP = 'INSERT' AND NEW.code IN ('CONTRACTOR_TEAM_LEADER', 'SUPPLIER_VIEWER')
+     AND EXISTS (SELECT 1 FROM public.roles r WHERE r.code = NEW.code) THEN
+    RETURN NEW;
+  END IF;
   IF NEW.code IN ('CONTRACTOR_TEAM_LEADER', 'SUPPLIER_VIEWER') THEN
     IF NEW.can_hold_matrix_levels OR NEW.default_all_regions OR NEW.default_all_modules
        OR coalesce(NEW.capabilities, ARRAY[]::text[]) <> ARRAY[]::text[] THEN
