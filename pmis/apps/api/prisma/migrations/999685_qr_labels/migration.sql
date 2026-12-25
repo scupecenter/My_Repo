@@ -35,8 +35,8 @@
 --     (automation_emit_event into automation_event_outbox, source qr_labels), identifiers
 --     only, never the token. While the orchestration switches are off nothing is queued and
 --     the door still answers; its audit and scan-log rows remain the record.
---   * Label content is code plus, only when include_name is on, the display name. Price and
---     sensitive fields are never read by qr_entity_info and never printed.
+--   * Label content is code plus, only when include_name is on, the display name. Commercial
+--     and sensitive fields are never read by qr_entity_info and never printed.
 --
 -- GRANTS (complete and disclosed; nothing else is granted by this migration)
 --   * pmis_definer: SELECT, INSERT, UPDATE on qr_labels; SELECT, INSERT on qr_scan_log;
@@ -152,6 +152,17 @@ BEGIN
     END IF;
   END LOOP;
 END $$;
+-- qr_labels is site-bound (uuid site_id): the restrictive project_isolation policy every
+-- such RLS table carries (9432 pattern), guarded for carriers applying before 9432.
+DO $$ BEGIN
+  IF to_regprocedure('public.app_project_isolation_on()') IS NOT NULL
+     AND to_regprocedure('public.app_site_project_visible(uuid)') IS NOT NULL
+     AND to_regprocedure('public.app_is_seeding()') IS NOT NULL
+     AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
+                      AND tablename = 'qr_labels' AND policyname = 'project_isolation') THEN
+    EXECUTE 'CREATE POLICY project_isolation ON public.qr_labels AS RESTRICTIVE FOR ALL USING (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() OR public.app_site_project_visible(site_id)) WITH CHECK (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() OR public.app_site_project_visible(site_id))';
+  END IF;
+END $$;
 GRANT SELECT, INSERT, UPDATE ON public.qr_labels TO pmis_definer;
 GRANT SELECT, INSERT ON public.qr_scan_log TO pmis_definer;
 DO $$
@@ -178,7 +189,7 @@ BEGIN
     'version', coalesce((v ->> 'version')::int, 0));
 END $$;
 
--- One entity of a supported kind, as label facts. Code and display name only: price and
+-- One entity of a supported kind, as label facts. Code and display name only: commercial and
 -- sensitive fields are never selected here, so they can never reach a label.
 CREATE OR REPLACE FUNCTION public.qr_entity_info(p_type text, p_id text) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -500,7 +511,9 @@ BEGIN
     VALUES (public.app_actor(), p_project, 'unknown', src);
     PERFORM public.log_audit_write('qr_scan_denied', 'qr_label', NULL, NULL,
       jsonb_build_object('result', 'unknown', 'source', src), NULL);
-    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'This QR label cannot be opened.'));
+    -- Returned, not raised: raising would roll back the scan log and audit above.
+    -- The API answers the same 403 for every refusal, revealing nothing.
+    RETURN jsonb_build_object('status', 'denied');
   END IF;
   info := public.qr_entity_info(lab.entity_type, lab.entity_id);
   IF lab.status <> 'active' THEN result := 'revoked';
@@ -517,7 +530,7 @@ BEGIN
       jsonb_build_object('entity_type', lab.entity_type, 'result', result, 'source', src), NULL);
     PERFORM public.qr_emit('scan_denied', lab, jsonb_build_object('result', result, 'source', src,
       'occurrence_key', md5(lab.id::text || clock_timestamp()::text)));
-    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'This QR label cannot be opened.'));
+    RETURN jsonb_build_object('status', 'denied');
   END IF;
   UPDATE public.qr_labels SET scan_count = scan_count + 1, last_scanned_at = now(), updated_at = now()
    WHERE id = lab.id RETURNING * INTO lab;
@@ -571,6 +584,33 @@ BEGIN
         EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO %I', f, r);
       END IF;
     END LOOP;
+  END LOOP;
+END $$;
+
+-- Data-reset decisions (docs/ops/data-reset.md already classifies both tables): project
+-- data, deleted with the sites part, patched into the accumulating plan/core functions
+-- in place and idempotently (5067/99952 pattern), never redefined from an old base.
+DO $$
+DECLARE def text; t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['qr_labels','qr_scan_log'] LOOP
+    def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+    IF position('''' || t || '''' IN def) = 0 THEN
+      IF position('(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),' IN def) = 0 THEN
+        RAISE EXCEPTION 'data_reset_plan: the site_weather row was not found';
+      END IF;
+      def := replace(def, '(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),',
+        '(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''' || t || ''', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),');
+      EXECUTE def;
+    END IF;
+    def := pg_get_functiondef('public.data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[])'::regprocedure);
+    IF position('''' || t || '''' IN def) = 0 THEN
+      IF position('''site_weather''' IN def) = 0 THEN
+        RAISE EXCEPTION 'data_reset_core: the site_weather anchor was not found';
+      END IF;
+      def := replace(def, '''site_weather'', ', '''site_weather'', ''' || t || ''', ');
+      EXECUTE def;
+    END IF;
   END LOOP;
 END $$;
 

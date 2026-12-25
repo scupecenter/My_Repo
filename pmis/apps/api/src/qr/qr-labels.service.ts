@@ -147,6 +147,9 @@ export class QrLabelsService {
     const b = parse(resolveBody, raw);
     const r = await this.door<Record<string, unknown>>(Prisma.sql`
       SELECT qr_label_resolve(${b.token}::text, ${b.project_id ?? null}::uuid, ${b.source}::text) AS r`);
+    // A refusal is returned, not raised, so the scan log/audit/outbox commit; the
+    // controller answers the same 403 for denied, revoked and unknown alike.
+    if (r.status === 'denied') return { denied: true as const };
     return {
       ...printableLabel(r),
       allow_offline_scan_cache: r.allow_offline_scan_cache === true,

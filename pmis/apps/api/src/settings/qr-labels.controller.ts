@@ -46,8 +46,18 @@ export class QrLabelsController {
 
   @Post('qr-labels/resolve')
   @HttpCode(200)
-  resolve(@Body() body: unknown) {
-    return this.svc.resolve(body);
+  async resolve(@Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.resolve(body);
+    if ('denied' in r) {
+      // No throw: the denied scan log/audit must commit with this answer.
+      res.status(403);
+      return {
+        type: 'https://pmis.aljeel.internal/problems/action_forbidden',
+        title: 'Action not allowed', status: 403, code: 'action_forbidden',
+        detail: 'This QR label cannot be opened.',
+      };
+    }
+    return r;
   }
 
   @Post('qr-labels/:id/rotate')
