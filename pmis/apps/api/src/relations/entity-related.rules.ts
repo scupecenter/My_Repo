@@ -60,8 +60,8 @@ export interface ImpactNode { key: string; kind: string; id: string; title: stri
 export interface ImpactPath { depth: number; nodes: ImpactNode[] }
 export interface ImpactTrigger { id: string; register_key: string; field_code: string; target_register: string; source_field: string; target_field: string; enabled: boolean }
 export interface ImpactFlow { id: string; code: string; enabled: boolean; trigger_register_key: string | null; action_types: string[] }
-export const IMPACT_MAX_DEPTH = 5;
-export const IMPACT_NODE_CAP = 200;
+const IMPACT_MAX_DEPTH = 5;
+const IMPACT_NODE_CAP = 200;
 export function clampImpactDepth(raw: unknown): number {
   const n = typeof raw === 'string' ? Number(raw) : typeof raw === 'number' ? raw : 3;
   return Number.isFinite(n) ? Math.min(IMPACT_MAX_DEPTH, Math.max(1, Math.trunc(n))) : 3;
