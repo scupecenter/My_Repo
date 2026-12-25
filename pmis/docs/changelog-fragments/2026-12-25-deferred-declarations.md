@@ -14,18 +14,21 @@ settings closed by default and a negative test.
   human approval (HITL). Naming or wiring the three deferred names is future
   work, not a merge blocker.
 
-## Post-approval register effects (Outbox)
+## Post-approval register effects (Outbox) — implemented, not deferred
 
-- **DEFERRED**: automatic effects `tenders -> contract`,
-  `acceptance -> snag`, `warranty -> CWO` and `daily -> EVM` are not wired.
-  The register links and fields exist and are used manually; no approval
-  creates the downstream record automatically today. When wired, they ride
-  the one existing Outbox/register engine, settings-gated and closed by
-  default.
+- Owner decision 2026-12-25 executed items 173-177 in this carrier
+  (migration 999998): `tenders -> contract` (approved + Awarded opens a
+  draft contract), `acceptance -> snag` (approved + Fail opens a quality
+  snag entry draft), `warranty -> CWO` (approved + claim Raised/Accepted
+  opens a corrective work order entry draft) and `daily -> EVM` (approved
+  daily report writes earned value into the matching EVM control account
+  period). All ride the one existing `automation_event_outbox`, deduped,
+  settings-gated by `automation.orchestration` and closed by default;
+  targets are drafts for human completion, never approved in place.
 
 ## Link triggers
 
-- **DEFERRED as automation, declared manual/suggestive**: `link_triggers`
+- **Declared manual/suggestive (item 177)**: `link_triggers`
   only propose a new version of a linked record; a human applies or dismisses
   the proposal through the normal door. They never write automatically, are
   off by default, and must not be described as link automation until an
