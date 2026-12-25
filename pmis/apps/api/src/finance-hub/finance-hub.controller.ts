@@ -13,6 +13,12 @@ export class FinanceHubController {
     return this.controls.controls();
   }
 
+  /** Payment Milestone linked to contract/PO/IPC (999994): tranches per milestone, derived and read only; the milestone weight counts computationally only while its Settings switch is on. */
+  @Get('payment-milestones')
+  paymentMilestones() {
+    return this.controls.paymentMilestones();
+  }
+
   @Get('summary')
   summary() {
     return this.hub.summary();
