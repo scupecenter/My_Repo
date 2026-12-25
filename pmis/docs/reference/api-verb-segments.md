@@ -13,7 +13,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | `approve` | 7 | `POST /contract-lifecycle/:id/amendments/:amendmentId/approve` |
 | `reject` | 6 | `POST /connect/advanced/actions/:id/reject` |
 | `decide` | 13 | `POST /admin/attendance/entries/:id/decide` |
-| `apply` | 7 | `POST /contract-lifecycle/:id/amendments/:amendmentId/apply` |
+| `apply` | 9 | `POST /contract-lifecycle/:id/amendments/:amendmentId/apply` |
 | `revoke` | 14 | `POST /dashboard/share-links/:id/revoke` |
 | `cancel` | 6 | `POST /meetings/:id/cancel` |
 | `claim` | 5 | `DELETE /daily-plans/:date/regions/:regionId/claim` |
@@ -88,7 +88,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | `unsubscribe` | 1 | `POST /me/push/unsubscribe` |
 | `pin` | 3 | `POST /messages/actions/:id/pin` |
 | `unpin` | 1 | `POST /saved-views/:id/unpin` |
-| `hide` | 2 | `POST /messages/:id/link-previews/hide` |
+| `hide` | 3 | `POST /messages/:id/link-previews/hide` |
 | `copy` | 2 | `POST /assignments/copy` |
 | `move` | 1 | `POST /files/:file_id/move` |
 | `merge` | 3 | `GET /settings/imports/merge` |
@@ -109,7 +109,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | `bypass` | 1 | `POST /settings/new-device-code/bypass` |
 | `check` | 1 | `GET /settings/register-links/check` |
 | `commit` | 1 | `POST /pmo/allocations/:id/commit` |
-| `compare` | 3 | `POST /document-review/compare` |
+| `compare` | 4 | `POST /document-review/compare` |
 | `deindex` | 1 | `GET /knowledge-base/governance/deindex` |
 | `delete` | 8 | `POST /document-library/:doc_type_id/delete`, `POST /settings/connect-mobile-signing-key/delete` (sealed signing key removal with reason) |
 | `discard` | 1 | `POST /workflow/versions/:version/discard` |
