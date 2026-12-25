@@ -267,7 +267,7 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
     const { smtp: cfg, api } = await this.effectiveMail();
     if (!cfg.enabled && !api) throw new ProblemException(422, 'mail_not_configured', { detail: 'Mail is not configured: enter the complete SMTP or mail API provider settings in Settings and switch the channel on, or set SMTP_HOST and SMTP_FROM in the server environment.' });
     const subject = '[Workspace] Test mail / رسالة اختبار';
-    const text = `This is a test mail of Sham EPM, sent by ${auth.user.displayName}.\nهذه رسالة اختبار من نظام Sham EPM.\n\nChannel: ${api ? api.provider : `${cfg.host}:${cfg.port} (${cfg.tls})`}\nTime: ${new Date().toISOString()}`;
+    const text = `This is a test mail of Sham ALM, sent by ${auth.user.displayName}.\nهذه رسالة اختبار من نظام Sham ALM.\n\nChannel: ${api ? api.provider : `${cfg.host}:${cfg.port} (${cfg.tls})`}\nTime: ${new Date().toISOString()}`;
     const id = (await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT mail_test_enqueue(${this.fingerprint(cfg)}::text, ${subject}::text, ${text}::text)::text AS id`))[0]!.id;
     const claimed = await this.db.tx.$queryRaw<{ id: string; kind: string; to_address: string; subject: string; body_text: string; attempts: number }[]>(Prisma.sql`
       SELECT id::text AS id, kind, to_address, subject, body_text, attempts FROM mail_claim(1, 60, ${id}::uuid)`);

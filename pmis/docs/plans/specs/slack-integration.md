@@ -60,8 +60,9 @@ The test never returns a secret.
   callback `slack_create_task` files its title as a record on the native workspace (deduped by
   view id); on the kind it is captured like any interaction.
 - Slash commands: `POST /integrations/slack/commands`, form-encoded, v0-signed the same way.
-  Settings carry `commands_enabled` (on unless turned off) and `command_name` (default `/epm`,
-  the name registered in the Slack app). The kind answers `help`/`status`/`ping` ephemerally in
+  Settings carry `commands_enabled` (on unless turned off) and `command_name` (default `/alm`,
+  the name registered in the Slack app; the pre-rename `/epm` still answers when the
+  configured name is the default). The kind answers `help`/`status`/`ping` ephemerally in
   the response body and records every command once in the log (`command:<subcommand>`, dedup on
   the signed bytes). An enabled native workspace answers `create <title>` (files a register
   record, deduped by trigger id), `task <id>` and `assign <id>` as the linked system user only;

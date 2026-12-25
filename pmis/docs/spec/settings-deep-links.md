@@ -1,7 +1,7 @@
 # Deep links to a single setting (C2-1)
 
 Status: built in this PR, rebuilt on current main from the conflicting
-#3924 (its branch was not copied). Product: Sham EPM. Non-AI, additive,
+#3924 (its branch was not copied). Product: Sham ALM. Non-AI, additive,
 web only (no migration, no new endpoint, no setting or permission removed).
 
 ## The link scheme

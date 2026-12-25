@@ -16,13 +16,19 @@ export const SYSTEM_IDENTIFIER_LOWER = SYSTEM_IDENTIFIER.toLowerCase() as Lowerc
 
 /**
  * The default display name (setting ui.product_name): the identifier plus the
- * EPM qualifier. It is only the default — a manager may set any display name
+ * ALM qualifier. It is only the default — a manager may set any display name
  * in Settings > Identity, and that custom name is never overwritten.
  */
-export const DEFAULT_DISPLAY_NAME = `${SYSTEM_IDENTIFIER} EPM` as const;
+export const DEFAULT_DISPLAY_NAME = `${SYSTEM_IDENTIFIER} ALM` as const;
 
-/** What EPM stands for, spelled out at first mention on visible surfaces. */
-export const EPM_EXPANSION = 'Enterprise Project Management (EPM)' as const;
+/** What ALM stands for, spelled out at first mention on visible surfaces. */
+export const ALM_EXPANSION = 'Asset Lifecycle Management (ALM)' as const;
+
+/**
+ * Deprecated alias kept only so existing imports keep compiling while callers
+ * move to ALM_EXPANSION. It carries the ALM wording, never the old product name.
+ */
+export const EPM_EXPANSION = ALM_EXPANSION;
 
 /**
  * The one prefix family of the system, derived from the identifier above:

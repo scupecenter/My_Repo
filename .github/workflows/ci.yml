@@ -1,4 +1,4 @@
-# Sham EPM continuous integration.
+# Sham ALM continuous integration.
 # Owner decision 2026-12-22: pull requests run only the 8 required checks
 # (API, Web, OpenAPI, RLS, Installer here; Secrets, SAST, Dependencies in
 # security.yml). Every other check runs on push to main and nightly in its
@@ -668,8 +668,8 @@ jobs:
         run: |
           node pmis/tools/checks/check-icon-buttons.mjs
           node --test pmis/tools/checks/check-icon-buttons.test.mjs
-      # One code identifier defined once; Sham EPM default display name; sapphire design profile.
-      - name: System identity (one identifier, Sham EPM default, sapphire design)
+      # One code identifier defined once; Sham ALM default display name; sapphire design profile.
+      - name: System identity (one identifier, Sham ALM default, sapphire design)
         run: |
           node pmis/tools/checks/check-system-identifier.mjs
           node --test pmis/tools/checks/check-system-identifier.test.mjs
