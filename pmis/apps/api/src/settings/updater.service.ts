@@ -179,8 +179,12 @@ export class UpdaterService {
     if (!reportTokenMatches(token ?? '', stored)) throw problems.forbidden('action_forbidden', 'The updater report token does not match.');
     const state = b.state ?? b.event.replace('updater.', '');
     const kind = state === 'rolled_back' ? 'rollback' : state === 'available' ? 'check' : 'apply';
-    // The database door re-checks: System Admin or the updater_report job context.
-    await this.door.rows(Prisma.sql`SELECT set_config('app.job_name', 'updater_report', true)`);
-    return this.record(kind, state, b.from_version ?? null, b.version, 'host_report', b.detail ?? null, 'host updater report');
+    // The database door re-checks: System Admin or the updater_report job
+    // context with no actor. The token is the proof, so the record runs in
+    // its own signed job transaction -- a stray session on the public route
+    // neither widens nor blocks the host report.
+    const rows = await this.door.jobRows<{ r: Json }>('updater_report',
+      Prisma.sql`SELECT updater_record(${kind}::text, ${state}::text, ${b.from_version ?? null}::text, ${b.version}::text, 'host_report'::text, ${b.detail ?? null}::text, 'host updater report'::text) AS r`);
+    return rows[0]!.r;
   }
 }
