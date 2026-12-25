@@ -5,7 +5,10 @@ import {
   paymentMilestoneLink,
   paymentMilestoneSettings,
   paymentMilestoneShapeErrors,
+  milestoneAutoDate,
+  paymentMilestoneMissing,
   summarizePaymentMilestones,
+  weightedProgress,
 } from "../src/finance-hub/payment-milestone.rules";
 
 /**
@@ -94,5 +97,39 @@ describe("payment milestone summary and computational weight (999994)", () => {
     expect(rows[0]).toMatchObject({ computational_weight_pct: 20, earned_weight_pct: 10 });
     // No counting weight on the milestone: nothing computational is invented.
     expect(rows[1]).toMatchObject({ milestone_code: "MS5", computational_weight_pct: null, earned_weight_pct: null });
+  });
+});
+
+describe("folded #4451 WBS payment leg (999994)", () => {
+  it("refuses payment without PO, approved IPC or independent approval", () => {
+    expect(paymentMilestoneMissing({
+      paymentMilestone: true, poValid: false, ipcApproved: false,
+      ipcNamesPo: false, ipcCoversAmount: false,
+      approvedBy: null, createdBy: "u1",
+    })).toEqual(["valid_po", "approved_ipc", "approval"]);
+    expect(paymentMilestoneMissing({
+      paymentMilestone: true, poValid: true, ipcApproved: true,
+      ipcNamesPo: true, ipcCoversAmount: true,
+      approvedBy: "u1", createdBy: "u1",
+    })).toEqual(["independent_approval"]);
+    expect(paymentMilestoneMissing({
+      paymentMilestone: true, poValid: true, ipcApproved: true,
+      ipcNamesPo: true, ipcCoversAmount: true,
+      approvedBy: "u2", createdBy: "u1",
+    })).toEqual([]);
+  });
+
+  it("gives no progress while the weight is not computational; auto-dates from the latest source", () => {
+    expect(weightedProgress([
+      { weight: 20, computational: false, countsInWeight: true, completion: 1 },
+    ])).toBeNull();
+    expect(weightedProgress([
+      { weight: 20, computational: true, countsInWeight: true, completion: 0.5 },
+      { weight: 30, computational: true, countsInWeight: true, completion: 1 },
+    ])).toBe(80);
+    expect(milestoneAutoDate({ cpm: "2027-01-10", predecessor: "2027-01-12", task: null }))
+      .toEqual({ date: "2027-01-12", source: "predecessor" });
+    expect(milestoneAutoDate({ cpm: null, predecessor: null, task: null }))
+      .toEqual({ date: null, source: null });
   });
 });

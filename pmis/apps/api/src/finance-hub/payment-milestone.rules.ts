@@ -148,3 +148,71 @@ export function summarizePaymentMilestones(
   }
   return [...byMilestone.values()].sort((a, b) => a.milestone_code.localeCompare(b.milestone_code));
 }
+
+// ---- Folded from duplicate #4451 (WBS-milestone payment leg; this
+// carrier survives for payment). Pure mirror of the SQL doors
+// payment_milestone_validate, milestone_weighted_progress and
+// payment_milestone_auto_date in migration 999994. can_execute is hard
+// false: AI/Ask proposes, a human approves and executes (HITL).
+export interface PaymentMilestoneInput {
+  paymentMilestone: boolean;
+  poValid: boolean;
+  ipcApproved: boolean;
+  ipcNamesPo: boolean;
+  ipcCoversAmount: boolean;
+  approvedBy: string | null;
+  createdBy: string;
+  requirePo?: boolean;
+  requireIpc?: boolean;
+  requireApproval?: boolean;
+}
+
+export function paymentMilestoneMissing(input: PaymentMilestoneInput): string[] {
+  const missing: string[] = [];
+  if (!input.paymentMilestone) missing.push('payment_milestone');
+  if (input.requirePo !== false && !input.poValid) missing.push('valid_po');
+  if (input.requireIpc !== false) {
+    if (!input.ipcApproved) missing.push('approved_ipc');
+    else if (!input.ipcNamesPo) missing.push('ipc_po_link');
+    else if (!input.ipcCoversAmount) missing.push('ipc_amount');
+  }
+  if (input.requireApproval !== false) {
+    if (!input.approvedBy) missing.push('approval');
+    else if (input.approvedBy === input.createdBy) missing.push('independent_approval');
+  }
+  return missing;
+}
+
+export interface ComputationalMilestone {
+  weight: number;
+  computational: boolean;
+  countsInWeight: boolean;
+  completion: number; // 0..1
+}
+
+/** Weighted progress, or null while no computational weight is configured. */
+export function weightedProgress(milestones: ComputationalMilestone[]): number | null {
+  const usable = milestones.filter(
+    (m) => m.computational && m.countsInWeight && m.weight > 0);
+  const total = usable.reduce((sum, m) => sum + m.weight, 0);
+  if (total <= 0) return null;
+  const weighted = usable.reduce((sum, m) => sum + m.weight * m.completion, 0);
+  return Math.round((weighted * 1000) / total) / 10;
+}
+
+/** Auto-date: the latest of CPM, predecessor and milestone-task dates. */
+export function milestoneAutoDate(dates: {
+  cpm: string | null;
+  predecessor: string | null;
+  task: string | null;
+}): { date: string | null; source: 'milestone_task' | 'cpm' | 'predecessor' | null } {
+  const present = [dates.cpm, dates.predecessor, dates.task]
+    .filter((d): d is string => d !== null);
+  if (present.length === 0) return { date: null, source: null };
+  const date = present.sort().at(-1) as string;
+  const source = date === dates.task ? 'milestone_task'
+    : date === dates.cpm ? 'cpm' : 'predecessor';
+  return { date, source };
+}
+
+export const CAN_EXECUTE = false as const;
