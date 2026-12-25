@@ -40,6 +40,8 @@ const ALLOW = new Set([
   'gis.provider_google', 'gis.provider_note',
   // SharePoint/OneDrive files (99966): provider labels for the external file stores; they keep their own names.
   'extint.kind_sharepoint', 'extint.desc_sharepoint', 'extint.kind_onedrive', 'extint.desc_onedrive', 'extint.cloud', 'extint.connect_oauth', 'extint.oauth_no_code',
+  // Chat channels (9621): provider labels for the external chat services; they keep their own names, not our product naming.
+  'outbound.kind_slack', 'outbound.kind_teams', 'outbound.format_slack', 'outbound.format_teams',
 ]);
 const walk = (o: unknown, path: string, out: string[]) => {
   if (typeof o === 'string') { if (NAMES.test(o) && !ALLOW.has(path.replace(/^(en|ar)\./, ''))) out.push(`${path}: ${o.slice(0, 80)}`); }

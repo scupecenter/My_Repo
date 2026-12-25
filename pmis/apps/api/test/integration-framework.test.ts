@@ -283,7 +283,7 @@ describe('release publishing on released (activation card 11)', () => {
 
   type TransportCall = { url: string; addresses: { address: string }[]; secret: string; body: string };
   function service(setting: Setting, impl: () => Promise<number> = async () => 200) {
-    const svc = new ExternalIntegrationsService({} as never, {} as never, {} as never);
+    const svc = new ExternalIntegrationsService({} as never, {} as never, {} as never, {} as never);
     const saves: unknown[] = [];
     const calls: TransportCall[] = [];
     const priv = svc as unknown as {

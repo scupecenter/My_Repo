@@ -12,7 +12,7 @@ import { problems } from '../common/problem';
 import { DbDoorService } from '../platform/db-door';
 import type { UiAssetDto } from '../platform/ui-identity.service';
 import { SYSTEM_VERSION } from './login-page.service';
-import { SYSTEM_IDENTIFIER, type SystemIdentifier } from './system-identifier';
+import { SYSTEM_IDENTIFIER, type SystemIdentifier } from '../common/system-identifier';
 
 /**
  * Settings, Client Setup (migration 10860, contract 0.15.10860; client font + default theme migration 12612,
