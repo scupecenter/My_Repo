@@ -78467,7 +78467,7 @@ export interface components {
             /** @description Display name of the creator. */
             created_by?: string;
         };
-        /** @description 0.15.99967 (99967). Public share-link settings. Public sharing is off by default; only dashboard targets are allowed until an admin enables more. */
+        /** @description 0.15.999686 (999686). Public share-link settings. Public sharing is off by default; only dashboard targets are allowed until an admin enables more. */
         ShareLinkSettings: {
             public_enabled: boolean;
             allowed_targets: ("dashboard" | "report" | "report_pack" | "board_pack")[];

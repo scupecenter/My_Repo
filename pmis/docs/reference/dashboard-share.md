@@ -33,7 +33,7 @@ Everything goes through definer doors (`dashboard_share_create`, `dashboard_shar
 
 The table holds every token, so it is closed to the app role: row-level security is on, and pmis_app reads a row only by its exact token (the setting `app.dashboard_share_token`, empty by default, so no row). Create, revoke and resolve are definer doors and are unchanged. The caller's list is the definer door `dashboard_share_list()` (own links, all for a System Admin, no token column), with the same answer as before.
 
-## Public share links (99967, Master item 179, contract 0.15.99967)
+## Public share links (999686, Master item 179, contract 0.15.999686)
 
 The same `dashboard_share_links` engine also carries public (no-sign-in) links. There is no parallel share
 table or surface. Public sharing is **off by default**: `share_links.public_enabled=false`,

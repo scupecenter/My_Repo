@@ -24,7 +24,7 @@ export function redact<T>(value: T): T {
 }
 
 const CALENDAR_FEED_SECRET = /(\/calendar-feed\/)[^/\s'"]+/g;
-/** 99967: share-link tokens travel in the path too (/dashboard/shared/<token>, /public/share/<token>). */
+/** 999686: share-link tokens travel in the path too (/dashboard/shared/<token>, /public/share/<token>). */
 const SHARE_LINK_SECRET = /(\/(?:dashboard\/shared|public\/share)\/)[^/?#\s"']+/g;
 
 /**

@@ -170,7 +170,7 @@ file-transfer segments of the doors it fronts, on its own resources:
 (`POST /document-engine/schedules/:id/run`). The gate baseline was raised to
 the measured counts in the same change, as the gate prescribes.
 
-## Public share links additions (99967, 2026-12-25)
+## Public share links additions (999686, 2026-12-25)
 
 Public share links (Master item 179) reuse the classified sharing segment on
 their own public resource: `share` 1 -> 3 (`GET /public/share/:token`, the

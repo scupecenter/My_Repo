@@ -168,7 +168,7 @@ describe('dashboard share links: row-level security (1120)', () => {
   });
 });
 
-describe('public share links (99967, item 179)', () => {
+describe('public share links (999686, item 179)', () => {
   const setShare = async (key: string, value: string) =>
     db.query(`UPDATE settings SET value = $2::jsonb WHERE key = $1`, [key, value]);
   const publicLink = async (api: Api, extra: Record<string, unknown> = {}) =>

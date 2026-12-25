@@ -176,7 +176,7 @@ const widgetHandlers = [
 export const dashboardHandlers = [
   // 0.15.402 (0561): dashboard share links (M9: the GET handler was missing; the list starts empty).
   http.get(`${B}/dashboard/share-links`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: [] }); }),
-  // 99967: public share links are off by default in the mock, like the real settings seed.
+  // 999686: public share links are off by default in the mock, like the real settings seed.
   http.get(`${B}/dashboard/share-links/settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ public_enabled: false, allowed_targets: ['dashboard'], max_ttl_days: 30, kill_switch: false, allow_contacts: false, allow_prices: false, passcode_required_sensitive: true, rate_limit_per_min: 60, expiry_warning_days: 3, version: 1, can_edit: false }); }),
   http.put(`${B}/dashboard/share-links/settings`, async ({ request }) => { const g = guard(); if (g) return g; const b = (await request.json()) as Record<string, unknown>; return HttpResponse.json({ ...b, version: 2, can_edit: true }); }),
   http.post(`${B}/dashboard/share-links/kill-switch`, async ({ request }) => { const g = guard(); if (g) return g; const b = (await request.json()) as { on?: boolean }; return HttpResponse.json({ public_enabled: false, allowed_targets: ['dashboard'], max_ttl_days: 30, kill_switch: b.on === true, allow_contacts: false, allow_prices: false, passcode_required_sensitive: true, rate_limit_per_min: 60, expiry_warning_days: 3, version: 2, can_edit: true }); }),

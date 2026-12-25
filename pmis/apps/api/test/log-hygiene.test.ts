@@ -89,7 +89,7 @@ describe('redactPathForLog (calendar-feed secret)', () => {
     expect(redactPathForLog('/api/v1/tasks?token=abc')).toBe('/api/v1/tasks');
     expect(redactPathForLog(undefined)).toBe('');
   });
-  it('masks share-link tokens in the path and in free text (99967)', () => {
+  it('masks share-link tokens in the path and in free text (999686)', () => {
     const tok = 'AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_abc';
     expect(redactPathForLog(`/api/v1/public/share/${tok}`)).toBe(`/api/v1/public/share/${REDACTED}`);
     expect(redactPathForLog(`/dashboard/shared/${tok}?x=1`)).toBe(`/dashboard/shared/${REDACTED}`);
