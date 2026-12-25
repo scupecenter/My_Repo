@@ -9,7 +9,7 @@ import { RuleSaveService } from '../platform/rule-save.service';
 import { MODULES } from '../permissions/catalogue';
 import { customModuleDefs } from '../permissions/custom-modules';
 import { FilterCatalogService } from '../views/filter-catalog.service';
-import { EVENT_COVERAGE_SOURCES } from './event-coverage-registry';
+import { EVENT_COVERAGE_SOURCES, resolveEngineConflicts } from './event-coverage-registry';
 import type { AuthContext } from '../auth/auth.types';
 import {
   analyzeWorkflowRuns,
@@ -356,7 +356,19 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> {
     // Gaps 4+5 (999996): due meeting/handover chain events from the same
     // Outbox (no-op while the chain settings are OFF).
     const chain = await tx.$queryRaw<{ j: { done?: number } }[]>`SELECT chain_outbox_drain() AS j`;
-    const pending = await tx.$queryRaw<PendingRow[]>(Prisma.sql`SELECT * FROM automation_flows_pending()`);
+    const pendingAll = await tx.$queryRaw<PendingRow[]>(Prisma.sql`SELECT * FROM automation_flows_pending()`);
+    // Item 29: pending fires pass through the one conflict resolver before
+    // any execution. An exact echo (same rule, period and target) is
+    // suppressed so it cannot fire twice; different rules on the same
+    // target keep their own slot. The database claim is the second guard.
+    const pendingReactions = pendingAll.map((row) => ({
+      engine: 'automation_flows' as const, target: row.target,
+      field: `${row.rule_id}|${row.period_key}`,
+      value: row.actions.map((a) => String(a.type ?? '')),
+      refId: `${row.rule_id}|${row.period_key}|${row.target}`,
+    }));
+    const acceptedPending = new Set(resolveEngineConflicts(pendingReactions).accepted);
+    const pending = pendingAll.filter((_, i) => acceptedPending.has(pendingReactions[i]!));
     let total = Number(drained[0]?.j?.done ?? 0) + Number(chain[0]?.j?.done ?? 0);
     const gov = await tx.$queryRaw<{ j: { total?: number } }[]>`SELECT governance_automation_run() AS j`;
     total += Number(gov[0]?.j?.total ?? 0);
