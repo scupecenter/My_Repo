@@ -325,7 +325,7 @@ BEGIN
      AND a.state IN ('pending', 'open')
      AND a.valid_from <= now() AND a.valid_to > now()
      AND public.external_assignment_work_started(a.id)
-    LEFT JOIN public.procurement_records pr ON pr.id = a.procurement_record_id
+    LEFT JOIN LATERAL public.external_order(a.procurement_record_id) pr ON true
     LEFT JOIN public.external_teams et ON et.id = pr.team_id
     WHERE t.id = p_task
       AND t.external_party_id = p_party
@@ -352,7 +352,7 @@ BEGIN
   IF NOT public.portal_member_gate(p_user, p_party) THEN RETURN false; END IF;
   RETURN EXISTS (
     SELECT 1
-    FROM public.procurement_records pr
+    FROM public.external_order(p_order) pr
     JOIN public.external_identities g
       ON g.user_id = p_user AND g.party_id = p_party AND g.status = 'active'
     JOIN public.external_assignments a
@@ -857,9 +857,11 @@ BEGIN
     RETURN jsonb_build_object('allowed', false, 'reason', 'no_active_assignment');
   END IF;
   IF p_po_ref IS NOT NULL AND btrim(p_po_ref) <> ''
-     AND NOT EXISTS (SELECT 1 FROM public.procurement_records pr
-                      WHERE (pr.id::text = btrim(p_po_ref) OR pr.po_wo_no = btrim(p_po_ref))
-                        AND public.portal_order_visible(m.user_id, m.party_id, pr.id)) THEN
+     AND NOT EXISTS (SELECT 1 FROM public.register_records pr
+                      WHERE pr.register_key = 'procurement' AND pr.state = 'approved'
+                        AND pr.is_current AND pr.voided_at IS NULL
+                        AND (pr.entity_id::text = btrim(p_po_ref) OR pr.data ->> 'po_wo_no' = btrim(p_po_ref))
+                        AND public.portal_order_visible(m.user_id, m.party_id, pr.entity_id)) THEN
     RETURN jsonb_build_object('allowed', false, 'reason', 'no_active_assignment');
   END IF;
   IF p_po_ref IS NOT NULL AND btrim(p_po_ref) <> '' THEN

@@ -95,6 +95,20 @@ async function acceptedUser(partyId: string): Promise<{ id: string; api: Api }> 
   return { id, api };
 }
 
+/** A live PO/WO order: the approved current procurement register record (3991
+ * retired the typed table); its entity_id is the procurement_record_id. */
+const makeOrder = async (site: { id: string; region: number }, partyId: string, poNo: string): Promise<string> =>
+  (await db.query(
+    `INSERT INTO register_records (entity_id, register_key, site_id, region_id, external_party_id, state, is_current, data)
+     VALUES (gen_random_uuid(), 'procurement', $1, $2, $3, 'approved', true,
+             jsonb_build_object('scope', 'CW', 'delivery', 'Outsourced', 'po_wo_no', $4::text, 'order_status', 'In Progress'))
+     RETURNING entity_id`,
+    [site.id, site.region, partyId, poNo])).rows[0].entity_id as string;
+const setOrderStatus = async (orderId: string, status: string): Promise<void> => {
+  await db.query(
+    `UPDATE register_records SET data = data || jsonb_build_object('order_status', $2::text)
+      WHERE register_key = 'procurement' AND entity_id = $1 AND is_current`, [orderId, status]);
+};
 const portalTaskIds = async (api: Api): Promise<string[]> => {
   const r = await api.call('get', '/portal/tasks');
   expect(r.status).toBe(200);
@@ -117,10 +131,7 @@ describe('portal isolation: company + live assignment + work actually started', 
     const taskId = await makeTask(db, site, 'A1', 'open');
     const unstartedId = await makeTask(db, site, 'A2', 'open');
     await db.query(`UPDATE task_instances SET external_party_id = $1 WHERE id = ANY($2::uuid[])`, [mine, [taskId, unstartedId]]);
-    const orderId = (await db.query(
-      `INSERT INTO procurement_records (site_id, region_id, scope, delivery, po_wo_no, party_id, order_status)
-       VALUES ($1, $2, 'CW', 'Outsourced', $3, $4, 'In Progress') RETURNING id`,
-      [site.id, site.region, `WO-${uniq()}`, mine])).rows[0].id as string;
+    const orderId = await makeOrder(site, mine, `WO-${uniq()}`);
 
     // No assignment at all: the company's tasks exist, neither user sees any.
     expect(await portalTaskIds(assigned.api)).toEqual([]);
@@ -173,9 +184,9 @@ describe('portal isolation: company + live assignment + work actually started', 
     // a revived order never reopens it.
     await db.query(`UPDATE task_instances SET actual_start = CURRENT_DATE WHERE id = $1`, [taskId]);
     expect(await portalTaskIds(assigned.api)).toEqual([taskId]);
-    await db.query(`UPDATE procurement_records SET order_status = 'Suspended' WHERE id = $1`, [orderId]);
+    await setOrderStatus(orderId, 'Suspended');
     expect(await portalTaskIds(assigned.api)).toEqual([]);
-    await db.query(`UPDATE procurement_records SET order_status = 'In Progress' WHERE id = $1`, [orderId]);
+    await setOrderStatus(orderId, 'In Progress');
     expect(await portalTaskIds(assigned.api)).toEqual([]);
   });
 
@@ -188,10 +199,7 @@ describe('portal isolation: company + live assignment + work actually started', 
     const site = await makeSite(db, 5);
     const taskId = await makeTask(db, site, 'B1', 'open');
     await db.query(`UPDATE task_instances SET external_party_id = $1, actual_start = CURRENT_DATE WHERE id = $2`, [mine, taskId]);
-    const orderId = (await db.query(
-      `INSERT INTO procurement_records (site_id, region_id, scope, delivery, po_wo_no, party_id, order_status)
-       VALUES ($1, $2, 'CW', 'Outsourced', $3, $4, 'In Progress') RETURNING id`,
-      [site.id, site.region, `WO-${uniq()}`, mine])).rows[0].id as string;
+    const orderId = await makeOrder(site, mine, `WO-${uniq()}`);
     const made = await admin.api.call('post', '/external-gateway/assignments',
       { user_id: assigned.id, procurement_record_id: orderId, reason: REASON });
     expect(made.status).toBe(201);
