@@ -1,4 +1,4 @@
-// Payment Milestone linked to contract/PO/IPC (migration 999994): pure rules.
+// Payment Milestone linked to contract/PO/IPC (migration 999997): pure rules.
 //
 // A payment-milestone tranche is an existing Invoices register record carrying
 // milestone_code (a workflow milestone/stage code), procurement_record_id (the
@@ -152,7 +152,7 @@ export function summarizePaymentMilestones(
 // ---- Folded from duplicate #4451 (WBS-milestone payment leg; this
 // carrier survives for payment). Pure mirror of the SQL doors
 // payment_milestone_validate, milestone_weighted_progress and
-// payment_milestone_auto_date in migration 999994. can_execute is hard
+// payment_milestone_auto_date in migration 999997. can_execute is hard
 // false: AI/Ask proposes, a human approves and executes (HITL).
 export interface PaymentMilestoneInput {
   paymentMilestone: boolean;

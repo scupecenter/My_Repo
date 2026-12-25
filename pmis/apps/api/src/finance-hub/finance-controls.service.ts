@@ -160,7 +160,7 @@ export class FinanceControlsService {
   }
 
   /**
-   * Payment Milestone linked to contract/PO/IPC (999994), optional from Settings
+   * Payment Milestone linked to contract/PO/IPC (999997), optional from Settings
    * (finance_hub.payment_milestones, default OFF: the fields are inert and nothing is
    * validated or emitted). When ON, a saved invoice that claims a payment milestone
    * (milestone_code / payment_milestone_pct / invoice_kind IPC) is refused with 422 --
@@ -226,7 +226,7 @@ export class FinanceControlsService {
   }
 
   /**
-   * The payment-milestone summary (999994), derived and read only over the Invoices
+   * The payment-milestone summary (999997), derived and read only over the Invoices
    * register with its own visibility. Rows are null when the caller cannot view invoices.
    * The milestone weight counts computationally (earned_weight_pct) only while
    * finance_hub.payment_milestone_weight_computational is ON; OFF it stays display only.

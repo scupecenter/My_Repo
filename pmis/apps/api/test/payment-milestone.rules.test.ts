@@ -12,11 +12,11 @@ import {
 } from "../src/finance-hub/payment-milestone.rules";
 
 /**
- * Payment Milestone linked to contract/PO/IPC (migration 999994): pure rules.
+ * Payment Milestone linked to contract/PO/IPC (migration 999997): pure rules.
  * The link is optional from Settings (default OFF, fields inert); an IPC is an
  * Invoices record with invoice_kind IPC over the existing register and Outbox.
  */
-describe("payment milestone settings (999994)", () => {
+describe("payment milestone settings (999997)", () => {
   it("defaults OFF: no validation, weight stays display only", () => {
     expect(paymentMilestoneSettings(null)).toEqual({ enabled: false, weightComputational: false });
     expect(paymentMilestoneSettings({})).toEqual({ enabled: false, weightComputational: false });
@@ -26,7 +26,7 @@ describe("payment milestone settings (999994)", () => {
   });
 });
 
-describe("payment milestone link shape (999994)", () => {
+describe("payment milestone link shape (999997)", () => {
   it("a plain invoice is not a payment milestone and has no errors", () => {
     const link = paymentMilestoneLink({ invoice_kind: "Supplier", amount: 100 });
     expect(isPaymentMilestone(link)).toBe(false);
@@ -75,7 +75,7 @@ describe("payment milestone link shape (999994)", () => {
   });
 });
 
-describe("payment milestone summary and computational weight (999994)", () => {
+describe("payment milestone summary and computational weight (999997)", () => {
   const tranches = [
     { milestone_code: "MS4", pct: 30, amount: 300, approved: true, is_ipc: true, weight_value: 20 },
     { milestone_code: "MS4", pct: 30, amount: 300, approved: false, is_ipc: true, weight_value: 20 },
@@ -100,7 +100,7 @@ describe("payment milestone summary and computational weight (999994)", () => {
   });
 });
 
-describe("folded #4451 WBS payment leg (999994)", () => {
+describe("folded #4451 WBS payment leg (999997)", () => {
   it("refuses payment without PO, approved IPC or independent approval", () => {
     expect(paymentMilestoneMissing({
       paymentMilestone: true, poValid: false, ipcApproved: false,
