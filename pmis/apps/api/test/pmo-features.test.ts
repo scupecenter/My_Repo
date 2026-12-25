@@ -134,7 +134,7 @@ describe("pmo features (contract 0.15.9690)", () => {
     expect(rollup.body.project_count).toBe(3);
     expect(rollup.body.site_count).toBe(0);
     expect(rollup.body.site_basis).toBe("sites");
-    expect(rollup.body.benefits.basis).toBe("unavailable_until_j1");
+    expect(rollup.body.benefits.basis).toBe("benefits_realization_register"); // 999770: linked benefits only
 
     // H-03 dependencies: typed links, no self link, no active duplicate, board, propagation, closure
     expect((await admin.api.call("post", "/pmo-features/dependencies", {

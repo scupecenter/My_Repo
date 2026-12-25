@@ -111,6 +111,8 @@ import {
   plcChangeAssessSchema,
   pmoFeaturesSettingsPutSchema,
   portalGrantSchema,
+  programmeAssignmentSchema,
+  programmeBenefitSchema,
   programmeCreateSchema,
   programmeProjectSchema,
   programmePutSchema,
@@ -316,7 +318,8 @@ export class PmoFeaturesService extends PmoInitiationContextService {
 
   /** PUT /pmo-features/programmes/:id */
   async updateProgramme(_auth: AuthContext, id: string, ifMatch: string | undefined, raw: unknown) {
-    await this.admin();
+    // 999770: pmo_programme_save checks admin.settings OR the caller's
+    // scoped program role inside the door; no blanket admin gate here.
     const version = parseIfMatch(ifMatch);
     const b = parse(programmePutSchema, raw);
     return this.one<Record<string, unknown>>(
@@ -327,7 +330,7 @@ export class PmoFeaturesService extends PmoInitiationContextService {
 
   /** POST /pmo-features/programmes/:id/projects */
   async addProgrammeProject(_auth: AuthContext, id: string, raw: unknown) {
-    await this.admin();
+    // 999770: the SQL door checks the caller's program scope.
     const b = parse(programmeProjectSchema, raw);
     return this.one<Record<string, unknown>>(
       this.door.queryRows<{ j: Record<string, unknown> }[]>`
@@ -337,7 +340,7 @@ export class PmoFeaturesService extends PmoInitiationContextService {
 
   /** POST /pmo-features/programmes/:id/projects/remove */
   async removeProgrammeProject(_auth: AuthContext, id: string, raw: unknown) {
-    await this.admin();
+    // 999770: the SQL door checks the caller's program scope.
     const b = parse(programmeProjectSchema, raw);
     return this.one<Record<string, unknown>>(
       this.door.queryRows<{ j: Record<string, unknown> }[]>`
@@ -350,6 +353,74 @@ export class PmoFeaturesService extends PmoInitiationContextService {
     return this.one<Record<string, unknown>>(
       this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_programme_rollup(${parse(uuidSchema, id)}::uuid, ${this.userId(auth)}::uuid) AS j`,
+    );
+  }
+
+  /** GET /pmo-features/programmes/:id/assignments (999770) */
+  async programmeAssignments(auth: AuthContext, id: string) {
+    return this.one<Record<string, unknown>>(
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
+        SELECT pmo_programme_assignments_json(${parse(uuidSchema, id)}::uuid, ${this.userId(auth)}::uuid) AS j`,
+    );
+  }
+
+  /** POST /pmo-features/programmes/:id/assignments (999770, director/admin in SQL) */
+  async saveProgrammeAssignment(_auth: AuthContext, id: string, raw: unknown) {
+    const b = parse(programmeAssignmentSchema, raw);
+    return this.one<Record<string, unknown>>(
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
+        SELECT pmo_programme_assignment_save(${parse(uuidSchema, id)}::uuid, ${b.user_id}::uuid, ${b.role_code}::text, ${b.reason}::text) AS j`,
+    );
+  }
+
+  /** POST /pmo-features/programmes/:id/assignments/remove (999770) */
+  async removeProgrammeAssignment(_auth: AuthContext, id: string, raw: unknown) {
+    const b = parse(programmeAssignmentSchema, raw);
+    return this.one<Record<string, unknown>>(
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
+        SELECT pmo_programme_assignment_remove(${parse(uuidSchema, id)}::uuid, ${b.user_id}::uuid, ${b.role_code}::text, ${b.reason}::text) AS j`,
+    );
+  }
+
+  /** GET /pmo-features/programmes/:id/benefits (999770) */
+  async programmeBenefits(auth: AuthContext, id: string) {
+    return this.one<Record<string, unknown>>(
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
+        SELECT pmo_programme_benefits_json(${parse(uuidSchema, id)}::uuid, ${this.userId(auth)}::uuid) AS j`,
+    );
+  }
+
+  /** POST /pmo-features/programmes/:id/benefits (999770) */
+  async attachProgrammeBenefit(_auth: AuthContext, id: string, raw: unknown) {
+    const b = parse(programmeBenefitSchema, raw);
+    return this.one<Record<string, unknown>>(
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
+        SELECT pmo_programme_benefit_attach(${parse(uuidSchema, id)}::uuid, ${b.benefit_id}::uuid, ${b.reason}::text) AS j`,
+    );
+  }
+
+  /** POST /pmo-features/programmes/:id/benefits/remove (999770) */
+  async detachProgrammeBenefit(_auth: AuthContext, id: string, raw: unknown) {
+    const b = parse(programmeBenefitSchema, raw);
+    return this.one<Record<string, unknown>>(
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
+        SELECT pmo_programme_benefit_detach(${parse(uuidSchema, id)}::uuid, ${b.benefit_id}::uuid, ${b.reason}::text) AS j`,
+    );
+  }
+
+  /** GET /pmo-features/programmes/:id/platform-scope (999770): one scope for shared services */
+  async programmePlatformScope(auth: AuthContext, id: string) {
+    return this.one<Record<string, unknown>>(
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
+        SELECT pmo_programme_scope_json(${parse(uuidSchema, id)}::uuid, ${this.userId(auth)}::uuid) AS j`,
+    );
+  }
+
+  /** GET /pmo-features/programmes/portfolio/:portfolioId/rollup (999770, reconciled, double_count 0) */
+  async portfolioProgrammesRollup(auth: AuthContext, portfolioId: string) {
+    return this.one<Record<string, unknown>>(
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
+        SELECT pmo_portfolio_programmes_rollup(${parse(uuidSchema, portfolioId)}::uuid, ${this.userId(auth)}::uuid) AS j`,
     );
   }
 

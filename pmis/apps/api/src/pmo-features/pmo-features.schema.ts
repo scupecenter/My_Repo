@@ -37,6 +37,15 @@ export const programmePutSchema = z
 
 export const programmeProjectSchema = z.object({ reason, project_id: uuidSchema }).strict();
 
+/** Programs part 1 (999770): program-scoped positions in the existing roles engine. */
+export const programmeRoleCodeSchema = z.enum([
+  "PROGRAM_MANAGER", "PROGRAM_DIRECTOR", "PROGRAM_SPONSOR", "PROGRAM_COORDINATOR",
+]);
+export const programmeAssignmentSchema = z
+  .object({ reason, user_id: uuidSchema, role_code: programmeRoleCodeSchema })
+  .strict();
+export const programmeBenefitSchema = z.object({ reason, benefit_id: uuidSchema }).strict();
+
 export const dependencyCreateSchema = z
   .object({
     reason,
